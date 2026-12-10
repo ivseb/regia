@@ -14,6 +14,7 @@ import { SevBadge } from "../vulnerabilita/parti";
 import { CercaAggiornamenti, ChiediProposta } from "../vulnerabilita/AzioniRenovate";
 import { ImpattoAggiornamento } from "./ImpattoAggiornamento";
 import { RiunisciProdotto } from "./RiunisciProdotto";
+import { nomeAmbiente, serveEtichettaProduzione } from "../../ambienti";
 
 const sum = (s: TPSplit) => s.critical + s.high + s.other;
 
@@ -61,8 +62,8 @@ function Versioni({ services }: { services: TPService[] }) {
           {s.running.map((r) => (
             <span key={r.environment} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className={r.production ? "font-semibold" : "text-muted"}>
-                {r.environment}
-                {r.production && !/prod/i.test(r.environment) && <span className="ml-1 font-mono text-[10px] text-muted">{tr("applicazione.terzeparti.aggiornato.produzione")}</span>}
+                {nomeAmbiente(r.environment)}
+                {serveEtichettaProduzione(r.environment, r.production) && <span className="ml-1 font-mono text-[10px] text-muted">{tr("applicazione.terzeparti.aggiornato.produzione")}</span>}
               </span>
               <span className="font-mono font-semibold tabular [overflow-wrap:anywhere]">{r.version}</span>
               <span className="text-[12.5px] text-muted">{tr("applicazione.terzeparti.aggiornato.da", { quando: ago(r.since) })}</span>

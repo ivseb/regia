@@ -5,7 +5,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { envApi, type Esposizione, type Installazione, type InstallazioneInput } from "../../ambienti";
+import { envApi, type Esposizione, type Installazione, type InstallazioneInput, nomeAmbiente, serveEtichettaProduzione } from "../../ambienti";
 import { tr } from "../../i18n/core";
 import { grantorNames, rilasciApi, type ReleaseRow } from "../../rilasciApi";
 import { Select } from "../../select";
@@ -64,8 +64,8 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px]">
-            <span className={retired ? "text-muted" : "font-semibold"}>{i.environment}</span>
-            {i.production && !/prod/i.test(i.environment) && <span className="text-[12px] text-muted">{tr("ambienti.installazioni.produzione")}</span>}
+            <span className={retired ? "text-muted" : "font-semibold"}>{nomeAmbiente(i.environment)}</span>
+            {serveEtichettaProduzione(i.environment, i.production) && <span className="text-[12px] text-muted">{tr("ambienti.installazioni.produzione")}</span>}
             {manyServices && <span className="break-all text-muted">{i.service}</span>}
             <span className={`tabular ${retired ? "text-muted" : ""}`}>
               {retired ? tr("ambienti.installazioni.girava", { version: i.version, day: day(i.retired_at!) }) : tr("ambienti.installazioni.gira", { version: i.version, day: day(i.since) })}

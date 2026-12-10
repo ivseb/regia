@@ -15,6 +15,7 @@ import { CampiFinestra } from "./devsecops/CampiFinestra";
 import { localToIso, toLocal } from "./devsecops/FinestraRilascio";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
+import { nomeAmbiente } from "../ambienti";
 
 /** «Dichiarato a mano da … il …: motivo». */
 export function ManualNote({ m, className = "", testId = "dichiarato-a-mano" }: { m: ManualDecl; className?: string; testId?: string }) {
@@ -60,11 +61,11 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
             numero: n.change_number ?? "",
             fase: n.change_state || "—",
             chi: who ? t("rilasci.pianificato.passo.chi_change_manager", { nomi: who }) : t("rilasci.pianificato.passo.il_change_manager"),
-            ambiente: p.environment,
+            ambiente: nomeAmbiente(p.environment),
           });
       break;
     case "pipeline":
-      text = t("rilasci.pianificato.passo.pipeline", { versione: p.version, ambiente: p.environment });
+      text = t("rilasci.pianificato.passo.pipeline", { versione: p.version, ambiente: nomeAmbiente(p.environment) });
       break;
     case "certify":
       text = t("rilasci.pianificato.passo.certifica", { numero: n.change_number ?? "" });
@@ -204,7 +205,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
         declare.mutate();
       }}
     >
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("rilasci.pianificato.registra.aiuto", { versione: p.version, ambiente: p.environment })}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("rilasci.pianificato.registra.aiuto", { versione: p.version, ambiente: nomeAmbiente(p.environment) })}</p>
       {info.pipeline && (
         <p className="m-0 max-w-3xl border-l-2 border-flag pl-2 text-[13px] text-flag" role="note" data-testid="avviso-pipeline">
           {t("rilasci.pianificato.registra.avviso_pipeline", { count: info.pipeline.releases, servizio: info.pipeline.service, data: date(info.pipeline.last_at) })}

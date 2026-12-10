@@ -9,11 +9,12 @@ import { vulnApi, type Policy as VulnPolicy, type Sev } from "../vulnApi";
 import type { GateConfig, GatePolicy } from "../gateApi";
 import { SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { envLabel, modeName, ruleLine, ruleName } from "./gateConfigModel";
+import { envLabel, modeName, registraNomiDati, ruleLine, ruleName } from "./gateConfigModel";
 
 const SEVS: Sev[] = ["critical", "high", "medium", "low"];
 
 export function GateVistaInsieme({ cfg, env }: { cfg: GateConfig; env: string | null }) {
+  registraNomiDati(cfg.facts);
   const t = useT();
   const pipeline = useQuery({ queryKey: ["pol-policy"], queryFn: polApi.policy, retry: false });
   const vuln = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config, retry: false });
@@ -108,7 +109,6 @@ function PipelinePerClasse({ state }: { state: PolicyState }) {
                       <span key={k.key}>
                         {i > 0 && ", "}
                         {k.name}
-                        {k.name.toLowerCase() !== k.key && <span className="font-mono text-[11px] text-muted"> {k.key}</span>}
                       </span>
                     ))
                   )}

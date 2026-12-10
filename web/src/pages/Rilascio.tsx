@@ -7,7 +7,7 @@
 // manager (stesso indirizzo, id del piano), da dove arriva il rilascio (chi l'ha portato in
 // produzione, il link all'esecuzione e al change esterno, cosa è solo dichiarato dalla pipeline) e
 // permette al release manager di aggiungere e togliere elementi a mano, con il motivo.
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -176,7 +176,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
         <span className={p.status === "cancelled" ? "text-muted line-through" : "font-semibold text-accent"}>
           {p.status === "cancelled" ? t("ondata.rilasci.stato.cancelled") : t("ondata.rilasci.stato.planned")}
         </span>
-        <span className={p.production ? "font-semibold" : "text-muted"}>{p.environment}</span>
+        <span className={p.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(p.environment)}</span>
         <span className="tabular">{p.planned_for ? t("ondata.rilasci.previsto", { data: date(p.planned_for) }) : t("ondata.rilasci.senza_data")}</span>
         {where && <span className="text-muted">{where}</span>}
       </p>
@@ -188,7 +188,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       <ChangeLine d={d} />
       {/* Senza change lo dice già il «Prossimo passo»; qui solo se il riquadro non c'è. */}
       {!d.release.change && !d.next && <p className="m-0 text-[13px] text-flag">{t("rilasci.pianificato.senza_change")}</p>}
-      {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: p.environment })}</p>}
+      {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: nomeAmbiente(p.environment) })}</p>}
       {p.status === "cancelled" && (
         <p className="m-0 text-[13px]">
           {t("ondata.rilasci.annullato_da", { nome: p.cancelled_by ?? "—", quando: p.cancelled_at ? fmtDateTime(p.cancelled_at) : "", motivo: p.cancel_reason ?? "" })}
@@ -231,12 +231,12 @@ function Provenance({ d }: { d: ReleaseDetail }) {
       <p className="m-0 font-semibold">{t("ondata.rilasci.provenienza.titolo")}</p>
       {r.manual ? (
         <>
-          <p className="m-0">{t("rilasci.pianificato.provenienza_a_mano", { ambiente: r.environment, data: fmtDateTime(r.at) })}</p>
+          <p className="m-0">{t("rilasci.pianificato.provenienza_a_mano", { ambiente: nomeAmbiente(r.environment), data: fmtDateTime(r.at) })}</p>
           <ManualNote m={r.manual} className="m-0 block font-semibold text-flag" />
         </>
       ) : (
         <p className="m-0">
-          {r.environment ? t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) }) : t("ambienti.pubblicata.provenienza", { data: date(r.at) })}
+          {r.environment ? t("ondata.rilasci.provenienza.pipeline", { ambiente: nomeAmbiente(r.environment), data: date(r.at) }) : t("ambienti.pubblicata.provenienza", { data: date(r.at) })}
           {r.received_by ? ` ${t("ondata.rilasci.provenienza.inviato_da", { nome: r.received_by })}` : ""}
         </p>
       )}
@@ -405,8 +405,8 @@ function Arrived({ d }: { d: ReleaseDetail }) {
         {list.map((a) => (
           <li key={a.environment} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13.5px]" data-testid="ambiente-arrivato">
             <span className={`min-w-[90px] ${a.production ? "font-semibold" : ""}`}>
-              {a.environment}
-              {a.production && <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">{tr("rilascio.sicurezza.arrivata.produzione")}</span>}
+              {nomeAmbiente(a.environment)}
+              {serveEtichettaProduzione(a.environment, a.production) && <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">{tr("rilascio.sicurezza.arrivata.produzione")}</span>}
             </span>
             <span className="tabular">{tr("rilascio.sicurezza.arrivata.dal", { data: date(a.at) })}</span>
             {a.current ? (

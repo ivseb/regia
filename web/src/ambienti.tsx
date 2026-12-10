@@ -7,8 +7,18 @@ import { call } from "./api";
 import { Select } from "./select";
 import { tr } from "./i18n/core";
 
-/** L'ambiente di un rilascio; vuoto è una versione pubblicata, di cui il rilascio non dice dove gira. */
-export const nomeAmbiente = (environment: string): string => environment || tr("ambienti.pubblicata.breve");
+const PRODUZIONE = /^(production|prod|produzione)$/i;
+
+/**
+ * L'ambiente di un rilascio; vuoto è una versione pubblicata, di cui il rilascio non dice dove gira.
+ * Un ambiente si legge in un modo solo in tutta l'interfaccia. La chiave resta quella dei dati, delle API
+ * e dei file delle pipeline («production»); a schermo la produzione si chiama «Produzione». Gli altri
+ * nomi restano come li ha scritti chi li ha creati.
+ */
+export const nomeAmbiente = (environment: string): string => (PRODUZIONE.test(environment.trim()) ? tr("pannelli.amb.produzione") : environment || tr("ambienti.pubblicata.breve"));
+
+/** Vero se, oltre al nome, serve dire che è produzione (un ambiente di produzione con un altro nome, per esempio «live»). */
+export const serveEtichettaProduzione = (name: string, production: boolean | undefined): boolean => !!production && nomeAmbiente(name).toLowerCase() !== tr("pannelli.amb.produzione").toLowerCase();
 
 /** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
 export type EnvColumn = { name: string; production: boolean };

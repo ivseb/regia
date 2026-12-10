@@ -10,6 +10,7 @@ import { ErrorNote, Loading } from "../../ui";
 import { EntitySelect, Select } from "../../select";
 import { Mono } from "./parti";
 import { CampoChange } from "./CampoChange";
+import { nomeAmbiente } from "../../ambienti";
 
 const campo = "flex min-w-0 flex-col gap-1";
 const chiave = (r: AssetReleaseRow) => r.service_id || r.application_id;
@@ -97,7 +98,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
             </label>
           </>
         ) : (
-          <p className="m-0 self-end pb-2"><b>{f.asset.title}</b>, {tr("pannelli.ril.change")} <Mono>{f.change}</Mono>, {f.environment}</p>
+          <p className="m-0 self-end pb-2"><b>{f.asset.title}</b>, {tr("pannelli.ril.change")} <Mono>{f.change}</Mono>, {nomeAmbiente(f.environment)}</p>
         )}
         <label className={campo}>
           <span className="label">{tr("ondata.rilasci.piano.data")}</span>

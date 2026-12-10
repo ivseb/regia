@@ -1,0 +1,95 @@
+package itest
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"regia/internal/api"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/architecture"
+	"regia/internal/modules/demand"
+	"regia/internal/modules/devsecops"
+	"regia/internal/modules/work"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/tenant"
+)
+
+// I tre numeri delle vulnerabilità (verifica di usabilità N2).
+func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
+	d := needDB(t)
+	slug := "treconti-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
+	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
+		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, work.Provision}}); err != nil {
+		t.Fatal(err)
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	apiSrv := api.New(api.Options{DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng), Devsecops: devsecops.Register(eng, nil),
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})), Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir()})
+	work.Register(eng)
+	srv := httptest.NewServer(apiSrv.Handler())
+	defer srv.Close()
+	defer apiSrv.Close()
+	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nBOT;Bottega;alta\n"}, http.StatusOK)
+	tok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write", "devsecops.gate"}}, http.StatusCreated)["token"].(string)
+	push := func(path string, body map[string]any) {
+		t.Helper()
+		body["format"], body["service"] = "regia.devsecops/v1", map[string]any{"name": "bottega-api", "application": "BOT", "repository": "prova/bottega-api", "provider": "gitlab"}
+		bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/"+path, body, http.StatusAccepted)
+	}
+	at := func(hours float64) string {
+		return time.Now().UTC().Add(-time.Duration(hours * float64(time.Hour))).Format(time.RFC3339)
+	}
+
+	const shared, mixed, single = "CVE-2026-70001", "CVE-2026-70002", "CVE-2026-70003"
+	v := func(cve, sev, pkg, fix string) any {
+		return map[string]any{"id": cve, "severity": sev, "package": pkg, "version": "1.0", "fixed_in": fix, "layer": "image"}
+	}
+	report := func(version string, vs ...any) {
+		push("vuln-reports", map[string]any{"version": version, "scanner": "grype", "scanned_at": at(1), "vulnerabilities": vs})
+	}
+	push("releases", map[string]any{"version": "1.0.0", "at": at(49)})
+	push("deployments", map[string]any{"environment": "prod", "version": "1.0.0", "status": "succeeded", "source": "gitops", "external_ref": "p1", "at": at(48)})
+	push("deployments", map[string]any{"environment": "staging", "version": "1.1.0", "status": "succeeded", "source": "gitops", "external_ref": "s1", "at": at(3)})
+	// Sei righe, tre vulnerabilità: due critiche e una alta.
+	report("1.0.0", v(shared, "critical", "libuno", "1.1"), v(shared, "critical", "libdue", "1.1"), v(shared, "critical", "libtre", ""),
+		v(mixed, "critical", "libuno", ""), v(mixed, "high", "libdue", "1.1"), v(single, "high", "libuno", ""))
+	// La 1.1.0 ne corregge due; della prima resta un pacchetto, quindi non è chiusa.
+	report("1.1.0", v(shared, "critical", "libtre", ""))
+
+	// «Da fare», pagina Vulnerabilità ed elenco per CVE dicono lo stesso numero: la regola è una sola
+	// (InterventionList.Backlog). Niente è assegnato, quindi le senza responsabile sono tutte quelle da correggere
+	// che la pagina mostra di partenza.
+	num := func(v any) int { f, _ := v.(float64); return int(f) }
+	iv := admin.do("GET", "/api/v1/devsecops/interventions", nil, http.StatusOK)
+	pagina, tutte := 0, 0
+	for _, x := range list(iv["items"]) {
+		it := obj(x)
+		tutte += num(it["distinct"])
+		if it["state"] == "todo" && it["important"] == true {
+			pagina += num(it["distinct"])
+		}
+	}
+	daFare := 0
+	if u := obj(admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["unowned_vulns"]); u != nil {
+		daFare = num(u["open"])
+	}
+	if daFare != pagina {
+		t.Errorf("Da fare dice %d vulnerabilità da correggere, la pagina Vulnerabilità %d: devono coincidere", daFare, pagina)
+	}
+	// L'elenco per CVE conta le CVE diverse (una per servizio qui): quante sono in tutte le righe della pagina.
+	cves := admin.do("GET", "/api/v1/devsecops/vuln/cves", nil, http.StatusOK)
+	if num(cves["total"]) != tutte {
+		t.Errorf("l'elenco per CVE ne conta %d, la pagina in tutto %d", num(cves["total"]), tutte)
+	}
+}

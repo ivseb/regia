@@ -11,6 +11,7 @@ import { FaiIntervento, dettaglioIntervento, titoloIntervento } from "./Interven
 import { Mono, Pannello, Sezione, giorno, quando } from "./parti";
 import { StatoApplicazione } from "./StatoInstallazioni";
 import { Differenza, EsitoPipeline, nomeProvider } from "./Sviluppo";
+import { nomeAmbiente, serveEtichettaProduzione } from "../../ambienti";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
   branch: () => tr("pannelli.per.ramo"),
@@ -22,8 +23,8 @@ const TIPO: Record<Tappa["kind"], () => string> = {
 function UnaTappa({ t }: { t: Tappa }) {
   return (
     <li className="tappa" data-tono={t.tone} data-testid={`tappa-${t.name}`}>
-      <span className="text-[13px] text-muted">{t.production ? tr("pannelli.amb.produzione") : TIPO[t.kind]()}</span>
-      <h3 className={t.kind === "branch" ? "font-mono" : ""}>{t.name}</h3>
+      <span className="text-[13px] text-muted">{t.production && !(t.kind === "environment" && !serveEtichettaProduzione(t.name, true)) ? tr("pannelli.amb.produzione") : TIPO[t.kind]()}</span>
+      <h3 className={t.kind === "branch" ? "font-mono" : ""}>{t.kind === "environment" ? nomeAmbiente(t.name) : t.name}</h3>
       {t.kind === "branch" ? (
         t.branch ? (
           <>

@@ -9,6 +9,7 @@ import { pannelliApi, type Decisione } from "../../pannelliApi";
 import { ErrorNote, Loading } from "../../ui";
 import { AssegnaRilievo } from "./Assegna";
 import { Apri, Azione, NomeServizio, Pannello, Scelta, Sezione, giorno, gravi } from "./parti";
+import { nomeAmbiente } from "../../ambienti";
 
 type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 
@@ -22,7 +23,7 @@ function racconta(d: Decisione): { che: string; perche: string } {
       return { che: tr("pannelli.dec.late_release", { due: giorno(d.due_at), planned: giorno(d.planned_for) }), perche: tr("pannelli.dec.late_release.p", { count: d.n, version: d.version }) };
     case "waiting":
       return {
-        che: d.current ? tr("pannelli.dec.waiting", { version: d.version, env: d.environment, current: d.current }) : tr("pannelli.dec.waiting.vuoto", { version: d.version, env: d.environment }),
+        che: d.current ? tr("pannelli.dec.waiting", { version: d.version, env: nomeAmbiente(d.environment), current: d.current }) : tr("pannelli.dec.waiting.vuoto", { version: d.version, env: nomeAmbiente(d.environment) }),
         perche: [d.name && `${d.name}.`, gravi(d.critical, d.high) && tr("pannelli.dec.waiting.p", { gravi: gravi(d.critical, d.high) })].filter(Boolean).join(" ") ,
       };
     case "hotfix":
@@ -57,10 +58,10 @@ function racconta(d: Decisione): { che: string; perche: string } {
       return { che: tr("pannelli.dec.temporary", { name: d.name }), perche: d.days > 0 ? tr("pannelli.dec.temporary.p", { count: d.days }) : "" };
     case "never_scanned":
       return d.environment
-        ? { che: tr("pannelli.dec.never_scanned", { env: d.environment, version: d.version }), perche: tr("pannelli.dec.never_scanned.p") }
+        ? { che: tr("pannelli.dec.never_scanned", { env: nomeAmbiente(d.environment), version: d.version }), perche: tr("pannelli.dec.never_scanned.p") }
         : { che: tr("pannelli.dec.never_scanned.ramo", { branch: d.branch ?? "" }), perche: tr("pannelli.dec.never_scanned.p") };
     case "degraded":
-      return { che: tr("pannelli.dec.degraded", { env: d.environment }), perche: tr("pannelli.dec.degraded.p", { version: d.version }) };
+      return { che: tr("pannelli.dec.degraded", { env: nomeAmbiente(d.environment) }), perche: tr("pannelli.dec.degraded.p", { version: d.version }) };
   }
 }
 

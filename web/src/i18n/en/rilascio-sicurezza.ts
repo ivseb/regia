@@ -12,7 +12,7 @@ export default {
   "rilascio.sicurezza.alte": { one: "{count} high", other: "{count} high" },
   "rilascio.sicurezza.kev": { one: "{count} used in attacks worldwide", other: "{count} used in attacks worldwide" },
   "rilascio.sicurezza.correggibili": { one: "{count} fixable", other: "{count} fixable" },
-  "rilascio.sicurezza.analisi_del": "Analysis of {data} ({scanner})",
+  "rilascio.sicurezza.analisi_del": "Analysis of {data}, done with {scanner}",
   "rilascio.sicurezza.solo_da_decidere": "Only vulnerabilities still to be decided count: exceptions, false positives and \"not affected\" don't.",
   "rilascio.sicurezza.nuove_da_allora": { one: "{count} more critical or high than at release", other: "{count} more critical or high than at release" },
   "rilascio.sicurezza.meno_da_allora": { one: "{count} fewer critical or high than at release", other: "{count} fewer critical or high than at release" },

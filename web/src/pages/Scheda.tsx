@@ -502,7 +502,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
             {g.cells.map((c) => (
               <li key={c.environment} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <span className={`min-w-0 flex-1 ${c.result === "fail" ? "font-semibold text-danger" : ""}`}>
-                  {t("scheda.app.gateCell", { env: c.environment, result: c.result ? (lookup(`scheda.app.gateResult.${c.result}`) ?? c.result) : t("scheda.app.gateNoDecision") })}
+                  {t("scheda.app.gateCell", { env: nomeAmbiente(c.environment), result: c.result ? (lookup(`scheda.app.gateResult.${c.result}`) ?? c.result) : t("scheda.app.gateNoDecision") })}
                 </span>
                 {c.version && <span className="font-mono text-[11.5px] text-muted">{c.version}</span>}
               </li>

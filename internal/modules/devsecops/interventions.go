@@ -58,6 +58,10 @@ type Intervention struct {
 	CVEs        []string   `json:"cves"`
 	CVECount    int        `json:"cve_count"`
 	tally       vulnTally  // le CVE della riga, per i totali; nil se la riga è un rilievo solo
+	free        vulnTally  // tra quelle, le CVE che nessuno ha in carico
+	// Important: la riga si mostra di partenza (critiche e alte, rilievi del codice, già corrette, sfruttate); le
+	// medie e basse restano dietro «Anche medie e basse». La regola sta qui, per la pagina e per «Da fare».
+	Important bool `json:"important"`
 
 	// Update: la proposta aperta o in coda che lo risolve.
 	Update *InterventionUpdate `json:"update"`
@@ -264,8 +268,11 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			TeamID: b.TeamID, Team: b.Team, Supplier: b.Supplier, FindingIDs: []string{}, CVEs: []string{}, Where: []string{}, MaxSeverity: "info"}
 	}
 	sum := func(it *Intervention, rs []remedyRow) {
-		seen := vulnTally{}
+		seen, free := vulnTally{}, vulnTally{}
 		for _, r := range rs {
+			if !r.Assigned {
+				free.add(r.CVE, r.Sev)
+			}
 			if sevRank[r.Sev] > sevRank[it.MaxSeverity] {
 				it.MaxSeverity = r.Sev
 			}
@@ -279,7 +286,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		it.Count = len(seen)
 		it.Critical, it.High = seen.severities()
-		it.tally = seen
+		it.tally, it.free = seen, free
 		for c := range seen {
 			it.CVEs = append(it.CVEs, c)
 		}
@@ -400,8 +407,58 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return c.Count - a.Count
 	})
+	for i := range out.Items {
+		out.Items[i].Important = out.Items[i].important()
+	}
 	out.countOnce()
 	return out, nil
+}
+
+// important dice se la riga si vede di partenza.
+func (it *Intervention) important() bool {
+	switch it.Kind {
+	case "secret", "code", "config", "license":
+		return true
+	}
+	return it.State == InterventionReady || it.KEV || it.Critical+it.High > 0 || it.MaxSeverity == "critical" || it.MaxSeverity == "high"
+}
+
+// Backlog conta, con la regola della pagina Vulnerabilità, le vulnerabilità da correggere che si vedono di
+// partenza (stato «da fare», righe importanti): open sono tutte, free quelle che nessuno ha in carico e
+// freeCritical, tra queste, le critiche. È l'unico punto dove si calcola: «Da fare» legge da qui.
+func (l *InterventionList) Backlog() (open, free, freeCritical int) {
+	seen, seenFree := map[string]bool{}, map[string]bool{}
+	for _, it := range l.Items {
+		if it.State != InterventionTodo || !it.Important {
+			continue
+		}
+		if it.tally == nil { // rilievo solo: una vulnerabilità
+			open++
+			if it.free != nil {
+				free++
+				if it.MaxSeverity == "critical" {
+					freeCritical++
+				}
+			}
+			continue
+		}
+		for cve := range it.tally {
+			if k := it.ServiceID + "|" + cve; !seen[k] {
+				seen[k] = true
+				open++
+			}
+		}
+		for cve, sev := range it.free {
+			if k := it.ServiceID + "|" + cve; !seenFree[k] {
+				seenFree[k] = true
+				free++
+				if sev == "critical" {
+					freeCritical++
+				}
+			}
+		}
+	}
+	return open, free, freeCritical
 }
 
 // countOnce riempie Distinct e i totali. Una CVE in due pacchetti può stare in due righe: nei totali conta una
@@ -468,6 +525,9 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 		it.ID, it.Title, it.Package, it.File, it.Line, it.Count, it.MaxSeverity, it.DueAt, it.Overdue = v.ID, deref(v.Description), v.CVE, v.File, v.Line, 1, v.Severity, v.DueAt, v.Overdue
 		if it.Title == "" {
 			it.Title = v.CVE
+		}
+		if v.AssigneeID == nil {
+			it.free = vulnTally{v.ID: v.Severity}
 		}
 		it.Team, it.TeamID, it.FindingIDs, it.CVEs, it.CVECount, it.InProgress = v.Team, v.TeamID, []string{v.ID}, []string{v.CVE}, 1, v.Stage != "open"
 		countSeverity(&it, v.Severity)

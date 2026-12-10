@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { EtichettaTerzeParti, FiltroOrigine, envApi, useOrigine, type Installazione, type InstallazioneInput } from "../../ambienti";
+import { EtichettaTerzeParti, FiltroOrigine, envApi, useOrigine, type Installazione, type InstallazioneInput, nomeAmbiente } from "../../ambienti";
 import { api } from "../../api";
 import { useDebounced } from "../../casaApi";
 import { tr } from "../../i18n/core";
@@ -121,7 +121,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
           )}
         </td>
         <td className={CELLA}>
-          {i.environment}
+          {nomeAmbiente(i.environment)}
           {i.ignored && <span className="ml-2 border border-hair px-1 text-[11px] whitespace-nowrap text-muted" title={tr("ambienti.installazioni.ignorato_title")}>{tr("ambienti.installazioni.ignorato")}</span>}
         </td>
         <td className={CELLA}>

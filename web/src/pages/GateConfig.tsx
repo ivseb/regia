@@ -43,7 +43,8 @@ import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { Markdown } from "../markdown";
 import { GateVistaInsieme } from "./GateVistaInsieme";
 import { StoricoVersioni } from "./GateVersioni";
-import { MODES, appsTouched, blockingEnv, envLabel, isProductionEnv, modeName, paramsText } from "./gateConfigModel";
+import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
+import { MODES, appsTouched, blockingEnv, envLabel, isProductionEnv, modeName, paramsText, registraNomiDati, ruleWhen } from "./gateConfigModel";
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
 const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
@@ -70,6 +71,7 @@ export function GateConfigPage() {
   const t = useT();
   const cfg = useQuery({ queryKey: ["gate-config"], queryFn: gateApi.config });
   const c = cfg.data;
+  registraNomiDati(c?.facts);
   return (
     <>
       <PageHeader path={t("configurazione.path.devsecops")} title={t("configurazione.gate.gateDiRilascio")} />
@@ -127,7 +129,7 @@ function Environments({ cfg }: { cfg: GateConfig }) {
             >
               {envLabel(n)}
               <span className="ml-1.5 text-[11px] text-muted">
-                {isProductionEnv(cfg, n) && n !== "*" && !/^produzione/i.test(n) ? `${t("configurazione.gatevers.produzione")} · ` : ""}
+                {isProductionEnv(cfg, n) && n !== "*" && serveEtichettaProduzione(n, true) ? `${t("configurazione.gatevers.produzione")} · ` : ""}
                 {p ? modeName(p.mode).toLowerCase() : t("configurazione.gate.newLower")}
               </span>
             </button>
@@ -235,7 +237,7 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
     <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-5">
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={!edit}>
-          <legend className="label mb-1 p-0">{t("configurazione.gate.whatGateDoes", { env: env === "*" ? t("configurazione.gate.tuttiGliAltri2") : env })}</legend>
+          <legend className="label mb-1 p-0">{t("configurazione.gate.whatGateDoes", { env: env === "*" ? t("configurazione.gate.tuttiGliAltri2") : nomeAmbiente(env) })}</legend>
           {MODES.map((m) => (
             <label key={m.key} className="flex items-start gap-2">
               <input type="radio" className="mt-1" name={`mode-${env}`} checked={draft.mode === m.key} onChange={() => setDraft({ ...draft, mode: m.key })} />
@@ -343,7 +345,7 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
                   className="btn btn-danger"
                   disabled={del.isPending}
                   onClick={() => {
-                    if (window.confirm(t("configurazione.gate.confirmRemoveRules", { env }))) del.mutate();
+                    if (window.confirm(t("configurazione.gate.confirmRemoveRules", { env: nomeAmbiente(env) }))) del.mutate();
                   }}
                 >
                   {t("configurazione.gate.togliLeRegole")}
@@ -383,7 +385,7 @@ function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Cha
   if (isNew) out.push({ label: tr("casa.gate.newEnvironment"), before: tr("casa.bozza.absent"), after: mode(after.mode) });
   out.push(
     ...diffFields([
-      { label: tr("configurazione.gate.whatGateDoes", { env: after.environment === "*" ? tr("configurazione.gate.tuttiGliAltri2") : after.environment }), before: before.mode, after: after.mode, format: (v) => mode(v as GatePolicy["mode"]) },
+      { label: tr("configurazione.gate.whatGateDoes", { env: after.environment === "*" ? tr("configurazione.gate.tuttiGliAltri2") : nomeAmbiente(after.environment) }), before: before.mode, after: after.mode, format: (v) => mode(v as GatePolicy["mode"]) },
       { label: tr("configurazione.gate.override"), before: before.override_enabled, after: after.override_enabled },
       { label: tr("configurazione.gate.duraAlMassimo"), before: before.override_hours, after: after.override_hours },
     ]),
@@ -531,7 +533,7 @@ function regolaSintesi(rule: GateRule): string {
   const p = rule.params ?? {};
   if (rule.kind === "acceptance" || rule.kind === "security_test" || rule.kind === "condition") {
     const when = asStr(p.when).trim();
-    return when ? tr("configurazione.gate.valeSoloQuandoRiga", { when }) : tr("configurazione.gate.valeSempre");
+    return when ? tr("configurazione.gate.valeSoloQuandoRiga", { when: ruleWhen(when) }) : tr("configurazione.gate.valeSempre");
   }
   return paramsText(p) || RULE_HELP[rule.kind];
 }

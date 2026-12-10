@@ -429,7 +429,7 @@ function ReleasesSection({ c }: { c: Certification }) {
             <td className="py-1 pr-2 break-words">
               <Link to="/rilasci/$id" params={{ id: p.id }} className="font-mono tabular" title={t("rilasci.certificazione.rilasci.apri")}>{p.version}</Link>
             </td>
-            <td className={`py-1 pr-2 break-words ${p.production ? "font-semibold" : "text-muted"}`}>{p.environment}</td>
+            <td className={`py-1 pr-2 break-words ${p.production ? "font-semibold" : "text-muted"}`}>{nomeAmbiente(p.environment)}</td>
             <td className="py-1 tabular">
               {p.planned_for ? t("ondata.rilasci.previsto", { data: fmtDate(p.planned_for) }) : t("ondata.rilasci.stato.planned")}
             </td>
@@ -686,7 +686,7 @@ function GateSection({ c }: { c: Certification }) {
           {c.gate.map((g, i) => (
             <li key={i} className={rowCls}>
               <span className="min-w-0 break-words">
-                {g.service || "—"} <span className="font-mono">{g.version}</span> <span className="text-muted">· {g.environment} · {fmtDate(g.at)}</span>
+                {g.service || "—"} <span className="font-mono">{g.version}</span> <span className="text-muted">· {nomeAmbiente(g.environment)} · {fmtDate(g.at)}</span>
               </span>
               <span className="text-right">
                 <span className={`font-semibold ${GATE[g.outcome]?.tone ?? ""}`}>{GATE[g.outcome] ? t(GATE[g.outcome].k) : g.outcome}</span>
@@ -713,7 +713,7 @@ function GateSection({ c }: { c: Certification }) {
             return (
               <li key={i} className="flex min-w-0 flex-col border-b border-hair py-1">
                 <span className="min-w-0 break-words">
-                  {a.service} <span className="font-mono">{a.version}</span> <span className="text-muted">· {a.environment}</span>
+                  {a.service} <span className="font-mono">{a.version}</span> <span className="text-muted">· {nomeAmbiente(a.environment)}</span>
                 </span>
                 <span className={`text-[0.9em] ${a.approved_by ? "" : "text-flag"}`}>{parts.length ? parts.join(", ") : t("rilasci.certificazione.approvazioni.nessuna")}</span>
               </li>

@@ -38,7 +38,7 @@ import { Percorso } from "./vulnerabilita/Percorso";
 import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
 import type { CVEFilters } from "../vulnApi";
-import { ALL_ENVS, AmbienteScelto, EtichettaTerzeParti, FiltroOrigine, useAmbiente, useOrigine } from "../ambienti";
+import { ALL_ENVS, AmbienteScelto, EtichettaTerzeParti, FiltroOrigine, useAmbiente, useOrigine, nomeAmbiente } from "../ambienti";
 import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
 import { AssignDialog } from "./devsecops/Assegna";
 import { ChiPuoFarlo } from "./ChiPuoFarlo";
@@ -193,7 +193,7 @@ function DoveGira({ where }: { where?: Item["where"] }) {
       {where.map((w, i) => (
         <span key={w.environment}>
           {i > 0 && " · "}
-          <span className={w.production ? "font-semibold" : ""}>{w.environment}</span> <span className="font-mono tabular">{w.version}</span>
+          <span className={w.production ? "font-semibold" : ""}>{nomeAmbiente(w.environment)}</span> <span className="font-mono tabular">{w.version}</span>
         </span>
       ))}
     </span>

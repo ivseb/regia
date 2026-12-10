@@ -301,6 +301,26 @@ func TestGateRilascio(t *testing.T) {
 	if md := decOf(man); md["can_override"] != true || md["override_by"] != nil || int(md["override_max_hours"].(float64)) != 24 {
 		t.Fatalf("chi scrive vede il pulsante e il massimo: %v", md)
 	}
+	// L27, pagina del rilascio: «Chiedi override» si decide con la stessa regola. Chi può vede can_override, chi non può
+	// non lo riceve affatto (il campo manca) e la richiesta riceve 403.
+	relGate := func(u *user) map[string]any {
+		t.Helper()
+		body := map[string]any{"items": []any{map[string]any{"application": "ORD", "environment": "prod", "version": "1.4.0", "change": ""}}}
+		items := list(u.do("POST", "/api/v1/devsecops/gate/release", body, http.StatusOK)["items"])
+		if len(items) != 1 {
+			t.Fatalf("gate del rilascio: attesa una voce, trovate %d", len(items))
+		}
+		return obj(items[0])
+	}
+	if rg := relGate(reader); rg["blocked"] != true {
+		t.Fatalf("il gate del rilascio deve risultare bloccato: %v", rg)
+	} else if _, c := rg["can_override"]; c {
+		t.Fatalf("chi non ha il permesso non riceve can_override: %v", rg)
+	}
+	if rg := relGate(man); rg["can_override"] != true {
+		t.Fatalf("chi ha il permesso riceve can_override: %v", rg)
+	}
+	reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "Senza permesso"}, http.StatusForbidden)
 	ov := man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "Hotfix urgente sul pagamento", "hours": 12}, http.StatusCreated)
 	if ov["status"] != "pending" || ov["environment"] != "prod" || int(ov["hours"].(float64)) != 12 {
 		t.Fatalf("override richiesto: %v", ov)

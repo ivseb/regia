@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FiltroOrigine, useOrigine } from "../../ambienti";
+import { FiltroOrigine, useOrigine, nomeAmbiente, serveEtichettaProduzione } from "../../ambienti";
 import {
   PERIODI, andamento, bloccata, daAnalizzare, filtra, gruppi, perChange, perGravita, perIntervallo, rispettoASettimana, servizi, somma,
   type Cruscotto, type CruscottoSearch, type Gruppo, type InstallazioneOggi, type Solo,
@@ -122,7 +122,7 @@ function Griglia({ d, items, per, search, cambia }: { d: Cruscotto; items: Insta
           <thead>
             <tr>
               <th scope="col"><span className="sr-only">{opzioni.find((o) => o.key === per)?.label}</span></th>
-              {ambienti.map((e) => <th key={e.name} scope="col" className="min-w-[120px] px-2.5 py-1 text-left text-[12.5px] font-semibold text-muted">{e.name}{e.production && e.name.toLowerCase() !== tr("pannelli.amb.produzione").toLowerCase() && <span className="block font-normal">{tr("pannelli.amb.produzione")}</span>}</th>)}
+              {ambienti.map((e) => <th key={e.name} scope="col" className="min-w-[120px] px-2.5 py-1 text-left text-[12.5px] font-semibold text-muted">{nomeAmbiente(e.name)}{serveEtichettaProduzione(e.name, e.production) && <span className="block font-normal">{tr("pannelli.amb.produzione")}</span>}</th>)}
             </tr>
           </thead>
           <tbody>

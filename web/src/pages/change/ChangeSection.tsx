@@ -10,6 +10,7 @@ import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
 import { ChangeReleasePlans } from "./PianificaDalChange";
 import { FinestraEPiano } from "./FinestraEPiano";
+import { nomeAmbiente } from "../../ambienti";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
 
@@ -86,7 +87,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {c.releases.map((r, i) => (
               <li key={i}>
-                {r.service} {r.version} · {r.environment}
+                {r.service} {r.version} · {nomeAmbiente(r.environment)}
                 {/* R7: «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
                 {r.production && !/^(prod|production|produzione)$/i.test(r.environment) ? ` · ${t("change.production")}` : ""} · {date(r.at)}
               </li>

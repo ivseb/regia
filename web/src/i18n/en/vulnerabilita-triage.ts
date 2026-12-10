@@ -60,7 +60,7 @@ export default {
   "vulnerabilita.cve.ordina_urgenza": "Most urgent first",
   "vulnerabilita.cve.ordina_applicazioni": "By affected applications",
   "vulnerabilita.cve.ordina_epss": "By likelihood of attack",
-  "vulnerabilita.cve.n_cve": { one: "{count} CVE", other: "{count} CVEs" },
+  "vulnerabilita.cve.n_cve": { one: "{count} different CVE", other: "{count} different CVEs" },
   "vulnerabilita.cve.nessuna": "No CVE with these filters.",
   "vulnerabilita.cve.da_correggere": { zero: "Nothing to fix", one: "{count} to fix", other: "{count} to fix" },
   "vulnerabilita.cve.in_applicazioni": { one: "in {count} application", other: "in {count} applications" },

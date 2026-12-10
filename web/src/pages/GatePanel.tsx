@@ -15,6 +15,7 @@ import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { Markdown } from "../markdown";
+import { nomeAmbiente } from "../ambienti";
 
 // ---------------------------------------------------------------------
 // Pezzi comuni
@@ -100,7 +101,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
       {!d.change && d.can_plan && d.version && (
         <Link
           to="/rilasci"
-          search={{ pianifica: true, applicazione: d.application.id, versione: d.version, ambiente: d.environment }}
+          search={{ pianifica: true, applicazione: d.application.id, versione: d.version, ambiente: nomeAmbiente(d.environment) }}
           className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
         >
           {t("ondata.rilasci.gate.pianifica")}
@@ -271,7 +272,7 @@ function Cell({ cell }: { cell: GateCell }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="min-w-[88px] font-semibold">{cell.environment}</span>
+        <span className="min-w-[88px] font-semibold">{nomeAmbiente(cell.environment)}</span>
         <span className="text-[12px] text-muted">
           {[
             cell.version ? tr("gate.pannello.versione", { version: cell.version }) : "",
@@ -281,7 +282,7 @@ function Cell({ cell }: { cell: GateCell }) {
           ].filter(Boolean).join(" · ")}
         </span>
       </div>
-      {cell.needs_input && <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">{tr("gate.pannello.nonSo", { env: cell.environment })}</p>}
+      {cell.needs_input && <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">{tr("gate.pannello.nonSo", { env: nomeAmbiente(cell.environment) })}</p>}
       {o && (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <Verdict o={o} />
@@ -371,7 +372,7 @@ function Prova({ cell, onClose }: { cell: GateCell; onClose: () => void }) {
         m.mutate(p);
       }}
     >
-      <p className="m-0 text-[13px] font-semibold">{tr("gate.prova.titolo")} {cell.application.key} · {cell.environment}</p>
+      <p className="m-0 text-[13px] font-semibold">{tr("gate.prova.titolo")} {cell.application.key} · {nomeAmbiente(cell.environment)}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("gate.prova.versione")}</span>
@@ -482,7 +483,7 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ResultBadge result={d.result} overridden={d.overridden} />
-        <span className="font-semibold">{d.environment}</span>
+        <span className="font-semibold">{nomeAmbiente(d.environment)}</span>
         {/* Nome e codice insieme (verifica per compiti): «Portale clienti · APP-MOB», non solo il codice. */}
         {showApp && (
           <Link to="/e/$key" params={{ key: d.application.key }} search={{ scheda: "gate" }} className="no-underline">
@@ -587,7 +588,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
         {items.map((o) => (
           <li key={o.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-semibold">{o.environment}</span>
+              <span className="font-semibold">{nomeAmbiente(o.environment)}</span>
               <span className={o.status === "approved" ? "text-ok" : o.status === "rejected" || o.status === "revoked" ? "text-danger" : "text-flag"}>{OVERRIDE_TEXT[o.status]}</span>
               {o.version && <span className="font-mono text-[12px]">{o.version}</span>}
               <span className="text-[12px] text-muted">

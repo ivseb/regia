@@ -55,7 +55,7 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	c := &GateConfig{CanEdit: CanConfigure(actor), Defaults: DefaultGateRules(true), Facts: map[string][]engine.FactInfo{}, Samples: map[string]string{}}
 	var err error
-	for _, typ := range []string{"application", "business_request"} {
+	for _, typ := range []string{"application", "business_request", "change", "project"} {
 		var sample string
 		if c.Facts[typ], sample, err = s.eng.TypeFacts(ctx, tx, actor, typ); err != nil {
 			return nil, err

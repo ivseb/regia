@@ -140,8 +140,6 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
   );
 }
 
-const GRAVE = new Set(["critical", "high"]);
-const CODICE = new Set(["secret", "code", "config", "license"]);
 const PRIME = 40;
 
 export type InterventiSearch = { app?: string; tutte?: boolean };
@@ -155,12 +153,13 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
   const apps = [...new Map((d?.items ?? []).filter((i) => i.application_ref).map((i) => [i.application_ref!, i.application ?? i.service]))].sort((a, b) => a[1].localeCompare(b[1]));
   const delleApp = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
-  const importanti = delleApp.filter((i) => i.state === "ready" || GRAVE.has(i.max_severity) || CODICE.has(i.kind) || i.kev || i.critical + i.high > 0);
+  const importanti = delleApp.filter((i) => i.important);
   const items = search.tutte ? delleApp : importanti;
   const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
   const stati = STATI.filter((s) => n(s) > 0);
   const totale = items.reduce((a, i) => a + i.distinct, 0);
-  const daFare = items.filter((i) => i.state === "todo").length;
+  // Vulnerabilità da correggere (non righe): lo stesso conto di «Da fare».
+  const daFare = n("todo");
   const minori = delleApp.length - importanti.length;
   return (
     <Pannello title={tr("pannelli.vulnerabilita")} testid="pannello-vulnerabilita" actions={<Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">{tr("prepara.link")}</Link>}>
@@ -173,6 +172,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
               <>
                 <b className="text-fg">{tr("pannelli.vul.segnalazioni", { count: totale })}, {tr("pannelli.vul.da_fare", { count: daFare })}.</b>
                 {n("ready") > 0 && <> {tr("pannelli.vul.gia_corrette", { count: n("ready") })}</>}
+                {minori > 0 && !search.tutte && <> {tr("pannelli.vul.nascoste", { count: minori })}</>}
               </>
             )}
           </p>

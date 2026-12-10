@@ -3,6 +3,18 @@
 // vista d'insieme («Gate di produzione: che cosa controlla») e lo storico delle versioni.
 import { lookup, tr } from "../i18n/core";
 import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../gateApi";
+import { phrase } from "../casa/gruppi";
+import { humanFact } from "./processEditor/model";
+import { nomeAmbiente } from "../ambienti";
+
+// I nomi dei dati (chiave → nome) per scrivere le condizioni a parole. Li registra chi ha letto la
+// configurazione del gate (la pagina e la vista d'insieme) prima di disegnare le righe.
+let nomiDati: Record<string, string> = {};
+export function registraNomiDati(facts: GateConfig["facts"] | undefined): void {
+  const m: Record<string, string> = {};
+  for (const list of Object.values(facts ?? {})) for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
+  nomiDati = m;
+}
 
 export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
   { key: "warn", get name() { return tr("configurazione.gate.mode.warn"); }, get help() { return tr("configurazione.gate.mode.warnHelp"); } },
@@ -19,15 +31,18 @@ export const modeName = (m: GatePolicy["mode"]): string => MODES.find((x) => x.k
 export function paramsText(params: Record<string, unknown> | undefined): string {
   const value = (v: unknown): string => {
     if (typeof v === "boolean") return v ? tr("configurazione.gate.param.yes") : tr("configurazione.gate.param.no");
-    if (Array.isArray(v)) return v.length === 0 ? tr("configurazione.gate.param.none") : v.every((x) => typeof x !== "object") ? v.join(", ") : tr("configurazione.gate.param.count", { count: v.length });
+    if (Array.isArray(v)) return v.length === 0 ? tr("configurazione.gate.param.none") : v.every((x) => typeof x !== "object") ? v.map((x) => lookup(`configurazione.gate.param.v.${String(x)}`) ?? String(x)).join(", ") : tr("configurazione.gate.param.count", { count: v.length });
     if (v == null || v === "") return tr("configurazione.gate.param.none");
     if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
     return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
   };
   return Object.entries(params ?? {})
-    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${value(v)}`)
+    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : value(v)}`)
     .join("; ");
 }
+
+/** Una condizione del gate in parole, con i nomi dei dati. */
+export const ruleWhen = (src: string): string => phrase(src, nomiDati);
 
 /** Lo stato di una regola: «blocca», «avvisa» o «spenta». */
 export function ruleState(r: GateRule): string {
@@ -43,7 +58,8 @@ export const ruleName = (r: GateRule): string => (r.kind === "condition" && r.la
 /** Nome dell'ambiente come si legge: l'iniziale maiuscola, «Tutti gli altri» per il jolly. */
 export function envLabel(name: string): string {
   if (name === "*") return tr("configurazione.gate.tuttiGliAltri");
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  const n = nomeAmbiente(name);
+  return n.charAt(0).toUpperCase() + n.slice(1);
 }
 
 export const isProductionEnv = (cfg: GateConfig, env: string): boolean => cfg.environments.find((e) => e.name === env)?.production ?? /^prod/.test(env);

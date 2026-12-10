@@ -17,6 +17,7 @@ import { useT } from "../i18n/react";
 import { moneyExact } from "../money";
 import { fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
 import { Markdown } from "../markdown";
+import { nomeAmbiente } from "../ambienti";
 
 type T = ReturnType<typeof useT>;
 
@@ -349,7 +350,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
       <Row k={t("crisi.impact.release")}>
         {r ? (
           <span>
-            <span className="font-mono">{r.version}</span> · {r.environment} · {fmtDateTime(r.at)}
+            <span className="font-mono">{r.version}</span> · {nomeAmbiente(r.environment)} · {fmtDateTime(r.at)}
             {r.suspect && <span className="ml-2 font-semibold text-flag">{t("crisi.impact.suspect", { hours: fmtNumber(hoursBefore) })}</span>}
           </span>
         ) : (

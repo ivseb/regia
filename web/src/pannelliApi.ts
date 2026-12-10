@@ -188,6 +188,8 @@ export type StatoIntervento = "todo" | "ready" | "nofix" | "decided";
 export type Intervento = {
   id: string;
   state: StatoIntervento;
+  /** Si mostra di partenza: la regola sta nel server, la stessa di «Da fare». */
+  important: boolean;
   kind: "library" | "image" | "vendor" | "version" | "secret" | "code" | "config" | "license" | "manual" | "decision";
   service_id: string;
   service: string;

@@ -99,6 +99,7 @@ func init() {
 		{"Nessun numero di change: serve per controllare l'approvazione in ServiceNow.", "No change number: it is needed to check the approval in ServiceNow."},
 		{"Nessuna richiesta di change collegata: la regola non si applica.", "No change request linked: the rule does not apply."},
 		{"Il change {x} è autorizzato ({via}: {ref}, il {date}).", "Change {x} is authorized ({via}: {ref}, on {date})."},
+		{"Il change {x} è autorizzato ({via}, approvato da {who}, il {date}).", "Change {x} is authorized ({via}, approved by {who}, on {date})."},
 		{"Il change {x} è autorizzato ({via}, il {date}).", "Change {x} is authorized ({via}, on {date})."},
 		{"modello standard", "standard model"},
 		{"responsabile dell'applicazione", "application owner"},

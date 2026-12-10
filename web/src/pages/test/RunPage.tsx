@@ -14,6 +14,7 @@ import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } f
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../markdown";
+import { nomeAmbiente } from "../../ambienti";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },
@@ -91,7 +92,7 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
           <Link to="/test/cicli/$id" params={{ id: d.cycle.id }}>
             {d.cycle.name}
           </Link>
-          {[d.cycle.application, d.cycle.version && t("testing.cycle.versionShort", { v: d.cycle.version }), d.cycle.environment, d.cycle.change_number]
+          {[d.cycle.application, d.cycle.version && t("testing.cycle.versionShort", { v: d.cycle.version }), d.cycle.environment && nomeAmbiente(d.cycle.environment), d.cycle.change_number]
             .filter(Boolean)
             .map((x) => ` · ${x}`)
             .join("")}

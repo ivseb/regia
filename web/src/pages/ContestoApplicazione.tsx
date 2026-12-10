@@ -12,6 +12,7 @@ import { moduleOn } from "../modules";
 import { Criticality, SectionTitle, ago, date } from "../ui";
 import { tr } from "../i18n/core";
 import { dataText } from "./DatiApplicazione";
+import { nomeAmbiente } from "../ambienti";
 
 type App = NonNullable<ElementDetail["application"]>;
 
@@ -72,7 +73,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
     r ? (
       <Link to="/rilasci/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
         {r.environment
-          ? tr("contesto.app.rilascio_valore", { servizio: r.service, versione: r.version, ambiente: r.environment, quando: date(r.at) })
+          ? tr("contesto.app.rilascio_valore", { servizio: r.service, versione: r.version, ambiente: nomeAmbiente(r.environment), quando: date(r.at) })
           : `${r.service} ${r.version} · ${tr("ambienti.pubblicata.breve")} · ${date(r.at)}`}
       </Link>
     ) : (
@@ -87,7 +88,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
       <span className="flex flex-col gap-0.5" data-testid="contesto-produzione">
         {c.production.map((p) => (
           <span key={p.service + p.environment}>
-            {tr("contesto.app.produzione_valore", { servizio: p.service, versione: p.version, ambiente: p.environment, quando: ago(p.since) })}
+            {tr("contesto.app.produzione_valore", { servizio: p.service, versione: p.version, ambiente: nomeAmbiente(p.environment), quando: ago(p.since) })}
           </span>
         ))}
         <Link to="/e/$key" params={{ key }} search={{ scheda: "produzione" }} className="text-[12.5px]">{tr("contesto.app.vedi_produzione")}</Link>

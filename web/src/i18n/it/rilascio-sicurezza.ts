@@ -12,7 +12,7 @@ export default {
   "rilascio.sicurezza.alte": { one: "{count} alta", other: "{count} alte" },
   "rilascio.sicurezza.kev": { one: "{count} usata in attacchi nel mondo", other: "{count} usate in attacchi nel mondo" },
   "rilascio.sicurezza.correggibili": { one: "{count} correggibile", other: "{count} correggibili" },
-  "rilascio.sicurezza.analisi_del": "Analisi del {data} ({scanner})",
+  "rilascio.sicurezza.analisi_del": "Analisi del {data}, fatta con {scanner}",
   "rilascio.sicurezza.solo_da_decidere": "Contano le vulnerabilità ancora da decidere: eccezioni, falsi positivi e «non ci riguarda» no.",
   "rilascio.sicurezza.nuove_da_allora": { one: "{count} critica o alta in più rispetto al rilascio", other: "{count} critiche o alte in più rispetto al rilascio" },
   "rilascio.sicurezza.meno_da_allora": { one: "{count} critica o alta in meno rispetto al rilascio", other: "{count} critiche o alte in meno rispetto al rilascio" },

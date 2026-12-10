@@ -759,9 +759,21 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		return nil, err
 	}
 	if ca.Authorized() {
-		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.AuthorizedAt.Format("02/01/2006"))
-		if ca.Ref != "" {
-			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.Ref, ca.AuthorizedAt.Format("02/01/2006"))
+		day := ca.AuthorizedAt.Format("02/01/2006")
+		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, changeViaLabel(ca.Via), day)
+		switch {
+		case ca.Ref != "" && ca.Via == ChangeViaStandard:
+			// Il riferimento del modello standard è il suo codice: si legge.
+			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.Ref, day)
+		case ca.AuthorizedBy != nil:
+			// Il riferimento di una decisione è un identificativo interno: si dice chi ha approvato.
+			var who string
+			if err := tx.QueryRow(ctx, `select coalesce(display_name, '') from members where id = $1::uuid`, *ca.AuthorizedBy).Scan(&who); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+			if who != "" {
+				msg = fmt.Sprintf("Il change %s è autorizzato (%s, approvato da %s, il %s).", ca.Number, changeViaLabel(ca.Via), who, day)
+			}
 		}
 		link := ""
 		if ca.ElementID != nil {

@@ -11,6 +11,7 @@ import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { Dialog } from "../work-ui";
 import { Apri, Azione, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parti";
+import { nomeAmbiente } from "../../ambienti";
 
 export type SviluppoSearch = { vista?: "aggiornamenti"; app?: string; chi?: "persone" | "robot"; attenzione?: boolean };
 
@@ -145,7 +146,7 @@ export function NomeRamo({ b }: { b: Ramo }) {
       )}
       {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="nome"><Mono>{b.ref}</Mono></a> : <Mono>{b.ref}</Mono>}
       {b.target && <span className="text-[13px] text-muted"> {tr("pannelli.svi.verso", { target: b.target })}</span>}
-      {b.environment && <span className="block text-[13px] text-muted">{tr("pannelli.svi.alimenta", { env: b.environment })}</span>}
+      {b.environment && <span className="block text-[13px] text-muted">{tr("pannelli.svi.alimenta", { env: nomeAmbiente(b.environment) })}</span>}
       {b.attention && <span className="block text-[13.5px] font-semibold text-flag" data-testid="attenzione">{testoAttenzione(b.attention)}</span>}
     </>
   );

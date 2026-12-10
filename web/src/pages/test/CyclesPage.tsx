@@ -14,6 +14,7 @@ import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
 import { KindProjectFields, kindName } from "./Accettazione";
 import { CYCLE_KINDS } from "../../testingApi";
 import type { Key } from "../../i18n/core";
+import { nomeAmbiente } from "../../ambienti";
 
 export type CyclesSearch = { stato?: string; q?: string; tipo?: string };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
@@ -124,7 +125,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
 
 function CycleRow({ c }: { c: CycleBrief }) {
   const t = useT();
-  const where = [c.application?.title, c.version && t("testing.cycle.versionShort", { v: c.version }), c.environment, c.change_number].filter(Boolean).join(" · ");
+  const where = [c.application?.title, c.version && t("testing.cycle.versionShort", { v: c.version }), c.environment && nomeAmbiente(c.environment), c.change_number].filter(Boolean).join(" · ");
   return (
     <li className="grid gap-x-4 gap-y-1 border-b border-hair py-2.5 md:grid-cols-[minmax(0,1fr)_16rem]">
       <span className="flex min-w-0 flex-col">

@@ -200,9 +200,17 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 			v.Settings.Formula = &f
 			for _, k := range f.deps() {
 				ref := FieldRef{Key: k, Name: k}
+				found := false
 				for _, o := range all {
 					if o.Key == k {
-						ref.Name = o.Name
+						ref.Name, found = o.Name, true
+					}
+				}
+				if !found {
+					// Un campo che il tipo non porta a livello di organizzazione (di un progetto, di uno spazio): il nome è nella definizione.
+					var name string
+					if err := tx.QueryRow(ctx, `select name from field_defs where key = $1 order by archived limit 1`, k).Scan(&name); err == nil && name != "" {
+						ref.Name = name
 					}
 				}
 				v.DependsOn = append(v.DependsOn, ref)

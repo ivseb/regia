@@ -11,6 +11,7 @@ import { ErrorNote, Loading } from "../../ui";
 import { BarraGravi, Legenda, Lineetta } from "./grafici";
 import { Azione, Gravi, Mono, NomeServizio, Sezione, giorno, gravi, quando } from "./parti";
 import { Differenza, EsitoPipeline, FaiSulRamo, NomeRamo } from "./Sviluppo";
+import { nomeAmbiente, serveEtichettaProduzione } from "../../ambienti";
 
 const coppia = (c: number, h: number) => `${fmtNumber(c)} / ${fmtNumber(h)}`;
 
@@ -74,8 +75,8 @@ export function TabellaInstallazioni({ items, perAmbiente, testid }: { items: In
             <td className="intera">
               {perAmbiente ? (
                 <>
-                  <b>{x.environment}</b>
-                  <span className="block text-[13px] text-muted">{[x.production && x.environment.toLowerCase() !== tr("pannelli.amb.produzione").toLowerCase() ? tr("pannelli.amb.produzione") : "", piuServizi ? x.service : ""].filter(Boolean).join(", ")}</span>
+                  <b>{nomeAmbiente(x.environment)}</b>
+                  <span className="block text-[13px] text-muted">{[serveEtichettaProduzione(x.environment, x.production) ? tr("pannelli.amb.produzione") : "", piuServizi ? x.service : ""].filter(Boolean).join(", ")}</span>
                 </>
               ) : (
                 <>
@@ -136,7 +137,7 @@ function Rilasciato({ b }: { b: Ramo }) {
     <>
       {b.runs.map((r) => (
         <span key={r.environment + r.version} className="block">
-          {r.environment}: <Mono>{r.version}</Mono>{r.exact && <span className="text-[13px] text-ok"> {tr("pannelli.cru.ramo.aggiornato")}</span>}{r.temporary && <span className="text-[13px] text-muted"> {tr("pannelli.cru.ramo.temporaneo")}</span>}
+          {nomeAmbiente(r.environment)}: <Mono>{r.version}</Mono>{r.exact && <span className="text-[13px] text-ok"> {tr("pannelli.cru.ramo.aggiornato")}</span>}{r.temporary && <span className="text-[13px] text-muted"> {tr("pannelli.cru.ramo.temporaneo")}</span>}
         </span>
       ))}
       {b.runs.length === 0 && <span className="text-muted">{b.released ? tr("pannelli.cru.ramo.pubblicata", { version: b.released, day: giorno(b.released_at) }) : tr("pannelli.cru.ramo.non_gira")}</span>}

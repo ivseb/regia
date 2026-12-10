@@ -12,6 +12,7 @@ import { Dialog } from "../work-ui";
 import { OP_KINDS, dettagli, doveSbloccare, gruppoStato, pulsante, statoDelTipo, type OpAvailability, type OpGroup, type OpKind } from "../../vulnOps";
 import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
 import { day } from "./parti";
+import { nomeAmbiente } from "../../ambienti";
 
 const PAGE = 50;
 
@@ -285,7 +286,7 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
           ) : (
             <span className="text-muted">{tr("governance.vulnerabilities.senza_applicazione")}</span>
           )}
-          <span className="block text-muted">{op.service}{op.environment ? ` · ${op.environment}` : ""}</span>
+          <span className="block text-muted">{op.service}{op.environment ? ` · ${nomeAmbiente(op.environment)}` : ""}</span>
         </div>
         <div className="min-w-0 text-[12.5px]"><StatoOperazione op={op} /></div>
         <div className="text-[12.5px] md:text-right">

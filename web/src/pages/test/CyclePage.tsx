@@ -15,6 +15,7 @@ import { CycleDialog, StartButton } from "./CyclesPage";
 import { AcceptanceBlock, kindName } from "./Accettazione";
 import { RegressionProposals } from "./RegressionProposals";
 import { Markdown } from "../../markdown";
+import { nomeAmbiente } from "../../ambienti";
 
 export function CyclePage({ id }: { id: string }) {
   const t = useT();
@@ -171,7 +172,7 @@ function CycleFacts({ d }: { d: CycleView }) {
     [t("test.kind.label"), kindName(t, d.kind)],
     [t("test.project.label"), d.project ? <Link to="/e/$key" params={{ key: d.project.key }}>{d.project.key} {d.project.title}</Link> : "—"],
     [t("testing.cycle.version"), d.version || "—"],
-    [t("testing.cycle.environment"), d.environment || "—"],
+    [t("testing.cycle.environment"), d.environment ? nomeAmbiente(d.environment) : "—"],
     [
       t("testing.cycle.change"),
       d.change_number ? (

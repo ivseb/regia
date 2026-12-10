@@ -9,6 +9,7 @@ import { gateApi, type GateAccepted, type GateReason, type ReleaseGate, type Rel
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ReasonList } from "./GatePanel";
+import { nomeAmbiente } from "../ambienti";
 
 /** Lo stato del gate delle versioni di un rilascio. Senza versioni da chiedere (o `enabled` falso) non chiama il server. */
 export function useGateRilascio(items: ReleaseGateItem[], enabled = true) {
@@ -40,13 +41,13 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
             <div key={`${g.application.id}|${g.version}`} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
-                <span className="text-muted"> · {t("rilasci.gate.in", { env: g.environment })}</span>
+                <span className="text-muted"> · {t("rilasci.gate.in", { env: nomeAmbiente(g.environment) })}</span>
                 {g.mode !== "block" && <span className="text-muted"> · {t("rilasci.gate.modo", { mode: g.mode })}</span>}
               </p>
               <MotiviDelGate reasons={g.reasons.filter((r) => r.status === "fail")} />
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                 <Link to="/e/$key" params={{ key: g.application.key }} search={{ scheda: "gate" }} data-testid="gate-apri-pannello">{g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}</Link>
-                {canConfigure && <Link to="/configurazione/gate" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: g.environment })}</Link>}
+                {canConfigure && <Link to="/configurazione/gate" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: nomeAmbiente(g.environment) })}</Link>}
               </p>
             </div>
           ))}
@@ -58,7 +59,7 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {avanti.map((g) => (
               <li key={`${g.application.id}|${g.version}`} data-how={g.accepted!.how}>
-                <span className="font-semibold">{nome(g)}</span>: <Chi a={g.accepted!} env={g.environment} />
+                <span className="font-semibold">{nome(g)}</span>: <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />
               </li>
             ))}
           </ul>

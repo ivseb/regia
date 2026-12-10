@@ -3,7 +3,7 @@
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -451,8 +451,8 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
               <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.devsecops.servizio")}</th>
               {envs.map((e) => (
                 <th key={e.id} scope="col" className="border-b-2 border-rule px-3">
-                  {e.name}
-                  {e.production && !/prod/i.test(e.name) && <span className="ml-1 font-mono text-[10px] text-muted normal-case">{tr("governance.devsecops.produzione_2")}</span>}
+                  {nomeAmbiente(e.name)}
+                  {serveEtichettaProduzione(e.name, e.production) && <span className="ml-1 font-mono text-[10px] text-muted normal-case">{tr("governance.devsecops.produzione_2")}</span>}
                 </th>
               ))}
             </tr>

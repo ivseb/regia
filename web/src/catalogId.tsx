@@ -7,7 +7,8 @@ export function CatalogId({ code, itemKey, className = "" }: { code?: string | n
   return (
     <span className={`font-mono ${className}`}>
       <span className="font-semibold">{code}</span>
-      <span className="ml-1.5 text-[10.5px] font-normal text-muted" title={tr("governance.catalogid.chiave_dell_elemento_vale_come")}>
+      {" · "}
+      <span className="text-[10.5px] font-normal text-muted" title={tr("governance.catalogid.chiave_dell_elemento_vale_come")}>
         {itemKey}
       </span>
     </span>
