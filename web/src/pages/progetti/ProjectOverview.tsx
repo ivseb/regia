@@ -83,13 +83,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           }
         />
       ) : null}
-      {/* Col piano ancora vuoto restano in vista la fase in corso e i cancelli in attesa: prima stavano in «Fasi». */}
-      {empty && (
-        <>
-          <GatesWaiting data={q.data} />
-          <CurrentPhase data={q.data} onTab={onTab} />
-        </>
-      )}
+      {/* Col piano ancora vuoto restano in vista i cancelli in attesa (prima stavano in «Fasi»); la fase in corso è più sotto. */}
+      {empty && <GatesWaiting data={q.data} />}
       {empty ? null : (
         <>
           <Head data={q.data} refKey={refKey} />
