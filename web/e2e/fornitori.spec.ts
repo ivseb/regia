@@ -90,7 +90,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   await panel.getByRole("button", { name: "Affida", exact: true }).click();
   const [y, m, d] = proposed.split("-");
   const endIt = `${d}/${m}/${y}`;
-  await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(`In corso fino al ${endIt}`);
+  await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(new RegExp(`In corso fino al(l'| )${endIt}`));
   await reteFerma(page);
   expect(await axeSerious(page), "accessibilità della gestione dei fornitori").toEqual([]);
 
@@ -109,7 +109,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   // --- Nella scheda dell'applicazione: «Affidata a … fino al …», con il collegamento alla gestione.
   await page.goto(`/e/${appKey}`);
   const line = page.getByTestId("affidata-a");
-  await expect(line).toContainText(`Affidata a ${supplierName} fino al ${endIt}`);
+  await expect(line).toContainText(new RegExp(`Affidata a ${supplierName} fino al(l'| )${endIt}`));
   await expect(line.getByRole("link", { name: "Gestisci" })).toBeVisible();
   await req.dispose();
 

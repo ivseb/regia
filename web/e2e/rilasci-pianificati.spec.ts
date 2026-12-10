@@ -69,7 +69,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
   await main.getByRole("button", { name: "Genera la certificazione" }).click();
   const conferma = page.getByTestId("conferma-certificazione");
   if (await conferma.isVisible()) await conferma.getByRole("button", { name: "Genera lo stesso" }).click();
-  await expect(main.getByText(/Versione 1, generata il .* da Irene Fabbri\./)).toBeVisible();
+  await expect(main.getByText(/Versione 1, generata (il |l').* da Irene Fabbri\./)).toBeVisible();
 
   // Nell'elenco il rilascio si trova filtrando per change.
   await page.goto(`/rilasci?change=${r.key}`);

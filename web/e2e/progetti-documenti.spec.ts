@@ -58,7 +58,7 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   await page.goto(`/e/${p.key}?scheda=documenti`);
   const elenco = page.getByTestId("progetto-documenti-elenco");
   await expect(elenco.getByRole("link", { name: new RegExp(`${titolo}: scheda di progetto`) })).toBeVisible();
-  await expect(elenco).toContainText("aggiornata il");
+  await expect(elenco).toContainText(/aggiornata (il |l')/);
   await expect(page.getByText("Nessun documento collegato")).toHaveCount(0);
   await foto(page, "documenti-elenco");
   await req.dispose();

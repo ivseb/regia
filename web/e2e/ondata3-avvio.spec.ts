@@ -184,7 +184,7 @@ test("ripristina il pacchetto di partenza: un processo modificato torna all'orig
   await riga.getByRole("button", { name: /Ripristina il pacchetto di partenza/ }).click();
   await riga.getByRole("button", { name: "Conferma il ripristino" }).click();
   await expect(riga).toHaveAttribute("data-state", "original");
-  await expect(riga).toContainText("ripristinato il");
+  await expect(riga).toContainText(/ripristinato (il |l')/);
 });
 
 test("telefono a 375 px: niente scorrimento orizzontale e bersagli da 44 px", async ({ page }) => {

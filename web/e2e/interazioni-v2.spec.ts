@@ -212,7 +212,7 @@ test("correzione delle ore approvate: la data della richiesta si legge", async (
 
   await login(page, "dev");
   await page.goto(`/tempo?settimana=${week}`);
-  await expect(page.getByText(/Hai chiesto una correzione il \d{1,2}\/\d{1,2}\/\d{4}/)).toBeVisible();
+  await expect(page.getByText(/Hai chiesto una correzione (il |l')\d{1,2}\/\d{1,2}\/\d{4}/)).toBeVisible();
   await expect(page.getByText("Hai chiesto una correzione il —")).toHaveCount(0);
   await admin.req.dispose();
   await dev.req.dispose();

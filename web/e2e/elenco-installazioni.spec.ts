@@ -64,7 +64,7 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
   await cerca.fill(svc);
   await expect(elenco.getByRole("status")).toHaveText("1 installazione");
   await elenco.getByLabel("Anche le dismesse").check();
-  await expect(staging).toContainText("dismessa il");
+  await expect(staging).toContainText(/dismessa (il |l')/);
 
   // --- Il nome porta alle installazioni dell'applicazione.
   await prod.getByRole("link", { name: nome }).click();

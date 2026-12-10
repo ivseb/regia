@@ -50,7 +50,7 @@ test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si
   await annulla.getByLabel("Perché la annulli").fill("Il presidente è in trasferta");
   await annulla.getByRole("button", { name: "Annulla la seduta" }).click();
   await expect(page.getByText("Seduta annullata", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Annullata il .* da Admin Demo: «Il presidente è in trasferta»/)).toBeVisible();
+  await expect(page.getByText(/Annullata (il |l').* da Admin Demo: «Il presidente è in trasferta»/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifica", exact: true })).toHaveCount(0);
   await s.admin.dispose();
 });
@@ -74,7 +74,7 @@ test("decisione: si corregge prima del verbale, si rettifica dopo, con la motiva
   await corr.getByRole("button", { name: "Correggi la decisione" }).click();
   await expect(corr).toHaveCount(0);
   await expect(punto.getByText("approvata con condizioni").first()).toBeVisible();
-  await expect(punto.getByText(/Corretta da Admin Demo il .*: era «presa d'atto», ora «approvata con condizioni»\. Perché: Il comitato aveva approvato con condizioni/)).toBeVisible();
+  await expect(punto.getByText(/Corretta da Admin Demo (il |l').*: era «presa d'atto», ora «approvata con condizioni»\. Perché: Il comitato aveva approvato con condizioni/)).toBeVisible();
   // Verbale approvato: il punto non cambia, la rettifica è un atto nuovo del presidente.
   await call(s.admin, "POST", `/api/v1/governance/meetings/${s.meetingId}/minutes/approve`);
   await page.reload();
@@ -87,7 +87,7 @@ test("decisione: si corregge prima del verbale, si rettifica dopo, con la motiva
   await rett.getByRole("button", { name: "Registra la rettifica" }).click();
   await expect(rett).toHaveCount(0);
   await expect(punto.getByText("rinviata · rettificata")).toBeVisible();
-  await expect(punto.getByText(/Rettificata dopo il verbale da Admin Demo il .*: ora «rinviata», nel verbale «approvata con condizioni»/)).toBeVisible();
+  await expect(punto.getByText(/Rettificata dopo il verbale da Admin Demo (il |l').*: ora «rinviata», nel verbale «approvata con condizioni»/)).toBeVisible();
   await s.admin.dispose();
 });
 

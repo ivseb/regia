@@ -63,7 +63,7 @@ test("il cambio dal Profilo è immediato, senza ricaricare, e resta", async ({ p
   const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: "Report", expires_in_days: 30, scopes: [] });
   await page.reload();
   const expiresIt = new Date(tok.item.expires_at).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
-  await expect(page.getByText(`Scade il ${expiresIt}`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`Scade (il |l')${expiresIt}`))).toBeVisible();
 
   // Segno nella pagina: se la pagina si ricarica, sparisce.
   await page.evaluate(() => ((window as unknown as { __segno: number }).__segno = 1));

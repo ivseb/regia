@@ -66,7 +66,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   const promessa = prenSeduta.getByTestId("promessa-esito");
   await expect(promessa.getByTestId("promessa-data")).not.toHaveValue("");
   await promessa.getByRole("button", { name: "Prometti la data" }).click();
-  await expect(page.getByTestId("esito-atteso-seduta")).toContainText("attese entro il");
+  await expect(page.getByTestId("esito-atteso-seduta")).toContainText(/attese entro (il |l')/);
   await expectNoHorizontalScroll(page);
   await page.setViewportSize({ width: 375, height: 900 });
   await expectNoHorizontalScroll(page);
@@ -74,7 +74,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.goto(`/e/${prj.key}?scheda=agenda`);
-  await expect(page.getByTestId("esito-atteso")).toContainText("attese entro il");
+  await expect(page.getByTestId("esito-atteso")).toContainText(/attese entro (il |l')/);
 
   // La consegna dell'esito chiude la scadenza.
   await page.goto(`/governance/sedute/${meeting}`);

@@ -44,7 +44,7 @@ test("ore approvate: la persona chiede la correzione e chi ha approvato riapre l
   const dialogo = page.getByRole("dialog");
   await dialogo.getByLabel("Cosa va corretto").fill(motivo);
   await dialogo.getByRole("button", { name: "Invia la richiesta" }).click();
-  await expect(page.getByText(/Hai chiesto una correzione il/)).toBeVisible();
+  await expect(page.getByText(/Hai chiesto una correzione (il |l')/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Chiedi una correzione" })).toHaveCount(0);
 
   // Chi ha approvato la trova tra le settimane da decidere e la riapre.

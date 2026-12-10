@@ -61,7 +61,7 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
 
   await expect(page.getByTestId("etichetta-a-mano")).toBeVisible();
   const provenienza = page.getByTestId("provenienza-rilascio");
-  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText("Dichiarato a mano da Irene Fabbri il");
+  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText(/Dichiarato a mano da Irene Fabbri (il |l')/);
   await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText("Installata dal fornitore");
   await expect(page.getByTestId("prossimo-passo-testo")).toHaveAttribute("data-passo", "certify");
   await expect(page.getByTestId("note-markdown")).toContainText("Dichiarato a mano da Irene Fabbri");

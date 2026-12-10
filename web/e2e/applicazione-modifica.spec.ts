@@ -103,7 +103,7 @@ test("incidente con dati personali: chi lo gestisce vede la scadenza del Garante
   await expect(band).toContainText(app.name);
   await expect(band).toContainText("nessuna scadenza");
   await expect(band.getByRole("timer")).toHaveCount(0);
-  await expect(band).toContainText(/Avviso al DPO partito il .+Chiara Russo/);
+  await expect(band).toContainText(/Avviso al DPO partito (il |l').+Chiara Russo/);
   // L'incident manager non ha la Vista DPO: il collegamento non c'è.
   await expect(band.getByRole("link", { name: "Apri la vista DPO" })).toHaveCount(0);
 });

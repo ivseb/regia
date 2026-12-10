@@ -42,7 +42,7 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
   await expect(invia).toBeDisabled();
   await form.getByLabel("Perché non ti serve più?").fill("Lo ha già fatto un altro reparto.");
   await invia.click();
-  await expect(page.getByTestId("ritiro-chiesto")).toContainText("Hai chiesto di chiuderla il");
+  await expect(page.getByTestId("ritiro-chiesto")).toContainText(/Hai chiesto di chiuderla (il |l')/);
   await expect(page.getByTestId("ritiro-chiesto")).toContainText("la decide");
   await page.context().clearCookies();
 

@@ -87,7 +87,7 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
   await breach.getByRole("button", { name: "Registra la notifica" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("listitem").filter({ hasText: incTitle }).getByText(/Notificata il .*nei termini/)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: incTitle }).getByText(/Notificata (il |l').*nei termini/)).toBeVisible();
 
   // Flussi: il trattamento con la sua applicazione.
   await page.getByRole("tab", { name: "Flussi di dati" }).click();

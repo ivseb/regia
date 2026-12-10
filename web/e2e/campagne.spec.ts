@@ -129,7 +129,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(page.getByRole("status").filter({ hasText: `Campagna ${cmp} chiusa.` })).toBeVisible();
   await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toHaveCount(0);
   await page.getByRole("group", { name: "Stato delle campagne" }).getByRole("button", { name: "Chiuse" }).click();
-  await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toContainText("chiusa il");
+  await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toContainText(/chiusa (il |l')/);
 
   // --- Renovate nel dettaglio dell'applicazione: l'aggiornamento di express è in rosso e viene prima.
   const ups = await call<{ items: { service_id: string; ref: string; risk: string }[] }>(req, "GET", `/api/v1/devsecops/dependency-updates?service=${svcB}`);
