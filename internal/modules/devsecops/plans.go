@@ -190,6 +190,8 @@ type ReleaseRow struct {
 	// RunningIn: per una versione pubblicata (senza un ambiente suo), gli ambienti dove gira adesso.
 	// Vuoto: non risulta installata.
 	RunningIn []string `json:"running_in"`
+	// Manual: il rilascio è stato dichiarato a mano, senza pipeline (plans_manual.go).
+	Manual *ManualDecl `json:"manual,omitempty"`
 }
 
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
@@ -246,8 +248,9 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 				c.number as change_number, re.ref as request_key, re.title as request_title, p.id::text as plan_id,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and (mi.release_id = r.id or mi.plan_id = p.id)) as manual_items,
 				r.released_at as sort_at, case when r.environment_id is null then coalesce(cardinality(pub.envs), 0) > 0 else cur.is_current end as is_cur,
-				coalesce(pub.envs, '{}') as running_in
+				coalesce(pub.envs, '{}') as running_in, r.manual_at, mby.display_name as manual_by, r.manual_reason
 			from releases r
+			left join members mby on mby.tenant_id = r.tenant_id and mby.id = r.manual_by
 			cross join lateral (select not exists (
 				select 1 from releases r2 where r2.tenant_id = r.tenant_id and r2.service_id = r.service_id and r2.environment_id is not distinct from r.environment_id
 				  and (r2.released_at, r2.id) > (r.released_at, r.id)) and not exists (
@@ -273,7 +276,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 				p.status, null::timestamptz, to_char(p.planned_for, 'YYYY-MM-DD'),
 				c.number, re.ref, re.title, p.id::text,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
-				coalesce(p.planned_for::timestamptz, p.created_at), false, '{}'::text[]
+				coalesce(p.planned_for::timestamptz, p.created_at), false, '{}'::text[], null::timestamptz, null::text, null::text
 			from release_plans p
 			left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 			left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
@@ -287,7 +290,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			where p.release_id is null
 		)
 		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
-			change_number, request_key, request_title, plan_id, manual_items, is_cur, running_in
+			change_number, request_key, request_title, plan_id, manual_items, is_cur, running_in, manual_at, manual_by, manual_reason
 		from x
 		where ($1 = '' or strpos(upper(coalesce(change_number, '')), upper($1)) > 0 or upper(coalesce(request_key, '')) = upper($1))
 		  and ($2 = '' or lower(environment) = lower($2) or $2 in (select lower(n) from unnest(running_in) n))
@@ -300,8 +303,14 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseRow, error) {
 		var x ReleaseRow
+		var manualAt *time.Time
+		var manualBy, manualReason *string
 		err := r.Scan(&x.Kind, &x.ID, &x.Version, &x.Service, &x.Application, &x.AppCode, &x.AppKey, &x.Space, &x.Environment, &x.Production,
-			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current, &x.RunningIn)
+			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current, &x.RunningIn,
+			&manualAt, &manualBy, &manualReason)
+		if manualAt != nil {
+			x.Manual = &ManualDecl{By: manualBy, At: manualAt.UTC(), Reason: deref(manualReason)}
+		}
 		if x.At != nil {
 			t := x.At.UTC()
 			x.At = &t

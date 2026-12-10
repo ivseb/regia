@@ -556,6 +556,12 @@ func (s *Service) IngestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) (*Receipt, error) {
+	return s.ingestReleaseAs(ctx, tx, actor, r, false)
+}
+
+// ingestReleaseAs è l'ingest del rilascio; manual: lo registra a mano il release manager (plans_manual.go),
+// quindi un servizio nuovo nasce dall'interfaccia e non risulta visto da una pipeline.
+func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release, manual bool) (*Receipt, error) {
 	version := clip(r.Version, 200)
 	if version == "" {
 		return nil, engine.Required("version", "serve la versione rilasciata")
@@ -568,7 +574,11 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	ref, err := s.ensureService(ctx, tx, actor, r.Service, "pipeline", true)
+	source, touch := "pipeline", true
+	if manual {
+		source, touch = "manual", false
+	}
+	ref, err := s.ensureService(ctx, tx, actor, r.Service, source, touch)
 	if err != nil {
 		return nil, err
 	}

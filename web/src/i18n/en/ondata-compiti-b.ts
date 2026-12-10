@@ -61,7 +61,6 @@ export default {
 
   "ondata.rilasci.pianificato_da": "Planned by {nome} on {quando}.",
   "ondata.rilasci.pianificato_il": "Planned on {quando}.",
-  "ondata.rilasci.senza_change": "The change or request is missing: without it the gate does not know which request the release belongs to, and the certification cannot be generated. Cancel the release and plan it again with the change or the request.",
   "ondata.rilasci.aggancio": "When the pipeline declares version {versione} in {ambiente}, the release is attached to this one and keeps the items added by hand.",
   "ondata.rilasci.annullato_da": "Cancelled by {nome} on {quando}: {motivo}",
   "ondata.rilasci.annulla": "Cancel the planned release",

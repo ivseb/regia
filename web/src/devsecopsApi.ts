@@ -57,7 +57,12 @@ export type Release = {
   /** Chi ha inviato il rilascio a Regia (il membro del token della pipeline) e quando. */
   received_by?: string | null;
   received_at?: string | null;
+  /** Dichiarato a mano dal release manager, senza pipeline: chi, quando e perché (devsecops/plans_manual.go). */
+  manual?: ManualDecl | null;
 };
+
+/** La dichiarazione a mano di un rilascio. */
+export type ManualDecl = { by: string | null; at: string; reason: string };
 
 export type CVECounts = VulnSummary & {
   image: { critical: number; high: number };

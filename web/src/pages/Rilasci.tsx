@@ -16,6 +16,7 @@ import { GateRecent } from "./GatePanel";
 import { DevsecopsTabs } from "./portafoglio-ui";
 import { Scelta } from "./devsecops/parti";
 import { FormAsset } from "./devsecops/RilascioAsset";
+import { ManualNote } from "./RilascioPianificato";
 
 export type ReleasesSearch = {
   change?: string;
@@ -188,7 +189,10 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
                 {r.service && r.service !== r.application && <span className="block text-[12px] text-muted">{r.service}</span>}
               </td>
               <td className={`px-3 py-2 ${r.production ? "font-semibold" : "text-muted"}`}>{whereText(t, r)}</td>
-              <td className={`px-3 py-2 ${STATUS_TONE[r.status]}`}>{t(STATUS_TEXT[r.status])}</td>
+              <td className={`px-3 py-2 ${STATUS_TONE[r.status]}`}>
+                {t(STATUS_TEXT[r.status])}
+                {r.manual && <ManualNote m={r.manual} className="block max-w-[260px] text-[12px] font-normal text-flag" testId="riga-a-mano" />}
+              </td>
               <td className="px-3 py-2 tabular">
                 {r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : "—"}
               </td>

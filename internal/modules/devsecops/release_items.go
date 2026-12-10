@@ -88,6 +88,9 @@ type ReleaseDetail struct {
 	Arrived  []ArrivedEnv     `json:"arrived"`
 	// Changes: commit, CVE e pacchetti cambiati rispetto al rilascio precedente (release_changes.go).
 	Changes *ReleaseChanges `json:"changes"`
+	// Next: il prossimo passo di un rilascio pianificato; Declare: la registrazione a mano (plans_manual.go).
+	Next    *NextStep    `json:"next"`
+	Declare *DeclareInfo `json:"declare"`
 }
 
 const maxReleaseItems = 500
@@ -136,6 +139,11 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}, Plan: plan}
 	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
 		return nil, err
+	}
+	if plan != nil {
+		if out.Next, err = nextStep(ctx, tx, plan); err != nil {
+			return nil, err
+		}
 	}
 	items, w, total, err := s.releaseItems(ctx, tx, actor, out.Release.ID)
 	if err != nil {
@@ -208,6 +216,13 @@ func (s *Service) planDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	out := &ReleaseDetail{Release: r, Window: ReleaseWindow{To: at}, Items: []ReleaseItem{}, Plan: p}
 	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	var err error
+	if out.Next, err = nextStep(ctx, tx, p); err != nil {
+		return nil, err
+	}
+	if out.Declare, err = declareInfo(ctx, tx, actor, p); err != nil {
 		return nil, err
 	}
 	items, err := s.planItems(ctx, tx, actor, p.ID)

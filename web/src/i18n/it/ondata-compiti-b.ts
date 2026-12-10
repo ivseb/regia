@@ -64,7 +64,6 @@ export default {
   // Pagina del rilascio pianificato
   "ondata.rilasci.pianificato_da": "Pianificato da {nome} il {quando}.",
   "ondata.rilasci.pianificato_il": "Pianificato il {quando}.",
-  "ondata.rilasci.senza_change": "Manca il change o la richiesta: senza, il gate non sa a quale richiesta legare il rilascio e la certificazione non si può generare. Annulla il rilascio e pianificalo di nuovo con il change o la richiesta.",
   "ondata.rilasci.aggancio": "Quando la pipeline dichiara la versione {versione} in {ambiente}, il rilascio si aggancia a questo e tiene gli elementi aggiunti a mano.",
   "ondata.rilasci.annullato_da": "Annullato da {nome} il {quando}: {motivo}",
   "ondata.rilasci.annulla": "Annulla il rilascio pianificato",

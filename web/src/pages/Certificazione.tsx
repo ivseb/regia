@@ -19,6 +19,7 @@ import { Select } from "../select";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { crumbs } from "../crumbs";
 import { ChangeFascicolo } from "./CertificazioneChange";
+import { ManualNote } from "./RilascioPianificato";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
@@ -410,7 +411,10 @@ function ReleasesSection({ c }: { c: Certification }) {
       <tbody>
         {c.releases.map((r) => (
           <tr key={r.id} className="border-b border-hair align-top">
-            <td className="py-1 pr-2 break-words">{r.service}</td>
+            <td className="py-1 pr-2 break-words">
+              {r.service}
+              {r.manual && <ManualNote m={r.manual} className="block text-[12px] text-flag" testId="certificazione-a-mano" />}
+            </td>
             <td className="py-1 pr-2 break-words">
               <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={t("rilasci.certificazione.rilasci.apri")}>{r.version}</Link>
             </td>

@@ -25,6 +25,7 @@ import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { ReleaseChangesSection } from "./RilascioCosa";
+import { ManualNote, NextStepBox } from "./RilascioPianificato";
 
 const GROUPS = NOTE_GROUPS;
 
@@ -157,7 +158,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       </p>
       {p.asset && <p className="m-0 text-[13.5px]"><Link to="/rilasci" search={{ rilascio: p.change?.id }}>{t("pannelli.ril.parte_di", { asset: p.asset.title })}</Link></p>}
       <ChangeLine d={d} />
-      {!d.release.change && <p className="m-0 text-[13px] text-flag">{t("ondata.rilasci.senza_change")}</p>}
+      {!d.release.change && <p className="m-0 text-[13px] text-flag">{t("rilasci.pianificato.senza_change")}</p>}
       {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: p.environment })}</p>}
       {p.status === "cancelled" && (
         <p className="m-0 text-[13px]">
@@ -199,10 +200,17 @@ function Provenance({ d }: { d: ReleaseDetail }) {
   return (
     <section className="flex max-w-3xl flex-col gap-1 border-l-2 border-rule pl-3 text-[13px]" aria-label={t("ondata.rilasci.provenienza.titolo")} data-testid="provenienza-rilascio">
       <p className="m-0 font-semibold">{t("ondata.rilasci.provenienza.titolo")}</p>
-      <p className="m-0">
-        {r.environment ? t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) }) : t("ambienti.pubblicata.provenienza", { data: date(r.at) })}
-        {r.received_by ? ` ${t("ondata.rilasci.provenienza.inviato_da", { nome: r.received_by })}` : ""}
-      </p>
+      {r.manual ? (
+        <>
+          <p className="m-0">{t("rilasci.pianificato.provenienza_a_mano", { ambiente: r.environment, data: fmtDateTime(r.at) })}</p>
+          <ManualNote m={r.manual} className="m-0 block font-semibold text-flag" />
+        </>
+      ) : (
+        <p className="m-0">
+          {r.environment ? t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) }) : t("ambienti.pubblicata.provenienza", { data: date(r.at) })}
+          {r.received_by ? ` ${t("ondata.rilasci.provenienza.inviato_da", { nome: r.received_by })}` : ""}
+        </p>
+      )}
       {(r.release_url || r.pull_request || d.change_url) && (
         <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
           {r.release_url && (
@@ -225,7 +233,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
           })}
         </p>
       )}
-      {!r.change && <p className="m-0 text-muted">{t("ondata.rilasci.provenienza.senza_change")}</p>}
+      {!r.change && <p className="m-0 text-muted">{t(r.manual ? "rilasci.pianificato.senza_change_a_mano" : "ondata.rilasci.provenienza.senza_change")}</p>}
       {d.plan && (
         <p className="m-0 text-muted">
           {t("ondata.rilasci.provenienza.da_piano", { nome: d.plan.created_by ?? "—", quando: d.plan.attached_at ? fmtDateTime(d.plan.attached_at) : "" })}
@@ -242,6 +250,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   if (d.plan && d.plan.status !== "released") {
     return (
       <>
+        <NextStepBox d={d} id={id} />
         <PlanBody d={d} id={id} />
         <Items d={d} id={id} />
         <Notes d={d} />
@@ -250,11 +259,13 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   }
   return (
     <>
+      <NextStepBox d={d} id={id} />
       <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")}>
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
           <span className={r.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
           <span className="tabular">{date(r.at)}</span>
           {r.application && <span className="text-muted">{r.application}</span>}
+          {r.manual && <span className="border border-flag px-1.5 text-[12px] font-semibold text-flag" data-testid="etichetta-a-mano">{t("rilasci.pianificato.etichetta_a_mano")}</span>}
         </p>
         <ChangeLine d={d} />
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">

@@ -1,0 +1,135 @@
+// Pianificare dal change (docs/rilasci.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
+// ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
+// Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { rilasciApi, type ReleaseRow, type ReleaseStatus } from "../../rilasciApi";
+import type { ChangeView } from "../../changeApi";
+import { EntitySelect, Select } from "../../select";
+import { ErrorNote, date } from "../../ui";
+import { useT } from "../../i18n/react";
+import type { Key } from "../../i18n/core";
+import { ManualNote } from "../RilascioPianificato";
+
+const STATUS_TEXT: Record<ReleaseStatus, Key> = {
+  planned: "ondata.rilasci.stato.planned",
+  published: "ambienti.pubblicata.stato",
+  released: "ondata.rilasci.stato.released",
+  production: "ondata.rilasci.stato.production",
+  cancelled: "ondata.rilasci.stato.cancelled",
+};
+
+/** I rilasci del change (pianificati o arrivati) e «Pianifica il rilascio». */
+export function ChangeReleasePlans({ c }: { c: ChangeView }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["releases", { change: c.number }], queryFn: () => rilasciApi.list({ change: c.number }) });
+  const rows = (q.data?.items ?? []).filter((r) => r.change_number?.toUpperCase() === c.number.toUpperCase() || r.request_key === c.number);
+  return (
+    <div className="flex flex-col gap-2" data-testid="change-rilasci-pianificati">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="label">{t("change.pianifica.titolo")}</span>
+        {c.can_plan_release && !open && (
+          <button type="button" className="btn btn-primary py-1 text-[12.5px]" onClick={() => setOpen(true)} data-testid="pianifica-dal-change">
+            {t("change.pianifica.apri")}
+          </button>
+        )}
+      </div>
+      {q.error != null && <ErrorNote error={q.error} />}
+      {q.data && rows.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.pianifica.nessuno")}</p>}
+      {rows.length > 0 && (
+        <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
+          {rows.map((r) => <PlanRow key={r.kind + r.id} r={r} />)}
+        </ul>
+      )}
+      {open && q.data && <PlanFromChange c={c} environments={q.data.environments} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function PlanRow({ r }: { r: ReleaseRow }) {
+  const t = useT();
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5" data-testid="change-rilascio">
+      <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular">{r.version}</Link>
+      <span>{r.application || r.space || r.service}</span>
+      <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment || "—"}</span>
+      <span className={r.status === "planned" ? "text-accent" : "text-muted"}>{t(STATUS_TEXT[r.status])}</span>
+      <span className="tabular text-muted">{r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : ""}</span>
+      {r.manual && <ManualNote m={r.manual} className="basis-full text-[12px] text-flag" testId="change-rilascio-a-mano" />}
+    </li>
+  );
+}
+
+const ALTRA = "__altra__";
+
+/** Il modulo: il change è già scritto, le applicazioni del change sono proposte (o se ne cerca un'altra). */
+function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environments: string[]; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const apps = c.applications ?? [];
+  const [choice, setChoice] = useState(apps.length > 0 ? apps[0].key : ALTRA);
+  const [other, setOther] = useState("");
+  const [version, setVersion] = useState("");
+  const [day, setDay] = useState("");
+  const [env, setEnv] = useState("");
+  const app = choice === ALTRA ? other : choice;
+  const plan = useMutation({
+    mutationFn: () => rilasciApi.plan({ version: version.trim(), application: app, change: c.number, planned_for: day || undefined, environment: env || undefined }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ["releases"] });
+      void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
+    },
+  });
+  return (
+    <form
+      className="grid grid-cols-1 gap-3 border border-hair p-3 sm:grid-cols-2"
+      data-testid="form-pianifica-dal-change"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        plan.mutate();
+      }}
+    >
+      <p className="m-0 text-[12.5px] text-muted sm:col-span-2">{t("change.pianifica.aiuto", { numero: c.number })}</p>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{t("ondata.rilasci.piano.applicazione")}</span>
+        <Select className="field" value={choice} onChange={(e) => setChoice(e.target.value)} data-testid="pianifica-applicazione">
+          {apps.map((a) => <option key={a.key} value={a.key}>{a.title}{a.code ? ` · ${a.code}` : ""}</option>)}
+          <option value={ALTRA}>{t("change.pianifica.altra")}</option>
+        </Select>
+      </label>
+      {choice === ALTRA ? (
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="label">{t("change.pianifica.cerca")}</span>
+          <EntitySelect kind="application" value={other} onChange={setOther} placeholder={t("ondata.rilasci.piano.cerca_applicazione")} />
+        </label>
+      ) : (
+        <span className="hidden sm:block" />
+      )}
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{t("ondata.rilasci.piano.versione")}</span>
+        <input className="field" required maxLength={200} value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t("ondata.rilasci.piano.versione_esempio")} data-testid="pianifica-versione" />
+      </label>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{t("ondata.rilasci.piano.data")}</span>
+        <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} data-testid="pianifica-data" />
+      </label>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
+        <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
+          <option value="">{t("ondata.rilasci.piano.ambiente_produzione")}</option>
+          {environments.map((e) => <option key={e} value={e}>{e}</option>)}
+        </Select>
+      </label>
+      <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+        <button className="btn btn-primary" disabled={plan.isPending || !version.trim() || !app} data-testid="conferma-pianifica-dal-change">
+          {plan.isPending ? t("ondata.rilasci.piano.in_corso") : t("ondata.rilasci.piano.conferma")}
+        </button>
+        <button type="button" className="btn" onClick={onClose}>{t("selettori.annulla")}</button>
+      </div>
+      <div className="sm:col-span-2"><ErrorNote error={plan.error} /></div>
+    </form>
+  );
+}

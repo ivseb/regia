@@ -3,7 +3,7 @@
 // per numero di change e le note per il business (AI, funzione Bozze). Server:
 // internal/api/rilasci.go, internal/modules/devsecops/{release_items,certification,close_keywords}.go.
 import { call } from "./api";
-import type { Release, VulnSummary } from "./devsecopsApi";
+import type { ManualDecl, Release, VulnSummary } from "./devsecopsApi";
 
 export type NoteGroup = "new" | "fix" | "other";
 
@@ -79,6 +79,8 @@ export type ReleaseRow = {
   current?: boolean;
   /** Per una versione pubblicata (environment vuoto): gli ambienti dove gira adesso. */
   running_in?: string[];
+  /** Dichiarato a mano, senza pipeline. */
+  manual?: ManualDecl | null;
 };
 
 export type ReleaseList = {
@@ -156,7 +158,34 @@ export type ReleaseDetail = {
   arrived?: ArrivedEnv[] | null;
   /** Commit, CVE e pacchetti cambiati rispetto al rilascio precedente (nullo per un rilascio pianificato). */
   changes?: ReleaseChanges | null;
+  /** Il prossimo passo di un rilascio pianificato (devsecops/plans_manual.go). */
+  next?: NextStep | null;
+  /** La registrazione a mano di un rilascio pianificato ancora aperto. */
+  declare?: DeclareInfo | null;
 };
+
+/** change: manca il change; authorize: il change non è autorizzato; pipeline: si aspetta la versione; certify: è arrivato. */
+export type NextStep = {
+  kind: "change" | "authorize" | "pipeline" | "certify";
+  change_number?: string;
+  change_key?: string;
+  change_state?: string;
+  /** L'autorizzazione è già chiesta: si aspetta la decisione di who. */
+  pending?: boolean;
+  who: string[];
+};
+
+export type DeclareInfo = {
+  can: boolean;
+  needs_application: boolean;
+  service?: string;
+  services: string[];
+  /** L'applicazione ha già ricevuto rilasci da una pipeline. */
+  pipeline?: { releases: number; service: string; last_at: string } | null;
+};
+
+export type PlanUpdate = { version: string; change?: string; request?: string; planned_for?: string; note?: string };
+export type DeclareInput = { at?: string; reason: string; service?: string };
 
 export type ReleaseCommit = { sha: string; title: string; author: string; at: string; url: string };
 export type CveChange = { cve: string; package: string; severity: string; installed: string; fixed_in: string };
@@ -436,6 +465,8 @@ export const rilasciApi = {
   },
   plan: (input: PlanInput) => call<ReleaseDetail>("POST", "/devsecops/release-plans", input),
   cancelPlan: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
+  updatePlan: (id: string, input: PlanUpdate) => call<ReleaseDetail>("PUT", `/devsecops/release-plans/${q(id)}`, input),
+  declarePlan: (id: string, input: DeclareInput) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/declare`, input),
   // Il rilascio di un asset (devsecops/assetplans.go).
   assetForm: (p: { asset?: string; environment?: string; id?: string }) =>
     call<AssetReleaseForm>("GET", `/devsecops/asset-releases/form?${new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1]))}`),

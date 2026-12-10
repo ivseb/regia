@@ -12,8 +12,41 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 ## Chi crea un rilascio e da dove
 - **Dalla pipeline:** la pipeline di rilascio dichiara il deploy con un token del ruolo «Pipeline» ([guida](devsecops-api.md)). Il rilascio compare da solo, con gli elementi citati nei commit.
 - **Dalla pagina Rilasci:** chi ha il ruolo **Release manager** pianifica il rilascio prima che arrivi. Indica la versione (o un nome), l'applicazione o lo spazio del team, il change o la richiesta, l'ambiente (di solito la produzione) e la data prevista. Con la sola richiesta, il numero del change è la chiave della richiesta.
+- **Dalla scheda del change:** vedi [Pianificare dal change](#pianificare-dal-change).
 - **L'aggancio:** quando la pipeline dichiara la stessa versione, nello stesso ambiente e per la stessa applicazione, il rilascio si aggancia a quello pianificato. Prende il change del piano, se la pipeline non ne indica uno, e tiene gli elementi aggiunti a mano. Il gate di rilascio legge anche il change del rilascio pianificato.
-- **Annullare:** un rilascio pianificato e non ancora arrivato si annulla con un motivo. Per cambiare il change o la data, annullalo e pianificalo di nuovo.
+- **Annullare:** un rilascio pianificato e non ancora arrivato si annulla con un motivo.
+
+### Portare avanti un rilascio pianificato
+In cima alla pagina di un rilascio pianificato c'è il riquadro **Prossimo passo**. Dice in una frase che cosa manca, chi lo fa e con quale pulsante. Mostra il primo passo che manca, in quest'ordine:
+
+1. **Manca il change o la richiesta.** Il release manager usa **Scegli il change**. Chi non ha il ruolo legge chi glielo può concedere.
+2. **Il change non è autorizzato.** Il riquadro dice in che fase è il change (CHG-n) e chi lo porta avanti: il change manager o, se l'autorizzazione è già chiesta, chi deve decidere. **Apri il change** porta alla sua scheda. Il passo vale per i change che hanno una scheda in Regia: un numero esterno o la chiave di una richiesta li verifica il gate al momento del rilascio.
+3. **Si aspetta la versione.** Il riquadro dice quale versione e in quale ambiente. Il rilascio avanza da solo quando la pipeline la dichiara. Dove non c'è una pipeline, il release manager usa **Registra a mano**.
+4. **Il rilascio è arrivato.** **Prepara la certificazione** apre la certificazione del change.
+
+### Modificare un rilascio pianificato
+Finché un rilascio è «Pianificato», il release manager lo cambia sul posto con **Modifica**: versione, data prevista, change o richiesta. Non serve annullarlo e pianificarlo di nuovo.
+- **Change e richiesta:** vuoti tutti e due, il rilascio resta senza change.
+- **La versione nuova** può essere già arrivata dalla pipeline: in quel caso il rilascio si aggancia subito.
+- **Il registro di audit** conserva ogni modifica, con il valore di prima e quello nuovo («Rilascio pianificato modificato»).
+- **Un rilascio di più applicazioni** si cambia con **Modifica il rilascio** dell'asset, che sposta la data e il change per tutte.
+
+### Pianificare dal change
+Nella scheda di un change (CHG-n), il blocco dei rilasci elenca i rilasci già pianificati o arrivati per quel change. Ogni riga porta alla pagina del rilascio.
+
+Chi ha il ruolo **Release manager** trova anche **Pianifica il rilascio**:
+- il change è già scritto;
+- le applicazioni toccate dal change sono proposte, oppure se ne cerca un'altra;
+- si indicano la versione, la data prevista e l'ambiente (di solito la produzione).
+
+### Registrare a mano un rilascio pianificato
+Non tutte le applicazioni hanno una pipeline: un prodotto installato dal fornitore, per esempio. In questi casi il release manager registra che la versione pianificata è uscita con **Registra a mano**, dal riquadro Prossimo passo.
+- **Che cosa si scrive:** data e ora di uscita (di solito adesso) e un **motivo**, obbligatorio. Se l'applicazione ha più servizi, si sceglie quale è uscito. Senza servizi, Regia ne crea uno con il codice dell'applicazione, come farebbe la pipeline al primo rilascio.
+- **La stessa strada della pipeline:** la registrazione chiede il gate dell'ambiente e la decisione resta nel gate. Poi il rilascio entra come se l'avesse dichiarato la pipeline, con il deploy, e si aggancia al piano. Non crea altro.
+- **Gate rosso:** la registrazione è rifiutata e la pagina mostra i motivi del gate. Vale un override già approvato, come per la pipeline. Chi amministra l'organizzazione può andare avanti d'ufficio, con una motivazione che resta nella storia dell'applicazione.
+- **Resta scritto:** «dichiarato a mano da … il …: motivo» compare nella pagina del rilascio, nell'elenco dei rilasci, nella certificazione e nelle note di rilascio. Il registro di audit ha la voce «Rilascio dichiarato a mano, senza pipeline», con il motivo.
+- **Non aggira la pipeline:** se l'applicazione ha già ricevuto rilasci da una pipeline, il modulo lo dice prima di registrare.
+- **Serve l'applicazione:** un rilascio pianificato con il solo spazio del team non si registra a mano. Va annullato e pianificato con l'applicazione.
 
 ### Più applicazioni con un solo change
 Se un change comprende più applicazioni, non servono tanti rilasci separati. In **Pianifica un rilascio** scegli **Più applicazioni di un asset**, oppure parti dalla scheda dell'asset.
@@ -60,12 +93,13 @@ La pagina **Rilasci e certificazioni** (`/rilasci`) mostra i rilasci in corso, u
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:
-- pianificare e annullare i rilasci;
+- pianificare, modificare e annullare i rilasci, anche dalla scheda del change;
+- registrare a mano un rilascio pianificato, dove non c'è una pipeline;
 - aggiungere e togliere a mano gli elementi di un rilascio;
 - collegare un change a una richiesta;
 - generare la certificazione.
 
-Non ha i permessi della pipeline: non dichiara rilasci, deploy o build. Lo concede l'amministratore in Configurazione → Persone. A chi non ha il ruolo, le pagine mostrano i pulsanti disattivati, con il motivo e il nome di chi può concederlo.
+Non ha i permessi della pipeline: non dichiara rilasci, deploy o build con l'API. L'unica eccezione è la registrazione a mano di un rilascio pianificato, che passa comunque dal gate. Lo concede l'amministratore in Configurazione → Persone. A chi non ha il ruolo, le pagine mostrano i pulsanti disattivati, con il motivo e il nome di chi può concederlo.
 
 ## La pagina del rilascio
 Si apre dalla pagina Rilasci e certificazioni o dal blocco «Codice» di un elemento.

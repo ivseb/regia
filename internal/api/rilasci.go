@@ -29,6 +29,9 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/releases", inTenant(s.dsoReleases))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans", inTenant(s.dsoPlanRelease))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans/{id}/cancel", inTenant(s.dsoCancelPlan))
+	// Portare avanti un rilascio pianificato: modificarlo sul posto e registrarlo a mano (devsecops/plans_manual.go).
+	mux.HandleFunc("PUT /api/v1/devsecops/release-plans/{id}", inTenant(s.dsoUpdatePlan))
+	mux.HandleFunc("POST /api/v1/devsecops/release-plans/{id}/declare", inTenant(s.dsoDeclarePlan))
 	mux.HandleFunc("GET /api/v1/devsecops/asset-releases/form", inTenant(s.dsoAssetReleaseForm))
 	mux.HandleFunc("POST /api/v1/devsecops/asset-releases", inTenant(s.dsoPlanAssetRelease))
 	mux.HandleFunc("PUT /api/v1/devsecops/asset-releases/{id}", inTenant(s.dsoUpdateAssetRelease))
@@ -75,6 +78,33 @@ func (s *Server) dsoCancelPlan(w http.ResponseWriter, r *http.Request, p *auth.P
 			return nil, engine.ErrNotFound
 		}
 		return s.dso.CancelPlan(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
+	})
+}
+
+func (s *Server) dsoUpdatePlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.PlanUpdate
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.UpdatePlan(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// dsoDeclarePlan registra a mano la versione pianificata: i motivi di un gate rosso arrivano nella lingua di chi legge.
+func (s *Server) dsoDeclarePlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.DeclareInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.DeclarePlan(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

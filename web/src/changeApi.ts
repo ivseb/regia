@@ -55,6 +55,10 @@ export type ChangeView = {
   checks: ChangeVerifications;
   in_production: boolean;
   observation_until?: string;
+  /** Chi guarda pianifica i rilasci (release manager): «Pianifica il rilascio» con il change già scritto. */
+  can_plan_release?: boolean;
+  /** Le applicazioni toccate dal change, da proporre nel rilascio. */
+  applications?: { key: string; code: string; title: string }[];
 };
 
 export type VerificationInput = { id?: string; item?: string; outcome?: ChangeOutcome; note?: string; remove?: boolean };

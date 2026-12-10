@@ -8,6 +8,7 @@ import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
+import { ChangeReleasePlans } from "./PianificaDalChange";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
 
@@ -76,6 +77,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
             ))}
           </ul>
         )}
+        <ChangeReleasePlans c={c} />
         <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="self-start text-[13px] text-accent underline" data-testid="change-certification-link">
           {t("change.openCertification")}
         </Link>

@@ -119,6 +119,17 @@ type View struct {
 	Checks           *Verifications `json:"checks"`
 	InProduction     bool           `json:"in_production"`
 	ObservationUntil *time.Time     `json:"observation_until,omitempty"`
+	// CanPlanRelease: chi guarda pianifica i rilasci (release manager) e può farlo da qui, con il change già scritto.
+	CanPlanRelease bool `json:"can_plan_release"`
+	// Applications: le applicazioni toccate dal change («riguarda»), da proporre quando si pianifica il rilascio.
+	Applications []AppRef `json:"applications"`
+}
+
+// AppRef è un'applicazione toccata dal change.
+type AppRef struct {
+	Key   string `json:"key"`
+	Code  string `json:"code"`
+	Title string `json:"title"`
 }
 
 // View legge la scheda del change (per chiave, id o numero dell'anagrafica).
@@ -170,6 +181,22 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.InProduction = true
 		end := at.Add(time.Duration(observeDays(el)) * 24 * time.Hour)
 		v.ObservationUntil = &end
+	}
+	v.CanPlanRelease = devsecops.CanManageReleases(actor)
+	apps, err := tx.Query(ctx, `select e.ref, coalesce(a.code, ''), e.title from relations r
+		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null
+		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+		where r.source_id = $1 order by lower(e.title), e.id`, el.ID, RelConcerns)
+	if err != nil {
+		return nil, err
+	}
+	if v.Applications, err = pgx.CollectRows(apps, pgx.RowToStructByPos[AppRef]); err != nil {
+		return nil, err
+	}
+	if v.Applications == nil {
+		v.Applications = []AppRef{}
 	}
 	v.Checks, err = s.verificationsOf(ctx, tx, actor, el, id)
 	return v, err
