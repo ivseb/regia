@@ -685,20 +685,20 @@ export function ThemeSwitch() {
   );
 }
 
-/** Intestazione di pagina: percorso in mono, titolo grande, azioni a destra. */
+/** Intestazione di pagina: percorso in mono, titolo, azioni a destra. Bassa: il lavoro comincia subito sotto. */
 export function PageHeader({ path, title, actions }: { path: string; title: string; actions?: ReactNode }) {
   // Il modulo viene dal percorso della pagina: icona nel percorso e striscia sotto il titolo nel suo colore.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const module = uiModuleOfPath(pathname);
   return (
-    <header className={`m-${module} flex flex-wrap items-end gap-4 px-4 md:px-7 pt-6 pb-4`}>
+    <header className={`m-${module} flex flex-wrap items-end gap-x-4 gap-y-2 px-4 md:px-7 pt-4 pb-3`}>
       <div className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-mono text-[11.5px] text-muted">
           <ModuleChip module={module} icon={uiIconOfPath(pathname)} size="sm" />
           {path}
         </span>
-        <h1 className="m-0 text-[34px] leading-[1.05] font-bold tracking-[-0.025em]">{title}</h1>
-        <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
+        <h1 className="m-0 text-[26px] leading-[1.1] font-bold tracking-[-0.02em]">{title}</h1>
+        <span className="mt-1.5 block h-[3px] w-12 bg-mc" aria-hidden="true" />
       </div>
       {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
     </header>

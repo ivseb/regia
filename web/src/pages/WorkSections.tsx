@@ -33,8 +33,12 @@ function Side({ title, aside, open = true, children }: { title: string; aside?: 
   );
 }
 
-/** Colonna laterale: delivery (epic e avanzamento), lavoro (assegnatario, sprint) e ore. */
-export function WorkSidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean }) {
+/**
+ * Colonna laterale: delivery (epic e avanzamento), lavoro (assegnatario, sprint) e ore.
+ * `part` ne mostra una metà sola: nei tipi di lavoro chi lo fa e in quale sprint stanno in cima alla colonna,
+ * le ore più sotto.
+ */
+export function WorkSidebar({ detail, narrow, part }: { detail: ElementDetail; narrow: boolean; part?: "lavoro" | "ore" }) {
   const el = detail.element;
   const key = el.key || el.id;
   const workTypes = useWorkTypes();
@@ -43,8 +47,8 @@ export function WorkSidebar({ detail, narrow }: { detail: ElementDetail; narrow:
   if (!["business_request", "impact"].includes(el.type) && !workTypes.isWork(el.type) && !planItem) return null;
   return (
     <>
-      {!planItem && <DeliveryBlock refKey={key} detail={detail} open={!["business_request", "impact"].includes(el.type) && !narrow} />}
-      {(workTypes.isWork(el.type) || planItem) && <TimeBlock refKey={key} open={!narrow} />}
+      {part !== "ore" && !planItem && <DeliveryBlock refKey={key} detail={detail} open={!["business_request", "impact"].includes(el.type) && !narrow} />}
+      {part !== "lavoro" && (workTypes.isWork(el.type) || planItem) && <TimeBlock refKey={key} open={!narrow} />}
     </>
   );
 }

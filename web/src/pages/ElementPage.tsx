@@ -51,7 +51,7 @@ import { Navigate } from "@tanstack/react-router";
 import { ago } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
-import { useTypeNames } from "../typesApi";
+import { useTypeNames, useWorkTypes } from "../typesApi";
 import { FaseChip } from "../faseChip";
 import { FaseProgetto } from "./progetti/FaseProgetto";
 import { TypeMark } from "./work-ui";
@@ -1268,6 +1268,7 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   const el = detail.element;
   const key = el.key || el.id;
   const shown = (detail.custom_fields ?? []).filter((f) => f.visible).length;
+  const workTypes = useWorkTypes();
   useFieldRemedy();
   // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
   const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => ruoliApi.roles(key) });
@@ -1276,8 +1277,11 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   const r = rolesQ.data;
   const hasPeople = !r || ["business_request", "application"].includes(el.type) || r.others.length > 0 || r.roles.some((x) => x.can_edit || x.required || x.holders.length > 0);
   const count = (n: number) => <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>;
+  // Story, task e bug: chi ci lavora e in quale sprint è la prima cosa che si guarda e si cambia, quindi sta in cima.
+  const workFirst = workTypes.isWork(el.type);
   return (
     <>
+      {workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
       {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
       {el.type === "test_case" ? (
         <SideSection title={t("testing.case.facts")}>
@@ -1338,7 +1342,7 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         <CodiceSection refKey={key} open={false} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
-      <WorkSidebar detail={detail} narrow={narrow} />
+      <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />
       {el.type !== "project" && <LinkedDocuments refKey={key} open={false} />}
       <Watchers refKey={key} />
       {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}

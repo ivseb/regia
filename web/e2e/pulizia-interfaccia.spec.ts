@@ -1,0 +1,88 @@
+// Pagine di lavoro più pulite: meno righe sopra il lavoro e meno clic per cambiare un campo.
+// Il filtro propone appena ci si clicca, una scelta singola si salva col clic sull'opzione, «Solo i miei»
+// sta nella barra del filtro e, nei tipi di lavoro, chi ci lavora sta in cima alla colonna laterale.
+import { expect, test } from "@playwright/test";
+import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+
+const COLONNA = { name: "Fase, campi e persone" };
+
+test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta nella barra", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/delivery/board?spazio=WEB");
+  const filtro = page.getByRole("combobox", { name: /^filtro$/i });
+  const elenco = page.getByRole("listbox", { name: "Suggerimenti" });
+
+  // Al clic il campo dice cosa si può scrivere; nessuna voce è già scelta.
+  await filtro.click();
+  await expect(elenco.getByRole("option").first()).toBeVisible();
+  await expect(elenco.locator('[aria-selected="true"]')).toHaveCount(0);
+
+  // Invio, così com'è, cerca: non infila la prima proposta nel filtro.
+  await filtro.press("Enter");
+  await expect(filtro).toHaveValue("");
+  await expect(elenco).toHaveCount(0);
+
+  // Con le frecce si entra nell'elenco e Invio accetta la voce.
+  await filtro.press("ArrowDown");
+  await expect(elenco.locator('[aria-selected="true"]')).toHaveCount(1);
+  await filtro.press("Enter");
+  await expect(filtro).not.toHaveValue("");
+  await filtro.press("Escape");
+  await filtro.fill("");
+
+  // «Solo i miei» è dentro la barra del filtro e funziona come prima.
+  const mine = page.locator("form").filter({ has: filtro }).getByRole("button", { name: "Solo i miei" });
+  await mine.click();
+  await expect(page).toHaveURL(/q=assegnatario/);
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await mine.click();
+  await expect(page).not.toHaveURL(/q=assegnatario/);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.getByRole("button", { name: "Solo i miei" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});
+
+test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in cima alla colonna", async ({ page }) => {
+  await login(page, "admin");
+  const story = await call<{ key: string }>(page.request, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title: uniq("Storia da ordinare") });
+  await page.goto(`/e/${story.key}`);
+  const colonna = page.getByRole("complementary", COLONNA);
+  const apri = colonna.getByRole("button", { name: /^Modifica Priorità/ });
+  const scelte = colonna.getByRole("group", { name: "Priorità" });
+
+  // Chi ci lavora e in quale sprint: la prima sezione, sopra i campi.
+  await expect(colonna.locator("summary").first()).toContainText("Lavoro");
+
+  // Un clic sull'opzione salva e chiude: niente «Salva».
+  await apri.click();
+  await expect(scelte).toBeVisible();
+  await expect(colonna.getByRole("button", { name: "Salva", exact: true })).toHaveCount(0);
+  await scelte.getByRole("button", { name: "Alta", exact: true }).click();
+  await expect(scelte).toHaveCount(0);
+  await expect(apri).toContainText("Alta");
+
+  // È salvato, non solo mostrato.
+  await page.reload();
+  await expect(apri).toContainText("Alta");
+
+  // Il clic sull'opzione già scelta chiude senza toglierla.
+  await apri.click();
+  await scelte.getByRole("button", { name: "Alta", exact: true }).click();
+  await expect(scelte).toHaveCount(0);
+  await expect(apri).toContainText("Alta");
+
+  // Per toglierla c'è «Svuota».
+  await apri.click();
+  await colonna.getByRole("button", { name: "Svuota", exact: true }).click();
+  await expect(scelte).toHaveCount(0);
+  await expect(apri).not.toContainText("Alta");
+
+  // Esc chiude senza cambiare.
+  await apri.click();
+  await page.keyboard.press("Escape");
+  await expect(scelte).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+});

@@ -320,7 +320,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
       <label htmlFor={id} className="flex items-center bg-rule px-3 font-mono text-[11.5px] text-bg">
         {label}
       </label>
-      <div className="relative min-w-0 flex-[1_1_200px] bg-bg">
+      <div className="relative min-w-0 flex-[1_1_140px] bg-bg">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden px-3 font-mono text-[12.5px] leading-[38px] whitespace-pre">
           <div style={{ transform: `translateX(${-scroll}px)` }}>
             <Highlighted text={value} error={err} />

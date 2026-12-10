@@ -1,7 +1,7 @@
 // Campi personalizzati nell'interfaccia d'uso: valore in lettura, controllo adatto al tipo
 // (data, scelta con colori, persona con ricerca, multipli come chip), modifica sul posto,
 // pannello per sezioni nel dettaglio e campi del form di creazione.
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ElementDetail } from "./api";
@@ -224,12 +224,17 @@ function RefPicker({ f, value, onChange, autoFocus, id, kind }: EditorProps & { 
 }
 
 /** Scelta tra opzioni con colori: pulsanti a chip (i multipli si accendono e spengono). */
-function ChoicePicker({ f, value, onChange }: EditorProps) {
+function ChoicePicker({ f, value, onChange, autoFocus }: EditorProps) {
   const lang = useLang();
+  const box = useRef<HTMLDivElement>(null);
+  // Aperto dalla scheda, il fuoco va sull'opzione scelta (o sulla prima): Esc e le frecce funzionano da subito.
+  useEffect(() => {
+    if (autoFocus) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? box.current?.querySelector<HTMLElement>("button"))?.focus();
+  }, [autoFocus]);
   const selected = valuesOf(value).map(String);
   const opts = (f.options ?? []).filter((o) => !o.archived || selected.includes(o.id));
   return (
-    <div role="group" aria-label={f.name} className="flex flex-wrap gap-1.5">
+    <div ref={box} role="group" aria-label={f.name} className="flex flex-wrap gap-1.5">
       {opts.map((o) => {
         const on = selected.includes(o.id);
         return (
@@ -315,6 +320,7 @@ export function FieldEditor(p: EditorProps) {
               key={String(b)}
               type="button"
               role="radio"
+              autoFocus={autoFocus && b}
               aria-checked={value === b}
               className={`border px-3 py-1 ${value === b ? "border-fg bg-sel font-semibold" : "border-hair hover:border-rule"}`}
               onClick={() => onChange(value === b ? null : b)}
