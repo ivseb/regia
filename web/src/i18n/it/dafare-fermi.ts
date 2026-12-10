@@ -5,7 +5,7 @@ import type { Source } from "../types";
 export default {
   "dafare.fermi.where": "Le trovi qui sotto, in «{section}».",
   "dafare.fermi.quiet": { one: "Una finestra di seduta pubblicata, nessuna prenotazione.", other: "{count} finestre di seduta pubblicate, nessuna prenotazione." },
-  "dafare.fermi.quietLink": "Apri la Governance",
+  "dafare.fermi.quietLink": "Apri «Organi e sedute»",
   "dafare.fermi.releases": { one: "Un rilascio pianificato.", other: "{count} rilasci pianificati." },
   "dafare.fermi.releasesLate": { one: "Uno ha superato la data prevista.", other: "{count} hanno superato la data prevista." },
   "dafare.fermi.releasesLink": "Apri i rilasci",

@@ -305,7 +305,7 @@ func periodSummary(sec Sections) string {
 	}
 	switch r := lines(sec.Risks); len(r) {
 	case 0:
-		out = append(out, "Nessun problema segnalato.")
+		out = append(out, "Nessun rischio o problema aperto.")
 	case 1:
 		out = append(out, "Da seguire: "+first(r[0])+".")
 	default:

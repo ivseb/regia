@@ -4,7 +4,7 @@ import type it from "../it/dafare-fermi";
 export default {
   "dafare.fermi.where": "You will find them below, under “{section}”.",
   "dafare.fermi.quiet": { one: "One meeting window published, no bookings.", other: "{count} meeting windows published, no bookings." },
-  "dafare.fermi.quietLink": "Open Governance",
+  "dafare.fermi.quietLink": "Open Boards and meetings",
   "dafare.fermi.releases": { one: "One planned release.", other: "{count} planned releases." },
   "dafare.fermi.releasesLate": { one: "One is past its planned date.", other: "{count} are past their planned date." },
   "dafare.fermi.releasesLink": "Open the releases",

@@ -33,7 +33,7 @@ export default {
   "dafare.empty.next": "Prossima seduta di {body}: {when}.",
   "dafare.empty.noMeeting": "Nessuna seduta in programma.",
   "dafare.empty.activity": "Guarda le Attività",
-  "dafare.empty.governance": "Apri la Governance",
+  "dafare.empty.governance": "Apri «Organi e sedute»",
 
   // Sezioni
   "dafare.sec.decisions": "Decisioni",

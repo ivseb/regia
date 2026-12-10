@@ -18,7 +18,7 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
   await mostraTutteDaFare(page);
   const riga = page.getByTestId("finestre-quiete");
   await expect(riga).toContainText(/finestr[ae] di seduta pubblicat[ae], nessuna prenotazione\./);
-  await expect(riga.getByRole("link", { name: "Apri la Governance" })).toHaveAttribute("href", "/governance");
+  await expect(riga.getByRole("link", { name: "Apri «Organi e sedute»" })).toHaveAttribute("href", "/governance");
   await expect(page.getByRole("listitem", { name: titolo, exact: true })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("finestre-1440.png"), fullPage: true });
 

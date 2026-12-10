@@ -30,7 +30,7 @@ export default {
   "dafare.empty.next": "Next {body} meeting: {when}.",
   "dafare.empty.noMeeting": "No meeting scheduled.",
   "dafare.empty.activity": "See Activity",
-  "dafare.empty.governance": "Open Governance",
+  "dafare.empty.governance": "Open Boards and meetings",
 
   // Sections
   "dafare.sec.decisions": "Decisions",
