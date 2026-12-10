@@ -775,7 +775,8 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
                 {t("lavoro.governance.acknowledge")}
               </button>
               {!m.quorum.reached && <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>}
-              <p className="m-0 basis-full text-[12px] text-muted">{t("accordatura2.a.deferExplain")}</p>
+              {/* C38: «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
+              <p className="m-0 basis-full text-[12px] text-muted">{t(it.step_active ? "accordatura2.a.deferExplain" : "accordatura2.a.deferExplainAtti")}</p>
             </div>
           ) : (
             <form

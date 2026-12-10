@@ -11,5 +11,6 @@ export default {
   "accordatura2.a.back.pause": "Si ferma in «{phase}» senza perdere la fase: si riprende quando serve.",
   "accordatura2.a.back.reject": "La chiude: non si farà.",
   "accordatura2.a.back.close": "La chiude senza portarla a termine.",
+  "accordatura2.a.deferExplainAtti": "«Rinvia» porta il punto a un'altra seduta. «Respingi» resta agli atti della seduta: la richiesta non si chiude da qui.",
   "accordatura2.a.deferExplain": "«Rinvia» rimanda la decisione a un'altra seduta: la richiesta resta dov'è. «Respingi» invece la chiude: non si farà.",
 } satisfies Source;

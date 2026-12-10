@@ -11,5 +11,6 @@ export default {
   "accordatura2.a.back.pause": "Stops in «{phase}» without losing the phase: it resumes when needed.",
   "accordatura2.a.back.reject": "Closes it: it will not be done.",
   "accordatura2.a.back.close": "Closes it without completing it.",
+  "accordatura2.a.deferExplainAtti": "“Defer” moves the item to another meeting. “Reject” stays on the meeting record: the request is not closed from here.",
   "accordatura2.a.deferExplain": "«Defer» postpones the decision to another session: the request stays where it is. «Reject» closes it instead: it will not be done.",
 } satisfies Translation<typeof it>;
