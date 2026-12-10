@@ -924,7 +924,51 @@ func (s *Service) PolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(out) == 0 {
 		return nil, engine.ErrNotFound
 	}
+	for i := range out {
+		out[i].Rules = withStepModes(out[i].Rules)
+	}
 	return out, nil
+}
+
+// withStepModes: le versioni scritte prima di K1 non dicono il modo dei passi; si legge «tutti», come per la
+// versione in vigore, così «Torna a questa versione» ripristina esattamente le regole che si vedono.
+// Tocca solo i passi: il resto del documento resta com'è.
+func withStepModes(raw json.RawMessage) json.RawMessage {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(raw, &doc) != nil || doc["rules"] == nil {
+		return raw
+	}
+	var rules []map[string]json.RawMessage
+	if json.Unmarshal(doc["rules"], &rules) != nil {
+		return raw
+	}
+	for _, r := range rules {
+		var steps []map[string]json.RawMessage
+		if r["steps"] == nil || json.Unmarshal(r["steps"], &steps) != nil {
+			continue
+		}
+		for _, st := range steps {
+			var m string
+			_ = json.Unmarshal(st["mode"], &m)
+			if m != ModeAny {
+				st["mode"] = json.RawMessage(`"` + ModeAll + `"`)
+			}
+		}
+		b, err := json.Marshal(steps)
+		if err != nil {
+			return raw
+		}
+		r["steps"] = b
+	}
+	b, err := json.Marshal(rules)
+	if err != nil {
+		return raw
+	}
+	doc["rules"] = b
+	if b, err = json.Marshal(doc); err != nil {
+		return raw
+	}
+	return b
 }
 
 // requestRules: le regole con cui la richiesta si è aperta. Se la politica è cambiata dopo, la
