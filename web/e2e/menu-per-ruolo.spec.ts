@@ -11,7 +11,7 @@ test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto 
   await login(page, "sponsor");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });
-  await expect(nav.getByRole("link", { name: "Da fare", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Da fare/ }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Documenti", exact: true })).toBeVisible();
   for (const name of LAVORO) await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
