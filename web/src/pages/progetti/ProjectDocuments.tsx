@@ -11,6 +11,7 @@ import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PianoDocumentaleScheda } from "./PianoDocumentaleScheda";
+import { pianodocApi } from "../../pianodocApi";
 
 export function ProjectDocuments({ refKey }: { refKey: string }) {
   const t = useT();
@@ -23,7 +24,11 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   const [linking, setLinking] = useState(false);
   const [pick, setPick] = useState("");
   const writable = (spaces.data?.items ?? []).filter((s) => s.rights.write);
-  const items = docs.data?.items ?? [];
+  // Un documento del piano si mostra una volta sola, con lo stato del piano (verifica di usabilità, P6): qui restano le pagine
+  // che il piano non conosce. La query è quella della scheda del piano, che sta sopra.
+  const plan = useQuery({ queryKey: ["pianodoc", "project", refKey], queryFn: () => pianodocApi.forProject(refKey), retry: false });
+  const inPlan = new Set((plan.data?.items ?? []).map((x) => x.page_key).filter(Boolean));
+  const items = (docs.data?.items ?? []).filter((d) => !inPlan.has(d.key));
 
   const create = useInvioUnico({
     mutationFn: (key: string) => projectsApi.documentationSheet(refKey, key),
@@ -111,7 +116,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
       )}
       <ErrorNote error={docs.error ?? spaces.error ?? create.error ?? link.error} />
       {items.length === 0 ? (
-        <EmptyState title={t("progetti.documenti.emptyTitle")} text={t("progetti.documenti.emptyText")} />
+        inPlan.size > 0 ? null : <EmptyState title={t("progetti.documenti.emptyTitle")} text={t("progetti.documenti.emptyText")} />
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" data-testid="progetto-documenti-elenco">
           {items.map((d) => (

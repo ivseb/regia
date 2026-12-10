@@ -32,14 +32,21 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await expectNoHorizontalScroll(page);
 
   // Chi porta il progetto prenota la finestra, con una nota e un allegato.
-  await page.goto(`/e/${prj.key}?scheda=agenda`);
-  await page.getByTestId("prenota-organo").filter({ hasText: nome }).click();
-  const pannello = page.getByTestId("prenota-pannello");
+  // Fuori dal processo (P14): «Altro» → «Porta a un comitato…»; la scheda «Agenda degli organi» non c'è più.
+  await page.goto(`/e/${prj.key}`);
+  await expect(page.getByRole("tab", { name: "Agenda degli organi" })).toHaveCount(0);
+  await page.getByLabel("Altro: altre azioni").click();
+  await page.getByTestId("porta-comitato-apri").click();
+  const porta = page.getByTestId("porta-comitato");
+  if (await porta.getByLabel("Organo", { exact: true }).count()) await porta.getByLabel("Organo", { exact: true }).selectOption({ label: nome });
+  const pannello = porta.getByTestId("prenota-pannello");
   await pannello.getByLabel("Nota per l'organo").fill("Chiediamo il parere sull'architettura a eventi");
   await pannello.getByTestId("prenota-carica").setInputFiles({ name: "architettura.txt", mimeType: "text/plain", buffer: Buffer.from("schema dei componenti") });
   await expect(pannello.getByText("architettura.txt")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("prenota-1440.png"), fullPage: true });
   await pannello.getByRole("button", { name: "Prenota la finestra" }).click();
+  // Dice dove vederla: Avanzamento, dove sta il passo.
+  await porta.getByRole("button", { name: "Vedi la prenotazione" }).click();
   const voce = page.getByTestId("prenotazione");
   await expect(voce).toContainText(nome);
   await expect(voce).toContainText("Prenotata");

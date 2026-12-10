@@ -3,12 +3,42 @@ package reviews
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/i18n"
 )
+
+func init() {
+	i18n.RegisterPhrases([][2]string{
+		{"Manca 1 valutazione obbligatoria", "1 mandatory review is missing"},
+		{"Mancano {n} valutazioni obbligatorie", "{n} mandatory reviews are missing"},
+		{"1 valutazione con esito non favorevole", "1 review with an unfavourable outcome"},
+		{"{n} valutazioni con esito non favorevole", "{n} reviews with an unfavourable outcome"},
+	})
+}
+
+// gateHead dice cosa manca al cancello delle valutazioni, in una frase: «Mancano 3 valutazioni obbligatorie»,
+// «1 valutazione con esito non favorevole», o le due frasi di seguito (le voci seguono, ciascuna con chi deve agire).
+func gateHead(open, negative int) string {
+	var parts []string
+	switch {
+	case open == 1:
+		parts = append(parts, "Manca 1 valutazione obbligatoria")
+	case open > 1:
+		parts = append(parts, "Mancano "+strconv.Itoa(open)+" valutazioni obbligatorie")
+	}
+	switch {
+	case negative == 1:
+		parts = append(parts, "1 valutazione con esito non favorevole")
+	case negative > 1:
+		parts = append(parts, strconv.Itoa(negative)+" valutazioni con esito non favorevole")
+	}
+	return strings.Join(parts, ". ")
+}
 
 // Chi agisce su una valutazione, e l'amministratore che lo fa d'ufficio (engine.ActsAsAdmin).
 //
@@ -137,6 +167,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		return nil, err
 	}
 	var out []engine.GateItem
+	nOpen, nNeg := 0, 0
 	for _, id := range ids {
 		r, err := s.loadReview(ctx, tx, id, false)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -157,6 +188,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 			}
 			it.Who = "esito non favorevole" + lbl + ": serve una nuova valutazione o una deroga, con " + team.Who
 			it.Members = team.Members
+			nNeg++
 			out = append(out, it)
 			continue
 		}
@@ -175,7 +207,11 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 			it.Who = "la compila " + a.Who
 		}
 		it.Members = a.Members
+		nOpen++
 		out = append(out, it)
+	}
+	if len(out) > 0 {
+		out[0].Head = gateHead(nOpen, nNeg)
 	}
 	return out, nil
 }

@@ -4,7 +4,7 @@
 // esempio il budget non approvato all'avvio) chiedono conferma con una frase su cosa succede. Un passaggio
 // «torna da dove veniva» («Riprendi» da Sospesa) dice dove torna. Se serve la motivazione, si scrive nella
 // stessa conferma.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, type ElementDetail, type GateItem, type GateResult } from "../api";
@@ -27,25 +27,33 @@ const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 
 // conferma, con una nota facoltativa che resta nella cronologia.
 
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
-function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
+// Tipi il cui nome è maschile: «Lo chiude senza portarlo a termine» (verifica di usabilità, L7). Il resto («richiesta») è femminile.
+const MASCHILI = ["project", "program", "work_package", "impact", "change", "incident", "risk", "control", "requirement", "milestone", "epic", "bug", "story"];
+
+export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
   if (t.forward !== false) return null;
+  const m = MASCHILI.includes(detail.element.type) ? "M" : "";
   const target = detail.phases?.find((p) => p.name === t.to);
   const phase = nm(t.to);
   if (t.back) return tr("accordatura2.a.back.resume", { phase });
-  if (t.confirm === "reject") return tr("accordatura2.a.back.reject");
+  if (t.confirm === "reject") return tr(`accordatura2.a.back.reject${m}` as never);
   if (target?.category === "cancelled") {
     // «Ritira»: la chiude su richiesta di chi l'ha chiesta (non una chiusura senza esito qualunque).
-    return /^(ritira|withdraw)$/i.test(t.label.trim()) ? tr("aperti.b.back.withdraw") : tr("accordatura2.a.back.close");
+    return /^(ritira|withdraw)$/i.test(t.label.trim()) ? tr(`aperti.b.back.withdraw${m}` as never) : tr(`accordatura2.a.back.close${m}` as never);
   }
   if (target?.category === "done") return null;
   const cur = detail.element.state_category;
   if (cur === "done" || cur === "cancelled") return null;
   if (target?.off_path) return tr("accordatura2.a.back.pause", { phase });
-  return tr("accordatura2.a.back.phase", { phase });
+  return tr(`accordatura2.a.back.phase${m}` as never, { phase });
 }
 
 /** quietForward: il passaggio in avanti non è il pulsante in evidenza (nel progetto «Avvia l'esecuzione» è secondario: prima viene la fase del piano). */
-export function Transitions({ detail, onDone, quietForward = false }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean }) {
+/**
+ * quietInMenu: i passaggi in uscita o all'indietro («Sospendi», «Annulla il progetto») non sono pulsanti in testata:
+ * stanno nel menu «Altro», che li chiama con menuPick, e qui si apre la stessa conferma dei pulsanti.
+ */
+export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; menuPick?: { to: string; n: number } | null }) {
   const tr = useT();
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
@@ -85,16 +93,25 @@ export function Transitions({ detail, onDone, quietForward = false }: { detail: 
     if (detail.element.type === "risk") return setNote(true), setPending(t);
     run.mutate(t);
   };
+  useEffect(() => {
+    if (!menuPick) return;
+    const tv = (detail.transitions as Passaggio[]).find((x) => x.to === menuPick.to);
+    if (tv) start(tv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuPick?.n]);
+  // «Riprendi» (back) resta un pulsante: è il modo di uscire da «Sospeso».
+  const inMenu = (x: Passaggio) => quietInMenu && x.forward === false && !x.override && !x.back;
   const doneNote = done && (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">{done}</p>
   );
   if (list.length === 0 && others.length === 0) return doneNote || null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
+  const shown = list.filter((x) => !inMenu(x));
   return (
     <div className="flex flex-col gap-2">
       {doneNote}
-      <div className="flex flex-wrap items-start gap-2">
-        {(primaryFirst(list) as Passaggio[]).map((t, i) => {
+      {shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
+        {(primaryFirst(shown) as Passaggio[]).map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
           const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
@@ -131,10 +148,10 @@ export function Transitions({ detail, onDone, quietForward = false }: { detail: 
             </span>
           );
         })}
-      </div>
-      {list.some((t) => t.blocked.length > 0) && (
+      </div>}
+      {shown.some((t) => t.blocked.length > 0) && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
-          {list
+          {shown
             .filter((t) => t.blocked.length > 0)
             .map((t) => {
               // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.

@@ -6,6 +6,7 @@ import { projectKeys, projectsApi, type Phase } from "../../projectsApi";
 import { date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { currentPhase, daysSince } from "./PhaseControls";
+import { PrenotaProssima } from "../agenda/AgendaElemento";
 
 export function FaseProgetto({ refKey, onPlan }: { refKey: string; onPlan: () => void }) {
   const t = useT();
@@ -31,6 +32,8 @@ export function FaseProgetto({ refKey, onPlan }: { refKey: string; onPlan: () =>
           {t("progetti.head.toPlan")}
         </button>
       </p>
+      {/* Il cancello aspetta un organo: la sua prossima finestra si prenota qui (P14). */}
+      {shown.gate_status === "pending" && shown.gate_body && <PrenotaProssima refKey={refKey} organo={shown.gate_body} />}
     </div>
   );
 }

@@ -210,8 +210,9 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	u["admin"].do("PUT", "/api/v1/elements/"+r1+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	e.setUpProject("pm", r1)
 	it = e.find("pm", "requests", r1)
-	if it == nil || it["kind"] != "start" || it["step"].(map[string]any)["to"] != "In esecuzione" {
-		t.Fatalf("richiesta da avviare per il PM: %v", it)
+	// L'esecuzione si avvia sul progetto (P10): la richiesta dice «avanza con il progetto», senza un secondo «Avvia».
+	if it == nil || it["kind"] != "project_follow" || it["step"] != nil || it["context_key"] == nil {
+		t.Fatalf("richiesta che avanza con il progetto per il PM: %v", it)
 	}
 	none(r1, "pmo", "dm1", "dm2", "req", "spo")
 

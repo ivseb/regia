@@ -37,8 +37,11 @@ export function ProjectsPage() {
   // Con «anche i chiusi» l'elenco include i progetti completati o annullati.
   const [closed, setClosed] = useState(true);
   const q = useQuery({ queryKey: [...projectKeys.list, closed], queryFn: () => projectsApi.list(closed) });
-  const none = t("progetti.common.none");
+  const none = t("progetti.list.noDates");
   const items = q.data?.items ?? [];
+  // Le colonne vuote per tutti i progetti non si mostrano (verifica di usabilità, P13): sul telefono resta la riga.
+  const anyDates = items.some((p) => p.start || p.end);
+  const anyNext = items.some((p) => p.next_milestone);
   // «Nuovo progetto» sta qui e in ⌘K (non più nel menu): solo per chi può scrivere.
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("element.write");
@@ -112,8 +115,8 @@ export function ProjectsPage() {
                   <th className={th} title={t("progetti.list.signalHint")}>{t("progetti.list.signal")}</th>
                   <th className={th}>{t("progetti.list.progress")}</th>
                   <th className={th}>{t("progetti.list.pm")}</th>
-                  <th className={th}>{t("progetti.list.dates")}</th>
-                  <th className={th}>{t("progetti.list.next")}</th>
+                  {anyDates && <th className={th}>{t("progetti.list.dates")}</th>}
+                  {anyNext && <th className={th}>{t("progetti.list.next")}</th>}
                   <th className={th}>{t("progetti.list.late")}</th>
                 </tr>
               </thead>
@@ -138,17 +141,19 @@ export function ProjectsPage() {
                       </div>
                     </td>
                     <td className={td}>{p.project_manager ?? <span className="text-muted">{t("progetti.list.noPm")}</span>}</td>
-                    <td className={`${td} tabular whitespace-nowrap`}>{dates(p, none)}</td>
-                    <td className={td}>
-                      {p.next_milestone ? (
-                        <>
-                          <div>{p.next_milestone.title}</div>
-                          <div className="tabular text-[12px] text-muted">{date(p.next_milestone.date)}</div>
-                        </>
-                      ) : (
-                        <span className="text-muted">{t("progetti.list.noMilestone")}</span>
-                      )}
-                    </td>
+                    {anyDates && <td className={`${td} tabular whitespace-nowrap`}>{dates(p, none)}</td>}
+                    {anyNext && (
+                      <td className={td}>
+                        {p.next_milestone ? (
+                          <>
+                            <div>{p.next_milestone.title}</div>
+                            <div className="tabular text-[12px] text-muted">{date(p.next_milestone.date)}</div>
+                          </>
+                        ) : (
+                          <span className="text-muted">{t("progetti.list.noMilestone")}</span>
+                        )}
+                      </td>
+                    )}
                     <td className={td}>{p.late > 0 ? <span className="font-semibold text-danger">{t("progetti.list.lateCount", { count: p.late })}</span> : <span className="text-muted">{t("progetti.list.onTime")}</span>}</td>
                   </tr>
                 ))}
@@ -171,7 +176,7 @@ export function ProjectsPage() {
                     {p.project_manager ?? t("progetti.list.noPm")} · <span className="tabular">{dates(p, none)}</span>
                   </span>
                   <span className="text-[12.5px]">
-                    {t("progetti.list.next")}: {p.next_milestone ? `${p.next_milestone.title}, ${date(p.next_milestone.date)}` : t("progetti.list.noMilestone")}
+                    {anyNext && <>{t("progetti.list.next")}: {p.next_milestone ? `${p.next_milestone.title}, ${date(p.next_milestone.date)}` : t("progetti.list.noMilestone")}</>}
                     {p.late > 0 && <span className="ml-2 font-semibold text-danger">{t("progetti.list.lateCount", { count: p.late })}</span>}
                   </span>
                 </li>

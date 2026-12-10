@@ -259,6 +259,25 @@ func projectToSetUp(ctx context.Context, tx pgx.Tx, requestID string) (*todoItem
 	return &it, nil
 }
 
+// projectOfRequest: il progetto nato dalla richiesta, se c'è ed è ancora aperto. Quando c'è, l'esecuzione
+// si avvia sul progetto e la richiesta «avanza con il progetto» (project_follow).
+func projectOfRequest(ctx context.Context, tx pgx.Tx, requestID string) (*todoItem, error) {
+	var it todoItem
+	err := tx.QueryRow(ctx, `select p.id::text, p.ref, p.title
+		from project_requests pr
+		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and p.resolved_at is null
+		     and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+		where pr.request_id = $1
+		order by p.created_at limit 1`, requestID).Scan(&it.ContextID, &it.ContextKey, &it.Context)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
 // ---------------------------------------------------------------------
 // Epic nati da un work package
 

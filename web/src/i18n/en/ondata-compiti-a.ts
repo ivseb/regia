@@ -53,6 +53,7 @@ export default {
   "ondata.compiti.kind.update_asked": "You were asked for an updated status report",
   "ondata.compiti.update.write": "Write the status report",
   "ondata.compiti.kind.project_setup": "Approved: the project needs setting up",
+  "ondata.compiti.kind.project_follow": "Approved: moves on with the project",
   "ondata.compiti.kind.risk_assess": "Risk to assess",
   "ondata.compiti.kind.risk_treat": "Treatment to choose",
   "ondata.compiti.kind.risk_treatment_late": "Treatment overdue",
@@ -67,6 +68,7 @@ export default {
   "ondata.compiti.setup.context": "Project {key} · {title}",
   "ondata.compiti.setup.go": "Set up project {key}",
   "ondata.compiti.setup.openRequest": "Open the request",
+  "ondata.compiti.follow.go": "Move on with project {key}",
 
   "ondata.compiti.risk.reportedBy": "Reported by {name}",
   "ondata.compiti.risk.assess": "Assess the risk",

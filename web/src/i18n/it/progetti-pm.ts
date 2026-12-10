@@ -108,7 +108,7 @@ export default {
   "progetti.tables.wpList": "Work package del progetto",
   "progetti.tables.msList": "Milestone del progetto",
 
-  "progetti.list.path": "delivery / progetti",
+  "progetti.list.path": "progetti",
   "progetti.list.title": "Progetti",
   "progetti.list.new": "Nuovo progetto",
   "progetti.list.includeClosed": "Mostra anche i chiusi",
@@ -119,6 +119,7 @@ export default {
   "progetti.list.signal": "Semaforo",
   "progetti.list.progress": "Avanzamento",
   "progetti.list.pm": "PM",
+  "progetti.list.noDates": "date non pianificate",
   "progetti.list.dates": "Date",
   "progetti.list.next": "Prossima milestone",
   "progetti.list.late": "Ritardi",
@@ -128,7 +129,7 @@ export default {
   "progetti.list.lateCount": { one: "{count} in ritardo", other: "{count} in ritardo" },
   "progetti.list.onTime": "Nessuno",
 
-  "progetti.new.path": "delivery / progetti / nuovo",
+  "progetti.new.path": "progetti / nuovo",
   "progetti.new.title": "Nuovo progetto",
   "progetti.new.name": "Titolo",
   "progetti.new.description": "Descrizione",

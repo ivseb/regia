@@ -290,6 +290,12 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			if setup != nil {
 				it.Kind, it.Step = "project_setup", nil
 				it.Context, it.ContextKey, it.ContextID = setup.Context, setup.ContextKey, setup.ContextID
+			} else if prj, err := projectOfRequest(ctx, tx, el.ID); err != nil {
+				return nil, err
+			} else if prj != nil {
+				// L'esecuzione si avvia sul progetto (P10): la richiesta avanza con lui, senza un secondo «Avvia».
+				it.Kind, it.Step = "project_follow", nil
+				it.Context, it.ContextKey, it.ContextID = prj.Context, prj.ContextKey, prj.ContextID
 			}
 		}
 		if kind == engine.AdvanceResubmit {

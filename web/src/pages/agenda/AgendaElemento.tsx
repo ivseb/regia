@@ -1,11 +1,13 @@
-// «Agenda degli organi» nella scheda di un progetto, di una richiesta o di un work package: il pulsante per
-// prenotare la finestra di un organo prenotabile (con la nota e gli allegati dell'elemento, o uno caricato
-// al volo), poi le prenotazioni con la data promessa per l'esito e l'esito consegnato.
+// Prenotare la finestra di un organo, dove il processo lo chiede (verifica di usabilità, P14): il blocco che aspetta
+// l'organo (cancello, approvazione, valutazione, documento) porta «Prenota la prossima finestra di…» con le date
+// libere; per il resto c'è «Porta a un comitato…» in «Altro». Le prenotazioni, con la data promessa per l'esito e
+// l'esito consegnato, si vedono dove sta il passo (scheda Avanzamento). La scheda «Agenda degli organi» non c'è più.
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab } from "../../api";
 import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { agendaApi, AGENDA_KEYS, type Booking, type Slot, type SlotsBody } from "../../agendaApi";
 import { Chip } from "../DaFareParti";
@@ -16,57 +18,136 @@ export function useOrganiPrenotabili() {
   return useQuery({ queryKey: ["agenda", "slots", "open"], queryFn: () => agendaApi.slots({ open: true }), staleTime: 60_000 });
 }
 
-export function AgendaElemento({ refKey }: { refKey: string }) {
+const norm = (n: string) => n.trim().toLowerCase();
+
+/** Si prenota nel punto del percorso in cui il processo chiede l'organo: il blocco che lo dice porta questa azione. */
+export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: string | null }) {
   const t = useT();
   const organi = useOrganiPrenotabili();
-  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey) });
-  const [scelto, setScelto] = useState<string | null>(null);
-  const bodies = organi.data?.bodies ?? [];
-  const items = bookings.data?.items ?? [];
+  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: !!organo });
+  const [open, setOpen] = useState(false);
+  const body = organo ? organi.data?.bodies.find((b) => norm(b.name) === norm(organo)) : undefined;
+  if (!body || !organi.data) return null;
+  const mine = (bookings.data?.items ?? []).filter((b) => b.body_id === body.id && b.status !== "cancelled");
+  const slots = organi.data.items.filter((s) => s.body_id === body.id && s.open);
   return (
-    <section className="flex flex-col gap-4" aria-label={t("agenda.elemento.titolo")} data-testid="agenda-elemento">
-      <SectionTitle>{t("agenda.elemento.titolo")}</SectionTitle>
-      <p className="m-0 max-w-2xl text-[13px] text-muted">{t("agenda.elemento.aiuto")}</p>
-      <ErrorNote error={organi.error ?? bookings.error} />
-      {bodies.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {bodies.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              className={`btn touch-44 ${scelto === b.id ? "" : "btn-primary"}`}
-              aria-expanded={scelto === b.id}
-              onClick={() => setScelto(scelto === b.id ? null : b.id)}
-              data-testid="prenota-organo"
-            >
-              {t("agenda.elemento.prenota", { body: b.name })}
-            </button>
-          ))}
-        </div>
-      )}
-      {organi.data && bodies.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.elemento.nessunOrgano")}</p>}
-      {scelto && (
-        <Prenota
-          key={scelto}
-          refKey={refKey}
-          body={bodies.find((b) => b.id === scelto)!}
-          slots={(organi.data?.items ?? []).filter((s) => s.body_id === scelto && s.open)}
-          onDone={() => setScelto(null)}
-        />
-      )}
-      {items.length > 0 && (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="prenota-nel-percorso">
+      {mine.length > 0 ? (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("agenda.elemento.prenotazioni")}>
-          {items.map((b) => (
+          {mine.map((b) => (
             <Voce key={b.id} b={b} />
           ))}
         </ul>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn touch-44 self-start"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            data-testid="prenota-organo"
+          >
+            {t("agenda.percorso.prenota", { body: body.name })}
+          </button>
+          {!open && (
+            <span className="text-[12.5px] text-muted">
+              {slots.length > 0
+                ? t("agenda.percorso.libere", { dates: slots.slice(0, 3).map((x) => slotWhen(x)).join(" · ") })
+                : t("agenda.prenota.nessunaLibera")}
+            </span>
+          )}
+        </>
       )}
-      {bookings.data && items.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.elemento.nessuna")}</p>}
+      {open && mine.length === 0 && <Prenota refKey={refKey} body={body} slots={slots} onDone={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Le prenotazioni dell'elemento agli organi, con l'esito promesso e consegnato: stanno dove sta il passo (Avanzamento). */
+export function PrenotazioniElemento({ refKey }: { refKey: string }) {
+  const t = useT();
+  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey) });
+  const items = bookings.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1" aria-label={t("agenda.elemento.prenotazioni")} data-testid="agenda-elemento">
+      <SectionTitle>{t("agenda.elemento.sedute")}</SectionTitle>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {items.map((b) => (
+          <Voce key={b.id} b={b} />
+        ))}
+      </ul>
     </section>
   );
 }
 
-function Prenota({ refKey, body, slots, onDone }: { refKey: string; body: SlotsBody; slots: Slot[]; onDone: () => void }) {
+/** Il numero di prenotazioni (non annullate) dell'elemento: decide se la scheda dell'avanzamento le mostra. */
+export function useNumeroPrenotazioni(refKey: string): number {
+  const q = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), staleTime: 30_000 });
+  return (q.data?.items ?? []).length;
+}
+
+/** Fuori dal processo: «Porta a un comitato…» da «Altro». Vale per progetto, richiesta e work package ancora aperti. */
+export function usePortaAComitato(detail: { element: { type: string; state_category: string } }) {
+  const organi = useOrganiPrenotabili();
+  const el = detail.element;
+  const eligible = AGENDA_TYPES.includes(el.type) && el.state_category !== "done" && el.state_category !== "cancelled";
+  return { eligible, canBook: eligible && (organi.data?.bodies.length ?? 0) > 0 };
+}
+
+export const AGENDA_TYPES = ["project", "business_request", "work_package"];
+
+export function PortaAComitato({ refKey, open, setOpen, onSeen }: { refKey: string; open: boolean; setOpen: (v: boolean) => void; onSeen: () => void }) {
+  const t = useT();
+  const organi = useOrganiPrenotabili();
+  const [bodyId, setBodyId] = useState("");
+  const [done, setDone] = useState(false);
+  const bodies = organi.data?.bodies ?? [];
+  if (!open && !done) return null;
+  const body = bodies.find((b) => b.id === (bodyId || bodies[0]?.id));
+  return (
+    <section aria-label={t("agenda.porta.titolo")} className="flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="porta-comitato">
+      {done && !open ? (
+        <p role="status" className="m-0 flex flex-wrap items-baseline gap-x-3">
+          <span>{t("agenda.porta.fatto")}</span>
+          <button type="button" className="text-accent underline" onClick={() => { setDone(false); onSeen(); }}>
+            {t("agenda.porta.vedi")}
+          </button>
+        </p>
+      ) : (
+        <>
+          <h3 className="m-0 text-[13px] font-semibold">{t("agenda.porta.titolo")}</h3>
+          {bodies.length > 1 && (
+            <label className="flex max-w-md flex-col gap-1">
+              <span className="label">{t("agenda.porta.organo")}</span>
+              <Select className="field" value={body?.id ?? ""} onChange={(e) => setBodyId(e.target.value)}>
+                {bodies.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {body && (
+            <Prenota
+              key={body.id}
+              refKey={refKey}
+              body={body}
+              slots={(organi.data?.items ?? []).filter((s) => s.body_id === body.id && s.open)}
+              onDone={() => {
+                setOpen(false);
+                setDone(true);
+              }}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body: SlotsBody; slots: Slot[]; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [meeting, setMeeting] = useState(slots[0]?.meeting_id ?? "");
@@ -159,7 +240,7 @@ function Prenota({ refKey, body, slots, onDone }: { refKey: string; body: SlotsB
 
 const STATO = { booked: "agenda.stato.booked", held: "agenda.stato.held", cancelled: "agenda.stato.cancelled" } as const;
 
-function Voce({ b }: { b: Booking }) {
+export function Voce({ b }: { b: Booking }) {
   const t = useT();
   const qc = useQueryClient();
   const cancel = useInvioUnico({

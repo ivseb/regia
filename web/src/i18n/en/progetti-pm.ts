@@ -108,7 +108,7 @@ export default {
   "progetti.tables.wpList": "Project work packages",
   "progetti.tables.msList": "Project milestones",
 
-  "progetti.list.path": "delivery / projects",
+  "progetti.list.path": "projects",
   "progetti.list.title": "Projects",
   "progetti.list.new": "New project",
   "progetti.list.includeClosed": "Include closed",
@@ -119,6 +119,7 @@ export default {
   "progetti.list.signal": "Signal",
   "progetti.list.progress": "Progress",
   "progetti.list.pm": "PM",
+  "progetti.list.noDates": "dates not planned",
   "progetti.list.dates": "Dates",
   "progetti.list.next": "Next milestone",
   "progetti.list.late": "Delays",
@@ -128,7 +129,7 @@ export default {
   "progetti.list.lateCount": { one: "{count} late", other: "{count} late" },
   "progetti.list.onTime": "None",
 
-  "progetti.new.path": "delivery / projects / new",
+  "progetti.new.path": "projects / new",
   "progetti.new.title": "New project",
   "progetti.new.name": "Title",
   "progetti.new.description": "Description",

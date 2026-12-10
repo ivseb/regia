@@ -8,6 +8,7 @@ import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { Due, Outcome } from "./Reviews";
 import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
+import { PrenotaProssima } from "./agenda/AgendaElemento";
 
 // Sezione «Valutazioni» nel dettaglio della richiesta e dell'impatto (piano, passo 4), del progetto e
 // del work package (docs/sviluppo/valutazioni-progetto.md): valutazioni aperte dalle regole o a mano,
@@ -99,6 +100,10 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           ))}
         </ul>
       )}
+      {/* Una valutazione aperta il cui team è un organo: la sua prossima finestra si prenota qui (P14). */}
+      {[...new Set(items.filter((r) => r.stage !== "concluded" && r.stage !== "cancelled").map((r) => r.team))].map((n) => (
+        <PrenotaProssima key={n} refKey={refKey} organo={n} />
+      ))}
       {opening && data && (
         <form
           className="flex flex-col gap-2 border-l-2 border-accent pl-3"

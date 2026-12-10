@@ -72,17 +72,23 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   await call(admin, "PUT", `/api/v1/elements/${project.key}/stakeholders/project_manager`, { reason: "prova", member_id: await memberId(admin, "Davide Costa") });
   await call(admin, "POST", `/api/v1/projects/${project.key}/items`, { kind: "milestone", title: uniq("Collaudo"), date: "2031-06-30" });
   await page.reload();
-  await card.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
-  const conferma = card.getByTestId("conferma-passaggio");
+  // Il progetto c'è e impostato: l'esecuzione si avvia lì (P10), «Da fare» dice «avanza con il progetto» senza un secondo «Avvia».
+  await expect(card.getByRole("link", { name: `Avanza con il progetto ${project.key}` })).toHaveAttribute("href", `/e/${project.key}`);
+  await expect(card.getByRole("button", { name: "Avvia l'esecuzione", exact: true })).toHaveCount(0);
+  // La richiesta, dalla sua pagina, chiede sempre la conferma della scheda.
+  await page.goto(`/e/${key}`);
+  await page.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
+  const conferma = page.getByTestId("conferma-passaggio");
   await expect(conferma).toContainText("il lavoro parte");
   await expect(conferma).toContainText("Correggi la fase");
   await conferma.getByRole("button", { name: "Annulla" }).click();
   await expect(conferma).toHaveCount(0);
   expect((await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("Pianificazione");
-  await card.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
-  await card.getByRole("button", { name: "Conferma «Avvia l'esecuzione»" }).click();
+  await page.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma «Avvia l'esecuzione»" }).click();
   // Prima il risultato vero (la richiesta è partita), poi l'elenco, che sotto carico si aggiorna dopo.
   await expect.poll(async () => (await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("In esecuzione");
+  await page.goto("/da-fare");
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   for (const u of deciders) await u.dispose();
   await dm.dispose();

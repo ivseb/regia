@@ -698,10 +698,15 @@ export function groupBySection(fields: FieldView[]): [string, FieldView[]][] {
 }
 
 /** Campi personalizzati dell'elemento, raggruppati per sezione, con la modifica sul posto. */
-export function CustomFields({ detail, only, emptyNote = true }: { detail: ElementDetail; only?: number; emptyNote?: boolean }) {
+export function CustomFields({ detail, only, emptyNote = true, compact }: { detail: ElementDetail; only?: number; emptyNote?: boolean; compact?: number }) {
   const canEdit = useCanEditData(detail);
+  const [allShown, setAllShown] = useState(false);
   let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
+  // compact (colonna di destra, P5): i primi campi e quelli che la fase chiede ora; gli altri dietro «Mostra tutti».
+  const total = fields.length;
+  const folded = compact != null && only == null && total > compact + 2;
+  if (folded && !allShown) fields = fields.filter((f, i) => i < compact! || f.required_now);
   if (fields.length === 0) {
     if (!emptyNote) return null;
     // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.
@@ -712,6 +717,11 @@ export function CustomFields({ detail, only, emptyNote = true }: { detail: Eleme
   const groups = groupBySection(fields);
   return (
     <div className="flex flex-col gap-3">
+      {folded && (
+        <button type="button" className="self-start text-[12.5px] text-accent underline" aria-expanded={allShown} onClick={() => setAllShown(!allShown)} data-testid="campi-mostra-tutti">
+          {allShown ? tr("altro.fields.showLess") : tr("altro.fields.showAll", { count: total })}
+        </button>
+      )}
       {groups.map(([section, list]) => (
         <div key={section} className="flex flex-col">
           {section && groups.length > 1 && <span className="label pb-1 text-muted">{section}</span>}

@@ -41,7 +41,10 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   expect(d.element.state).toBe("In pianificazione");
 
   // Sospeso da In pianificazione, «Riprendi» torna lì (non In esecuzione) e lo dice sul pulsante.
-  await page.getByRole("button", { name: "Sospendi" }).click();
+  // «Sospendi» sta in «Altro»: non è un pulsante in testata.
+  await expect(page.getByRole("button", { name: "Sospendi" })).toHaveCount(0);
+  await page.getByLabel("Altro: altre azioni").click();
+  await page.getByRole("menuitem", { name: /^Sospendi/ }).click();
   await page.getByLabel("Motivazione per «Sospendi»").fill("In attesa del budget");
   await page.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(page.getByText("Stato del progetto: Sospeso")).toBeVisible();

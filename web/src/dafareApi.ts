@@ -216,6 +216,7 @@ export type TodoItemKind =
   // Verifica per compiti (internal/api/dafare_compiti.go): progetto nato da impostare, rischi, sedute,
   // richieste dell'auditor seguite in sola lettura.
   | "project_setup"
+  | "project_follow"
   | "risk_assess"
   | "risk_treat"
   | "risk_treatment_late"

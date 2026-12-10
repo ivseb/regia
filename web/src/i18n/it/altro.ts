@@ -179,6 +179,8 @@ export default {
   "altro.fields.requiredFrom": "obbligatorio da {from}",
   "altro.fields.archived": "archiviato",
   "altro.fields.none": "Nessun campo per questo tipo.",
+  "altro.fields.showAll": "Mostra tutti i campi ({count})",
+  "altro.fields.showLess": "Mostra solo i principali",
   "altro.fields.toFill": "da compilare",
   "altro.select.addAnother": "Aggiungi un altro…",
   "altro.select.add": "Aggiungi…",

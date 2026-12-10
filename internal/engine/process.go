@@ -258,6 +258,12 @@ func (s *Service) checkGates(ctx context.Context, tx pgx.Tx, el *Element, w *Wor
 				return nil, err
 			}
 			r.Items = items
+			for _, it := range items {
+				if it.Head != "" {
+					r.Message = it.Head
+					break
+				}
+			}
 			if g.Warn {
 				r.Passed, r.Warning = true, true
 			}

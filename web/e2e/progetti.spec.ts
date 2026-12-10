@@ -46,6 +46,7 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await banner.getByRole("link", { name: "Apri il piano del progetto" }).click();
 
   // Il progetto si apre sulla Panoramica: 2 work package e l'avanzamento.
+  await page.getByTestId("schede-gruppi").getByRole("button", { name: "Avanzamento", exact: true }).click();
   await page.getByRole("tab", { name: "Panoramica" }).click();
   await expect(page.getByTestId("semaforo")).toBeVisible();
   await expect(page.getByText("0 di 2 work package completati")).toBeVisible();
@@ -54,6 +55,8 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   // I riquadri vuoti stanno in una riga sola in fondo.
   await expect(page.getByTestId("riquadri-vuoti")).toContainText("Change request aperte");
 
+  // Le schede del progetto sono raggruppate: «Piano» apre Piano, Work package e Milestone.
+  await page.getByTestId("schede-gruppi").getByRole("button", { name: "Piano", exact: true }).click();
   await page.getByRole("tab", { name: "Work package" }).click();
   const rows = page.getByRole("table", { name: "Work package del progetto" }).getByRole("row");
   await expect(rows).toHaveCount(3); // intestazione + 2
@@ -83,9 +86,12 @@ test("telefono: Panoramica e tabella senza scorrimento orizzontale", async ({ pa
   await login(page, "dm");
   await page.goto(`/e/${key}?scheda=piano`);
   await page.getByRole("link", { name: "Apri il piano del progetto" }).click();
+  await page.getByTestId("schede-gruppi").getByRole("button", { name: "Avanzamento", exact: true }).click();
   await page.getByRole("tab", { name: "Panoramica" }).click();
   await expect(page.getByTestId("semaforo")).toBeVisible();
   await expectNoHorizontalScroll(page);
+  // Le schede del progetto sono raggruppate: «Piano» apre Piano, Work package e Milestone.
+  await page.getByTestId("schede-gruppi").getByRole("button", { name: "Piano", exact: true }).click();
   await page.getByRole("tab", { name: "Work package" }).click();
   await expect(page.getByRole("list", { name: "Work package del progetto" })).toBeVisible();
   await expectNoHorizontalScroll(page);

@@ -19,7 +19,9 @@ import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
 import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
-import { Transitions } from "./Passaggi";
+import { gruppoDi, raggruppa } from "./schedeGruppi";
+import { Transitions, backLine } from "./Passaggi";
+import type { Passaggio } from "../indietroApi";
 import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
 import { useCorreggiDaBlocco } from "./Blocchi";
 import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
@@ -107,8 +109,7 @@ const EvidenceSection = lazy(() => import("./ComplianceSections").then((m) => ({
 const ApplicationCompliance = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.ApplicationCompliance })));
 const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.RequirementLinks })));
 
-import { AgendaElemento } from "./agenda/AgendaElemento";
-const AGENDA_TYPES = ["project", "business_request", "work_package"];
+import { AGENDA_TYPES, PortaAComitato, PrenotazioniElemento, useNumeroPrenotazioni, usePortaAComitato } from "./agenda/AgendaElemento";
 
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
@@ -158,7 +159,7 @@ function reached(d: ElementDetail, phase: string): boolean {
  * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
  * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
  */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey): Tab[] {
+function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
   const req = ty === "business_request";
@@ -199,10 +200,10 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "Pianificazione"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
-  if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
+  // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni (P14), anche se non c'è un'approvazione.
+  if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0)) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
   if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("tracciabilita.tab") });
-  if (AGENDA_TYPES.includes(ty)) tabs.push({ key: "agenda", label: t("agenda.elemento.titolo") });
   tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
   return tabs;
 }
@@ -235,13 +236,16 @@ const canReadDevsecops = (perms: string[]) => perms.some((p) => p === "*" || p =
 // Una chiave scritta a mano o in un link (DEM-12, WP-3; non un id né un codice di catalogo).
 const ELEMENT_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
 
-export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void; path?: "/e/$key" | "/richieste/$key" }) {
+export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void; path?: "/e/$key" | "/richieste/$key" }) {
   const t = useT();
   const tn = useTypeNames();
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
   const d = detail.data;
   const narrow = useNarrow();
   const me = useMe();
+  // Il vecchio indirizzo ?scheda=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
+  const tab: TabKey | undefined = tabParam === "agenda" ? "approvazioni" : tabParam;
+  const nBookings = useNumeroPrenotazioni(refKey);
   const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
   // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
   const [askedBrief, setAskedBrief] = useState(false);
@@ -259,7 +263,7 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab);
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings);
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
@@ -297,7 +301,7 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
           aria-label={t("lavoro.elementpage.sidebarLabel")}
           className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
         >
-          <Sidebar detail={d} narrow={narrow} />
+          <Sidebar detail={d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
         </aside>
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
           {(d.element.type === "business_request" || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni"} />}
@@ -316,7 +320,7 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
               <AiStoryProposals epic={d.element.key} />
             </Suspense>
           )}
-          <Tabs tabs={tabs} active={active} onTab={onTab} />
+          <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
             <TabBody detail={d} tab={active} onTab={onTab} />
           </div>
@@ -377,6 +381,19 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const [correcting, setCorrecting] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Nel progetto «Sospendi» e «Annulla il progetto» stanno in «Altro»: la scelta apre la conferma sotto la testata.
+  const [pick, setPick] = useState<{ to: string; n: number } | null>(null);
+  // «Porta a un comitato…» (P14): la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
+  const [booking, setBooking] = useState(false);
+  const porta = usePortaAComitato(detail);
+  const quietMoves = el.type === "project"
+    ? (detail.transitions as Passaggio[]).filter((x) => x.forward === false && !x.back).map((x) => ({
+        to: x.to,
+        label: x.label,
+        line: backLine(x, detail, nm, t),
+        blocked: x.blocked.length > 0 && !x.can_override ? x.blocked.join("; ") : null,
+      }))
+    : [];
   const chiarimenti = useChiarimenti(detail);
   const proposte = useProposteComitato(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
@@ -431,6 +448,9 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
             onCorrect={c && c.targets.length > 0 ? () => openCorrection() : undefined}
             onPropose={proposte.canPropose ? () => setProposing(true) : undefined}
             onAsk={chiarimenti.canAsk ? () => setAsking(true) : undefined}
+            onBook={porta.canBook ? () => setBooking(true) : undefined}
+            moves={quietMoves}
+            onMove={(to) => setPick({ to, n: (pick?.n ?? 0) + 1 })}
           />
         </span>
       </div>
@@ -492,11 +512,12 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           </p>
         </div>
       )}
-      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} />
+      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={el.type === "project"} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       <ChiediChiarimento detail={detail} open={asking} setOpen={setAsking} />
       <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
+      {porta.eligible && <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />}
       {correcting && c && (
         <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
@@ -572,7 +593,7 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onCorrect, onPropose, onAsk }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void }) {
+function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onMove }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void }) {
   const t = useT();
   const el = detail.element;
   const ref = useRef<HTMLDetailsElement>(null);
@@ -640,6 +661,38 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk }: { detail: ElementDeta
             {t("comitato.propose.open")}
           </button>
         )}
+        {onBook && (
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            data-testid="porta-comitato-apri"
+            onClick={() => {
+              close();
+              onBook();
+            }}
+          >
+            {t("agenda.porta.altro")}
+          </button>
+        )}
+        {moves.map((mv) => (
+          <button
+            key={mv.to}
+            type="button"
+            role="menuitem"
+            className={`${item} flex flex-col disabled:text-muted`}
+            disabled={!!mv.blocked}
+            title={mv.blocked ?? undefined}
+            data-testid="passaggio-in-altro"
+            onClick={() => {
+              close();
+              onMove?.(mv.to);
+            }}
+          >
+            <span>{mv.label}</span>
+            {(mv.blocked || mv.line) && <span className="text-[12px] text-muted">{mv.blocked ?? mv.line}</span>}
+          </button>
+        ))}
         {el.type === "business_request" && (
           <>
             <Link role="menuitem" to="/richieste" search={{ sel: el.key }} className={item} onClick={close}>
@@ -723,7 +776,44 @@ function Description({ detail }: { detail: ElementDetail }) {
 // ---------------------------------------------------------------------
 // Schede
 
-function Tabs({ tabs, active, onTab }: { tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
+/**
+ * Le schede dell'elemento. Il progetto le raggruppa per domanda (P7): in alto «Avanzamento · Piano · Storia», sotto le
+ * schede del gruppo aperto. Gli altri tipi hanno la riga unica di sempre.
+ */
+function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const groups = raggruppa(type, tabs);
+  if (!groups) return <Tabs tabs={tabs} active={active} onTab={onTab} />;
+  const open = gruppoDi(groups, active) ?? groups[0];
+  const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5" data-testid="schede-gruppi">
+      <nav aria-label={t("progetti.gruppi.aria")} className="flex flex-wrap gap-x-6 gap-y-1 border-b-2 border-rule">
+        {groups.map((g) => {
+          const on = g.key === open.key;
+          // Un conto sul gruppo: le approvazioni (la decisione in attesa si vede anche da qui).
+          const count = g.tabs.reduce((n, x) => n + (x.count ?? 0), 0);
+          return (
+            <button
+              key={g.key}
+              type="button"
+              aria-current={on ? "true" : undefined}
+              data-gruppo={g.key}
+              className={`touch-44 -mb-0.5 inline-flex items-center border-b-[3px] pb-1.5 text-[15px] md:min-h-0 ${on ? "border-fg font-semibold" : "border-transparent text-muted hover:text-fg"}`}
+              onClick={() => !on && onTab(g.tabs[0].key)}
+            >
+              {label(g.key)}
+              {!!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
+            </button>
+          );
+        })}
+      </nav>
+      {open.tabs.length > 1 && <Tabs tabs={open.tabs} active={active} onTab={onTab} wrap />}
+    </div>
+  );
+}
+
+function Tabs({ tabs, active, onTab, wrap = false }: { tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void; wrap?: boolean }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
   // Sul telefono la barra scorre: la scheda aperta (per esempio «Approvazioni») deve essere visibile.
@@ -733,7 +823,7 @@ function Tabs({ tabs, active, onTab }: { tabs: Tab[]; active: TabKey; onTab: (t:
     if (b && on) b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2);
   }, [active]);
   return (
-    <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="relative -mx-4 flex gap-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:px-0">
+    <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className={wrap ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair" : "relative -mx-4 flex gap-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:px-0"}>
       {tabs.map((tb) => {
         const on = tb.key === active;
         return (
@@ -753,6 +843,13 @@ function Tabs({ tabs, active, onTab }: { tabs: Tab[]; active: TabKey; onTab: (t:
       })}
     </div>
   );
+}
+
+/** «Nessuna approvazione», salvo che ci siano prenotazioni agli organi: allora le dicono loro. */
+function NessunaApprovazione({ refKey }: { refKey: string }) {
+  const t = useT();
+  const n = useNumeroPrenotazioni(refKey);
+  return n > 0 ? null : <p className="m-0 text-muted">{t("lavoro.elementpage.noApprovals")}</p>;
 }
 
 function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; onTab: (t: TabKey) => void }) {
@@ -921,11 +1018,17 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <StatusReportsTab refKey={key} kind={el.type === "project" ? "project" : "request"} />
         </Suspense>
       );
+    case "agenda": // vecchio indirizzo: le prenotazioni stanno nelle approvazioni
     case "approvazioni":
-      return detail.approvals.length > 0 ? (
-        <Approvals detail={detail} onDone={refresh} />
-      ) : (
-        <p className="m-0 text-muted">{t("lavoro.elementpage.noApprovals")}</p>
+      return (
+        <>
+          {detail.approvals.length > 0 ? (
+            <Approvals detail={detail} onDone={refresh} />
+          ) : (
+            <NessunaApprovazione refKey={key} />
+          )}
+          {AGENDA_TYPES.includes(el.type) && <PrenotazioniElemento refKey={key} />}
+        </>
       );
     case "allegati":
       return <Attachments refKey={key} />;
@@ -938,8 +1041,6 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {el.type === "application" && <ServiceNowAppSection applicationId={el.id} />}
         </Suspense>
       );
-    case "agenda":
-      return <AgendaElemento refKey={key} />;
     case "gate":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
@@ -1130,7 +1231,7 @@ function useFieldRemedy() {
   }, []);
 }
 
-function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean }) {
+function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; narrow: boolean; onTab: (t: TabKey) => void; testingOn: boolean }) {
   const t = useT();
   const el = detail.element;
   const key = el.key || el.id;
@@ -1139,7 +1240,7 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
   return (
     <>
       <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
-        <CustomFields detail={detail} />
+        <CustomFields detail={detail} compact={8} />
       </SideSection>
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
       <SideSection title={t("lavoro.elementpage.peopleRoles")} open={!narrow}>
@@ -1172,7 +1273,13 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
         </SideSection>
       )}
       {/* Nel progetto i documenti stanno nella scheda «Documenti»: qui non si ripetono. */}
-      <Links refKey={key} open={!narrow} hideDocs={el.type === "project"} />
+      <Links
+        refKey={key}
+        open={!narrow}
+        hideDocs={el.type === "project"}
+        onTab={onTab}
+        tabs={el.type === "project" ? { deliverable: "documenti", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) } : undefined}
+      />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
         <CodiceSection refKey={key} open={!narrow} />
@@ -1197,7 +1304,44 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
   );
 }
 
-function Links({ refKey, open, hideDocs = false }: { refKey: string; open: boolean; hideDocs?: boolean }) {
+/** Oltre questa soglia un gruppo di collegamenti diventa un riepilogo («185 requisiti, tutti verificati»), con l'elenco a richiesta. */
+const LINKS_FOLD = 6;
+
+/** Il riepilogo di un gruppo lungo: «tutti Verificato» o «180 chiusi, 5 aperti». */
+function summaryOf(t: T, list: LinkedElement[]): string {
+  const states = new Set(list.map((x) => x.state || x.type_name));
+  if (states.size === 1) return t("lavoro.elementpage.linksAll", { state: [...states][0] });
+  const closed = list.filter((x) => x.state_category === "done" || x.state_category === "cancelled").length;
+  return t("lavoro.elementpage.linksSplit", { closed, open: list.length - closed });
+}
+
+/** Un gruppo di collegamenti: l'elenco, o (se lungo) il riepilogo con «Mostra l'elenco» e, se c'è, il rimando alla scheda. */
+function LinkGroup({ label, list, tab, note, onTab }: { label: string; list: LinkedElement[]; tab?: TabKey; note?: string; onTab?: (t: TabKey) => void }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const long = list.length > LINKS_FOLD;
+  return (
+    <div className="flex flex-col gap-1" data-testid="collegamenti-gruppo">
+      <span className="label text-muted">{label} <span className="font-mono tabular">{list.length}</span></span>
+      {long && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+          <span>{note ?? summaryOf(t, list)}</span>
+          <button type="button" className="text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? t("lavoro.elementpage.linksHide") : t("lavoro.elementpage.linksShow")}
+          </button>
+          {tab && onTab && (
+            <button type="button" className="text-accent underline" onClick={() => onTab(tab)}>
+              {t("lavoro.elementpage.linksTab")}
+            </button>
+          )}
+        </p>
+      )}
+      {(!long || all) && list.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} />)}
+    </div>
+  );
+}
+
+function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string; open: boolean; hideDocs?: boolean; tabs?: Record<string, TabKey>; onTab?: (t: TabKey) => void }) {
   const t = useT();
   const links = useQuery({ queryKey: ["links", refKey], queryFn: () => fieldsApi.links(refKey) });
   const l = links.data && hideDocs ? { ...links.data, relations: links.data.relations.filter((r) => r.type !== "page") } : links.data;
@@ -1215,17 +1359,9 @@ function Links({ refKey, open, hideDocs = false }: { refKey: string; open: boole
         </div>
       )}
       {[...byType.entries()].map(([type, list]) => (
-        <div key={type} className="flex flex-col gap-1">
-          <span className="label text-muted">{type} <span className="font-mono tabular">{list.length}</span></span>
-          {list.map((c) => <LinkRow key={c.id} l={c} />)}
-        </div>
+        <LinkGroup key={type} label={type} list={list} tab={tabs?.[list[0].type]} note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined} onTab={onTab} />
       ))}
-      {l && l.relations.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.elementpage.relations")}</span>
-          {l.relations.map((r) => <LinkRow key={r.id + (r.relation ?? "")} l={r} />)}
-        </div>
-      )}
+      {l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} />}
     </SideSection>
   );
 }

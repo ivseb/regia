@@ -58,6 +58,7 @@ export default {
   "ondata.compiti.kind.update_asked": "Ti hanno chiesto un aggiornamento dello status report",
   "ondata.compiti.update.write": "Scrivi lo status report",
   "ondata.compiti.kind.project_setup": "Approvata: il progetto è da impostare",
+  "ondata.compiti.kind.project_follow": "Approvata: avanza con il progetto",
   "ondata.compiti.kind.risk_assess": "Rischio da valutare",
   "ondata.compiti.kind.risk_treat": "Trattamento da scegliere",
   "ondata.compiti.kind.risk_treatment_late": "Trattamento scaduto",
@@ -72,6 +73,7 @@ export default {
   "ondata.compiti.setup.context": "Progetto {key} · {title}",
   "ondata.compiti.setup.go": "Imposta il progetto {key}",
   "ondata.compiti.setup.openRequest": "Apri la richiesta",
+  "ondata.compiti.follow.go": "Avanza con il progetto {key}",
 
   "ondata.compiti.risk.reportedBy": "Segnalato da {name}",
   "ondata.compiti.risk.assess": "Valuta il rischio",

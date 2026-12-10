@@ -178,6 +178,8 @@ export default {
   "altro.fields.requiredFrom": "required from {from}",
   "altro.fields.archived": "archived",
   "altro.fields.none": "No fields for this type.",
+  "altro.fields.showAll": "Show all fields ({count})",
+  "altro.fields.showLess": "Show only the main ones",
   "altro.fields.toFill": "to fill in",
   "altro.select.addAnother": "Add another…",
   "altro.select.add": "Add…",

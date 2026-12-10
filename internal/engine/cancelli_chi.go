@@ -22,6 +22,9 @@ type GateItem struct {
 	Title string `json:"title"`          // cosa è («Security review del progetto»)
 	Who   string `json:"who,omitempty"`  // chi deve agire, in una frase
 	Link  string `json:"link,omitempty"` // dove si agisce (percorso dell'interfaccia), se diverso da /e/{key}
+	// Head: se il modulo sa dire meglio del testo del processo cosa manca («Mancano 3 valutazioni»), la frase che
+	// sostituisce il messaggio del cancello quando ci sono voci (la prima voce che la porta vince). Non esce.
+	Head string `json:"-"`
 	// Members: le persone che devono agire (avvisate se il cancello si scavalca d'ufficio); non escono.
 	Members []string `json:"-"`
 }

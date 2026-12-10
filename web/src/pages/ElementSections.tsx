@@ -21,6 +21,7 @@ import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
 import { dafareApi, type Decision } from "../dafareApi";
 import { scrollToDecisionSettled } from "./scorriDecisione";
+import { PrenotaProssima } from "./agenda/AgendaElemento";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -203,7 +204,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
-            <StepRow key={st.id} step={st} withdrawn={r.status === "cancelled"} onDone={onDone} />
+            <StepRow key={st.id} step={st} refKey={detail.element.key || detail.element.id} withdrawn={r.status === "cancelled"} onDone={onDone} />
           ))}
           {r.steps.some((st) => st.decision === "approved_with_conditions") && <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />}
           {r.subject === "budget" && r.steps[0] && (
@@ -225,7 +226,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   );
 }
 
-function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; onDone: () => void }) {
+function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: string; withdrawn: boolean; onDone: () => void }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -272,6 +273,12 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
         <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">{step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}</p>
       )}
       <ReassignedNote step={step} />
+      {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui (P14). */}
+      {!done && !withdrawn && (
+        <div className="pl-4 md:pl-7">
+          <PrenotaProssima refKey={refKey} organo={step.approver} />
+        </div>
+      )}
       {!mode && <ReassignStep step={step} onDone={onDone} />}
       {/* Separazione dei passi: perché questo passo non è tuo, e a chi resta. */}
       {!step.can_decide && step.not_you && (

@@ -9,6 +9,7 @@ import { ErrorNote, SectionTitle, date } from "../../ui";
 import { projectKeys, projectsApi } from "../../projectsApi";
 import { useT } from "../../i18n/react";
 import { pianodocApi, type PlanItem } from "../../pianodocApi";
+import { PrenotaProssima } from "../agenda/AgendaElemento";
 
 export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
   const t = useT();
@@ -61,6 +62,8 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
               </span>
               <Due x={x} end={x.phase_id ? phaseEnd.get(x.phase_id) ?? null : null} />
               {x.no_longer_required && <span className="text-[12px] text-muted">{t("pianodoc.scheda.notRequired")}</span>}
+              {/* Il documento lo scrive o lo approva un organo: la sua prossima finestra si prenota qui (P14). */}
+              {x.status !== "accepted" && x.status !== "cancelled" && [x.author, ...x.approvers].filter(Boolean).map((n) => <PrenotaProssima key={n} refKey={refKey} organo={n} />)}
             </span>
             <span className="text-[12.5px]">{label(x)}</span>
             {x.can_remind && (

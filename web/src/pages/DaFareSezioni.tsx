@@ -222,6 +222,7 @@ function Context({ it }: { it: TodoItem }) {
       if (it.by) parts.push(t("comitato.todo.by", { name: it.by }));
       break;
     case "project_setup":
+    case "project_follow":
       if (it.context) parts.push(t("ondata.compiti.setup.context", { key: it.context_key ?? "", title: it.context }));
       break;
     case "risk_assess":
@@ -349,6 +350,18 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           {it.context_key && (
             <Link to="/e/$key" params={{ key: it.context_key }} className="btn btn-primary touch-44 no-underline">
               {t("ondata.compiti.setup.go", { key: it.context_key })}
+            </Link>
+          )}
+          {open("ondata.compiti.setup.openRequest")}
+        </div>
+      );
+    case "project_follow":
+      // L'esecuzione si avvia sul progetto: la richiesta avanza con lui, senza un secondo «Avvia l'esecuzione».
+      return (
+        <div className="flex flex-wrap gap-2">
+          {it.context_key && (
+            <Link to="/e/$key" params={{ key: it.context_key }} className="btn btn-primary touch-44 no-underline">
+              {t("ondata.compiti.follow.go", { key: it.context_key })}
             </Link>
           )}
           {open("ondata.compiti.setup.openRequest")}
