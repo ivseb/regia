@@ -16,7 +16,7 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await expect(page).toHaveURL(/\/portale$/);
   await expect(page.getByRole("heading", { name: /^Ciao / })).toBeVisible();
 
-  await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("link", { name: "Inizia" }).first().click();
+  await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Nuova richiesta", exact: true }) }).getByRole("link", { name: "Inizia" }).click();
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
   const title = uniq("Archivio digitale dei verbali");
   const next = page.getByRole("button", { name: "Avanti" });
@@ -60,7 +60,7 @@ test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e 
     expect([200, 204, 404], `DELETE bozza ${d.id}: ${r.status()}`).toContain(r.status());
   }
   await page.goto("/portale");
-  await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("link", { name: "Inizia" }).first().click();
+  await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Nuova richiesta", exact: true }) }).getByRole("link", { name: "Inizia" }).click();
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
   // Se un altro test ha appena aperto una bozza della stessa voce, il portale chiede: si inizia una richiesta nuova.
   const cosa = page.getByRole("heading", { name: "Cosa ti serve", level: 2 });

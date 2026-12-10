@@ -269,7 +269,7 @@ test.describe("in inglese", () => {
       await expect(page.getByRole("heading", { name: "To do", level: 1 })).toBeVisible();
       const card = page.getByRole("listitem", { name: key, exact: true });
       await expect(card.getByRole("link", { name: title })).toBeVisible();
-      await expect(card.getByText(/Amount 30k €|Amount 30 k€/)).toBeVisible();
+      await expect(card.getByText(/Estimate 30k €|Estimate 30 k€/)).toBeVisible();
       for (const name of ["Approve", "With conditions", "Defer", "Reject"]) {
         await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
       }

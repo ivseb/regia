@@ -123,7 +123,7 @@ test.describe("SDLC regolato", () => {
     const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
     const requisiti = fasi.getByRole("listitem", { name: "Requisiti" });
     await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /fase «Requisiti» ha ancora 1 documenti.*Requisiti di business/ })).toBeVisible();
+    await expect(requisiti.getByRole("alert").filter({ hasText: "Prima di chiedere l'approvazione va completato questo documento" }).getByRole("link", { name: "Requisiti di business" })).toBeVisible();
     await expect(requisiti).toContainText("non ancora chiesta");
 
     // L'autore scrive il documento e lo segna completo: il cancello si può chiedere.
