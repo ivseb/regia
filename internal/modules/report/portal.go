@@ -1155,7 +1155,7 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 		return out, nil
 	}
 	rows, err := tx.Query(ctx, `select de.title, coalesce(pj.ref, ''), coalesce(ph.name, ''), d.status,
-		       (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))),
+		       coalesce(d.author_member_id = $1::uuid, false) or coalesce(d.author_group_id in (select member_groups($1::uuid)), false),
 		       exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))),
 		       coalesce(pe.ref, ''), coalesce(po.name, '')
