@@ -64,7 +64,8 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     // «Ultime modifiche qui»: solo le modifiche alla configurazione, non le decisioni della pipeline.
     // La pagina ne ha due: quella del gate e quella di «Chi approva gli override» (dentro «Dettagli, versioni e modifiche», chiuso: basta la prima).
     const recenti = page.getByTestId("ultime-modifiche");
-    await expect(recenti.first()).toBeVisible();
+    // Quella del gate sta in fondo, in «gate-cronologia»; quella degli override è chiusa nei dettagli della regola.
+    await expect(page.getByTestId("gate-cronologia").getByTestId("ultime-modifiche")).toBeVisible();
     for (const r of await recenti.all()) await expect(r).not.toContainText("Cambiamento creato");
   } finally {
     await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
