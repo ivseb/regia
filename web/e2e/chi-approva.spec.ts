@@ -158,7 +158,7 @@ test("documenti controllati e deroghe ai gate: la stessa vista nelle loro pagine
   await expect(doc.getByTestId("chi-approva-soglia")).toHaveCount(1);
   await expect(doc.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in «Approvata»");
   await page.goto("/configurazione/gate");
-  const gate = page.getByTestId("chi-approva-politica").filter({ hasText: "Deroghe ai gate di rilascio" });
+  const gate = page.getByTestId("chi-approva-politica").filter({ hasText: "Override dei gate di rilascio" });
   await expect(gate).toBeVisible();
   // Nessuna soglia qui: «Sempre», senza «Aggiungi una soglia» anche in modifica.
   await expect(gate.getByTestId("chi-approva-soglia").first()).toContainText("Sempre");

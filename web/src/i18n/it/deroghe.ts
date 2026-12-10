@@ -16,7 +16,7 @@ export default {
   "deroghe.kind.eccezione": "Eccezione",
   "deroghe.kind.piano_rimedio": "Piano di rimedio",
   "deroghe.kind.tappa": "Tappa del piano",
-  "deroghe.kind.override": "Deroga al gate",
+  "deroghe.kind.override": "Override del gate",
   "deroghe.kind.override_gate": "Override del gate",
   "deroghe.kind.pentest": "Test di sicurezza",
   "deroghe.kind.requisito": "Requisito",
