@@ -225,7 +225,7 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   await expect(page).toHaveURL(/\/da-fare$/);
   // Il menu ha «Da fare» come prima voce.
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
-  await expect(nav.getByRole("link", { name: /^Da fare\d*\+?$/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Da fare\d*\+?$/ }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Le mie approvazioni" })).toHaveCount(0);
 });
 

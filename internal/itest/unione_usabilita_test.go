@@ -144,25 +144,12 @@ func TestAvvioDaFareConConferma(t *testing.T) {
 	}
 	u["admin"].do("PUT", "/api/v1/elements/"+id+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	e.setUpProject("pm", id)
-	it := e.find("pm", "requests", id)
-	st := stepOfItem(it)
-	if it == nil || it["kind"] != "start" || st["confirm"] != "start" {
-		t.Fatalf("avvio con la conferma: %v", it)
+	// Con il progetto già impostato, la richiesta in «Da fare» rimanda al progetto (P10): l'avvio si fa lì.
+	if it := e.find("pm", "requests", id); it == nil || it["kind"] != "project_follow" {
+		t.Fatalf("la richiesta col progetto rimanda al progetto: %v", it)
 	}
-	if g := gateIn(st, "budget_avvio"); g != nil {
-		t.Fatalf("con il budget approvato nessun avviso: %v", g)
-	}
-
-	// Il budget torna in bozza: l'avvio avvisa, come nella scheda, con il rimedio.
-	e.tx(func(tx pgx.Tx) error {
-		_, err := tx.Exec(context.Background(), `update budgets set status = 'draft', approved_at = null where element_id = $1`, id)
-		return err
-	})
-	st = stepOfItem(e.find("pm", "requests", id))
-	g := gateIn(st, "budget_avvio")
-	if g == nil || g["passed"] != true || g["warning"] != true || g["remedy"] == nil || st["confirm"] != "start" {
-		t.Fatalf("avviso del budget all'avvio: %v", st)
-	}
+	// L'avviso del budget sul passo di avvio (con la conferma) si prova in budget_condizioni_test.go:
+	// qui la richiesta non offre più un secondo «Avvia» accanto a quello del progetto.
 	e.move("pm", id, "In esecuzione", "")
 }
 

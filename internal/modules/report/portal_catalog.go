@@ -638,7 +638,8 @@ func (s *Service) ensureStored(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	for i, e := range entries {
 		form, _ := json.Marshal(e.Form)
 		if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, icon, type_key, position, active, form, published_at, updated_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, true, $8, now(), $9)`,
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, true, $8, now(), $9)
+			on conflict (tenant_id, key) do nothing`, // due prime modifiche insieme: la seconda trova le voci già scritte
 			db.NewID(), e.Key, e.Label, e.Description, e.Icon, e.Type, i, form, nullable(actor.MemberID)); err != nil {
 			return err
 		}
