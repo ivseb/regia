@@ -205,6 +205,14 @@ Il flusso mostrato è quello dell'esempio: in Regia lo spazio, i permessi e il m
 
 Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del progetto (vedi [Progetti](04-progetti.md)). Sono pagine normali dello spazio di documentazione, già collegate al progetto, con un autore e un approvatore facoltativo. Se c'è l'approvatore valgono le regole dei documenti controllati; se non c'è, il documento è finito quando l'autore lo segna completo dalla scheda Documenti del progetto. Il fascicolo del progetto raccoglie tutti i documenti richiesti e si stampa o si salva in PDF dal browser.
 
+**L'autore che entra dal portale.** Chi il piano indica come autore scrive il suo documento anche se non legge lo spazio dei documenti. È il caso tipico della referente di business, che ha il solo ruolo «Richiedente» e scrive i requisiti di business. Nella casa del portale trova **Documenti da scrivere**: per ogni documento il progetto, la fase e lo stato.
+- Apre il documento e preme **Scrivi il documento**: l'editor è quello a blocchi, senza immagini e senza riferimenti ad altri elementi. Mentre scrive tiene il blocco della pagina, come nella Knowledge, e chi la apre dall'interno vede che sta scrivendo.
+- **Salva** crea una nuova versione, con la nota facoltativa. **Manda in revisione** apre l'approvazione del documento: decidono revisori e approvatori del piano, mai l'autore.
+- Se il documento viene respinto, torna in bozza con la nota di chi l'ha respinto; lei lo corregge e lo rimanda.
+- Se il documento non ha approvatori, quando è pronto lo segna completato.
+
+L'accesso vale per la sola pagina del suo documento, finché il piano la chiede. Non dà lo spazio, le altre pagine, revisori e approvatori né la decisione. Un link a `/documenti/<chiave>` (per esempio dal cancello) la porta al documento nel portale.
+
 ## Per approfondire
 
 - [Knowledge: moduli, API e dati di esempio](../sviluppo/knowledge.md)

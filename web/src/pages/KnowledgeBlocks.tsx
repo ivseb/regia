@@ -26,6 +26,8 @@ type Props = {
   refs?: RefInfo[];
   upload: (f: File) => Promise<Uploaded | null>;
   onSave: () => void;
+  /** Senza immagini, allegati né riferimenti agli elementi nel menu «/» (editor del portale: chi scrive non li carica né li cerca). */
+  plain?: boolean;
 };
 type Focus = { id: string; at: "start" | "end" | number };
 type Slash = { id: string; q: string; idx: number };
@@ -79,7 +81,7 @@ function onEdgeLine(el: HTMLElement, edge: "first" | "last"): boolean {
   return edge === "first" ? caret.top - box.top < lh : box.bottom - caret.bottom < lh;
 }
 
-export function BlockEditor({ value, onChange, members, refs, upload, onSave }: Props) {
+export function BlockEditor({ value, onChange, members, refs, upload, onSave, plain }: Props) {
   const t = useT();
   const narrow = useNarrow();
   const label = (id: string) => t(`knowledge.blocks.type.${id}` as Key);
@@ -243,7 +245,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave }: 
     const q = mention.q.toLowerCase();
     return members.filter((m) => q === "" || m.name.toLowerCase().startsWith(q) || m.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))).slice(0, 6);
   }, [mention, members]);
-  const slashItems = useMemo(() => (slash ? filterChoices(label, slash.q) : []), [slash, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slashItems = useMemo(() => (slash ? filterChoices(label, slash.q).filter((c) => !plain || (c.kind !== "image" && c.kind !== "ref")) : []), [slash, t, plain]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickMention = (name: string) => {
     const m = mentionRef.current;

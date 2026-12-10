@@ -1,0 +1,167 @@
+package api
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/knowledge"
+	"regia/internal/modules/pianodoc"
+	"regia/internal/platform/auth"
+)
+
+// Documenti da scrivere dal portale (esito dell'ondata 6 §5, modules/pianodoc/autore.go): chi il piano documentale
+// indica come autore scrive la sola pagina del suo documento, senza leggere lo spazio dei documenti.
+//
+//	GET    /api/v1/portal/documents                    i documenti richiesti di cui la persona è autrice
+//	GET    /api/v1/portal/documents/{ref}              la pagina da scrivere, con l'ultima revisione decisa
+//	PUT    /api/v1/portal/documents/{ref}              salva una nuova versione ({body, note, base_version})
+//	POST   /api/v1/portal/documents/{ref}/lock         prende o rinnova il blocco dell'editor (?force=true subentra)
+//	DELETE /api/v1/portal/documents/{ref}/lock         lascia il blocco
+//	POST   /api/v1/portal/documents/{ref}/review       manda in revisione ({comment})
+//	POST   /api/v1/portal/documents/{ref}/complete     segna completato un documento senza approvatori
+//
+// Chi non è autore riceve 404 (l'esistenza della pagina non si rivela); chi amministra l'organizzazione passa.
+func (s *Server) portalDocumentsRoutes(mux *http.ServeMux) {
+	b := "/api/v1/portal/documents"
+	mux.HandleFunc("GET "+b, inTenant(s.portalDocs))
+	mux.HandleFunc("GET "+b+"/{ref}", inTenant(s.portalDoc))
+	mux.HandleFunc("PUT "+b+"/{ref}", inTenant(s.portalDocSave))
+	mux.HandleFunc("POST "+b+"/{ref}/lock", inTenant(s.portalDocLock))
+	mux.HandleFunc("DELETE "+b+"/{ref}/lock", inTenant(s.portalDocUnlock))
+	mux.HandleFunc("POST "+b+"/{ref}/review", inTenant(s.portalDocReview))
+	mux.HandleFunc("POST "+b+"/{ref}/complete", inTenant(s.portalDocComplete))
+}
+
+// portalDocView è la pagina dell'autore con l'esito dell'ultima revisione (chi ha deciso e la nota).
+type portalDocView struct {
+	*pianodoc.AuthorPage
+	LastReview *portalReview `json:"last_review"`
+}
+
+type portalReview struct {
+	Status    string         `json:"status"` // pending | approved | rejected | …
+	Requested time.Time      `json:"requested_at"`
+	Steps     []portalReStep `json:"steps"`
+}
+
+type portalReStep struct {
+	Approver  string     `json:"approver"`
+	Decision  string     `json:"decision"`
+	Comment   *string    `json:"comment"`
+	DecidedBy *string    `json:"decided_by"`
+	DecidedAt *time.Time `json:"decided_at"`
+}
+
+func (s *Server) portalDocDetail(r *http.Request, tx pgx.Tx, pg *pianodoc.AuthorPage) (*portalDocView, error) {
+	out := &portalDocView{AuthorPage: pg}
+	if s.approvals == nil || !pg.Doc.Controlled {
+		return out, nil
+	}
+	// L'autore è verificato: le richieste della sua pagina si leggono come sistema.
+	reqs, err := s.approvals.ForElement(r.Context(), tx, engine.SystemReader, pg.PageID)
+	if err != nil || len(reqs) == 0 {
+		return out, err
+	}
+	rq := reqs[0]
+	lr := &portalReview{Status: rq.Status, Requested: rq.RequestedAt, Steps: []portalReStep{}}
+	for _, st := range rq.Steps {
+		lr.Steps = append(lr.Steps, portalReStep{Approver: st.Approver, Decision: st.Decision, Comment: st.Comment, DecidedBy: st.DecidedBy, DecidedAt: st.DecidedAt})
+	}
+	out.LastReview = lr
+	return out, nil
+}
+
+func (s *Server) portalDocJSON(w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, fn func(tx pgx.Tx, actor engine.Actor) (*pianodoc.AuthorPage, error)) {
+	actor := actorOf(r, p)
+	kbJSON(s, w, r, p, readOnly, http.StatusOK, func(tx pgx.Tx) (*portalDocView, error) {
+		pg, err := fn(tx, actor)
+		if err != nil {
+			return nil, err
+		}
+		return s.portalDocDetail(r, tx, pg)
+	})
+}
+
+func (s *Server) portalDocs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.pdoc == nil {
+			return map[string]any{"items": []any{}}, nil
+		}
+		items, err := s.pdoc.AuthoredDocs(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) portalDoc(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if s.pdoc == nil {
+		s.engineError(w, r, engine.ErrNotFound)
+		return
+	}
+	s.portalDocJSON(w, r, p, true, func(tx pgx.Tx, actor engine.Actor) (*pianodoc.AuthorPage, error) {
+		return s.pdoc.AuthorPage(r.Context(), tx, actor, r.PathValue("ref"))
+	})
+}
+
+func (s *Server) portalDocSave(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in knowledge.SaveInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if s.pdoc == nil {
+		s.engineError(w, r, engine.ErrNotFound)
+		return
+	}
+	s.portalDocJSON(w, r, p, false, func(tx pgx.Tx, actor engine.Actor) (*pianodoc.AuthorPage, error) {
+		return s.pdoc.AuthorSave(r.Context(), tx, actor, r.PathValue("ref"), in)
+	})
+}
+
+func (s *Server) portalDocLock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if s.pdoc == nil {
+		s.engineError(w, r, engine.ErrNotFound)
+		return
+	}
+	force := r.URL.Query().Get("force") == "true"
+	kbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.LockResult, error) {
+		return s.pdoc.AuthorLock(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), force)
+	})
+}
+
+func (s *Server) portalDocUnlock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if s.pdoc == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	kbJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, s.pdoc.AuthorUnlock(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+func (s *Server) portalDocReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Comment string `json:"comment"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if s.pdoc == nil {
+		s.engineError(w, r, engine.ErrNotFound)
+		return
+	}
+	s.portalDocJSON(w, r, p, false, func(tx pgx.Tx, actor engine.Actor) (*pianodoc.AuthorPage, error) {
+		return s.pdoc.AuthorSend(r.Context(), tx, actor, r.PathValue("ref"), in.Comment)
+	})
+}
+
+func (s *Server) portalDocComplete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if s.pdoc == nil {
+		s.engineError(w, r, engine.ErrNotFound)
+		return
+	}
+	s.portalDocJSON(w, r, p, false, func(tx pgx.Tx, actor engine.Actor) (*pianodoc.AuthorPage, error) {
+		return s.pdoc.AuthorComplete(r.Context(), tx, actor, r.PathValue("ref"))
+	})
+}

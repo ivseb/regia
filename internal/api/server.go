@@ -389,6 +389,7 @@ func (s *Server) Handler() http.Handler {
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)
 	s.pianodocRoutes(mux)
+	s.portalDocumentsRoutes(mux) // documenti da scrivere dal portale (portale_documenti.go)
 	s.aiRoutes(mux)
 	// OAuth del server MCP: /.well-known/*, /oauth/*, consenso e app collegate (oauth.go).
 	s.oauthRoutes(mux)

@@ -768,7 +768,10 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
   useEffect(() => {
     if (allowed) return;
     const m = /^\/(?:e|richieste)\/([A-Za-z][A-Za-z0-9_]*-\d+)/.exec(path);
-    if (m) navigate({ to: "/portale/richieste/$key", params: { key: m[1].toUpperCase() }, replace: true });
+    // I documenti del piano (link dal cancello e dalle notifiche) si scrivono dal portale, se se ne è autori.
+    const doc = /^\/documenti\/([A-Za-z][A-Za-z0-9_]*-\d+)$/.exec(path);
+    if (doc) navigate({ to: "/portale/documenti/$key", params: { key: doc[1].toUpperCase() }, replace: true });
+    else if (m) navigate({ to: "/portale/richieste/$key", params: { key: m[1].toUpperCase() }, replace: true });
     else navigate({ to: "/portale", replace: true });
   }, [allowed, path, navigate]);
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";

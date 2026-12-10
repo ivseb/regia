@@ -514,6 +514,12 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/valutazioni/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
+      ) : n.element_key && n.type === "page" ? (
+        // Le pagine si aprono nei documenti (/e/KEY ci rimanda comunque); chi entra solo dal portale
+        // ci arriva da autore: il portale porta /documenti/KEY al suo documento da scrivere.
+        <Link to="/documenti/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.element_key && n.kind === "approval" ? (
         <Link to="/e/$key" params={{ key: n.element_key }} search={{ scheda: "approvazioni" }} className={cls} onClick={() => onOpen(n)}>
           {body}
@@ -592,7 +598,7 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
       {!single && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-7">
           <span className={`size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
-          <Link to="/e/$key" params={{ key: g.key }} className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{g.key}</Link>
+          <Link to={g.type === "page" ? "/documenti/$key" : "/e/$key"} params={{ key: g.key }} className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{g.key}</Link>
           <span className="min-w-0 flex-[1_1_200px] break-words font-medium"><ElementTitle type={g.type} title={g.title} /></span>
           <span className="shrink-0 text-[12.5px] text-muted">{groupSummary(g, t, portal)}</span>
           <span className="flex shrink-0 gap-2">

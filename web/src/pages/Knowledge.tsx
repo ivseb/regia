@@ -2,9 +2,10 @@ import { proposeSpaceKey } from "../kbKey";
 import { Select } from "../select";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Step } from "../api";
+import { portaleDocumentiApi } from "../portaleDocumentiApi";
 import { kb, type Comparison, type Home, type PageDetail, type Recent, type SearchHit, type Space, type SpaceView, type TreeNode, type VersionInfo } from "../knowledgeApi";
 import { headingsOf, PageMarkdown, citedKeys } from "../kbMarkdown";
 import { PageHeader } from "../shell";
@@ -1122,7 +1123,7 @@ export function KnowledgePage({ pageKey, search, onSearch }: { pageKey: string; 
     };
   }, [d]);
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
-  if (!d) return <div className="px-4 py-6 md:px-7"><ErrorNote error={detail.error} /></div>;
+  if (!d) return <PageNotReadable pageKey={pageKey} error={detail.error} />;
   if (search.vista === "modifica" && d.rights.write) {
     return (
       <Suspense fallback={<p className="px-4 py-6 text-muted md:px-7">{t("knowledge.main.page.loadingEditor")}</p>}>
@@ -1131,6 +1132,14 @@ export function KnowledgePage({ pageKey, search, onSearch }: { pageKey: string; 
     );
   }
   return <PageReader d={d} search={search} onSearch={onSearch} />;
+}
+
+/** La pagina non si legge dalla Knowledge: se la persona ne è autrice per il piano documentale, la scrive dal portale. */
+function PageNotReadable({ pageKey, error }: { pageKey: string; error: unknown }) {
+  const author = useQuery({ queryKey: ["portale", "documento", pageKey], queryFn: () => portaleDocumentiApi.get(pageKey), retry: false });
+  if (author.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  if (author.data) return <Navigate to="/portale/documenti/$key" params={{ key: author.data.doc.key }} replace />;
+  return <div className="px-4 py-6 md:px-7"><ErrorNote error={error} /></div>;
 }
 
 function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch; onSearch: (s: PageSearch) => void }) {

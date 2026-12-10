@@ -757,6 +757,16 @@ export const portalFirmaRoute = createRoute({
     return <PortalFirma key={step} step={step} />;
   },
 });
+// Documenti da scrivere dal portale: l'autore indicato dal piano documentale scrive la sola pagina del suo documento.
+const PortalDocumento = lazyRouteComponent(() => import("./pages/PortalDocumenti"), "PortalDocumento");
+export const portalDocumentoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portale/documenti/$key",
+  component: function PortalDocumentoRoute() {
+    const { key } = portalDocumentoRoute.useParams();
+    return <PortalDocumento key={key} docKey={key} />;
+  },
+});
 const progressConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avanzamento", component: ProgressConfig });
 // Fornitori delegati (internal/api/fornitori.go): gestione in Configurazione (?sel=<id> o «nuovo») e
 // portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portale.tsx).
@@ -811,7 +821,7 @@ const modificheRoute = createRoute({ getParentRoute: () => rootRoute, path: "/co
 const modificaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche/$id", component: ModificaPage });
 const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
 const avvisiOrgRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avvisi", component: AvvisiOrganizzazione });
-const progressRoutes = [derogheClassiRoute, scadenzeRoute, modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, portalFirmaRoute, progressConfigRoute, portalCatalogConfigRoute];
+const progressRoutes = [derogheClassiRoute, scadenzeRoute, modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, portalFirmaRoute, portalDocumentoRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");

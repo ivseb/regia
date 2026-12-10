@@ -13,6 +13,8 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 Un progetto che diventa «Correttivo» segue la sua variante più corta, con la sola valutazione di sicurezza. Il modello si può anche applicare da riga di comando a un'organizzazione esistente. → [SDLC regolato](sdlc-regolato.md)
 
+**L'autore dei documenti scrive anche dal portale.** Chi il piano documentale indica come autore, per esempio la referente di business per i requisiti di business, trova i suoi documenti nella casa del portale in «Documenti da scrivere». Li scrive con l'editor a blocchi, li salva e li manda in revisione da lì, anche con il solo ruolo «Richiedente». Vede solo le pagine dei suoi documenti, non lo spazio. → [Documenti](guide/10-documenti.md)
+
 **Documenti con autore e approvatore anche se arrivano dopo.** Un documento del piano nato quando il progetto non aveva ancora PM o sponsor riceve autore e approvatori appena il ruolo viene assegnato.
 
 ## 9 dicembre 2026: campagna di demand, agenda degli organi e indicatori

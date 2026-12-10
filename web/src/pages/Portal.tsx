@@ -18,6 +18,7 @@ import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForS
 import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
+import { DocumentiDaScrivere } from "./PortalDocumenti";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -80,6 +81,8 @@ export function PortalHome() {
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto (verifica Voltaria, G8). */}
         <DaDecidereHome />
+        {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
+        <DocumentiDaScrivere />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
         {p && p.requests.some((r) => r.returned) && <Returned items={p.requests.filter((r) => r.returned)} />}
         {p && <Catalog portal={p} />}
