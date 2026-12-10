@@ -10,6 +10,7 @@ import { grantorNames, rilasciApi, type ReleaseDetail } from "../rilasciApi";
 import type { ManualDecl } from "../devsecopsApi";
 import { EntitySelect, Select } from "../select";
 import { ErrorNote, date } from "../ui";
+import { CampoChange } from "./devsecops/CampoChange";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 
@@ -118,7 +119,7 @@ function EditPlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: (
   const byRequest = !!ch && ch.request_key === ch.number;
   const [version, setVersion] = useState(p.version);
   const [day, setDay] = useState(p.planned_for ?? "");
-  const [change, setChange] = useState(ch && !byRequest ? ch.number : "");
+  const [change, setChange] = useState(ch && !byRequest ? (ch.element_id ?? ch.number) : "");
   const [request, setRequest] = useState(ch?.request_key ?? "");
   const save = useMutation({
     mutationFn: () => rilasciApi.updatePlan(p.id, { version: version.trim(), planned_for: day, change: change.trim(), request }),
@@ -147,10 +148,7 @@ function EditPlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: (
         <span className="label">{t("ondata.rilasci.piano.data")}</span>
         <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} data-testid="modifica-data" />
       </label>
-      <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("ondata.rilasci.piano.change")}</span>
-        <input className="field font-mono" maxLength={120} value={change} onChange={(e) => setChange(e.target.value)} placeholder={t("ondata.rilasci.piano.change_esempio")} data-testid="modifica-change" />
-      </label>
+      <CampoChange value={change} onChange={setChange} testId="modifica-change" />
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("ondata.rilasci.piano.richiesta")}</span>
         <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("selettori.change.cerca")} />

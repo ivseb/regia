@@ -27,6 +27,8 @@ export type ChangeRef = {
   linked_by: "key" | "field" | "manual" | null;
   /** Chiave dell'elemento del change (CHG-12), se ne ha uno. */
   element_key?: string | null;
+  /** L'elemento del change, se ne ha uno. */
+  element_id?: string | null;
 };
 
 export type VulnSummary = { critical: number; high: number; medium: number; low: number; fixable_critical: number; fixable_high: number };

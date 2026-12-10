@@ -33,6 +33,8 @@ type ChangeRef struct {
 	LinkedBy     *string  `json:"linked_by"`
 	// ElementKey: la chiave dell'elemento del change (CHG-12), se il change ne ha uno.
 	ElementKey *string `json:"element_key"`
+	// ElementID: l'elemento del change, per sceglierlo di nuovo nei moduli.
+	ElementID *string `json:"element_id"`
 }
 
 // ReleaseView è un rilascio.
@@ -81,7 +83,7 @@ const selectRelease = `
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
 	       r.change_number, r.cves_at_release, r.checks,
 	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source,
-	       rcv.display_name, r.received_at, ce.ref, r.manual_at, mby.display_name, coalesce(r.manual_reason, '')
+	       rcv.display_name, r.received_at, ce.ref, ce.id::text, r.manual_at, mby.display_name, coalesce(r.manual_reason, '')
 	from releases r
 	left join members rcv on rcv.tenant_id = r.tenant_id and rcv.id = r.received_by
 	left join members mby on mby.tenant_id = r.tenant_id and mby.id = r.manual_by
@@ -111,7 +113,7 @@ func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]
 		err := row.Scan(&r.ID, &r.ServiceID, &r.Service, &r.ApplicationID, &r.Application, &r.Environment, &r.Production, &r.Version,
 			&r.Commit, &r.Image, &r.Digest, &r.At, &r.RequestedBy, &r.ApprovedBy, &r.ApprovedAt, &r.PullRequest, &r.ReleaseURL,
 			&r.ChangeNumber, &cves, &checks, &cid, &cnum, &aliases, &ctitle, &ch.RequestID, &ch.RequestKey, &ch.RequestTitle, &ch.RequestState, &ch.LinkedBy,
-			&r.ReceivedBy, &r.ReceivedAt, &ch.ElementKey, &manualAt, &manual.By, &manual.Reason)
+			&r.ReceivedBy, &r.ReceivedAt, &ch.ElementKey, &ch.ElementID, &manualAt, &manual.By, &manual.Reason)
 		if err != nil {
 			return r, err
 		}

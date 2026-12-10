@@ -9,6 +9,7 @@ import { rilasciApi, type AssetReleaseForm, type AssetReleaseRow } from "../../r
 import { ErrorNote, Loading } from "../../ui";
 import { EntitySelect, Select } from "../../select";
 import { Mono } from "./parti";
+import { CampoChange } from "./CampoChange";
 
 const campo = "flex min-w-0 flex-col gap-1";
 const chiave = (r: AssetReleaseRow) => r.service_id || r.application_id;
@@ -87,10 +88,9 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         {nuovo ? (
           <>
-            <label className={campo}>
-              <span className="label">{tr("ondata.rilasci.piano.change")}</span>
-              <input className="field font-mono" maxLength={120} value={change} onChange={(e) => setChange(e.target.value)} />
-            </label>
+            <div className={campo}>
+              <CampoChange value={change} onChange={setChange} />
+            </div>
             <label className={campo}>
               <span className="label">{tr("ondata.rilasci.piano.richiesta")}</span>
               <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={tr("ondata.rilasci.piano.nessuna")} placeholder={tr("selettori.change.cerca")} />

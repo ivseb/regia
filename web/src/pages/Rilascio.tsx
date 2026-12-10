@@ -158,7 +158,8 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       </p>
       {p.asset && <p className="m-0 text-[13.5px]"><Link to="/rilasci" search={{ rilascio: p.change?.id }}>{t("pannelli.ril.parte_di", { asset: p.asset.title })}</Link></p>}
       <ChangeLine d={d} />
-      {!d.release.change && <p className="m-0 text-[13px] text-flag">{t("rilasci.pianificato.senza_change")}</p>}
+      {/* Senza change lo dice già il «Prossimo passo»; qui solo se il riquadro non c'è. */}
+      {!d.release.change && !d.next && <p className="m-0 text-[13px] text-flag">{t("rilasci.pianificato.senza_change")}</p>}
       {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: p.environment })}</p>}
       {p.status === "cancelled" && (
         <p className="m-0 text-[13px]">

@@ -10,6 +10,7 @@ import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
+import { CampoChange } from "./devsecops/CampoChange";
 import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { GateRecent } from "./GatePanel";
@@ -286,10 +287,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
           <span className="label">{t("ondata.rilasci.piano.richiesta")}</span>
           <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("selettori.change.cerca")} />
         </label>
-        <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("ondata.rilasci.piano.change")}</span>
-          <input className="field font-mono" maxLength={120} value={change} onChange={(e) => setChange(e.target.value)} placeholder={t("ondata.rilasci.piano.change_esempio")} />
-        </label>
+        <CampoChange value={change} onChange={setChange} />
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
           <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>

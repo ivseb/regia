@@ -35,7 +35,9 @@ test("più applicazioni di un asset escono con un solo change", async ({ page, p
   await form.getByLabel(`Versione di ${nomi[1]}`).fill("3.1.0");
   await expect(form.getByTestId("conto-asset")).toContainText("Escono 2 componenti, uno resta fuori.");
   await expect(form.getByTestId("conferma-asset")).toBeDisabled(); // manca il change
-  await form.getByLabel("Numero di change").fill(change);
+  // Un change di un altro sistema: si passa dalla scelta fra i change di Regia al numero.
+  await form.getByRole("button", { name: "Il change è in un altro sistema? Scrivi il suo numero" }).click();
+  await form.getByLabel("Numero del change nell'altro sistema").fill(change);
   await form.getByLabel("Data prevista").fill("2027-02-10");
   await form.getByTestId("conferma-asset").click();
 

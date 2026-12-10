@@ -526,7 +526,22 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return "", "", err
 		}
 	}
-	number = normChange(strings.TrimSpace(change))
+	change = strings.TrimSpace(change)
+	if engine.IsUUID(change) {
+		// Un change scelto fra gli elementi di Regia (CHG-n): vale il suo numero, o la sua chiave se non ne ha ancora uno.
+		err := tx.QueryRow(ctx, `select coalesce(c.number, e.ref) from elements e
+			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'change'
+			left join changes c on c.tenant_id = e.tenant_id and c.element_id = e.id
+			where e.id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			limit 1`, change).Scan(&change)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", engine.NotFound("change", "change", "change inesistente: %s", change)
+		}
+		if err != nil {
+			return "", "", err
+		}
+	}
+	number = normChange(change)
 	if number == "" {
 		number = reqKey
 	}

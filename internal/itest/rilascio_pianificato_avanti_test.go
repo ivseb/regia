@@ -123,9 +123,16 @@ func TestRilascioPianificatoDalChange(t *testing.T) {
 	if n["kind"] != "authorize" || n["change_key"] != number || n["change_state"] == "" || !strings.Contains(jsonString(n["who"]), "rm") {
 		t.Fatalf("prossimo passo del change non autorizzato: %v", n)
 	}
+	// Il change si sceglie anche fra gli elementi (il selettore manda l'id dell'elemento): vale il suo numero.
+	el := chgObj(e.rm.do("GET", "/api/v1/elements/"+number, nil, http.StatusOK)["element"])
+	p2 := e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "4.1.1", "application": appKey, "change": el["id"]}, http.StatusCreated)
+	if c := chgObj(chgObj(p2["release"])["change"]); c["number"] != number || c["element_id"] != el["id"] {
+		t.Fatalf("change scelto dal selettore: %v", chgObj(p2["release"])["change"])
+	}
+	e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "4.1.2", "application": appKey, "change": "01a25edb-0641-76cc-a86e-f41d71006d2a"}, http.StatusUnprocessableEntity)
 	// I rilasci pianificati per quel change si trovano dall'elenco filtrato per change.
 	l := e.rm.do("GET", "/api/v1/devsecops/releases?change="+url.QueryEscape(number), nil, http.StatusOK)
-	if items := chgList(l["items"]); len(items) != 1 || chgObj(items[0])["change_number"] != number || chgObj(items[0])["kind"] != "plan" {
+	if items := chgList(l["items"]); len(items) != 2 || chgObj(items[0])["change_number"] != number || chgObj(items[1])["change_number"] != number || chgObj(items[0])["kind"] != "plan" {
 		t.Fatalf("rilasci del change: %v", l["items"])
 	}
 }
