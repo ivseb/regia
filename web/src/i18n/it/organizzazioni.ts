@@ -60,7 +60,7 @@ export default {
   "organizzazioni.riattiva": "Riattiva",
   "organizzazioni.altrove": "{key} sta nell'altra tua organizzazione «{name}», non in questa.",
   "organizzazioni.vaiA": "Vai a «{name}»",
-  "organizzazioni.conDaFare": "{name} · {count} da fare",
+  "organizzazioni.conDaFare": { zero: "{name} · niente da fare", one: "{name} · {count} da fare", other: "{name} · {count} da fare" },
   "organizzazioni.sospesaTra": "{name} (sospesa)",
 
   "organizzazioni.sospesa.title": "Organizzazione sospesa",

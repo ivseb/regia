@@ -757,9 +757,12 @@ const PORTAL_PATHS = ["/portale", "/notifiche", "/profilo"];
 /** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale (C1). Il nome lungo sta su una riga con i puntini. */
 function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: string) => void; className?: string }) {
   const t = useT();
-  // C31: nelle altre organizzazioni, quante cose aspettano la persona (se il server non lo sa, solo il nome).
-  const altrove = useDaFareAltrove(me);
+  // C31: nelle altre organizzazioni, quante cose aspettano la persona, anche «niente da fare» (se il server non lo sa, solo il nome).
+  // Si chiedono quando ci si avvicina al selettore o lo si apre con la tastiera o il tocco, non a ogni pagina.
+  const [wanted, setWanted] = useState(false);
+  const altrove = useDaFareAltrove(me, wanted);
   return (
+    <span className="contents" onPointerEnter={() => setWanted(true)} onPointerDown={() => setWanted(true)} onFocusCapture={() => setWanted(true)}>
     <Select
       aria-label={t("shell.organization")}
       ellipsis
@@ -771,7 +774,7 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
         <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
           {o.status && o.status !== "active"
             ? tr("organizzazioni.sospesaTra", { name: o.name })
-            : o.tenant_id !== me.active_tenant?.tenant_id && (altrove.get(o.tenant_id) ?? 0) > 0
+            : o.tenant_id !== me.active_tenant?.tenant_id && altrove.has(o.tenant_id)
               ? tr("organizzazioni.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
               : o.name}
         </option>
@@ -785,6 +788,7 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
         </optgroup>
       )}
     </Select>
+    </span>
   );
 }
 
@@ -843,7 +847,8 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
           </Link>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">{tn.create("business_request", t("shell.portal.requestFallback"))}</Link>
+          {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione (C2). */}
+          {path.replace(/\/+$/, "") !== "/portale" && <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">{tn.create("business_request", t("shell.portal.requestFallback"))}</Link>}
           <Bell enabled={!!me.active_tenant} />
           <Link to="/profilo" title={t("shell.portal.profile")} className="flex size-8 items-center justify-center no-underline">
             <span className="sr-only">{t("shell.portal.profileOf")}</span>

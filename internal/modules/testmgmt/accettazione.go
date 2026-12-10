@@ -208,6 +208,19 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
+	// Quello che c'era quando si è deciso: se la richiesta non aveva una fotografia (richieste di prima), la si prende ora,
+	// prima di cambiare lo stato, così la pagina di firma dice poi «al momento della firma» (C24).
+	if outcome != "cancelled" {
+		var has bool
+		if err := tx.QueryRow(ctx, `select acceptance_snapshot is not null from test_sets where id = $1`, id).Scan(&has); err != nil {
+			return err
+		}
+		if !has {
+			if err := s.SnapshotAcceptance(ctx, tx, id, requestID); err != nil {
+				return err
+			}
+		}
+	}
 	status, field := AcceptRejected, "acceptance_rejected"
 	switch outcome {
 	case "approved", "approved_with_conditions":

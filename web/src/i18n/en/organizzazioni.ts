@@ -54,7 +54,7 @@ export default {
   "organizzazioni.riattiva": "Reactivate",
   "organizzazioni.altrove": "{key} is in your other organization \"{name}\", not in this one.",
   "organizzazioni.vaiA": "Go to \"{name}\"",
-  "organizzazioni.conDaFare": "{name} · {count} to do",
+  "organizzazioni.conDaFare": { zero: "{name} · nothing to do", one: "{name} · {count} to do", other: "{name} · {count} to do" },
   "organizzazioni.sospesaTra": "{name} (suspended)",
 
   "organizzazioni.sospesa.title": "Organization suspended",

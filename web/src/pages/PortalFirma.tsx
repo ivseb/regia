@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { Markdown } from "../markdown";
 import { dafareApi } from "../dafareApi";
-import { testingApi, type AcceptanceReview, type PageToSign } from "../testingApi";
+import { testingApi, type AcceptanceReview, type PageToSign, type StepDecided } from "../testingApi";
 import { ExitLines, TraceTable } from "./test/Accettazione";
 import { OutcomeTag } from "./test/ui";
 
@@ -43,20 +43,15 @@ export function PortalFirma({ step }: { step: string }) {
         </Link>
         {q.isPending && <Loading />}
         {q.error && <p role="alert" className="m-0 border-l-[3px] border-flag pl-3">{t("test.firma.gone")}</p>}
-        {d?.kind === "test_acceptance" && <AcceptanceBody r={d.review} />}
-        {d?.kind === "page" && <PageBody p={d.page} />}
+        {/* C23: se è già deciso, l'esito sta in cima e la frase che chiede di accettare non c'è più. */}
+        {!done && d?.decided && <Decided d={d.decided} review={d.kind === "test_acceptance" ? d.review : undefined} />}
+        {d?.kind === "test_acceptance" && <AcceptanceBody r={d.review} decided={!!d.decided} />}
+        {d?.kind === "page" && <PageBody p={d.page} decided={!!d.decided} />}
         {done ? (
           <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14.5px]" data-testid="firma-registrata">
             {done === "approved" ? t("test.firma.signedDone") : t("test.firma.rejectedDone")}
           </p>
-        ) : d?.decided ? (
-          <p role="status" className="m-0 flex flex-col gap-1 border-l-[3px] border-rule pl-3 text-[14.5px]" data-testid="firma-gia-decisa">
-            <span className="font-semibold">
-              {t(d.decided.outcome === "rejected" ? "test.firma.decided.rejected" : "test.firma.decided.signed", { by: d.decided.by || "—", when: date(d.decided.at) })}
-            </span>
-            {d.decided.note && <span className="text-muted">{t("test.firma.decided.note", { note: d.decided.note })}</span>}
-          </p>
-        ) : (
+        ) : d?.decided ? null : (
           d && (
             <section className="flex flex-col gap-3 border-t border-rule pt-4" aria-label={t("test.firma.title")}>
               <label className="flex flex-col gap-1">
@@ -104,15 +99,44 @@ export function PortalFirma({ step }: { step: string }) {
   );
 }
 
-function AcceptanceBody({ r }: { r: AcceptanceReview }) {
+/** C23: l'esito della decisione già presa, in cima alla pagina. C24: con che cosa si è deciso, dalla fotografia dei dati. */
+function Decided({ d, review }: { d: StepDecided; review?: AcceptanceReview }) {
+  const t = useT();
+  const rejected = d.outcome === "rejected";
+  const key = rejected ? (d.mine ? "test.firma.decided.rejectedMine" : "test.firma.decided.rejected") : d.mine ? "test.firma.decided.signedMine" : "test.firma.decided.signed";
+  return (
+    <div role="status" className="m-0 flex flex-col gap-1 border-l-[3px] border-rule pl-3 text-[14.5px]" data-testid="firma-gia-decisa">
+      <span className="font-semibold">{d.outcome === "skipped" ? t("test.firma.decided.skipped") : t(key, { by: d.by || "—", when: date(d.at) })}</span>
+      {d.note && <span className="text-muted">{t("test.firma.decided.note", { note: d.note })}</span>}
+      {review && d.outcome !== "skipped" && <AtSign r={review} />}
+    </div>
+  );
+}
+
+/** C24: «Al momento della firma: 3 criteri su 3 soddisfatti, 3 casi su 3 superati, nessun difetto aperto». */
+function AtSign({ r }: { r: AcceptanceReview }) {
+  const t = useT();
+  if (!r.snapshot_at) return <span className="text-[13px] text-muted" data-testid="firma-al-momento">{t("test.firma.atSign.none")}</span>;
+  const lines = r.exit?.lines ?? [];
+  const passed = r.cases.filter((c) => c.status === "passed").length;
+  return (
+    <span className="text-[13px]" data-testid="firma-al-momento">
+      {t("test.firma.atSign.summary", { met: lines.filter((l) => l.ok).length, total: lines.length, passed, cases: r.cases.length, defects: r.defects.length, when: date(r.snapshot_at) })}
+    </span>
+  );
+}
+
+function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-5">
       {/* C18: il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
       <p className="m-0 max-w-3xl text-[15px]">
-        {t(r.cycle.status === "closed" ? "test.firma.acceptanceIntroClosed" : "test.firma.acceptanceIntroOpen", { cycle: r.cycle.name, project: `${r.project.key} ${r.project.title}` })}
+        {decided
+          ? t("test.firma.acceptanceIntroDecided", { cycle: r.cycle.name, project: `${r.project.key} ${r.project.title}` })
+          : t(r.cycle.status === "closed" ? "test.firma.acceptanceIntroClosed" : "test.firma.acceptanceIntroOpen", { cycle: r.cycle.name, project: `${r.project.key} ${r.project.title}` })}
       </p>
-      <Riepilogo r={r} />
+      <Riepilogo r={r} decided={decided} />
       <section className="flex flex-col gap-2" aria-label={t("test.exit.title")}>
         <SectionTitle>{t("test.exit.title")}</SectionTitle>
         <ExitLines exit={r.exit} />
@@ -159,7 +183,7 @@ function AcceptanceBody({ r }: { r: AcceptanceReview }) {
 }
 
 /** C19: in cima, in parole semplici, quello che non va: prove fallite, non fatte, difetti gravi aperti. */
-function Riepilogo({ r }: { r: AcceptanceReview }) {
+function Riepilogo({ r, decided }: { r: AcceptanceReview; decided: boolean }) {
   const t = useT();
   const failed = r.cases.filter((c) => c.status === "failed" || c.status === "blocked").length;
   const notRun = r.cases.filter((c) => c.status === "no_run" || c.status === "not_completed").length;
@@ -180,17 +204,17 @@ function Riepilogo({ r }: { r: AcceptanceReview }) {
         </ul>
       )}
       {!r.exit.met && <span className="text-[13px]">{t("test.firma.sum.exitNotMet")}</span>}
-      {r.snapshot_at && <span className="text-[12.5px] text-muted" data-testid="firma-fotografia">{t("test.firma.snapshot", { date: date(r.snapshot_at) })}</span>}
-      {r.changed && <span className="text-[13px] font-semibold text-flag" data-testid="firma-dati-cambiati">{t("test.firma.changed")}</span>}
+      {!decided && r.snapshot_at && <span className="text-[12.5px] text-muted" data-testid="firma-fotografia">{t("test.firma.snapshot", { date: date(r.snapshot_at) })}</span>}
+      {!decided && r.changed && <span className="text-[13px] font-semibold text-flag" data-testid="firma-dati-cambiati">{t("test.firma.changed")}</span>}
     </div>
   );
 }
 
-function PageBody({ p }: { p: PageToSign }) {
+function PageBody({ p, decided }: { p: PageToSign; decided: boolean }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 max-w-3xl text-[15px]">{t("test.firma.documentIntro", { version: p.version, title: p.title })}</p>
+      <p className="m-0 max-w-3xl text-[15px]">{t(decided ? "test.firma.documentIntroDecided" : "test.firma.documentIntro", { version: p.version, title: p.title })}</p>
       <p className="m-0 text-[12.5px] text-muted">
         {t("test.firma.docMeta", { version: p.version, author: p.author })} {date(p.created_at)}
         {p.note ? ` · ${p.note}` : ""}

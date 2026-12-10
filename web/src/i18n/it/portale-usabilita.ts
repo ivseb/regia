@@ -53,4 +53,14 @@ export default {
   "portale.home.showClosed": "Mostra le chiuse ({count})",
   "portale.home.hideClosed": "Nascondi le chiuse",
   "portale.home.noneOpen": "Nessuna richiesta aperta.",
+
+  // «Sollecita» (C7).
+  "portale.sollecita.button": "Sollecita",
+  "portale.sollecita.title": "Sollecita chi la segue",
+  "portale.sollecita.what": "Mandi un avviso a {who}: ricorda che aspetti una risposta. Si può fare una volta al giorno.",
+  "portale.sollecita.message": "Messaggio (facoltativo)",
+  "portale.sollecita.confirm": "Manda il sollecito",
+  "portale.sollecita.done": "Hai sollecitato {when}: potrai farlo di nuovo domani.",
+  "portale.notif.nudge": "<b>{actor}</b> aspetta una risposta su <b>{key}</b>: «{quote}»",
+  "portale.notif.nudgeNoNote": "<b>{actor}</b> aspetta una risposta su <b>{key}</b>.",
 } satisfies Source;

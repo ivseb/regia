@@ -807,6 +807,53 @@ function WithdrawBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   );
 }
 
+/** «Sollecita» (C7): un avviso a chi segue la richiesta, con un messaggio facoltativo, al massimo uno al giorno. */
+function NudgeBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
+  const t = useT();
+  const n = r.nudge!;
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const m = useMutation({
+    mutationFn: () => reportApi.nudge(r.key, text.trim()),
+    onSuccess: () => {
+      setOpen(false);
+      setText("");
+      onDone();
+    },
+  });
+  const wait = n.last && Date.now() - new Date(n.last).getTime() < 86_400_000;
+  if (wait) return <p className="m-0 text-[12.5px] text-muted" data-testid="sollecito-fatto">{t("portale.sollecita.done", { when: ago(n.last!) })}</p>;
+  if (!open) {
+    return (
+      <button type="button" className="btn min-h-[44px] self-start md:min-h-0" onClick={() => setOpen(true)} data-testid="sollecita-apri">
+        {t("portale.sollecita.button")}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-col gap-2 border-l-2 border-flag pl-3"
+      aria-label={t("portale.sollecita.title")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate();
+      }}
+    >
+      <h3 className="m-0 text-[14px] font-semibold">{t("portale.sollecita.title")}</h3>
+      <p className="m-0 text-[13px]">{t("portale.sollecita.what", { who: n.to.join(", ") })}</p>
+      <label className="flex flex-col gap-1">
+        <span className="label text-muted">{t("portale.sollecita.message")}</span>
+        <textarea className="field min-h-16" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending}>{t("portale.sollecita.confirm")}</button>
+        <button type="button" className="btn min-h-[44px] md:min-h-0" onClick={() => setOpen(false)}>{t("ritiroRichiedente.cancel")}</button>
+      </div>
+      <ErrorNote error={m.error} />
+    </form>
+  );
+}
+
 /** «da 12 giorni» accanto al passo corrente (B7). */
 function daysSince(t: ReturnType<typeof useT>, iso: string): string {
   const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -1123,6 +1170,14 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   </div>
                 ))}
               </dl>
+            )}
+            {r.nudge && (
+              <NudgeBox
+                r={r}
+                onDone={() => {
+                  qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
+                }}
+              />
             )}
           </section>
           <section className="flex flex-col gap-2">

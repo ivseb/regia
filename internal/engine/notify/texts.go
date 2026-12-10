@@ -48,7 +48,9 @@ func init() {
 		"notify.referent.close_requested": {It: "{actor} chiede di chiudere {key}: non gli serve più. La decidi tu: «{quote}»", En: "{actor} asks to close {key}: it is no longer needed. It is yours to decide: “{quote}”"},
 		"notify.referent.close_closed":    {It: "{actor} ha chiuso {key}, come avevi chiesto", En: "{actor} closed {key}, as you asked"},
 		"notify.referent.close_declined":  {It: "{actor} non chiude {key}: «{quote}»", En: "{actor} is not closing {key}: “{quote}”"},
-		"notify.referent.doc_nudge":       {It: "{actor} aspetta il documento «{document}» del progetto {project}", En: "{actor} is waiting for the document “{document}” of project {project}"},
+		// «Sollecita» (C7): il richiedente ricorda a chi segue la richiesta che aspetta.
+		"notify.referent.follow_nudge": {It: "{actor} aspetta una risposta su {key}: «{quote}»", En: "{actor} is waiting for an answer on {key}: “{quote}”"},
+		"notify.referent.doc_nudge":    {It: "{actor} aspetta il documento «{document}» del progetto {project}", En: "{actor} is waiting for the document “{document}” of project {project}"},
 		// Chiarimenti (C11, C12, C13): domande e risposte tra chi segue la richiesta e il richiedente.
 		"notify.referent.clarify_asked":     {It: "{actor} ti chiede un chiarimento su {key}: «{quote}»", En: "{actor} asks you for a clarification on {key}: “{quote}”"},
 		"notify.referent.clarify_answered":  {It: "{actor} ha risposto alla tua domanda su {key}: «{quote}»", En: "{actor} answered your question on {key}: “{quote}”"},

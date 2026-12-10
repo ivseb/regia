@@ -11,9 +11,12 @@ import { ErrorNote } from "./ui";
 type DaFareAltrove = { items: { tenant_id: string; total: number }[] };
 type Dove = { items: { tenant_id: string; name: string }[] };
 
-/** Le cose da fare nelle altre organizzazioni, per tenant_id. Vuoto con una sola organizzazione. */
-export function useDaFareAltrove(me: Me): Map<string, number> {
-  const several = me.tenants.length > 1 && !!me.active_tenant;
+/**
+ * Le cose da fare nelle altre organizzazioni, per tenant_id. Si chiedono solo quando la persona si avvicina al
+ * selettore (`wanted`), non a ogni pagina. Vuoto con una sola organizzazione.
+ */
+export function useDaFareAltrove(me: Me, wanted: boolean): Map<string, number> {
+  const several = me.tenants.length > 1 && !!me.active_tenant && wanted;
   const q = useQuery({
     queryKey: ["da-fare-altrove", me.active_tenant?.tenant_id],
     queryFn: () => call<DaFareAltrove>("GET", "/me/da-fare-altrove"),

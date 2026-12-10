@@ -294,6 +294,8 @@ export type PortalRequest = {
   /** Che cosa serve da chi guarda nel passo che viene. */
   next_ask: string;
   followed_by: { role: string; name: string; contacts: Contact[]; group?: boolean }[];
+  /** «Sollecita»: a chi andrebbe l'avviso e quando l'ultimo (al massimo uno al giorno); assente se non c'è nessuno. */
+  nudge?: { to: string[]; last?: string };
   /** I documenti del progetto collegato che la persona scrive o approva. */
   asks: DocAsk[];
   clarifications: Clarification[];
@@ -370,6 +372,7 @@ export const reportApi = {
   portal: () => call<Portal>("GET", "/portal"),
   similar: (text: string) => call<{ items: SimilarRequest[] }>("GET", `/portal/similar?q=${encodeURIComponent(text)}`),
   askClose: (ref: string, reason: string) => call<CloseAsk>("POST", `/portal/requests/${q(ref)}/close-ask`, { reason }),
+  nudge: (ref: string, note: string) => call<{ to: string[] }>("POST", `/portal/requests/${q(ref)}/nudge`, { note }),
   clarifications: (ref: string) => call<ClarifyView>("GET", `/portal/requests/${q(ref)}/clarifications`),
   askClarification: (ref: string, question: string) => call<Clarification>("POST", `/portal/requests/${q(ref)}/clarifications`, { question }),
   answerClarification: (id: string, answer: string) => call<Clarification>("POST", `/portal/clarifications/${q(id)}/answer`, { answer }),

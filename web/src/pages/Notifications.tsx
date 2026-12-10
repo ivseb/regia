@@ -164,6 +164,7 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
       if (ev === "doc_nudge") return <Rich k="ondata2.c.notif.docNudge" params={{ document: str(p.document), project: str(p.project) }} slots={{ actor }} />;
       // «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue risponde.
+      if (ev === "follow_nudge") return p.quote ? <Rich k="portale.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} /> : <Rich k="portale.notif.nudgeNoNote" slots={{ actor, key }} />;
       if (ev === "close_requested") return <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "close_closed") return <Rich k="ritiroRichiedente.notif.closeClosed" slots={{ actor, key }} />;
       if (ev === "close_declined") return <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;

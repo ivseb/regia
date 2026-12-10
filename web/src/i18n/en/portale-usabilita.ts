@@ -48,4 +48,14 @@ export default {
   "portale.home.showClosed": "Show closed ({count})",
   "portale.home.hideClosed": "Hide closed",
   "portale.home.noneOpen": "No open requests.",
+
+  // «Nudge» (C7).
+  "portale.sollecita.button": "Nudge",
+  "portale.sollecita.title": "Nudge whoever follows it",
+  "portale.sollecita.what": "You send a notice to {who}: it reminds them you are waiting for an answer. You can do it once a day.",
+  "portale.sollecita.message": "Message (optional)",
+  "portale.sollecita.confirm": "Send the nudge",
+  "portale.sollecita.done": "You nudged {when}: you can do it again tomorrow.",
+  "portale.notif.nudge": "<b>{actor}</b> is waiting for an answer on <b>{key}</b>: “{quote}”",
+  "portale.notif.nudgeNoNote": "<b>{actor}</b> is waiting for an answer on <b>{key}</b>.",
 } satisfies Translation<typeof it>;

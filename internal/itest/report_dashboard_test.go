@@ -504,7 +504,7 @@ func TestReportDashboardPortal(t *testing.T) {
 		t.Fatalf("le mie richieste: %v", pt["requests"])
 	}
 	pr := req.do("GET", "/api/v1/portal/requests/"+mine, nil, http.StatusOK)
-	if pr["phase"] != "Inviata" || !strings.Contains(pr["next_step"].(string), "Triage") || len(list(pr["path"])) < 5 ||
+	if pr["phase"] != "Inviata" || !strings.Contains(pr["next_step"].(string), "Prima lettura") || len(list(pr["path"])) < 5 ||
 		obj(list(pr["path"])[1])["state"] != "current" {
 		t.Fatalf("la richiesta vista dal richiedente: %v", pr)
 	}

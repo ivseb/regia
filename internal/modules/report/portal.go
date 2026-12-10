@@ -621,6 +621,8 @@ type PortalRequest struct {
 	Returned *ReturnNote `json:"returned,omitempty"`
 	// Edit: la richiesta è in bozza e il richiedente la modifica con il modulo del portale già compilato.
 	Edit *PortalEdit `json:"edit,omitempty"`
+	// Nudge: «Sollecita» chi la segue (C7); assente se non c'è nessuno a cui scrivere.
+	Nudge *NudgeInfo `json:"nudge,omitempty"`
 	// SponsorNote: manca lo sponsor e chi lo indicherà.
 	SponsorNote string    `json:"sponsor_note,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -767,7 +769,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		onlyDecides = true
 	}
-	ps, _, err := s.loadPortal(ctx, tx)
+	ps, entries, err := s.loadPortal(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -878,26 +880,27 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// e cosa vi succede, come per le fasi successive (verifica di usabilità B12).
 	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
 		if onlyDecides {
-			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + main[1] + "»."
+			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + portalPhaseName(main[1]) + "»."
 		} else {
-			out.NextStep = "Quando è completa, inviala: passerà a «" + main[1] + "»."
+			out.NextStep = "Quando è completa, inviala: passerà a «" + portalPhaseName(main[1]) + "»."
 		}
 	case cur >= 0 && cur+1 < len(main):
 		nx := main[cur+1]
 		t := plainText(ps, nx, desc[nx])
+		nxName := portalPhaseName(nx)
 		if rest, ok := strings.CutPrefix(t, afterApproval); ok || strings.EqualFold(main[cur], "Approvazione") {
 			// Finché la decisione non c'è, la richiesta non è approvata: il passo che viene vale «se viene approvata».
 			if ok {
 				t = rest
 			}
-			out.NextStep = "Se viene approvata, passa a «" + nx + "»"
+			out.NextStep = "Se viene approvata, passa a «" + nxName + "»"
 			if t != "" {
 				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
 			} else {
 				out.NextStep += "."
 			}
 		} else {
-			out.NextStep = "«" + nx + "»"
+			out.NextStep = "«" + nxName + "»"
 			if t != "" {
 				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
 			}
@@ -956,7 +959,48 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if err != nil {
 			return nil, err
 		}
+		// Con le voci del catalogo salvate, il richiedente rivede solo i campi che un modulo gli chiede: gli altri
+		// (tipo di intervento, programma, stream…) li scrive chi lavora la richiesta (C9).
+		offered := map[string]bool{}
+		for _, e := range entries {
+			if e.Type != el.TypeKey {
+				continue
+			}
+			for _, st := range e.Form.Steps {
+				for _, f := range st.Fields {
+					if !f.Std {
+						offered[f.Key] = true
+					}
+				}
+			}
+		}
+		// E non quelli che ha scritto solo chi lavora la richiesta: se un campo era vuoto e la prima persona a scriverlo
+		// non è chi l'ha aperta (e chi l'ha aperta non lo ha mai toccato), il valore è di chi la segue, non suo.
+		byOthers := map[string]bool{}
+		arows, err := tx.Query(ctx, `select f.field_key from (
+				select distinct on (field_key) field_key, actor_id, removed from activities
+				where element_id = $1 and kind = 'field' and field_key like 'fields.%'
+				order by field_key, created_at, id) f
+			where (f.removed is null or f.removed in ('null'::jsonb, '""'::jsonb)) and f.actor_id is distinct from $2::uuid
+			  and not exists (select 1 from activities a2 where a2.element_id = $1 and a2.kind = 'field' and a2.field_key = f.field_key
+			    and a2.actor_id = $2::uuid)`, el.ID, el.ReporterID)
+		if err != nil {
+			return nil, err
+		}
+		var fk string
+		if _, err := pgx.ForEachRow(arows, []any{&fk}, func() error {
+			byOthers[strings.TrimPrefix(fk, "fields.")] = true
+			return nil
+		}); err != nil {
+			return nil, err
+		}
 		for _, key := range pt.Fields {
+			if len(entries) > 0 && !offered[key] {
+				continue
+			}
+			if byOthers[key] {
+				continue
+			}
 			for _, f := range views {
 				// Nel portale solo ciò che serve a chi chiede: non il canale (lo compila il portale) né i campi che
 				// il processo chiede più avanti a chi la segue (classificazione, piano di rilascio…).
@@ -995,6 +1039,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 		out.Actions = append(out.Actions, a)
+	}
+	if !onlyDecides && canPortal(actor) && el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" &&
+		!(cur == 0 && el.StateCategory == "todo") {
+		if out.Nudge, err = nudgeInfo(ctx, tx, actor, el.ID); err != nil {
+			return nil, err
+		}
 	}
 	if out.Returned, err = lastReturn(ctx, tx, actor, el); err != nil {
 		return nil, err
@@ -1043,6 +1093,20 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return out, nil
+}
+
+// portalPhaseNames: le fasi che chi chiede legge con un nome da persona. Sono le stesse etichette del portale
+// (`portale.fase.*` nel frontend, usePortalPhase): il «prossimo passo» deve chiamare le fasi come la lista dei passi.
+var portalPhaseNames = map[string]string{
+	"Triage":           "Prima lettura",
+	"Prioritizzazione": "In graduatoria",
+}
+
+func portalPhaseName(name string) string {
+	if n, ok := portalPhaseNames[name]; ok {
+		return n
+	}
+	return name
 }
 
 // internalField: un campo del processo che il richiedente non compila (il canale o un campo richiesto solo da una fase
@@ -1168,23 +1232,42 @@ func phaseEntries(ctx context.Context, tx pgx.Tx, elementID string) (map[string]
 	return out, nil
 }
 
-// groupContacts: alcune persone attive del gruppo, con l'indirizzo, da cui farsi rispondere.
+// groupContacts: alcune persone attive del gruppo, con l'indirizzo, da cui farsi rispondere. Chi amministra
+// l'organizzazione non è una persona a cui rivolgersi per una richiesta (C7): compare solo se nel gruppo non c'è nessun altro.
 func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([]Contact, error) {
+	scan := func(r pgx.CollectableRow) (Contact, error) {
+		var c Contact
+		err := r.Scan(&c.Name, &c.Email)
+		return c, err
+	}
 	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
 		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type in ('standard', 'guest')
+		where not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+			where ra.space_id is null and r.permissions && array['*', 'tenant.admin'] and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
 		order by m.display_name limit $2`, groupID, limit)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contact, error) {
-		var c Contact
-		err := r.Scan(&c.Name, &c.Email)
-		return c, err
-	})
+	out, err := pgx.CollectRows(rows, scan)
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		// Solo amministratori nel gruppo: meglio loro di nessuno.
+		rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
+			join members m on m.id = gm.member_id and m.status = 'active' and m.member_type in ('standard', 'guest')
+			order by m.display_name limit $2`, groupID, limit)
+		if err != nil {
+			return nil, err
+		}
+		if out, err = pgx.CollectRows(rows, scan); err != nil {
+			return nil, err
+		}
+	}
 	if out == nil {
 		out = []Contact{}
 	}
-	return out, err
+	return out, nil
 }
 
 // requestDocs: i documenti del progetto collegato alla richiesta (project_requests) che la persona scrive (autrice

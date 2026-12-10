@@ -85,7 +85,7 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 		}
 		// C23: riaprendo il collegamento dopo la decisione la pagina dice cosa si è deciso, chi e quando, senza
 		// riproporre i pulsanti (prima ricomparivano e «Firma» rispondeva «la decisione è già stata presa»).
-		decided, err := stepDecided(r.Context(), tx, r.PathValue("id"))
+		decided, err := stepDecided(r.Context(), tx, r.PathValue("id"), actor.MemberID)
 		if err != nil {
 			return err
 		}
@@ -117,14 +117,16 @@ type stepDecision struct {
 	By      string    `json:"by"`
 	At      time.Time `json:"at"`
 	Note    string    `json:"note"`
+	// Mine: la decisione l'ha presa chi guarda («Hai firmato il …»).
+	Mine bool `json:"mine"`
 }
 
-func stepDecided(ctx context.Context, tx pgx.Tx, stepID string) (*stepDecision, error) {
+func stepDecided(ctx context.Context, tx pgx.Tx, stepID, memberID string) (*stepDecision, error) {
 	var d stepDecision
 	var at *time.Time
-	err := tx.QueryRow(ctx, `select st.decision, coalesce(m.display_name, ''), st.decided_at, coalesce(st.comment, '')
+	err := tx.QueryRow(ctx, `select st.decision, coalesce(m.display_name, ''), st.decided_at, coalesce(st.comment, ''), st.decided_by is not null and st.decided_by::text = $2
 		from approval_steps st left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
-		where st.id = $1 and st.decision <> 'pending'`, stepID).Scan(&d.Outcome, &d.By, &at, &d.Note)
+		where st.id = $1 and st.decision <> 'pending'`, stepID, memberID).Scan(&d.Outcome, &d.By, &at, &d.Note, &d.Mine)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

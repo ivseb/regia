@@ -245,7 +245,7 @@ export type AcceptanceReview = {
 };
 export type PageToSign = { key: string; title: string; space: string; version: number; author: string; note: string; created_at: string; body: string; stage: string };
 /** La decisione già presa sul passo (C23): la pagina la mostra invece dei pulsanti. */
-export type StepDecided = { outcome: string; by: string; at: string; note: string };
+export type StepDecided = { outcome: string; by: string; at: string; note: string; mine?: boolean };
 export type StepSign = ({ kind: "test_acceptance"; review: AcceptanceReview } | { kind: "page"; page: PageToSign }) & { decided?: StepDecided | null };
 
 export type TraceRow = {

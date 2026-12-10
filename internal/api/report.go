@@ -53,6 +53,8 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}", inTenant(s.portalRequest))
 	// «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue decide.
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/close-ask", inTenant(s.askRequestClose))
+	// «Sollecita» (C7): il richiedente ricorda a chi la segue che aspetta, al massimo una volta al giorno.
+	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/nudge", inTenant(s.nudgeRequest))
 	mux.HandleFunc("POST /api/v1/portal/closures/{id}/answer", inTenant(s.answerRequestClose))
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}/clarifications", inTenant(s.listClarifications))
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/clarifications", inTenant(s.askClarification))
@@ -99,6 +101,18 @@ func (s *Server) askRequestClose(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*report.CloseAsk, error) {
 		return s.report.AskClose(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Reason)
+	})
+}
+
+func (s *Server) nudgeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*report.NudgeResult, error) {
+		return s.report.Nudge(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
 	})
 }
 
