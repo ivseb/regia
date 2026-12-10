@@ -39,7 +39,7 @@ export default {
   "ondata2.b.ruoli.desc.tester": "Runs the tests of the cycles step by step and opens bugs from failed steps.",
   "ondata2.b.ruoli.desc.release_manager": "Plans releases, links items and generates the change certification.",
 
-  "ondata2.b.sostituti.ambitoAltro": "Decides in place of {name} the approval steps waiting for {name}: requests, budgets, timesheets and the others.",
+  "ondata2.b.sostituti.ambitoAltro": "Decides in place of {name} the approval steps waiting for {name}: requests, budgets, timesheets and the others. They do not chair meetings or vote in place of {name} on boards: for those, change the role in “Boards and meetings”.",
 
   "ondata2.b.resp.tutta.approvals": "\"Whole area\" gives power over every approval flow, including future ones: requests, projects, budgets, waivers, gates and the others.",
   "ondata2.b.resp.tutta.generico": "\"Whole area\" gives power over every object of the area, including future ones.",

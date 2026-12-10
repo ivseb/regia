@@ -384,7 +384,10 @@ function PreviewRow({ item, done }: { item: AvvioItem; done: boolean }) {
   const t = useT();
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2" data-state={item.state}>
-      <span className="min-w-0 flex-1 basis-48">{item.name}</span>
+      <span className="min-w-0 flex-1 basis-48">
+        {item.name}
+        {item.using ? <span className="block text-[12.5px] text-muted">{t("configurazione.avvio.usaOrgano", { name: item.using })}</span> : null}
+      </span>
       {item.detail ? <span className="font-mono text-[12px] text-muted tabular">{t("configurazione.avvio.voci", { count: item.detail })}</span> : null}
       {item.unverified && <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">{t("configurazione.avvio.daVerificare")}</span>}
       {item.off && <span className="font-mono text-[11.5px] text-muted">{item.kind === "module" ? t("configurazione.persona.spento") : t("configurazione.persona.archiviato")}</span>}

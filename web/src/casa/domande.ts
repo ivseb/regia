@@ -38,6 +38,7 @@ const DEFS: Def[] = [
   { id: "comitato", text: "casa.cosaFare.q.comitato", to: "/governance", perms: ["portfolio.admin"] },
   { id: "calendario", text: "casa.cosaFare.q.calendario", hint: "casa.cosaFare.q.calendario.h", to: "/configurazione/calendari", perms: ["tenant.admin", "finance.write"] },
   { id: "persona", text: "casa.cosaFare.q.persona", to: "/configurazione/persone", perms: ["tenant.admin"] },
+  { id: "sostituisci", text: "casa.cosaFare.q.sostituisci", hint: "casa.cosaFare.q.sostituisci.h", to: "/configurazione/persone", perms: ["tenant.admin"] },
   { id: "avvisi", text: "casa.cosaFare.q.avvisi", hint: "casa.cosaFare.q.avvisi.h", to: "/processi", perms: ["process.admin"] },
   { id: "avvisiOrg", text: "casa.cosaFare.q.avvisiOrg", hint: "casa.cosaFare.q.avvisiOrg.h", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"] },
   { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"] },

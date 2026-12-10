@@ -74,7 +74,7 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
   }
 });
 
-test("sedute: il segretario scrive il verbale, il presidente lo approva, e il menu ha «Comitati»", async ({ page, playwright, baseURL }) => {
+test("sedute: il segretario scrive il verbale, il presidente lo approva, e il menu ha «Organi e sedute»", async ({ page, playwright, baseURL }) => {
   const pmo = await apiAs(playwright, baseURL!, "pmo");
   const bodies = await call<{ items: { id: string; kind: string; name: string }[] }>(pmo.req, "GET", "/api/v1/governance/bodies");
   const body = bodies.items.find((b) => b.kind === "investment_committee")!;
@@ -94,14 +94,14 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario di «${body.name}»`);
   const nav = page.getByRole("navigation", { name: NAV });
-  await expect(nav.getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("href", "/governance");
+  await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("href", "/governance");
   const sedute = page.getByRole("region", { name: /^Sedute/ });
   await expect(sedute.getByRole("listitem", { name: futura, exact: true }).getByRole("link", { name: "Prepara l'ordine del giorno" })).toHaveAttribute("href", `/governance/sedute/${f.id}`);
   const card = sedute.getByRole("listitem", { name: svolta, exact: true });
   await expect(card.getByText("Verbale da scrivere")).toBeVisible();
   await card.getByRole("link", { name: "Scrivi il verbale" }).click();
   await expect(page).toHaveURL(new RegExp(`/governance/sedute/${m.id}$`));
-  await expect(nav.getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Il presidente (l'amministratore) ha il verbale da approvare.
   await page.context().clearCookies();

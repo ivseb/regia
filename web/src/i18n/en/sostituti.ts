@@ -19,7 +19,7 @@ export default {
   "sostituti.form.saving": "Saving…",
   "sostituti.form.missing": "Choose the substitute and the dates.",
   "sostituti.scope.approvals.label": "Approvals only",
-  "sostituti.scope.approvals.hint": "They decide in your place the approval steps waiting for you: requests, budget, timesheets and the others.",
+  "sostituti.scope.approvals.hint": "They decide in your place the approval steps waiting for you: requests, budget, timesheets and the others. They do not chair meetings or vote in your place on boards: for those, change the role in “Boards and meetings”.",
   "sostituti.scope.short.approvals": "approvals only",
   "sostituti.scope.short.all": "everything",
 
@@ -31,7 +31,7 @@ export default {
   "sostituti.absences.titleOther": "{name}'s absences",
   "sostituti.absences.empty": "No substitute named.",
   "sostituti.substituting.title": "Who you substitute for",
-  "sostituti.substituting.titleOther": "Who {name} substitutes for",
+  "sostituti.substituting.titleOther": "People {name} substitutes for",
   "sostituti.substituting.empty": "You are not substituting for anyone right now.",
   "sostituti.substituting.emptyOther": "{name} is not substituting for anyone right now.",
   "sostituti.row.substitute": "Substitute: {name}",

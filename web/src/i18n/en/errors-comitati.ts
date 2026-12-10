@@ -3,6 +3,9 @@ import type { Translation } from "../types";
 import type it from "../it/errors-comitati";
 
 export default {
+  "errors.validation.governance.merge_same": "Choose another board to merge this one into.",
+  "errors.validation.governance.merge_archived": "One of the two boards is archived: only active boards can be merged.",
+  "errors.validation.governance.merge_kind": "Only boards of the same type can be merged.",
   "errors.validation.approval.body_gone": "The body that should decide is archived or no longer exists: change who approves in “Who approves”.",
   "errors.validation.chi_approva.body_gone": "Threshold {rule}, step {step}: the chosen body is archived or no longer exists. Choose another one.",
   "errors.validation.chi_approva.body_ambiguous": "Threshold {rule}, step {step}: there are {count} “{body}” bodies. Choose which one decides.",

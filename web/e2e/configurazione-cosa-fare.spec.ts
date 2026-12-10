@@ -31,8 +31,15 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   const cerca = page.getByLabel("Cerca una impostazione");
   await cerca.fill("chi approva");
   await expect(page.getByRole("link", { name: /^Apri Processi/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Apri Organi di governo" })).toBeVisible();
-  await cerca.fill("obbligatorio");
+  await expect(page.getByRole("link", { name: "Apri Organi e sedute" })).toBeVisible();
+  // «Dove metto chi mi sostituisce in ferie?»: la ricerca e la domanda portano alle persone.
+  await cerca.fill("sostituto");
+  await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeVisible();
+  await cerca.fill("ferie");
+  await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeVisible();
+  await page.goto("/configurazione");
+  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-sostituisci")).toContainText("Sostituire chi è assente o se ne va");
+  await page.getByLabel("Cerca una impostazione").fill("obbligatorio");
   await expect(page.getByRole("link", { name: "Apri Campi personalizzati" })).toBeVisible();
   await cerca.fill("legale");
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();

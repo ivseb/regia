@@ -6,6 +6,7 @@ export default {
   "errors.validation.agenda.not_a_window": "Questa seduta non è una finestra prenotabile.",
   "errors.validation.agenda.window_closed": "La finestra è {status}: non si prenota più.",
   "errors.validation.agenda.window_past": "La finestra è già passata: scegli una data futura.",
+  "errors.validation.agenda.window_exists": "C'è già una finestra a quella data e ora: scegli un altro giorno o un'altra ora.",
   "errors.validation.agenda.window_full": "La finestra è piena: ci stanno {capacity} iniziative.",
   "errors.validation.agenda.element_type": "Un elemento di tipo «{type}» non si prenota: servono un progetto, una richiesta o un work package.",
   "errors.validation.agenda.already_booked": "{key} è già prenotato: annulla la prenotazione che c'è prima di sceglierne un'altra.",

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -49,16 +50,41 @@ var Kinds = map[string]string{
 	"architecture_board":   "Board architetturale",
 	"cab":                  "Change advisory board",
 	"cab_emergency":        "CAB ristretto",
+	"risk_committee":       "Comitato rischi",
 	"other":                "Altro organo",
 }
 
+// KindName è il nome leggibile di un tipo di organo: quello del pacchetto di partenza, altrimenti la chiave scritta
+// come parole («risk_committee» diventa «Risk committee»): mai una chiave grezza.
+func KindName(kind string) string {
+	if n, ok := Kinds[kind]; ok {
+		return n
+	}
+	words := strings.ReplaceAll(kind, "_", " ")
+	if words == "" {
+		return kind
+	}
+	r := []rune(words)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
+}
+
 var kindRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
+
+// Away dice che la persona è assente adesso (ha nominato un sostituto): fino a quando e chi la sostituisce nelle
+// approvazioni. Il sostituto NON presiede le sedute e NON vota al suo posto: lo dice la pagina, perché presidente,
+// segretario e membri restano gli stessi finché qualcuno non cambia il ruolo nell'organo.
+type Away struct {
+	Until      string `json:"until"` // AAAA-MM-GG, ultimo giorno compreso
+	Substitute string `json:"substitute"`
+}
 
 // Member è un membro dell'organo.
 type Member struct {
 	MemberID string `json:"member_id"`
 	Name     string `json:"name"`
 	Voting   bool   `json:"voting"`
+	Away     *Away  `json:"away,omitempty" db:"-"`
 }
 
 // BodyGroup è un gruppo membro dell'organo: i suoi membri (e quelli dei sottogruppi, se il
@@ -75,7 +101,8 @@ type EffectiveMember struct {
 	MemberID string  `json:"member_id"`
 	Name     string  `json:"name"`
 	Voting   bool    `json:"voting"`
-	ViaGroup *string `json:"via_group"` // null = membro diretto
+	ViaGroup *string `json:"via_group"`             // null = membro diretto
+	Away     *Away   `json:"away,omitempty" db:"-"` // assente adesso, con chi la sostituisce
 }
 
 // Body è un organo di governance.
@@ -89,8 +116,10 @@ type Body struct {
 	CanEdit            bool    `json:"can_edit"`
 	ChairID            *string `json:"chair_id"`
 	Chair              *string `json:"chair"`
+	ChairAway          *Away   `json:"chair_away,omitempty"`
 	SecretaryID        *string `json:"secretary_id"`
 	Secretary          *string `json:"secretary"`
+	SecretaryAway      *Away   `json:"secretary_away,omitempty"`
 	Quorum             *int    `json:"quorum"`          // votanti presenti richiesti; nil = maggioranza
 	QuorumRequired     int     `json:"quorum_required"` // valore effettivo
 	ApprovalLimitCents *int64  `json:"approval_limit_cents"`
@@ -163,10 +192,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 			rows.Close()
 			return nil, err
 		}
-		b.KindName = Kinds[b.Kind]
-		if b.KindName == "" {
-			b.KindName = b.Kind
-		}
+		b.KindName = KindName(b.Kind)
 		out = append(out, b)
 	}
 	rows.Close()
@@ -177,7 +203,17 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	if err != nil {
 		return nil, err
 	}
+	away, err := awayNow(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
+		if out[i].ChairID != nil {
+			out[i].ChairAway = away[*out[i].ChairID]
+		}
+		if out[i].SecretaryID != nil {
+			out[i].SecretaryAway = away[*out[i].SecretaryID]
+		}
 		out[i].CanEdit = scope.Can(engine.AreaGovernance, engine.KindGovernanceBody, out[i].ID)
 		if out[i].Members, err = bodyMembers(ctx, tx, out[i].ID); err != nil {
 			return nil, err
@@ -187,6 +223,12 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 		}
 		if out[i].Effective, err = effectiveMembers(ctx, tx, out[i].ID); err != nil {
 			return nil, err
+		}
+		for j := range out[i].Members {
+			out[i].Members[j].Away = away[out[i].Members[j].MemberID]
+		}
+		for j := range out[i].Effective {
+			out[i].Effective[j].Away = away[out[i].Effective[j].MemberID]
 		}
 		voting := 0
 		for _, m := range out[i].Effective {
@@ -201,6 +243,29 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 		out = []Body{}
 	}
 	return out, nil
+}
+
+// awayNow: chi ha adesso una sostituzione in corso (la più lunga, se sono più d'una) e chi lo sostituisce.
+func awayNow(ctx context.Context, tx pgx.Tx) (map[string]*Away, error) {
+	rows, err := tx.Query(ctx, `select distinct on (d.from_member_id) d.from_member_id::text,
+			to_char(d.valid_to at time zone coalesce((select t.default_timezone from tenants t where t.id = d.tenant_id), 'Europe/Rome'), 'YYYY-MM-DD'), m.display_name
+		from delegations d join members m on m.tenant_id = d.tenant_id and m.id = d.to_member_id
+		where d.valid_from <= now() and d.valid_to > now()
+		order by d.from_member_id, d.valid_to desc`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*Away{}
+	for rows.Next() {
+		var id string
+		var a Away
+		if err := rows.Scan(&id, &a.Until, &a.Substitute); err != nil {
+			return nil, err
+		}
+		out[id] = &a
+	}
+	return out, rows.Err()
 }
 
 func isOfficer(b Body, memberID string) bool {

@@ -29,6 +29,7 @@ export default {
   "usabilita.b4.ho.kind.role": "Ruoli sugli elementi aperti",
   "usabilita.b4.ho.kind.control": "Controlli di cui è responsabile",
   "usabilita.b4.ho.kind.approval": "Approvazioni in attesa della sua decisione",
+  "usabilita.b4.ho.kind.body": "Presidente, segretario o membro di organi e comitati",
   "usabilita.b4.ho.kind.team": "Team che guida",
   "usabilita.b4.ho.kind.space": "Spazi di cui è responsabile",
   "usabilita.b4.ho.kind.unit": "Unità organizzative che dirige",

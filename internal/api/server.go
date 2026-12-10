@@ -557,6 +557,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))
+	mux.HandleFunc("POST /api/v1/governance/bodies/{id}/merge", inTenant(s.mergeBodies))
+	mux.HandleFunc("GET /api/v1/governance/bodies/{id}/usage", inTenant(s.bodyUsage))
 	mux.HandleFunc("GET /api/v1/governance/meetings", inTenant(s.listMeetings))
 	mux.HandleFunc("POST /api/v1/governance/meetings", inTenant(s.createMeeting))
 	mux.HandleFunc("GET /api/v1/governance/meetings/{id}", inTenant(s.getMeeting))

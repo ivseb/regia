@@ -37,6 +37,7 @@ const (
 	hoRole       = "role"
 	hoControl    = "control"
 	hoApproval   = "approval"
+	hoBody       = "body" // presidente, segretario o membro di un organo di governo (sedute e voti)
 	hoTeam       = "team"
 	hoSpace      = "space"
 	hoUnit       = "unit"
@@ -46,7 +47,7 @@ const (
 )
 
 // hoKinds: le voci nell'ordine in cui si mostrano.
-var hoKinds = []string{hoRole, hoControl, hoApproval, hoTeam, hoSpace, hoUnit, hoReviewTeam, hoConfig, hoDelegation}
+var hoKinds = []string{hoRole, hoControl, hoApproval, hoBody, hoTeam, hoSpace, hoUnit, hoReviewTeam, hoConfig, hoDelegation}
 
 // HandoverItem è una cosa che resta alla persona.
 type HandoverItem struct {
@@ -59,7 +60,8 @@ type HandoverItem struct {
 	RoleName string `json:"role_name,omitempty"`
 	Single   bool   `json:"single,omitempty"`
 	Others   int    `json:"others,omitempty"`
-	// Detail: tipo dell'elemento, passo dell'approvazione, area della delega, chi è sostituito.
+	// Detail: tipo dell'elemento, passo dell'approvazione, area della delega, chi è sostituito; per gli organi
+	// il ruolo (chair, secretary, member, member_nonvoting).
 	Detail string `json:"detail,omitempty"`
 }
 
@@ -97,6 +99,15 @@ var handoverQueries = map[string]string{
 		    select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id <> $1)
 		    and exists (select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id = $1)))
 		order by rq.requested_at, st.ordinal`,
+	// Presidente, segretario e membri degli organi (non archiviati): Key è il ruolo, Detail dice se il membro vota.
+	hoBody: `select b.id::text, x.role, b.name, x.detail from governance_bodies b
+		join lateral (
+		  select 'chair' as role, '' as detail, 1 as ord where b.chair_id = $1
+		  union all select 'secretary', '', 2 where b.secretary_id = $1
+		  union all select 'member', case when m.voting then 'voting' else 'nonvoting' end, 3
+		    from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id and m.member_id = $1
+		) x on true
+		where not b.archived order by lower(b.name), x.ord`,
 	hoTeam:       `select id::text, '', name, '' from teams where lead_id = $1 and not archived order by lower(name)`,
 	hoSpace:      `select id::text, key, name, kind from spaces where lead_id = $1 and not archived order by lower(name)`,
 	hoUnit:       `select id::text, coalesce(code, ''), name, kind from org_units where manager_id = $1 and not archived order by lower(name)`,
@@ -250,6 +261,35 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 					break
 				}
 				res.Moved[k]++
+			}
+		case hoBody:
+			// Presidente e segretario passano alla persona nuova; il membro passa con lo stesso diritto di voto
+			// (se la persona nuova già siede nell'organo il voto resta quello più ampio). Il presidente è sempre
+			// membro votante dell'organo.
+			if _, err = tx.Exec(ctx, `update governance_bodies set chair_id = $2 where chair_id = $1 and not archived`, from, to); err != nil {
+				break
+			}
+			if _, err = tx.Exec(ctx, `update governance_bodies set secretary_id = $2 where secretary_id = $1 and not archived`, from, to); err != nil {
+				break
+			}
+			if _, err = tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id, voting)
+				select m.tenant_id, m.body_id, $2::uuid, m.voting from governance_body_members m
+				join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id and not b.archived
+				where m.member_id = $1
+				on conflict (tenant_id, body_id, member_id) do update set voting = governance_body_members.voting or excluded.voting`, from, to); err != nil {
+				break
+			}
+			if _, err = tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id, voting)
+				select b.tenant_id, b.id, $1::uuid, true from governance_bodies b where b.chair_id = $1 and not b.archived
+				on conflict (tenant_id, body_id, member_id) do update set voting = true`, to); err != nil {
+				break
+			}
+			_, err = tx.Exec(ctx, `delete from governance_body_members m using governance_bodies b
+				where b.tenant_id = m.tenant_id and b.id = m.body_id and not b.archived and m.member_id = $1`, from)
+			for _, it := range h.Items {
+				if it.Kind == hoBody {
+					res.Moved[k]++
+				}
 			}
 		case hoTeam:
 			err = exec(k, `update teams set lead_id = $2 where lead_id = $1 and not archived`)

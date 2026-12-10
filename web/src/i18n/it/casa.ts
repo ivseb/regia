@@ -97,7 +97,7 @@ export default {
   "casa.indice.e.reviews.d": "Team valutatori, tipi di valutazione, questionari, sollecito ed escalation; quando si apre una valutazione.",
   "casa.indice.e.progress.t": "Status report e portale",
   "casa.indice.e.progress.d": "Avanzamento da mostrare e che cosa vedono i richiedenti dal portale.",
-  "casa.indice.e.bodies.t": "Organi di governo",
+  "casa.indice.e.bodies.t": "Organi e sedute",
   "casa.indice.e.bodies.d": "Comitati, presidente, segretario, membri, quorum e sedute.",
   "casa.indice.e.scorecard.t": "Scorecard e graduatoria",
   "casa.indice.e.scorecard.d": "Criteri, pesi e scale con cui si ordinano le richieste.",

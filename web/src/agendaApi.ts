@@ -21,11 +21,23 @@ export type Slot = {
   status: string;
   /** Si può ancora prenotare: futura, non annullata, con posti liberi. */
   open: boolean;
+  /** Chi ha prenotato (lo vede chi gestisce l'organo). */
+  bookers?: { key: string; title: string; by: string }[];
 };
 
 export type SlotsBody = { id: string; name: string; slot_minutes: number; outcome_days: number; can_manage: boolean };
 export type SlotList = { items: Slot[]; bodies: SlotsBody[] };
-export type SlotsResult = { created: Slot[]; existing: number };
+export type SlotsResult = {
+  created: Slot[];
+  existing: number;
+  /** Con preview: le date che verrebbero create. */
+  dates?: string[];
+  /** Le date che cadono in un giorno di festa o di chiusura (saltate se skip_holidays). */
+  holidays: { date: string; name: string }[];
+  skipped: number;
+};
+export type SlotMove = { meeting_id: string; from: string; to: string; bookings: number; is_holiday: boolean; holiday?: string };
+export type SlotsMoveResult = { moves: SlotMove[]; bookings: number; notified: number };
 
 /** Finestre ricorrenti: weekday da 1 (lunedì) a 7 (domenica), time «HH:MM» nel fuso dell'organizzazione. */
 export type SlotsInput = {
@@ -37,6 +49,9 @@ export type SlotsInput = {
   capacity: number;
   location?: string;
   link?: string;
+  /** Non scrive niente: dice quali date verrebbero e quali sono giorni di festa. */
+  preview?: boolean;
+  skip_holidays?: boolean;
 };
 
 export type BookingFile = { id: string; name: string; size_bytes: number; mime_type: string };
@@ -115,6 +130,9 @@ export const agendaApi = {
     return call<SlotList>("GET", `/governance/slots${s ? `?${s}` : ""}`);
   },
   publish: (body: string, input: SlotsInput) => call<SlotsResult>("POST", `/governance/bodies/${q(body)}/slots`, input),
+  /** «Cambia giorno o ora» su una serie: weekday 1-7 (0 = invariato), time «HH:MM» (vuoto = invariata). */
+  moveSlots: (input: { meetings: string[]; weekday: number; time: string; note?: string; preview?: boolean }) =>
+    call<SlotsMoveResult>("POST", "/governance/slots/move", input),
   cancelSlot: (meeting: string, reason: string) => call<Slot>("POST", `${mp(meeting)}/slot/cancel`, { reason }),
   elementBookings: (ref: string) => call<{ items: Booking[] }>("GET", `/governance/bookings?element=${q(ref)}`),
   meetingBookings: (meeting: string) => call<MeetingBookings>("GET", `${mp(meeting)}/bookings`),

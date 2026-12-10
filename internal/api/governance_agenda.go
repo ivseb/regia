@@ -22,6 +22,7 @@ func (s *Server) agendaInit(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/governance/bodies/{id}/slots", inTenant(s.listBodySlots))
 	mux.HandleFunc("POST /api/v1/governance/bodies/{id}/slots", inTenant(s.publishSlots))
 	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/slot/cancel", inTenant(s.cancelSlot))
+	mux.HandleFunc("POST /api/v1/governance/slots/move", inTenant(s.moveSlots))
 	mux.HandleFunc("GET /api/v1/governance/bookings", inTenant(s.listElementBookings))
 	mux.HandleFunc("GET /api/v1/governance/meetings/{id}/bookings", inTenant(s.listMeetingBookings))
 	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/bookings", inTenant(s.bookWindow))
@@ -101,6 +102,17 @@ func (s *Server) publishSlots(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.SlotsResult, error) {
 		return s.gov.PublishSlots(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// moveSlots: «Cambia giorno o ora» su una serie di finestre (con preview = true solo l'anteprima).
+func (s *Server) moveSlots(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in governance.SlotsMoveInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, in.Preview, http.StatusOK, func(tx pgx.Tx) (*governance.SlotsMoveResult, error) {
+		return s.gov.MoveSlots(r.Context(), tx, actorOf(r, p), in)
 	})
 }
 

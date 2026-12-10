@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/ondata-compiti-a";
 
 export default {
-  "ondata.compiti.nav.committees": "Committees",
+  "ondata.compiti.nav.committees": "Boards and meetings",
 
   "ondata.compiti.ruolo.committee.chair": "Chair of the {body}",
   "ondata.compiti.ruolo.committee.secretary": "Secretary of the {body}",

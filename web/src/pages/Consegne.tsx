@@ -16,7 +16,7 @@ import { tr } from "../i18n/core";
 import type { Key } from "../i18n/core";
 import { ConfirmButton } from "./adminUi";
 
-type Kind = "role" | "control" | "approval" | "team" | "space" | "unit" | "review_team" | "config" | "delegation";
+type Kind = "role" | "control" | "approval" | "body" | "team" | "space" | "unit" | "review_team" | "config" | "delegation";
 
 export type HandoverItem = {
   kind: Kind;
@@ -38,7 +38,7 @@ export const handoverApi = {
     call<{ moved: Record<string, number> }>("POST", `/admin/members/${q(id)}/handover`, { to, reason }),
 };
 
-const KINDS: Kind[] = ["role", "control", "approval", "team", "space", "unit", "review_team", "config", "delegation"];
+const KINDS: Kind[] = ["role", "control", "approval", "body", "team", "space", "unit", "review_team", "config", "delegation"];
 
 /** Il collegamento della voce, dove c'è una pagina. */
 function ItemLink({ it }: { it: HandoverItem }) {
@@ -46,6 +46,12 @@ function ItemLink({ it }: { it: HandoverItem }) {
     return (
       <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
         {it.key}
+      </Link>
+    );
+  if (it.kind === "body")
+    return (
+      <Link to="/governance" className="font-mono text-[12px] text-accent no-underline hover:underline">
+        {tr("organi.consegne.apri")}
       </Link>
     );
   if (it.kind === "space" && it.detail === "knowledge" && it.key)
@@ -62,6 +68,13 @@ function itemText(it: HandoverItem): string {
   switch (it.kind) {
     case "role":
       return tr("usabilita.b4.ho.ruolo", { role: it.role_name ?? it.role ?? "", title: it.title, type: it.detail ?? "" });
+    case "body":
+      // Key = il ruolo nell'organo (chair, secretary, member); Detail dice se il membro vota.
+      return it.key === "chair"
+        ? tr("organi.consegne.presidente", { title: it.title })
+        : it.key === "secretary"
+          ? tr("organi.consegne.segretario", { title: it.title })
+          : tr(it.detail === "voting" ? "organi.consegne.membroVota" : "organi.consegne.membroSenzaVoto", { title: it.title });
     case "approval":
       return tr("usabilita.b4.ho.passo", { title: it.title, step: it.detail ?? "" });
     case "config":
@@ -156,6 +169,7 @@ export function SospensioneConConsegne({ memberId, onSuspend, pending }: { membe
               </details>
             ))}
           </div>
+          {items.some((x) => x.kind === "body") && <p className="m-0 text-[12px] text-muted">{tr("organi.consegne.nota")}</p>}
           {items.some((x) => x.kind === "delegation") && <p className="m-0 text-[12px] text-muted">{tr("usabilita.b4.ho.sostitutiNota")}</p>}
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-col gap-1">

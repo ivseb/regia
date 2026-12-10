@@ -27,6 +27,7 @@ import { derogheApi } from "../derogheApi";
 import { CampiPrenotabile, campiAgendaDi, campiAgendaInput } from "./agenda/CampiPrenotabile";
 import { FinestreOrgano } from "./agenda/FinestreOrgano";
 import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
+import { Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./comitati/OrganiExtra";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -71,6 +72,11 @@ export function Governance() {
   // si apre sul mese di quella (finché la persona non sceglie un mese da sé).
   const [touched, setTouched] = useState(false);
   const nextMeeting = (upcoming.data?.items ?? []).find((m) => m.status !== "cancelled");
+  // «Prossime sedute» e calendario non ripetono lo stesso elenco: sotto il calendario restano le sedute del mese che
+  // l'elenco in alto non mostra.
+  const upcomingShown = (upcoming.data?.items ?? []).filter((m) => m.status !== "cancelled").slice(0, 8);
+  const shownIds = new Set(upcomingShown.map((m) => m.id));
+  const monthRest = (meetings.data?.items ?? []).filter((m) => !shownIds.has(m.id));
   useEffect(() => {
     if (touched || !nextMeeting || !meetings.data || meetings.data.items.length > 0) return;
     const d = new Date(nextMeeting.scheduled_at);
@@ -117,6 +123,7 @@ export function Governance() {
           >
             {t("lavoro.governance.bodies")}
           </SectionTitle>
+          {canNew && <OrganiDoppi bodies={bodies.data?.items ?? []} />}
           {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
           <ul className="m-0 flex list-none flex-col p-0">
             {(bodies.data?.items ?? []).map((b) => (
@@ -140,9 +147,11 @@ export function Governance() {
                 <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-[12.5px]">
                   <span>
                     <span className="text-muted">{t("lavoro.governance.chair")}</span> {b.chair ?? "—"}
+                    <Assenza away={b.chair_away} role="chair" />
                   </span>
                   <span>
                     <span className="text-muted">{t("lavoro.governance.secretary")}</span> {b.secretary ?? "—"}
+                    <Assenza away={b.secretary_away} role="secretary" />
                   </span>
                   <span>
                     <span className="text-muted">{t("lavoro.governance.members")}</span>{" "}
@@ -151,6 +160,7 @@ export function Governance() {
                     </span>
                     {b.groups.length > 0 && <span className="text-muted">{t("lavoro.governance.groupsList", { groups: b.groups.map((g) => g.name).join(", ") })}</span>}
                   </span>
+                  <MembriAssenti body={b} />
                   <span>
                     <span className="text-muted">{t("lavoro.governance.quorum")}</span> <span className="font-mono tabular">{b.quorum_required}</span>
                     {b.quorum == null && <span className="text-muted">{t("lavoro.governance.majority")}</span>}
@@ -168,8 +178,9 @@ export function Governance() {
                     {t("lavoro.governance.body.saved", { name: b.name })}
                   </p>
                 )}
+                {savedBody === b.id && editing !== b && <DoveInterviene body={b} />}
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
-                {b.bookable && !b.archived && <FinestreOrgano body={b} />}
+                {b.bookable && !b.archived && <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
@@ -178,7 +189,7 @@ export function Governance() {
 
         <section className="flex flex-col gap-2">
           <SectionTitle>{t("lavoro.governance.upcoming")}</SectionTitle>
-          <MeetingList items={(upcoming.data?.items ?? []).filter((m) => m.status !== "cancelled").slice(0, 8)} empty={t("lavoro.governance.noUpcoming")} />
+          <MeetingList items={upcomingShown} empty={t("lavoro.governance.noUpcoming")} />
         </section>
 
         <section className="flex flex-col gap-3">
@@ -200,10 +211,16 @@ export function Governance() {
             {t("lavoro.governance.calendar")}
           </SectionTitle>
           <MonthGrid month={month} items={meetings.data?.items ?? []} />
-          <MeetingList
-            items={meetings.data?.items ?? []}
-            empty={nextMeeting ? t("lavoro.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) }) : t("lavoro.governance.noMeetings")}
-          />
+          {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
+            <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
+              {t("organi.calendario.giaSopra")}
+            </p>
+          ) : (
+            <MeetingList
+              items={monthRest}
+              empty={nextMeeting ? t("lavoro.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) }) : t("lavoro.governance.noMeetings")}
+            />
+          )}
         </section>
 
         {/* Il registro viene dopo le sedute: prima ciò che sta per succedere, poi ciò che è cambiato. */}
@@ -366,7 +383,9 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
   const kinds = catalog?.kinds ?? {};
   const [groups, setGroups] = useState<Record<string, boolean>>(() => Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])));
   const [name, setName] = useState(body?.name ?? "");
-  const [kind, setKind] = useState(body?.kind ?? "steering");
+  // Il tipo si sceglie: senza una scelta l'organo è «Altro organo», non un tipo a caso.
+  const [kind, setKind] = useState(body?.kind ?? "other");
+  const [missing, setMissing] = useState<"name" | "chair" | null>(null);
   const [chair, setChair] = useState(body?.chair_id ?? "");
   const [secretary, setSecretary] = useState(body?.secretary_id ?? "");
   const [quorum, setQuorum] = useState(body?.quorum != null ? String(body.quorum) : "");
@@ -406,15 +425,38 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
   return (
     <form
       className="mt-2 flex flex-col gap-3 border-l-2 border-accent pl-3"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        // L'errore sta sotto il campo (non nel fumetto del browser, che compare lontano dal pulsante).
+        const manca = !name.trim() ? "name" : !chair ? "chair" : null;
+        setMissing(manca);
+        if (manca) {
+          document.getElementById(manca === "name" ? "organo-nome" : "organo-presidente")?.focus();
+          return;
+        }
         save.mutate();
       }}
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.body.name")}</span>
-          <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
+          <span className="label">
+            {t("lavoro.governance.body.name")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+          </span>
+          <input
+            id="organo-nome"
+            className="field"
+            required
+            aria-invalid={missing === "name" || undefined}
+            aria-describedby={missing === "name" ? "organo-nome-err" : undefined}
+            value={name}
+            onChange={(e) => (setName(e.target.value), setMissing(null))}
+          />
+          {missing === "name" && (
+            <span id="organo-nome-err" role="alert" className="text-[12.5px] text-danger">
+              {t("organi.form.nomeManca")}
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.body.type")}</span>
@@ -432,8 +474,26 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
           <input className="field tabular" inputMode="numeric" value={quorum} onChange={(e) => setQuorum(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.chair")}</span>
-          <EntitySelect kind="member" filter={(o) => !o.requester} noneLabel="—" className="field" required value={chair} onChange={(v) => setChair(v)} />
+          <span className="label">
+            {t("lavoro.governance.chair")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+          </span>
+          <EntitySelect
+            id="organo-presidente"
+            kind="member"
+            filter={(o) => !o.requester}
+            noneLabel="—"
+            className="field"
+            required
+            aria-invalid={missing === "chair" || undefined}
+            aria-describedby={missing === "chair" ? "organo-presidente-err" : undefined}
+            value={chair}
+            onChange={(v) => (setChair(v), setMissing(null))}
+          />
+          {missing === "chair" && (
+            <span id="organo-presidente-err" role="alert" className="text-[12.5px] text-danger">
+              {t("organi.form.presidenteManca")}
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.secretary")}</span>

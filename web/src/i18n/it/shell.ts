@@ -5,7 +5,7 @@ import type { Source } from "../types";
 export default {
   "shell.nav.dashboard": "Cruscotto",
   "shell.nav.roadmap": "Roadmap",
-  "shell.nav.governance": "Comitati",
+  "shell.nav.governance": "Organi e sedute",
   "shell.nav.finance": "Finanza",
   "shell.nav.approvals": "Le mie approvazioni",
   "shell.nav.reviews": "Le mie valutazioni",

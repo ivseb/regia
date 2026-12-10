@@ -138,18 +138,18 @@ test("menu e titoli: «Governance» e «Architettura» uguali nel menu e nelle p
   // Anche dentro una scheda della mappa la voce resta quella attiva.
   await expect(nav.getByRole("link", { name: "Architettura", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Architettura", level: 1 })).toBeVisible();
-  // Chi siede in un organo (altri test aggiungono dm ai comitati) ha «Comitati» come voce propria.
-  const comitati = nav.getByRole("link", { name: "Comitati", exact: true });
+  // Chi siede in un organo (altri test aggiungono dm ai comitati) ha «Organi e sedute» come voce propria.
+  const comitati = nav.getByRole("link", { name: "Organi e sedute", exact: true });
   const siede = (await comitati.count()) > 0;
   await page.goto("/governance");
   if (siede) {
     await expect(comitati).toHaveAttribute("aria-current", "page");
   } else {
-    await expect(page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
   }
   // Il titolo della pagina segue il nome della voce.
-  await expect(page).toHaveTitle("Comitati · Regia");
+  await expect(page).toHaveTitle("Organi e sedute · Regia");
   await page.goto("/richieste/nuova");
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
 });

@@ -4,7 +4,7 @@
 import type { Source } from "../types";
 
 export default {
-  "ondata.compiti.nav.committees": "Comitati",
+  "ondata.compiti.nav.committees": "Organi e sedute",
 
   // «Per Regia sei»: chi siede in un organo.
   "ondata.compiti.ruolo.committee.chair": "Presidente di «{body}»",

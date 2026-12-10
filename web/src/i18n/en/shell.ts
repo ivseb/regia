@@ -4,7 +4,7 @@ import type it from "../it/shell";
 export default {
   "shell.nav.dashboard": "Dashboard",
   "shell.nav.roadmap": "Roadmap",
-  "shell.nav.governance": "Governance",
+  "shell.nav.governance": "Boards and meetings",
   "shell.nav.finance": "Finance",
   "shell.nav.approvals": "My approvals",
   "shell.nav.reviews": "My reviews",

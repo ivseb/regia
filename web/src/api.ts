@@ -926,7 +926,9 @@ export type RankScope = {
   has_allocation: boolean;
 };
 
-export type BodyMember = { member_id: string; name: string; voting: boolean };
+/** Assente adesso: fino a quando e chi lo sostituisce nelle approvazioni (non presiede e non vota per lui). */
+export type BodyAway = { until: string; substitute: string };
+export type BodyMember = { member_id: string; name: string; voting: boolean; away?: BodyAway };
 export type GovBody = {
   id: string;
   name: string;
@@ -935,8 +937,10 @@ export type GovBody = {
   description: string;
   chair_id: string | null;
   chair: string | null;
+  chair_away?: BodyAway;
   secretary_id: string | null;
   secretary: string | null;
+  secretary_away?: BodyAway;
   quorum: number | null;
   quorum_required: number;
   /** La persona può modificare l'organo (portfolio.admin o responsabile dell'organo). */
@@ -956,11 +960,28 @@ export type GovBody = {
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
-  effective: { member_id: string; name: string; voting: boolean; via_group: string | null }[];
+  effective: { member_id: string; name: string; voting: boolean; via_group: string | null; away?: BodyAway }[];
   pending: number;
   next_meeting: string | null;
   can_manage: boolean;
 };
+export type BodyMerge = {
+  from: string;
+  into: string;
+  members: number;
+  groups: number;
+  meetings: number;
+  bookings: number;
+  proposals: number;
+  open_steps: number;
+  rules: number;
+  owners: number;
+  secretary: boolean;
+  chair_instead?: string;
+  applied: boolean;
+};
+export type BodyUse = { policy_id: string; name: string; type: string; stage: string; by_kind: boolean; ambiguous: boolean };
+export type BodyUsage = { policies: BodyUse[]; open_steps: number };
 export type BodyInput = {
   name: string;
   kind: string;
@@ -1104,6 +1125,10 @@ export const portfolioApi = {
   bodies: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies"),
   createBody: (b: BodyInput) => call<GovBody>("POST", "/governance/bodies", b),
   updateBody: (id: string, b: BodyInput) => call<GovBody>("PATCH", `/governance/bodies/${q(id)}`, b),
+  /** «Riunisci questi organi»: con preview = true dice solo cosa si sposta. */
+  mergeBodies: (from: string, into: string, preview: boolean) => call<BodyMerge>("POST", `/governance/bodies/${q(from)}/merge`, { into, preview }),
+  /** Dove interviene l'organo: le regole di «Chi approva» che lo nominano. */
+  bodyUsage: (id: string) => call<BodyUsage>("GET", `/governance/bodies/${q(id)}/usage`),
   meetings: (from?: string, to?: string) =>
     call<{ items: MeetingSummary[] }>("GET", `/governance/meetings?from=${from ?? ""}&to=${to ?? ""}`),
   meeting: (id: string) => call<MeetingDetail>("GET", mp(id)),

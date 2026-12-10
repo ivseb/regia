@@ -40,7 +40,7 @@ export default {
   "ondata2.b.ruoli.desc.release_manager": "Pianifica i rilasci, collega gli elementi e genera la certificazione del change.",
 
   // 2. Sostituti nella scheda di un'altra persona
-  "ondata2.b.sostituti.ambitoAltro": "Decide al posto di {name} i passi di approvazione che aspettano {name}: richieste, budget, timesheet e gli altri.",
+  "ondata2.b.sostituti.ambitoAltro": "Decide al posto di {name} i passi di approvazione che aspettano {name}: richieste, budget, timesheet e gli altri. Non presiede le sedute e non vota al posto di {name} negli organi: per quelli cambia il ruolo in «Organi e sedute».",
 
   // 3. Responsabili: cosa dà «Tutta l'area»
   "ondata2.b.resp.tutta.approvals": "«Tutta l'area» dà potere su tutti gli iter di approvazione, anche quelli che nasceranno: richieste, progetti, budget, deroghe, gate e gli altri.",

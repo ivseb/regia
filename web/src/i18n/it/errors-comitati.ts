@@ -2,6 +2,9 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.governance.merge_same": "Scegli un altro organo in cui riunire questo.",
+  "errors.validation.governance.merge_archived": "Uno dei due organi è archiviato: si riuniscono solo organi attivi.",
+  "errors.validation.governance.merge_kind": "Si riuniscono solo organi dello stesso tipo.",
   "errors.validation.approval.body_gone": "L'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva».",
   "errors.validation.chi_approva.body_gone": "Soglia {rule}, passo {step}: l'organo scelto è archiviato o non c'è più. Scegline un altro.",
   "errors.validation.chi_approva.body_ambiguous": "Soglia {rule}, passo {step}: ci sono {count} organi «{body}». Scegli quale decide.",

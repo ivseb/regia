@@ -96,7 +96,7 @@ export default {
   "casa.indice.e.reviews.d": "Review teams, review types, questionnaires, reminders and escalation; when a review opens.",
   "casa.indice.e.progress.t": "Status reports and portal",
   "casa.indice.e.progress.d": "Progress to show and what requesters see in the portal.",
-  "casa.indice.e.bodies.t": "Governance boards",
+  "casa.indice.e.bodies.t": "Boards and meetings",
   "casa.indice.e.bodies.d": "Boards, chair, secretary, members, quorum and meetings.",
   "casa.indice.e.scorecard.t": "Scorecard and ranking",
   "casa.indice.e.scorecard.d": "Criteria, weights and scales used to rank requests.",

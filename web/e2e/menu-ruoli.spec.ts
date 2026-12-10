@@ -1,4 +1,4 @@
-// Verifica Voltaria: il menu del revisore legge tutto (G17) e «Comitati» non sparisce all'amministratore (G3).
+// Verifica Voltaria: il menu del revisore legge tutto (G17) e «Organi e sedute» non sparisce all'amministratore (G3).
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { expectNoHorizontalScroll, login } from "./fixtures";
@@ -51,12 +51,12 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza e budget, in 
   await page.screenshot({ path: `${SHOTS}/revisore-finanza-375.png`, fullPage: true });
 });
 
-test("l'amministratore vede sempre «Comitati», anche senza sedere in un organo", async ({ page }) => {
+test("l'amministratore vede sempre «Organi e sedute», anche senza sedere in un organo", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/cabina");
   const nav = page.getByRole("navigation", { name: NAV });
-  await expect(nav.getByRole("link", { name: "Comitati", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toBeVisible();
-  await nav.getByRole("link", { name: "Comitati", exact: true }).click();
+  await nav.getByRole("link", { name: "Organi e sedute", exact: true }).click();
   await expect(page).toHaveURL(/\/governance/);
 });

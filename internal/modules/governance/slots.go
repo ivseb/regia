@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -31,6 +32,23 @@ type SlotsInput struct {
 	Capacity int    `json:"capacity"` // quante iniziative ci stanno
 	Location string `json:"location"`
 	Link     string `json:"link"`
+	// Preview: non scrive niente, dice solo quali date verrebbero e quali cadono in un giorno di festa.
+	Preview bool `json:"preview"`
+	// SkipHolidays: salta le date che cadono in un giorno di festa o di chiusura del calendario dell'organizzazione.
+	SkipHolidays bool `json:"skip_holidays"`
+}
+
+// Holiday è una data di una pubblicazione che cade in un giorno non lavorativo (festa, patrono, chiusura).
+type Holiday struct {
+	Date string `json:"date"`
+	Name string `json:"name"`
+}
+
+// SlotBooker è chi ha prenotato una finestra (lo vede chi gestisce l'organo).
+type SlotBooker struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	By    string `json:"by"`
 }
 
 // Slot è una finestra con i posti.
@@ -49,12 +67,19 @@ type Slot struct {
 	Status          string    `json:"status"`
 	// Open: si può ancora prenotare (futura, non annullata, con posti liberi).
 	Open bool `json:"open"`
+	// Bookers: chi ha prenotato, per chi gestisce l'organo (serve a dire chi è toccato da un annullamento o uno spostamento).
+	Bookers []SlotBooker `json:"bookers,omitempty"`
 }
 
 // SlotsResult è l'esito della pubblicazione: le finestre nuove e quante c'erano già.
 type SlotsResult struct {
 	Created  []Slot `json:"created"`
 	Existing int    `json:"existing"`
+	// Dates: con Preview, le date che verrebbero create. Holidays: quelle che cadono in un giorno di festa
+	// (con SkipHolidays sono state saltate, Skipped le conta).
+	Dates    []string  `json:"dates,omitempty"`
+	Holidays []Holiday `json:"holidays"`
+	Skipped  int       `json:"skipped"`
 }
 
 // SlotList sono le finestre di uno o di tutti gli organi prenotabili.
@@ -123,10 +148,15 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		first = first.AddDate(0, 0, 1)
 	}
 	hhmm := clock.Format("15:04")
-	res := &SlotsResult{Created: []Slot{}}
+	res := &SlotsResult{Created: []Slot{}, Holidays: []Holiday{}}
+	var cal *calendar.Calendar
+	if set, err := calendar.Load(ctx, tx); err == nil {
+		cal = set.Default()
+	}
 	var ids []string
 	for w := 0; w < in.Weeks; w++ {
-		day := first.AddDate(0, 0, 7*w).Format(time.DateOnly)
+		dayT := first.AddDate(0, 0, 7*w)
+		day := dayT.Format(time.DateOnly)
 		var at time.Time
 		if err := tx.QueryRow(ctx, `select (($1::date + $2::time) at time zone coalesce((select t.default_timezone from tenants t where t.id = app_tenant()), 'Europe/Rome'))`,
 			day, hhmm).Scan(&at); err != nil {
@@ -134,6 +164,18 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		if at.Before(time.Now()) {
 			return nil, engine.InvalidCode("validation.agenda.window_past", "from", "una finestra non può stare nel passato: scegli una data futura")
+		}
+		if cal != nil && cal.Holiday(dayT) {
+			_, name := cal.Why(dayT)
+			res.Holidays = append(res.Holidays, Holiday{Date: day, Name: name})
+			if in.SkipHolidays {
+				res.Skipped++
+				continue
+			}
+		}
+		if in.Preview {
+			res.Dates = append(res.Dates, day)
+			continue
 		}
 		var dup bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from meetings where body_id = $1 and scheduled_at = $2 and capacity is not null and status <> 'cancelled')`,
@@ -157,6 +199,9 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		ids = append(ids, id)
 	}
+	if in.Preview {
+		return res, nil
+	}
 	if len(ids) > 0 {
 		list, err := s.slots(ctx, tx, `m.id::text = any($1)`, ids)
 		if err != nil {
@@ -166,7 +211,7 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.slot.publish", EntityType: "governance_body", EntityID: b.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"created": len(ids), "existing": res.Existing, "weekday": in.Weekday, "capacity": in.Capacity, "meetings": ids}}); err != nil {
+		Payload: map[string]any{"created": len(ids), "existing": res.Existing, "weekday": in.Weekday, "capacity": in.Capacity, "meetings": ids, "skipped_holidays": res.Skipped}}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -205,11 +250,48 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 	if err != nil {
 		return nil, err
 	}
+	manage := map[string]bool{}
+	for _, bd := range out.Bodies {
+		manage[bd.ID] = bd.CanManage
+	}
 	for _, sl := range list {
 		if onlyOpen && !sl.Open {
 			continue
 		}
 		out.Items = append(out.Items, sl)
+	}
+	// Chi gestisce l'organo vede anche chi ha prenotato: sa chi tocca un annullamento o uno spostamento.
+	var ids []string
+	for _, sl := range out.Items {
+		if manage[sl.BodyID] && sl.Booked > 0 {
+			ids = append(ids, sl.MeetingID)
+		}
+	}
+	if len(ids) > 0 {
+		rows, err := tx.Query(ctx, `select b.meeting_id::text, e.ref, e.title, coalesce(m.display_name, '')
+			from meeting_bookings b join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
+			left join members m on m.tenant_id = b.tenant_id and m.id = b.booked_by
+			where b.meeting_id::text = any($1) and b.status <> 'cancelled' order by b.booked_at`, ids)
+		if err != nil {
+			return nil, err
+		}
+		by := map[string][]SlotBooker{}
+		for rows.Next() {
+			var id string
+			var k SlotBooker
+			if err := rows.Scan(&id, &k.Key, &k.Title, &k.By); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			by[id] = append(by[id], k)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for i := range out.Items {
+			out.Items[i].Bookers = by[out.Items[i].MeetingID]
+		}
 	}
 	return out, nil
 }

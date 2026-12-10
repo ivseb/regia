@@ -89,6 +89,7 @@ export default {
   "configurazione.avvio.creera": "Applicandolo si creano {new} oggetti; {present} ci sono già e restano come sono.",
   "configurazione.avvio.fatto": "Fatto: creati {new} oggetti, {present} c'erano già.",
   "configurazione.avvio.daVerificare": "Da verificare",
+  "configurazione.avvio.usaOrgano": "Usa «{name}», che c'è già dello stesso tipo: non ne crea un secondo.",
   "configurazione.avvio.notaNormativa": "I testi normativi dei cataloghi di partenza sono sintesi scritte da Regia e nessuna persona li ha ancora verificati: non fanno fede. Confrontali con la fonte ufficiale, poi segnali come verificati.",
   "configurazione.avvio.voci": {"one": "{count} voce", "other": "{count} voci"},
   "configurazione.avvio.kind.module": "Moduli accesi",

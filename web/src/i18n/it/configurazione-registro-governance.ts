@@ -6,6 +6,7 @@ import type { Source } from "../types";
 export default {
   "configurazione.audit.action.governance.body.create": "Organo di governance creato",
   "configurazione.audit.action.governance.body.update": "Organo di governance modificato",
+  "configurazione.audit.action.governance.body.merge": "Due organi di governance riuniti",
   "configurazione.audit.action.governance.meeting.create": "Riunione creata",
   "configurazione.audit.action.governance.meeting.update": "Riunione modificata",
   "configurazione.audit.action.governance.meeting.status": "Stato della riunione cambiato",

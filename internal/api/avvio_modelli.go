@@ -121,6 +121,20 @@ func avvioProvisioners() []provisionFn {
 		continuity.Provision, testmgmt.Provision, change.Provision, calendar.Provision, changemodel.Provision, sectest.Provision, engine.EnsureRefPrefixes}
 }
 
+// existingBody: l'organo che il modello userebbe al posto di crearne uno, se c'è (nome e se è lo stesso nome del modello).
+func existingBody(ctx context.Context, tx pgx.Tx, b avvioBody) (name string, same bool) {
+	if err := tx.QueryRow(ctx, `select name from governance_bodies where name = any($1) limit 1`, []string{b.It, b.En}).Scan(&name); err == nil {
+		return name, true
+	}
+	if b.Kind == "other" {
+		return "", false
+	}
+	if err := tx.QueryRow(ctx, `select name from governance_bodies where kind = $1 and not archived order by lower(name) limit 1`, b.Kind).Scan(&name); err == nil {
+		return name, false
+	}
+	return "", false
+}
+
 func (b avvioBody) name(lang string) string {
 	if lang == i18n.En {
 		return b.En
@@ -132,15 +146,17 @@ func (b avvioBody) name(lang string) string {
 // Fotografia del tenant, per dire cosa un modello crea e cosa c'è già
 
 type avvioSnap struct {
-	types   map[string]string // chiave → nome
-	procs   map[string]string
-	bodies  map[string]bool // nome
-	fws     map[string]bool // chiave
-	modules map[string]bool // moduli spenti
+	types  map[string]string // chiave → nome
+	procs  map[string]string
+	bodies map[string]bool // nome
+	// bodyKinds: per tipo, il nome del primo organo non archiviato di quel tipo (un modello lo usa invece di crearne un secondo).
+	bodyKinds map[string]string
+	fws       map[string]bool // chiave
+	modules   map[string]bool // moduli spenti
 }
 
 func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
-	sn := &avvioSnap{types: map[string]string{}, procs: map[string]string{}, bodies: map[string]bool{}, fws: map[string]bool{}, modules: map[string]bool{}}
+	sn := &avvioSnap{types: map[string]string{}, procs: map[string]string{}, bodies: map[string]bool{}, bodyKinds: map[string]string{}, fws: map[string]bool{}, modules: map[string]bool{}}
 	pairs := func(sql string, into map[string]string) error {
 		rows, err := tx.Query(ctx, sql)
 		if err != nil {
@@ -169,6 +185,11 @@ func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 	for n := range names {
 		sn.bodies[n] = true
 	}
+	kinds := map[string]string{}
+	if err := pairs(`select kind, name from governance_bodies where not archived order by lower(name) desc`, kinds); err != nil {
+		return nil, err
+	}
+	sn.bodyKinds = kinds
 	fw := map[string]string{}
 	if err := pairs(`select key, name from frameworks where owner_tenant_id = app_tenant()`, fw); err != nil {
 		return nil, err
@@ -319,11 +340,9 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 		}
 	}
 	for _, b := range m.Bodies {
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from governance_bodies where name = any($1))`, []string{b.It, b.En}).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
+		// Un organo con lo stesso nome c'è già; oppure ce n'è uno non archiviato dello stesso tipo (per «altro» non
+		// vale: i tipi generici sono organi diversi): il modello usa quello invece di crearne un secondo.
+		if name, _ := existingBody(ctx, tx, b); name != "" {
 			continue
 		}
 		id := db.NewID()
@@ -366,6 +385,8 @@ type avvioItem struct {
 	Detail     int  `json:"detail,omitempty"` // requisiti del catalogo
 	// Off: modulo che il modello spegne o tipo che archivia.
 	Off bool `json:"off,omitempty"`
+	// Using: per un organo, il nome di quello dello stesso tipo che c'è già e che il modello usa invece di crearne un secondo.
+	Using string `json:"using,omitempty"`
 }
 
 type avvioPreview struct {
@@ -406,7 +427,14 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		items = append(items, it)
 	}
 	for _, b := range m.Bodies {
-		items = append(items, avvioItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: state(before.bodies[b.It] || before.bodies[b.En])})
+		it := avvioItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: state(before.bodies[b.It] || before.bodies[b.En])}
+		// Un organo dello stesso tipo c'è già: il modello lo usa invece di crearne un secondo.
+		if it.State == "new" && b.Kind != "other" {
+			if n := before.bodyKinds[b.Kind]; n != "" {
+				it.State, it.Using = "present", n
+			}
+		}
+		items = append(items, it)
 	}
 	cat, err := s.eng.Catalog(ctx, tx, actor)
 	if err != nil {

@@ -49,6 +49,27 @@ func (s *Server) createBody(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// mergeBodies: «Riunisci questi organi» (con preview = true solo l'anteprima di cosa si sposta).
+func (s *Server) mergeBodies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Into    string `json:"into"`
+		Preview bool   `json:"preview"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	govJSON(s, w, r, p, in.Preview, http.StatusOK, func(tx pgx.Tx) (*governance.MergeResult, error) {
+		return s.gov.MergeBodies(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Into, in.Preview)
+	})
+}
+
+// bodyUsage: dove interviene l'organo (regole di «Chi approva» che lo nominano).
+func (s *Server) bodyUsage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.BodyUsage, error) {
+		return s.gov.Usage(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
 func (s *Server) updateBody(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.BodyInput
 	if !decodeJSON(w, r, &in) {

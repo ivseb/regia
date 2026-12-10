@@ -12,7 +12,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
-  // «Comitati» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
+  // «Organi e sedute» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
   expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery (R1)
   for (const name of ["Portafoglio", "Finanza e budget", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
@@ -31,11 +31,11 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   // Portafoglio: tre schede (Portafoglio, Campagne e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Portafoglio" });
-  await expect(tabs.getByRole("link")).toHaveText(["Portafoglio", "Campagne", "Comitati"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Portafoglio", "Campagne", "Organi e sedute"]);
   await tabs.getByRole("link", { name: "Campagne", exact: true }).click();
   await expect(page).toHaveURL(/\/campagne$/);
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
-  await tabs.getByRole("link", { name: "Comitati", exact: true }).click();
+  await tabs.getByRole("link", { name: "Organi e sedute", exact: true }).click();
   await expect(page).toHaveURL(/\/governance$/);
   await tabs.getByRole("link", { name: "Portafoglio", exact: true }).click();
   await expect(page).toHaveURL(/\/cabina$/);

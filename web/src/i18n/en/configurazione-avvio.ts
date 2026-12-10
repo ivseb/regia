@@ -88,6 +88,7 @@ export default {
   "configurazione.avvio.creera": "Applying it creates {new} objects; {present} are already there and stay as they are.",
   "configurazione.avvio.fatto": "Done: {new} objects created, {present} were already there.",
   "configurazione.avvio.daVerificare": "To be verified",
+  "configurazione.avvio.usaOrgano": "Uses \"{name}\", which already exists with the same type: it does not create a second one.",
   "configurazione.avvio.notaNormativa": "The regulatory texts in the starting catalogs are summaries written by Regia and no person has verified them yet: they are not authoritative. Compare them with the official source, then mark them as verified.",
   "configurazione.avvio.voci": {"one": "{count} item", "other": "{count} items"},
   "configurazione.avvio.kind.module": "Modules turned on",

@@ -27,6 +27,7 @@ export default {
   "usabilita.b4.ho.kind.role": "Roles on open elements",
   "usabilita.b4.ho.kind.control": "Controls they own",
   "usabilita.b4.ho.kind.approval": "Approvals awaiting their decision",
+  "usabilita.b4.ho.kind.body": "Chair, secretary or member of boards and committees",
   "usabilita.b4.ho.kind.team": "Teams they lead",
   "usabilita.b4.ho.kind.space": "Spaces they own",
   "usabilita.b4.ho.kind.unit": "Organizational units they manage",

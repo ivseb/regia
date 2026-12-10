@@ -3,6 +3,7 @@ import type it from "../it/configurazione-registro-governance";
 
 export default {
   "configurazione.audit.action.governance.body.create": "Governance body created",
+  "configurazione.audit.action.governance.body.merge": "Two governance bodies merged",
   "configurazione.audit.action.governance.body.update": "Governance body changed",
   "configurazione.audit.action.governance.meeting.create": "Meeting created",
   "configurazione.audit.action.governance.meeting.update": "Meeting changed",

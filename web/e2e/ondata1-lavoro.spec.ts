@@ -211,7 +211,7 @@ test("organo di governo: «si può decidere in linea» si imposta e arriva nell'
 
   await login(page, "admin");
   await page.goto("/governance");
-  await expect(page.getByRole("heading", { name: /Comitati/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Organi e sedute/ })).toBeVisible();
   const card = page.getByRole("listitem").filter({ hasText: body.name }).first();
   await card.getByRole("button", { name: /Modifica/ }).click();
   const check = page.getByRole("checkbox", { name: /Si può decidere in linea/ });

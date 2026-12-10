@@ -20,7 +20,7 @@ export default {
   "sostituti.form.saving": "Salvataggio…",
   "sostituti.form.missing": "Scegli il sostituto e le date.",
   "sostituti.scope.approvals.label": "Solo approvazioni",
-  "sostituti.scope.approvals.hint": "Decide al posto tuo i passi di approvazione che aspettano te: richieste, budget, timesheet e gli altri.",
+  "sostituti.scope.approvals.hint": "Decide al posto tuo i passi di approvazione che aspettano te: richieste, budget, timesheet e gli altri. Non presiede le sedute e non vota al posto tuo negli organi: per quelli cambia il ruolo in «Organi e sedute».",
   "sostituti.scope.short.approvals": "solo approvazioni",
   "sostituti.scope.short.all": "tutto",
 
@@ -33,7 +33,7 @@ export default {
   "sostituti.absences.titleOther": "Assenze di {name}",
   "sostituti.absences.empty": "Nessun sostituto nominato.",
   "sostituti.substituting.title": "Chi sostituisci",
-  "sostituti.substituting.titleOther": "Chi sostituisce {name}",
+  "sostituti.substituting.titleOther": "Persone che {name} sostituisce",
   "sostituti.substituting.empty": "Al momento non sostituisci nessuno.",
   "sostituti.substituting.emptyOther": "Al momento {name} non sostituisce nessuno.",
   "sostituti.row.substitute": "Sostituto: {name}",

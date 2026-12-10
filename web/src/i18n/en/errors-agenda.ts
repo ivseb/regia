@@ -6,6 +6,7 @@ export default {
   "errors.validation.agenda.not_a_window": "This meeting is not a bookable window.",
   "errors.validation.agenda.window_closed": "The window is {status}: it can no longer be booked.",
   "errors.validation.agenda.window_past": "The window is already in the past: pick a future date.",
+  "errors.validation.agenda.window_exists": "There is already a window at that date and time: pick another day or time.",
   "errors.validation.agenda.window_full": "The window is full: it holds {capacity} items.",
   "errors.validation.agenda.element_type": "An item of type \"{type}\" cannot be booked: use a project, a request or a work package.",
   "errors.validation.agenda.already_booked": "{key} is already booked: cancel the existing booking before picking another.",

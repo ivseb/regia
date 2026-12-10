@@ -7,7 +7,7 @@ export default {
   "accordatura.b.finance.title": "Finanza e budget",
   "accordatura.b.tab.requests": "Budget delle richieste",
   "accordatura.b.tab.areas": "Budget per area",
-  "accordatura.b.tab.committees": "Comitati",
+  "accordatura.b.tab.committees": "Organi e sedute",
   "accordatura.b.ver.plain": "v{version}",
   "accordatura.b.ver.revised": "v{version} (revisione)",
   "accordatura.b.ver.forecast": "v{version} (previsione)",
