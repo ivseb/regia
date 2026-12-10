@@ -98,14 +98,13 @@ export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCr
   );
 }
 
-/** Con molte regole: un indice breve (nome, quando, chi approva in ordine) con il collegamento a ciascuna. */
+/** Con molte regole: l'indice dei soli titoli, come collegamenti in fila; il riassunto sta nelle righe chiuse sotto (N27). */
 function Indice({ ids }: { ids: string[] }) {
   const t = useT();
   return (
     <nav aria-label={t("chi.approva.indice.titolo")} className="flex min-w-0 flex-col gap-1" data-testid="chi-approva-indice">
       <h2 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("chi.approva.indice.titolo")}</h2>
-      {/* A schermo largo su due colonne: l'indice resta breve anche con una dozzina di regole. */}
-      <ul className="m-0 grid list-none grid-cols-1 p-0 lg:grid-cols-2 lg:gap-x-8">
+      <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-0 p-0 text-[13px]">
         {ids.map((id) => (
           <IndiceRiga key={id} id={id} />
         ))}
@@ -115,27 +114,14 @@ function Indice({ ids }: { ids: string[] }) {
 }
 
 function IndiceRiga({ id }: { id: string }) {
-  const t = useT();
   const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => chiApprovaApi.get(id) });
-  const choices = useQuery({ queryKey: ["chi-approva", "approvers"], queryFn: chiApprovaApi.approvers, staleTime: 60_000 });
   const p = det.data;
-  const factType = p?.fact_type || undefined;
-  const typeFacts = useTypeFacts(factType);
-  const names: Record<string, string> = { ...(p?.names ?? {}) };
-  for (const r of choices.data?.roles ?? []) names[`role:${r.key}`] = r.name;
-  for (const b of choices.data?.bodies ?? []) names[`body:${b.key}`] = b.name;
-  for (const g of choices.data?.groups ?? []) names[`group:${g.key}`] = g.name;
-  if (!p) return <li className="border-b border-hair py-1.5">{det.error ? <ErrorNote error={det.error} /> : <Loading className="text-muted" rows={1} />}</li>;
-  const rules = p.rules.rules;
-  const factNames = Object.fromEntries(typeFacts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
-  const fmt: Fmt = { say, money, kind: p.thresholds, context: rules, area: p.area, ifText: (src) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) }) };
-  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
+  if (!p) return <li className="py-1">{det.error ? <ErrorNote error={det.error} /> : <Loading className="text-muted" rows={1} />}</li>;
   return (
-    <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-1.5 text-[13px]">
-      <a href={`#chi-approva-${id}`} onClick={() => apriRegola(id)} className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0">
+    <li className="min-w-0">
+      <a href={`#chi-approva-${id}`} onClick={() => apriRegola(id)} className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0 md:py-0.5">
         {whereText(p, p.stage)}
       </a>
-      <Riassunto rules={rules} fmt={fmt} nameOf={nameOf} />
     </li>
   );
 }
@@ -984,7 +970,7 @@ function History({ id, nameOf, fmt, canRestore, onRestore }: { id: string; nameO
                 {(v.rules.rules ?? []).map((r, i, all) => {
                   const line = r.steps.length === 0
                     ? say("chi.approva.nessunaApprovazione")
-                    : r.steps.map((st) => { const ns = st.approvers.map(nameOf); return modeText(st, ns, say) || ns.join(say("chi.approva.e")); }).join(" → ");
+                    : r.steps.map((st) => { const ns = st.approvers.map(nameOf); const m = modeText(st, ns, say); return ns.length > 1 ? m || ns.join(say("chi.approva.e")) : [ns.join(say("chi.approva.e")), m].filter(Boolean).join(" — "); }).join(" → ");
                   return (
                     <li key={i}>
                       <span className="font-semibold">{thresholdLabel(all, i, { ...fmt, context: all })}</span>

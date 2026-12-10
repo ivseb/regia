@@ -53,6 +53,7 @@ export default {
   "agenda.porta.fatto": "Booked: the booking and the promised outcome are shown in “Progress”.",
   "agenda.porta.vedi": "See the booking",
   "agenda.porta.altro": "Take it to a committee…",
+  "agenda.porta.menuHint": "You book a free window yourself: the item goes straight onto the agenda.",
 
   "agenda.prenota.titolo": "Book {body}",
   "agenda.prenota.finestra": "Window",

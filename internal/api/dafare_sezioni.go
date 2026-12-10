@@ -635,6 +635,18 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				decided[it.ElementKey] = true
 			}
 		}
+		// N7: un documento che ho mandato io in approvazione e che aspetta altri sta in «In attesa di altri»: qui no.
+		if len(td.Review) > 0 && s.approvals != nil {
+			asked, err := s.approvals.WaitingOn(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
+			for _, w := range asked {
+				if !w.OnMe {
+					decided[w.ElementKey] = true
+				}
+			}
+		}
 		for _, d := range td.Review {
 			if decided[d.Key] {
 				continue

@@ -39,6 +39,10 @@ export default {
   "configurazione.avvio.step.persone.title": "People invited",
   "configurazione.avvio.step.persone.text": "Invite your colleagues and give each one the right role.",
   "configurazione.avvio.step.persone.done": {"one": "{count} person besides you.", "other": "{count} people besides you."},
+  "configurazione.avvio.step.persone.gaps": {
+    one: "{count} person besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
+    other: "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
+  },
   "configurazione.avvio.step.persone.todo": "For now it is just you.",
   "configurazione.avvio.step.team.title": "Teams",
   "configurazione.avvio.step.team.text": "Create the teams that do the work: each one has its own board.",

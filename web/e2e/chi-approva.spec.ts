@@ -104,7 +104,7 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await apriRegolaChiApprova(politica);
   const oltre = politica.getByTestId("chi-approva-soglia").last();
   // In lettura la frase dice già come si chiude il passo (K1: i passi esistenti passano a «tutti»).
-  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText("Devono firmare tutti: Sponsor");
+  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText("Devono firmare tutte le persone con questo ruolo");
   await politica.getByRole("button", { name: "Modifica" }).click();
   // La scelta iniziale è «tutti»; «ne basta uno» cambia la frase e l'anteprima lo dice.
   const modo = oltre.getByTestId("chi-approva-modo").first();

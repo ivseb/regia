@@ -19,6 +19,7 @@ export const SECTION_ID = {
   deadlines: "da-fare-scadenze",
   audit: "da-fare-auditor",
   checks: "da-fare-controlli",
+  setup: "da-fare-configurazione-da-sistemare",
   readings: "da-fare-letture",
   mentions: "da-fare-menzioni",
   config: "da-fare-configurazione",

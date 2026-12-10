@@ -13,7 +13,7 @@ import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./InAttesa";
-import { daysSince } from "./PhaseControls";
+import { currentPhase, daysSince } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { RAG_LABEL, reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
@@ -477,7 +477,8 @@ function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => v
   const t = useT();
   const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
   if (phases.length === 0) return null;
-  const cur = phases.find((p) => p.progress < 100) ?? phases[phases.length - 1];
+  // La stessa fase della testata (FaseProgetto): un solo calcolo, in currentPhase.
+  const cur = currentPhase(phases) ?? phases[phases.length - 1];
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]" data-testid="fase-corrente">
       <span className="label text-muted">{t("progetti.overview.currentPhase")}</span>

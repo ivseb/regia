@@ -54,6 +54,10 @@ type avvioStep struct {
 	Starter bool `json:"starter,omitempty"`
 	// Count: quanti oggetti lo soddisfano (persone, team, organi…), per la frase sotto il titolo.
 	Count int `json:"count"`
+	// Reason: perché un passo con oggetti già presenti resta da fare (oggi solo «ruoli_scoperti» per «Persone»:
+	// ci sono colleghi, ma qualche azione non ha nessuno che la faccia). Senza, la frase «Per ora ci sei solo tu»
+	// sarebbe falsa (verifica di usabilità N11).
+	Reason string `json:"reason,omitempty"`
 }
 
 type avvioState struct {
@@ -124,6 +128,9 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	}
 	out.RoleGaps = blockingGaps(cov)
 	add("persone", n-1, n > 1 && out.RoleGaps == 0, false)
+	if n > 1 && out.RoleGaps > 0 {
+		out.Steps[len(out.Steps)-1].Reason = "ruoli_scoperti"
+	}
 
 	n, err = one(`select count(*) from teams where not archived`)
 	if err != nil {

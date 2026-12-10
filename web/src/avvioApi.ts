@@ -5,7 +5,7 @@ import { call, type Definition } from "./api";
 export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "codice" | "richiesta";
 
 /** starter: c'è già qualcosa, ma viene da un modello o dall'avvio e nessuno l'ha riguardato («di partenza, da rivedere»). */
-export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; starter?: boolean; count: number };
+export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; starter?: boolean; count: number; reason?: "ruoli_scoperti" };
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string; role_gaps: number };
 

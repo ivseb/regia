@@ -28,7 +28,7 @@ import {
 } from "../dafareApi";
 import { Describe } from "./Notifications";
 import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
-import { MORE_SECTIONS, MoreSections, waitingFor } from "./DaFareSezioni";
+import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./DaFareSezioni";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
 import { CONDITIONS_ID, DaFareCondizioni } from "./DaFareCondizioni";
@@ -42,6 +42,7 @@ import { ChiSeiPerRegia } from "./DaFareRuolo";
 import { ProgettiFermi, RigheSole } from "./DaFareFermi";
 import { proposalTitle } from "./QuattroOcchi";
 import { BudgetInDecisione } from "./BudgetInDecisione";
+import { CrDaDecidere } from "./CrDaDecidere";
 import type { Proposal } from "../quattroOcchiModel";
 
 
@@ -102,7 +103,7 @@ export function DaFare() {
             <MoreSections data={data} only={["projects"]} onDone={setMsg} />
             <ProgettiFermi items={data.stalled ?? []} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
-            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings", "audit_watch", "waiting"]} onDone={setMsg} />
+            <MoreSections data={data} only={["tests", "security", "audit", "checks", "setup", "readings", "audit_watch", "waiting"]} onDone={setMsg} />
             <Mentions data={data} />
             <ConfigChanges items={data.config_proposals} />
             <AccessTodo />
@@ -163,6 +164,7 @@ const ORDER: string[] = [
   SECTION_ID.security,
   SECTION_ID.audit,
   SECTION_ID.checks,
+  SECTION_ID.setup,
   SECTION_ID.readings,
   SECTION_ID.auditWatch,
   SECTION_ID.waiting,
@@ -185,7 +187,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.mentions, label: t("dafare.sec.mentions"), n: c.mentions, m: "demand" as UiModule },
     { id: SECTION_ID.config, label: t("configurazione.quattroOcchi.todo.title"), n: c.config_changes, m: "platform" as UiModule },
     // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
-    ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: c[x.key] ?? 0, m: x.module })),
+    ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: x.key === "checks" || x.key === "setup" ? sectionItems(data, x.key).length : (c[x.key as keyof typeof c] as number | undefined) ?? 0, m: x.module })),
     { id: CONDITIONS_ID, label: t("comitati.dafare.titolo"), n: c.conditions ?? 0, m: "demand" as UiModule },
     { id: AGENDA_ID, label: t("agenda.dafare.titolo"), n: c.agenda ?? 0, m: "demand" as UiModule },
   ]
@@ -193,10 +195,12 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("accessi.todo.title"), n: accessN, m: "grc" as UiModule });
   if (hasToday) items.push({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0, m: "work" as UiModule });
+  // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
+  if (items.length < 2) return null;
   return (
-    <nav aria-label={t("dafare.jump")} className="flex flex-wrap gap-2">
+    <nav aria-label={t("dafare.jump")} className="flex gap-2 max-md:overflow-x-auto max-md:pb-1 md:flex-wrap" data-testid="dafare-salti">
       {items.map((x) => (
-        <a key={x.id} href={`#${x.id}`} className={`m-${x.m} tinta inline-flex min-h-11 items-center gap-1.5 border border-hair border-l-[3px] border-l-mc px-3 text-fg no-underline hover:border-rule hover:border-l-mc md:min-h-0 md:py-1`}>
+        <a key={x.id} href={`#${x.id}`} className={`m-${x.m} tinta inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border border-hair border-l-[3px] border-l-mc px-3 text-fg no-underline hover:border-rule hover:border-l-mc md:min-h-0 md:py-1`}>
           {x.label}
           {x.n > 0 && <span className="font-mono text-[11.5px] text-muted tabular">{x.n}</span>}
         </a>
@@ -337,6 +341,24 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
   const noteLabel = choice === "approved" || withConds ? t("dafare.note.optional") : t("dafare.note.reason");
   const cum = d.cumulative_cents;
   const what = decisionWhat(t, d);
+  const changeBox = d.change ? (
+        <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-change">
+          {d.change.reason && <p className="m-0 whitespace-pre-wrap"><span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>{d.change.reason}</p>}
+          {d.change.proposed_end && (
+            <p className="m-0">
+              <span className="label mr-1.5 text-muted">{t("dafare.change.end")}</span>
+              {d.change.current_target ? t("dafare.change.fromTo", { from: fmtDate(d.change.current_target), to: fmtDate(d.change.proposed_end) }) : fmtDate(d.change.proposed_end)}
+            </p>
+          )}
+          {d.change.proposed_budget_cents != null && (
+            <p className="m-0">
+              <span className="label mr-1.5 text-muted">{t("dafare.change.budget")}</span>
+              {d.change.current_budget_cents != null ? t("dafare.change.fromTo", { from: euro(d.change.current_budget_cents), to: euro(d.change.proposed_budget_cents) }) : euro(d.change.proposed_budget_cents)}
+            </p>
+          )}
+          {!d.change.reason && !d.change.proposed_end && d.change.proposed_budget_cents == null && <p className="m-0 text-muted">{t("dafare.change.none")}</p>}
+        </div>
+  ) : null;
   return (
     <Card label={d.element_key} className="m-demand solleva px-3">
       <div className="flex flex-col gap-0.5">
@@ -419,24 +441,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </div>
       )}
       {/* Chi decide una change request legge il motivo e che cosa cambia senza aprire il progetto. */}
-      {d.change && (
-        <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-change">
-          {d.change.reason && <p className="m-0 whitespace-pre-wrap"><span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>{d.change.reason}</p>}
-          {d.change.proposed_end && (
-            <p className="m-0">
-              <span className="label mr-1.5 text-muted">{t("dafare.change.end")}</span>
-              {d.change.current_target ? t("dafare.change.fromTo", { from: fmtDate(d.change.current_target), to: fmtDate(d.change.proposed_end) }) : fmtDate(d.change.proposed_end)}
-            </p>
-          )}
-          {d.change.proposed_budget_cents != null && (
-            <p className="m-0">
-              <span className="label mr-1.5 text-muted">{t("dafare.change.budget")}</span>
-              {d.change.current_budget_cents != null ? t("dafare.change.fromTo", { from: euro(d.change.current_budget_cents), to: euro(d.change.proposed_budget_cents) }) : euro(d.change.proposed_budget_cents)}
-            </p>
-          )}
-          {!d.change.reason && !d.change.proposed_end && d.change.proposed_budget_cents == null && <p className="m-0 text-muted">{t("dafare.change.none")}</p>}
-        </div>
-      )}
+      {d.approval_subject === "change_request" ? <CrDaDecidere projectKey={d.element_key} stage={d.stage} fallback={changeBox} /> : changeBox}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente (G6). */}
       {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
       {d.inline_decision ? (
@@ -1010,7 +1015,7 @@ function writeTimer(member: string, v: Timer | null) {
 }
 
 /** Quante voci del lavoro di oggi stanno in vista in cima a «Da fare». */
-const OGGI_IN_VISTA = 5;
+const OGGI_IN_VISTA = 3;
 
 function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   const t = useT();

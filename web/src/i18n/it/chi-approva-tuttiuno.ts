@@ -6,6 +6,8 @@ export default {
   "chi.approva.modo.tutti": "Devono firmare tutti",
   "chi.approva.modo.uno": "Ne basta uno",
   "chi.approva.modo.fraTutti": "Devono firmare tutti: {names}",
+  "chi.approva.modo.fraTuttiRuolo": "Devono firmare tutte le persone con questo ruolo",
+  "chi.approva.modo.fraUnoRuolo": "Ne basta una fra le persone con questo ruolo",
   "chi.approva.modo.fraUno": "Ne basta uno fra: {names}",
   "chi.approva.gruppo.gruppi": "Gruppi",
   "chi.approva.cambia.modoTutti": "Passo {n} ({names}): ora devono firmare tutti.",

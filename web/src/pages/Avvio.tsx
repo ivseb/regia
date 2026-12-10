@@ -152,7 +152,9 @@ function Steps() {
                     ? t("configurazione.avvio.nonServe")
                     : st.starter
                       ? t(st.key === "organi" ? "configurazione.avvio.step.organi.starter" : "configurazione.avvio.step.starter", { count: Math.max(0, st.count) })
-                      : t(stepText(st.key, st.done ? "done" : "todo"), { count: Math.max(0, st.count) })}
+                      : st.reason === "ruoli_scoperti"
+                        ? t("configurazione.avvio.step.persone.gaps", { count: Math.max(0, st.count), gaps: s.role_gaps })
+                        : t(stepText(st.key, st.done ? "done" : "todo"), { count: Math.max(0, st.count) })}
                 </span>
               </div>
               <span className="flex flex-wrap gap-2">

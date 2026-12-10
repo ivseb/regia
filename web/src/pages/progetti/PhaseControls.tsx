@@ -24,11 +24,12 @@ export function currentPhase(phases: Phase[]): Phase | null {
   return open ?? null;
 }
 
-/** Il cancello che ferma «Chiedi l'approvazione» di una fase: il primo cancello acceso e non approvato tra quelle prima (P3). */
+/** Il cancello che ferma «Chiedi l'approvazione» di una fase: l'ultimo cancello acceso e non approvato tra quelle prima,
+ * cioè quello della fase che la precede nella catena («Deployment» dopo «Test e accettazione», non dopo «Sviluppo»; N6). */
 export function gateBefore(phases: Phase[], phase: Phase): Phase | null {
   const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
   const i = sorted.findIndex((p) => p.id === phase.id);
-  return sorted.slice(0, Math.max(i, 0)).find((p) => p.gate_enabled && p.gate_status !== "approved") ?? null;
+  return sorted.slice(0, Math.max(i, 0)).filter((p) => p.gate_enabled && p.gate_status !== "approved").pop() ?? null;
 }
 
 /** Giorni interi trascorsi da un istante (0 = oggi). */

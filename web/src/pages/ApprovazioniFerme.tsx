@@ -63,7 +63,7 @@ export function ApprovazioniFermeNote() {
   if (stuck === 0) return null;
   return (
     <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]" data-testid="ferme-richiamo">
-      <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { stuck })}</Link>
+      <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { count: stuck })}</Link>
       <span className="text-muted"> · {t("ferme.note.hint")}</span>
     </p>
   );
@@ -80,7 +80,7 @@ export function ApprovazioniFerme() {
       <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
         <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("ferme.intro")}</p>
         <ErrorNote error={open.error} />
-        {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { stuck, all: items.length })}</p>}
+        {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { count: stuck, all: items.length })}</p>}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse tabular">
             <thead>

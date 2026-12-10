@@ -80,6 +80,14 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if step(st, "persone")["done"] != false || step(st, "persone")["count"] != float64(1) || st["role_gaps"].(float64) == 0 {
 		t.Fatalf("persone: %v, role_gaps %v", step(st, "persone"), st["role_gaps"])
 	}
+	// N11: con colleghi già presenti ma azioni scoperte il passo dice perché è aperto: «Per ora ci sei solo tu»
+	// sarebbe falso, e la ragione è quella dei ruoli scoperti.
+	if step(st, "persone")["reason"] != "ruoli_scoperti" {
+		t.Fatalf("persone senza motivo dei ruoli scoperti: %v", step(st, "persone"))
+	}
+	if r, ok := step(st, "team")["reason"]; ok {
+		t.Fatalf("il motivo dei ruoli scoperti vale solo per le persone: %v", r)
+	}
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
 	ms := list(adm.do("GET", "/api/v1/avvio/modelli", nil, http.StatusOK)["items"])

@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "ferme.note": "{stuck} stuck approvals in the flows you administer",
+  "ferme.note": { one: "One stuck approval in the flows you administer", other: "{count} stuck approvals in the flows you administer" },
   "ferme.note.hint": "nobody can decide them or they are overdue",
   "ferme.path": "Approvals",
   "ferme.title": "Stuck approvals",
@@ -20,5 +20,5 @@ export default {
   "ferme.due": "due {date}",
   "ferme.noOne": "nobody",
   "ferme.empty": "No open approvals in the flows you administer.",
-  "ferme.count": "{stuck} stuck out of {all} open",
+  "ferme.count": { one: "{count} stuck out of {all} open", other: "{count} stuck out of {all} open" },
 } satisfies Source;

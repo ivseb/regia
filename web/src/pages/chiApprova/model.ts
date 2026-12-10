@@ -96,11 +96,14 @@ export function approverKey(a: Approver): string {
   return `member:${a.member ?? ""}`;
 }
 
-/** K1: la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B» (un solo nome senza ruolo: nessuna scelta da dire). */
+/** K1: la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B»; con un ruolo solo, senza ripetere il nome; un solo nome senza ruolo: nessuna scelta da dire. */
 export function modeText(s: Step, names: string[], say: Say): string {
   if (names.length === 0) return "";
   const hasRole = s.approvers.some((a) => a.role !== undefined && a.role !== "");
   if (names.length < 2 && !hasRole) return "";
+  // Un ruolo solo ripeterebbe il nome scritto subito sopra («Sponsor» e «Devono firmare tutti: Sponsor»), ma può
+  // essere coperto da più persone e «tutti / ne basta uno» conta ancora: la regola si scrive senza il nome (N28).
+  if (names.length === 1) return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUnoRuolo") : say("chi.approva.modo.fraTuttiRuolo");
   const list = names.join(say("chi.approva.e"));
   return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUno", { names: list }) : say("chi.approva.modo.fraTutti", { names: list });
 }

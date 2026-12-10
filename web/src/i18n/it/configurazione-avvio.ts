@@ -40,6 +40,10 @@ export default {
   "configurazione.avvio.step.persone.title": "Persone invitate",
   "configurazione.avvio.step.persone.text": "Invita colleghe e colleghi e dai a ciascuno il ruolo giusto.",
   "configurazione.avvio.step.persone.done": {"one": "{count} persona oltre a te.", "other": "{count} persone oltre a te."},
+  "configurazione.avvio.step.persone.gaps": {
+    one: "{count} persona oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
+    other: "{count} persone oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
+  },
   "configurazione.avvio.step.persone.todo": "Per ora ci sei solo tu.",
   "configurazione.avvio.step.team.title": "Team",
   "configurazione.avvio.step.team.text": "Crea i team che fanno il lavoro: ognuno ha la sua board.",

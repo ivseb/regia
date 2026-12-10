@@ -119,7 +119,9 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		select m.id::text, m.title, b.name, m.status, m.scheduled_at, m.held_at,
 		       b.chair_id is not distinct from $1::uuid, b.secretary_id is not distinct from $1::uuid,
 		       (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id)::int,
-		       coalesce(btrim(m.minutes_text), '') <> ''
+		       coalesce(btrim(m.minutes_text), '') <> '',
+		       (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id and not i.proposed)::int
+		         + (select count(*) from meeting_bookings k where k.tenant_id = m.tenant_id and k.meeting_id = m.id and k.status = 'booked')::int
 		from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id and not b.archived
 		where (b.chair_id = $1 or b.secretary_id = $1) and m.status in ('planned', 'convened', 'held')
 		order by m.scheduled_at limit 100`, actor.MemberID)
@@ -136,8 +138,10 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		chair, secretary        bool
 		items                   int
 		minutes                 bool
+		// own: punti messi da una persona e prenotazioni attive; i punti composti dal sistema non contano (P8).
+		own int
 	)
-	_, err = pgx.ForEachRow(rows, []any{&id, &title, &body, &status, &at, &held, &chair, &secretary, &items, &minutes}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &title, &body, &status, &at, &held, &chair, &secretary, &items, &minutes, &own}, func() error {
 		it := todoItem{ID: id, Title: title, Context: body, State: status, Due: at.UTC().Format(time.RFC3339)}
 		if it.Title == "" {
 			it.Title = body
@@ -157,8 +161,10 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		case at.Before(now):
 			// La data è passata e la seduta non risulta svolta: presenze, decisioni, poi il verbale.
 			it.Kind, it.Late = "meeting_record", true
-		case items == 0 && status == "planned" && at.After(now.AddDate(0, 0, quietWindowDays)):
-			quiet++ // finestra pubblicata e non prenotata, ancora lontana: una riga sola in «Da fare»
+		case own == 0 && status == "planned" && at.After(now.AddDate(0, 0, quietWindowDays)):
+			// Finestra pubblicata, senza prenotazioni né punti messi da una persona, ancora lontana: una riga sola
+			// in «Da fare». Anche se il sistema ha già composto l'ordine del giorno, non c'è niente da convocare (P8).
+			quiet++
 			return nil
 		case items == 0:
 			it.Kind = "meeting_agenda"

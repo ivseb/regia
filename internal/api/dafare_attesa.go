@@ -22,6 +22,10 @@ func (s *Server) todoWaiting(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	out := make([]todoItem, 0, len(list))
 	for _, w := range list {
+		// Se la richiesta aspetta me non sto aspettando altri: sta già tra le decisioni o tra le cose da rivedere (N7).
+		if w.OnMe {
+			continue
+		}
 		since := w.Since
 		it := todoItem{Kind: "waiting_approval", ID: w.RequestID, Key: w.ElementKey, Title: w.Title, Context: w.Stage, ContextID: w.ElementID,
 			Note: w.Subject, Since: &since, Late: w.Overdue, Assignee: strings.Join(w.Who, ", "), RemindedAt: w.RemindedAt}

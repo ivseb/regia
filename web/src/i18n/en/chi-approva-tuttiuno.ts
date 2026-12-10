@@ -7,6 +7,8 @@ export default {
   "chi.approva.modo.tutti": "Everyone must sign",
   "chi.approva.modo.uno": "One is enough",
   "chi.approva.modo.fraTutti": "Everyone must sign: {names}",
+  "chi.approva.modo.fraTuttiRuolo": "Everyone with this role must sign",
+  "chi.approva.modo.fraUnoRuolo": "One person with this role is enough",
   "chi.approva.modo.fraUno": "One is enough from: {names}",
   "chi.approva.gruppo.gruppi": "Groups",
   "chi.approva.cambia.modoTutti": "Step {n} ({names}): now everyone must sign.",

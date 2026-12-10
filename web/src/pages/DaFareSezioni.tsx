@@ -42,7 +42,7 @@ export function waitingText(t: ReturnType<typeof useT>, iso: string): string {
   return d ? t("dafare.s.waiting", { ago: d }) : t("dafare.s.waitingNow");
 }
 
-type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch" | "waiting";
+type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch" | "waiting" | "setup";
 
 /** Le sezioni nuove, nell'ordine della pagina, con il colore del modulo. */
 export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule; closed?: boolean }[] = [
@@ -60,6 +60,8 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
   // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita» (L9).
   { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", module: "demand", closed: true },
   { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks", module: "grc" },
+  // Le azioni che nessuno può fare (N12): non sono cose da approvare, sono configurazione da sistemare.
+  { key: "setup", id: SECTION_ID.setup, title: "dafare.s.sec.setup", hint: "dafare.s.hint.setup", module: "platform" },
   { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings", module: "knowledge" },
 ];
 
@@ -76,12 +78,19 @@ export function piuUrgentiPrima(items: TodoItem[]): TodoItem[] {
   });
 }
 
+/** Le voci di una sezione: «Da rivedere e approvare» e «Configurazione da sistemare» arrivano dalla stessa lista del server. */
+export function sectionItems(data: Todo, key: SectionKey): TodoItem[] {
+  if (key === "setup") return (data.checks ?? []).filter((i) => i.kind === "coverage");
+  if (key === "checks") return (data.checks ?? []).filter((i) => i.kind !== "coverage");
+  return data[key] ?? [];
+}
+
 export function MoreSections({ data, only, onDone }: { data: Todo; only: SectionKey[]; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   return (
     <>
       {MORE_SECTIONS.filter((s) => only.includes(s.key)).map((s) => {
-        const items = piuUrgentiPrima(data[s.key] ?? []);
+        const items = piuUrgentiPrima(sectionItems(data, s.key));
         return (
           <Section key={s.key} module={s.module} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)} closed={s.closed}>
             {items.map((it) => (
@@ -297,6 +306,23 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
 // ---------------------------------------------------------------------
 // Le azioni
 
+/**
+ * L'azione secondaria di una voce: dai 768 px in su sta accanto a quella principale; sul telefono sta dietro
+ * «Altro», perché la voce occupi due righe e non quattro (la «Da fare» del project manager era di 5,5 schermate).
+ */
+function Secondaria({ children }: { children: ReactNode }) {
+  const t = useT();
+  return (
+    <>
+      <span className="max-md:hidden">{children}</span>
+      <details className="md:hidden">
+        <summary className="btn btn-quiet touch-44 cursor-pointer list-none">{t("dafare.s.altro")}</summary>
+        <div className="mt-1.5 flex flex-col items-start gap-1.5">{children}</div>
+      </details>
+    </>
+  );
+}
+
 function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   const open = (label: Key) => (
@@ -359,7 +385,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           <Link to="/finanza" search={{ tab: "budget", richiesta: it.key }} className="btn btn-primary touch-44 no-underline">
             {t("dafare.s.prepareBudget")}
           </Link>
-          {open("dafare.s.open")}
+          <Secondaria>{open("dafare.s.open")}</Secondaria>
         </div>
       );
     case "project_setup":
@@ -371,7 +397,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
               {t("ondata.compiti.setup.go", { key: it.context_key })}
             </Link>
           )}
-          {open("ondata.compiti.setup.openRequest")}
+          <Secondaria>{open("ondata.compiti.setup.openRequest")}</Secondaria>
         </div>
       );
     case "project_follow":
@@ -383,7 +409,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
               {t("ondata.compiti.follow.go", { key: it.context_key })}
             </Link>
           )}
-          {open("ondata.compiti.setup.openRequest")}
+          <Secondaria>{open("ondata.compiti.setup.openRequest")}</Secondaria>
         </div>
       );
     case "update_asked":

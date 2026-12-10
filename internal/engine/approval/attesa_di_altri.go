@@ -28,6 +28,9 @@ type WaitingItem struct {
 	RemindedAt *time.Time `json:"reminded_at"`
 	// Who: i nomi di chi deve decidere adesso (persone, gruppi, organi).
 	Who []string `json:"who"`
+	// OnMe: tra chi deve decidere adesso c'è l'attore stesso (anche per un gruppo, un organo con voto o una
+	// delega). Una richiesta che aspetta me non è «in attesa di altri» (N7).
+	OnMe bool `json:"on_me"`
 }
 
 // WaitingOn elenca le richieste di approvazione aperte chieste dall'attore (con un elemento), dalla più
@@ -62,8 +65,27 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		if out[i].Who, err = deciderNames(ctx, tx, members, groups, bodies); err != nil {
 			return nil, err
 		}
+		if out[i].OnMe, err = actorAmong(ctx, tx, actor.MemberID, members, groups, bodies); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// actorAmong dice se la persona è tra chi deve decidere: per nome, per un suo gruppo o per un organo in cui vota.
+func actorAmong(ctx context.Context, tx pgx.Tx, memberID string, members, groups, bodies []string) (bool, error) {
+	for _, m := range members {
+		if m == memberID {
+			return true, nil
+		}
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select
+		exists (select 1 from member_groups($1::uuid) g where g::text = any($2::text[]))
+		or exists (select 1 from governance_body_members bm where bm.voting and bm.member_id = $1::uuid and bm.body_id::text = any($3::text[]))
+		or exists (select 1 from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups($1::uuid)) and bg.body_id::text = any($3::text[]))`,
+		memberID, groups, bodies).Scan(&ok)
+	return ok, err
 }
 
 // deciderNames dà i nomi leggibili di persone, gruppi e organi (le persone prima, in ordine alfabetico).

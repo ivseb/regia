@@ -4,6 +4,7 @@ import type { Source } from "../types";
 
 export default {
   "comitato.propose.open": "Proponi al comitato…",
+  "comitato.propose.menuHint": "Chiedi al segretario di mettere il punto all'ordine del giorno.",
   "comitato.propose.title": "Proponi al comitato",
   "comitato.propose.hint": "Un punto all'ordine del giorno lo mette il segretario del comitato. Qui gli scrivi che cosa chiedi di decidere: la proposta gli arriva tra le cose da fare, con un avviso.",
   "comitato.propose.noBodies": "Nessun comitato ha sedute in programma. Il segretario deve prima fissarne una nel calendario degli organi.",

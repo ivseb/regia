@@ -5,6 +5,7 @@ import type it from "../it/comitato-proposta";
 
 export default {
   "comitato.propose.open": "Propose to the committee…",
+  "comitato.propose.menuHint": "Ask the secretary to put the item on the agenda.",
   "comitato.propose.title": "Propose to the committee",
   "comitato.propose.hint": "The committee secretary puts items on the agenda. Here you tell them what you ask the committee to decide: the proposal reaches them as a to-do, with a notice.",
   "comitato.propose.noBodies": "No committee has meetings scheduled. The secretary must first set one in the bodies calendar.",

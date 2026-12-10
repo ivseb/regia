@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "ferme.note": "{stuck} approvazioni ferme negli iter che amministri",
+  "ferme.note": { one: "Un'approvazione ferma negli iter che amministri", other: "{count} approvazioni ferme negli iter che amministri" },
   "ferme.note.hint": "nessuno può deciderle o sono scadute",
   "ferme.path": "Approvazioni",
   "ferme.title": "Approvazioni ferme",
@@ -20,5 +20,5 @@ export default {
   "ferme.due": "scadenza {date}",
   "ferme.noOne": "nessuno",
   "ferme.empty": "Nessuna approvazione aperta negli iter che amministri.",
-  "ferme.count": "{stuck} ferme su {all} aperte",
+  "ferme.count": { one: "{count} ferma su {all} aperte", other: "{count} ferme su {all} aperte" },
 } satisfies Source;

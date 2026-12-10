@@ -54,6 +54,7 @@ export default {
   "agenda.porta.fatto": "Prenotato: la prenotazione e l'esito promesso si vedono in «Avanzamento».",
   "agenda.porta.vedi": "Vedi la prenotazione",
   "agenda.porta.altro": "Porta a un comitato…",
+  "agenda.porta.menuHint": "Prenoti tu una finestra libera: il punto entra subito all'ordine del giorno.",
 
   "agenda.prenota.titolo": "Prenota {body}",
   "agenda.prenota.finestra": "Finestra",

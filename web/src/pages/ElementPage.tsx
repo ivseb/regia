@@ -659,28 +659,30 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
           <button
             type="button"
             role="menuitem"
-            className={item}
+            className={`${item} flex flex-col`}
             data-testid="proponi-comitato-apri"
             onClick={() => {
               close();
               onPropose();
             }}
           >
-            {t("comitato.propose.open")}
+            <span>{t("comitato.propose.open")}</span>
+            <span className="text-[12px] text-muted">{t("comitato.propose.menuHint")}</span>
           </button>
         )}
         {onBook && (
           <button
             type="button"
             role="menuitem"
-            className={item}
+            className={`${item} flex flex-col`}
             data-testid="porta-comitato-apri"
             onClick={() => {
               close();
               onBook();
             }}
           >
-            {t("agenda.porta.altro")}
+            <span>{t("agenda.porta.altro")}</span>
+            <span className="text-[12px] text-muted">{t("agenda.porta.menuHint")}</span>
           </button>
         )}
         {moves.map((mv) => (
