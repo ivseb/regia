@@ -67,6 +67,8 @@ type todoItem struct {
 	Step     *todoTransition `json:"step,omitempty"`
 	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
 	Assignee string `json:"assignee,omitempty"`
+	// RemindedAt: l'ultimo sollecito della richiesta (voce «In attesa di altri»).
+	RemindedAt *time.Time `json:"reminded_at,omitempty"`
 	// Fallback: la voce arriva all'amministratore perché nessuno ha il permesso di suo (chi_fa_cosa.go):
 	// è la chiave dell'azione di «Chi fa cosa» (continuity_approve, grc_admin), per dire quale ruolo manca.
 	Fallback string `json:"fallback,omitempty"`
@@ -155,6 +157,8 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		{!off["grc"], func() ([]todoItem, error) { return s.todoRisks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
 		{!off["demand"], func() ([]todoItem, error) { return s.todoMeetings(ctx, tx, actor) }, &out.Meetings, &c.Meetings, "meetings"},
 		{!off["grc"], func() ([]todoItem, error) { return s.todoAuditWatch(ctx, tx, actor) }, &out.AuditWatch, &c.AuditWatch, "audit_watch"},
+		// In attesa di altri (dafare_attesa.go): le firme e le approvazioni che ho chiesto io.
+		{true, func() ([]todoItem, error) { return s.todoWaiting(ctx, tx, actor) }, &out.Waiting, &c.Waiting, "waiting"},
 	} {
 		*sec.dst = []todoItem{}
 		if !sec.on {

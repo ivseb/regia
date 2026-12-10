@@ -27,7 +27,7 @@ import (
 
 // withdrawable sono i soggetti che si ritirano da qui; gli altri hanno i loro comandi (change request,
 // deroghe, timesheet…).
-var withdrawable = map[string]bool{"stage_gate": true, "budget": true, "budget_transfer": true}
+var withdrawable = map[string]bool{"stage_gate": true, "budget": true, "budget_transfer": true, "kb_document": true}
 
 // withdrawRoles sono i ruoli sulla richiesta che possono ritirare l'approvazione di qualcun altro.
 var withdrawRoles = []string{"demand_manager", "pmo"}
@@ -78,7 +78,7 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return err
 	}
-	if w.elementID != "" {
+	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede (L9)
 		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
 			if err != nil {
 				return err
@@ -123,8 +123,14 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return err
 	}
 	back := ""
+	// Il documento in revisione (kb_document, L9) torna alla fase da cui è partito, come il cancello di fase.
 	if w.subject == "stage_gate" && w.elementID != "" {
 		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
+			return err
+		}
+	}
+	if w.subject == "kb_document" && w.elementID != "" {
+		if back, err = s.eng.StepBackNotify(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
 			return err
 		}
 	}

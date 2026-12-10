@@ -55,7 +55,9 @@ export default {
   "vulnerabilita.fx.mossa.undeclared": "cambiata senza dirlo",
 
   // Firma.
-  "vulnerabilita.fx.firma.pending": "da firmare ({done} di {needed})",
+  "vulnerabilita.fx.firma.pending": "da firmare da {who} ({done} di {needed})",
+  "vulnerabilita.fx.firma.who.security": "chi fa sicurezza",
+  "vulnerabilita.fx.firma.who.security_or_lead": "chi fa sicurezza o il responsabile dell'applicazione",
   "vulnerabilita.fx.firma.rejected": "respinta",
   "vulnerabilita.fx.firma.signed": "firmata",
   "vulnerabilita.fx.firma.none": "firma non necessaria",

@@ -24,6 +24,8 @@ import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
 import { ProposteProcesso } from "./ProposteProcesso";
+import { FirmaInAttesa } from "./FirmaInAttesa";
+import type { ApprovalRequestMore } from "../approvazioniApi";
 
 // Knowledge (piano, passo 19; replica/knowledge.md): «Documenti» con gli spazi e le pagine
 // recenti, spazio con l'albero delle pagine e la ricerca, pagina con indice automatico,
@@ -1427,6 +1429,8 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
         </dl>
       </details>
       {active && <ApprovalSteps steps={active.steps} onDone={refresh} />}
+      {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira (L9). */}
+      {active && <FirmaInAttesa request={active as ApprovalRequestMore} onDone={refresh} />}
       {!active && p.state_category === "todo" && d.approvals[0] && (d.approvals[0].status === "rejected" || d.approvals[0].status === "deferred") && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[13px]">
           <span className="font-semibold">{t("knowledge.main.panel.sentBack")}</span>

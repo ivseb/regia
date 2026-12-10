@@ -332,6 +332,8 @@ export type FixItem = {
   approval_asked_at: string | null;
   approvals: number;
   approvals_needed: number;
+  /** Chi firma (L38): security, o security_or_lead per il giallo. */
+  sign_by?: "security" | "security_or_lead";
 };
 export type FixChange = { package: string; from: string; to: string; strategy: string; parent: string; layer: string };
 export type FixCheck = { name: string; before: string; after: string };

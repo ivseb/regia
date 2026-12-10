@@ -14,6 +14,7 @@ import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtTime } from "../i18n/format";
 import { BlockEditor } from "./KnowledgeBlocks";
+import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
 
 const LIST_KEY = ["portale", "documenti"];
 
@@ -161,6 +162,8 @@ function Reader({ d, sent, onEdit, onChanged }: { d: AuthorPage; sent: "review" 
         </p>
       )}
       {!sent && <Situation d={d} inReview={inReview} rejected={rejected} />}
+      {/* Chi l'ha mandato in revisione può sollecitare chi non risponde o ritirare la richiesta (L9). */}
+      {inReview && lr && lr.status === "pending" && (lr.can_remind || lr.can_withdraw || lr.due_at) && <FirmaDelDocumento lr={lr} />}
       {otherLock && <LockNote lock={otherLock} />}
       <section className="flex flex-col gap-2" aria-label={t("portale.documenti.testo")}>
         <SectionTitle>{t("portale.documenti.testo")}</SectionTitle>
@@ -209,6 +212,27 @@ function Reader({ d, sent, onEdit, onChanged }: { d: AuthorPage; sent: "review" 
         </section>
       )}
     </>
+  );
+}
+
+/** Sollecito e ritiro della revisione, dal portale: gli stessi comandi dei cancelli (RitiraApprovazione.tsx). */
+function FirmaDelDocumento({ lr }: { lr: NonNullable<AuthorPage["last_review"]> }) {
+  const qc = useQueryClient();
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["portale"] });
+  };
+  return (
+    <div className="flex max-w-[70ch] flex-col gap-2 border-l-[3px] border-hair pl-3" data-testid="firma-del-documento">
+      <RemindApproval
+        request={{ id: lr.id, stage: "", status: lr.status, amount_cents: null, requested_at: lr.requested_at, steps: [], can_remind: lr.can_remind, due_at: lr.due_at, overdue: lr.overdue, reminded_at: lr.reminded_at }}
+        onDone={done}
+      />
+      {lr.can_withdraw && (
+        <div>
+          <WithdrawApproval requestId={lr.id} kind="stage" onDone={done} />
+        </div>
+      )}
+    </div>
   );
 }
 

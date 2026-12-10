@@ -26,6 +26,7 @@ export const SECTION_ID = {
   risks: "da-fare-rischi",
   meetings: "da-fare-sedute",
   auditWatch: "da-fare-auditor-perimetro",
+  waiting: "da-fare-in-attesa",
 } as const;
 
 /**

@@ -20,6 +20,7 @@ import type { UiModule } from "../moduleIcon";
 import { Card, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
+import { RemindApproval } from "./RitiraApprovazione";
 import { dutyName } from "../chiFaCosa";
 
 /**
@@ -40,7 +41,7 @@ function waitingText(t: ReturnType<typeof useT>, iso: string): string {
   return d ? t("dafare.s.waiting", { ago: d }) : t("dafare.s.waitingNow");
 }
 
-type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch";
+type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch" | "waiting";
 
 /** Le sezioni nuove, nell'ordine della pagina, con il colore del modulo. */
 export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule }[] = [
@@ -55,6 +56,8 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
   { key: "audit", id: SECTION_ID.audit, title: "dafare.s.sec.audit", hint: "dafare.s.hint.audit", module: "grc" },
   // In sola lettura: le richieste dell'auditor del perimetro rivolte ad altri, con le scadenze.
   { key: "audit_watch", id: SECTION_ID.auditWatch, title: "ondata.compiti.sec.auditWatch", hint: "ondata.compiti.hint.auditWatch", module: "grc" },
+  // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita» (L9).
+  { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", module: "demand" },
   { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks", module: "grc" },
   { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings", module: "knowledge" },
 ];
@@ -136,6 +139,8 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
       return <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: it.key }} className={className}>{children}</Link>;
     case "breach":
       return <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>{children}</Link>;
+    case "waiting_approval":
+      return it.key ? <Link to={it.note === "kb_document" ? "/documenti/$key" : "/e/$key"} params={{ key: it.key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
     case "audit":
     case "audit_watch":
       return it.context_key ? <Link to="/e/$key" params={{ key: it.context_key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
@@ -214,6 +219,10 @@ function Context({ it }: { it: TodoItem }) {
     case "meeting_minutes":
     case "meeting_approve":
       if (it.context && it.context !== it.title) parts.push(it.context);
+      break;
+    case "waiting_approval":
+      if (it.context) parts.push(t("firma.voce.fase", { stage: it.context }));
+      parts.push(it.assignee ? t("firma.voce.chi", { who: it.assignee }) : t("firma.voce.nessuno"));
       break;
     case "audit_watch":
       if (it.context) parts.push(t("dafare.s.control", { key: it.context_key ?? "", title: it.context }));
@@ -351,10 +360,32 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("ondata.compiti.meeting.approve");
     case "audit_watch":
       return open("ondata.compiti.audit.open");
+    case "waiting_approval":
+      return <WaitingActions it={it} onDone={onDone} />;
   }
 }
 
-const warningsOf = (s: TodoTransition) => (s.gates ?? []).filter((g) => g.warning);
+/** «In attesa di altri»: il «Sollecita» di sempre (RemindApproval) e il collegamento alla pagina. La scadenza è già nei chip. */
+function WaitingActions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
+  const t = useT();
+  const refresh = useRefreshTodo();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <RemindApproval
+        request={{ id: it.id, stage: it.context ?? "", status: "pending", amount_cents: null, requested_at: it.since ?? "", steps: [], can_remind: true, due_at: null, reminded_at: it.reminded_at ?? null }}
+        onDone={() => {
+          refresh();
+          onDone("");
+        }}
+      />
+      <Target it={it} className="btn btn-quiet touch-44 no-underline">
+        {t("firma.voce.apri")}
+      </Target>
+    </div>
+  );
+}
+
+const warningsOf =(s: TodoTransition) => (s.gates ?? []).filter((g) => g.warning);
 /** Come nella scheda (Passaggi.tsx): i passaggi importanti e quelli con un avviso chiedono conferma. */
 const needsConfirm = (s: TodoTransition) => !!s.confirm || warningsOf(s).length > 0;
 

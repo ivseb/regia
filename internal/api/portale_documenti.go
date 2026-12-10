@@ -42,9 +42,16 @@ type portalDocView struct {
 }
 
 type portalReview struct {
+	ID        string         `json:"id"`
 	Status    string         `json:"status"` // pending | approved | rejected | …
 	Requested time.Time      `json:"requested_at"`
 	Steps     []portalReStep `json:"steps"`
+	// Sollecito e ritiro (L9): chi ha mandato il documento in revisione li fa dal portale.
+	DueAt       *time.Time `json:"due_at"`
+	Overdue     bool       `json:"overdue"`
+	RemindedAt  *time.Time `json:"reminded_at"`
+	CanRemind   bool       `json:"can_remind"`
+	CanWithdraw bool       `json:"can_withdraw"`
 }
 
 type portalReStep struct {
@@ -55,7 +62,7 @@ type portalReStep struct {
 	DecidedAt *time.Time `json:"decided_at"`
 }
 
-func (s *Server) portalDocDetail(r *http.Request, tx pgx.Tx, pg *pianodoc.AuthorPage) (*portalDocView, error) {
+func (s *Server) portalDocDetail(r *http.Request, tx pgx.Tx, actor engine.Actor, pg *pianodoc.AuthorPage) (*portalDocView, error) {
 	out := &portalDocView{AuthorPage: pg}
 	if s.approvals == nil || !pg.Doc.Controlled {
 		return out, nil
@@ -66,7 +73,13 @@ func (s *Server) portalDocDetail(r *http.Request, tx pgx.Tx, pg *pianodoc.Author
 		return out, err
 	}
 	rq := reqs[0]
-	lr := &portalReview{Status: rq.Status, Requested: rq.RequestedAt, Steps: []portalReStep{}}
+	lr := &portalReview{ID: rq.ID, Status: rq.Status, Requested: rq.RequestedAt, Steps: []portalReStep{}, DueAt: rq.DueAt, Overdue: rq.Overdue, RemindedAt: rq.RemindedAt}
+	if rq.Status == "pending" {
+		var err error
+		if lr.CanRemind, lr.CanWithdraw, err = s.approvals.Powers(r.Context(), tx, actor, rq.ID); err != nil {
+			return nil, err
+		}
+	}
 	for _, st := range rq.Steps {
 		lr.Steps = append(lr.Steps, portalReStep{Approver: st.Approver, Decision: st.Decision, Comment: st.Comment, DecidedBy: st.DecidedBy, DecidedAt: st.DecidedAt})
 	}
@@ -81,7 +94,7 @@ func (s *Server) portalDocJSON(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			return nil, err
 		}
-		return s.portalDocDetail(r, tx, pg)
+		return s.portalDocDetail(r, tx, actor, pg)
 	})
 }
 

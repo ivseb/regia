@@ -55,7 +55,9 @@ export default {
   "vulnerabilita.fx.mossa.undeclared": "changed without saying so",
 
   // Sign-off.
-  "vulnerabilita.fx.firma.pending": "to sign off ({done} of {needed})",
+  "vulnerabilita.fx.firma.pending": "to be signed off by {who} ({done} of {needed})",
+  "vulnerabilita.fx.firma.who.security": "the security team",
+  "vulnerabilita.fx.firma.who.security_or_lead": "the security team or the application lead",
   "vulnerabilita.fx.firma.rejected": "rejected",
   "vulnerabilita.fx.firma.signed": "signed off",
   "vulnerabilita.fx.firma.none": "no sign-off needed",

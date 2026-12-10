@@ -54,11 +54,12 @@ export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId
 /** Scadenza della decisione e pulsante «Sollecita» per chi può sollecitare. */
 export function RemindApproval({ request, onDone }: { request: ApprovalRequestMore; onDone: () => void }) {
   const t = useT();
-  const [sent, setSent] = useState(false);
+  // Chi ha ricevuto il sollecito (L8): «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
+  const [sent, setSent] = useState<string[] | null>(null);
   const run = useMutation({
     mutationFn: () => approvazioniApi.remind(request.id),
-    onSuccess: () => {
-      setSent(true);
+    onSuccess: (r) => {
+      setSent(r?.to ?? []);
       onDone();
     },
   });
@@ -77,7 +78,15 @@ export function RemindApproval({ request, onDone }: { request: ApprovalRequestMo
           {t("sollecito.button")}
         </button>
       )}
-      {sent && <span role="status" className="text-ok">{t("sollecito.done")}</span>}
+      {sent && (
+        <span role="status" className="text-ok" data-testid="sollecito-mandato">
+          {sent.length === 0
+            ? t("sollecito.done")
+            : sent.length === 1
+              ? t("sollecito.doneOne", { names: sent[0] })
+              : t("sollecito.doneMany", { count: sent.length, names: sent.join(", ") })}
+        </span>
+      )}
       <ErrorNote error={run.error} />
     </div>
   );

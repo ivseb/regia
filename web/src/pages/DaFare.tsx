@@ -96,7 +96,7 @@ export function DaFare() {
             <Impacts items={data.impacts} />
             <MoreSections data={data} only={["projects"]} onDone={setMsg} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
-            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings", "audit_watch"]} onDone={setMsg} />
+            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings", "audit_watch", "waiting"]} onDone={setMsg} />
             <Mentions data={data} />
             <ConfigChanges items={data.config_proposals} />
             <AccessTodo />
@@ -159,6 +159,7 @@ const ORDER: string[] = [
   SECTION_ID.checks,
   SECTION_ID.readings,
   SECTION_ID.auditWatch,
+  SECTION_ID.waiting,
   SECTION_ID.mentions,
   SECTION_ID.config,
 ];

@@ -172,6 +172,10 @@ func TestDevsecopsCorrezioni(t *testing.T) {
 		d1["approval_asked_at"] == nil || d1["can_decide"] != true {
 		t.Fatalf("libreria non dichiarata: %s", jsonString(d1))
 	}
+	// L38: «da firmare (0 di 1)» dice anche da chi (il ruolo), non solo quante firme.
+	if d1["sign_by"] != "security" {
+		t.Fatalf("chi firma il giallo: %v", d1["sign_by"])
+	}
 
 	// --- Cancello: la versione 1.0.1 aspetta la firma di FX-1.
 	rule := map[string]any{"kind": "vulnerabilities", "enabled": true, "level": "block", "params": map[string]any{"severity": "critical", "max": 0}}
@@ -223,7 +227,7 @@ func TestDevsecopsCorrezioni(t *testing.T) {
 			t.Fatalf("motivo %s mancante: %s", c, jsonString(d2))
 		}
 	}
-	if d2["verdict"] != "red" || num(d2["approvals_needed"]) != 2 {
+	if d2["verdict"] != "red" || num(d2["approvals_needed"]) != 2 || d2["sign_by"] != "security" {
 		t.Fatalf("correzione rossa: %s", jsonString(d2))
 	}
 	// La scansione di 1.0.2: express c'è ancora e arriva una critica nuova.

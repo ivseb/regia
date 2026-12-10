@@ -290,7 +290,9 @@ func TestSollecitoEScadenzaApprovazioni(t *testing.T) {
 	// Sollecito: chi l'ha chiesta sì, lo sponsor e un curioso no; una volta al giorno.
 	e.cur.do("POST", path, nil, http.StatusForbidden)
 	e.sponsor.do("POST", path, nil, http.StatusForbidden)
-	e.dm.do("POST", path, nil, http.StatusNoContent)
+	if got := e.dm.do("POST", path, nil, http.StatusOK); got["to"] == nil {
+		t.Fatalf("il sollecito dice a chi è andato: %v", got)
+	}
 	if got := e.pmo.do("POST", path, nil, http.StatusUnprocessableEntity); got["code"] != "validation.approval.reminded_recently" {
 		t.Fatalf("secondo sollecito: %v", got)
 	}

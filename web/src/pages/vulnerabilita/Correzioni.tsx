@@ -87,10 +87,10 @@ export function VerdettoBadge({ v }: { v: string }) {
   );
 }
 
-/** A che punto è la firma, a parole: «da firmare (0 di 1)», «firmata», «respinta», «non serve». */
+/** A che punto è la firma, a parole: «da firmare da chi fa sicurezza (0 di 1)», «firmata», «respinta», «non serve». */
 export function FirmaTesto({ f }: { f: FixItem }) {
   const s = statoFirma(f);
-  if (s.kind === "pending") return <span className="font-semibold text-flag">{tr("vulnerabilita.fx.firma.pending", { done: s.done, needed: s.needed })}</span>;
+  if (s.kind === "pending") return <span className="font-semibold text-flag">{tr("vulnerabilita.fx.firma.pending", { done: s.done, needed: s.needed, who: tr(f.sign_by === "security_or_lead" ? "vulnerabilita.fx.firma.who.security_or_lead" : "vulnerabilita.fx.firma.who.security") })}</span>;
   if (s.kind === "rejected") return <span className="font-semibold text-danger">{tr("vulnerabilita.fx.firma.rejected")}</span>;
   if (s.kind === "signed") return <span className="text-ok">{tr("vulnerabilita.fx.firma.signed")}</span>;
   return <span className="text-muted">{tr("vulnerabilita.fx.firma.none")}</span>;

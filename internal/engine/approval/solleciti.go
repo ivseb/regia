@@ -80,6 +80,12 @@ func (s *Service) mayRemind(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return ok, err
 		}
 	}
+	// Documento controllato (L9): sollecita anche il PM del progetto che il documento documenta.
+	if w.subject == "kb_document" && w.elementID != "" {
+		if ok, err := mayRemindAsProjectManager(ctx, tx, actor.MemberID, w.elementID); err != nil || ok {
+			return ok, err
+		}
+	}
 	var policyID, stage, typeKey string
 	if err := tx.QueryRow(ctx, `select coalesce(rq.policy_id::text, ''), coalesce(p.stage, ''), coalesce(et.key, '')
 		from approval_requests rq
@@ -122,53 +128,66 @@ func activeAssignees(ctx context.Context, tx pgx.Tx, requestID string) (members,
 
 // Remind manda il sollecito a chi deve decidere adesso.
 func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) error {
+	_, err := s.RemindWho(ctx, tx, actor, requestID)
+	return err
+}
+
+// RemindWho è Remind e dice a chi è andato il sollecito (L8: «Sollecito mandato a 2 persone: …»).
+func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]string, error) {
 	w, err := loadWithdraw(ctx, tx, requestID, true)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if w.elementID != "" {
+	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede (L9)
 		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
 			if err != nil {
-				return err
+				return nil, err
 			}
-			return engine.ErrNotFound
+			return nil, engine.ErrNotFound
 		}
 	}
 	if w.status != "pending" {
-		return ErrNotPending
+		return nil, ErrNotPending
 	}
 	ok, err := s.mayRemind(ctx, tx, actor, w)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !ok {
-		return engine.ErrForbidden
+		return nil, engine.ErrForbidden
 	}
 	var last *time.Time
 	if err := tx.QueryRow(ctx, `select reminded_at from approval_requests where id = $1`, w.id).Scan(&last); err != nil {
-		return err
+		return nil, err
 	}
 	if last != nil && time.Since(*last) < remindEvery {
-		return ErrRemindedRecently
+		return nil, ErrRemindedRecently
 	}
 	members, groups, bodies, err := activeAssignees(ctx, tx, w.id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update approval_requests set reminded_at = now() where id = $1`, w.id); err != nil {
-		return err
+		return nil, err
 	}
 	if w.elementID != "" {
 		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
 			Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "reminder", "request_id": w.id, "stage": w.stage}}); err != nil {
-			return err
+			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "reminded", map[string]any{"request_id": w.id, "stage": w.stage}, nil); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.remind", EntityType: "approval_request", EntityID: w.id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": w.elementID, "stage": w.stage}})
+	names, err := deciderNames(ctx, tx, members, groups, bodies)
+	if err != nil {
+		return nil, err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.remind", EntityType: "approval_request", EntityID: w.id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": w.elementID, "stage": w.stage}}); err != nil {
+		return nil, err
+	}
+	return names, nil
 }
 
 // fillRemind dice, per le richieste in attesa, se chi guarda può sollecitarle.
@@ -188,7 +207,7 @@ func (s *Service) fillRemind(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		reqs[i].CanRemind = ok
 	}
-	return nil
+	return s.fillWho(ctx, tx, reqs)
 }
 
 // RunDeadlines esegue il controllo delle scadenze a intervalli finché ctx non è chiuso.

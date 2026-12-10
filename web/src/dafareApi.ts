@@ -131,6 +131,8 @@ export type TodoCounts = {
   risks?: number;
   meetings?: number;
   audit_watch?: number;
+  /** Firme e approvazioni chieste da me che aspettano altri (fuori dal totale; L9). */
+  waiting?: number;
   total: number;
   more: boolean;
 };
@@ -157,6 +159,7 @@ export type Todo = {
   risks?: TodoItem[];
   meetings?: TodoItem[];
   audit_watch?: TodoItem[];
+  waiting?: TodoItem[];
   /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
   conditions?: ConditionTodo[];
   /** Agenda degli organi: promessa e consegna dell'esito (agendaApi.ts). */
@@ -210,6 +213,8 @@ export type TodoItemKind =
   | "meeting_minutes"
   | "meeting_approve"
   | "audit_watch"
+  // «In attesa di altri» (internal/api/dafare_attesa.go): una richiesta di approvazione che ho chiesto io.
+  | "waiting_approval"
   // «Chi fa cosa» (internal/api/chi_fa_cosa.go): all'amministratore, azioni che nessuno può fare nei moduli accesi.
   | "coverage"
   // Scadenze di deroghe, eccezioni, piani e tappe (internal/modules/deadlines).
@@ -237,8 +242,10 @@ export type TodoItem = {
   severity?: string;
   resume?: boolean;
   step?: TodoTransition;
-  /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch). */
+  /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch); per waiting_approval, chi deve decidere. */
   assignee?: string;
+  /** L'ultimo sollecito (waiting_approval). */
+  reminded_at?: string;
   /** La voce arriva all'amministratore perché nessuno ha il ruolo: chiave dell'azione di «Chi fa cosa». */
   fallback?: string;
 };

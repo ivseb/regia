@@ -37,7 +37,18 @@ export type AuthorPage = {
   can_send: boolean;
   blocked: string[];
   can_complete: boolean;
-  last_review: { status: string; requested_at: string; steps: ReviewStep[] } | null;
+  last_review: {
+    id: string;
+    status: string;
+    requested_at: string;
+    steps: ReviewStep[];
+    /** Sollecito e ritiro per chi ha mandato il documento in revisione (L9). */
+    due_at: string | null;
+    overdue: boolean;
+    reminded_at: string | null;
+    can_remind: boolean;
+    can_withdraw: boolean;
+  } | null;
 };
 
 export const portaleDocumentiApi = {

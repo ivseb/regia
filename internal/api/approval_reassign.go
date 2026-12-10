@@ -54,15 +54,21 @@ func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *aut
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// remindApproval risponde con i nomi di chi ha ricevuto il sollecito (L8: «mandato a …»).
 func (s *Server) remindApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return s.approvals.Remind(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	var to []string
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) (err error) {
+		to, err = s.approvals.RemindWho(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return err
 	})
 	if err != nil {
 		s.engineError(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	if to == nil {
+		to = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"to": to})
 }
 
 func (s *Server) reassignStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

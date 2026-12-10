@@ -32,6 +32,7 @@ export default {
   "dafare.s.kind.notification": "Notification to the authority",
   "dafare.s.kind.breach": "Personal data breach",
   "dafare.s.kind.audit": "Auditor request",
+  "dafare.s.kind.waiting_approval": "Waiting for a decision",
   "dafare.s.kind.waiver": "Waiver deadline",
   "dafare.s.kind.evidence": "Evidence to validate",
   "dafare.s.kind.document": "Document under review",

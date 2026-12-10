@@ -61,3 +61,24 @@ func (s *Service) StepBack(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 	}
 	return target.Name, nil
 }
+
+// StepBackNotify è StepBack, e se la fase è cambiata avvisa i moduli come per un passaggio (le reazioni
+// OnTransition): il documento controllato ritirato dalla revisione torna in bozza, e il documento del piano
+// documentale che lo segue (pianodoc) torna «da consegnare» invece di restare «consegnato» (L9).
+func (s *Service) StepBackNotify(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, reason string) (string, error) {
+	to, err := s.StepBack(ctx, tx, actor, elementID, phase, reason)
+	if err != nil || to == "" {
+		return to, err
+	}
+	el, err := s.Get(ctx, tx, SystemReader, elementID)
+	if err != nil {
+		return to, err
+	}
+	ev := TransitionEvent{Element: el, From: phase, To: to, Actor: actor, Comment: reason, System: true}
+	for _, fn := range s.hooks.AfterTransition {
+		if err := fn(ctx, tx, ev); err != nil {
+			return to, err
+		}
+	}
+	return to, nil
+}

@@ -212,11 +212,13 @@ type todoCounts struct {
 	Checks    int `json:"checks"`
 	Readings  int `json:"readings"`
 	// Verifica per compiti (dafare_compiti.go). AuditWatch è in sola lettura: non entra nel totale.
-	Risks      int  `json:"risks"`
-	Meetings   int  `json:"meetings"`
-	AuditWatch int  `json:"audit_watch"`
-	Total      int  `json:"total"`
-	More       bool `json:"more"`
+	Risks      int `json:"risks"`
+	Meetings   int `json:"meetings"`
+	AuditWatch int `json:"audit_watch"`
+	// Waiting: firme e approvazioni chieste da me che aspettano altri (dafare_attesa.go); non entra nel totale.
+	Waiting int  `json:"waiting"`
+	Total   int  `json:"total"`
+	More    bool `json:"more"`
 
 	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
 	Conditions int `json:"conditions"`
@@ -247,6 +249,7 @@ type todoResponse struct {
 	Risks       []todoItem   `json:"risks"`
 	Meetings    []todoItem   `json:"meetings"`
 	AuditWatch  []todoItem   `json:"audit_watch"`
+	Waiting     []todoItem   `json:"waiting"`
 	NextMeeting *todoMeeting `json:"next_meeting"`
 	// UnownedVulns: vulnerabilità da correggere senza assegnatario, per chi decide da sicurezza.
 	// Non entrano nei conteggi: non sono «tue», ma «Hai finito» non deve nasconderle.

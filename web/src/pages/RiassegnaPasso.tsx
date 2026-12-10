@@ -29,7 +29,7 @@ export function ReassignedNote({ step }: { step: Step }) {
 }
 
 /** Il pulsante «Riassegna…» su un passo aperto e il dialogo con la persona e la motivazione. */
-export function ReassignStep({ step, onDone }: { step: Step; onDone: () => void }) {
+export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: () => void; escalate?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [member, setMember] = useState("");
@@ -51,9 +51,9 @@ export function ReassignStep({ step, onDone }: { step: Step; onDone: () => void 
   const ready = member !== "" && reason.trim() !== "";
   return (
     <>
-      <div className="pl-4 md:pl-7">
+      <div className={escalate ? "" : "pl-4 md:pl-7"}>
         <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>
-          {t("riassegna.open")}
+          {escalate ? t("firma.scala") : t("riassegna.open")}
         </button>
       </div>
       {open && (

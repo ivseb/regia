@@ -50,6 +50,8 @@ type FixItem struct {
 	AskedAt       *time.Time `json:"approval_asked_at"`
 	Approvals     int        `json:"approvals"`
 	Needed        int        `json:"approvals_needed"`
+	// SignBy dice chi firma (L38): security, oppure security_or_lead (anche il responsabile dell'applicazione).
+	SignBy string `json:"sign_by"`
 }
 
 const fixCols = `fa.id::text, fa.number, fa.service_id::text, sv.name, fa.application_element_id::text, ae.ref, ae.title, a.criticality,
@@ -79,6 +81,10 @@ func scanFix(row pgx.Row, pol FixPolicy) (FixItem, error) {
 		f.Fixed = []string{}
 	}
 	f.Needed = neededApprovals(f.Verdict, pol)
+	f.SignBy = "security"
+	if f.Verdict == "yellow" && pol.Approvers == "security_or_lead" {
+		f.SignBy = "security_or_lead"
+	}
 	active := f.Status != "failed" && f.Status != "abandoned" && f.Status != "withdrawn"
 	switch {
 	case rejected:
