@@ -75,6 +75,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await ed.getByTestId("salva-documento").click();
   await expect(ed).toHaveCount(0);
   await expect(doc.getByTestId("testo-documento")).toContainText("tre passi");
+  await expect(doc.getByTestId("testo-documento")).not.toContainText("## "); // il testo si legge impaginato, non in markdown
   await doc.getByLabel("Messaggio per chi lo approva (facoltativo)").fill("Pronti per la revisione");
   await doc.getByTestId("manda-in-revisione").click();
   await expect(doc.getByTestId("documento-inviato")).toBeVisible();

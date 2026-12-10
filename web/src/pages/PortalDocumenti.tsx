@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import type { Lock } from "../knowledgeApi";
-import { Markdown } from "../markdown";
+import { PageMarkdown } from "../kbMarkdown";
 import { portaleDocumentiApi, type AuthorDoc, type AuthorPage, type ReviewStep } from "../portaleDocumentiApi";
 import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
@@ -165,7 +165,7 @@ function Reader({ d, sent, onEdit, onChanged }: { d: AuthorPage; sent: "review" 
       <section className="flex flex-col gap-2" aria-label={t("portale.documenti.testo")}>
         <SectionTitle>{t("portale.documenti.testo")}</SectionTitle>
         <article className="min-w-0 border border-rule p-4 break-words" data-testid="testo-documento">
-          {d.body.trim() ? <Markdown text={d.body} /> : <p className="m-0 text-muted">{t("portale.documenti.vuoto")}</p>}
+          {d.body.trim() ? <PageMarkdown text={d.body} /> : <p className="m-0 text-muted">{t("portale.documenti.vuoto")}</p>}
         </article>
         {d.approved && (
           <p className="m-0 text-[12.5px] text-muted">{t("portale.documenti.inVigore", { n: d.approved.version, date: date(d.approved.approved_at) })}</p>
