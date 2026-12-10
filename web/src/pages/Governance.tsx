@@ -713,6 +713,9 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
             {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
             <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
+          {/* C37: che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
+          {it.ask && <span className="text-[13px] font-semibold" data-testid="punto-domanda">{t("comitato.item.ask", { ask: it.ask })}</span>}
+          {it.summary && <span className="text-[12.5px] break-words text-muted" data-testid="punto-sintesi">{it.summary}</span>}
         </span>
         {outcome ? (
           <span className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}>
@@ -818,10 +821,13 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
 function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const t = useT();
   const [ref, setRef] = useState("");
+  // C39: dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
+  const [added, setAdded] = useState<string | null>(null);
   const add = useInvioUnico({
     mutationFn: (key: string) => portfolioApi.addItem(m.id, key),
     onSuccess: (d) => {
       setRef("");
+      setAdded(d.status === "convened" ? ((d.notified ?? 0) > 0 ? t("comitato.agenda.addedNotified", { count: d.notified ?? 0 }) : t("comitato.agenda.addedNobody")) : t("comitato.agenda.addedLater"));
       onDone(d);
     },
   });
@@ -873,6 +879,11 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
           {t("lavoro.governance.addItem")}
         </button>
       </form>
+      {added && !add.error && (
+        <p role="status" className="m-0 text-[13px] font-semibold text-ok" data-testid="punto-aggiunto">
+          {added}
+        </p>
+      )}
       <ErrorNote error={add.error} />
     </div>
   );

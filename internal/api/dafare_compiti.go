@@ -162,6 +162,43 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out = append(out, it)
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	props, err := s.todoCommitteeProposals(ctx, tx, actor)
+	return append(props, out...), err
+}
+
+// todoCommitteeProposals (C33): le richieste proposte a un organo di cui sono segretario (o presidente, se
+// manca il segretario) e che attendono di essere messe all'ordine del giorno. Sparisce quando il punto
+// è aggiunto o la proposta è respinta.
+func (s *Server) todoCommitteeProposals(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+	rows, err := tx.Query(ctx, `
+		select p.id::text, e.ref, e.title, b.name, p.ask, coalesce(pb.display_name, ''), p.created_at,
+		       coalesce(nm.id::text, ''), coalesce(to_char(nm.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+		from meeting_proposals p
+		join governance_bodies b on b.tenant_id = p.tenant_id and b.id = p.body_id and not b.archived
+		join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null
+		     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		left join members pb on pb.tenant_id = p.tenant_id and pb.id = p.proposed_by
+		left join lateral (select m.id, m.scheduled_at from meetings m where m.tenant_id = b.tenant_id and m.body_id = b.id
+		     and m.status in ('planned', 'convened') and m.scheduled_at >= now() order by m.scheduled_at limit 1) nm on true
+		where p.status = 'open' and (b.secretary_id = $1 or (b.secretary_id is null and b.chair_id = $1))
+		order by p.created_at`, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	var out []todoItem
+	var (
+		id, key, title, body, ask, by, nextID, nextAt string
+		at                                            time.Time
+	)
+	_, err = pgx.ForEachRow(rows, []any{&id, &key, &title, &body, &ask, &by, &at, &nextID, &nextAt}, func() error {
+		since := at
+		out = append(out, todoItem{Kind: "meeting_proposal", ID: id, Key: key, Title: title, Context: body, ContextID: nextID, Due: nextAt,
+			Note: ask, By: by, Since: &since})
+		return nil
+	})
 	return out, err
 }
 

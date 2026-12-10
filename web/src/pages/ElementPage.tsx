@@ -25,6 +25,7 @@ import { useCorreggiDaBlocco } from "./Blocchi";
 import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
+import { ProponiComitato } from "./ProponiComitato";
 import { indietroApi } from "../indietroApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
@@ -480,6 +481,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
       <Transitions detail={detail} onDone={refresh} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
+      <ProponiComitato detail={detail} />
       {correcting && c && (
         <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">

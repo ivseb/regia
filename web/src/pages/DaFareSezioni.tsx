@@ -22,6 +22,7 @@ import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
 import { RemindApproval } from "./RitiraApprovazione";
 import { dutyName } from "../chiFaCosa";
+import { CloseAskedActions, MeetingProposalActions } from "./DaFareChiusura";
 
 /**
  * Da quanto qualcosa aspetta: «2 minuti», «3 ore», «5 giorni» (per «In attesa da …», non «… fa»).
@@ -97,7 +98,11 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
           {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
           {it.step && it.step.blocked.length > 0
             ? t("dafare.s.blockedTitle", { label: it.step.label || it.step.to })
-            : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
+            : it.kind === "close_asked"
+              ? t("ritiroRichiedente.todo.kind")
+              : it.kind === "meeting_proposal"
+                ? t("comitato.todo.kind")
+                : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           {it.key && it.kind !== "test" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
@@ -120,7 +125,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
           <Link to="/configurazione/persone" search={{ tab: "compiti" }}>{t("chifacosa.todo.assign")}</Link>
         </p>
       )}
-      {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
+      {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked" || it.kind === "close_asked" || it.kind === "meeting_proposal") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
       <Actions it={it} onDone={onDone} />
     </Card>
   );
@@ -205,7 +210,12 @@ function Context({ it }: { it: TodoItem }) {
       break;
     case "budget":
     case "update_asked":
+    case "close_asked":
       if (it.by) parts.push(t("dafare.s.askedBy", { name: it.by }));
+      break;
+    case "meeting_proposal":
+      if (it.context) parts.push(t("comitato.todo.for", { body: it.context }));
+      if (it.by) parts.push(t("comitato.todo.by", { name: it.by }));
       break;
     case "project_setup":
       if (it.context) parts.push(t("ondata.compiti.setup.context", { key: it.context_key ?? "", title: it.context }));
@@ -340,6 +350,10 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       );
     case "update_asked":
       return open("ondata.compiti.update.write");
+    case "close_asked":
+      return <CloseAskedActions it={it} onDone={onDone} open={open("dafare.s.open")} />;
+    case "meeting_proposal":
+      return <MeetingProposalActions it={it} onDone={onDone} />;
     case "risk_assess":
       return open("ondata.compiti.risk.assess");
     case "risk_treat":

@@ -671,6 +671,74 @@ function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalReques
   );
 }
 
+/** «Non mi serve più» (C16, C17): ritira subito con la conferma, oppure chiede di chiuderla a chi la segue. */
+function WithdrawBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
+  const t = useT();
+  const w = r.withdraw!;
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const m = useMutation({
+    mutationFn: async () => {
+      if (w.mode === "now") await api.transition(r.id, w.to!, text.trim() || undefined);
+      else await reportApi.askClose(r.key, text.trim());
+    },
+    onSuccess: () => {
+      setOpen(false);
+      setText("");
+      onDone();
+    },
+  });
+  const required = w.mode === "ask" || !!w.comment_required;
+  const who = w.decider;
+  if (w.mode === "ask" && w.pending) {
+    return (
+      <div className="flex max-w-2xl flex-col gap-1 border-l-2 border-flag pl-3 text-[14px]" data-testid="ritiro-chiesto">
+        <span>{t("ritiroRichiedente.pending", { when: date(w.pending.at), who })}</span>
+        <span className="text-[12.5px] text-muted">{t("ritiroRichiedente.pendingReason", { reason: w.pending.reason })}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex max-w-2xl flex-col gap-2" data-testid="ritiro">
+      {w.mode === "ask" && w.last?.answer === "declined" && (
+        <p className="m-0 border-l-2 border-hair pl-3 text-[13px]" data-testid="ritiro-risposta">
+          {w.last.answered_by ? t("ritiroRichiedente.declined", { who: w.last.answered_by, note: w.last.answer_note ?? "" }) : t("ritiroRichiedente.declinedNoBy", { note: w.last.answer_note ?? "" })}
+        </p>
+      )}
+      {!open ? (
+        <button type="button" className="btn min-h-[44px] self-start md:min-h-0" onClick={() => setOpen(true)} data-testid="ritiro-apri">
+          {t("ritiroRichiedente.button")}
+        </button>
+      ) : (
+        <form
+          className="flex flex-col gap-2 border-l-2 border-flag pl-3"
+          aria-label={t(w.mode === "now" ? "ritiroRichiedente.now.title" : "ritiroRichiedente.ask.title")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!required || text.trim()) m.mutate();
+          }}
+        >
+          <h3 className="m-0 text-[14px] font-semibold">{t(w.mode === "now" ? "ritiroRichiedente.now.title" : "ritiroRichiedente.ask.title")}</h3>
+          <p className="m-0 text-[13px]">{w.mode === "now" ? t("ritiroRichiedente.now.what", { to: w.to ?? "" }) : t("ritiroRichiedente.ask.what", { who })}</p>
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{t(w.mode === "ask" ? "ritiroRichiedente.ask.why" : required ? "ritiroRichiedente.now.whyRequired" : "ritiroRichiedente.now.why")}</span>
+            <textarea className="field min-h-16" required={required} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || (required && !text.trim())}>
+              {t(w.mode === "now" ? "ritiroRichiedente.now.confirm" : "ritiroRichiedente.ask.confirm")}
+            </button>
+            <button type="button" className="btn min-h-[44px] md:min-h-0" onClick={() => setOpen(false)}>
+              {t("ritiroRichiedente.cancel")}
+            </button>
+          </div>
+          <ErrorNote error={m.error} />
+        </form>
+      )}
+    </div>
+  );
+}
+
 export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSent?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
@@ -679,6 +747,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState(false);
   const [sent, setSent] = useState(false);
+  // C17: «Riprendi» riporta in Bozza e va reinviata a mano: prima si legge e si conferma.
+  const [resuming, setResuming] = useState<string | null>(null);
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: !!req.data?.edit });
   const act = useMutation({
     mutationFn: ({ to, comment }: { to: string; comment?: string }) => api.transition(req.data!.id, to, comment),
@@ -796,14 +866,36 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                       className={`btn ${a.to === r.path.find((p) => p.state === "todo")?.name ? "btn-primary" : ""}`}
                       disabled={act.isPending || !!a.blocked || (a.comment_required && !comment.trim())}
                       title={a.blocked}
-                      onClick={() => act.mutate({ to: a.to, comment: a.comment_required ? comment : undefined })}
+                      onClick={() => (r.category === "cancelled" ? setResuming(a.to) : act.mutate({ to: a.to, comment: a.comment_required ? comment : undefined }))}
                     >
                       {a.label}
                     </button>
                   ))}
                 </div>
+                {resuming && (
+                  <div className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3" data-testid="riprendi-conferma">
+                    <p className="m-0 text-[13px]">{t("ritiroRichiedente.resume.what")}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={act.isPending} onClick={() => act.mutate({ to: resuming }, { onSuccess: () => setResuming(null) })}>
+                        {t("ritiroRichiedente.resume.confirm")}
+                      </button>
+                      <button type="button" className="btn min-h-[44px] md:min-h-0" onClick={() => setResuming(null)}>
+                        {t("ritiroRichiedente.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <ErrorNote error={act.error} />
               </div>
+            )}
+            {r.withdraw && (
+              <WithdrawBox
+                r={r}
+                onDone={() => {
+                  qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
+                  qc.invalidateQueries({ queryKey: ["portal"] });
+                }}
+              />
             )}
           </section>
           {r.description && (

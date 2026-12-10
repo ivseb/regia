@@ -160,6 +160,10 @@ export function Describe({ n }: { n: Notification }) {
       return R("approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
+      // «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue risponde.
+      if (ev === "close_requested") return <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "close_closed") return <Rich k="ritiroRichiedente.notif.closeClosed" slots={{ actor, key }} />;
+      if (ev === "close_declined") return <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       return R("referent");
     case "review":
       switch (ev) {
@@ -311,6 +315,11 @@ export function Describe({ n }: { n: Notification }) {
         title: str(p.title), body: str(p.body), date: dayText(str(p.date)), time: str(p.time),
         before_date: dayText(str(p.before_date)), before_time: str(p.before_time), reason: str(p.reason),
       };
+      // Proposta al comitato (C33) e punto aggiunto (C39).
+      if (ev === "proposal") return <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />;
+      if (ev === "proposal_added") return <Rich k="comitato.notif.proposalAdded" params={params} slots={{ key }} />;
+      if (ev === "proposal_declined") return <Rich k="comitato.notif.proposalDeclined" params={params} slots={{ key }} />;
+      if (ev === "agenda_added") return <Rich k="comitato.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
       const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";
       return <Rich k={`rifiniture.seduta.notif.${k}` as Key} params={params} slots={{ actor }} />;
     }

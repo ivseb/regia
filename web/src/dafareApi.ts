@@ -215,6 +215,9 @@ export type TodoItemKind =
   | "meeting_record"
   | "meeting_minutes"
   | "meeting_approve"
+  // Il richiedente chiede di chiuderla (C16) e una richiesta proposta a un organo, da mettere in seduta (C33).
+  | "close_asked"
+  | "meeting_proposal"
   | "audit_watch"
   // «In attesa di altri» (internal/api/dafare_attesa.go): una richiesta di approvazione che ho chiesto io.
   | "waiting_approval"

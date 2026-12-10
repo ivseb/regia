@@ -576,6 +576,8 @@ type PortalRequest struct {
 	FollowedBy  []Person     `json:"followed_by"`
 	Data        []LabelValue `json:"data"`
 	Actions     []Action     `json:"actions"` // passaggi che il richiedente può fare (invia, ritira)
+	// Withdraw: «Non mi serve più» (ritiro subito o richiesta di chiusura), C16.
+	Withdraw *WithdrawInfo `json:"withdraw,omitempty"`
 	// Returned: l'ultimo passaggio di fase con il commento di chi l'ha fatto (rimandata in bozza,
 	// respinta, sospesa…): il richiedente sa che cosa correggere o perché.
 	Returned *ReturnNote `json:"returned,omitempty"`
@@ -763,6 +765,13 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	var trs []engine.TransitionView
 	if !onlyDecides {
 		if trs, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+	}
+	// «Non mi serve più» (C16): sempre presente finché la richiesta è aperta; ritira subito dove il processo lo
+	// lascia fare, altrimenti chiede la chiusura. I passaggi verso una fase annullata escono dall'elenco.
+	if !onlyDecides && canPortal(actor) {
+		if out.Withdraw, trs, err = s.withdrawInfo(ctx, tx, el, trs); err != nil {
 			return nil, err
 		}
 	}

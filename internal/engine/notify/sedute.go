@@ -27,6 +27,15 @@ func init() {
 			En: "{actor} changed the place or link of the meeting “{title}” ({body}) on {date} at {time}"},
 		"notify.meeting.cancelled": {It: "{actor} ha annullato la seduta «{title}» ({body}) del {date} alle {time}: {reason}",
 			En: "{actor} cancelled the meeting “{title}” ({body}) on {date} at {time}: {reason}"},
+		"notify.meeting.agenda_added": {It: "{actor} ha aggiunto «{item}» all'ordine del giorno della seduta «{title}» ({body}) del {date} alle {time}",
+			En: "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) on {date} at {time}"},
+		// Proposta al comitato (C33): evento «proposal» al segretario, «proposal_added» e «proposal_declined» a chi l'ha fatta.
+		"notify.meeting.proposal": {It: "{actor} propone {key} per «{body}»: {ask}. La mette all'ordine del giorno il segretario.",
+			En: "{actor} proposes {key} for “{body}”: {ask}. The secretary puts it on the agenda."},
+		"notify.meeting.proposal_added": {It: "{key} è stata messa all'ordine del giorno della seduta «{title}» ({body}) del {date}",
+			En: "{key} was put on the agenda of the meeting “{title}” ({body}) on {date}"},
+		"notify.meeting.proposal_declined": {It: "La proposta di {key} per «{body}» non è stata accolta: {reason}",
+			En: "The proposal of {key} for “{body}” was not accepted: {reason}"},
 		"notify.meeting": {It: "Novità sulla seduta «{title}» ({body}) del {date}", En: "News about the meeting “{title}” ({body}) on {date}"},
 	})
 }
@@ -43,6 +52,8 @@ type MeetingNotice struct {
 	BeforeDate, BeforeTime string
 	Location, Link         string
 	Reason                 string
+	// Item: «DEM-9 Titolo», il punto aggiunto all'ordine del giorno (evento agenda_added).
+	Item string
 }
 
 // MeetingChanged avvisa i partecipanti della seduta: chi è nelle presenze, il presidente e il segretario
@@ -55,6 +66,9 @@ func MeetingChanged(ctx context.Context, tx pgx.Tx, n MeetingNotice) ([]string, 
 	}
 	if n.Reason != "" {
 		p["reason"] = n.Reason
+	}
+	if n.Item != "" {
+		p["item"] = n.Item
 	}
 	rows, err := tx.Query(ctx, `
 		with who as (

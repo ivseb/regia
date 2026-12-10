@@ -246,6 +246,15 @@ export type MyRequest = {
 };
 export type Portal = { welcome: string; types: PortalTypeView[]; entries: EntryView[]; units: NamedField[]; my_unit: string; drafts: PortalDraft[]; requests: MyRequest[] };
 export type SimilarRequest = { key: string; title: string; phase: string; mine: boolean };
+export type CloseAsk = { id: string; at: string; by: string; reason: string; answer?: "closed" | "declined"; answered_by?: string; answered_at?: string; answer_note?: string };
+export type PortalWithdraw = {
+  mode: "now" | "ask";
+  to?: string;
+  comment_required?: boolean;
+  decider: string;
+  pending?: CloseAsk;
+  last?: CloseAsk;
+};
 export type PortalRequest = {
   id: string;
   key: string;
@@ -260,6 +269,8 @@ export type PortalRequest = {
   followed_by: { role: string; name: string }[];
   data: { label: string; value: string }[];
   actions: { to: string; label: string; comment_required: boolean; blocked?: string }[];
+  /** «Non mi serve più»: ritira subito (mode now) o chiede di chiuderla a chi la segue (mode ask). */
+  withdraw?: PortalWithdraw;
   /** L'ultimo passaggio di fase con il commento di chi l'ha fatto (back: tornata in bozza; outcome: respinta, sospesa…). */
   returned?: { kind: "back" | "outcome"; from: string; to: string; by: string; at: string; comment: string };
   /** In bozza: la richiesta nel formato del modulo del portale, da modificare. */
@@ -326,6 +337,8 @@ export const reportApi = {
 
   portal: () => call<Portal>("GET", "/portal"),
   similar: (text: string) => call<{ items: SimilarRequest[] }>("GET", `/portal/similar?q=${encodeURIComponent(text)}`),
+  askClose: (ref: string, reason: string) => call<CloseAsk>("POST", `/portal/requests/${q(ref)}/close-ask`, { reason }),
+  answerClose: (id: string, answer: "close" | "decline", note: string) => call<{ ok: boolean }>("POST", `/portal/closures/${q(id)}/answer`, { answer, note }),
   portalRequest: (ref: string) => call<PortalRequest>("GET", `/portal/requests/${q(ref)}`),
   saveDraft: (id: string | null, d: { entry: string; type: string; title: string; data: Record<string, unknown>; step: number }) =>
     id ? call<PortalDraft>("PUT", `/portal/drafts/${id}`, d) : call<PortalDraft>("POST", "/portal/drafts", d),

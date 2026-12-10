@@ -135,8 +135,13 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 			if err != nil {
 				return nil, err
 			}
+			// Poi le richieste di chiusura dei richiedenti (dafare_chiusura.go).
+			closes, err := s.todoCloseAsks(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
 			reqs, err := s.todoRequests(ctx, tx, actor)
-			return append(asks, reqs...), err
+			return append(append(asks, closes...), reqs...), err
 		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) {
 			// Prima gli aggiornamenti dello status report chiesti al PM (dafare_aggiornamento.go).

@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -102,6 +103,9 @@ type Item struct {
 	PurposeName string `json:"purpose_name" db:"-"`
 	TypeKey     string `json:"type"`
 	TypeName    string `json:"type_name"`
+	// Ask e Summary (C37): che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta.
+	Ask     string `json:"ask"`
+	Summary string `json:"summary"`
 	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
 	Corrections []Correction `json:"corrections" db:"-"`
 	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (contesto.go).
@@ -178,9 +182,11 @@ type Meeting struct {
 	MinutesApprovedAt *time.Time `json:"minutes_approved_at"`
 	MinutesApprovedBy *string    `json:"minutes_approved_by"`
 	MinutesHash       *string    `json:"minutes_hash"`
-	CanManage         bool       `json:"can_manage"`  // presidente, segretario o governo del portafoglio
-	CanDecide         bool       `json:"can_decide"`  // presidente o segretario
-	CanApprove        bool       `json:"can_approve"` // presidente: approva il verbale
+	// Notified (C39): quante persone sono state avvisate dall'ultimo punto aggiunto (solo a seduta convocata).
+	Notified   int  `json:"notified,omitempty"`
+	CanManage  bool `json:"can_manage"`  // presidente, segretario o governo del portafoglio
+	CanDecide  bool `json:"can_decide"`  // presidente o segretario
+	CanApprove bool `json:"can_approve"` // presidente: approva il verbale
 	// CanCorrect: chi guarda può correggere una decisione (G11): presidente o segretario a seduta
 	// svolta, il solo presidente con una rettifica dopo il verbale.
 	CanCorrect bool `json:"can_correct"`
@@ -273,7 +279,8 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		         join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		         join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 		         where a.tenant_id = e.tenant_id and a.body_id = $2 and rq.element_id = e.id),
-		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at, i.purpose, t.key, t.name
+		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at, i.purpose, t.key, t.name,
+		       coalesce(i.ask, ''), left(coalesce(e.body_text, ''), 300)
 		from meeting_items i
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -724,7 +731,27 @@ func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "purpose": purpose}}); err != nil {
 		return nil, err
 	}
-	return s.Meeting(ctx, tx, actor, id)
+	// C39: a seduta già convocata i membri sanno che l'ordine del giorno è cambiato; prima della convocazione
+	// lo leggeranno nella convocazione stessa.
+	notified := 0
+	if m.Status == Convened {
+		day, hour, err := localDay(ctx, tx, m.ScheduledAt)
+		if err != nil {
+			return nil, err
+		}
+		got, err := notify.MeetingChanged(ctx, tx, notify.MeetingNotice{Event: "agenda_added", MeetingID: id, ActorID: actor.MemberID, Body: m.Body,
+			Title: m.Title, Date: day, Time: hour, Location: m.Location, Link: m.Link, Item: el.Key + " " + el.Title})
+		if err != nil {
+			return nil, err
+		}
+		notified = len(got)
+	}
+	out, err := s.Meeting(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	out.Notified = notified
+	return out, nil
 }
 
 // RemoveItem toglie un punto non ancora deciso.

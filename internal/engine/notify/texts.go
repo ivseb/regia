@@ -44,7 +44,11 @@ func init() {
 		"notify.phase":                   {It: "{key} è passata da {from} a {to}", En: "{key} moved from {from} to {to}"},
 		"notify.approval":                {It: "Approvazione in attesa della tua decisione: {key} (fase {stage})", En: "Approval waiting for your decision: {key} (phase {stage})"},
 		"notify.referent":                {It: "Sei referente del team sull'impatto {key}", En: "You are the team lead on impact {key}"},
-		"notify.referent.estimate_nudge": {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
+		// «Non mi serve più» (C16): il richiedente chiede di chiudere la richiesta; chi la segue risponde.
+		"notify.referent.close_requested": {It: "{actor} chiede di chiudere {key}: non gli serve più. La decidi tu: «{quote}»", En: "{actor} asks to close {key}: it is no longer needed. It is yours to decide: “{quote}”"},
+		"notify.referent.close_closed":    {It: "{actor} ha chiuso {key}, come avevi chiesto", En: "{actor} closed {key}, as you asked"},
+		"notify.referent.close_declined":  {It: "{actor} non chiude {key}: «{quote}»", En: "{actor} is not closing {key}: “{quote}”"},
+		"notify.referent.estimate_nudge":  {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
 
 		// Valutazioni
 		"notify.review.opened":        {It: "Nuova valutazione per il team {team}: {key}", En: "New review for the {team} team: {key}"},

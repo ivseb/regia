@@ -67,6 +67,9 @@ func DescribeLang(lang string, it Item) string {
 		if event == "estimate_nudge" {
 			return t("notify.referent.estimate_nudge")
 		}
+		if k := "notify.referent." + event; event != "" && i18n.Has(k) {
+			return t(k)
+		}
 		return t("notify.referent")
 	case KindReview:
 		return byEvent(lang, "notify.review", event, p)

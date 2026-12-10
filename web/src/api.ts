@@ -1012,6 +1012,29 @@ export type AgendaItem = {
   conditions: string | null;
   decided_by: string | null;
   decided_at: string | null;
+  /** Che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta (C37). */
+  ask?: string;
+  summary?: string;
+};
+export type CommitteeProposals = {
+  can_propose: boolean;
+  bodies: { id: string; name: string; decider: string; decider_role: "secretary" | "chair"; next_meeting_id: string | null; next_meeting_at: string | null }[];
+  proposals: {
+    id: string;
+    body_id: string;
+    body: string;
+    ask: string;
+    status: "open" | "added" | "declined";
+    proposed_by: string;
+    created_at: string;
+    decider: string;
+    decider_role: "secretary" | "chair";
+    meeting_id: string | null;
+    meeting_at: string | null;
+    resolved_by: string;
+    resolved_at: string | null;
+    resolved_note: string;
+  }[];
 };
 export type MeetingProposal = {
   element_id: string;
@@ -1036,6 +1059,8 @@ export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   secretary: string | null;
   items: AgendaItem[];
   proposals: MeetingProposal[];
+  /** Quante persone sono state avvisate dall'ultimo punto aggiunto (C39). */
+  notified?: number;
   attendance: { member_id: string; name: string; voting: boolean; present: boolean }[];
   quorum: { required: number; present: number; voting: number; reached: boolean };
   minutes: string | null;
@@ -1092,6 +1117,11 @@ export const portfolioApi = {
   decide: (id: string, element: string, decision: string, note?: string, conditions?: string) =>
     call<MeetingDetail>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, conditions }),
   saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", `${mp(id)}/minutes`, { text }),
+  // «Proponi al comitato» (C33).
+  proposals: (ref: string) => call<CommitteeProposals>("GET", `/governance/requests/${q(ref)}/proposals`),
+  propose: (ref: string, body_id: string, ask: string) => call<CommitteeProposals>("POST", `/governance/requests/${q(ref)}/proposals`, { body_id, ask }),
+  addProposal: (id: string, meeting_id?: string) => call<MeetingDetail>("POST", `/governance/proposals/${q(id)}/add`, { meeting_id: meeting_id ?? "" }),
+  declineProposal: (id: string, note: string) => call<{ ok: boolean }>("POST", `/governance/proposals/${q(id)}/decline`, { note }),
   approveMinutes: (id: string) => call<MeetingDetail>("POST", `${mp(id)}/minutes/approve`),
 };
 

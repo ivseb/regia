@@ -233,27 +233,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <div className="flex items-center gap-2.5">
           <Logo />
           {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
-            <Select
-              aria-label={t("shell.organization")}
-              ellipsis
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg"
-              value={me.active_tenant?.tenant_id ?? ""}
-              onChange={(e) => switchTenant.mutate(e.target.value)}
-            >
-              {me.tenants.map((t) => (
-                <option key={t.tenant_id} value={t.tenant_id} disabled={!!t.status && t.status !== "active"}>
-                  {t.status && t.status !== "active" ? tr("organizzazioni.sospesaTra", { name: t.name }) : t.name}
-                </option>
-              ))}
-              {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
-              {!!me.other_tenants?.length && (
-                <optgroup label={t("organizzazioni.altre")}>
-                  {me.other_tenants.map((o) => (
-                    <option key={o.tenant_id} value={o.tenant_id}>{o.name}</option>
-                  ))}
-                </optgroup>
-              )}
-            </Select>
+            <OrgSelect me={me} onPick={(id) => switchTenant.mutate(id)} />
           ) : (
             <span className="text-[15px] font-bold">{me.tenants[0]?.name ?? t("shell.noOrganization")}</span>
           )}
@@ -757,6 +737,34 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
 
 const PORTAL_PATHS = ["/portale", "/notifiche", "/profilo"];
 
+/** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale (C1). Il nome lungo sta su una riga con i puntini. */
+function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: string) => void; className?: string }) {
+  const t = useT();
+  return (
+    <Select
+      aria-label={t("shell.organization")}
+      ellipsis
+      className={`min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg ${className}`}
+      value={me.active_tenant?.tenant_id ?? ""}
+      onChange={(e) => onPick(e.target.value)}
+    >
+      {me.tenants.map((o) => (
+        <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
+          {o.status && o.status !== "active" ? tr("organizzazioni.sospesaTra", { name: o.name }) : o.name}
+        </option>
+      ))}
+      {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
+      {!!me.other_tenants?.length && (
+        <optgroup label={t("organizzazioni.altre")}>
+          {me.other_tenants.map((o) => (
+            <option key={o.tenant_id} value={o.tenant_id}>{o.name}</option>
+          ))}
+        </optgroup>
+      )}
+    </Select>
+  );
+}
+
 function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
   const t = useT();
   const tn = useTypeNames();
@@ -775,6 +783,17 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     else navigate({ to: "/portale", replace: true });
   }, [allowed, path, navigate]);
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";
+  // C1: chi è in più organizzazioni sceglie per quale chiede. Dopo il cambio si torna all'inizio del portale
+  // (o dell'applicazione, se nell'altra organizzazione è una persona interna), mai a un indirizzo dell'altra.
+  const several = me.tenants.length + (me.other_tenants?.length ?? 0) > 1;
+  const switchTenant = useMutation({
+    mutationFn: api.switchTenant,
+    onSuccess: (m) => {
+      qc.setQueryData(["me"], m);
+      qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
+      navigate({ to: (m.active_tenant?.member_type === "requester" ? "/portale" : "/") as never });
+    },
+  });
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
@@ -786,12 +805,21 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-rule bg-bg px-4 py-2.5 md:px-7">
-        <Link to="/portale" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
-          <Logo />
-          <span className="truncate text-[15px] font-bold" title={tenantName}>{tenantName}</span>
-          <span className="hidden font-mono text-[11.5px] text-muted sm:inline">{t("shell.portal.name")}</span>
-        </Link>
-        <span className="ml-auto flex items-center gap-1.5">
+        {several ? (
+          <>
+            <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline" aria-label={t("shell.portal.name")}>
+              <Logo />
+            </Link>
+            <OrgSelect me={me} onPick={(id) => switchTenant.mutate(id)} />
+          </>
+        ) : (
+          <Link to="/portale" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
+            <Logo />
+            <span className="truncate text-[15px] font-bold" title={tenantName}>{tenantName}</span>
+            <span className="hidden font-mono text-[11.5px] text-muted sm:inline">{t("shell.portal.name")}</span>
+          </Link>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
           <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">{tn.create("business_request", t("shell.portal.requestFallback"))}</Link>
           <Bell enabled={!!me.active_tenant} />
           <Link to="/profilo" title={t("shell.portal.profile")} className="flex size-8 items-center justify-center no-underline">

@@ -50,6 +50,9 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/portal/drafts/{id}", inTenant(s.deletePortalDraft))
 	mux.HandleFunc("POST /api/v1/portal/drafts/{id}/submit", inTenant(s.submitPortalDraft))
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}", inTenant(s.portalRequest))
+	// «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue decide.
+	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/close-ask", inTenant(s.askRequestClose))
+	mux.HandleFunc("POST /api/v1/portal/closures/{id}/answer", inTenant(s.answerRequestClose))
 	s.portalCatalogRoutes(mux)
 	s.portalEditRoutes(mux)
 }
@@ -79,6 +82,31 @@ func (s *Server) askStatusUpdate(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*report.AskUpdateResult, error) {
 		return s.report.AskUpdate(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
+	})
+}
+
+func (s *Server) askRequestClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*report.CloseAsk, error) {
+		return s.report.AskClose(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Reason)
+	})
+}
+
+func (s *Server) answerRequestClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Answer string `json:"answer"` // close | decline
+		Note   string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]bool, error) {
+		return map[string]bool{"ok": true}, s.report.AnswerClose(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Answer, in.Note)
 	})
 }
 
