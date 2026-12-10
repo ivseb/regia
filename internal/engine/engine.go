@@ -111,6 +111,8 @@ type Hooks struct {
 	FieldsChanged []FieldsChangedFunc
 	// ApplicationChanged: reazioni alla modifica dei dati dell'applicazione (dati_applicazione.go).
 	ApplicationChanged []ApplicationChangedFunc
+	// VariantChanged: reazioni dei moduli allo spostamento su un'altra variante di processo (variante.go).
+	VariantChanged []VariantChangedFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione

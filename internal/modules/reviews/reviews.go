@@ -77,6 +77,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(WorkPackageType, s.workPackageFacts)
 	eng.OnFieldsChanged(s.onFieldsChanged)           // «da rivedere»: un dato del dossier cambia dopo la conclusione (dossier.go)
 	eng.OnApplicationChanged(s.onApplicationChanged) // lo stesso per i dati dell'applicazione
+	eng.OnVariantChanged(s.onVariantChanged)         // valutazioni che la nuova variante non chiede: non più necessarie (variante.go)
 	eng.GateItems(s.gateItems)                       // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)

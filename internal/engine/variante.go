@@ -34,6 +34,22 @@ type VariantNotice struct {
 	Active bool   `json:"active,omitempty"` // sempre vero se presente
 }
 
+// VariantChangedEvent: l'elemento è appena passato a un'altra variante di processo.
+type VariantChangedEvent struct {
+	Element *Element // l'elemento dopo lo spostamento
+	Process string   // nome della nuova variante
+	Rules   []Rule   // regole della nuova variante
+	Actor   Actor
+}
+
+// VariantChangedFunc reagisce allo spostamento di variante nella stessa transazione.
+type VariantChangedFunc func(ctx context.Context, tx pgx.Tx, ev VariantChangedEvent) error
+
+// OnVariantChanged registra una reazione eseguita dopo lo spostamento di un elemento su un'altra variante.
+func (s *Service) OnVariantChanged(fn VariantChangedFunc) {
+	s.hooks.VariantChanged = append(s.hooks.VariantChanged, fn)
+}
+
 type variantCand struct {
 	id, name, when, versionID string
 	number                    int
@@ -166,6 +182,11 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 	}
 	pv := chosen.versionID
 	el.ProcessVersionID, el.StateID, el.State, el.StateCategory = &pv, &target.ID, target.Name, target.Category
+	for _, fn := range s.hooks.VariantChanged {
+		if err := fn(ctx, tx, VariantChangedEvent{Element: el, Process: chosen.name, Rules: w.Rules, Actor: ev.Actor}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
