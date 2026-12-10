@@ -356,6 +356,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/logout", session(s.logout))
 	mux.HandleFunc("GET /api/v1/me", authed(s.me))
 	mux.HandleFunc("POST /api/v1/me/tenant", session(s.switchTenant))
+	s.orgDaFareRoutes(mux)
+	s.orgDoveRoutes(mux)
 	mux.HandleFunc("GET /api/v1/audit", can(rbac.AuditRead, s.auditPage))
 
 	// Accesso unico OIDC e token API personali (sso.go).

@@ -1,6 +1,7 @@
 import { validDay } from "./badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root } from "./shell";
+import { ElementoOAltrove } from "./altreOrganizzazioni";
 import { scorrimentoDaGestire } from "./scorrimento";
 import { Requests } from "./pages/Requests";
 import { NewRequest } from "./pages/NewRequest";
@@ -560,7 +561,11 @@ export const elementRoute = createRoute({
     const { key } = elementRoute.useParams();
     const { scheda } = elementRoute.useSearch();
     const navigate = elementRoute.useNavigate();
-    return <ElementPage key={key} refKey={key} tab={scheda} onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />;
+    return (
+      <ElementoOAltrove refKey={key}>
+        <ElementPage key={key} refKey={key} tab={scheda} onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />
+      </ElementoOAltrove>
+    );
   },
 });
 const requestPageRoute = createRoute({
@@ -571,7 +576,11 @@ const requestPageRoute = createRoute({
     const { key } = requestPageRoute.useParams();
     const { scheda } = requestPageRoute.useSearch();
     const navigate = requestPageRoute.useNavigate();
-    return <ElementPage key={key} refKey={key} tab={scheda} path="/richieste/$key" onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />;
+    return (
+      <ElementoOAltrove refKey={key}>
+        <ElementPage key={key} refKey={key} tab={scheda} path="/richieste/$key" onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />
+      </ElementoOAltrove>
+    );
   },
 });
 // Configurazione → indice per obiettivo (casa unica delle impostazioni), caricato alla prima visita.

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "../adminApi";
-import { COVERAGE_MODULES, dutyHint, dutyName, namesText, useCoverage, type DutyCoverage } from "../chiFaCosa";
+import { COVERAGE_MODULES, dutyHint, dutyName, namesText, useCoverage, type DutyCoverage, type ProjectManager } from "../chiFaCosa";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { ErrorNote, SectionTitle } from "../ui";
@@ -38,6 +38,7 @@ export function ChiFaCosaTab() {
         <section key={m || "common"} className="flex flex-col gap-2" aria-label={moduleName(m)}>
           <SectionTitle>{moduleName(m)}</SectionTitle>
           <DutyList items={enabled.filter((d) => d.module === m)} />
+          {m === "projects" && q.data?.project_managers && <ProjectLeadRow people={q.data.project_managers} />}
         </section>
       ))}
       {off.size > 0 && (
@@ -62,6 +63,25 @@ export function ModuloCompiti({ module }: { module: string }) {
       <span className="text-[12.5px] text-muted">{t("chifacosa.moduleHint")}</span>
       <DutyList items={items} />
     </section>
+  );
+}
+
+/** «Guidare un progetto»: il project manager si sceglie sul progetto, non è un ruolo dell'organizzazione. */
+function ProjectLeadRow({ people }: { people: ProjectManager[] }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-1 border-t border-hair py-2.5" data-testid="compito-guidare-progetto">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="font-semibold">{t("chifacosa.pm.name")}</span>
+        <span className="text-[12.5px] text-muted">{people.length > 0 ? t("chifacosa.pm.some", { count: people.length }) : t("chifacosa.pm.none")}</span>
+      </span>
+      {people.length > 0 && (
+        <span className="text-[13px]">{namesText(people.slice(0, 6).map((p) => t("chifacosa.pm.person", { name: p.name, count: p.projects })), Math.max(0, people.length - 6))}</span>
+      )}
+      <span className="text-[12.5px] text-muted">
+        {t("chifacosa.pm.how")} <Link to="/progetti">{t("chifacosa.pm.link")}</Link>
+      </span>
+    </div>
   );
 }
 

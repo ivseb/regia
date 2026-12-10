@@ -188,7 +188,52 @@ func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
 		items, err := dutiesCoverage(r.Context(), tx, off)
-		return map[string]any{"items": items, "blocking_gaps": blockingGaps(items)}, err
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]any{"items": items, "blocking_gaps": blockingGaps(items)}
+		// «Guidare un progetto» non è un permesso ma un ruolo sull'oggetto: lo si mostra solo col modulo acceso.
+		if !off["projects"] {
+			pm, err := projectManagers(r.Context(), tx)
+			if err != nil {
+				return nil, err
+			}
+			out["project_managers"] = pm
+		}
+		return out, nil
+	})
+}
+
+// projectManager è una persona attiva che guida almeno un progetto aperto.
+type projectManager struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Projects int    `json:"projects"`
+}
+
+// projectManagers: chi ha il ruolo project_manager su progetti aperti (non chiusi né annullati, non
+// bozze), di persona o con un gruppo, con quanti progetti guida. Il ruolo si dà sul progetto, non
+// nell'organizzazione: per questo non sta in rbac.Duties.
+func projectManagers(ctx context.Context, tx pgx.Tx) ([]projectManager, error) {
+	rows, err := tx.Query(ctx, `
+		select m.id::text, m.display_name, count(distinct e.id)
+		from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and not e.is_draft
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		join members m on m.tenant_id = sh.tenant_id and m.status = 'active' and m.member_type <> 'supplier'
+		  and (m.id = sh.member_id or sh.group_id in (select member_groups(m.id)))
+		where coalesce(o.category, '') not in ('done', 'cancelled')
+		group by m.id, m.display_name
+		order by lower(m.display_name)`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (projectManager, error) {
+		var x projectManager
+		err := r.Scan(&x.ID, &x.Name, &x.Projects)
+		return x, err
 	})
 }
 

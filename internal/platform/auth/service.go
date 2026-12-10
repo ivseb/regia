@@ -301,6 +301,27 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 	})
 }
 
+// ForTenant dà una copia del principal con i permessi che la persona ha in un'altra organizzazione di
+// cui è membro (senza cambiare quella attiva della sessione). Serve a leggere, per il selettore
+// dell'organizzazione, che cosa la aspetta altrove. ErrNotMember se non ne fa parte.
+func (s *Service) ForTenant(ctx context.Context, p *Principal, tenantID string) (*Principal, error) {
+	for _, m := range p.Tenants {
+		if m.TenantID != tenantID {
+			continue
+		}
+		if !m.Active() {
+			return nil, ErrTenantSuspended
+		}
+		cp := *p
+		cp.Permissions = nil
+		if err := s.loadTenant(ctx, &cp, m); err != nil {
+			return nil, err
+		}
+		return &cp, nil
+	}
+	return nil, ErrNotMember
+}
+
 // ReloadTenants rilegge le organizzazioni dell'account (dopo un ingresso d'ufficio del superamministratore).
 func (s *Service) ReloadTenants(ctx context.Context, p *Principal) error {
 	return s.db.Global(ctx, func(tx pgx.Tx) error {

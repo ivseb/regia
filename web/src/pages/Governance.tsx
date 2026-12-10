@@ -827,7 +827,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
           ) : !mode && purposeOf(it.purpose) !== "decisione" ? (
             <EsitiScopo purpose={purposeOf(it.purpose)} quorumReached={m.quorum.reached} pending={decide.isPending} attempt={attempt} setMode={setMode} />
           ) : !mode ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="decisioni">
               <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => attempt("approved")}>
                 {t("lavoro.governance.approve")}
               </button>

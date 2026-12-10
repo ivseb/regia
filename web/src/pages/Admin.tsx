@@ -370,6 +370,7 @@ function AddMember({ ssoOnly, emailAvailable, onDone }: { ssoOnly: boolean; emai
             <RoleCheck key={r.id} role={r} checked={roleIDs.includes(r.id)} onChange={(on) => setRoleIDs((c) => (on ? [...c, r.id] : c.filter((x) => x !== r.id)))} />
           ))}
         </div>
+        <span className="text-[12px] text-muted" data-testid="ruoli-nota-pm">{t("ondata2.b.ruoli.pm")}</span>
         <span className="text-[12px] text-muted">{t("ondata2.b.ruoli.segretario")}</span>
         {assignable.some(isMachineRole) && (
           <details className="mt-1" data-testid="ruoli-macchine">
@@ -1274,6 +1275,7 @@ function StakeholderTab() {
       <p className="m-0 max-w-[680px] text-muted">
         {t("configurazione.admin.sponsorPmoDemandManager")}
       </p>
+      <p className="m-0 max-w-[680px] text-muted" data-testid="ruoli-oggetto-come">{t("configurazione.admin.comeSiDaRuoloOggetto")}</p>
       <ErrorNote error={list.error} />
       <table className="w-full border-collapse tabular">
         <thead>

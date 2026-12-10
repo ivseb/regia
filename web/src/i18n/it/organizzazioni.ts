@@ -58,6 +58,9 @@ export default {
   "organizzazioni.sospendi.effetto": "I membri non potranno più entrare finché non la riattivi. I dati restano: non viene cancellato niente.",
   "organizzazioni.sospendi.stessa": "Non puoi sospendere l'organizzazione in cui stai lavorando: entra in un'altra.",
   "organizzazioni.riattiva": "Riattiva",
+  "organizzazioni.altrove": "{key} sta nell'altra tua organizzazione «{name}», non in questa.",
+  "organizzazioni.vaiA": "Vai a «{name}»",
+  "organizzazioni.conDaFare": "{name} · {count} da fare",
   "organizzazioni.sospesaTra": "{name} (sospesa)",
 
   "organizzazioni.sospesa.title": "Organizzazione sospesa",

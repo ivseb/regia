@@ -75,7 +75,7 @@ export function EsitiScopo({ purpose, quorumReached, pending, attempt, setMode }
   }
   const scelte = SCELTE[purpose] ?? [];
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="decisioni">
       {scelte.map((s) => (
         <button
           key={s.outcome}

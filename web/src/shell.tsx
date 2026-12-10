@@ -1,5 +1,6 @@
 import { Select } from "./select";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
@@ -117,6 +118,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(""), 4000);
   }, []);
+  // C30: l'avviso breve della pagina precedente non segue il cambio di organizzazione.
+  useEffect(() => setNotice(""), [me.active_tenant?.tenant_id]);
   // Quattro occhi: una modifica sensibile salvata da un responsabile diventa una proposta (202).
   useEffect(() => {
     const onProposed = () => {
@@ -127,6 +130,11 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     return () => window.removeEventListener("regia:proposed", onProposed);
   }, [notify, qc]);
   const canCreate = createKinds(me).length > 0;
+  // «+ Crea» flottante sul telefono (K37/L41/C40): sta solo dove c'è spazio per lei. Dove si lavora su moduli,
+  // caselle e righe (Configurazione), nelle sedute (copriva il quorum e i pulsanti delle decisioni) e dove la
+  // pagina ha già il suo comando (lavagna, crisi, scheda di un elemento) non compare, né si riserva lo spazio.
+  const fabOnPath = !FAB_ESCLUSI.some((x) => path === x || path.startsWith(x + "/")) && !path.includes("/sedute/");
+  const showFab = canCreate && fabOnPath;
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
@@ -317,7 +325,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <SourceLink className="text-muted" />
         </div>
       </nav>
-      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${canCreate && !path.startsWith("/portale") ? "max-md:pb-20" : ""}`}>
+      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${showFab ? "max-md:pb-20" : ""}`}>
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
           me.is_platform_admin && path.startsWith("/piattaforma/") ? (
@@ -331,17 +339,19 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <>
             <ProvaBar />
             <AvvioStrip me={me} />
-            <PageEnter path={path}>{children}</PageEnter>
+            {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
+            <PageEnter key={me.active_tenant.tenant_id} path={path}>{children}</PageEnter>
           </>
         ) : (
-          <ModuleOff module={moduleOfPath(path)!} />
+          <ModuleOff module={moduleOfPath(path)!} me={me} />
         )}
       </main>
       {/* «+ Crea» sul telefono: in basso a destra, dove arriva il pollice. Non sulle pagine che hanno
           già una barra d'azioni fissa in basso (vista di crisi), dove la coprirebbe, né nella scheda di un
           elemento, dove copriva i pulsanti della decisione (resta nel menu e con la tastiera). */}
-      {canCreate && !paletteOpen && !creating && !path.startsWith("/crisi/") && !path.startsWith("/e/") && !path.startsWith("/portale") && (
+      {showFab && !paletteOpen && !creating && (
         <button
+          data-crea-flottante
           className="btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
           aria-haspopup="dialog"
           onClick={() => openCreate()}
@@ -566,6 +576,9 @@ function PageEnter({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
+/** Percorsi dove il «+ Crea» flottante non compare (e non si lascia lo spazio in fondo). */
+const FAB_ESCLUSI = ["/crisi", "/e", "/configurazione", "/delivery/board", "/portale"];
+
 const MODULE_NAMES: Record<ModuleKey, Key> = {
   demand: "shell.module.demand",
   projects: "shell.module.projects",
@@ -579,7 +592,7 @@ const MODULE_NAMES: Record<ModuleKey, Key> = {
 };
 
 /** Pagina di un modulo spento per l'organizzazione: dice perché e dove si riaccende. */
-function ModuleOff({ module }: { module: ModuleKey }) {
+function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
   const t = useT();
   useEffect(() => {
     document.title = `${t("shell.moduleOff.title")} · Regia`;
@@ -589,6 +602,8 @@ function ModuleOff({ module }: { module: ModuleKey }) {
   return (
     <div>
       <PageHeader path="moduli" title={t("shell.moduleOff.title")} />
+      {/* C30: l'indirizzo è di un dato di un'altra organizzazione della persona: lo dice e offre di andarci. */}
+      <AltraOrganizzazione me={me} />
       <div className="flex max-w-[60ch] flex-col gap-3 px-4 pb-8 md:px-7">
         <p className="m-0">
           {t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}
@@ -742,6 +757,8 @@ const PORTAL_PATHS = ["/portale", "/notifiche", "/profilo"];
 /** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale (C1). Il nome lungo sta su una riga con i puntini. */
 function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: string) => void; className?: string }) {
   const t = useT();
+  // C31: nelle altre organizzazioni, quante cose aspettano la persona (se il server non lo sa, solo il nome).
+  const altrove = useDaFareAltrove(me);
   return (
     <Select
       aria-label={t("shell.organization")}
@@ -752,7 +769,11 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
     >
       {me.tenants.map((o) => (
         <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
-          {o.status && o.status !== "active" ? tr("organizzazioni.sospesaTra", { name: o.name }) : o.name}
+          {o.status && o.status !== "active"
+            ? tr("organizzazioni.sospesaTra", { name: o.name })
+            : o.tenant_id !== me.active_tenant?.tenant_id && (altrove.get(o.tenant_id) ?? 0) > 0
+              ? tr("organizzazioni.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
+              : o.name}
         </option>
       ))}
       {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
@@ -833,7 +854,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
           </button>
         </span>
       </header>
-      <main className="flex min-w-0 flex-1 flex-col">{allowed && me.active_tenant ? children : null}</main>
+      <main className="flex min-w-0 flex-1 flex-col">{allowed && me.active_tenant ? <Fragment key={me.active_tenant.tenant_id}>{children}</Fragment> : null}</main>
       <footer className="flex flex-wrap items-center gap-3 border-t border-hair px-4 py-3 md:px-7">
         <span className="w-48">
           <ThemeSwitch />

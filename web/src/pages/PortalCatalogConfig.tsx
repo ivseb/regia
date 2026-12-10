@@ -5,6 +5,7 @@ import { OwnerLine } from "./ResponsabiliUi";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CampoNuovo } from "./PortalCampoNuovo";
 import { RitornoImpostazione } from "./RitornoImpostazione";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
@@ -314,6 +315,10 @@ function StepsSection({ cfg, entry, typeFields, form, setForm }: { cfg: CatalogC
   const stepTitle = useStepTitle();
   const [drag, setDrag] = useState<Pos | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // Il passo in cui si sta creando un campo nuovo, e l'esito dell'ultima creazione (K25).
+  const [creating, setCreating] = useState<number | null>(null);
+  const [created, setCreated] = useState<{ name: string; step: number } | null>(null);
+  const typeName = cfg.types.find((x) => x.key === entry.type)?.name ?? entry.type;
   const isRequest = entry.type === "business_request";
   const used = new Set(form.steps.flatMap((s) => s.fields.map((f) => (f.std ? `std:${f.key}` : f.key))));
   const free: { id: string; std: boolean; key: string; name: string }[] = [
@@ -439,15 +444,40 @@ function StepsSection({ cfg, entry, typeFields, form, setForm }: { cfg: CatalogC
                 );
               })}
             </ul>
-            {free.length > 0 && (
-              <Select className="field max-w-sm" aria-label={t("configurazione.portale.addFieldTo", { n: si + 1 })} value="" onChange={(e) => {
-                const x = free.find((y) => y.id === e.target.value);
-                if (x) setStep(si, { fields: [...s.fields, x.std ? { key: x.key, std: true } : { key: x.key }] });
-              }}>
-                <option value="">{t("configurazione.portale.addField")}</option>
-                {free.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </Select>
-            )}
+            <div className="flex flex-col gap-2">
+              {free.length > 0 ? (
+                <Select className="field max-w-sm" aria-label={t("configurazione.portale.addFieldTo", { n: si + 1 })} value="" onChange={(e) => {
+                  const x = free.find((y) => y.id === e.target.value);
+                  if (x) setStep(si, { fields: [...s.fields, x.std ? { key: x.key, std: true } : { key: x.key }] });
+                }}>
+                  <option value="">{t("configurazione.portale.addField")}</option>
+                  {free.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
+              ) : (
+                <p className="m-0 text-[12.5px] text-muted" data-testid="nessun-campo-libero">{t("configurazione.portale.noFreeFields", { type: typeName })}</p>
+              )}
+              {creating === si ? (
+                <CampoNuovo
+                  entryType={entry.type}
+                  typeName={typeName}
+                  onCancel={() => setCreating(null)}
+                  onCreated={(f) => {
+                    setStep(si, { fields: [...s.fields, f.required ? { key: f.key, required: true } : { key: f.key }] });
+                    setCreating(null);
+                    setCreated({ name: f.name, step: si });
+                  }}
+                />
+              ) : (
+                <button type="button" className="btn touch-44 self-start" onClick={() => { setCreating(si); setCreated(null); }} data-testid={`campo-nuovo-apri-${si}`}>
+                  {t("configurazione.portale.newField")}
+                </button>
+              )}
+              {created?.step === si && (
+                <p role="status" className="m-0 text-[12.5px] font-semibold text-ok" data-testid="campo-nuovo-esito">
+                  {t("configurazione.portale.newFieldDone", { name: created.name, n: si + 1, type: typeName })}
+                </p>
+              )}
+            </div>
           </li>
         ))}
       </ol>

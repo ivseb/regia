@@ -52,6 +52,9 @@ export default {
   "organizzazioni.sospendi.effetto": "Members will not be able to enter until you reactivate it. The data stays: nothing is deleted.",
   "organizzazioni.sospendi.stessa": "You can't suspend the organization you are working in: enter another one.",
   "organizzazioni.riattiva": "Reactivate",
+  "organizzazioni.altrove": "{key} is in your other organization \"{name}\", not in this one.",
+  "organizzazioni.vaiA": "Go to \"{name}\"",
+  "organizzazioni.conDaFare": "{name} · {count} to do",
   "organizzazioni.sospesaTra": "{name} (suspended)",
 
   "organizzazioni.sospesa.title": "Organization suspended",

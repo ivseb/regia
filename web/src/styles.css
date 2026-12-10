@@ -98,6 +98,18 @@
   }
   .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .btn-danger { border-color: var(--danger); color: var(--danger); }
+  /* Le decisioni di una seduta (C40): sul telefono una griglia a due colonne, ognuna con l'aspetto di un pulsante
+     (niente «Respingi» a capo da solo che sembra testo); dal tablet in su stanno in riga. Le note restano a tutta larghezza. */
+  .decisioni { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .decisioni > .btn { justify-content: center; white-space: normal; text-align: center; }
+  .decisioni > :not(.btn) { grid-column: 1 / -1; }
+  .decisioni .btn-danger { border-width: 2px; }
+  @media (min-width: 640px) {
+    .decisioni { display: flex; flex-wrap: wrap; }
+    .decisioni > .btn { white-space: nowrap; }
+  }
+  /* «+ Crea» flottante sul telefono: mai sopra una finestra di dialogo aperta (le sue azioni sono in basso). */
+  body:has([role="dialog"]) [data-crea-flottante] { display: none; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 

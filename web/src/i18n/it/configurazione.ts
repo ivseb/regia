@@ -237,6 +237,7 @@ export default {
   "configurazione.admin.daiUnRuoloAl": "Dai un ruolo al gruppo…",
   "configurazione.admin.membri": "Membri",
   "configurazione.admin.ilGruppoEIn": "Il gruppo è in uso: toglilo prima da processi, team, elementi e approvazioni",
+  "configurazione.admin.comeSiDaRuoloOggetto": "Il ruolo si dà dentro l'oggetto: apri la scheda del progetto, della richiesta o del programma e, in «Persone», scegli chi lo ricopre. Per guidare un progetto: «Project manager» sul progetto.",
   "configurazione.admin.sponsorPmoDemandManager": "Sponsor, PMO, demand manager…: ruoli che una persona o un gruppo ha su un singolo elemento. I processi li citano per chiave (passaggi, regole, approvazioni): la chiave non cambia, il nome sì.",
   "configurazione.admin.usatoDa": "Usato da",
   "configurazione.common.elementi": "Elementi",

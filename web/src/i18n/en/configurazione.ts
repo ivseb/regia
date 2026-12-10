@@ -236,6 +236,7 @@ export default {
   "configurazione.admin.daiUnRuoloAl": "Give the group a role…",
   "configurazione.admin.membri": "Members",
   "configurazione.admin.ilGruppoEIn": "The group is in use: remove it from processes, teams, items, and approvals first",
+  "configurazione.admin.comeSiDaRuoloOggetto": "You give the role inside the item: open the project, request or program page and, in \"People\", choose who holds it. To lead a project: \"Project manager\" on the project.",
   "configurazione.admin.sponsorPmoDemandManager": "Sponsor, PMO, demand manager…: roles that a person or group has on a single item. Processes refer to them by key (transitions, rules, approvals): the key doesn't change, the name can.",
   "configurazione.admin.usatoDa": "Used by",
   "configurazione.common.elementi": "Items",

@@ -16,7 +16,8 @@ export type DutyCoverage = {
   roles: { id: string; key?: string; name: string }[];
   holders: { id: string; name: string }[];
 };
-export type Coverage = { items: DutyCoverage[]; blocking_gaps: number };
+export type ProjectManager = { id: string; name: string; projects: number };
+export type Coverage = { items: DutyCoverage[]; blocking_gaps: number; /** Chi guida progetti aperti (ruolo sull'oggetto); manca col modulo Progetti spento. */ project_managers?: ProjectManager[] };
 
 /** Chi può fare un'azione (GET /chi-puo): al massimo cinque nomi, i ruoli che la danno, chi concede il ruolo. */
 export type WhoCan = { perm: string; roles: string[]; holders: string[]; more: number; grantors: string[] };
