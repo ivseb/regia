@@ -129,9 +129,10 @@ function CertificaVersione({ c }: { c: Componente }) {
 function Certificato({ g }: { g: Rilascio }) {
   const versioni = (g.certified ?? []).map((x) => (x.planned ? x.version : `${x.service} ${x.version}`));
   const stale = g.cert_stale ?? [];
+  const by = g.certified_by ? tr("pannelli.ril.certificato_da", { by: g.certified_by }) : "";
   return (
     <div className="flex flex-col gap-0.5" data-testid="rilascio-certificato">
-      <p className={`m-0 font-semibold ${stale.length ? "" : "text-ok"}`}>{versioni.length ? tr("pannelli.ril.certificato_per", { day: giorno(g.certified_at), versions: versioni.join(", ") }) : tr("pannelli.ril.certificato", { day: giorno(g.certified_at) })}</p>
+      <p className={`m-0 font-semibold ${stale.length ? "" : "text-ok"}`}>{versioni.length ? tr("pannelli.ril.certificato_per", { day: giorno(g.certified_at), by, versions: versioni.join(", ") }) : tr("pannelli.ril.certificato", { day: giorno(g.certified_at), by })}</p>
       {stale.length > 0 && <p className="m-0 text-flag">{tr("pannelli.ril.certificato_non_copre", { names: stale.join(", ") })}</p>}
     </div>
   );
@@ -204,6 +205,12 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
                     <div>
                       <span className={mancano.length ? "font-semibold text-flag" : "text-ok"}>{tr("pannelli.ril.prove_su", { ok, total: c.proofs.length })}</span>
                       {mancano.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.manca", { names: mancano.map((p) => PROVA[p.key]() + (p.state === "failed" ? ` (${tr("pannelli.svi.fase.failed")})` : "")).join(", ") })}</span>}
+                      {/* L31: con prove che mancano ma versione già installata, dice chi ha accettato di andare avanti (o che nessuno l'ha fatto). */}
+                      {mancano.length > 0 && c.installed.length > 0 && (g.certified_at || !gates.some((x) => x.accepted)) && (
+                        <span className="block text-[13px] text-muted" data-testid="prove-accettate">
+                          {g.certified_at ? tr("pannelli.ril.prove_accettate", { day: giorno(g.certified_at), by: g.certified_by ? tr("pannelli.ril.certificato_da", { by: g.certified_by }) : "" }) : tr("pannelli.ril.prove_non_accettate")}
+                        </span>
+                      )}
                     </div>
                   </td>
                 </tr>

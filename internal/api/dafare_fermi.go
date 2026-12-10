@@ -29,6 +29,9 @@ type todoReleases struct {
 type todoDecide struct {
 	Count    int `json:"count"`
 	Products int `json:"products"`
+	// Top: le prime cose da decidere (al massimo 3, già in ordine di urgenza): quale applicazione, quale versione,
+	// che cosa si aspetta, con il pannello dove si decide (L32).
+	Top []devsecops.Decision `json:"top"`
 }
 
 // todoStalled: le approvazioni ferme sui miei progetti (engine/approval/progetti_fermi.go).
@@ -50,7 +53,57 @@ func (s *Server) todoStalled(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		}
 		out = append(out, it)
 	}
-	return out, nil
+	ask, err := s.todoGateToAsk(ctx, tx, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, ask...), nil
+}
+
+// todoGateToAsk (L1): il cancello della fase corrente che si può chiedere e non è stato chiesto, sui progetti di cui
+// sono project manager. Vale solo se il progetto è fermo davvero: il lavoro della fase è finito e i documenti richiesti
+// sono approvati (una fase a metà non è «ferma»), oppure il cancello è stato respinto. Note «to_ask» le distingue
+// dalle approvazioni aperte; State è la fase.
+func (s *Server) todoGateToAsk(ctx context.Context, tx pgx.Tx, memberID string) ([]todoItem, error) {
+	rows, err := tx.Query(ctx, `select ph.id::text, p.id::text, p.ref, p.title, ph.name
+		from plan_phases ph
+		join elements p on p.tenant_id = ph.tenant_id and p.id = ph.project_id and p.deleted_at is null and p.resolved_at is null
+			and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id and t.key = 'project'
+		where ph.gate_enabled and ph.gate_status in ('open', 'rejected')
+		  and ph.ordinal = (select min(x.ordinal) from plan_phases x where x.project_id = p.id and x.gate_enabled and x.gate_status <> 'approved')
+		  and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+			where sh.element_id = p.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		  and (ph.gate_status = 'rejected' or exists (select 1 from ext_deliverable dl where dl.plan_phase_id = ph.id and dl.internal and not dl.no_longer_required)
+			or exists (select 1 from ext_work_package w where w.phase_id = ph.id))
+		  and not exists (select 1 from (select element_id, phase_id from ext_work_package union all select element_id, phase_id from ext_milestone) v
+			join elements e on e.id = v.element_id and e.deleted_at is null join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+			where v.phase_id = ph.id and o.category not in ('done', 'cancelled'))
+		order by p.ref limit 20`, memberID)
+	if err != nil {
+		return nil, err
+	}
+	out := []todoItem{}
+	var id, project, ref, title, phase string
+	projects := []string{}
+	if _, err = pgx.ForEachRow(rows, []any{&id, &project, &ref, &title, &phase}, func() error {
+		out = append(out, todoItem{Kind: "project_stalled", ID: id, Key: ref, Title: title, Context: title, ContextKey: ref, State: phase, Note: "to_ask"})
+		projects = append(projects, project)
+		return nil
+	}); err != nil || s.proj == nil || s.proj.DocsGate == nil {
+		return out, err
+	}
+	ready := []todoItem{}
+	for i, it := range out {
+		missing, _, err := s.proj.DocsGate(ctx, tx, projects[i], it.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(missing) == 0 {
+			ready = append(ready, it)
+		}
+	}
+	return ready, nil
 }
 
 func joinNames(n []string) string {
@@ -125,5 +178,9 @@ func (s *Server) todoToDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(list.Items) == 0 {
 		return nil, nil
 	}
-	return &todoDecide{Count: len(list.Items), Products: list.Products}, nil
+	top := list.Items
+	if len(top) > 3 {
+		top = top[:3]
+	}
+	return &todoDecide{Count: len(list.Items), Products: list.Products, Top: top}, nil
 }

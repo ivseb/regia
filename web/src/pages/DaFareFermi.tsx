@@ -7,13 +7,30 @@ import type { Todo } from "../dafareApi";
 import { fmtDate } from "../i18n/format";
 import { Card, Chip, Section, SECTION_ID } from "./DaFareParti";
 import { waitingText } from "./DaFareSezioni";
+import { racconta, VaiAlPannello } from "./devsecops/Decidere";
 
 /** «I tuoi progetti fermi»: le approvazioni aperte sui progetti di cui sono PM, da quanto e chi manca. */
 export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }) {
   const t = useT();
   return (
     <Section module="work" id={SECTION_ID.stalled} title={t("dafare.fermi.stalled.title")} count={items.length} hint={t("dafare.fermi.stalled.hint")}>
-      {items.map((it) => (
+      {items.map((it) => it.note === "to_ask" ? (
+        // L1: il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto.
+        <Card key={it.id} label={it.key ?? it.title}>
+          <div className="flex flex-col gap-0.5" data-testid="dafare-project_gate_to_ask">
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              {it.key && <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Link>}
+              <span className="text-[16px] font-semibold">{it.title}</span>
+            </span>
+            <span className="text-[12.5px] text-muted">{t("dafare.fermi.stalled.toAsk", { phase: it.state ?? "" })}</span>
+          </div>
+          {it.key && (
+            <Link to="/e/$key" params={{ key: it.key }} className="btn touch-44 self-start no-underline">
+              {t("dafare.fermi.stalled.openPlan")}
+            </Link>
+          )}
+        </Card>
+      ) : (
         <Card key={it.id} label={it.key ?? it.title}>
           <div className="flex flex-col gap-0.5" data-testid="dafare-project_stalled">
             <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -59,10 +76,27 @@ export function RigheSole({ data }: { data: Todo }) {
         </p>
       )}
       {dec && (
-        <p className="m-0 border-l-2 border-flag pl-4 text-[12.5px]" data-testid="devsecops-da-decidere">
-          <span className="font-semibold">{t("dafare.fermi.decide", { count: dec.count })}</span> {t("dafare.fermi.decideIn", { count: dec.products })}{" "}
-          <Link to="/devsecops" className="text-accent underline">{t("dafare.fermi.decideLink")}</Link>
-        </p>
+        <div className="m-0 flex flex-col gap-1 border-l-2 border-flag pl-4 text-[12.5px]" data-testid="devsecops-da-decidere">
+          <p className="m-0">
+            <span className="font-semibold">{t("dafare.fermi.decide", { count: dec.count })}</span> {t("dafare.fermi.decideIn", { count: dec.products })}{" "}
+            <Link to="/devsecops" className="text-accent underline">{t("dafare.fermi.decideLink")}</Link>
+          </p>
+          {/* L32: quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
+          {dec.top && dec.top.length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0" data-testid="devsecops-da-decidere-elenco">
+              {dec.top.map((d) => {
+                const r = racconta(d);
+                return (
+                  <li key={d.id}>
+                    <span className="font-semibold">{d.application ?? d.service}</span>
+                    {d.version ? <span className="font-mono"> {d.version}</span> : null}: {[r.che, r.perche].filter(Boolean).join(" ")}{" "}
+                    <span className="inline-block"><VaiAlPannello d={d} /></span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
       {rel && (
         <p className={`m-0 border-l-2 pl-4 text-[12.5px] ${rel.late > 0 ? "border-flag" : "border-hair"}`} data-testid="rilasci-pianificati">

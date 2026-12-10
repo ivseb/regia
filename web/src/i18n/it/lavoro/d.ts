@@ -374,6 +374,8 @@ export default {
   "lavoro.elementpage.add": "Aggiungi",
   "lavoro.elementpage.markdownHelp": "**grassetto**, *corsivo*, elenchi con «-», [link](https://…)",
   "lavoro.elementpage.noDescription": "Nessuna descrizione.",
+  "lavoro.elementpage.descriptionAll": "Mostra tutta la descrizione",
+  "lavoro.elementpage.descriptionLess": "Mostra meno",
   "lavoro.elementpage.tabs": "Schede",
   "lavoro.elementpage.noApprovals": "Nessuna richiesta di approvazione per ora: si apre con il passaggio alla fase di approvazione.",
   "lavoro.elementpage.activityFilter": "Filtro dell'attività",

@@ -273,7 +273,45 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 	if pd.OpenChanges > 0 {
 		sec.Decisions = fmt.Sprintf("- %d change request in corso da decidere", pd.OpenChanges)
 	}
+	sec.Summary = periodSummary(sec) + sec.Summary
 	return sec, nil
+}
+
+// periodSummary apre la sintesi con che cosa è cambiato nel periodo, che cosa arriva e che cosa preoccupa (L13): i numeri
+// da soli dicono dove si è, non che cosa è successo.
+func periodSummary(sec Sections) string {
+	lines := func(s string) []string {
+		if s == "" {
+			return nil
+		}
+		return strings.Split(s, "\n")
+	}
+	first := func(l string) string { return strings.TrimPrefix(l, "- ") }
+	var out []string
+	switch d := lines(sec.Done); len(d) {
+	case 0:
+		out = append(out, "Nel periodo non si è chiuso niente.")
+	case 1:
+		out = append(out, "Nel periodo: "+first(d[0])+".")
+	default:
+		out = append(out, fmt.Sprintf("Nel periodo %d novità, tra cui %s.", len(d), first(d[0])))
+	}
+	switch n := lines(sec.Next); len(n) {
+	case 0:
+	case 1:
+		out = append(out, "Poi: "+first(n[0])+".")
+	default:
+		out = append(out, fmt.Sprintf("Poi %d scadenze, la prima %s.", len(n), first(n[0])))
+	}
+	switch r := lines(sec.Risks); len(r) {
+	case 0:
+		out = append(out, "Nessun problema segnalato.")
+	case 1:
+		out = append(out, "Da seguire: "+first(r[0])+".")
+	default:
+		out = append(out, fmt.Sprintf("Da seguire %d problemi, il primo %s.", len(r), first(r[0])))
+	}
+	return strings.Join(out, " ") + "\n\n"
 }
 
 // redactProject applica al report del progetto i limiti di chi legge: voci non leggibili senza

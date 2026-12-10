@@ -154,6 +154,7 @@ export default {
   "dafare.today.due": "Due {date}",
   "dafare.today.overdue": "Overdue since {date}",
   "dafare.today.none": "Nothing is assigned to you.",
+  "dafare.today.docBozza": "to write and send for review",
   "dafare.today.all": { one: "See all assigned work ({count})", other: "See all assigned work ({count})" },
 
   // The old queues point to To do

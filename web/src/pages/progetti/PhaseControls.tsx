@@ -73,8 +73,15 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
       </span>
       {phase.gate_comment && (s === "approved" || s === "rejected") && <span className="text-muted">{t("progetti.fasi.gate.comment", { text: phase.gate_comment })}</span>}
       {s === "pending" && <GateWaiting phase={phase} />}
-      {(s === "open" || s === "rejected") && (
+      {(s === "open" || s === "rejected") && !phase.gate_body && (
         <span className="text-muted">{sponsors.length ? t("progetti.fasi.gate.sponsor", { names: sponsors.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
+      )}
+      {/* L3: l'organo che deciderebbe, la sua prossima seduta e chi ne fa parte, già prima di chiedere il cancello. */}
+      {(s === "open" || s === "rejected") && phase.gate_body && (
+        <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-organo">
+          <span>{phase.gate_meeting_at ? t("progetti.fasi.gate.openMeeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) }) : t("progetti.fasi.gate.openNoMeeting", { body: phase.gate_body })}</span>
+          {(phase.gate_body_members ?? []).length > 0 && <span>{t("progetti.fasi.gate.members", { names: (phase.gate_body_members ?? []).join(", ") })}</span>}
+        </span>
       )}
       {canAsk && (
         <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={ask}>

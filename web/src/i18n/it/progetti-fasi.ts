@@ -45,6 +45,8 @@ export default {
   "progetti.fasi.gate.sinceToday": "In attesa da oggi",
   "progetti.fasi.gate.meeting": "{body}: seduta del {date}",
   "progetti.fasi.gate.noMeeting": "{body}: nessuna seduta prenotata",
+  "progetti.fasi.gate.openMeeting": "Decide {body}: prossima seduta il {date}.",
+  "progetti.fasi.gate.openNoMeeting": "Decide {body}: nessuna seduta prevista, va prenotata.",
   "progetti.fasi.gate.members": "Ne fanno parte: {names}.",
   "progetti.fasi.offModel.title": "Spegni il cancello previsto dal modello",
   "progetti.fasi.offModel.help": "Il modello del piano prevede questo cancello. Si può spegnere, ma serve scrivere perché: la motivazione resta nel registro.",

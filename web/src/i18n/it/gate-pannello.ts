@@ -17,6 +17,7 @@ export default {
   "gate.pannello.mostraMotivi": "Mostra i motivi",
   "gate.pannello.nonSo": "Non so quale versione valutare in {env}: nessun rilascio pianificato, nessun deploy e nessuna domanda della pipeline. Indica la versione e il change.",
 
+  "gate.pannello.installataSenza": "Questa versione è già installata in {env}: non si valuta adesso. La pipeline non ha chiesto il gate prima di installarla, quindi non c'è una decisione registrata. Per un altro caso usa la prova qui sotto.",
   "gate.pannello.lead.pass": "Via libera.",
   "gate.pannello.lead.warn": "Via libera con avvisi.",
   "gate.pannello.lead.fail": "Bloccato.",

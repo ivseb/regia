@@ -76,3 +76,29 @@ func ambiguousBodies(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[strin
 	})
 	return out, err
 }
+
+// FirstBody dice quale organo deciderebbe per primo se si aprisse ora la richiesta della politica dello stage
+// per quell'elemento (L3: «chi decide e quando» prima ancora di chiedere il cancello). Vuoto se la politica non
+// c'è, se la prima regola che vale non passa da un organo o se l'organo non esiste più. Non scrive niente.
+func (s *Service) FirstBody(ctx context.Context, tx pgx.Tx, el *engine.Element, stage string) (id, name string, err error) {
+	_, p, err := policyFor(ctx, tx, stage, el.TypeID)
+	if err != nil || p == nil {
+		return "", "", err
+	}
+	zero := int64(0)
+	rule, ok, err := s.match(ctx, tx, el, p.Rules, Facts{AmountCents: &zero})
+	if err != nil || !ok || len(rule.Steps) == 0 {
+		return "", "", err
+	}
+	for _, a := range rule.Steps[0].Approvers {
+		if a.Body == "" {
+			continue
+		}
+		if id, err = resolveBody(ctx, tx, a.Body); err != nil || id == "" {
+			return "", "", err
+		}
+		err = tx.QueryRow(ctx, "select name from governance_bodies where id::text = $1", id).Scan(&name)
+		return id, name, err
+	}
+	return "", "", nil
+}

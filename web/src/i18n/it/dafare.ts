@@ -157,6 +157,7 @@ export default {
   "dafare.today.due": "Scade il {date}",
   "dafare.today.overdue": "Scaduto il {date}",
   "dafare.today.none": "Non hai niente di assegnato.",
+  "dafare.today.docBozza": "da scrivere e mandare in revisione",
   "dafare.today.all": { one: "Vedi tutto il lavoro assegnato ({count})", other: "Vedi tutto il lavoro assegnato ({count})" },
 
   // Le vecchie code rimandano a «Da fare»

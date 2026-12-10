@@ -45,6 +45,8 @@ export default {
   "progetti.fasi.gate.sinceToday": "Waiting since today",
   "progetti.fasi.gate.meeting": "{body}: meeting on {date}",
   "progetti.fasi.gate.noMeeting": "{body}: no meeting booked",
+  "progetti.fasi.gate.openMeeting": "{body} decides: next meeting on {date}.",
+  "progetti.fasi.gate.openNoMeeting": "{body} decides: no meeting planned, one must be booked.",
   "progetti.fasi.gate.members": "Members: {names}.",
   "progetti.fasi.offModel.title": "Turn off the gate required by the template",
   "progetti.fasi.offModel.help": "The plan template requires this gate. You can turn it off, but you must say why: the reason stays in the log.",

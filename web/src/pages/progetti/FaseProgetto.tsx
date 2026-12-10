@@ -53,8 +53,10 @@ function gateText(t: ReturnType<typeof useT>, p: Phase): string {
       return `${head}${who ? ` ${t("progetti.head.gate.decides", { names: who })}` : ""}${when}`;
     }
     default: {
-      const sp = (p.gate_sponsors ?? []).join(", ");
-      return sp ? t("progetti.head.gate.openBy", { names: sp }) : t("progetti.head.gate.open");
+      // L3: se la politica fa decidere un organo, il suo nome e la prossima seduta, anche prima di chiedere il cancello.
+      const sp = p.gate_body || (p.gate_sponsors ?? []).join(", ");
+      const next = p.gate_body && p.gate_meeting_at ? ` · ${t("progetti.head.gate.nextMeeting", { date: date(p.gate_meeting_at) })}` : "";
+      return `${sp ? t("progetti.head.gate.openBy", { names: sp }) : t("progetti.head.gate.open")}${next}`;
     }
   }
 }

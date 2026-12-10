@@ -292,7 +292,8 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
         )}
       </NumbersBlock>
 
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* N18: senza nessun riquadro la griglia non si disegna (restava uno spazio vuoto sopra la riga «Niente da segnalare»). */}
+      <div className={`min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 ${(s.reviews && !noReviews) || (s.requirements && !noReqs) || !noRisks || s.impacts > 0 ? "grid" : "hidden"}`}>
         {s.reviews && !noReviews && (
           <Block
             title={t("scheda.req.reviews")}

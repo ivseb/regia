@@ -167,6 +167,7 @@ export default {
   "progetti.head.gate.none": "senza cancello",
   "progetti.head.gate.open": "cancello da chiedere",
   "progetti.head.gate.openBy": "cancello da chiedere, decide {names}",
+  "progetti.head.gate.nextMeeting": "prossima seduta: {date}",
   "progetti.head.gate.approved": "cancello approvato",
   "progetti.head.gate.rejected": "cancello respinto",
   "progetti.head.gate.pending": "cancello in approvazione,",

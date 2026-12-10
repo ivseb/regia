@@ -19,5 +19,12 @@ export default {
   "rilasci.gate.tag": "blocked by the gate",
   "rilasci.gate.sintesi": { zero: "No unmet rules.", one: "{count} unmet rule.", other: "{count} unmet rules." },
   "rilasci.gate.tuttiMotivi": "All reasons ({count})",
+  "rilasci.gate.installata.titolo": "Version already installed",
+  "rilasci.gate.installata": "installed on {when}{change}: {esito}.",
+  "rilasci.gate.installata.change": " with {change}",
+  "rilasci.gate.installata.esito.pass": "gate passed",
+  "rilasci.gate.installata.esito.warn": "gate passed with warnings",
+  "rilasci.gate.installata.esito.override": "gate passed with an approved override",
+  "rilasci.gate.installata.esito.fail": "the gate had said no",
   "rilasci.gate.menoMotivi": "Show fewer reasons",
 } satisfies Translation<typeof it>;

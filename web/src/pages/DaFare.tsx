@@ -1120,6 +1120,8 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
               <span className="flex shrink-0 flex-wrap items-center gap-2.5 text-[12px] text-muted">
                 <span>{tn.name(it.type, it.type_name)}</span>
                 <span>{stateName(it.state)}</span>
+                {/* L1: un documento in bozza è da scrivere e mandare in revisione: lo stato nudo non dice che cosa fare. */}
+                {it.type === "page" && it.category === "todo" && <span className="font-medium text-fg" data-testid="today-doc-bozza">{t("dafare.today.docBozza")}</span>}
                 {it.due && <span className={`tabular ${overdue ? "font-semibold text-danger" : ""}`}>{overdue ? t("dafare.today.overdue", { date: fmtDate(it.due) }) : t("dafare.today.due", { date: fmtDate(it.due) })}</span>}
                 {loggable && (
                   <button

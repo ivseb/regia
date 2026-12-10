@@ -327,6 +327,10 @@ type GateCell struct {
 	Source     string `json:"source"`
 	PlannedFor string `json:"planned_for,omitempty"`
 	NeedsInput bool   `json:"needs_input,omitempty"`
+	// Installed: la versione gira già nell'ambiente (fonte «deployed»): non si valuta «adesso», vale la decisione
+	// registrata quando è stata installata (Recorded; assente se la pipeline non ha chiesto il gate).
+	Installed bool          `json:"installed,omitempty"`
+	Recorded  *GateRecorded `json:"recorded,omitempty"`
 	// L'override per questo esito, come per le decisioni: CanOverride a chi può chiederlo; OverrideBy a chi non può,
 	// con i nomi di chi può; OverridePending se ce n'è già uno in attesa.
 	CanOverride      bool      `json:"can_override,omitempty"`
@@ -487,6 +491,12 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		cell.Application, cell.Outcome = out.Application, out.In(i18n.Lang(ctx))
 		if cell.Version == "" {
 			cell.Version = out.Version
+		}
+		if sd.source == CellDeployed {
+			cell.Installed = true
+			if cell.Recorded, err = s.recordedDecision(ctx, tx, out.Application.ID, sd.env, cell.Version); err != nil {
+				return nil, err
+			}
 		}
 		ab, err := s.abilityOf(ctx, tx, actor, policies, sd.appID, out)
 		if err != nil {

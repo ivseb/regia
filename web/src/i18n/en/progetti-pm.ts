@@ -167,6 +167,7 @@ export default {
   "progetti.head.gate.none": "no gate",
   "progetti.head.gate.open": "gate not yet requested",
   "progetti.head.gate.openBy": "gate not yet requested, {names} decides",
+  "progetti.head.gate.nextMeeting": "next meeting: {date}",
   "progetti.head.gate.approved": "gate approved",
   "progetti.head.gate.rejected": "gate rejected",
   "progetti.head.gate.pending": "gate awaiting approval,",

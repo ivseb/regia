@@ -309,6 +309,8 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           <Sidebar detail={d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
         </aside>
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
+          {/* C34: nella richiesta la descrizione sta subito sotto titolo e stato (le prime righe, il resto dietro «Mostra tutta la descrizione»), prima del Percorso. */}
+          {d.element.type === "business_request" && !decideHere && <Description detail={d} clamp />}
           {(d.element.type === "business_request" || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni"} />}
           {(d.element.type === "epic" || d.element.type === "work_package") && (
             <Suspense fallback={null}>
@@ -320,7 +322,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               altre schede con la sintesi (applicazione) resta sotto. */}
           {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
           <RegistraOre detail={d} />
-          {(active !== "sintesi" || (d.element.type === "business_request" && !decideHere)) && <Description detail={d} />}
+          {active !== "sintesi" && !(d.element.type === "business_request" && !decideHere) && <Description detail={d} />}
           <CriteriInVista detail={d} />
           <CardAssistantGate detail={d} onTab={onTab} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
@@ -732,13 +734,16 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
 // ---------------------------------------------------------------------
 // Descrizione
 
-function Description({ detail }: { detail: ElementDetail }) {
+function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?: boolean }) {
   const t = useT();
+  const [expanded, setExpanded] = useState(false);
   const canEdit = useCanEditData(detail);
   const save = useSaveField(detail);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const body = detail.element.body_text;
+  // Lunga: più di un paio di capoversi o di qualche riga di testo; sotto resta intera.
+  const lunga = !!body && (body.length > 360 || body.split("\n").filter((r) => r.trim()).length > 5);
   return (
     <section id="descrizione-scheda" className="flex scroll-mt-24 flex-col gap-2" aria-label={t("lavoro.elementpage.description")}>
       <SectionTitle
@@ -774,8 +779,15 @@ function Description({ detail }: { detail: ElementDetail }) {
           <ErrorNote error={save.error} />
         </form>
       ) : body ? (
-        <div className="max-w-3xl leading-relaxed">
-          <Markdown text={body} />
+        <div className="flex max-w-3xl flex-col items-start gap-1.5">
+          <div className={`leading-relaxed ${clamp && !expanded && lunga ? "max-h-[9.5rem] overflow-hidden" : ""}`} data-testid="descrizione-testo">
+            <Markdown text={body} />
+          </div>
+          {clamp && lunga && (
+            <button type="button" className="min-h-6 text-[12.5px] text-accent underline" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} data-testid="descrizione-mostra-tutta">
+              {expanded ? t("lavoro.elementpage.descriptionLess") : t("lavoro.elementpage.descriptionAll")}
+            </button>
+          )}
         </div>
       ) : (
         <p className="m-0 text-muted">{t("lavoro.elementpage.noDescription")}</p>

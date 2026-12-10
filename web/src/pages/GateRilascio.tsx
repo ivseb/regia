@@ -30,7 +30,9 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
   const t = useT();
   const stop = gates.filter((g) => g.blocked);
   const avanti = gates.filter((g) => g.accepted);
-  if (stop.length === 0 && avanti.length === 0) return null;
+  // L28: una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
+  const installate = gates.filter((g) => g.recorded && !g.accepted);
+  if (stop.length === 0 && avanti.length === 0 && installate.length === 0) return null;
   const nome = (g: ReleaseGate) => (showApp ? `${g.application.title} ${g.version}` : g.version);
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="gate-rilascio">
@@ -65,8 +67,25 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
           </ul>
         </section>
       )}
+      {installate.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label={t("rilasci.gate.installata.titolo")} data-testid="gate-installata">
+          {installate.map((g) => (
+            <li key={`${g.application.id}|${g.version}`}>
+              <span className="font-semibold">{nome(g)}</span>: <Registrata g={g} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
+}
+
+/** «Installata il … con CHG-8, gate superato»: la decisione registrata, non la valutazione di adesso. */
+export function Registrata({ g }: { g: Pick<ReleaseGate, "recorded"> }) {
+  const t = useT();
+  const r = g.recorded!;
+  const esito = r.overridden ? t("rilasci.gate.installata.esito.override") : r.outcome === "pass" ? t("rilasci.gate.installata.esito.pass") : r.outcome === "warn" ? t("rilasci.gate.installata.esito.warn") : t("rilasci.gate.installata.esito.fail");
+  return <>{t("rilasci.gate.installata", { when: fmtDateTime(r.at), change: r.change ? t("rilasci.gate.installata.change", { change: r.change }) : "", esito })}</>;
 }
 
 /** Sintesi, i primi tre motivi e il resto dietro «Tutti i motivi (N)»: il riquadro non cresce con le regole mancate. */

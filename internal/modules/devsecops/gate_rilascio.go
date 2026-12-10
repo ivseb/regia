@@ -44,6 +44,15 @@ type GateAccepted struct {
 	Reason     string     `json:"reason,omitempty"`
 }
 
+// GateRecorded è la decisione registrata per una versione già installata: che cosa aveva risposto il gate, per quale
+// change, e quando la versione è stata installata (o, senza deploy noto, quando il gate ha risposto).
+type GateRecorded struct {
+	Outcome    string    `json:"outcome"` // pass | warn | fail
+	Overridden bool      `json:"overridden,omitempty"`
+	Change     string    `json:"change,omitempty"`
+	At         time.Time `json:"at"`
+}
+
 // ReleaseGate è lo stato del gate di una versione nell'ambiente di produzione.
 type ReleaseGate struct {
 	Application GateRef       `json:"application"`
@@ -55,6 +64,9 @@ type ReleaseGate struct {
 	Summary     string        `json:"summary"`
 	Reasons     []GateReason  `json:"reasons"`
 	Accepted    *GateAccepted `json:"accepted,omitempty"`
+	// Recorded: per una versione già installata, la decisione che il gate ha registrato quando è stata installata
+	// (L28): una versione in produzione non si valuta «adesso» e non risulta mai «bloccata».
+	Recorded *GateRecorded `json:"recorded,omitempty"`
 	// Per il rimando alla regola e all'override.
 	CanOverride bool `json:"can_override,omitempty"`
 }
@@ -112,10 +124,21 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				g.Reasons = append(g.Reasons, r)
 			}
 		}
+		if it.Installed {
+			// Già in produzione: non si valuta «adesso» (la finestra di oggi non dice nulla su ciò che è già uscito).
+			// Vale la decisione registrata quando è stata installata; se non c'è, lo dice «accepted».
+			g.Blocked, g.Reasons = false, []GateReason{}
+			if g.Recorded, err = s.recordedDecision(ctx, tx, o.Application.ID, o.Environment, it.Version); err != nil {
+				return nil, false, err
+			}
+			if g.Recorded != nil {
+				g.Result = g.Recorded.Outcome
+			}
+		}
 		if g.Accepted, err = s.acceptedBy(ctx, tx, o, it); err != nil {
 			return nil, false, err
 		}
-		if g.Blocked {
+		if g.Blocked && !it.Installed {
 			ab, err := s.abilityOf(ctx, tx, actor, policies, o.Application.ID, o)
 			if err != nil {
 				return nil, false, err
@@ -163,4 +186,34 @@ func (s *Service) acceptedBy(ctx context.Context, tx pgx.Tx, o *GateOutcome, it 
 		return &GateAccepted{How: AcceptedIgnored, At: &at}, nil
 	}
 	return nil, nil
+}
+
+// recordedDecision è l'ultima decisione registrata dal gate per la versione nell'ambiente, con l'istante dell'ultima
+// installazione riuscita se c'è. Nessuna decisione: nil.
+func (s *Service) recordedDecision(ctx context.Context, tx pgx.Tx, appID, env, version string) (*GateRecorded, error) {
+	var r GateRecorded
+	var change *string
+	err := tx.QueryRow(ctx, `select outcome, overridden, change_number, created_at from gate_decisions
+		where application_element_id::text = $1 and lower(environment) = lower($2) and lower(version) = lower($3)
+		order by created_at desc limit 1`, appID, env, version).Scan(&r.Outcome, &r.Overridden, &change, &r.At)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if change != nil {
+		r.Change = *change
+	}
+	var started time.Time
+	err = tx.QueryRow(ctx, `select d.started_at from deployments_live d
+		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+		where d.application_element_id::text = $1 and lower(e.name) = lower($2) and lower(d.version) = lower($3) and d.status = 'succeeded'
+		order by d.started_at desc limit 1`, appID, env, version).Scan(&started)
+	if err == nil {
+		r.At = started
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	return &r, nil
 }

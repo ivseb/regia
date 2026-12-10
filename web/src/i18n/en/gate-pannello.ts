@@ -18,6 +18,7 @@ export default {
   "gate.pannello.mostraMotivi": "Show the reasons",
   "gate.pannello.nonSo": "I don't know which version to check in {env}: no planned release, no deployment and no pipeline request. Enter the version and the change.",
 
+  "gate.pannello.installataSenza": "This version is already installed in {env}: it is not evaluated now. The pipeline did not ask the gate before installing it, so there is no recorded decision. For another case use the test below.",
   "gate.pannello.lead.pass": "Cleared.",
   "gate.pannello.lead.warn": "Cleared with warnings.",
   "gate.pannello.lead.fail": "Blocked.",

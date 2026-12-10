@@ -16,6 +16,7 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { Markdown } from "../markdown";
 import { nomeAmbiente } from "../ambienti";
+import { Registrata } from "./GateRilascio";
 
 // ---------------------------------------------------------------------
 // Pezzi comuni
@@ -283,7 +284,13 @@ function Cell({ cell }: { cell: GateCell }) {
         </span>
       </div>
       {cell.needs_input && <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">{tr("gate.pannello.nonSo", { env: nomeAmbiente(cell.environment) })}</p>}
-      {o && (
+      {/* L28: la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
+      {o && cell.installed && (
+        <p className="m-0 max-w-3xl text-[13.5px]" data-testid="gate-frase" data-installata="true">
+          {cell.recorded ? <><span className="font-semibold">{tr("rilasci.gate.installata.titolo")}</span>: <Registrata g={cell} /></> : tr("gate.pannello.installataSenza", { env: nomeAmbiente(cell.environment) })}
+        </p>
+      )}
+      {o && !cell.installed && (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <Verdict o={o} />
           <button className="ml-auto text-[12px] text-accent underline" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -291,8 +298,8 @@ function Cell({ cell }: { cell: GateCell }) {
           </button>
         </div>
       )}
-      {o && open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
-      {o && <OverrideAction cell={cell} outcome={o} prova={prova} />}
+      {o && !cell.installed && open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
+      {o && !cell.installed && <OverrideAction cell={cell} outcome={o} prova={prova} />}
       {probing ? (
         <Prova cell={cell} onClose={() => setProbing(false)} />
       ) : (

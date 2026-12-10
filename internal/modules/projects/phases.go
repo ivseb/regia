@@ -370,6 +370,45 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 	return nil
 }
 
+// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta
+// (L3). Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
+// (projectFacts), che a loro volta leggono il piano.
+func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, el *engine.Element, phases []Phase) error {
+	ask := func(ph Phase) bool { return ph.GateEnabled && (ph.GateStatus == "open" || ph.GateStatus == "rejected") }
+	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
+		return nil
+	}
+	id, body, err := s.ap.FirstBody(ctx, tx, el, GatePolicyStage)
+	if err != nil || id == "" {
+		return err
+	}
+	members, err := bodyMembers(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	var meeting *time.Time
+	if err := tx.QueryRow(ctx, `select min(scheduled_at) from meetings where body_id::text = $1 and status = 'planned' and scheduled_at >= now()`, id).Scan(&meeting); err != nil {
+		return err
+	}
+	for i := range phases {
+		if ask(phases[i]) {
+			phases[i].GateBody, phases[i].GateBodyMembers, phases[i].GateMeetingAt = body, members, meeting
+		}
+	}
+	return nil
+}
+
+// bodyMembers: chi fa parte dell'organo, chi vota prima.
+func bodyMembers(ctx context.Context, tx pgx.Tx, bodyID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `select m.display_name from governance_body_members bm
+		join members m on m.tenant_id = bm.tenant_id and m.id = bm.member_id
+		where bm.body_id::text = $1 order by bm.voting desc, m.display_name limit 12`, bodyID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // gateWaiting dice da quando aspetta il cancello in approvazione e, se decide un organo, quale, chi ne fa
 // parte e la prossima seduta in cui il progetto è all'ordine del giorno (verifica di usabilità, L3).
 func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) error {
@@ -387,13 +426,7 @@ func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) er
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `select m.display_name from governance_body_members bm
-		join members m on m.tenant_id = bm.tenant_id and m.id = bm.member_id
-		where bm.body_id::text = $1 order by bm.voting desc, m.display_name limit 12`, bodyID)
-	if err != nil {
-		return err
-	}
-	if ph.GateBodyMembers, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if ph.GateBodyMembers, err = bodyMembers(ctx, tx, bodyID); err != nil {
 		return err
 	}
 	err = tx.QueryRow(ctx, `select min(mt.scheduled_at) from meetings mt

@@ -67,7 +67,7 @@ func TestPortaleSollecitaECampiInterni(t *testing.T) {
 	dm := login(t, srv.URL, "dm@"+slug+".test", testPassword)
 
 	dr := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": "business_request", "title": "Cruscotto vendite",
-		"data": map[string]any{"description": "Serve un cruscotto.", "benefici_attesi": "Meno carta"}}, http.StatusCreated)
+		"data": map[string]any{"description": "Serve un cruscotto.", "fields": map[string]any{"benefici_attesi": "Meno carta"}}}, http.StatusCreated)
 	el := req.do("POST", "/api/v1/portal/drafts/"+dr["id"].(string)+"/submit", nil, http.StatusCreated)
 	id, key := el["id"].(string), el["key"].(string)
 	portalReq := func(u *user) map[string]any {

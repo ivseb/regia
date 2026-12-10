@@ -19,7 +19,7 @@ import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/Seduta
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import { NonSposta } from "./comitati/NonSposta";
-import { AvvisoConflitto, ContestoPunto, roleName } from "./comitati/ContestoPunto";
+import { AvvisoConflitto, ContestoPunto, RiepilogoConflitti, puntiConConflitto, roleName } from "./comitati/ContestoPunto";
 import { EsitiScopo, IntestazioneScopo, TipoPunto, esitoScopo, groupByPurpose, purposeOf, showHeads } from "./cab/AgendaPerScopo";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
@@ -719,6 +719,7 @@ export function MeetingPage({ id }: { id: string }) {
               {t("lavoro.governance.agenda")}
             </SectionTitle>
             {m.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.governance.noAgenda")}</p>}
+            <RiepilogoConflitti items={m.items} />
             {/* Ordine del giorno composto (ondata 3): i punti stanno raggruppati per scopo. */}
             {(() => {
               const gruppi = groupByPurpose(m.items);
@@ -727,7 +728,7 @@ export function MeetingPage({ id }: { id: string }) {
                   {showHeads(gruppi) && <IntestazioneScopo purpose={g.purpose} count={g.items.length} />}
                   <ol className="m-0 flex list-none flex-col p-0">
                     {g.items.map((it, i) => (
-                      <AgendaRow key={it.element_id} m={m} it={it} n={g.first + i} onDone={set} />
+                      <AgendaRow key={it.element_id} m={m} it={it} n={g.first + i} onDone={set} conflictCompact={puntiConConflitto(m.items) >= 2} />
                     ))}
                   </ol>
                 </div>
@@ -746,7 +747,7 @@ export function MeetingPage({ id }: { id: string }) {
   );
 }
 
-function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n: number; onDone: (m: MeetingDetail) => void }) {
+function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMore; it: AgendaItemMore; n: number; onDone: (m: MeetingDetail) => void; conflictCompact?: boolean }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -808,7 +809,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
           )
         )}
       </div>
-      <AvvisoConflitto it={it} />
+      <AvvisoConflitto it={it} compact={conflictCompact} />
       <ContestoPunto it={it} />
       {it.outcome && (it.conditions || it.note) && (
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
@@ -979,10 +980,10 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
       <SectionTitle>{t("lavoro.governance.attendance")}</SectionTitle>
       <p className={`m-0 flex items-baseline gap-2 ${q.reached ? "text-ok" : "text-danger"}`}>
         <span className="font-mono text-[22px] font-bold tabular">
-          {q.present}/{q.required}
+          {q.present}
         </span>
         <span className="text-[12.5px]">
-          {t("lavoro.governance.quorumLine", { required: q.required, voting: q.voting, status: q.reached ? t("lavoro.governance.quorumReached") : t("lavoro.governance.quorumNot") })}
+          {t("lavoro.governance.quorumLine", { count: q.present, required: q.required, voting: q.voting, status: q.reached ? t("lavoro.governance.quorumReached") : t("lavoro.governance.quorumNot") })}
         </span>
       </p>
       <ul className="m-0 flex list-none flex-col p-0">

@@ -849,9 +849,12 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
+		join options ro on ro.tenant_id = r.tenant_id and ro.id = r.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where o.name = any($2)
+		  -- N14: la valutazione d'impatto di una richiesta conclusa o respinta non è più una cosa da fare.
+		  and r.resolved_at is null and ro.category not in ('done', 'cancelled')
 		  and (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		               where sh.element_id = e.id and ro.key in ('team_lead', 'technical_analyst')
 		                 and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))

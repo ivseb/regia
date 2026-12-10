@@ -183,6 +183,9 @@ export type GateCell = {
   source: CellSource;
   planned_for?: string;
   needs_input?: boolean;
+  /** La versione gira già nell'ambiente: non si valuta «adesso», vale `recorded` (assente: la pipeline non ha chiesto il gate). */
+  installed?: boolean;
+  recorded?: GateRecorded;
   /** L'override per questo esito: come per le decisioni (can_override, override_by, override_max_hours), più «già in attesa». */
   can_override?: boolean;
   override_by?: string[];
@@ -243,6 +246,8 @@ export type GatePolicyVersion = {
 export type ReleaseGateItem = { application: string; version: string; change?: string; environment?: string; installed?: boolean };
 /** Come si è andati avanti senza il via libera pieno: un override, il gate in avviso, la pipeline che non ha atteso. */
 export type GateAccepted = { how: "override" | "warn" | "ignored" | "no_decision"; by?: string; approved_by?: string[]; at?: string; reason?: string };
+/** La decisione registrata per una versione già installata: che cosa rispose il gate, per quale change, quando. */
+export type GateRecorded = { outcome: GateResult; overridden?: boolean; change?: string; at: string };
 export type ReleaseGate = {
   application: GateRef;
   version: string;
@@ -254,6 +259,8 @@ export type ReleaseGate = {
   /** Solo i motivi che non passano. */
   reasons: GateReason[];
   accepted?: GateAccepted;
+  /** Versione già installata: la decisione di quando è stata installata (non la valutazione di adesso). */
+  recorded?: GateRecorded;
   can_override?: boolean;
 };
 

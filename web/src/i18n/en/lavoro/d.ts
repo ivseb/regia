@@ -374,6 +374,8 @@ export default {
   "lavoro.elementpage.add": "Add",
   "lavoro.elementpage.markdownHelp": "**bold**, *italic*, lists with “-”, [link](https://…)",
   "lavoro.elementpage.noDescription": "No description.",
+  "lavoro.elementpage.descriptionAll": "Show the whole description",
+  "lavoro.elementpage.descriptionLess": "Show less",
   "lavoro.elementpage.tabs": "Tabs",
   "lavoro.elementpage.noApprovals": "No approval requests yet. One is opened when the request moves to the approval stage.",
   "lavoro.elementpage.activityFilter": "Activity filter",

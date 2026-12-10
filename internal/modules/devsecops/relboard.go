@@ -81,7 +81,9 @@ type RelGroup struct {
 	Missing     []RelMissing  `json:"missing"`
 	Done        bool          `json:"done"`
 	CertifiedAt *time.Time    `json:"certified_at"`
-	CertPath    string        `json:"cert_path"`
+	// CertifiedBy: chi ha generato l'ultima certificazione (L31: chi ha accettato di andare avanti).
+	CertifiedBy *string `json:"certified_by"`
+	CertPath    string  `json:"cert_path"`
 	// Certified: le versioni che la certificazione più recente copre (R9: «certificato» vale per quelle versioni).
 	// CertStale: i componenti di oggi che la certificazione non copre, «nome versione»: va rifatta.
 	Certified []CertedItem `json:"certified"`
@@ -139,6 +141,7 @@ type relChange struct {
 	aliases           []string
 	request           *Ref
 	certified         *time.Time
+	certifiedBy       *string
 	// certItems: le versioni dell'istantanea più recente (rilasci della pipeline) e le versioni dei rilasci pianificati.
 	certItems    []CertedItem
 	certPlanned  []string
@@ -147,7 +150,9 @@ type relChange struct {
 
 func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*relChange, error) {
 	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.title, c.provisional, c.kind = 'version', c.aliases, re.ref, re.title, coalesce(ro.name, ''),
-			(select max(rc.generated_at) from release_certifications rc where rc.change_id = c.id)
+			(select max(rc.generated_at) from release_certifications rc where rc.change_id = c.id),
+			(select m.display_name from release_certifications rc join members m on m.tenant_id = rc.tenant_id and m.id = rc.generated_by
+				where rc.change_id = c.id order by rc.version desc limit 1)
 		from changes c
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
@@ -160,7 +165,7 @@ func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*r
 		c := &relChange{}
 		var key, title *string
 		var state string
-		if err := rows.Scan(&c.id, &c.number, &c.title, &c.provisional, &c.own, &c.aliases, &key, &title, &state, &c.certified); err != nil {
+		if err := rows.Scan(&c.id, &c.number, &c.title, &c.provisional, &c.own, &c.aliases, &key, &title, &state, &c.certified, &c.certifiedBy); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -424,7 +429,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 	}
 	if ch != nil {
-		g.ChangeID, g.Request, g.CertifiedAt, g.CertPath = ch.id, ch.request, ch.certified, certPath(ch.number)
+		g.ChangeID, g.Request, g.CertifiedAt, g.CertifiedBy, g.CertPath = ch.id, ch.request, ch.certified, ch.certifiedBy, certPath(ch.number)
 		if !ch.own {
 			g.Change, g.Provisional, g.Title = ch.number, ch.provisional, ch.title
 		}

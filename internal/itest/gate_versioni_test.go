@@ -110,6 +110,13 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 	if out["can_configure"] != true {
 		t.Fatalf("l'amministratore configura il gate: %v", out["can_configure"])
 	}
+	// L28: una versione già installata non si valuta «adesso»: non risulta mai bloccata, e dice che la pipeline
+	// non ha chiesto il gate (nessuna decisione registrata).
+	out = admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0", "environment": "prod", "installed": true}}}, http.StatusOK)
+	gs = list(out["items"])
+	if len(gs) != 1 || obj(gs[0])["blocked"] == true || len(list(obj(gs[0])["reasons"])) != 0 || obj(obj(gs[0])["accepted"])["how"] != "no_decision" || obj(gs[0])["recorded"] != nil {
+		t.Fatalf("versione già installata valutata come adesso: %v", out)
+	}
 	// Senza ambiente indicato si sceglie la produzione con regole; un'applicazione sconosciuta si salta.
 	out = admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0"}, map[string]any{"application": "NESSUNA", "version": "1"}}}, http.StatusOK)
 	if len(list(out["items"])) != 0 && len(list(out["items"])) != 1 {

@@ -84,11 +84,40 @@ export function roleName(c: Conflict, t: ReturnType<typeof useT>): string {
   return k ? t(k) : c.role_name.toLowerCase();
 }
 
+/** I punti della seduta che hanno un possibile conflitto d'interesse. */
+export function puntiConConflitto(items: AgendaItemMore[]): number {
+  return items.filter((i) => (i.conflicts ?? []).length > 0).length;
+}
+
+/**
+ * N17: con il conflitto su più punti l'avviso per esteso (titolo, suggerimento, «nessun blocco») sta una volta sola in
+ * cima all'ordine del giorno; ogni punto ripete solo chi è coinvolto, in una riga. Con un punto solo resta com'era.
+ */
+export function RiepilogoConflitti({ items }: { items: AgendaItemMore[] }) {
+  const t = useT();
+  const n = puntiConConflitto(items);
+  if (n < 2) return null;
+  return (
+    <div role="note" className="flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]" data-testid="riepilogo-conflitti">
+      <span className="font-semibold">{t("governance.sedute.conflict.summary", { count: n })}</span>
+      <span className="text-muted">{t("governance.sedute.conflict.advice")}</span>
+    </div>
+  );
+}
+
 /** L'avviso visibile a tutti i membri: chi del comitato ha un ruolo sulla richiesta e il suggerimento di astenersi. */
-export function AvvisoConflitto({ it }: { it: AgendaItemMore }) {
+export function AvvisoConflitto({ it, compact = false }: { it: AgendaItemMore; compact?: boolean }) {
   const t = useT();
   const cs = it.conflicts ?? [];
   if (cs.length === 0) return null;
+  if (compact) {
+    return (
+      <p role="note" className="m-0 ml-9 border-l-2 border-flag pl-2 text-[12.5px]" data-testid="avviso-conflitto">
+        <span className="font-semibold">{t("governance.sedute.conflict.title")}:</span>{" "}
+        {cs.map((c) => t(c.is_chair ? "governance.sedute.conflict.compactChair" : "governance.sedute.conflict.compact", { name: c.name, role: roleName(c, t) })).join(", ")}
+      </p>
+    );
+  }
   return (
     <div role="note" className="ml-9 flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]" data-testid="avviso-conflitto">
       <span className="font-semibold">{t("governance.sedute.conflict.title")}</span>

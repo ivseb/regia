@@ -19,5 +19,12 @@ export default {
   "rilasci.gate.tag": "bloccato dal gate",
   "rilasci.gate.sintesi": { zero: "Nessuna regola non soddisfatta.", one: "{count} regola non soddisfatta.", other: "{count} regole non soddisfatte." },
   "rilasci.gate.tuttiMotivi": "Tutti i motivi ({count})",
+  "rilasci.gate.installata.titolo": "Versione già installata",
+  "rilasci.gate.installata": "installata il {when}{change}: {esito}.",
+  "rilasci.gate.installata.change": " con {change}",
+  "rilasci.gate.installata.esito.pass": "gate superato",
+  "rilasci.gate.installata.esito.warn": "gate superato con avvisi",
+  "rilasci.gate.installata.esito.override": "gate superato con un override approvato",
+  "rilasci.gate.installata.esito.fail": "il gate aveva detto no",
   "rilasci.gate.menoMotivi": "Mostra meno motivi",
 } satisfies Source;

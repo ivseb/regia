@@ -166,6 +166,8 @@ export type Rilascio = {
   missing: { code: "expected" | "hotfix" | "provisional" | "scan" | "tests" | "quality" | "review" | "approval" | "install" | "note"; names: string[]; text?: string }[];
   done: boolean;
   certified_at: string | null;
+  /** Chi ha generato l'ultima certificazione. */
+  certified_by?: string | null;
   cert_path: string;
   /** Le versioni che la certificazione copre, e i componenti di oggi che non copre («nome versione»). */
   certified?: { service: string; version: string; planned: boolean }[];

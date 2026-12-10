@@ -14,7 +14,7 @@ import { nomeAmbiente } from "../../ambienti";
 type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 
 /** Che cosa succede e perché conta, a parole. */
-function racconta(d: Decisione): { che: string; perche: string } {
+export function racconta(d: Decisione): { che: string; perche: string } {
   const terze = tr("pannelli.dec.terze");
   switch (d.code) {
     case "kev":

@@ -7,6 +7,7 @@ import { cleanConditions, type ConditionInput, type ConditionTodo } from "./comi
 import type { AgendaTodo } from "./agendaApi";
 import type { ConfirmKind } from "./indietroApi";
 import type { Remedy } from "./pages/Rimedio";
+import type { Decisione } from "./pannelliApi";
 
 const q = encodeURIComponent;
 
@@ -175,7 +176,7 @@ export type Todo = {
   /** Rilasci pianificati e oltre la data prevista, per chi li gestisce (L32). */
   releases?: { planned: number; late: number } | null;
   /** Le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce rilasci o DevSecOps (R11). */
-  to_decide?: { count: number; products: number } | null;
+  to_decide?: { count: number; products: number; top?: Decisione[] } | null;
   /** Vulnerabilità da correggere senza assegnatario: solo per chi decide da sicurezza. */
   unowned_vulns?: { open: number; critical: number } | null;
   silenced: string[];

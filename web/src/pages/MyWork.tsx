@@ -117,9 +117,18 @@ export function MyWork() {
               ))}
             </section>
           ))}
-        {mine.data && open === 0 && <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>}
+        {mine.data && open === 0 && plan.length === 0 && <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>}
+        {/* L17: la prima parte è vuota ma il lavoro c'è, nei progetti: lo dice e porta lì. */}
+        {mine.data && open === 0 && plan.length > 0 && (
+          <p className="m-0 text-muted" data-testid="mywork-solo-progetti">
+            {t("lavoro.mywork.noOpenPlan", { count: plan.length })}{" "}
+            <button type="button" className="text-accent underline" onClick={() => document.getElementById("mywork-dai-progetti")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              {t("lavoro.mywork.goToProjects")}
+            </button>
+          </p>
+        )}
         {plan.length > 0 && (
-          <section aria-label={t("lavoro.mywork.fromProjects")} className="flex flex-col gap-2">
+          <section id="mywork-dai-progetti" aria-label={t("lavoro.mywork.fromProjects")} className="flex scroll-mt-16 flex-col gap-2">
             <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">{t("lavoro.mywork.fromProjects")}</h2>
             <p className="m-0 text-[12.5px] text-muted">{t("lavoro.mywork.fromProjectsHint")}</p>
             <ul className="m-0 flex list-none flex-col p-0">
