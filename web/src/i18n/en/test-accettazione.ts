@@ -102,7 +102,7 @@ export default {
   "test.firma.noCases": "No case planned.",
   "test.firma.defects": "Open defects",
   "test.firma.noDefects": "No open defect.",
-  "test.firma.matrix": "Traceability",
+  "test.firma.matrixOpen": "Full traceability",
   "test.firma.matrixHint": "The first rows of the project matrix: requirements without cases come first.",
   "test.firma.matrixCount": "Showing {shown} rows of {total}; {uncovered} without cases.",
   "test.firma.note": "Note",

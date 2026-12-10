@@ -145,12 +145,14 @@ function AcceptanceBody({ r }: { r: AcceptanceReview }) {
         </ul>
       </section>
       {r.matrix.total > 0 && (
-      <section className="flex flex-col gap-2" aria-label={t("test.firma.matrix")}>
-        <SectionTitle>{t("test.firma.matrix")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("test.firma.matrixHint")}</p>
-        <p className="m-0 text-[12.5px] tabular">{t("test.firma.matrixCount", { shown: r.matrix.shown, total: r.matrix.total, uncovered: r.matrix.uncovered })}</p>
-        <TraceTable rows={r.matrix.rows} kinds={r.matrix.kinds} links={false} />
-      </section>
+      <details className="flex flex-col gap-2" data-testid="firma-tracciabilita">
+        <summary className="cursor-pointer text-[13px] text-accent underline">{t("test.firma.matrixOpen")}</summary>
+        <div className="mt-2 flex flex-col gap-2">
+          <p className="m-0 text-[12.5px] text-muted">{t("test.firma.matrixHint")}</p>
+          <p className="m-0 text-[12.5px] tabular">{t("test.firma.matrixCount", { shown: r.matrix.shown, total: r.matrix.total, uncovered: r.matrix.uncovered })}</p>
+          <TraceTable rows={r.matrix.rows} kinds={r.matrix.kinds} links={false} />
+        </div>
+      </details>
       )}
     </div>
   );

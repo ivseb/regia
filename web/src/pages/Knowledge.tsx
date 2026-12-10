@@ -26,6 +26,7 @@ import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { FirmaInAttesa } from "./FirmaInAttesa";
+import { useRegolaDocumenti } from "./useRegolaDocumenti";
 import type { ApprovalRequestMore } from "../approvazioniApi";
 
 // Knowledge (piano, passo 19; replica/knowledge.md): «Documenti» con gli spazi e le pagine
@@ -1233,17 +1234,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
         )}
         {p.controlled && <ControlledPanel d={d} showApproved={showApproved} onToggle={() => onSearch({ ...search, approvata: !showApproved })} onControl={() => setDialog("control")} />}
         {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro» (seconda verifica per compiti, ondata B). */}
-        {!p.controlled && d.rights.write && !history && (
-          <section aria-label={t("ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">
-            <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-              <span className="label">{t("ondata2.b.doc.bozza.titolo")}</span>
-              <span className="text-muted">{t("ondata2.b.doc.bozza.testo")}</span>
-            </span>
-            <button type="button" className="btn" onClick={() => setDialog("control")}>
-              {t("ondata2.b.doc.bozza.azione")}
-            </button>
-          </section>
-        )}
+        {!p.controlled && d.rights.write && !history && <NonControllato pageKey={p.key} onControl={() => setDialog("control")} />}
         {p.controlled && !history && <ReadingsNotice pageKey={p.key} />}
         {history ? (
           <History d={d} search={search} onSearch={onSearch} />
@@ -1767,10 +1758,10 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  // K6: se il documento è già controllato la periodicità resta quella che è (anche «nessuna»): il 12 si propone solo
-  // quando lo si rende controllato adesso.
+  // K6: la finestra si apre con la periodicità che il documento ha già; se non ne ha, «Nessuna»: chi salva non
+  // attiva una revisione periodica senza saperlo.
   const [controlled, setControlled] = useState(true);
-  const [months, setMonths] = useState<string>(d.page.review_months ? String(d.page.review_months) : d.page.controlled ? "" : "12");
+  const [months, setMonths] = useState<string>(d.page.review_months ? String(d.page.review_months) : "");
   const [reviewers, setReviewers] = useState<string[]>(d.reviewers.map((r) => r.id));
   const [approvers, setApprovers] = useState<string[]>(d.approvers.map((r) => r.id));
   // Dopo il salvataggio di un documento già approvato: la proposta di avviare subito la nuova revisione.
@@ -1854,6 +1845,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
               {picker(t("knowledge.main.panel.reviewers"), reviewers, setReviewers)}
               {picker(t("knowledge.main.panel.approvers"), approvers, setApprovers)}
             </div>
+            <ComeSiFirma />
           </>
         )}
         {/* Senza revisori e approvatori «Invia in revisione» resta bloccato: si chiedono qui. */}
@@ -1865,6 +1857,46 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Pagina non controllata: «Bozza · non controllato». Se il piano documentale del progetto l'ha segnata completa (l'autore
+ * l'ha consegnata, senza approvatori), lo dice con le parole del piano: le due pagine non si contraddicono (N5). */
+function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
+  const t = useT();
+  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
+  const completo = doc.data?.status === "accepted" && !doc.data.has_approver;
+  return (
+    <section aria-label={t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">
+      <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
+        <span className="label">{t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")}</span>
+        <span className="text-muted">{t(completo ? "knowledge.nonControllato.completo.testo" : "ondata2.b.doc.bozza.testo")}</span>
+      </span>
+      <button type="button" className="btn" onClick={onControl}>
+        {t("ondata2.b.doc.bozza.azione")}
+      </button>
+    </section>
+  );
+}
+
+/** K1: come si firma un documento controllato (tutti o uno) secondo la regola vigente, con il collegamento alla regola
+ * solo per chi può cambiarla. */
+function ComeSiFirma() {
+  const t = useT();
+  const regola = useRegolaDocumenti();
+  const r = regola.data;
+  if (!r) return null;
+  const frase = r.mode === "any" ? t("knowledge.control.firma.uno") : r.mode === "all" ? t("knowledge.control.firma.tutti") : t("knowledge.control.firma.misto");
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" data-testid="controllo-come-si-firma">
+      <span className="font-semibold">{frase}</span>
+      <span className="text-muted">{t("knowledge.control.firma.regola")}</span>
+      {r.canEdit && (
+        <Link to="/configurazione/chi-approva" hash={`chi-approva-${r.id}`} className="touch-44 inline-flex items-center text-accent underline md:min-h-0" data-testid="controllo-cambia-chi-approva">
+          {t("knowledge.control.firma.cambia")}
+        </Link>
+      )}
+    </p>
   );
 }
 

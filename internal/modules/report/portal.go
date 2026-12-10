@@ -712,6 +712,8 @@ type Action struct {
 	Label           string `json:"label"`
 	CommentRequired bool   `json:"comment_required"`
 	Blocked         string `json:"blocked,omitempty"`
+	// Missing: i campi obbligatori che mancano per il passaggio (B5): il portale li scrive sotto il pulsante spento.
+	Missing []string `json:"missing,omitempty"`
 }
 
 // PortalRequest: solo le richieste del membro (segnalatore o richiedente).
@@ -783,6 +785,10 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	out.Text = plainText(ps, el.State, desc[el.State])
+	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla (N9).
+	if onlyDecides && out.Text == defaultPhaseTexts["Bozza"] {
+		out.Text = "La richiesta è ancora una bozza: la completa e la invia chi l'ha aperta."
+	}
 	var main []string
 	for _, p := range phases {
 		if !p.OffPath {
@@ -859,7 +865,11 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
 	// e cosa vi succede, come per le fasi successive (verifica di usabilità B12).
 	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
-		out.NextStep = "Quando è completa, inviala: passerà a «" + main[1] + "»."
+		if onlyDecides {
+			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + main[1] + "»."
+		} else {
+			out.NextStep = "Quando è completa, inviala: passerà a «" + main[1] + "»."
+		}
 	case cur >= 0 && cur+1 < len(main):
 		nx := main[cur+1]
 		t := plainText(ps, nx, desc[nx])
@@ -966,6 +976,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if len(t.Blocked) > 0 {
 			a.Blocked = strings.Join(t.Blocked, "; ")
 		}
+		a.Missing = t.Missing
 		for _, g := range t.Gates {
 			if !g.Passed && a.Blocked == "" {
 				a.Blocked = g.Message
@@ -983,7 +994,8 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if out.Asks, err = requestDocs(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory)
+	draft := cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey
+	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory, draft, onlyDecides)
 	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
 		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
 		var hasSponsor bool
@@ -1196,13 +1208,20 @@ var defaultAskTexts = map[string]string{
 	"Stima di massima": "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 	"Prioritizzazione": "Niente da fare da parte tua: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 	"Approvazione":     "Niente da fare da parte tua, salvo che tu sia lo sponsor: in quel caso ti arriva la decisione da prendere.",
-	"Pianificazione":   "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo organizziamo noi.",
-	"In esecuzione":    "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo fanno i team.",
+	"Pianificazione":   "Per ora niente: se serve un tuo documento o una tua firma ti scriviamo qui e ti arriva una notifica; il resto lo organizziamo noi.",
+	"In esecuzione":    "Per ora niente: se serve un tuo documento o una tua firma ti scriviamo qui e ti arriva una notifica; il resto lo fanno i team.",
+}
+
+// askTextsWithDocs: gli stessi passi quando la sezione «Cosa ti chiederemo» c'è davvero (ci sono documenti da scrivere
+// o da approvare): solo allora si rimanda a lei (N10).
+var askTextsWithDocs = map[string]string{
+	"Pianificazione": "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo organizziamo noi.",
+	"In esecuzione":  "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo fanno i team.",
 }
 
 // nextAsk dice che cosa serve da chi guarda: prima i documenti del piano che gli toccano (con la fase), poi il
 // testo della fase che viene. Una richiesta conclusa non chiede niente.
-func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string, asks []DocAsk, category string) string {
+func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string, asks []DocAsk, category string, draft, readOnly bool) string {
 	if category == "done" || category == "cancelled" {
 		return ""
 	}
@@ -1232,7 +1251,19 @@ func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string,
 		}
 		return text + "."
 	}
+	// Una bozza: serve che chi l'ha aperta la completi e la invii (N8); chi la legge soltanto non ha niente da fare.
+	if draft {
+		if readOnly {
+			return "Niente da fare da parte tua: la completa e la invia chi l'ha aperta."
+		}
+		return "Completala e inviala."
+	}
 	if cur >= 0 && cur+1 < len(main) {
+		if len(asks) > 0 {
+			if t := askTextsWithDocs[main[cur+1]]; t != "" {
+				return t
+			}
+		}
 		if t := defaultAskTexts[main[cur+1]]; t != "" {
 			return t
 		}

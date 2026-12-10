@@ -1032,6 +1032,18 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                     </button>
                   ))}
                 </div>
+                {/* B5: un pulsante spento dice perché, con i nomi dei campi. */}
+                {r.actions
+                  .filter((a) => !(replyToSend && a.to === sendAction!.to) && !!a.blocked)
+                  .map((a) => (
+                    <p key={a.to} className="m-0 max-w-2xl text-[13px] text-muted" data-testid="portale-azione-bloccata">
+                      {a.missing && a.missing.length > 0
+                        ? r.path[0]?.state === "current" && a.to === r.path[1]?.name
+                          ? t("portale.azione.mancaInvio", { fields: a.missing.join(", ") })
+                          : t("portale.azione.manca", { label: a.label, fields: a.missing.join(", ") })
+                        : t("portale.azione.bloccata", { label: a.label, why: (a.blocked ?? "").replace(/\.$/, "") })}
+                    </p>
+                  ))}
                 {resuming && (
                   <div className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3" data-testid="riprendi-conferma">
                     <p className="m-0 text-[13px]">{t("ritiroRichiedente.resume.what")}</p>

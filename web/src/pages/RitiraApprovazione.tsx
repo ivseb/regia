@@ -52,7 +52,7 @@ export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId
 }
 
 /** Scadenza della decisione e pulsante «Sollecita» per chi può sollecitare. */
-export function RemindApproval({ request, onDone }: { request: ApprovalRequestMore; onDone: () => void }) {
+export function RemindApproval({ request, onDone, noDueText }: { request: ApprovalRequestMore; onDone: () => void; noDueText?: string }) {
   const t = useT();
   // Chi ha ricevuto il sollecito (L8): «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
   const [sent, setSent] = useState<string[] | null>(null);
@@ -72,6 +72,7 @@ export function RemindApproval({ request, onDone }: { request: ApprovalRequestMo
           {request.overdue ? t("sollecito.overdue", { date: date(due) }) : t("sollecito.due", { date: date(due) })}
         </span>
       )}
+      {!due && noDueText && <span className="text-muted" data-testid="firma-senza-scadenza">{noDueText}</span>}
       {request.reminded_at && <span className="text-muted">{t("sollecito.last", { when: ago(request.reminded_at) })}</span>}
       {request.can_remind && !sent && (
         <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate()}>

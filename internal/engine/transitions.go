@@ -289,6 +289,8 @@ type TransitionView struct {
 	CommentRequired bool         `json:"comment_required"`
 	Gates           []GateResult `json:"gates"`
 	Blocked         []string     `json:"blocked"`
+	// Missing: i nomi dei campi obbligatori che mancano per arrivare alla fase (il portale li elenca sotto il pulsante).
+	Missing []string `json:"missing,omitempty"`
 	// Forward: il passaggio porta avanti nel percorso (la fase di arrivo viene dopo quella attuale e
 	// non è fuori percorso). È quello che l'interfaccia mette in primo piano, non «Rimanda» o «Respingi».
 	Forward bool `json:"forward"`
@@ -370,6 +372,7 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 				msg := requiredMessage(target.Name, missing)
 				v.Gates = append(v.Gates, GateResult{Key: "campi", Name: "Campi obbligatori", Message: msg})
 				v.Blocked = append(v.Blocked, msg)
+				v.Missing = missing
 			}
 			msg, err := s.approvalExitMissing(ctx, tx, el, fl, tr, target, lf)
 			if err != nil {

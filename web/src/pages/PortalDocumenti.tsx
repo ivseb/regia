@@ -47,7 +47,7 @@ export function DocumentiDaScrivere() {
   const shown = all ? items : items.slice(0, DOCS_IN_VIEW);
   return (
     <section className="flex flex-col gap-2" aria-label={t("portale.documenti.home.title")} data-testid="portale-documenti">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{open || ""}</span>}>{t("portale.documenti.home.title")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular" data-testid="portale-documenti-conto">{open === items.length ? items.length : t("portale.documenti.home.count", { open, total: items.length })}</span>}>{t("portale.documenti.home.title")}</SectionTitle>
       <p className="m-0 max-w-[70ch] text-[12.5px] text-muted">{t("portale.documenti.home.intro")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {shown.map((d) => {

@@ -102,7 +102,7 @@ export default {
   "test.firma.noCases": "Nessun caso pianificato.",
   "test.firma.defects": "Difetti aperti",
   "test.firma.noDefects": "Nessun difetto aperto.",
-  "test.firma.matrix": "Tracciabilità",
+  "test.firma.matrixOpen": "Tutta la tracciabilità",
   "test.firma.matrixHint": "Le prime righe della matrice del progetto: i requisiti senza casi stanno in cima.",
   "test.firma.matrixCount": "Mostrate {shown} righe su {total}; {uncovered} senza casi.",
   "test.firma.note": "Nota",

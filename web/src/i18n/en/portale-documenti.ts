@@ -16,6 +16,7 @@ export default {
   "portale.documenti.stato.nuovaVersione": "New version in draft",
   "portale.documenti.stato.completato": "Completed",
   "portale.documenti.home.title": "Documents to write",
+  "portale.documenti.home.count": "{open} to write out of {total}",
   "portale.documenti.home.showAll": "Show all ({count})",
   "portale.documenti.home.intro": "The project needs these documents and you are the one who writes them. When a document is ready, send it to review.",
   "portale.documenti.home.write": "Write",

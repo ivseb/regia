@@ -465,6 +465,8 @@ func (s *Service) PagePrint(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	it.Approvers = []string{}
 	it.Approved = it.ApprovedVersion != nil
 	var pk, pt, name *string
+	// Lo stato del documento nel piano (N5): la pagina lo dice con le stesse parole del piano.
+	_ = tx.QueryRow(ctx, `select status from ext_deliverable where internal and kb_page_id = $1 limit 1`, pg.ID).Scan(&it.Status)
 	_ = tx.QueryRow(ctx, `select pr.ref, pr.title, e.title from ext_deliverable d
 		join elements pr on pr.tenant_id = d.tenant_id and pr.id = d.project_id
 		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id

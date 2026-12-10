@@ -300,7 +300,7 @@ export type PortalRequest = {
   can_answer: boolean;
   my_role?: string;
   data: { label: string; value: string }[];
-  actions: { to: string; label: string; comment_required: boolean; blocked?: string }[];
+  actions: { to: string; label: string; comment_required: boolean; blocked?: string; missing?: string[] }[];
   /** «Non mi serve più»: ritira subito (mode now) o chiede di chiuderla a chi la segue (mode ask). */
   withdraw?: PortalWithdraw;
   /** L'ultimo passaggio di fase con il commento di chi l'ha fatto (back: tornata in bozza; outcome: respinta, sospesa…). */
