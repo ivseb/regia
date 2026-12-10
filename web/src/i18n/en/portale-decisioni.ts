@@ -4,6 +4,8 @@ import type it from "../it/portale-decisioni";
 export default {
   "portale.decisioni.title": "It is your turn to decide",
   "portale.decisioni.what": "What you approve",
+  "portale.decisioni.cr.ifApprove": "If you approve: the proposed deadline becomes the project's, with a new baseline. The budget does not change with this signature: it is updated with a revision in Finance.",
+  "portale.decisioni.cr.ifReject": "If you reject: today's deadline and budget stay; your reason stays in the change request's history.",
   "portale.decisioni.amount": "Total amount",
   "portale.decisioni.note": "Note or conditions",
   "portale.decisioni.noteHint": "Needed to defer, to reject and to approve with conditions. To simply approve you can leave it empty.",

@@ -13,6 +13,9 @@ import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { BudgetInDecisione } from "./BudgetInDecisione";
+import { projectsApi } from "../projectsApi";
+import { Markdown } from "../markdown";
+import { CRProposal } from "./progetti/ProjectBaseline";
 
 const KEY = ["portal", "decisioni"];
 
@@ -124,6 +127,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
         )}
       </dl>
       {item.approval_subject === "budget" && <BudgetInDecisione stepId={item.step_id} defaultOpen />}
+      {item.approval_subject === "change_request" && <CRInDecisione projectKey={item.element_key} stage={item.stage} />}
       {item.inline_decision ? (
         <>
           <label className="flex flex-col gap-1">
@@ -149,5 +153,29 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * La change request da decidere (verifica di usabilità B11, C28, C29): titolo, motivo con le strade proposte,
+ * scadenza e budget chiesti e che cosa succede se si approva o si respinge. Prima si leggeva solo «Change
+ * request: CR-1» e il resto stava nell'applicazione interna.
+ */
+function CRInDecisione({ projectKey, stage }: { projectKey: string; stage: string }) {
+  const t = useT();
+  const crKey = /\b[A-Z][A-Z0-9]*-\d+\b/.exec(stage)?.[0];
+  const list = useQuery({ queryKey: ["project-change-requests", projectKey], queryFn: () => projectsApi.changeRequests(projectKey), retry: false });
+  const cr = list.data?.items.find((c) => c.key === crKey) ?? list.data?.items.find((c) => c.status === "pending");
+  if (!cr) return null;
+  return (
+    <div className="flex flex-col gap-2 text-[14px]" data-testid="decisione-cr">
+      <p className="m-0 font-semibold">{cr.key} · {cr.title}</p>
+      {cr.reason && <div className="max-w-2xl"><Markdown text={cr.reason} /></div>}
+      <CRProposal cr={cr} />
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted">
+        <li>{t("portale.decisioni.cr.ifApprove")}</li>
+        <li>{t("portale.decisioni.cr.ifReject")}</li>
+      </ul>
+    </div>
   );
 }
