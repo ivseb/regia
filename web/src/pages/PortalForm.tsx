@@ -107,6 +107,28 @@ export function stepIncomplete(entry: EntryView, step: StepView, f: Form, custom
   });
 }
 
+/** Le etichette dei campi obbligatori visibili ancora vuoti nel passo: si scrivono sotto «Avanti» spento, non solo come asterischi. */
+export function useMissingInStep() {
+  const t = useT();
+  const std: Record<string, string> = {
+    requesting_unit_id: t("lavoro.portal.unitLabel"),
+    driver: t("lavoro.portal.whyLabel"),
+    desired_date: t("lavoro.portal.whenLabel"),
+    is_mandatory: t("lavoro.portal.mandatory"),
+  };
+  return (entry: EntryView, step: StepView, f: Form, custom: Record<string, unknown>, facts: Facts): string[] =>
+    step.fields.flatMap((sf) => {
+      if (!sf.required || !stdVisible(sf, facts)) return [];
+      if (sf.std) {
+        const v = (f as unknown as Record<string, unknown>)[sf.key];
+        const empty = typeof v === "boolean" ? !v : isEmpty(v);
+        return empty ? [sf.label || std[sf.key] || sf.key] : [];
+      }
+      const fv = entry.fields.find((x) => x.key === sf.key);
+      return fv && visibleIn(fv, facts) && isEmpty(custom[sf.key]) ? [sf.label || fv.name] : [];
+    });
+}
+
 /** Il primo passo: che cosa serve, sempre presente. */
 export function FirstStep({ entry, f, set, extra }: { entry: EntryView; f: Form; set: (k: keyof Form) => (e: { target: { value: string } }) => void; extra?: ReactNode }) {
   const t = useT();

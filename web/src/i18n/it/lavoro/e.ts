@@ -125,6 +125,7 @@ export default {
   "lavoro.portal.sending": "Invio…",
   "lavoro.portal.send": "Invia la richiesta",
   "lavoro.portal.next": "Avanti",
+  "lavoro.portal.nextNeeds": "Per andare avanti manca: {cosa}.",
   "lavoro.portal.saveLater": "Salva e continua dopo",
   "lavoro.portal.saving": "Salvataggio…",
   "lavoro.portal.draftSaved": "Bozza salvata {when}",

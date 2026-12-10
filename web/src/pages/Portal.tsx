@@ -14,7 +14,7 @@ import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRe
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useMissingInStep, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
@@ -499,6 +499,16 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
   const blockers = requiredForSend(entry, f);
   const blockedNow = blockers.length > 0;
   const canNext = cur === "cosa" ? f.title.trim().length > 0 && !blockers.includes("need") : stepView ? !stepIncomplete(entry, stepView, f, custom, facts) : true;
+  // Che cosa manca, a parole: «Avanti» e «Invia» spenti dicono perché (sul telefono il suggerimento al passaggio del mouse non c'è).
+  const missingIn = useMissingInStep();
+  const needLabel = entry.desc_label || t("lavoro.portal.sumNeed");
+  const missingHere =
+    cur === "cosa"
+      ? [...(f.title.trim() ? [] : [entry.title_label || t("lavoro.portal.sumRequest")]), ...(blockers.includes("need") ? [needLabel] : [])]
+      : stepView
+        ? missingIn(entry, stepView, f, custom, facts)
+        : [];
+  const missingAll = entry.steps.flatMap((s) => missingIn(entry, s, f, custom, facts));
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // Descrizione o unità mancanti non bloccano (gli obblighi sono quelli dell'organizzazione), ma prima dell'invio si chiede conferma.
   const missing = missingForSend(entry, f);
@@ -560,7 +570,11 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
               </div>
             </div>
           )}
-          {cur === "invio" && anyIncomplete && !blockedNow && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
+          {cur === "invio" && anyIncomplete && !blockedNow && (
+            <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="portale-mancano-risposte">
+              {missingAll.length > 0 ? t("lavoro.catalogo.missingNamed", { cosa: missingAll.join(", ") }) : t("lavoro.catalogo.missing")}
+            </p>
+          )}
           {cur === "invio" && ask && (
             <div role="alertdialog" aria-labelledby="mancano-titolo" className="flex flex-col gap-3 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
               <p id="mancano-titolo" className="m-0 font-semibold">
@@ -625,6 +639,11 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
               </>
             )}
           </div>
+          {cur !== "invio" && !canNext && missingHere.length > 0 && (
+            <p role="status" className="m-0 text-[13px] text-muted" data-testid="portale-manca-avanti">
+              {t("lavoro.portal.nextNeeds", { cosa: missingHere.join(", ") })}
+            </p>
+          )}
           {!edit && <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">{t("lavoro.portal.backToPortal")}</Link>}
         </form>
       </div>

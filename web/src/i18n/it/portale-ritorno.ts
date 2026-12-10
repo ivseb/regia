@@ -17,7 +17,7 @@ export default {
   "portale.ritorno.cancelEdit": "Annulla le modifiche",
   "portale.ritorno.edited": "Modifiche salvate. Quando è pronta, inviala.",
   "portale.ritorno.sponsor": "Sponsor",
-  "portale.ritorno.sponsorHint": "Chi, nella tua area, sostiene la richiesta e decide se finanziarla. Se non lo sai, lascia vuoto: lo indicherà il demand manager.",
+  "portale.ritorno.sponsorHint": "Chi, nella tua area, sostiene la richiesta e decide se finanziarla. Se non lo sai, lascia vuoto: lo indicherà il demand manager, la persona che raccoglie e valuta le richieste.",
   "portale.ritorno.sponsorSearch": "Cerca per nome",
   "portale.ritorno.sponsorResults": "Persone trovate",
   "portale.ritorno.sponsorNone": "Nessuna persona trovata con «{text}».",

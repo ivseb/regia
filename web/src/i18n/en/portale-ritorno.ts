@@ -16,7 +16,7 @@ export default {
   "portale.ritorno.cancelEdit": "Discard the changes",
   "portale.ritorno.edited": "Changes saved. When it is ready, send it.",
   "portale.ritorno.sponsor": "Sponsor",
-  "portale.ritorno.sponsorHint": "Who, in your area, backs the request and decides whether to fund it. If you don't know, leave it empty: the demand manager will set it.",
+  "portale.ritorno.sponsorHint": "Who, in your area, backs the request and decides whether to fund it. If you don't know, leave it empty: the demand manager, who collects and assesses requests, will set it.",
   "portale.ritorno.sponsorSearch": "Search by name",
   "portale.ritorno.sponsorResults": "People found",
   "portale.ritorno.sponsorNone": "Nobody found for “{text}”.",
