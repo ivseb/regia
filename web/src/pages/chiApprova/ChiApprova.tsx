@@ -103,7 +103,8 @@ function Indice({ ids }: { ids: string[] }) {
   return (
     <nav aria-label={t("chi.approva.indice.titolo")} className="flex min-w-0 flex-col gap-1" data-testid="chi-approva-indice">
       <h2 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("chi.approva.indice.titolo")}</h2>
-      <ul className="m-0 flex list-none flex-col p-0">
+      {/* A schermo largo su due colonne: l'indice resta breve anche con una dozzina di regole. */}
+      <ul className="m-0 grid list-none grid-cols-1 p-0 lg:grid-cols-2 lg:gap-x-8">
         {ids.map((id) => (
           <IndiceRiga key={id} id={id} />
         ))}
