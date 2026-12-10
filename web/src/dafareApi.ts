@@ -32,6 +32,9 @@ export type TodoDecision = InboxItem & {
   /** Eccezione su vulnerabilità: che cosa si chiede di non correggere, perché e fino a quando. */
   vuln_exception?: { code: string; reason: string; compensating: string; until: string; requested_by: string; total: number;
     findings: { id: string; cve: string; package: string; severity: string }[] };
+  /** Override del gate e deroghe: i dati per decidere senza aprire altro; per tutti, chi ha chiesto. */
+  context?: { requested_by?: string; application?: string; environment?: string; version?: string; hours?: number;
+    requirement?: string; reason?: string; compensating?: string; until?: string };
   /** Le prime righe della descrizione della richiesta. */
   summary?: string;
   /** Change request di progetto: il motivo e che cosa cambia. */

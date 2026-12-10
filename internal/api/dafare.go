@@ -58,6 +58,8 @@ type todoDecision struct {
 	ToApprove string `json:"to_approve,omitempty"`
 	ToReject  string `json:"to_reject,omitempty"`
 	ToDefer   string `json:"to_defer,omitempty"`
+	// Context: per override del gate e deroghe ai requisiti, i dati per decidere senza aprire altro (L33).
+	Context *todoContext `json:"context,omitempty"`
 	// Summary: l'inizio della descrizione, perché la scheda dica di cosa si tratta (verifica di usabilità C27).
 	Summary string `json:"summary,omitempty"`
 	// Change: per una change request di progetto, che cosa si chiede e perché.
@@ -642,6 +644,9 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			}
 		}
 	}
+	if err := todoDecisionContext(r.Context(), tx, out); err != nil {
+		return nil, err
+	}
 	if err := s.todoVulnExceptions(r.Context(), tx, out); err != nil {
 		return nil, err
 	}
@@ -715,6 +720,89 @@ func (s *Server) todoVulnExceptions(ctx context.Context, tx pgx.Tx, out []todoDe
 	}
 	for i := range out {
 		out[i].VulnException = byStep[out[i].StepID]
+	}
+	return nil
+}
+
+// todoContext: che cosa si decide in un override del gate o in una deroga a un requisito. Prima la
+// decisione rapida in «Da fare» mostrava il solo titolo (verifica di usabilità L33).
+type todoContext struct {
+	RequestedBy  string `json:"requested_by,omitempty"`
+	Application  string `json:"application,omitempty"`
+	Environment  string `json:"environment,omitempty"`
+	Version      string `json:"version,omitempty"`
+	Hours        int    `json:"hours,omitempty"`
+	Requirement  string `json:"requirement,omitempty"`
+	Reason       string `json:"reason,omitempty"`
+	Compensating string `json:"compensating,omitempty"`
+	Until        string `json:"until,omitempty"`
+}
+
+// todoDecisionContext riempie Context: chi ha chiesto per ogni decisione, e i dati di override e deroghe.
+func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) error {
+	if len(out) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(out))
+	for _, d := range out {
+		ids = append(ids, d.StepID)
+	}
+	byStep := map[string]*todoContext{}
+	get := func(id string) *todoContext {
+		if byStep[id] == nil {
+			byStep[id] = &todoContext{}
+		}
+		return byStep[id]
+	}
+	rows, err := tx.Query(ctx, `select st.id::text, coalesce(m.display_name, '') from approval_steps st
+		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
+		left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
+		where st.id::text = any($1) and rq.subject in ('gate_override', 'exception', 'stage_gate')`, ids)
+	if err != nil {
+		return err
+	}
+	var id, by string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &by}, func() error {
+		if by != "" {
+			get(id).RequestedBy = by
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `select st.id::text, coalesce(app.title, ''), o.environment, coalesce(o.version, ''), o.reason, o.hours
+		from approval_steps st join gate_overrides o on o.tenant_id = st.tenant_id and o.approval_request_id = st.request_id
+		left join elements app on app.tenant_id = o.tenant_id and app.id = o.application_element_id
+		where st.id::text = any($1)`, ids)
+	if err != nil {
+		return err
+	}
+	var app, env, ver, reason string
+	var hours int
+	if _, err := pgx.ForEachRow(rows, []any{&id, &app, &env, &ver, &reason, &hours}, func() error {
+		c := get(id)
+		c.Application, c.Environment, c.Version, c.Reason, c.Hours = app, env, ver, reason, hours
+		return nil
+	}); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `select st.id::text, coalesce(rq.title, ''), x.reason, x.compensating, to_char(x.expires_on, 'YYYY-MM-DD')
+		from approval_steps st join ext_exception x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id
+		left join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.requirement_id
+		where st.id::text = any($1)`, ids)
+	if err != nil {
+		return err
+	}
+	var reqTitle, comp, until string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
+		c := get(id)
+		c.Requirement, c.Reason, c.Compensating, c.Until = reqTitle, reason, comp, until
+		return nil
+	}); err != nil {
+		return err
+	}
+	for i := range out {
+		out[i].Context = byStep[out[i].StepID]
 	}
 	return nil
 }

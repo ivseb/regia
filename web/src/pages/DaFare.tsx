@@ -251,6 +251,30 @@ export function decisionWhat(t: ReturnType<typeof useT>, d: Pick<TodoDecision, "
   }
 }
 
+/** Override, deroghe e cancelli: chi chiede, su quale applicazione e versione, perché e per quanto (L33). */
+function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
+  const t = useT();
+  const rows: [string, string][] = [];
+  if (c.application) rows.push([t("dafare.ctx.application"), [c.application, c.environment, c.version].filter(Boolean).join(" · ")]);
+  if (c.requirement) rows.push([t("dafare.ctx.requirement"), c.requirement]);
+  if (c.reason) rows.push([t("dafare.ctx.reason"), c.reason]);
+  if (c.compensating) rows.push([t("dafare.ctx.compensating"), c.compensating]);
+  if (c.hours) rows.push([t("dafare.ctx.duration"), t("dafare.ctx.hours", { count: c.hours })]);
+  if (c.until) rows.push([t("dafare.ctx.until"), fmtDate(c.until)]);
+  if (c.requested_by) rows.push([t("dafare.ctx.requestedBy"), c.requested_by]);
+  if (rows.length === 0) return null;
+  return (
+    <dl className="m-0 flex max-w-2xl flex-col gap-0.5 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-contesto">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex flex-wrap gap-x-2">
+          <dt className="text-muted">{k}</dt>
+          <dd className="m-0 [overflow-wrap:anywhere]">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   return (
@@ -357,6 +381,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           </ul>
         </details>
       )}
+      {d.context && <DecisionContext c={d.context} />}
       {/* Chi decide un'eccezione vede che cosa non si correggerebbe, perché e fino a quando. */}
       {d.vuln_exception && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-eccezione">
