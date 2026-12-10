@@ -1,6 +1,7 @@
 // Pianificare dal change (docs/rilasci.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
 // ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
 // Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
+import { nomeAmbiente } from "../../ambienti";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ function PlanRow({ r }: { r: ReleaseRow }) {
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5" data-testid="change-rilascio">
       <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular">{r.version}</Link>
       <span>{r.application || r.space || r.service}</span>
-      <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment || "—"}</span>
+      <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment ? nomeAmbiente(r.environment) : "—"}</span>
       <span className={r.status === "planned" ? "text-accent" : "text-muted"}>{t(STATUS_TEXT[r.status])}</span>
       <span className="tabular text-muted">{r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : ""}</span>
       {r.manual && <ManualNote m={r.manual} className="basis-full text-[12px] text-flag" testId="change-rilascio-a-mano" />}
@@ -120,7 +121,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
         <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
         <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
           <option value="">{t("ondata.rilasci.piano.ambiente_produzione")}</option>
-          {environments.map((e) => <option key={e} value={e}>{e}</option>)}
+          {environments.map((e) => <option key={e} value={e}>{nomeAmbiente(e)}</option>)}
         </Select>
       </label>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">

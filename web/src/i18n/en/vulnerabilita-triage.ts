@@ -63,6 +63,7 @@ export default {
   "vulnerabilita.cve.n_cve": { one: "{count} different CVE", other: "{count} different CVEs" },
   "vulnerabilita.cve.nessuna": "No CVE with these filters.",
   "vulnerabilita.cve.da_correggere": { zero: "Nothing to fix", one: "{count} to fix", other: "{count} to fix" },
+  "vulnerabilita.cve.pronte": { one: "{count} already fixed, waiting for the release", other: "{count} already fixed, waiting for the release" },
   "vulnerabilita.cve.in_applicazioni": { one: "in {count} application", other: "in {count} applications" },
   "vulnerabilita.cve.non_ci_riguardano": { one: "{count} not affected", other: "{count} not affected" },
   "vulnerabilita.cve.in_eccezione": { one: "{count} under exception", other: "{count} under exception" },

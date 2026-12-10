@@ -139,6 +139,7 @@ export default {
   "scheda.app.gateResult.pass": "passes",
   "scheda.app.gateResult.warn": "with warnings",
   "scheda.app.gateResult.fail": "blocked",
+  "scheda.app.gateResult.installed": "already installed",
   "scheda.app.gateCell": "{env}: {result}",
   "scheda.app.gateOverrides": { one: "{count} override pending", other: "{count} overrides pending" },
   "scheda.app.gateAll": "Gate panel",

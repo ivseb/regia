@@ -173,9 +173,8 @@ func (s *Service) acceptedBy(ctx context.Context, tx pgx.Tx, o *GateOutcome, it 
 	var outcome string
 	var overridden bool
 	var at time.Time
-	err := tx.QueryRow(ctx, `select outcome, overridden, created_at from gate_decisions
-		where application_element_id::text = $1 and lower(environment) = lower($2) and lower(version) = lower($3)
-		order by created_at desc limit 1`, o.Application.ID, o.Environment, it.Version).Scan(&outcome, &overridden, &at)
+	err := tx.QueryRow(ctx, `select outcome, overridden, created_at from gate_decisions g
+		where `+decisionAtInstall+` order by created_at desc limit 1`, o.Application.ID, o.Environment, it.Version).Scan(&outcome, &overridden, &at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &GateAccepted{How: AcceptedNoDecision}, nil
 	}
@@ -188,14 +187,21 @@ func (s *Service) acceptedBy(ctx context.Context, tx pgx.Tx, o *GateOutcome, it 
 	return nil, nil
 }
 
+// decisionAtInstall sceglie le decisioni del gate ($1 applicazione, $2 ambiente, $3 versione) prese prima dell'ultima
+// installazione riuscita, con qualche minuto di scarto tra gli orologi: una domanda fatta dopo non dice niente su come
+// la versione è uscita. Senza installazione nota valgono tutte.
+const decisionAtInstall = `g.application_element_id::text = $1 and lower(g.environment) = lower($2) and lower(g.version) = lower($3)
+	and g.created_at <= coalesce((select max(d.started_at) + interval '10 minutes' from deployments_live d
+		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+		where d.application_element_id = g.application_element_id and lower(e.name) = lower($2) and lower(d.version) = lower($3) and d.status = 'succeeded'), 'infinity'::timestamptz)`
+
 // recordedDecision è l'ultima decisione registrata dal gate per la versione nell'ambiente, con l'istante dell'ultima
 // installazione riuscita se c'è. Nessuna decisione: nil.
 func (s *Service) recordedDecision(ctx context.Context, tx pgx.Tx, appID, env, version string) (*GateRecorded, error) {
 	var r GateRecorded
 	var change *string
-	err := tx.QueryRow(ctx, `select outcome, overridden, change_number, created_at from gate_decisions
-		where application_element_id::text = $1 and lower(environment) = lower($2) and lower(version) = lower($3)
-		order by created_at desc limit 1`, appID, env, version).Scan(&r.Outcome, &r.Overridden, &change, &r.At)
+	err := tx.QueryRow(ctx, `select outcome, overridden, change_number, created_at from gate_decisions g
+		where `+decisionAtInstall+` order by created_at desc limit 1`, appID, env, version).Scan(&r.Outcome, &r.Overridden, &change, &r.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

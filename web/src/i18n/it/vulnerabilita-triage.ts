@@ -63,6 +63,7 @@ export default {
   "vulnerabilita.cve.n_cve": { one: "{count} CVE diversa", other: "{count} CVE diverse" },
   "vulnerabilita.cve.nessuna": "Nessuna CVE con questi filtri.",
   "vulnerabilita.cve.da_correggere": { zero: "Nulla da correggere", one: "{count} da correggere", other: "{count} da correggere" },
+  "vulnerabilita.cve.pronte": { one: "{count} già corretta, aspetta il rilascio", other: "{count} già corrette, aspettano il rilascio" },
   "vulnerabilita.cve.in_applicazioni": { one: "in {count} applicazione", other: "in {count} applicazioni" },
   "vulnerabilita.cve.non_ci_riguardano": { one: "{count} non ci riguarda", other: "{count} non ci riguardano" },
   "vulnerabilita.cve.in_eccezione": { one: "{count} in eccezione", other: "{count} in eccezione" },

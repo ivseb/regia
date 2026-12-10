@@ -140,6 +140,7 @@ export default {
   "scheda.app.gateResult.pass": "passa",
   "scheda.app.gateResult.warn": "con avvisi",
   "scheda.app.gateResult.fail": "bloccato",
+  "scheda.app.gateResult.installed": "già installata",
   "scheda.app.gateCell": "{env}: {result}",
   "scheda.app.gateOverrides": { one: "{count} override in attesa", other: "{count} override in attesa" },
   "scheda.app.gateAll": "Pannello del gate",

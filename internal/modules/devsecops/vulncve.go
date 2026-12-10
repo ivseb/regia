@@ -46,6 +46,9 @@ type CVERow struct {
 	// closed (niente di aperto: nessun triage da fare).
 	Triage     string `json:"triage"`
 	Statements int    `json:"statements"`
+	// Ready: tra quelle aperte, quante sono già corrette in una versione pronta e aspettano solo il rilascio (N2): la
+	// pagina Vulnerabilità non le conta tra quelle da correggere, e nemmeno l'elenco.
+	Ready int `json:"ready"`
 }
 
 // CVEList è una pagina della vista per CVE.
@@ -147,7 +150,45 @@ func (s *Service) ListCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		out.Items = append(out.Items, c)
 	}
 	rows.Close()
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || fl.Scoped || fl.Env != "" {
+		return out, err
+	}
+	return out, s.readyCVEs(ctx, tx, actor, fl, out.Items)
+}
+
+// readyCVEs segna, per ogni CVE, quante delle aperte sono già corrette e aspettano il rilascio: le righe «ready» della
+// pagina Vulnerabilità (interventions), così i due elenchi dicono la stessa cosa.
+func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, items []CVERow) error {
+	if len(items) == 0 {
+		return nil
+	}
+	list, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{MatrixFilter: MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}})
+	if err != nil {
+		return err
+	}
+	ids := []string{}
+	for _, it := range list.Items {
+		if it.State == InterventionReady {
+			ids = append(ids, it.FindingIDs...)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, "select f.cve, count(*)::int from findings f where f.id = any($1::uuid[]) and f.cve is not null and f.stage in "+openStages+" group by f.cve", ids)
+	if err != nil {
+		return err
+	}
+	ready := map[string]int{}
+	var cve string
+	var n int
+	if _, err := pgx.ForEachRow(rows, []any{&cve, &n}, func() error { ready[cve] = n; return nil }); err != nil {
+		return err
+	}
+	for i := range items {
+		items[i].Ready = min(ready[items[i].CVE], items[i].Open)
+	}
+	return nil
 }
 
 // CVEDetail è una CVE: ogni finding (tutti gli stadi), le dichiarazioni di triage e dove

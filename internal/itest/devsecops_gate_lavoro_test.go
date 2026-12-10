@@ -77,6 +77,30 @@ func TestGateDoveSiLavora(t *testing.T) {
 	if o := chgObj(pol["outcome"]); o["result"] != "pass" || !strings.Contains(jsonString(o["reasons"]), number+" è autorizzato") {
 		t.Fatalf("la 7.0.0 in produzione col change autorizzato non passa: %v", pol["outcome"])
 	}
+	// L28: della versione già installata vale la decisione presa prima di installarla, non una domanda fatta dopo; sulla
+	// decisione passata non si chiede l'override e la scheda dell'applicazione non dice «bloccato».
+	if _, err := e.d.Owner.Exec(ctx, `insert into gate_decisions (tenant_id, application_element_id, environment, version, outcome, raw_outcome, mode, overridden, digest, created_at)
+		select d.tenant_id, d.application_element_id, 'prod', '7.0.0', x.o, 'fail', 'block', x.o = 'pass', 'prova', d.started_at + x.dopo
+		from deployments d, (values ('pass', interval '-1 hour'), ('fail', interval '1 hour')) x(o, dopo)
+		where d.tenant_id = $1 and d.version = '7.0.0'`, e.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	pp := panel(e.admin, "POL")
+	if c := cellOf(pp, "POL", "7.0.0"); c == nil || c["installed"] != true || chgObj(c["recorded"])["outcome"] != "pass" {
+		t.Fatalf("decisione registrata della versione installata: %v", c)
+	}
+	viste := 0
+	for _, d := range chgList(pp["decisions"]) {
+		if x := chgObj(d); x["version"] == "7.0.0" {
+			if viste++; x["can_override"] == true || x["override_by"] != nil {
+				t.Fatalf("override offerto su una versione già installata: %v", x)
+			}
+		}
+	}
+	if viste != 2 {
+		t.Fatalf("decisioni della 7.0.0: %d", viste)
+	}
+
 	// R3: i link dei motivi portano a schede che esistono per quel tipo di elemento.
 	e.checkGateLinks(panel(e.rm, chgKey), panel(e.rm, "POL"), panel(e.rm, "SIN"))
 

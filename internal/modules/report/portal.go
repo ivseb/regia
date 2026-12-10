@@ -84,6 +84,9 @@ type PhaseText struct {
 // afterApproval apre il testo delle fasi che seguono l'approvazione.
 const afterApproval = "È approvata: "
 
+// draftReadOnly: il testo della bozza per chi la legge senza averla aperta (N9).
+const draftReadOnly = "La richiesta è ancora una bozza: la completa e la invia chi l'ha aperta."
+
 // defaultPhaseTexts spiegano le fasi del processo standard in parole semplici.
 var defaultPhaseTexts = map[string]string{
 	"Bozza":            "La richiesta è ancora una bozza: puoi modificarla e inviarla quando è pronta.",
@@ -569,6 +572,9 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out[i].Steps = len(paths[tk])
 		out[i].Step = slices.Index(paths[tk], out[i].Phase) + 1
 		out[i].Text = plainText(ps, out[i].Phase, "")
+		if out[i].Role != "" && out[i].Text == defaultPhaseTexts["Bozza"] {
+			out[i].Text = draftReadOnly // N9: chi la legge soltanto non la modifica né la invia
+		}
 	}
 	return out, nil
 }
@@ -789,7 +795,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	out.Text = plainText(ps, el.State, desc[el.State])
 	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla (N9).
 	if onlyDecides && out.Text == defaultPhaseTexts["Bozza"] {
-		out.Text = "La richiesta è ancora una bozza: la completa e la invia chi l'ha aperta."
+		out.Text = draftReadOnly
 	}
 	var main []string
 	for _, p := range phases {

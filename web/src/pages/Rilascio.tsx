@@ -582,7 +582,7 @@ function ItemRow({ i, id, canManage }: { i: ReleaseItem; id: string; canManage: 
 
 function Notes({ d }: { d: ReleaseDetail }) {
   const t = useT();
-  const md = releaseNotesMarkdown(d, (k, p) => t(k as Parameters<typeof t>[0], p), date);
+  const md = releaseNotesMarkdown(d, (k, p) => t(k as Parameters<typeof t>[0], p?.ambiente ? { ...p, ambiente: nomeAmbiente(String(p.ambiente)) } : p), date);
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const st = status.data;
   const canRewrite = !!st?.enabled && !!st.features?.bozze && st.budget.state !== "blocked" && d.items.length > 0;

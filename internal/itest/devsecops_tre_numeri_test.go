@@ -92,4 +92,12 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	if num(cves["total"]) != tutte {
 		t.Errorf("l'elenco per CVE ne conta %d, la pagina in tutto %d", num(cves["total"]), tutte)
 	}
+	// N2: le già corrette nella 1.1.0 si dicono anche nell'elenco, finché non arrivano in produzione; l'altra no.
+	pronte := map[string]int{}
+	for _, x := range list(cves["items"]) {
+		pronte[strings.ToLower(obj(x)["cve"].(string))] = num(obj(x)["ready"])
+	}
+	if pronte[strings.ToLower(mixed)] != 2 || pronte[strings.ToLower(single)] != 1 || pronte[strings.ToLower(shared)] != 2 {
+		t.Errorf("già corrette nell'elenco per CVE: %v", pronte)
+	}
 }

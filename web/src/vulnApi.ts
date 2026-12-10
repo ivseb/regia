@@ -265,6 +265,8 @@ export type CVERow = {
   fixed_in: string | null;
   triage: Triage;
   statements: number;
+  /** Tra quelle aperte, quante sono già corrette in una versione pronta e aspettano solo il rilascio. */
+  ready?: number;
 };
 export type Statement = {
   id: string;

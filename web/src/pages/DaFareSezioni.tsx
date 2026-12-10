@@ -329,7 +329,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     <Target it={it} className="btn touch-44 self-start no-underline">
       {t(label)}
       {/* K7: il pulsante dice su cosa agisce anche a chi legge con lo screen reader. */}
-      <span className="sr-only"> «{it.title}»</span>
+      {it.title && <span className="sr-only"> «{it.title}»</span>}
     </Target>
   );
   switch (it.kind) {

@@ -945,6 +945,10 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 						}
 					}
 				}
+				if c.Installed && cell.Result == "fail" {
+					// La versione gira già: non è «bloccata adesso», e non c'è niente da sbloccare (L28).
+					cell.Result, cell.Reasons = "installed", 0
+				}
 				if cell.Result == "fail" {
 					g.Failing++
 				}

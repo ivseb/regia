@@ -15,7 +15,7 @@ import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { Markdown } from "../markdown";
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
 import { Registrata } from "./GateRilascio";
 
 // ---------------------------------------------------------------------
@@ -279,7 +279,7 @@ function Cell({ cell }: { cell: GateCell }) {
             cell.version ? tr("gate.pannello.versione", { version: cell.version }) : "",
             src,
             cell.change ? tr("gate.pannello.change", { number: cell.change }) : "",
-            cell.production ? tr("governance.gatepanel.produzione").replace(/^ · /, "") : "",
+            serveEtichettaProduzione(cell.environment, cell.production) ? tr("governance.gatepanel.produzione").replace(/^ · /, "") : "",
           ].filter(Boolean).join(" · ")}
         </span>
       </div>

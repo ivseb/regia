@@ -508,6 +508,15 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {
 		return nil, err
 	}
+	// Una versione che gira già non si sblocca: sulle sue decisioni passate non si chiede l'override (L28).
+	for i := range p.Decisions {
+		d := &p.Decisions[i]
+		if slices.ContainsFunc(p.Cells, func(c GateCell) bool {
+			return c.Installed && c.Application.Key == d.Application.Key && strings.EqualFold(c.Environment, d.Environment) && strings.EqualFold(c.Version, d.Version)
+		}) {
+			d.CanOverride, d.OverrideBy = false, nil
+		}
+	}
 	where, arg := "o.application_element_id::text = $1", el.ID
 	switch el.TypeKey {
 	case "business_request":

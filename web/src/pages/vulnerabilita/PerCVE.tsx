@@ -51,7 +51,9 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
 }
 
 function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boolean; onOpen: () => void }) {
+  const pronte = c.ready ?? 0;
   const others = [
+    pronte > 0 ? tr("vulnerabilita.cve.pronte", { count: pronte }) : "",
     c.not_affected > 0 ? tr("vulnerabilita.cve.non_ci_riguardano", { count: c.not_affected }) : "",
     c.exception > 0 ? tr("vulnerabilita.cve.in_eccezione", { count: c.exception }) : "",
     c.closed > 0 ? tr("vulnerabilita.cve.chiuse", { count: c.closed }) : "",
@@ -71,12 +73,12 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
           </span>
         </div>
         <div className="min-w-0 text-[12.5px]">
-          <span className="font-medium tabular">{tr("vulnerabilita.cve.da_correggere", { count: c.open })}</span>
+          <span className="font-medium tabular">{tr("vulnerabilita.cve.da_correggere", { count: c.open - pronte })}</span>
           {c.open > 0 && <span className="block text-muted tabular">{tr("vulnerabilita.cve.in_applicazioni", { count: c.applications })}</span>}
           {others.length > 0 && <span className="block text-muted tabular">{others.join(" · ")}</span>}
         </div>
         <div className="min-w-0 text-[12.5px]">
-          <span className={`font-medium ${c.triage === "none" ? "text-flag" : c.triage === "closed" ? "text-muted" : ""}`}>{TRIAGE_NAME[c.triage]}</span>
+          {!(pronte > 0 && pronte === c.open) && <span className={`font-medium ${c.triage === "none" ? "text-flag" : c.triage === "closed" ? "text-muted" : ""}`}>{TRIAGE_NAME[c.triage]}</span>}
           {c.statements > 0 && <span className="block text-muted">{tr("vulnerabilita.cve.dichiarazioni", { count: c.statements })}</span>}
         </div>
         <div className="text-[12.5px] md:text-right"><DueCVE c={c} soon={soon} /></div>

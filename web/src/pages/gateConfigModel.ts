@@ -6,6 +6,7 @@ import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../
 import { phrase } from "../casa/gruppi";
 import { humanFact } from "./processEditor/model";
 import { nomeAmbiente } from "../ambienti";
+import { loc } from "../i18n/format";
 
 // I nomi dei dati (chiave → nome) per scrivere le condizioni a parole. Li registra chi ha letto la
 // configurazione del gate (la pagina e la vista d'insieme) prima di disegnare le righe.
@@ -36,8 +37,14 @@ export function paramsText(params: Record<string, unknown> | undefined): string 
     if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
     return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
   };
+  // I giorni si scrivono con il nome (1 = lunedì); un elenco vuoto non dice niente e non si mostra; «dalle» prima di «alle».
+  const weekday = (n: unknown) => new Intl.DateTimeFormat(loc(), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, Number(n))));
+  const vuoto = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
+  const ordine = (k: string) => (k === "days" ? 0 : k === "from" ? 1 : k === "to" ? 2 : 3);
   return Object.entries(params ?? {})
-    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : value(v)}`)
+    .filter(([, v]) => !vuoto(v))
+    .sort(([a], [b]) => ordine(a) - ordine(b))
+    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`)
     .join("; ");
 }
 
