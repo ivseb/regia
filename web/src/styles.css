@@ -134,8 +134,8 @@
 }
 
 /* Ondata 1 (lavoro): azioni negative meno evidenti; sul telefono i bersagli di approvazione hanno almeno 44 px. */
-.btn-quiet { border-color: transparent; color: var(--muted); font-weight: 500; }
-.btn-quiet:hover:not(:disabled) { color: var(--fg); border-color: var(--rule); }
+.btn-quiet:not(.btn-primary) { border-color: transparent; color: var(--muted); font-weight: 500; }
+.btn-quiet:hover:not(:disabled, .btn-primary) { color: var(--fg); border-color: var(--rule); }
 @media (max-width: 767px) {
   .touch-44 { min-height: 44px; min-width: 44px; justify-content: center; }
 }
