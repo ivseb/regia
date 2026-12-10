@@ -679,10 +679,35 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
   const t = useT();
   const refresh = useRefreshTodo();
   const [note, setNote] = useState("");
-  const submit = useMutation({ mutationFn: (w: TodoWeek) => tempoApi.submit(w.week), onSuccess: refresh });
+  // Dopo «Invia» la riga sparisce: resta scritto a chi è andata la settimana, con «Annulla» (ritira l'invio).
+  const [sent, setSent] = useState<{ week: string; who: string } | null>(null);
+  const submit = useMutation({
+    mutationFn: (w: TodoWeek) => tempoApi.submit(w.week),
+    onSuccess: (ts, w) => {
+      setNote("");
+      setSent({ week: w.week, who: ts.submit_to?.join(", ") || t("lavoro.timesheet.approverFallback") });
+      refresh();
+    },
+  });
+  const undo = useMutation({
+    mutationFn: (week: string) => tempoApi.withdraw(week),
+    onSuccess: () => {
+      setSent(null);
+      setNote(t("dafare.time.sendUndone"));
+      refresh();
+    },
+  });
   return (
     <Section module="work" id={SECTION_ID.time} title={t("dafare.sec.time")} count={weeks.length + reports.length} hint={t("dafare.hint.time")}>
-      <li className="list-none" role="status">{note && <span className="text-ok">{note}</span>}</li>
+      <li className="list-none" role="status">
+        {note && <span className="text-ok">{note}</span>}
+        {sent && (
+          <span className="flex flex-wrap items-center gap-2" data-testid="settimana-inviata">
+            <span className="text-ok">{t("dafare.time.sentTo", { week: weekLabel(sent.week), who: sent.who })}</span>
+            <button type="button" className="btn py-1" disabled={undo.isPending} onClick={() => undo.mutate(sent.week)}>{t("dafare.time.undoSend")}</button>
+          </span>
+        )}
+      </li>
       {weeks.map((w) => (
         <Card key={`${w.kind}-${w.member_id ?? "me"}-${w.week}`} label={weekLabel(w.week)}>
           <div className="flex flex-col gap-0.5">
@@ -721,7 +746,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
           <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="btn self-start no-underline">{r.draft ? t("dafare.report.continue") : t("dafare.report.write")}</Link>
         </Card>
       ))}
-      <li className="list-none"><ErrorNote error={submit.error} /></li>
+      <li className="list-none"><ErrorNote error={submit.error ?? undo.error} /></li>
     </Section>
   );
 }
