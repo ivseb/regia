@@ -57,12 +57,30 @@ type When struct {
 // Step: gli approvatori di un passo decidono in parallelo; i passi vanno in sequenza.
 type Step struct {
 	Approvers []Approver `json:"approvers"`
+	// Mode (K1): «all» = devono firmare tutti (ogni titolare del ruolo o membro del gruppo), «any» = ne basta
+	// uno (la prima firma chiude il passo). Vuoto = come «all» all'apertura di una richiesta nuova; le richieste
+	// già aperte senza modalità si chiudono come prima, con una firma.
+	Mode string `json:"mode,omitempty"`
+}
+
+const (
+	ModeAll = "all"
+	ModeAny = "any"
+)
+
+// stepMode: la modalità che una richiesta nuova registra sul passo.
+func stepMode(st Step) string {
+	if st.Mode == ModeAny {
+		return ModeAny
+	}
+	return ModeAll
 }
 
 type Approver struct {
 	Role   string `json:"role,omitempty"`   // ruolo stakeholder sull'elemento
 	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (organi.go)
 	Member string `json:"member,omitempty"` // membro preciso
+	Group  string `json:"group,omitempty"`  // id di un gruppo dell'organizzazione: decide chi ne è membro (K9)
 }
 
 // Facts sono i dati dell'elemento usati dalle condizioni; li fornisce il modulo di dominio.
@@ -305,6 +323,27 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				}
 				bodyID = &id
 			}
+			var groupID *string
+			if a.Group != "" {
+				// K9: un gruppo senza membri attivi lascerebbe la richiesta ferma.
+				var name string
+				var n int
+				err := tx.QueryRow(ctx, `select g.name, (select count(*) from group_effective_members(g.id) gm(member_id)
+					join members m on m.tenant_id = g.tenant_id and m.id = gm.member_id and m.status = 'active')
+					from groups g where g.id::text = $1`, a.Group).Scan(&name, &n)
+				if errors.Is(err, pgx.ErrNoRows) {
+					return "", false, engine.InvalidCode("validation.approval.group_gone", "approval",
+						"il gruppo che deve decidere non c'è più: cambia chi approva in «Chi approva»")
+				}
+				if err != nil {
+					return "", false, err
+				}
+				if n == 0 {
+					return "", false, engine.InvalidParams("validation.approval.group_empty", "approval", map[string]any{"group": name},
+						"il gruppo «%s» non ha membri attivi: aggiungili in «Persone e gruppi» o cambia chi approva in «Chi approva»", name)
+				}
+				groupID = &a.Group
+			}
 			if a.Role != "" {
 				if n, err := holders(ctx, tx, el.ID, a.Role); err != nil {
 					return "", false, err
@@ -313,15 +352,13 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 					if err != nil {
 						return "", false, err
 					}
-					// Con il nome del tipo («Progetto PRJ-3: manca «Sponsor»»): non sempre «sulla richiesta».
-					return "", false, engine.InvalidParams("validation.approval.role_missing", "approval",
-						map[string]any{"role": name, "role_key": a.Role, "type": el.TypeName, "key": el.Key},
-						"%s %s: manca «%s». Assegnalo in Persone e ruoli prima di chiedere l'approvazione", el.TypeName, el.Key, name)
+					// Dice anche dove si rimedia, secondo il tipo di elemento (vuoti.go, K9).
+					return "", false, roleMissing(el, a.Role, name)
 				}
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
-				approver_member_id, approver_body_id, approver_role_key) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6)`,
-				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role)); err != nil {
+				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8)`,
+				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role), groupID, stepMode(st)); err != nil {
 				return "", false, err
 			}
 		}
@@ -448,7 +485,9 @@ func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error
 	return n, err
 }
 
-// candidatesSQL: membri che possono decidere un passo ($1 = id del passo), prima delle deleghe.
+// candidatesSQL: membri che possono decidere un passo ($1 = id del passo), prima delle deleghe. Con l'ultimo
+// «except» (K1) chi ha già firmato un passo «devono firmare tutti» non lo firma due volte e non risulta più
+// tra chi deve decidere.
 const candidatesSQL = `
 	select st.approver_member_id from approval_steps st where st.id = $1 and st.approver_member_id is not null
 	union
@@ -459,12 +498,20 @@ const candidatesSQL = `
 	join stakeholders sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
 	left join lateral group_effective_members(sh.group_id) gm(member_id) on true
 	where st.id = $1
+	  and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id
+	    and (sg.member_id = sh.member_id or sg.member_id in (select group_effective_members(sh.group_id))))
 	union
 	select bm.member_id from approval_steps st
 	cross join lateral body_effective_members(st.approver_body_id) bm
 	where st.id = $1 and bm.voting
 	union
-	select pm.member_id from approval_step_members pm where pm.step_id = $1`
+	select pm.member_id from approval_step_members pm where pm.step_id = $1
+	union
+	select gm.member_id from approval_steps st
+	cross join lateral group_effective_members(st.approver_group_id) gm(member_id)
+	where st.id = $1 and st.approver_group_id is not null
+	except
+	select sg.member_id from approval_step_signatures sg where sg.step_id = $1`
 
 // Separazione dei passi (verifica di usabilità): chi ha chiesto l'approvazione, o ne ha già deciso un
 // passo, non decide un altro passo della stessa richiesta, nemmeno da sostituto o tramite il gruppo; la
@@ -637,12 +684,13 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	default:
 		return engine.InvalidValue("decision", "decisione non valida")
 	}
-	var reqID, elementID, reqStatus, stepDecision, policyID, subject, requestedBy, stage string
+	var reqID, elementID, reqStatus, stepDecision, policyID, subject, requestedBy, stage, mode string
+	var everyone bool
 	var ordinal int
 	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision, st.ordinal, coalesce(rq.policy_id::text, ''), rq.subject,
-		coalesce(rq.requested_by::text, ''), rq.stage
+		coalesce(rq.requested_by::text, ''), rq.stage, coalesce(st.mode, ''), (st.approver_role_key is not null)
 		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &stepDecision, &ordinal, &policyID, &subject, &requestedBy, &stage)
+		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &stepDecision, &ordinal, &policyID, &subject, &requestedBy, &stage, &mode, &everyone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -701,6 +749,14 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	}
+	// K1: in un passo «devono firmare tutti» con un ruolo, la firma di un titolare non chiude il passo: si
+	// registra e si attendono gli altri titolari (un gruppo titolare firma con uno dei suoi membri). La decisione d'ufficio e quella in seduta chiudono il passo da sole.
+	if mode == ModeAll && everyone && !byAdmin && in.MeetingID == "" && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
+		done, err := s.sign(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, &in, conds)
+		if err != nil || !done {
+			return err
+		}
+	}
 	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
 		where id = $1`, stepID, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID, nullable(in.MeetingID)); err != nil {
 		return err
@@ -744,6 +800,12 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	default:
+		if mode == ModeAny {
+			// K1 «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
+			if _, err := tx.Exec(ctx, `update approval_steps set decision = 'skipped' where request_id = $1 and ordinal = $2 and id <> $3 and decision = 'pending'`, reqID, ordinal, stepID); err != nil {
+				return err
+			}
+		}
 		var pending int
 		var withConditions bool
 		if err := tx.QueryRow(ctx, `select count(*) filter (where decision = 'pending'), bool_or(decision = 'approved_with_conditions')
@@ -826,6 +888,14 @@ type StepView struct {
 	NotYou string `json:"not_you,omitempty"`
 	// ByAdmin: l'attore può decidere il passo solo d'ufficio, da amministratore dell'organizzazione.
 	ByAdmin bool `json:"by_admin,omitempty"`
+	// Mode (K1): «all» (devono firmare tutti), «any» (ne basta uno) o vuoto (richiesta aperta prima della scelta:
+	// si chiude con una firma). Signed: chi ha già firmato un passo «tutti»; Missing: quante firme mancano;
+	// Everyone: il passo si chiude solo quando hanno firmato tutti; YouSigned: l'attore ha già firmato.
+	Mode      string   `json:"mode,omitempty"`
+	Signed    []string `json:"signed,omitempty"`
+	Missing   int      `json:"missing,omitempty"`
+	Everyone  bool     `json:"everyone,omitempty"`
+	YouSigned bool     `json:"you_signed,omitempty"`
 }
 
 type RequestView struct {
@@ -875,7 +945,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for i := range reqs {
 		rows, err := tx.Query(ctx, `
 			select st.id, st.ordinal,
-			       coalesce(m.display_name, b.name, coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
+			       coalesce(m.display_name, b.name, 'Gruppo ' || ag0.name, coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
 			         select string_agg(coalesce(am.display_name, 'gruppo ' || ag.name), ', ' order by coalesce(am.display_name, ag.name))
 			         from approval_step_assignees a
 			         left join members am on am.tenant_id = a.tenant_id and am.id = a.member_id
@@ -887,6 +957,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
 			left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+			left join groups ag0 on ag0.tenant_id = st.tenant_id and ag0.id = st.approver_group_id
 			left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
 			where st.request_id = $1 order by st.ordinal, st.id`, reqs[i].ID)
 		if err != nil {
@@ -928,6 +999,9 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 					}
 				}
 			}
+		}
+		if err := fillSignatures(ctx, tx, actor, steps); err != nil {
+			return nil, err
 		}
 		reqs[i].Steps = steps
 	}
@@ -989,6 +1063,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, '')
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
+			and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id and sg.member_id = $1::uuid)
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 			-- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva
 			and ((select count(*) from members where status = 'active') <= 1 or (rq.requested_by is distinct from $1::uuid

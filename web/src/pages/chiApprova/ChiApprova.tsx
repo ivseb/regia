@@ -5,11 +5,12 @@
 // «Cosa cambia se pubblichi» in frasi, con le approvazioni già aperte; lo storico delle versioni.
 // Chi non ha il permesso d'area la vede in sola lettura. La sintassi testuale resta solo in
 // «Opzioni avanzate», chiuso.
+import { Link } from "@tanstack/react-router";
 import { isProposed } from "../../quattroOcchiModel";
 import { ProposteInAttesa } from "../QuattroOcchi";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step } from "../../chiApprovaApi";
+import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step, type StepMode } from "../../chiApprovaApi";
 import { lookup } from "../../i18n/core";
 import { moneyExact } from "../../money";
 import { fmtDateTime } from "../../i18n/format";
@@ -37,8 +38,10 @@ import {
   hasEmptyIf,
   hasIf,
   isBare,
+  modeText,
   parseEuro,
   setBound,
+  stepWithoutPeopleLink,
   thresholdLabel,
   uniqueRoleNames,
   type Fmt,
@@ -127,7 +130,7 @@ function areaOfStage(stage?: string): Area {
 }
 
 function emptyRules(): Rules {
-  return { outcomes: { approve: "", reject: "", defer: "" }, rules: [{ when: {}, steps: [{ approvers: [{ role: "" }] }] }] };
+  return { outcomes: { approve: "", reject: "", defer: "" }, rules: [{ when: {}, steps: [{ approvers: [{ role: "" }], mode: "all" }] }] };
 }
 
 /** Una politica: esistente (id) oppure da creare alla prima pubblicazione (stage). */
@@ -166,10 +169,11 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
     const m: Record<string, string> = { ...(p?.names ?? {}) };
     for (const r of choices.data?.roles ?? []) m[`role:${r.key}`] = r.name;
     for (const b of choices.data?.bodies ?? []) m[`body:${b.key}`] = b.name;
+    for (const g of choices.data?.groups ?? []) m[`group:${g.key}`] = g.name;
     return m;
   }, [p, choices.data]);
   const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
-  const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.member ?? "").trim()))) || hasEmptyIf(draft.rules);
+  const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.group ?? a.member ?? "").trim()))) || hasEmptyIf(draft.rules);
   const clean: Rules = { outcomes: draft.outcomes, rules: cleanRules(draft.rules), due_days: draft.due_days ?? 0 };
   const sig = JSON.stringify(clean);
   const debounced = useDebounced(sig, 350);
@@ -241,6 +245,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         names={names}
         roles={choices.data?.roles ?? []}
         bodies={choices.data?.bodies ?? []}
+        groups={choices.data?.groups ?? []}
         ambiguous={p?.ambiguous ?? {}}
         onChange={setRules}
       />
@@ -255,7 +260,14 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
           dirty={dirty || creating}
           incomplete={incomplete}
           incompleteText={hasEmptyIf(draft.rules) ? t("chi.approva.condizione.incompleta") : t("chi.approva.incompleta")}
-          changes={creating ? [t("chi.approva.cambia.nuova")] : (preview.data?.changes.map((c) => changeText(c, fmt)) ?? [])}
+          changes={creating ? [t("chi.approva.cambia.nuova")] : (preview.data?.changes.filter((c) => c.code !== "step_without_people").map((c) => changeText(c, fmt)) ?? [])}
+          warnings={
+            creating
+              ? []
+              : (preview.data?.changes ?? [])
+                  .filter((c) => c.code === "step_without_people")
+                  .map((c) => ({ text: changeText(c, fmt), link: stepWithoutPeopleLink(c.params ?? {}) }))
+          }
           loading={!creating && (preview.isFetching || debounced !== sig)}
           previewError={preview.error}
           error={save.error}
@@ -343,13 +355,14 @@ type TableProps = {
   names: Record<string, string>;
   roles: Choice[];
   bodies: Choice[];
+  groups: Choice[];
   /** "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9). */
   ambiguous: Record<string, Choice[]>;
   onChange: (r: Rule[]) => void;
 };
 
 /** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
-function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = [], nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
+function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = [], nameOf, names, roles, bodies, groups, ambiguous, onChange }: TableProps) {
   const t = useT();
   const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
@@ -389,6 +402,7 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = []
                     names={names}
                     roles={roles}
                     bodies={bodies}
+                    groups={groups}
                     ambiguous={ambiguous}
                     label={label}
                     onChange={(steps) => set(i, { ...r, steps })}
@@ -508,13 +522,14 @@ type StepsProps = {
   names: Record<string, string>;
   roles: Choice[];
   bodies: Choice[];
+  groups: Choice[];
   ambiguous: Record<string, Choice[]>;
   label: string;
   onChange: (s: Step[]) => void;
 };
 
 /** I passi in sequenza come etichette («Sponsor → PMO → Comitato investimenti»); in modifica, un selettore per approvatore. */
-function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, ambiguous, label, onChange }: StepsProps) {
+function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, groups, ambiguous, label, onChange }: StepsProps) {
   const t = useT();
   if (!edit) {
     if (steps.length === 0) return <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>;
@@ -523,14 +538,19 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, ambi
         {steps.map((s, i) => (
           <li key={i} className="inline-flex items-center gap-1.5">
             {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
-            <span className="inline-flex border border-rule bg-sel px-2 py-0.5 text-fg">{s.approvers.map(nameOf).join(t("chi.approva.e"))}</span>
+            <span className="inline-flex flex-col border border-rule bg-sel px-2 py-0.5 text-fg">
+              {s.approvers.map(nameOf).join(t("chi.approva.e"))}
+              {/* K1: ogni passo dice se devono firmare tutti o ne basta uno. */}
+              {modeText(s, s.approvers.map(nameOf), say) && <span className="text-[12px] text-muted" data-testid="chi-approva-modo-testo">{modeText(s, s.approvers.map(nameOf), say)}</span>}
+            </span>
             {s.approvers.some((a) => ambiguous[approverKey(a)]) && <span className="text-[12px] font-semibold text-flag">{t("comitati.organi.ambiguoBreve")}</span>}
           </li>
         ))}
       </ol>
     );
   }
-  const setStep = (i: number, approvers: Approver[]) => onChange(approvers.length === 0 ? steps.filter((_, j) => j !== i) : steps.map((s, j) => (j === i ? { approvers } : s)));
+  const setStep = (i: number, approvers: Approver[]) => onChange(approvers.length === 0 ? steps.filter((_, j) => j !== i) : steps.map((s, j) => (j === i ? { ...s, approvers } : s)));
+  const setMode = (i: number, mode: StepMode) => onChange(steps.map((s, j) => (j === i ? { ...s, mode } : s)));
   return (
     // Come in lettura: i passi uno dopo l'altro, con la freccia; sul telefono uno sotto l'altro.
     <ol className="m-0 flex min-w-0 list-none flex-col gap-2 p-0 md:flex-row md:flex-wrap md:items-start" aria-label={t("chi.approva.passiDi", { soglia: label })}>
@@ -553,6 +573,7 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, ambi
                 names={names}
                 roles={roles}
                 bodies={bodies}
+                groups={groups}
                 ambiguous={ambiguous}
                 onChange={(v) => setStep(i, s.approvers.map((x, j) => (j === k ? v : x)))}
               />
@@ -569,11 +590,22 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, ambi
           <button type="button" className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline" onClick={() => setStep(i, [...s.approvers, { role: "" }])}>
             {t("chi.approva.aggiungiInsieme")}
           </button>
+          {/* K1: «devono firmare tutti» è la scelta iniziale; «ne basta uno» chiude il passo alla prima firma. */}
+          <fieldset className="m-0 flex flex-col gap-0.5 border-0 p-0" data-testid="chi-approva-modo">
+            <legend className="label mb-0.5 text-muted">{t("chi.approva.modo.titolo")}</legend>
+            {(["all", "any"] as const).map((m) => (
+              <label key={m} className="flex min-h-[44px] items-center gap-2 text-[13px] md:min-h-0">
+                <input type="radio" name={`modo-${label}-${i}`} checked={(s.mode ?? "all") === m} onChange={() => setMode(i, m)} />
+                {t(m === "all" ? "chi.approva.modo.tutti" : "chi.approva.modo.uno")}
+              </label>
+            ))}
+            {modeText(s, s.approvers.map(nameOf), say) && <span className="text-[12px] text-muted">{modeText(s, s.approvers.map(nameOf), say)}</span>}
+          </fieldset>
           </div>
         </li>
       ))}
       <li className="md:self-center">
-        <button type="button" className="touch-44 inline-flex items-center text-[12.5px] font-semibold text-accent underline" onClick={() => onChange([...steps, { approvers: [{ role: "" }] }])}>
+        <button type="button" className="touch-44 inline-flex items-center text-[12.5px] font-semibold text-accent underline" onClick={() => onChange([...steps, { approvers: [{ role: "" }], mode: "all" }])}>
           {t("chi.approva.aggiungiDopo")}
         </button>
       </li>
@@ -588,6 +620,7 @@ function ApproverPicker({
   names,
   roles,
   bodies,
+  groups,
   ambiguous,
   onChange,
 }: {
@@ -596,6 +629,7 @@ function ApproverPicker({
   names: Record<string, string>;
   roles: Choice[];
   bodies: Choice[];
+  groups: Choice[];
   ambiguous: Record<string, Choice[]>;
   onChange: (a: Approver) => void;
 }) {
@@ -604,11 +638,12 @@ function ApproverPicker({
   const options: Opt[] = [
     ...uniqueRoleNames(roles, value.role).map((r) => ({ value: `role:${r.key}`, label: r.name, group: t("chi.approva.gruppo.ruoli") })),
     ...bodies.map((b) => ({ value: `body:${b.key}`, label: b.name, group: t("chi.approva.gruppo.organi") })),
+    ...groups.map((g) => ({ value: `group:${g.key}`, label: g.name, group: t("chi.approva.gruppo.gruppi") })),
     { value: "member:", label: t("chi.approva.unaPersona"), group: t("chi.approva.gruppo.persone") },
   ];
   // Un ruolo o un organo che non c'è più resta visibile, segnalato.
-  if ((value.role || value.body) && !options.some((o) => o.value === key)) options.unshift({ value: key, label: names[key] ?? t("chi.approva.nonTrovato") });
-  const picked = value.member !== undefined ? "member:" : value.role || value.body ? key : "";
+  if ((value.role || value.body || value.group) && !options.some((o) => o.value === key)) options.unshift({ value: key, label: names[key] ?? t("chi.approva.nonTrovato") });
+  const picked = value.member !== undefined ? "member:" : value.role || value.body || value.group ? key : "";
   return (
     <>
       <OptionSelect
@@ -617,7 +652,7 @@ function ApproverPicker({
         options={options}
         placeholder={t("chi.approva.scegli")}
         value={picked}
-        onChange={(v) => onChange(v.startsWith("role:") ? { role: v.slice(5) } : v.startsWith("body:") ? { body: v.slice(5) } : { member: "" })}
+        onChange={(v) => onChange(v.startsWith("role:") ? { role: v.slice(5) } : v.startsWith("body:") ? { body: v.slice(5) } : v.startsWith("group:") ? { group: v.slice(6) } : { member: "" })}
       />
       {ambiguous[key] && (
         <span className="basis-full text-[12px] font-semibold text-flag">{t("comitati.organi.ambiguo", { names: ambiguous[key].map((b) => b.name).join(", ") })}</span>
@@ -699,6 +734,8 @@ type BarProps = {
   incomplete: boolean;
   incompleteText: string;
   changes: string[];
+  /** K9: passi che nessuno potrebbe fare; si pubblica solo confermando («Pubblica lo stesso») o correggendo. */
+  warnings?: { text: string; link: { to: string; search?: Record<string, string> } }[];
   loading: boolean;
   previewError: unknown;
   error: unknown;
@@ -709,7 +746,7 @@ type BarProps = {
 };
 
 /** «Cosa cambia se pubblichi», in frasi, con Pubblica e Scarta. */
-function ChangesBar({ dirty, incomplete, incompleteText, changes, loading, previewError, error, pending, published, onPublish, onDiscard }: BarProps) {
+function ChangesBar({ dirty, incomplete, incompleteText, changes, warnings = [], loading, previewError, error, pending, published, onPublish, onDiscard }: BarProps) {
   const t = useT();
   if (!dirty) {
     return published ? (
@@ -735,9 +772,21 @@ function ChangesBar({ dirty, incomplete, incompleteText, changes, loading, previ
           ))}
         </ul>
       )}
+      {!incomplete && !previewError && warnings.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]" role="alert" data-testid="chi-approva-vuoti">
+          {warnings.map((w, i) => (
+            <li key={i}>
+              <span className="font-semibold text-flag">{w.text}</span>{" "}
+              <Link to={w.link.to} search={w.link.search as never} className="touch-44 inline-flex items-center text-accent underline">
+                {t("chi.approva.cambia.vaiA")}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" disabled={blocked || pending} onClick={onPublish}>
-          {pending ? t("chi.approva.pubblicando") : t("chi.approva.pubblica")}
+          {pending ? t("chi.approva.pubblicando") : warnings.length > 0 ? t("chi.approva.cambia.pubblicaComunque") : t("chi.approva.pubblica")}
         </button>
         <button type="button" className="btn" disabled={pending} onClick={onDiscard}>
           {t("chi.approva.scarta")}

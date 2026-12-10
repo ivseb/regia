@@ -1217,7 +1217,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             />
           </p>
         )}
-        {p.controlled && <ControlledPanel d={d} showApproved={showApproved} onToggle={() => onSearch({ ...search, approvata: !showApproved })} />}
+        {p.controlled && <ControlledPanel d={d} showApproved={showApproved} onToggle={() => onSearch({ ...search, approvata: !showApproved })} onControl={() => setDialog("control")} />}
         {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro» (seconda verifica per compiti, ondata B). */}
         {!p.controlled && d.rights.write && !history && (
           <section aria-label={t("ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">
@@ -1367,7 +1367,7 @@ function PageActions({
   );
 }
 
-function ControlledPanel({ d, showApproved, onToggle }: { d: PageDetail; showApproved: boolean; onToggle: () => void }) {
+function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDetail; showApproved: boolean; onToggle: () => void; onControl: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const p = d.page;
@@ -1482,6 +1482,17 @@ function ControlledPanel({ d, showApproved, onToggle }: { d: PageDetail; showApp
       )}
       {p.state && <ProposteProcesso refKey={p.key} phase={p.state} />}
       <ErrorNote error={move.error ?? reviewed.error} />
+      {/* K9: l'errore dice cosa manca; qui c'è il punto dove si rimedia davvero per un documento. */}
+      {move.error instanceof ApiError && move.error.code === "validation.approval.role_missing_control" && (
+        <button type="button" className="touch-44 self-start text-[13px] text-accent underline" onClick={onControl}>
+          {t("knowledge.main.panel.label")}
+        </button>
+      )}
+      {move.error instanceof ApiError && move.error.code === "validation.approval.role_unassignable" && (
+        <Link to="/configurazione/chi-approva" className="touch-44 inline-flex items-center self-start text-[13px] text-accent underline">
+          {t("knowledge.passo.vaiChiApprova")}
+        </Link>
+      )}
     </section>
   );
 }
@@ -1517,6 +1528,15 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
               {DECISIONS[s.decision] ?? s.decision}
               {s.decided_by ? ` · ${s.decided_by}` : ""}
             </span>
+            {/* K1: un passo «devono firmare tutti» dice chi ha già firmato e quante firme mancano. */}
+            {s.everyone && s.decision === "pending" && (
+              <span className="basis-full pl-8 text-[12.5px] text-muted" data-testid="passo-firme">
+                {(s.signed ?? []).length > 0
+                  ? t("knowledge.passo.firmato", { names: (s.signed ?? []).join(", "), missing: s.missing ?? 0, count: s.missing ?? 0 })
+                  : t("knowledge.passo.nessunaFirma", { missing: s.missing ?? 0, count: s.missing ?? 0 })}
+                {s.you_signed ? ` ${t("knowledge.passo.haiFirmato")}` : ""}
+              </span>
+            )}
             {s.can_decide && s.decision === "pending" && (
               <span className="flex gap-2">
                 <button className="btn btn-primary py-1" disabled={decide.isPending} onClick={() => (s.by_admin ? (setReject(null), setOffice(s.id)) : decide.mutate({ id: s.id, decision: "approved" }))}>

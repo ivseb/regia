@@ -61,6 +61,10 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 				return engine.InvalidParams("validation.chi_approva.step_empty", "rules", map[string]any{"rule": n, "step": j + 1, "max": maxApprovers},
 					"soglia %d, passo %d: da 1 a %d approvatori", n, j+1, maxApprovers)
 			}
+			if st.Mode != "" && st.Mode != ModeAll && st.Mode != ModeAny {
+				return engine.InvalidParams("validation.chi_approva.step_mode", "rules", map[string]any{"rule": n, "step": j + 1},
+					"soglia %d, passo %d: scegli se devono firmare tutti o ne basta uno", n, j+1)
+			}
 			for _, a := range st.Approvers {
 				if err := checkApprover(ctx, tx, n, j+1, a); err != nil {
 					return err
@@ -141,18 +145,18 @@ func checkIf(sum *PolicySummary, rules []Rule) error {
 	return nil
 }
 
-// checkApprover: una sola scelta (ruolo, organo o persona) e che esista.
+// checkApprover: una sola scelta (ruolo, organo, gruppo o persona) e che esista.
 func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) error {
-	a.Role, a.Body, a.Member = strings.TrimSpace(a.Role), strings.TrimSpace(a.Body), strings.TrimSpace(a.Member)
+	a.Role, a.Body, a.Member, a.Group = strings.TrimSpace(a.Role), strings.TrimSpace(a.Body), strings.TrimSpace(a.Member), strings.TrimSpace(a.Group)
 	n := 0
-	for _, v := range []string{a.Role, a.Body, a.Member} {
+	for _, v := range []string{a.Role, a.Body, a.Member, a.Group} {
 		if v != "" {
 			n++
 		}
 	}
 	if n != 1 {
 		return engine.InvalidParams("validation.chi_approva.approver_choice", "rules", map[string]any{"rule": rule, "step": step},
-			"soglia %d, passo %d: ogni approvatore è un ruolo, un organo o una persona", rule, step)
+			"soglia %d, passo %d: ogni approvatore è un ruolo, un organo, un gruppo o una persona", rule, step)
 	}
 	var ok bool
 	var err error
@@ -178,6 +182,15 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 		if err == nil && n > 1 {
 			return engine.InvalidParams("validation.chi_approva.body_ambiguous", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body), "count": n},
 				"soglia %d, passo %d: ci sono %d organi «%s», scegli quale decide", rule, step, n, bodyKindName(a.Body))
+		}
+	case a.Group != "":
+		// K9: un gruppo dell'organizzazione (l'id; un valore che non è un id non può esistere).
+		if engine.IsUUID(a.Group) {
+			err = tx.QueryRow(ctx, "select exists (select 1 from groups where id = $1::uuid)", a.Group).Scan(&ok)
+		}
+		if err == nil && !ok {
+			return engine.InvalidParams("validation.chi_approva.group_unknown", "rules", map[string]any{"rule": rule, "step": step},
+				"soglia %d, passo %d: il gruppo scelto non esiste", rule, step)
 		}
 	default:
 		err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)

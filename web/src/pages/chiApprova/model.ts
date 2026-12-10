@@ -81,7 +81,17 @@ export function thresholdLabel(rules: Rule[], i: number, f: Fmt): string {
 export function approverKey(a: Approver): string {
   if (a.role !== undefined) return `role:${a.role}`;
   if (a.body !== undefined) return `body:${a.body}`;
+  if (a.group !== undefined) return `group:${a.group}`;
   return `member:${a.member ?? ""}`;
+}
+
+/** K1: la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B» (un solo nome senza ruolo: nessuna scelta da dire). */
+export function modeText(s: Step, names: string[], say: Say): string {
+  if (names.length === 0) return "";
+  const hasRole = s.approvers.some((a) => a.role !== undefined && a.role !== "");
+  if (names.length < 2 && !hasRole) return "";
+  const list = names.join(say("chi.approva.e"));
+  return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUno", { names: list }) : say("chi.approva.modo.fraTutti", { names: list });
 }
 
 /** I passi in una riga: «Sponsor → PMO e Finanza → Comitato investimenti». */
@@ -96,6 +106,22 @@ export function stepNames(steps: Step[], nameOf: (a: Approver) => string): strin
 
 const asWhen = (v: unknown): When => (v && typeof v === "object" ? (v as When) : {});
 const asSteps = (v: unknown): string[][] => (Array.isArray(v) ? (v as string[][]) : []);
+
+const asStrings = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
+
+/** K9: «Il passo 2 (PMO) non ha nessuno su 12 documenti: …»; il rimedio dipende da cosa c'è nel passo. */
+export function stepWithoutPeopleText(p: Record<string, unknown>, say: Say): string {
+  const kind = p.kind === "group" || p.kind === "body" ? p.kind : "member";
+  return say(`chi.approva.cambia.passoVuoto.${kind}`, { n: Number(p.step ?? 1), name: String(p.name ?? ""), count: Number(p.count ?? 0) });
+}
+
+/** Dove si rimedia a un passo senza nessuno: il gruppo, l'organo o la persona. */
+export function stepWithoutPeopleLink(p: Record<string, unknown>): { to: string; search?: Record<string, string> } {
+  const id = String(p.id ?? "");
+  if (p.kind === "group") return { to: "/configurazione/persone", search: { tab: "gruppi", ...(id ? { sel: id } : {}) } };
+  if (p.kind === "body") return { to: "/governance" };
+  return { to: "/configurazione/persone", search: { tab: "membri", ...(id ? { sel: id } : {}) } };
+}
 
 /** La frase di un cambiamento dell'anteprima («Cosa cambia se pubblichi»). */
 export function changeText(c: PolicyChange, f: Fmt): string {
@@ -125,6 +151,10 @@ export function changeText(c: PolicyChange, f: Fmt): string {
         : f.say("chi.approva.cambia.scadenzaTolta");
     case "role_missing_open":
       return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0) });
+    case "step_mode_changed":
+      return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", { n: Number(p.step ?? 1), names: asStrings(p.names).join(f.say("chi.approva.e")) });
+    case "step_without_people":
+      return stepWithoutPeopleText(p, f.say);
     default:
       return f.say("chi.approva.cambia.nessuno");
   }
@@ -132,7 +162,7 @@ export function changeText(c: PolicyChange, f: Fmt): string {
 
 /** Una copia profonda delle regole (la bozza non tocca i dati letti). */
 export function copyRules(rules: Rule[]): Rule[] {
-  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })) })) }));
+  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })), ...(s.mode ? { mode: s.mode } : {}) })) }));
 }
 
 /**
@@ -195,7 +225,7 @@ export function cleanRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
     when: r.when.if !== undefined && r.when.if.trim() === "" ? omitIf(r.when) : r.when,
     steps: r.steps
-      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.member ?? "").trim() !== "") }))
+      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.group ?? a.member ?? "").trim() !== ""), ...(s.mode ? { mode: s.mode } : {}) }))
       .filter((s) => s.approvers.length > 0),
   }));
 }
@@ -232,7 +262,7 @@ export function hasEmptyIf(rules: Rule[]): boolean {
 export function addConditionRule(rules: Rule[]): Rule[] {
   const out = copyRules(rules);
   const last = out.at(-1);
-  const steps = last ? copyRules([last])[0].steps : [{ approvers: [{ role: "" }] }];
+  const steps = last ? copyRules([last])[0].steps : [{ approvers: [{ role: "" }], mode: "all" as const }];
   out.splice(Math.max(out.length - 1, 0), 0, { when: { if: "" }, steps });
   return out;
 }

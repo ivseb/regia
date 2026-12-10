@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-altro";
 
 export default {
+  "configurazione.audit.action.approval.signature": "Signature on a step that also waits for the others",
   "configurazione.audit.action.application.import": "Applications imported",
   "configurazione.audit.action.application.update": "Application changed",
   "configurazione.audit.action.application.technologies": "Application technologies changed",

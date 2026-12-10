@@ -158,6 +158,13 @@ export type Step = {
   not_you?: "requested" | "decided";
   /** Puoi decidere il passo solo d'ufficio, da amministratore dell'organizzazione: resta nell'audit. */
   by_admin?: boolean;
+  /** K1: «all» (devono firmare tutti), «any» (ne basta uno) o assente (richiesta aperta prima della scelta). */
+  mode?: "all" | "any";
+  /** Passo «tutti» su un ruolo: chi ha già firmato, quante firme mancano, se hai già firmato tu. */
+  everyone?: boolean;
+  signed?: string[];
+  missing?: number;
+  you_signed?: boolean;
 };
 export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
 

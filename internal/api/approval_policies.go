@@ -63,8 +63,8 @@ func (s *Server) listApprovalPolicies(w http.ResponseWriter, r *http.Request, p 
 
 func (s *Server) approvalPolicyApprovers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
-		roles, bodies, err := approval.Approvers(r.Context(), tx, actorOf(r, p))
-		return map[string]any{"roles": roles, "bodies": bodies}, err
+		roles, bodies, groups, err := approval.Approvers(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"roles": roles, "bodies": bodies, "groups": groups}, err
 	})
 }
 

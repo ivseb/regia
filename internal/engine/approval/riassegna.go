@@ -26,7 +26,7 @@ import (
 // approverLabelSQL descrive chi decide il passo ($1), come lo si leggeva prima della riassegnazione:
 // la persona, l'organo, il ruolo con chi lo ricopre oggi sulla richiesta, o le persone dell'insieme.
 const approverLabelSQL = `
-	select coalesce(m.display_name, b.name,
+	select coalesce(m.display_name, b.name, 'Gruppo ' || g0.name,
 	       case when st.approver_role_key is not null then coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
 	         select string_agg(coalesce(hm.display_name, 'gruppo ' || hg.name), ', ' order by coalesce(hm.display_name, hg.name))
 	         from stakeholders sh
@@ -41,6 +41,7 @@ const approverLabelSQL = `
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 	left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 	left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
+	left join groups g0 on g0.tenant_id = st.tenant_id and g0.id = st.approver_group_id
 	left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
 	where st.id = $1`
 
@@ -134,7 +135,10 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if _, err := tx.Exec(ctx, `delete from approval_step_members where step_id = $1`, stepID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set approver_member_id = $2, approver_body_id = null, approver_role_key = null,
+	if _, err := tx.Exec(ctx, `delete from approval_step_signatures where step_id = $1`, stepID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update approval_steps set approver_member_id = $2, approver_body_id = null, approver_role_key = null, approver_group_id = null,
 		approver_pool = false, reassigned_from = $3, reassigned_by = $4, reassigned_at = now(), reassign_reason = $5
 		where id = $1`, stepID, memberID, from, nullable(actor.MemberID), reason); err != nil {
 		return err

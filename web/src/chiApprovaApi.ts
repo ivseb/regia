@@ -4,10 +4,12 @@ import { call } from "./api";
 
 /** Condizione di una regola. Importi in centesimi; il rischio è un punteggio; `if` è la condizione libera sui dati dell'elemento. */
 export type When = { amount_lte?: number; amount_gt?: number; driver?: string; risk_lte?: number; risk_gt?: number; if?: string };
-/** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo) o persona precisa. */
-export type Approver = { role?: string; body?: string; member?: string };
+/** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo), gruppo (K9) o persona precisa. */
+export type Approver = { role?: string; body?: string; member?: string; group?: string };
+/** «all»: devono firmare tutti; «any»: ne basta uno (K1). Senza scelta vale «tutti». */
+export type StepMode = "all" | "any";
 /** Gli approvatori di un passo decidono insieme; i passi vanno uno dopo l'altro. */
-export type Step = { approvers: Approver[] };
+export type Step = { approvers: Approver[]; mode?: StepMode };
 export type Rule = { when: When; steps: Step[] };
 export type Outcomes = { approve: string; reject: string; defer: string };
 /** due_days: giorni lavorativi per decidere, 0 o assente = nessuna scadenza (approval/solleciti.go). */
@@ -54,14 +56,14 @@ export type PolicySummary = {
 
 export type PolicyDetail = PolicySummary & {
   rules: Rules;
-  /** "role:<chiave>", "body:<id dell'organo o tipo>", "member:<id>" → nome. */
+  /** "role:<chiave>", "body:<id dell'organo o tipo>", "group:<id>", "member:<id>" → nome. */
   names: Record<string, string>;
   /** "body:<tipo>" → gli organi di quel tipo quando sono più d'uno: va scelto quello preciso (G9). */
   ambiguous?: Record<string, Choice[]>;
   phases: string[];
 };
 
-export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open";
+export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open" | "step_without_people" | "step_mode_changed";
 export type PolicyChange = { code: ChangeCode; params?: Record<string, unknown> };
 export type PolicyPreview = { changes: PolicyChange[]; open_requests: number; version: number };
 
@@ -91,5 +93,5 @@ export const chiApprovaApi = {
   save: (id: string, version: number, rules: Rules, restoredFrom?: number) =>
     call<PolicyDetail>("PUT", `/approval-policies/${id}`, { version, rules, ...(restoredFrom ? { restored_from_version: restoredFrom } : {}) }),
   create: (stage: string, rules: Rules) => call<PolicyDetail>("POST", "/approval-policies", { stage, rules }),
-  approvers: () => call<{ roles: Choice[]; bodies: Choice[] }>("GET", "/approval-policies/approvers"),
+  approvers: () => call<{ roles: Choice[]; bodies: Choice[]; groups: Choice[] }>("GET", "/approval-policies/approvers"),
 };

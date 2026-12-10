@@ -4,6 +4,7 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.audit.action.approval.signature": "Firma di un passo che aspetta anche gli altri",
   "configurazione.audit.action.application.import": "Applicazioni importate",
   "configurazione.audit.action.application.update": "Applicazione modificata",
   "configurazione.audit.action.application.technologies": "Tecnologie dell'applicazione cambiate",

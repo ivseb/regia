@@ -91,6 +91,32 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(politica).toBeVisible();
 });
 
+test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gruppo può essere l'approvatore", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/processi/demand_standard");
+  await page.getByRole("tab", { name: "Chi approva" }).click();
+  const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  const oltre = politica.getByTestId("chi-approva-soglia").last();
+  // In lettura la frase dice già come si chiude il passo (K1: i passi esistenti passano a «tutti»).
+  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText("Devono firmare tutti: Sponsor");
+  await politica.getByRole("button", { name: "Modifica" }).click();
+  // La scelta iniziale è «tutti»; «ne basta uno» cambia la frase e l'anteprima lo dice.
+  const modo = oltre.getByTestId("chi-approva-modo").first();
+  await expect(modo.getByRole("radio", { name: "Devono firmare tutti" })).toBeChecked();
+  await modo.getByRole("radio", { name: "Ne basta uno" }).check();
+  const cambia = politica.getByTestId("chi-approva-cambia");
+  await expect(cambia).toContainText("Passo 1 (Sponsor): ora ne basta uno.");
+  // K9: i gruppi stanno nella tendina del passo, accanto a ruoli, organi e persone.
+  const { groups } = await call<{ groups: { key: string; name: string }[] }>(page.request, "GET", "/api/v1/approval-policies/approvers");
+  expect(groups.length).toBeGreaterThan(0);
+  const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
+  await scegli(scelte.first(), { value: `group:${groups[0].key}` });
+  await expect(oltre.getByTestId("chi-approva-modo").first()).toContainText("Chi deve firmare");
+  await expect(cambia).toContainText(groups[0].name);
+  await cambia.getByRole("button", { name: "Scarta le modifiche" }).click();
+  await expect(cambia).toHaveCount(0);
+});
+
 test("processo: una regola può avere una condizione («Solo se…»), scritta con le frasi, e si scarta", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/processi/demand_standard");

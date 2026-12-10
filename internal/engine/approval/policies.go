@@ -494,6 +494,9 @@ func normalize(p *Policy) {
 			if p.Rules[i].Steps[j].Approvers == nil {
 				p.Rules[i].Steps[j].Approvers = []Approver{}
 			}
+			// K1: un passo senza scelta vale «devono firmare tutti» (così il confronto con le versioni di prima
+			// non segnala un cambiamento che non c'è).
+			p.Rules[i].Steps[j].Mode = stepMode(p.Rules[i].Steps[j])
 		}
 	}
 }
@@ -505,6 +508,8 @@ func ApproverKey(a Approver) string {
 		return "role:" + a.Role
 	case a.Body != "":
 		return "body:" + a.Body
+	case a.Group != "":
+		return "group:" + a.Group
 	default:
 		return "member:" + a.Member
 	}
@@ -513,7 +518,7 @@ func ApproverKey(a Approver) string {
 // approverNames: nomi leggibili di ruoli, organi e persone citati dalle regole. Un riferimento
 // che non esiste più resta senza nome (l'interfaccia lo segnala).
 func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]string, error) {
-	var roles, bodies, members []string
+	var roles, bodies, members, groups []string
 	for _, rs := range rules {
 		for _, r := range rs {
 			for _, st := range r.Steps {
@@ -523,6 +528,8 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 						roles = append(roles, a.Role)
 					case a.Body != "":
 						bodies = append(bodies, a.Body)
+					case a.Group != "":
+						groups = append(groups, a.Group)
 					case engine.IsUUID(a.Member):
 						members = append(members, a.Member)
 					}
@@ -557,6 +564,9 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 	if err := add("member:", `select id::text, display_name from members where id::text = any($1)`, members); err != nil {
 		return nil, err
 	}
+	if err := add("group:", `select id::text, name from groups where id::text = any($1)`, groups); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -568,9 +578,9 @@ type Choice struct {
 
 // Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (G9: due organi dello
 // stesso tipo sono due scelte), con il nome leggibile. Le persone si cercano con GET /api/v1/members.
-func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies []Choice, err error) {
+func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies, groups []Choice, err error) {
 	if !canRead(actor) {
-		return nil, nil, engine.ErrForbidden
+		return nil, nil, nil, engine.ErrForbidden
 	}
 	collect := func(q string) ([]Choice, error) {
 		rows, err := tx.Query(ctx, q)
@@ -580,10 +590,14 @@ func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodie
 		return pgx.CollectRows(rows, pgx.RowToStructByPos[Choice])
 	}
 	if roles, err = collect(`select key, name from stakeholder_roles order by lower(name)`); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`)
-	return roles, bodies, err
+	if bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`); err != nil {
+		return nil, nil, nil, err
+	}
+	// K9: anche i gruppi si scelgono come approvatori.
+	groups, err = collect(`select id::text, name from groups order by lower(name), id`)
+	return roles, bodies, groups, err
 }
 
 // ---------------------------------------------------------------------------
@@ -627,7 +641,7 @@ func stepNames(steps []Step, names map[string]string) [][]string {
 		for _, a := range st.Approvers {
 			n := names[ApproverKey(a)]
 			if n == "" {
-				n = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(ApproverKey(a), "role:"), "body:"), "member:")
+				n = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(ApproverKey(a), "role:"), "body:"), "group:"), "member:")
 			}
 			row = append(row, n)
 		}
@@ -687,8 +701,17 @@ func diffPolicies(before, after Policy, names map[string]string, outcomes bool) 
 			}
 			out = append(out, Change{"threshold_changed", p})
 		case !sameJSON(a.Steps, before.Rules[j].Steps):
-			out = append(out, Change{"steps_changed", map[string]any{"when": a.When,
-				"steps_before": stepNames(before.Rules[j].Steps, names), "steps_after": stepNames(a.Steps, names)}})
+			sb, sa := stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
+			if !sameJSON(sb, sa) {
+				out = append(out, Change{"steps_changed", map[string]any{"when": a.When, "steps_before": sb, "steps_after": sa}})
+			}
+			// K1: la scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
+			for k := range a.Steps {
+				if k < len(before.Rules[j].Steps) && stepMode(a.Steps[k]) != stepMode(before.Rules[j].Steps[k]) {
+					out = append(out, Change{"step_mode_changed", map[string]any{"when": a.When, "step": k + 1, "names": sa[k],
+						"before": stepMode(before.Rules[j].Steps[k]), "after": stepMode(a.Steps[k])}})
+				}
+			}
 		}
 	}
 	for j, b := range before.Rules {
@@ -760,6 +783,12 @@ func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	pv.Changes = append(pv.Changes, gaps...)
+	// K9: passi che sugli elementi già aperti non avrebbero nessuno (organo, persona o gruppo senza chi decide).
+	empties, err := stepGaps(ctx, tx, sum.typeID, next)
+	if err != nil {
+		return nil, err
+	}
+	pv.Changes = append(pv.Changes, empties...)
 	return pv, nil
 }
 
