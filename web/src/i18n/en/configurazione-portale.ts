@@ -27,6 +27,8 @@ export default {
   "configurazione.portale.dirty": "Unsaved changes",
   "configurazione.portale.draftSaved": "Draft saved, not yet published",
   "configurazione.portale.live": "The published form is up to date",
+  "configurazione.portale.justPublished": "Published: whoever opens the portal already sees the new form",
+  "configurazione.portale.liveSince": "The published form is up to date (published {when})",
   "configurazione.portale.immediateNote": "Name, description, category, group and activation apply right away. The form and the routing are published: requesters only see the published version.",
   "configurazione.portale.tabEdit": "Form",
   "configurazione.portale.tabPreview": "Preview",

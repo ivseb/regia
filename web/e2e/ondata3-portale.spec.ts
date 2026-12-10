@@ -65,7 +65,7 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   const before = await call(rich.req, "GET", "/api/v1/portal");
   expect(before.entries.find((e: { label: string }) => e.label === label)?.steps.length).toBe(1);
   await page.getByRole("button", { name: "Pubblica" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Il modulo pubblicato è aggiornato" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" })).toBeVisible();
 
   // --- Il richiedente la trova nel catalogo e la compila.
   await login(page, "richiedente");

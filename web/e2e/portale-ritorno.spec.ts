@@ -67,7 +67,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   await expect(sezione.getByRole("radio", { name: /Lo indica il demand manager/ })).toBeChecked();
   await sezione.getByRole("radio", { name: /Lo indica il richiedente nel modulo/ }).check();
   await page.getByRole("button", { name: "Pubblica" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Il modulo pubblicato è aggiornato" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" })).toBeVisible();
 
   // Il richiedente cerca lo sponsor per nome nel primo passo e lo ritrova nel riepilogo.
   await page.context().clearCookies();

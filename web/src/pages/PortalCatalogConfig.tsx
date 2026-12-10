@@ -8,7 +8,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { RitornoImpostazione } from "./RitornoImpostazione";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
 import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route, type SponsorMode } from "../portalCatalogApi";
 import { useDebounced } from "../casaApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
@@ -175,12 +175,17 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
   };
   const patch = () => ({ ...meta, ...(formDirty ? { form } : {}) });
   const saveDraft = useMutation({ mutationFn: () => catalogApi.update(entryKey, patch()), onSuccess: apply });
+  // Dopo «Pubblica» si dice che è online (il solo pulsante spento non bastava, verifica di usabilità K26).
+  const [justPublished, setJustPublished] = useState(false);
   const publish = useMutation({
     mutationFn: async () => {
       if (formDirty || metaDirty) await catalogApi.update(entryKey, patch());
       return catalogApi.publish(entryKey);
     },
-    onSuccess: apply,
+    onSuccess: (e) => {
+      apply(e);
+      setJustPublished(true);
+    },
   });
   const discard = useMutation({
     mutationFn: () => catalogApi.discard(entryKey),
@@ -190,7 +195,15 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
     },
   });
   const busy = saveDraft.isPending || publish.isPending || discard.isPending;
-  const status = formDirty || metaDirty ? t("configurazione.portale.dirty") : entry.draft ? t("configurazione.portale.draftSaved") : t("configurazione.portale.live");
+  const status = formDirty || metaDirty
+    ? t("configurazione.portale.dirty")
+    : entry.draft
+      ? t("configurazione.portale.draftSaved")
+      : justPublished
+        ? t("configurazione.portale.justPublished")
+        : entry.published_at
+          ? t("configurazione.portale.liveSince", { when: ago(entry.published_at) })
+          : t("configurazione.portale.live");
 
   const debounced = useDebounced(form, 500);
   const preview = useQuery({
@@ -205,7 +218,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn" onClick={onBack}>← {t("configurazione.portale.back")}</button>
         <h2 className="m-0 min-w-0 flex-1 basis-40 text-[20px] font-bold">{entry.label}</h2>
-        <span role="status" className="text-[12.5px] text-muted">{status}</span>
+        <span role="status" className={`text-[12.5px] ${justPublished && !entry.draft && !formDirty && !metaDirty ? "font-semibold text-ok" : "text-muted"}`} data-testid="modulo-stato">{status}</span>
         <button type="button" className="btn" disabled={busy || (!formDirty && !metaDirty)} onClick={() => saveDraft.mutate()}>{t("configurazione.portale.saveDraft")}</button>
         <button type="button" className="btn btn-primary" disabled={busy || (!formDirty && !entry.draft)} onClick={() => publish.mutate()}>{t("configurazione.portale.publish")}</button>
         {entry.draft && !formDirty && (

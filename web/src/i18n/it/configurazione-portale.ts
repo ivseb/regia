@@ -28,6 +28,8 @@ export default {
   "configurazione.portale.dirty": "Modifiche non salvate",
   "configurazione.portale.draftSaved": "Bozza salvata, non ancora pubblicata",
   "configurazione.portale.live": "Il modulo pubblicato è aggiornato",
+  "configurazione.portale.justPublished": "Pubblicato: chi apre il portale vede già il modulo nuovo",
+  "configurazione.portale.liveSince": "Il modulo pubblicato è aggiornato (pubblicato {when})",
   "configurazione.portale.immediateNote": "Nome, descrizione, categoria, gruppo e attivazione valgono subito. Il modulo e l'instradamento si pubblicano: chi chiede vede solo la versione pubblicata.",
   "configurazione.portale.tabEdit": "Modulo",
   "configurazione.portale.tabPreview": "Anteprima",
