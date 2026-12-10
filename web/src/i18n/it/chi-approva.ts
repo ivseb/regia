@@ -95,6 +95,7 @@ export default {
   "chi.approva.scarta": "Scarta le modifiche",
   "chi.approva.pubblicato": "Pubblicato: vale per le approvazioni che si aprono da ora.",
   "chi.approva.indice.titolo": "Le regole in breve",
+  "chi.approva.bozzaAperta": "Bozza non pubblicata: apri la regola per riprenderla",
   "chi.approva.dettagli": "Dettagli, versioni e modifiche",
   "chi.approva.indice.altri": { one: "e un altro caso", other: "e altri {count} casi" },
   "chi.approva.indice.passo": "{names} ({how})",

@@ -3,7 +3,7 @@
 // processo ha la scheda «Chi approva» (con il link dall'editor); chi non ha il permesso d'area la
 // vede in sola lettura; sul telefono la tabella va a capo senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, scegli, apriRegolaChiApprova } from "./fixtures";
 
 /**
  * Quattro occhi (docs/quattro-occhi.md): chi gestisce la finanza non pubblica da solo una politica, la propone;
@@ -72,6 +72,7 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  await apriRegolaChiApprova(politica);
   await expect(politica).toBeVisible();
   await politica.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   await expect(politica.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in");
@@ -100,6 +101,7 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  await apriRegolaChiApprova(politica);
   const oltre = politica.getByTestId("chi-approva-soglia").last();
   // In lettura la frase dice già come si chiude il passo (K1: i passi esistenti passano a «tutti»).
   await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText("Devono firmare tutti: Sponsor");
@@ -126,6 +128,7 @@ test("processo: una regola può avere una condizione («Solo se…»), scritta c
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  await apriRegolaChiApprova(politica);
   // In sola lettura nessun costruttore di condizioni.
   await expect(politica.getByTestId("chi-approva-condizione")).toHaveCount(0);
   await politica.getByRole("button", { name: "Modifica" }).click();
@@ -192,6 +195,7 @@ test.describe("telefono", () => {
     await page.goto("/processi/demand_standard");
     await page.getByRole("tab", { name: "Chi approva" }).click();
     const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+    await apriRegolaChiApprova(politica);
     await politica.getByRole("button", { name: "Modifica" }).click();
     const aggiungi = politica.getByRole("button", { name: "Aggiungi una condizione alla regola 1" });
     expect((await aggiungi.boundingBox())?.height ?? 0, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);

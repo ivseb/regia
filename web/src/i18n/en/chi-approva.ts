@@ -95,6 +95,7 @@ export default {
   "chi.approva.scarta": "Discard changes",
   "chi.approva.pubblicato": "Published: it applies to approvals opened from now on.",
   "chi.approva.indice.titolo": "Rules at a glance",
+  "chi.approva.bozzaAperta": "Unpublished draft: open the rule to resume it",
   "chi.approva.dettagli": "Details, versions and changes",
   "chi.approva.indice.altri": { one: "and one more case", other: "and {count} more cases" },
   "chi.approva.indice.passo": "{names} ({how})",

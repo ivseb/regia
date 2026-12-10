@@ -227,3 +227,14 @@ export async function apriGruppiConfigurazione(page: Page) {
   await expect(page.locator('[data-testid^="obiettivo-"]').first()).toBeVisible();
   while ((await chiusi.count()) > 0) await chiusi.first().click();
 }
+
+/**
+ * «Chi approva» con tre o più regole: ognuna parte chiusa (titolo e riassunto). Apre la regola indicata se è
+ * chiusa; con meno regole non c'è niente da aprire. Restituisce la regola.
+ */
+export async function apriRegolaChiApprova(politica: Locator) {
+  await expect(politica).toBeVisible();
+  const apri = politica.getByTestId("chi-approva-apri");
+  if ((await apri.count()) > 0 && (await apri.getAttribute("aria-expanded")) === "false") await apri.click();
+  return politica;
+}

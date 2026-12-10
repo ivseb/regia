@@ -34,6 +34,10 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
   await approva.getByTestId("progetto-approva-modifica").click();
   await expect(page).toHaveURL(/\/configurazione\/chi-approva#chi-approva-/);
   await expect(page.getByTestId("chi-approva-politica").first()).toBeVisible();
+  // La regola dell'ancora si apre da sola; le altre restano righe chiuse.
+  const regola = page.locator(new URL(page.url()).hash);
+  await expect(regola.getByTestId("chi-approva-apri")).toHaveAttribute("aria-expanded", "true");
+  await expect(regola.getByTestId("chi-approva-soglia").first()).toBeVisible();
 
   // Sul telefono la pagina non scorre di lato.
   await page.setViewportSize({ width: 375, height: 800 });

@@ -87,11 +87,12 @@ export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCr
     return <p className="m-0 text-muted">{t("chi.approva.nessuna")}</p>;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-8" data-testid="chi-approva">
+    <div className={`flex min-w-0 flex-col ${items.length >= 3 ? "gap-3" : "gap-8"}`} data-testid="chi-approva">
       <ProposteInAttesa kinds={kindsOfStage(stage)} />
       {items.length >= 3 && <Indice ids={items.map((p) => p.id)} />}
+      {/* Da tre regole in su ognuna è una riga chiusa con il riassunto; si apre con un clic, dall'indice o da un'ancora. */}
       {items.map((p) => (
-        <PolicyCard key={p.id} id={p.id} levels={levels} onSaved={onSaved} />
+        <PolicyCard key={p.id} id={p.id} levels={levels} onSaved={onSaved} chiudibile={items.length >= 3} apri={focus === p.id} />
       ))}
     </div>
   );
@@ -129,6 +130,19 @@ function IndiceRiga({ id }: { id: string }) {
   const factNames = Object.fromEntries(typeFacts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
   const fmt: Fmt = { say, money, kind: p.thresholds, context: rules, area: p.area, ifText: (src) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) }) };
   const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
+  return (
+    <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-1.5 text-[13px]">
+      <a href={`#chi-approva-${id}`} onClick={() => apriRegola(id)} className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0">
+        {whereText(p, p.stage)}
+      </a>
+      <Riassunto rules={rules} fmt={fmt} nameOf={nameOf} />
+    </li>
+  );
+}
+
+/** Chi approva in ordine, per i primi due casi della regola: nell'indice e nella riga chiusa della regola. */
+function Riassunto({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: Approver) => string }) {
+  const t = useT();
   const line = (r: Rule) =>
     r.steps.length === 0
       ? say("chi.approva.nessunaApprovazione")
@@ -140,10 +154,7 @@ function IndiceRiga({ id }: { id: string }) {
           .join(" → ");
   const shown = rules.slice(0, 2);
   return (
-    <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-1.5 text-[13px]">
-      <a href={`#chi-approva-${id}`} className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0">
-        {whereText(p, p.stage)}
-      </a>
+    <>
       {shown.map((r, i) => (
         <span key={i} className="min-w-0 text-[12.5px] text-muted">
           {rules.length > 1 && <span className="font-semibold">{thresholdLabel(rules, i, fmt)}{": "}</span>}
@@ -151,8 +162,14 @@ function IndiceRiga({ id }: { id: string }) {
         </span>
       ))}
       {rules.length > shown.length && <span className="text-[12.5px] text-muted">{t("chi.approva.indice.altri", { count: rules.length - shown.length })}</span>}
-    </li>
+    </>
   );
+}
+
+/** Apre la regola chiusa con questo id (clic nell'indice anche quando l'ancora nell'indirizzo è già la sua). */
+const APRI_REGOLA = "chi-approva-apri";
+function apriRegola(id: string) {
+  window.dispatchEvent(new CustomEvent<string>(APRI_REGOLA, { detail: id }));
 }
 
 /** Le modifiche sensibili in attesa che riguardano gli iter di quello stage (quattro occhi). */
@@ -194,13 +211,41 @@ function emptyRules(): Rules {
 }
 
 /** Una politica: esistente (id) oppure da creare alla prima pubblicazione (stage). */
-function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; stage?: string; levels?: Level[]; onSaved?: () => void; canCreate?: boolean }) {
+function PolicyCard({ id, stage, levels, onSaved, canCreate, chiudibile = false, apri = false }: { id?: string; stage?: string; levels?: Level[]; onSaved?: () => void; canCreate?: boolean; chiudibile?: boolean; apri?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
+  // Con molte regole la regola parte chiusa (titolo e riassunto); si apre col clic, dall'indice, dall'ancora
+  // nell'indirizzo (#chi-approva-<id>, anche da un collegamento esterno) o dal «focus» della pagina.
+  const ancora = id ? `#chi-approva-${id}` : "";
+  const [aperta, setAperta] = useState(() => !chiudibile || apri || (!!id && window.location.hash === ancora));
+  useEffect(() => {
+    if (apri) setAperta(true);
+  }, [apri]);
+  useEffect(() => {
+    if (!chiudibile || !id) return;
+    const daAncora = () => {
+      if (window.location.hash === ancora) setAperta(true);
+    };
+    const daIndice = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === id) setAperta(true);
+    };
+    window.addEventListener("hashchange", daAncora);
+    window.addEventListener(APRI_REGOLA, daIndice);
+    return () => {
+      window.removeEventListener("hashchange", daAncora);
+      window.removeEventListener(APRI_REGOLA, daIndice);
+    };
+  }, [chiudibile, id, ancora]);
   const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => chiApprovaApi.get(id!), enabled: !!id });
   const choices = useQuery({ queryKey: ["chi-approva", "approvers"], queryFn: chiApprovaApi.approvers, staleTime: 60_000 });
   const p = det.data;
   const creating = !id;
+  // Arrivati con l'ancora (anche da un'altra pagina): a regola caricata la si apre e la si porta in vista.
+  useEffect(() => {
+    if (!p || !id || window.location.hash !== `#chi-approva-${id}`) return;
+    setAperta(true);
+    requestAnimationFrame(() => document.getElementById(`chi-approva-${id}`)?.scrollIntoView({ block: "start" }));
+  }, [p, id]);
   const saved: Rules = useMemo(
     () => (p ? { outcomes: { ...p.rules.outcomes }, rules: copyRules(p.rules.rules), due_days: p.rules.due_days ?? 0 } : emptyRules()),
     [p],
@@ -221,6 +266,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const dettagliRef = useRef<HTMLDetailsElement>(null);
   const aperturaVoluta = canEdit && (editing || creating);
   useEffect(() => {
+    if (aperturaVoluta) setAperta(true);
     if (aperturaVoluta && dettagliRef.current && !dettagliRef.current.open) dettagliRef.current.open = true;
   }, [aperturaVoluta]);
   const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
@@ -288,11 +334,40 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
       </section>
     );
   }
+  const chiusa = chiudibile && !aperta && !creating;
+  const titolo = chiudibile ? (
+    <h3 className="m-0 text-[15px] font-semibold">
+      <button
+        type="button"
+        aria-expanded={!chiusa}
+        className="touch-44 inline-flex items-baseline gap-1.5 text-left font-semibold md:min-h-0"
+        onClick={() => setAperta(chiusa)}
+        data-testid="chi-approva-apri"
+      >
+        <span aria-hidden="true" className={`inline-block w-2 text-muted ${chiusa ? "" : "rotate-90"}`}>›</span>
+        {title}
+      </button>
+    </h3>
+  ) : (
+    <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
+  );
+  if (chiusa) {
+    return (
+      <section id={ancora.slice(1)} className="scroll-mt-4 flex min-w-0 flex-col gap-0.5 border-b border-hair pb-1.5" aria-label={title} data-testid="chi-approva-politica">
+        {titolo}
+        <span className="flex min-w-0 flex-col gap-0.5 pl-3.5">
+          <Riassunto rules={saved.rules} fmt={fmt} nameOf={nameOf} />
+          {/* Al caricamento la bozza è vuota per un attimo («dirty» senza regole): non è una bozza vera. */}
+          {dirty && draft.rules.length > 0 && <span className="text-[12px] font-semibold text-flag">{t("chi.approva.bozzaAperta")}</span>}
+        </span>
+      </section>
+    );
+  }
   return (
     <section id={id ? `chi-approva-${id}` : undefined} className="scroll-mt-4 flex min-w-0 flex-col gap-3" aria-label={title} data-testid="chi-approva-politica">
       <div className="flex flex-col gap-1 border-b-2 border-rule pb-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
+          {titolo}
           {canEdit && !edit && (
             <button type="button" className="btn" onClick={() => setEditing(true)}>
               {t("chi.approva.modifica")}

@@ -3,7 +3,7 @@
 // voci con un responsabile che arrivano in «Da fare» (G12), «Chi approva» propone gli organi uno per uno e
 // avvisa se un tipo di organo è ambiguo (G9).
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, mostraTutteDaFare, newRequest, scegli, uniq } from "./fixtures";
+import { advance, apiAs, call, login, mostraTutteDaFare, newRequest, scegli, uniq, apriRegolaChiApprova } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 /** Un organo di prova con l'amministratore presidente e unico votante, e una richiesta da mettere all'ordine del giorno. */
@@ -155,6 +155,7 @@ test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segna
   });
   await page.goto("/processi/demand_standard?vista=chi-approva");
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  await apriRegolaChiApprova(politica);
   await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText("Comitato investimenti o Comitato investimenti digitali");
   await expect(politica.getByText("più organi: scegli quale").first()).toBeVisible();
   // In modifica il selettore propone gli organi della demo, ognuno con il suo nome.
