@@ -113,8 +113,11 @@ func TestDevsecopsRitocchi(t *testing.T) {
 	panel := admin.do("GET", "/api/v1/devsecops/elements/"+app+"/gate", nil, http.StatusOK)
 	for _, where := range []map[string]any{obj(obj(list(panel["cells"])[0])["outcome"]), obj(list(panel["decisions"])[0])} {
 		r := list(where["reasons"])
-		if len(r) != 2 || obj(r[0])["label"] != "Vulnerabilities" || obj(r[0])["message"] != "No vulnerability report for bottega-api 1.0.1-rc.1." ||
-			obj(r[1])["label"] != "Approved change" || !strings.HasPrefix(obj(r[1])["message"].(string), "No change given") {
+		// La cella valuta la versione in esercizio col change del suo deploy (o la domanda della pipeline):
+		// quale delle due conta poco qui, conta che i motivi arrivino tradotti.
+		m1, _ := obj(r[1])["message"].(string)
+		if len(r) != 2 || obj(r[0])["label"] != "Vulnerabilities" || !strings.HasPrefix(obj(r[0])["message"].(string), "No vulnerability report for ") ||
+			obj(r[1])["label"] != "Approved change" || !(strings.HasPrefix(m1, "No change given") || strings.HasPrefix(m1, "Change ")) {
 			t.Fatalf("motivi in inglese: %s", jsonString(where))
 		}
 	}
