@@ -501,9 +501,9 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
             style={{ width: colW, borderTopColor: col.color || `var(--m-${colTint(col.name, i, b.columns[i]?.category)})` }}
           >
             <span className="truncate text-[12.5px] font-bold tracking-[.05em] uppercase">{stateName(col.name)}</span>
-            <span className={`font-mono text-[11px] tabular ${full ? "font-bold text-flag" : "text-muted"}`}>
+            <span className={`font-mono text-[11px] tabular ${full ? "font-bold text-flag" : "text-muted"}`} title={col.wip > 0 ? t("lavoro.board.wipTitle", { n, wip: col.wip }) : undefined}>
               {n}
-              {col.wip > 0 && ` / ${col.wip}`}
+              {col.wip > 0 && ` · ${t("lavoro.board.wipMax", { wip: col.wip })}`}
             </span>
             {overWip && (
               <span data-testid="wip-superato" className="ml-auto text-[11px] font-semibold text-flag">
@@ -647,18 +647,6 @@ function TypeBadge({ type }: { type: string }) {
   );
 }
 
-/** Disegno della colonna vuota (aria-hidden). */
-function EmptyIll() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 120 80" width="120" height="80">
-      <rect x="20" y="18" width="80" height="50" fill="color-mix(in srgb, var(--m-devsecops) 30%, transparent)" />
-      <path d="M20 18h80v50H20z" fill="none" stroke="var(--fg)" strokeWidth="2" />
-      <path d="M40 44l12 12 26-26" fill="none" stroke="var(--fg)" strokeWidth="2" />
-      <rect x="88" y="10" width="14" height="14" fill="var(--m-budget)" />
-    </svg>
-  );
-}
-
 /** «Mostra altre (N)»: carica le card successive di una colonna della board paginata. */
 function MoreButton({ name, count, loading, onClick, className = "" }: { name: string; count: number; loading: boolean; onClick: () => void; className?: string }) {
   const t = useT();
@@ -772,12 +760,11 @@ const Cell = memo(function Cell({ cellId, lane, col, width, cards, b, row: ROW, 
           </div>
         )}
         {dropIndex >= 0 && <div className="pointer-events-none absolute inset-x-2 h-[3px] bg-accent" style={{ top: Math.max(0, 8 + dropIndex * ROW - 6) }} />}
-        {/* Il disegno solo nelle colonne a tutta altezza: nelle celle delle swimlane non c'è posto. */}
+        {/* Colonna vuota: una riga sobria, il disegno grande sembrava un segno di «fatto» (verifica di usabilità L19). */}
         {cards.length === 0 && more === 0 && fill && (
-          <div className="pointer-events-none absolute inset-x-2 top-2 grid justify-items-center gap-1 py-2 text-center text-[12.5px] text-muted">
-            <EmptyIll />
-            <b className="text-[15px] text-fg">{t("lavoro.colori.board.vuotoTitolo")}</b>
-            {canDrag && t("lavoro.colori.board.vuotoTesto")}
+          <div className="pointer-events-none absolute inset-x-2 top-2 py-2 text-center text-[12.5px] text-muted">
+            {t("lavoro.colori.board.vuotoTitolo")}
+            {canDrag && <> · {t("lavoro.colori.board.vuotoTesto")}</>}
           </div>
         )}
       </div>
@@ -871,7 +858,7 @@ const CardView = memo(function CardView({
         {card.points == null && card.estimate != null && <span className="font-mono tabular" title={t("lavoro.board.estimate")}>{fmtMinutes(card.estimate)}</span>}
         {!!card.children && (
           <span className="font-mono tabular" title={t("lavoro.board.childrenDone")}>
-            {card.children_done ?? 0}/{card.children}
+            {t("lavoro.board.childrenOf", { done: card.children_done ?? 0, total: card.children })}
           </span>
         )}
         <span className="ml-auto">
