@@ -285,7 +285,7 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
   const [asking, setAsking] = useState(false);
   const [seed, setSeed] = useState("");
   const firstBad = d.reasons.find((r) => r.status !== "pass");
-  // L'override parte dal motivo del blocco: il modulo si apre con quel motivo già citato.
+  // L'override parte dal motivo del blocco: il modulo lo cita sopra la motivazione, che resta da scrivere.
   const onOverride = d.can_override
     ? (r: GateReason) => {
         setSeed(tr("governance.gatepanel.si_rilascia_lo_stesso_nonostante", { label: r.label, message: r.message }));
@@ -324,7 +324,14 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
       {d.override && (
         <p className="m-0 text-[12.5px] text-muted">{tr("governance.gatepanel.override", { p: OVERRIDE_TEXT[d.override.status], reason: d.override.reason, requested_by: d.override.requested_by })}</p>
       )}
-      {asking && <OverrideForm decision={d.id} refKey={refKey} initialReason={seed} onDone={() => setAsking(false)} />}
+      {!d.can_override && d.override_by && firstBad && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="override-chi">
+          {d.override_by.length > 0
+            ? tr("governance.gatepanel.override_chiedilo_a", { names: d.override_by.join(", ") })
+            : tr("governance.gatepanel.override_chiedilo_a_chi_puo")}
+        </p>
+      )}
+      {asking && <OverrideForm decision={d.id} refKey={refKey} cited={seed} maxHours={d.override_max_hours} onDone={() => setAsking(false)} />}
       {open && d.result !== "pass" && <ProblemActions kind="gate_decision" refKey={d.id} compact />}
     </div>
   );
@@ -338,9 +345,9 @@ const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
   get expired() { return tr("governance.risks.scaduto"); },
 };
 
-function OverrideForm({ decision, refKey, initialReason = "", onDone }: { decision: string; refKey?: string; initialReason?: string; onDone: () => void }) {
+function OverrideForm({ decision, refKey, cited = "", maxHours, onDone }: { decision: string; refKey?: string; cited?: string; maxHours?: number; onDone: () => void }) {
   const qc = useQueryClient();
-  const [reason, setReason] = useState(initialReason);
+  const [reason, setReason] = useState("");
   const [hours, setHours] = useState("");
   const m = useMutation({
     mutationFn: () => gateApi.requestOverride(decision, reason, hours ? Number(hours) : undefined),
@@ -353,6 +360,7 @@ function OverrideForm({ decision, refKey, initialReason = "", onDone }: { decisi
   });
   return (
     <form
+      ref={(el) => el?.scrollIntoView({ block: "nearest" })}
       className="flex max-w-xl flex-col gap-2 border-l-2 border-rule pl-3"
       onSubmit={(e) => {
         e.preventDefault();
@@ -360,13 +368,14 @@ function OverrideForm({ decision, refKey, initialReason = "", onDone }: { decisi
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">{tr("governance.gatepanel.un_override_supera_i_motivi")}</p>
+      {cited && <p className="m-0 text-[12.5px]">{cited}</p>}
       <label className="flex flex-col gap-1">
         <span className="label">{tr("governance.gatepanel.perche_si_rilascia_lo_stesso")}</span>
         <textarea className="field min-h-[72px]" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("governance.gatepanel.es_correzione_urgente_del_pagamento")} />
       </label>
       <label className="flex w-40 flex-col gap-1">
         <span className="label">{tr("governance.gatepanel.durata_ore")}</span>
-        <input className="field font-mono" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.replace(/\D/g, ""))} placeholder={tr("governance.gatepanel.massimo")} />
+        <input className="field font-mono" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.replace(/\D/g, ""))} placeholder={maxHours ? tr("governance.gatepanel.massimo_ore", { n: maxHours }) : tr("governance.gatepanel.massimo")} />
       </label>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={m.isPending || reason.trim() === ""}>{tr("governance.requirements.chiedi_l_approvazione")}</button>

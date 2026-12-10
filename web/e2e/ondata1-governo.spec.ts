@@ -157,7 +157,9 @@ test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo de
   const override = gate.getByRole("button", { name: "Chiedi override" }).first();
   await expect(override).toBeVisible();
   await override.click();
-  await expect(gate.getByLabel("Perché si rilascia lo stesso")).toHaveValue(/Si rilascia lo stesso nonostante/);
+  // L27: il motivo del blocco è citato sopra; la motivazione resta da scrivere.
+  await expect(gate.getByText(/Il motivo del blocco: «/).first()).toBeVisible();
+  await expect(gate.getByLabel("Perché si rilascia lo stesso")).toHaveValue("");
 });
 
 test("vulnerabilità a 375 px: prima che cosa fare, e nell'elenco i filtri dietro un pulsante", async ({ page }) => {

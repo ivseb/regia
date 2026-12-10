@@ -126,23 +126,28 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 
 // DecisionView è una decisione registrata.
 type DecisionView struct {
-	ID          string        `json:"id"`
-	Application GateRef       `json:"application"`
-	Request     *GateRef      `json:"request,omitempty"`
-	Service     string        `json:"service,omitempty"`
-	Environment string        `json:"environment"`
-	Version     string        `json:"version,omitempty"`
-	Commit      string        `json:"commit,omitempty"`
-	Change      string        `json:"change,omitempty"`
-	Result      string        `json:"result"`
-	RawResult   string        `json:"raw_result"`
-	Mode        string        `json:"mode"`
-	Overridden  bool          `json:"overridden"`
-	Reasons     []GateReason  `json:"reasons"`
-	Actor       string        `json:"actor"`
-	At          time.Time     `json:"at"`
-	CanOverride bool          `json:"can_override"`
-	Override    *OverrideView `json:"override,omitempty"`
+	ID          string       `json:"id"`
+	Application GateRef      `json:"application"`
+	Request     *GateRef     `json:"request,omitempty"`
+	Service     string       `json:"service,omitempty"`
+	Environment string       `json:"environment"`
+	Version     string       `json:"version,omitempty"`
+	Commit      string       `json:"commit,omitempty"`
+	Change      string       `json:"change,omitempty"`
+	Result      string       `json:"result"`
+	RawResult   string       `json:"raw_result"`
+	Mode        string       `json:"mode"`
+	Overridden  bool         `json:"overridden"`
+	Reasons     []GateReason `json:"reasons"`
+	Actor       string       `json:"actor"`
+	At          time.Time    `json:"at"`
+	CanOverride bool         `json:"can_override"`
+	// OverrideBy: l'override si potrebbe chiedere ma non lo puoi fare tu (serve il permesso di modificare gli
+	// elementi). Dice a chi chiederlo: i responsabili dell'applicazione, o vuoto se non ce ne sono.
+	OverrideBy *[]string `json:"override_by,omitempty"`
+	// OverrideMaxHours: la durata massima dell\'override nell\'ambiente, per il modulo.
+	OverrideMaxHours int           `json:"override_max_hours,omitempty"`
+	Override         *OverrideView `json:"override,omitempty"`
 	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change approvato» (verifica per
 	// compiti): collegare il change a una richiesta e, senza change, pianificare il rilascio.
 	CanLinkChange bool `json:"can_link_change"`
@@ -270,8 +275,23 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		r.v.CanPlan, r.v.CanLinkChange = canPlan, canLink
 		pol := policyFor(policies, r.v.Environment)
-		r.v.CanOverride = r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
+		possible := r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
 			(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")
+		// Il pulsante solo a chi può chiedere davvero (RequestOverride vuole element.write); agli altri il nome di chi può.
+		r.v.CanOverride = possible && actor.Has("element.write")
+		if r.v.CanOverride {
+			r.v.OverrideMaxHours = pol.OverrideHours
+		}
+		if possible && !r.v.CanOverride {
+			_, names, err := engine.RoleHolders(ctx, tx, r.app, []string{"application_owner"})
+			if err != nil {
+				return nil, err
+			}
+			if names == nil {
+				names = []string{}
+			}
+			r.v.OverrideBy = &names
+		}
 		out = append(out, r.v)
 	}
 	return out, nil

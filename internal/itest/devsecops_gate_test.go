@@ -284,6 +284,23 @@ func TestGateRilascio(t *testing.T) {
 	man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "x", "hours": 100}, http.StatusUnprocessableEntity)        // oltre il massimo dell'ambiente
 	man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": g0["decision_id"], "reason": "Non serve"}, http.StatusUnprocessableEntity) // la decisione era pass
 	reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "Provo"}, http.StatusForbidden)                         // il lettore non vede l'applicazione per scrivere? vedi sotto
+	// L27: il pulsante solo a chi può chiedere; il lettore vede a chi chiederlo, chi può vede la durata massima.
+	decOf := func(u *user) map[string]any {
+		t.Helper()
+		for _, x := range list(u.do("GET", "/api/v1/devsecops/gate/decisions?limit=50", nil, http.StatusOK)["items"]) {
+			if obj(x)["id"] == dec1 {
+				return obj(x)
+			}
+		}
+		t.Fatalf("decisione %v non trovata", dec1)
+		return nil
+	}
+	if rd := decOf(reader); rd["can_override"] != false || rd["override_by"] == nil {
+		t.Fatalf("il lettore non può chiedere l'override e vede a chi chiederlo: %v", rd)
+	}
+	if md := decOf(man); md["can_override"] != true || md["override_by"] != nil || int(md["override_max_hours"].(float64)) != 24 {
+		t.Fatalf("chi scrive vede il pulsante e il massimo: %v", md)
+	}
 	ov := man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "Hotfix urgente sul pagamento", "hours": 12}, http.StatusCreated)
 	if ov["status"] != "pending" || ov["environment"] != "prod" || int(ov["hours"].(float64)) != 12 {
 		t.Fatalf("override richiesto: %v", ov)
