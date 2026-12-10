@@ -64,6 +64,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await foto(page, "portale-firma");
   await firma.getByLabel("Nota").fill("Provato con il mio team");
   await firma.getByRole("button", { name: "Firma" }).click();
+  await page.getByTestId("firma-conferma").getByRole("button", { name: "Sì, firmo" }).click();
   await expect(page.getByTestId("firma-registrata")).toBeVisible();
 
   // Il ciclo risulta firmato.

@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -81,19 +83,25 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 		if !ok {
 			return engine.ErrForbidden
 		}
+		// C23: riaprendo il collegamento dopo la decisione la pagina dice cosa si è deciso, chi e quando, senza
+		// riproporre i pulsanti (prima ricomparivano e «Firma» rispondeva «la decisione è già stata presa»).
+		decided, err := stepDecided(r.Context(), tx, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
 		if subject == testmgmt.SubjectAcceptance {
 			rv, err := s.tm.AcceptanceReviewOf(langCtx(r.Context(), tx, p), tx, reqID)
 			if err != nil {
 				return err
 			}
-			out = map[string]any{"kind": "test_acceptance", "review": rv}
+			out = map[string]any{"kind": "test_acceptance", "review": rv, "decided": decided}
 			return nil
 		}
 		var pg *knowledge.PageToSign
 		if pg, err = s.kb.PageForApproval(r.Context(), tx, reqID); err != nil {
 			return err
 		}
-		out = map[string]any{"kind": "page", "page": pg}
+		out = map[string]any{"kind": "page", "page": pg, "decided": decided}
 		return nil
 	})
 	if err != nil {
@@ -101,4 +109,30 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// stepDecision è la decisione già presa sul passo da firmare: nil se il passo aspetta ancora.
+type stepDecision struct {
+	Outcome string    `json:"outcome"`
+	By      string    `json:"by"`
+	At      time.Time `json:"at"`
+	Note    string    `json:"note"`
+}
+
+func stepDecided(ctx context.Context, tx pgx.Tx, stepID string) (*stepDecision, error) {
+	var d stepDecision
+	var at *time.Time
+	err := tx.QueryRow(ctx, `select st.decision, coalesce(m.display_name, ''), st.decided_at, coalesce(st.comment, '')
+		from approval_steps st left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
+		where st.id = $1 and st.decision <> 'pending'`, stepID).Scan(&d.Outcome, &d.By, &at, &d.Note)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if at != nil {
+		d.At = *at
+	}
+	return &d, nil
 }

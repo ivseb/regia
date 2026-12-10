@@ -180,6 +180,7 @@ test.describe("SDLC regolato", () => {
     await expect(firma).toContainText(nome);
     await firma.getByLabel("Nota").fill("Provato dal mio reparto.");
     await firma.getByRole("button", { name: "Firma" }).click();
+    await page.getByTestId("firma-conferma").getByRole("button", { name: "Sì, firmo" }).click();
     await expect(page.getByTestId("firma-registrata")).toBeVisible();
     expect((await call(admin, "GET", `/api/v1/testing/cycles/${ciclo.id}`)).acceptance.status).toBe("signed");
 

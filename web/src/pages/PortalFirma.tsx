@@ -19,6 +19,8 @@ export function PortalFirma({ step }: { step: string }) {
   const q = useQuery({ queryKey: ["firma", step], queryFn: () => testingApi.stepSign(step), retry: false });
   const [note, setNote] = useState("");
   const [done, setDone] = useState<"approved" | "rejected" | null>(null);
+  // C22: firmare e respingere non si annullano: prima una conferma con il riepilogo di cosa succede.
+  const [confirm, setConfirm] = useState<"approved" | "rejected" | null>(null);
   const decide = useInvioUnico({
     mutationFn: (d: "approved" | "rejected") => dafareApi.decide(step, d, note.trim()).then(() => d),
     onSuccess: (d) => {
@@ -47,6 +49,13 @@ export function PortalFirma({ step }: { step: string }) {
           <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14.5px]" data-testid="firma-registrata">
             {done === "approved" ? t("test.firma.signedDone") : t("test.firma.rejectedDone")}
           </p>
+        ) : d?.decided ? (
+          <p role="status" className="m-0 flex flex-col gap-1 border-l-[3px] border-rule pl-3 text-[14.5px]" data-testid="firma-gia-decisa">
+            <span className="font-semibold">
+              {t(d.decided.outcome === "rejected" ? "test.firma.decided.rejected" : "test.firma.decided.signed", { by: d.decided.by || "—", when: date(d.decided.at) })}
+            </span>
+            {d.decided.note && <span className="text-muted">{t("test.firma.decided.note", { note: d.decided.note })}</span>}
+          </p>
         ) : (
           d && (
             <section className="flex flex-col gap-3 border-t border-rule pt-4" aria-label={t("test.firma.title")}>
@@ -56,14 +65,37 @@ export function PortalFirma({ step }: { step: string }) {
                 <span className="text-[12px] text-muted">{t("test.firma.noteHint")}</span>
               </label>
               <ErrorNote error={decide.error} />
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate("approved")}>
-                  {t("test.firma.sign")}
-                </button>
-                <button type="button" className="btn touch-44" disabled={decide.isPending || !note.trim()} onClick={() => decide.mutate("rejected")}>
-                  {t("test.firma.reject")}
-                </button>
-              </div>
+              {confirm ? (
+                <div role="alertdialog" aria-label={t("test.firma.confirm.title")} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="firma-conferma">
+                  <p className="m-0">{t(confirm === "approved" ? (isAcc ? "test.firma.confirm.signAcc" : "test.firma.confirm.signDoc") : "test.firma.confirm.reject")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate(confirm)}>
+                      {confirm === "approved" ? t("test.firma.confirm.yesSign") : t("test.firma.confirm.yesReject")}
+                    </button>
+                    <button type="button" className="btn touch-44" onClick={() => setConfirm(null)}>
+                      {t("test.firma.confirm.back")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {/* C20: cosa succede per ogni scelta, scritto sotto il pulsante. */}
+                  <div className="flex flex-wrap gap-x-6 gap-y-3">
+                    <span className="flex max-w-xs flex-col gap-1">
+                      <button type="button" className="btn btn-primary touch-44 self-start" disabled={decide.isPending} onClick={() => setConfirm("approved")}>
+                        {t("test.firma.sign")}
+                      </button>
+                      <span className="text-[12px] text-muted">{t(isAcc ? "test.firma.ifSignAcc" : "test.firma.ifSignDoc")}</span>
+                    </span>
+                    <span className="flex max-w-xs flex-col gap-1">
+                      <button type="button" className="btn touch-44 self-start" disabled={decide.isPending || !note.trim()} onClick={() => setConfirm("rejected")}>
+                        {t("test.firma.reject")}
+                      </button>
+                      <span className="text-[12px] text-muted">{t("test.firma.ifReject")}</span>
+                    </span>
+                  </div>
+                </div>
+              )}
             </section>
           )
         )}
@@ -76,7 +108,11 @@ function AcceptanceBody({ r }: { r: AcceptanceReview }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-5">
-      <p className="m-0 max-w-3xl text-[15px]">{t("test.firma.acceptanceIntro", { cycle: r.cycle.name, project: `${r.project.key} ${r.project.title}` })}</p>
+      {/* C18: il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
+      <p className="m-0 max-w-3xl text-[15px]">
+        {t(r.cycle.status === "closed" ? "test.firma.acceptanceIntroClosed" : "test.firma.acceptanceIntroOpen", { cycle: r.cycle.name, project: `${r.project.key} ${r.project.title}` })}
+      </p>
+      <Riepilogo r={r} />
       <section className="flex flex-col gap-2" aria-label={t("test.exit.title")}>
         <SectionTitle>{t("test.exit.title")}</SectionTitle>
         <ExitLines exit={r.exit} />
@@ -108,12 +144,40 @@ function AcceptanceBody({ r }: { r: AcceptanceReview }) {
           ))}
         </ul>
       </section>
+      {r.matrix.total > 0 && (
       <section className="flex flex-col gap-2" aria-label={t("test.firma.matrix")}>
         <SectionTitle>{t("test.firma.matrix")}</SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">{t("test.firma.matrixHint")}</p>
         <p className="m-0 text-[12.5px] tabular">{t("test.firma.matrixCount", { shown: r.matrix.shown, total: r.matrix.total, uncovered: r.matrix.uncovered })}</p>
         <TraceTable rows={r.matrix.rows} kinds={r.matrix.kinds} links={false} />
       </section>
+      )}
+    </div>
+  );
+}
+
+/** C19: in cima, in parole semplici, quello che non va: prove fallite, non fatte, difetti gravi aperti. */
+function Riepilogo({ r }: { r: AcceptanceReview }) {
+  const t = useT();
+  const failed = r.cases.filter((c) => c.status === "failed" || c.status === "blocked").length;
+  const notRun = r.cases.filter((c) => c.status === "no_run" || c.status === "not_completed").length;
+  const grave = r.defects.filter((x) => x.severity === "critical" || x.severity === "high").length;
+  const items = [
+    failed > 0 && t("test.firma.sum.failed", { count: failed }),
+    notRun > 0 && t("test.firma.sum.notRun", { count: notRun }),
+    grave > 0 && t("test.firma.sum.grave", { count: grave }),
+    r.defects.length - grave > 0 && t("test.firma.sum.other", { count: r.defects.length - grave }),
+  ].filter(Boolean) as string[];
+  const ok = items.length === 0;
+  return (
+    <div className={`flex flex-col gap-1 border-l-[3px] pl-3 ${ok ? "border-ok" : "border-flag"}`} data-testid="firma-riepilogo">
+      <span className="font-semibold">{ok ? t("test.firma.sum.allGood", { count: r.cases.length }) : t("test.firma.sum.title")}</span>
+      {!ok && (
+        <ul className="m-0 list-disc pl-5">
+          {items.map((x) => <li key={x}>{x}</li>)}
+        </ul>
+      )}
+      {!r.exit.met && <span className="text-[13px]">{t("test.firma.sum.exitNotMet")}</span>}
     </div>
   );
 }

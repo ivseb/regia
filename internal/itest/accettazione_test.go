@@ -179,7 +179,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	altro.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusForbidden)
 	rv := ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)
 	review := obj(rv["review"])
-	if rv["kind"] != "test_acceptance" || obj(review["cycle"])["name"] != "UAT 1.0" || len(list(review["cases"])) != 2 || obj(review["exit"])["met"] != true {
+	if rv["kind"] != "test_acceptance" || obj(review["cycle"])["name"] != "UAT 1.0" || len(list(review["cases"])) != 2 || obj(review["exit"])["met"] != true || rv["decided"] != nil {
 		t.Fatalf("riepilogo da firmare: %s", jsonString(rv))
 	}
 	if m := obj(review["matrix"]); len(list(m["rows"])) == 0 {
@@ -188,6 +188,10 @@ func TestAccettazioneFirmata(t *testing.T) {
 	// Chi ha chiesto non firma (qui il PM non è assegnatario: il passo non è suo).
 	pm.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
 	ref.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved", "comment": "Provato con il mio team"}, http.StatusNoContent)
+	// C23: riaprendo il collegamento la pagina dice chi ha firmato, quando e con quale nota.
+	if dd := obj(ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)["decided"]); dd["outcome"] != "approved" || dd["note"] != "Provato con il mio team" || dd["by"] == "" {
+		t.Fatalf("decisione già presa: %v", dd)
+	}
 	cv = qa.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
 	if a := obj(cv["acceptance"]); a["status"] != "signed" || a["signed_by"] != "ref" || a["note"] != "Provato con il mio team" {
 		t.Fatalf("ciclo firmato: %s", jsonString(cv["acceptance"]))
