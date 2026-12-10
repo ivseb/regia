@@ -66,6 +66,11 @@ func TestSdlcRegolato(t *testing.T) {
 		if err := tx.QueryRow(ctx, `select count(*) from waiver_classes where key in ('deroga_requisito','eccezione_vulnerabilita','piano_rimedio')`).Scan(&n); err != nil || n != 3 {
 			t.Errorf("classi di deroga: %d (%v)", n, err)
 		}
+		// L'UAT del gate di produzione non vale per i change d'emergenza né per quelli standard (preapprovati e collaudati).
+		var uat bool
+		if err := tx.QueryRow(ctx, `select rules::text like '%-classe_change: Emergenza, Standard%' from gate_policies where environment = 'production'`).Scan(&uat); err != nil || !uat {
+			t.Errorf("condizione dell'UAT al gate: %v (%v)", uat, err)
+		}
 		var days, maxExc int
 		if err := tx.QueryRow(ctx, `select (matrix->'high'->>'high')::int, max_exception_days from vuln_policy`).Scan(&days, &maxExc); err != nil || days != 60 || maxExc != 365 {
 			t.Errorf("tempi: alta/alta %d, eccezioni %d (%v)", days, maxExc, err)

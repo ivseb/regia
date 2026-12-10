@@ -25,9 +25,9 @@ import (
 	"regia/internal/modules/testmgmt"
 )
 
-// Soglia di budget oltre la quale decide il comitato investimenti: 50.000 euro, in centesimi. È un valore
+// Soglia di budget oltre la quale decide il comitato investimenti: 500.000 euro, in centesimi. È un valore
 // d'esempio: si cambia da Configurazione, Chi approva.
-const budgetThresholdCents int64 = 5_000_000
+const budgetThresholdCents int64 = 50_000_000
 
 func appr(kind, v string) approval.Approver {
 	if kind == "role" {
@@ -186,14 +186,14 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	}
 	prod := devsecops.GatePolicy{Mode: "block", OverrideEnabled: true, OverrideHours: 24, Rules: []devsecops.GateRule{
 		rule(devsecops.RuleRequirements, "block", "Requisiti verificati o con deroga", struct{}{}),
-		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità critica o alta", map[string]any{"severity": "high", "only_fixable": true, "max": 0, "require_report": false}),
-		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità media: regola locale, più severa del minimo di gruppo", map[string]any{"severity": "medium", "only_fixable": true, "max": 0, "require_report": false}),
+		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità critica o alta", map[string]any{"severity": "high", "only_fixable": false, "max": 0, "require_report": false}),
+		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità media: regola locale, più severa del minimo di gruppo", map[string]any{"severity": "medium", "only_fixable": false, "max": 0, "require_report": false}),
 		rule(devsecops.RuleChangeApproved, "block", "Change autorizzato", map[string]any{"phases": []string{}, "require_change": true}),
 		rule(devsecops.RuleWindow, "block", "Finestra di rilascio: martedì e giovedì sera", map[string]any{
 			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
 			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}),
-		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business (non per le emergenze)", map[string]any{
-			"kinds": []string{"accettazione"}, "when": `-classe_change: Emergenza`}),
+		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business (non per le emergenze e i change standard)", map[string]any{
+			"kinds": []string{"accettazione"}, "when": `-classe_change: Emergenza, Standard`}),
 		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (prodotti nuovi e cambi maggiori)", map[string]any{
 			"kinds": []string{"pentest"}, "when": `tipo_intervento: "Prodotto nuovo", "Cambio maggiore"`}),
 	}}

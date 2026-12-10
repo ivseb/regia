@@ -46,12 +46,12 @@ Le regole di apertura stanno nel processo del progetto: alla nascita si aprono d
 **Chi approva.**
 - Cancello di fase: il progetto grande ha due firme (lo sponsor e il PMO; con la Design Authority al posto del PMO se è coinvolta), il medio e il piccolo una sola (lo sponsor).
 - Change request del progetto, per dimensione.
-- Budget oltre 50.000 euro: comitato investimenti.
+- Budget oltre 500.000 euro: comitato investimenti.
 - Change: restano le regole dei moduli (standard con modello valido senza firma, rischio alto al CAB, emergenza al CAB ristretto, il resto al responsabile dell'applicazione). L'accettazione dei test (UAT) va al referente di business.
 
 **Vulnerabilità e rilascio.**
 - Tempi di correzione 30, 60 e 90 giorni per critiche, alte e medie, uguali per ogni criticità; eccezioni fino a 365 giorni.
-- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business (non per i change d'emergenza); test di sicurezza fatto (solo per i prodotti nuovi e i cambi maggiori). Blocca anche le vulnerabilità medie: è la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
+- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business (non per i change d'emergenza né per quelli standard, già preapprovati e collaudati); test di sicurezza fatto (solo per i prodotti nuovi e i cambi maggiori). Blocca anche le vulnerabilità medie, e critiche, alte e medie contano **anche senza correzione disponibile**: per i casi senza correzione ci sono l'eccezione e il piano di rimedio. È la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
 - **Gate di collaudo** (avvisa): solo le vulnerabilità critiche o alte.
 
 **Test.** Criteri di uscita predefiniti per i cicli di test (nessun difetto bloccante aperto, tutto eseguito) e cadenza dei test di sicurezza per criticità: 12, 24 e 36 mesi.
@@ -90,7 +90,7 @@ Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project 
 
 Una correzione al calcolo di un'applicazione: percorso corto.
 
-1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo e si apre la valutazione di sicurezza. Se il progetto era nato nel processo standard, i questionari aperti alla nascita (dimensione, Design Authority) restano: il cancello del correttivo non li chiede, e il team li può annullare.
+1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo e si apre la valutazione di sicurezza. Se il progetto era nato nel processo standard, i questionari aperti alla nascita che il correttivo non chiede (dimensione, Design Authority) e che non sono ancora conclusi si chiudono da soli come «non più necessari», con una motivazione automatica, l'attività sul progetto e la traccia nell'audit; quelli già conclusi restano.
 2. Il piano ha quattro fasi (Analisi, Correzione, Test, Rilascio) e il cancello sul collaudo.
 3. I documenti richiesti sono **quattro**: analisi del difetto, esito dei test di regressione, note di rilascio e chiusura della correzione. Non servono i requisiti di business né gli altri documenti del grande (se il progetto aveva già il piano della metodologia di partenza, quei documenti diventano «Non più richiesto» e la pagina resta).
 4. **Il modello di change standard.** I due modelli d'esempio nascono in bozza. Si chiede l'approvazione di «Modifica di un parametro di configurazione»: la seduta del CAB ha il modello all'ordine del giorno e il comitato lo approva. Da quel momento il modello vale.
@@ -103,7 +103,7 @@ Attenzione: i due modelli d'esempio coprono la configurazione («Modifica di un 
 1. Il rapporto della pipeline mette una **CVE critica** sulla versione in produzione. Compare nell'elenco delle vulnerabilità con la sua scadenza (30 giorni).
 2. Il **change d'emergenza** per la correzione: l'autorizzazione va al **CAB ristretto**, che decide subito, senza aspettare la seduta.
 3. La versione di correzione porta ancora la critica: il **gate di produzione è rosso**, per la vulnerabilità e solo per quella. Il change è autorizzato e la finestra non si applica all'emergenza.
-4. Si fa firmare dal business l'UAT della nuova versione (anche una correzione d'emergenza ha il suo UAT: è una regola del gate) e la pipeline ricostruisce la versione con la libreria corretta. Il gate diventa **verde**.
+4. La regola dell'UAT non vale per il change d'emergenza, quindi non serve aspettare la firma del business: la pipeline ricostruisce la versione con la libreria corretta. Il gate diventa **verde**.
 5. Il rilascio porta il change in osservazione.
 6. **Revisione a posteriori.** Nella seduta ordinaria del CAB dopo l'emergenza, il change entra all'ordine del giorno nel gruppo «Revisioni a posteriori»: il CAB conferma o no la decisione presa dal comitato ristretto.
 
@@ -117,7 +117,7 @@ Il modello è un punto di partenza. Ogni semplificazione è un'opzione, e riguar
 | Cancello di una fase | Scheda Piano del progetto, «Gestisci» sulla fase | Spegnete «Serve un'approvazione per passare alla fase successiva» |
 | Firme del cancello e dei change | Configurazione, Chi approva | Una sola firma per tutti, o altri ruoli e organi |
 | Una regola del gate | Configurazione, Gate (ambiente «production») | Accesa o spenta, «blocca» o «avvisa»; la finestra e il blocco di fine anno si cambiano o si tolgono. Per fermare anche l'emergenza nel blocco, spegnete «le emergenze ignorano i blocchi» |
-| Le vulnerabilità medie | stessa pagina | La regola «Nessuna vulnerabilità media» passa da «blocca» ad «avvisa», o si spegne |
+| Le vulnerabilità medie | stessa pagina | La regola «Nessuna vulnerabilità media» passa da «blocca» ad «avvisa», o si spegne; per contare solo quelle con correzione disponibile si attiva «solo quelle con una correzione» sulla regola |
 | UAT e test di sicurezza al gate | stessa pagina | Spegnete le regole «UAT firmato» e «Test di sicurezza fatto», o cambiatene la condizione |
 | Questionari | Configurazione, Valutazioni | Un tipo di valutazione si archivia; l'obbligatorietà si cambia; le regole di apertura stanno in Configurazione, Processi |
 | La variante correttiva | Configurazione, Processi | Archiviate il processo «Progetto correttivo», o cambiatene la condizione |

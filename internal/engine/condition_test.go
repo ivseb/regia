@@ -28,6 +28,8 @@ func TestConditions(t *testing.T) {
 		{"driver: Strategic, normativo", true},
 		{"driver: strategic", false},
 		{"-driver: strategic", true},
+		{"-driver: strategic, altro", true},
+		{"-driver: strategic, normativo", false},
 		{"non driver: normativo", false},
 		{"obbligatoria: sì", true},
 		{"obbligatoria: no", false},
