@@ -69,7 +69,9 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     await expect(page.getByTestId("ultime-modifiche").first()).toBeVisible();
     // Dall'indice delle impostazioni e dalla domanda «Cosa vuoi fare?».
     await page.goto("/configurazione");
-    await page.getByTestId("cosa-fare-altre").click();
+    // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
+    await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
+    if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
     await expect(page.getByRole("link", { name: "Avvisare un gruppo quando si entra in una fase" })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Apri Avvisi dell'organizzazione/ })).toBeVisible();
 

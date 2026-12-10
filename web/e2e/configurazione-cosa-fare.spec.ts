@@ -42,7 +42,9 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   await cerca.fill("ferie");
   await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeVisible();
   await page.goto("/configurazione");
-  await page.getByTestId("cosa-fare-altre").click();
+  // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
+  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
+  if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-sostituisci")).toContainText("Sostituire chi è assente o se ne va");
   await page.getByLabel("Cerca una impostazione").fill("obbligatorio");
   await expect(page.getByRole("link", { name: "Apri Campi personalizzati" })).toBeVisible();

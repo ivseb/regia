@@ -45,7 +45,9 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
 test("Configurazione: «Capire come funziona un progetto qui» e la voce dell'indice portano alla pagina", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/configurazione");
-  await page.getByTestId("cosa-fare-altre").click();
+  // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
+  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
+  if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
   await page.getByTestId("domanda-progetto").getByRole("link").click();
   await expect(page).toHaveURL(/\/configurazione\/progetto$/);
   await page.goto("/configurazione");
