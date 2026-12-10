@@ -89,10 +89,68 @@ export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCr
   return (
     <div className="flex min-w-0 flex-col gap-8" data-testid="chi-approva">
       <ProposteInAttesa kinds={kindsOfStage(stage)} />
+      {items.length >= 3 && <Indice ids={items.map((p) => p.id)} />}
       {items.map((p) => (
         <PolicyCard key={p.id} id={p.id} levels={levels} onSaved={onSaved} />
       ))}
     </div>
+  );
+}
+
+/** Con molte regole: un indice breve (nome, quando, chi approva in ordine) con il collegamento a ciascuna. */
+function Indice({ ids }: { ids: string[] }) {
+  const t = useT();
+  return (
+    <nav aria-label={t("chi.approva.indice.titolo")} className="flex min-w-0 flex-col gap-1" data-testid="chi-approva-indice">
+      <h2 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("chi.approva.indice.titolo")}</h2>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {ids.map((id) => (
+          <IndiceRiga key={id} id={id} />
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function IndiceRiga({ id }: { id: string }) {
+  const t = useT();
+  const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => chiApprovaApi.get(id) });
+  const choices = useQuery({ queryKey: ["chi-approva", "approvers"], queryFn: chiApprovaApi.approvers, staleTime: 60_000 });
+  const p = det.data;
+  const factType = p?.fact_type || undefined;
+  const typeFacts = useTypeFacts(factType);
+  const names: Record<string, string> = { ...(p?.names ?? {}) };
+  for (const r of choices.data?.roles ?? []) names[`role:${r.key}`] = r.name;
+  for (const b of choices.data?.bodies ?? []) names[`body:${b.key}`] = b.name;
+  for (const g of choices.data?.groups ?? []) names[`group:${g.key}`] = g.name;
+  if (!p) return <li className="border-b border-hair py-1.5">{det.error ? <ErrorNote error={det.error} /> : <Loading className="text-muted" rows={1} />}</li>;
+  const rules = p.rules.rules;
+  const factNames = Object.fromEntries(typeFacts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
+  const fmt: Fmt = { say, money, kind: p.thresholds, context: rules, area: p.area, ifText: (src) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) }) };
+  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
+  const line = (r: Rule) =>
+    r.steps.length === 0
+      ? say("chi.approva.nessunaApprovazione")
+      : r.steps
+          .map((st) => {
+            const ns = st.approvers.map(nameOf).join(say("chi.approva.e"));
+            return st.approvers.length > 1 ? say("chi.approva.indice.passo", { names: ns, how: (st.mode ?? "all") === "any" ? say("chi.approva.indice.uno") : say("chi.approva.indice.tutti") }) : ns;
+          })
+          .join(" → ");
+  const shown = rules.slice(0, 2);
+  return (
+    <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-1.5 text-[13px]">
+      <a href={`#chi-approva-${id}`} className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0">
+        {whereText(p, p.stage)}
+      </a>
+      {shown.map((r, i) => (
+        <span key={i} className="min-w-0 text-[12.5px] text-muted">
+          {rules.length > 1 && <span className="font-semibold">{thresholdLabel(rules, i, fmt)}{": "}</span>}
+          {line(r)}
+        </span>
+      ))}
+      {rules.length > shown.length && <span className="text-[12.5px] text-muted">{t("chi.approva.indice.altri", { count: rules.length - shown.length })}</span>}
+    </li>
   );
 }
 
@@ -154,6 +212,8 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const canEdit = creating ? !!canCreate : !!p?.can_edit;
   // Si legge come tabella di etichette; «Modifica» apre i selettori (una bozza aperta li tiene aperti).
   const [editing, setEditing] = useState(false);
+  // Esiti, scadenza, versioni e ultime modifiche stanno in un gruppo chiuso; una regola in modifica lo apre.
+  const [dettagli, setDettagli] = useState(false);
   const edit = canEdit && (editing || dirty || creating);
   const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
   // La condizione libera delle regole: a parole con i nomi dei dati del tipo (solo se la politica vale per un tipo).
@@ -221,7 +281,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
     );
   }
   return (
-    <section id={id ? `chi-approva-${id}` : undefined} className="flex min-w-0 flex-col gap-3" aria-label={title} data-testid="chi-approva-politica">
+    <section id={id ? `chi-approva-${id}` : undefined} className="scroll-mt-4 flex min-w-0 flex-col gap-3" aria-label={title} data-testid="chi-approva-politica">
       <div className="flex flex-col gap-1 border-b-2 border-rule pb-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
@@ -251,12 +311,37 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         ambiguous={p?.ambiguous ?? {}}
         onChange={setRules}
       />
-      {p?.has_outcomes && (
-        <OutcomesLine outcomes={edit ? draft.outcomes : saved.outcomes} phases={p.phases} edit={edit} onChange={(outcomes) => setDraft({ ...draft, outcomes })} />
-      )}
-      {(p || creating) && (
-        <DueDays value={(edit ? draft.due_days : saved.due_days) ?? 0} edit={edit} onChange={(due_days) => setDraft({ ...draft, due_days })} />
-      )}
+      <details
+        open={edit || dettagli}
+        onToggle={(e) => setDettagli((e.target as HTMLDetailsElement).open)}
+        className="min-w-0 border-t border-hair pt-1.5 text-[12.5px]"
+        data-testid="chi-approva-dettagli"
+      >
+        <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">{t("chi.approva.dettagli")}</summary>
+        <div className="mt-2 flex min-w-0 flex-col gap-3">
+        {p?.has_outcomes && (
+          <OutcomesLine outcomes={edit ? draft.outcomes : saved.outcomes} phases={p.phases} edit={edit} onChange={(outcomes) => setDraft({ ...draft, outcomes })} />
+        )}
+        {(p || creating) && (
+          <DueDays value={(edit ? draft.due_days : saved.due_days) ?? 0} edit={edit} onChange={(due_days) => setDraft({ ...draft, due_days })} />
+        )}
+        {p && (
+          <History
+            id={p.id}
+            nameOf={nameOf}
+            fmt={fmt}
+            canRestore={canEdit}
+            onRestore={(v) => {
+              setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules), due_days: v.rules.due_days ?? 0 });
+              setRestoredFrom(v.version);
+              setPublished(false);
+              setEditing(true);
+            }}
+          />
+        )}
+        {p && canEdit && <UltimeModifiche area="approvals" kind="approval_policy" objectKey={p.id} />}
+        </div>
+      </details>
       {edit && (
         <ChangesBar
           dirty={dirty || creating}
@@ -289,21 +374,6 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
           {t("configurazione.torna.politica.caricata", { n: restoredFrom })}
         </p>
       )}
-      {p && (
-        <History
-          id={p.id}
-          nameOf={nameOf}
-          fmt={fmt}
-          canRestore={canEdit}
-          onRestore={(v) => {
-            setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules), due_days: v.rules.due_days ?? 0 });
-            setRestoredFrom(v.version);
-            setPublished(false);
-            setEditing(true);
-          }}
-        />
-      )}
-      {p && canEdit && <UltimeModifiche area="approvals" kind="approval_policy" objectKey={p.id} />}
       {!edit && published && (esito ? (
         <EsitoRipristino esito={esito} />
       ) : (

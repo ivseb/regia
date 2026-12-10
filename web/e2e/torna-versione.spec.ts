@@ -72,6 +72,7 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
     await login(page, "admin");
     await page.goto("/finanza?tab=struttura");
     const budget = page.getByRole("region", { name: "Budget", exact: true });
+    await budget.getByTestId("chi-approva-dettagli").locator("summary").first().click();
     await budget.getByTestId("chi-approva-storico").locator("summary").click();
     // La versione in vigore non ha il pulsante; quella di prima sì.
     await expect(budget.getByTestId(`chi-approva-torna-v${d1.version}`)).toHaveCount(0);

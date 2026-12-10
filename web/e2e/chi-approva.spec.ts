@@ -47,6 +47,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await expect(soglie).toHaveCount(prima + 1);
 
   // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita (chi ha approvato).
+  await budget.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   const storico = budget.getByTestId("chi-approva-storico");
   await storico.locator("summary").click();
   await expect(storico).toContainText("in vigore");
@@ -72,6 +73,7 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await expect(politica).toBeVisible();
+  await politica.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   await expect(politica.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in");
   const oltre = politica.getByTestId("chi-approva-soglia").last();
   await expect(oltre).toContainText("Oltre");
@@ -158,6 +160,7 @@ test("documenti controllati e deroghe ai gate: la stessa vista nelle loro pagine
   await page.goto(`/documenti/spazi/${spaces.items[0].key}/impostazioni`);
   const doc = page.getByTestId("chi-approva-politica").filter({ hasText: "Documenti controllati" });
   await expect(doc.getByTestId("chi-approva-soglia")).toHaveCount(1);
+  await doc.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   await expect(doc.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in «Approvata»");
   await page.goto("/configurazione/gate");
   const gate = page.getByTestId("chi-approva-politica").filter({ hasText: "Override dei gate di rilascio" });
