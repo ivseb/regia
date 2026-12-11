@@ -7,7 +7,7 @@ export default {
   "dafare.s.sec.projects": "Projects",
   "dafare.s.hint.projects": "Supplier progress claims and deliverables to accept, work packages proposed to your team.",
   "dafare.s.sec.tests": "Tests to run",
-  "dafare.s.hint.tests": "Test cases assigned to you in open cycles.",
+  "dafare.s.hint.tests": "Test cases assigned to you, and open cycles waiting for a tester.",
   "dafare.s.sec.security": "Security",
   "dafare.s.hint.security": "Vulnerabilities assigned to you, and overdue ones with no assignee in the teams you lead.",
   "dafare.s.sec.deadlines": "Regulatory deadlines",

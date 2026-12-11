@@ -10,7 +10,7 @@ export default {
   "dafare.s.sec.projects": "Progetti",
   "dafare.s.hint.projects": "SAL e deliverable del fornitore da accettare, work package proposti al tuo team.",
   "dafare.s.sec.tests": "Test da eseguire",
-  "dafare.s.hint.tests": "Casi di test assegnati a te nei cicli aperti.",
+  "dafare.s.hint.tests": "Casi di test assegnati a te, e cicli aperti che aspettano un tester.",
   "dafare.s.sec.security": "Sicurezza",
   "dafare.s.hint.security": "Vulnerabilità assegnate a te, e quelle scadute senza assegnatario nei team che guidi.",
   "dafare.s.sec.deadlines": "Scadenze normative",
