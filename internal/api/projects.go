@@ -13,6 +13,7 @@ import (
 	"regia/internal/modules/planning"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
+	"regia/internal/modules/risk"
 	"regia/internal/platform/auth"
 )
 
@@ -270,7 +271,11 @@ func (s *Server) projectOverview(w http.ResponseWriter, r *http.Request, p *auth
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"numbers": n, "project": plan.Project, "phases": plan.Phases, "can_edit": plan.CanEdit}, nil
+		canRisks, err := risk.CanLinkToProject(r.Context(), tx, actorOf(r, p), &engine.Element{ID: plan.Project.ID, TypeKey: projects.TypeProject})
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"numbers": n, "project": plan.Project, "phases": plan.Phases, "can_edit": plan.CanEdit, "can_link_risks": canRisks}, nil
 	})
 }
 

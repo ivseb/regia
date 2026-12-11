@@ -379,10 +379,17 @@ const (
 )
 
 // LinkRisk collega il rischio a un'applicazione, un asset, un fornitore, un progetto o una richiesta (risk_of), oppure a
-// un controllo (mitigates, dal controllo al rischio).
+// un controllo (mitigates, dal controllo al rischio). Oltre a chi gestisce i rischi, il project manager collega i
+// rischi ai progetti di cui è project manager.
 func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string) error {
-	if err := requireAdmin(actor); err != nil {
-		return err
+	if !actor.Has(PermAdmin) {
+		t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+		if err != nil {
+			return err
+		}
+		if ok, err := managesProject(ctx, tx, actor, t); err != nil || !ok {
+			return errors.Join(err, engine.ErrForbidden)
+		}
 	}
 	return s.linkRisk(ctx, tx, actor, riskID, target, false)
 }
@@ -411,11 +418,28 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	return err
 }
 
-// UnlinkRisk toglie il collegamento.
-func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string) error {
-	if err := requireAdmin(actor); err != nil {
-		return err
+// managesProject: l'elemento è un progetto e l'attore ne è il project manager.
+func managesProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
+	if el.TypeKey != projectType {
+		return false, nil
 	}
+	return engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"project_manager"})
+}
+
+// CanLinkToProject dice se l'attore può collegare rischi al progetto: chi gestisce i rischi o il suo project manager.
+func CanLinkToProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, project *engine.Element) (bool, error) {
+	if ok, err := typeExists(ctx, tx, RiskType); err != nil || !ok {
+		return false, err
+	}
+	if actor.Has(PermAdmin) {
+		return true, nil
+	}
+	return managesProject(ctx, tx, actor, project)
+}
+
+// UnlinkRisk toglie il collegamento: chi gestisce i rischi li toglie tutti, il project manager solo quelli che ha
+// messo lui sui suoi progetti.
+func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string) error {
 	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
 	if err != nil {
 		return err
@@ -423,6 +447,20 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if err != nil {
 		return err
+	}
+	if !actor.Has(PermAdmin) {
+		if ok, err := managesProject(ctx, tx, actor, t); err != nil || !ok {
+			return errors.Join(err, engine.ErrForbidden)
+		}
+		var own bool
+		if err := tx.QueryRow(ctx, `select exists (select 1 from relations r
+			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
+			where r.source_id = $2 and r.target_id = $3 and r.created_by = $4)`, RelRiskOf, el.ID, t.ID, nullable(actor.MemberID)).Scan(&own); err != nil {
+			return err
+		}
+		if !own {
+			return engine.ErrForbidden
+		}
 	}
 	if t.TypeKey == ControlType {
 		return unrelate(ctx, tx, actor, RelMitigates, t.ID, el.ID)

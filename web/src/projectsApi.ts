@@ -204,6 +204,8 @@ export type ItemRef = {
   restricted?: boolean;
   /** Per un rischio: il progetto o la richiesta a cui è collegato. */
   via?: string;
+  /** Per un rischio: il collegamento al progetto l'ha messo chi guarda. */
+  own_link?: boolean;
 };
 
 export type Blocked = { item: ItemRef; waits_on: ItemRef; reason: "waiting" | "violated"; dep_kind: DepKind };
@@ -304,7 +306,7 @@ export type Numbers = {
   coherence?: Coherence[];
 };
 
-export type Overview = { numbers: Numbers; project: ProjectHead; phases: Phase[]; can_edit: boolean };
+export type Overview = { numbers: Numbers; project: ProjectHead; phases: Phase[]; can_edit: boolean; can_link_risks: boolean };
 
 export type ProjectSummary = {
   id: string;

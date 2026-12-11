@@ -81,6 +81,35 @@ func TestProgettiGestibili(t *testing.T) {
 		t.Errorf("B2: la pagina del rischio mostra il progetto fra i bersagli, trovati %v", tg)
 	}
 	dev.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusForbidden)
+	// Il project manager collega ai suoi progetti e toglie solo ciò che ha collegato lui; altrove e su altre cose no.
+	view := func(who *user) (bool, map[string]bool) {
+		o := who.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)
+		own := map[string]bool{}
+		for _, x := range o["numbers"].(map[string]any)["risks"].([]any) {
+			m := x.(map[string]any)
+			own[m["key"].(string)] = m["own_link"] == true
+		}
+		return o["can_link_risks"].(bool), own
+	}
+	pmRisk := admin.do("POST", "/api/v1/risks", map[string]any{"title": "Dati di prova in ritardo"}, http.StatusCreated)["key"].(string)
+	otherPk := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Altro", "template": "contract", "no_phases": true,
+		"start": "2027-01-04", "end": "2027-06-30"}, http.StatusCreated)["key"].(string)
+	pmReq := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Altra richiesta"}, http.StatusCreated)["key"].(string)
+	pm.do("POST", "/api/v1/risks/"+pmRisk+"/links", map[string]any{"target": otherPk}, http.StatusForbidden)
+	pm.do("POST", "/api/v1/risks/"+pmRisk+"/links", map[string]any{"target": pmReq}, http.StatusForbidden)
+	pm.do("POST", "/api/v1/risks/"+pmRisk+"/links", map[string]any{"target": pk}, http.StatusOK)
+	if can, own := view(pm); !can || !own[pmRisk] || own[rk] {
+		t.Errorf("B2: il project manager collega rischi e riconosce i suoi collegamenti, trovato %v %v", can, own)
+	}
+	if can, _ := view(dev); can {
+		t.Errorf("B2: chi non è project manager non collega rischi")
+	}
+	if can, _ := view(admin); !can {
+		t.Errorf("B2: l'amministratore collega rischi")
+	}
+	pm.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusForbidden)
+	pm.do("PATCH", "/api/v1/risks/"+pmRisk, map[string]any{"title": "Cambiato"}, http.StatusForbidden)
+	pm.do("DELETE", "/api/v1/risks/"+pmRisk+"/links/"+pk, nil, http.StatusOK)
 	admin.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusOK)
 	if rs := over(); len(rs) != 0 {
 		t.Errorf("B2: tolto il collegamento il riquadro è vuoto, trovati %v", rs)

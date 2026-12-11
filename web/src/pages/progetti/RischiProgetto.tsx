@@ -1,6 +1,6 @@
 // Riquadro «Rischi» della Panoramica: i rischi del progetto e delle sue richieste, con il comando per
-// collegarne uno che c'è, crearne uno nuovo (già legato al progetto) e toglierlo. I comandi li vede chi
-// ha i permessi dei rischi (gli stessi del server).
+// collegarne uno che c'è, crearne uno nuovo (già legato al progetto) e toglierlo. Chi ha i permessi dei rischi
+// fa tutto; il project manager collega ai propri progetti e toglie solo i collegamenti che ha messo lui.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { useMe } from "../../shell";
 import { ItemLink } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 
-/** Chi può collegare e togliere i rischi: lo stesso permesso del server (`risk.admin`, o l'amministratore). */
+/** Chi può collegare e togliere tutti i rischi: lo stesso permesso del server (`risk.admin`, o l'amministratore). */
 export function useCanManageRisks(): boolean {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   return perms.includes("*") || perms.includes("tenant.admin") || perms.includes("risk.admin");
@@ -22,6 +22,9 @@ export function useCanManageRisks(): boolean {
 /** «Collega un rischio che c'è» (ricerca) e «Nuovo rischio» (porta alla creazione con il progetto già scelto). */
 export function RiskAdd({ refKey }: { refKey: string }) {
   const t = useT();
+  // «Nuovo rischio» solo a chi può segnalarne uno (gli stessi permessi della pagina Rischi).
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const canCreate = ["*", "tenant.admin", "risk.admin", "element.write", "risk.report"].some((p) => perms.includes(p));
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
@@ -39,9 +42,9 @@ export function RiskAdd({ refKey }: { refKey: string }) {
         <button type="button" className="btn touch-44" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="rischi-collega">
           {t("progetti.gestibili.risk.link")}
         </button>
-        <Link to="/rischi" search={{ tab: "rischi", segnala: true, per: refKey }} className="btn touch-44 no-underline" data-testid="rischi-nuovo">
+        {canCreate && <Link to="/rischi" search={{ tab: "rischi", segnala: true, per: refKey }} className="btn touch-44 no-underline" data-testid="rischi-nuovo">
           {t("progetti.gestibili.risk.new")}
-        </Link>
+        </Link>}
       </div>
       {open && (
         <form
@@ -63,7 +66,7 @@ export function RiskAdd({ refKey }: { refKey: string }) {
 }
 
 /** Contenuto del riquadro quando ci sono rischi (o quando è vuoto ma chi guarda può aggiungerne). */
-export function RisksList({ refKey, risks, canManage }: { refKey: string; risks: ItemRef[]; canManage: boolean }) {
+export function RisksList({ refKey, risks, canManage, canLink }: { refKey: string; risks: ItemRef[]; canManage: boolean; canLink: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const unlink = useMutation({
@@ -77,7 +80,7 @@ export function RisksList({ refKey, risks, canManage }: { refKey: string; risks:
           {risks.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-1">
               <ItemLink itemKey={r.key} title={r.title} />
-              {canManage && (
+              {(canManage || (canLink && r.own_link)) && (
                 <ConfirmStep
                   primary={false}
                   label={t("progetti.gestibili.risk.remove")}
@@ -93,7 +96,7 @@ export function RisksList({ refKey, risks, canManage }: { refKey: string; risks:
         </ul>
       )}
       <ErrorNote error={unlink.error} />
-      {canManage && <RiskAdd refKey={refKey} />}
+      {canLink && <RiskAdd refKey={refKey} />}
     </div>
   );
 }

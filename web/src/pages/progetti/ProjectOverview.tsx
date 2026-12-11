@@ -31,7 +31,7 @@ const projectReports = reportsOf("project");
 
 export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
   const t = useT();
-  const canRisks = useCanManageRisks();
+  const manageRisks = useCanManageRisks();
   const conflictText = useConflictText();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
@@ -43,7 +43,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   }, [waiting.data]);
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
-  const { numbers: n } = q.data;
+  const { numbers: n, can_link_risks: canRisks } = q.data;
   const conflicts = n.conflicts ?? [];
   const empty = n.work_packages === 0 && n.milestones === 0;
   // I riquadri senza niente da dire non occupano un blocco ciascuno: si raccolgono in una riga in fondo.
@@ -185,7 +185,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
             {!emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
-              <RisksList refKey={refKey} risks={n.risks} canManage={canRisks} />
+              <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
             </Block>}
             {/* Se il semaforo li nomina già (con «Assegna») non si ripetono qui. */}
             {!emptyBlocks.roles && !n.reasons.includes("missing_roles") && (
@@ -209,6 +209,12 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
         </>
       )}
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}
+      {/* I rischi si collegano anche prima di avere un piano: all'avvio del progetto servono già. */}
+      {empty && !emptyBlocks.risks && (
+        <Block title={t("progetti.overview.risks")}>
+          <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
+        </Block>
+      )}
       {/* Le fasi stanno nella scheda «Piano»: qui solo quella in corso, in una riga. */}
       <CurrentPhase data={q.data} onTab={onTab} />
       {/* Il resto, chiuso: serve di rado o sta già in una scheda. */}

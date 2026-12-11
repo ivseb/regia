@@ -298,6 +298,8 @@ type ItemRef struct {
 	Restricted bool `json:"restricted,omitempty"`
 	// Via: per un rischio, il riferimento del progetto o della richiesta a cui è collegato (serve a toglierlo).
 	Via string `json:"via,omitempty"`
+	// OwnLink: per un rischio, il collegamento al progetto l'ha messo l'attore (il project manager toglie solo i suoi).
+	OwnLink bool `json:"own_link,omitempty"`
 }
 
 // Blocked è una voce che aspetta un predecessore non chiuso (waiting) o che non rispetta
@@ -644,7 +646,8 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
 	}
-	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, ''), v.ref
+	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, ''), v.ref,
+		  (v.id = ($1::uuid[])[1] and coalesce(rel.created_by = $2::uuid, false))
 		from relations rel
 		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
 		  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end
@@ -654,13 +657,13 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
 		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, append([]string{p.Project.ID}, reqIDs...))
+		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, append([]string{p.Project.ID}, reqIDs...), nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
 	if n.Risks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ItemRef, error) {
 		ir := ItemRef{Kind: "risk"}
-		err := r.Scan(&ir.ID, &ir.Key, &ir.Title, &ir.State, &ir.Via)
+		err := r.Scan(&ir.ID, &ir.Key, &ir.Title, &ir.State, &ir.Via, &ir.OwnLink)
 		return ir, err
 	}); err != nil {
 		return nil, err
