@@ -158,4 +158,15 @@ func TestOrganiRiunisciDueOrgani(t *testing.T) {
 	if _, ok := u["policies"].([]any); !ok {
 		t.Fatalf("dove interviene: %v", u)
 	}
+	// Una regola di «Chi approva» che nomina l'organo, per id o per tipo, si trova.
+	for _, nome := range []string{second, "architecture_board"} {
+		rules := `{"outcomes":{},"rules":[{"when":{},"steps":[{"approvers":[{"role":"sponsor"}]},{"approvers":[{"body":"` + nome + `"}],"mode":"all"}]}]}`
+		if tag, err := testDB.Owner.Exec(context.Background(), `update approval_policies set rules = $2::jsonb where id = (select id from approval_policies where active and tenant_id = (select tenant_id from governance_bodies where id = $1) order by id limit 1)`, second, rules); err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("regola di prova: %v %v", tag, err)
+		}
+		pol := a.admin.do("GET", "/api/v1/governance/bodies/"+second+"/usage", nil, http.StatusOK)["policies"].([]any)
+		if len(pol) != 1 || pol[0].(map[string]any)["by_kind"] != (nome != second) {
+			t.Fatalf("la regola che nomina %s non risulta: %v", nome, pol)
+		}
+	}
 }

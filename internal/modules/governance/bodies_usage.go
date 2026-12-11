@@ -52,11 +52,11 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	}
 	out := &BodyUsage{Policies: []BodyUse{}}
 	rows, err := tx.Query(ctx, `select p.id::text, p.name, coalesce(t.name, ''), p.stage, coalesce(t.key, ''),
-			not jsonb_path_exists(p.rules, '$[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
+			not jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
 		from approval_policies p left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 		where p.active and (
-			jsonb_path_exists(p.rules, '$[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
-			or jsonb_path_exists(p.rules, '$[*].steps[*].approvers[*] ? (@.body == $k)', jsonb_build_object('k', $2::text)))
+			jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
+			or jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $k)', jsonb_build_object('k', $2::text)))
 		order by coalesce(t.name, ''), p.stage, p.name`, id, kind)
 	if err != nil {
 		return nil, err
