@@ -531,6 +531,14 @@ export function describe(
           return added ? h("workParent", { ref: ref(added) }) : h("workNoParent");
         case "epic":
           return h("workEpic", { epic: s(added?.epic ?? "") });
+        case "due":
+          return added?.date ? h("workDue", { date: new Date(s(added.date) + "T00:00:00").toLocaleDateString(loc()) }) : h("workNoDue");
+        case "labels":
+          return h("workLabels");
+        case "space":
+          return h("workSpace", { space: s(added?.space ?? ""), key: s(removed?.key ?? "") });
+        case "type":
+          return h("workType", { type: s(added?.type ?? added?.name ?? "") });
         case "time":
           return h("workTime", { time: mins(added?.minutes), date: new Date(s(added?.date) + "T00:00:00").toLocaleDateString(loc()) });
         case "time.removed":

@@ -1,0 +1,117 @@
+package engine
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Riallineare il processo dopo un cambio di tipo o di spazio.
+//
+// Quando un elemento cambia tipo (storia → bug) o spazio (un'altra squadra), il processo che lo governa può essere
+// un altro: i processi sono dei tipi e la condizione di applicabilità può citare lo spazio. Qui, a elemento già
+// aggiornato (type_id, space_id), si sceglie il processo che vale adesso e si porta la fase:
+//   - per nome; se il nuovo processo non ha una fase con quel nome, per categoria (la prima del percorso);
+//   - un elemento ancora nella fase iniziale va nella iniziale del nuovo processo;
+//   - se non c'è corrispondenza non si sposta niente: l'errore annulla l'operazione intera.
+//
+// Le regole «create» non si rieseguono: l'elemento esiste già. La storia registra process/variant.
+
+// Realigned dice cosa è cambiato nel processo.
+type Realigned struct {
+	Process string // nome del processo che vale ora
+	From    string // fase prima
+	To      string // fase dopo
+	Changed bool
+}
+
+// RealignProcess ricalcola processo e fase di `after` (l'elemento riletto dopo la modifica) rispetto a `before`
+// (com'era prima). Non scrive nulla se tutto è già a posto.
+func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, before, after *Element) (*Realigned, error) {
+	old, err := s.flowOf(ctx, tx, before)
+	if err != nil {
+		return nil, err
+	}
+	t, err := loadTypeByID(ctx, tx, after.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	cands, err := s.variantCandidates(ctx, tx, after.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	w, states := t.Workflow, t.States
+	var versionID *string
+	var procName string
+	if len(cands) > 0 {
+		var facts Facts
+		var chosen *variantCand
+		for i, c := range cands {
+			if c.when == "" {
+				chosen = &cands[i]
+				break
+			}
+			if facts == nil {
+				if facts, err = s.ElementFacts(ctx, tx, after); err != nil {
+					return nil, err
+				}
+			}
+			cond, err := ParseCondition(c.when)
+			if err != nil {
+				continue
+			}
+			if cond.Eval(facts) {
+				chosen = &cands[i]
+				break
+			}
+		}
+		if chosen == nil {
+			return nil, invalid("process", "nessun processo si applica a questo elemento: chiedi all'amministratore di processo")
+		}
+		if w, err = loadVersion(ctx, tx, chosen.versionID); err != nil {
+			return nil, err
+		}
+		states = phaseStates(w, t.options)
+		versionID, procName = &chosen.versionID, chosen.name
+	}
+	// La fase: per nome, poi la iniziale, poi per categoria.
+	target, ok := findState(states, before.State)
+	if !ok && old.w != nil && old.w.Initial != "" && strings.EqualFold(before.State, old.w.Initial) && w != nil {
+		target, ok = findState(states, w.Initial)
+	}
+	if !ok {
+		for _, st := range states {
+			if !st.OffPath && st.Category == before.StateCategory {
+				target, ok = st, true
+				break
+			}
+		}
+	}
+	if !ok {
+		return nil, InvalidParams("validation.work.no_matching_phase", "phase", map[string]any{"phase": before.State},
+			"il processo di destinazione non ha una fase come «%s»", before.State)
+	}
+	out := &Realigned{Process: procName, From: before.State, To: target.Name}
+	sameProcess := deref(before.ProcessVersionID) == deref(versionID)
+	if sameProcess && deref(before.StateID) == target.ID {
+		return out, nil
+	}
+	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2 where id = $1`, after.ID, versionID); err != nil {
+		return nil, err
+	}
+	if err := writeState(ctx, tx, after.ID, target, actor.MemberID); err != nil {
+		return nil, err
+	}
+	out.Changed = true
+	if versionID != nil {
+		var number int
+		_ = tx.QueryRow(ctx, `select number from process_versions where id = $1`, *versionID).Scan(&number)
+		if err := addActivity(ctx, tx, after.ID, actor.MemberID, "process", "variant",
+			map[string]any{"process": procName, "version": number, "state": target.Name, "by": "realign"},
+			map[string]any{"state": before.State}); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}

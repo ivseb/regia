@@ -45,7 +45,9 @@ import (
 //	GET    /api/v1/testing/mine                      casi da eseguire assegnati a me
 //	GET    /api/v1/testing/runs/{id}                 esecuzione con i passi
 //	PUT    /api/v1/testing/runs/{id}/steps/{n}       esito e risultato effettivo del passo
-//	POST   /api/v1/testing/runs/{id}/steps/{n}/bug   bug precompilato dal passo
+//	POST   /api/v1/testing/runs/{id}/steps/{n}/bug   bug precompilato dal passo (anche a esecuzione conclusa)
+//	PUT    /api/v1/testing/runs/{id}/steps/{n}/bug   collega un bug che c'è già {"bug"}
+//	DELETE /api/v1/testing/runs/{id}/steps/{n}/bug   stacca il bug dal passo
 //	POST   /api/v1/testing/runs/{id}/finish          conclude l'esecuzione
 //	DELETE /api/v1/testing/runs/{id}                 annulla un'esecuzione in corso
 //	GET    /api/v1/testing/settings                  strumento dei test (ALM, Regia, entrambi) ed eccezioni
@@ -104,6 +106,8 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+base+"/runs/{id}", inTenant(s.tmRun))
 	mux.HandleFunc("PUT "+base+"/runs/{id}/steps/{n}", inTenant(s.tmRecordStep))
 	mux.HandleFunc("POST "+base+"/runs/{id}/steps/{n}/bug", inTenant(s.tmBug))
+	mux.HandleFunc("PUT "+base+"/runs/{id}/steps/{n}/bug", inTenant(s.tmLinkBug))
+	mux.HandleFunc("DELETE "+base+"/runs/{id}/steps/{n}/bug", inTenant(s.tmUnlinkBug))
 	mux.HandleFunc("POST "+base+"/runs/{id}/finish", inTenant(s.tmFinish))
 	mux.HandleFunc("DELETE "+base+"/runs/{id}", inTenant(s.tmAbort))
 	mux.HandleFunc("GET "+base+"/settings", inTenant(s.tmSettings))
@@ -349,6 +353,34 @@ func (s *Server) tmBug(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*testmgmt.RunView, error) {
 		return s.tm.BugFromStep(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), n, in)
+	})
+}
+
+// tmLinkBug collega al passo un bug che c'è già.
+func (s *Server) tmLinkBug(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	n, ok := stepNumber(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Bug string `json:"bug"` // chiave o id
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.RunView, error) {
+		return s.tm.LinkBug(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), n, in.Bug)
+	})
+}
+
+// tmUnlinkBug stacca dal passo il bug collegato.
+func (s *Server) tmUnlinkBug(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	n, ok := stepNumber(w, r)
+	if !ok {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.RunView, error) {
+		return s.tm.UnlinkBug(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), n)
 	})
 }
 

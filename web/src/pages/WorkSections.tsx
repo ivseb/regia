@@ -11,7 +11,8 @@ import { ErrorNote, useInvioUnico } from "../ui";
 import { ProgressBar, TimeLogForm } from "./work-ui";
 import { fmtMinutes, workApi } from "../workApi";
 import { useT } from "../i18n/react";
-import { useWorkTypes } from "../typesApi";
+import { useTypeNames, useWorkTypes } from "../typesApi";
+import { DueRow, LabelsRow } from "./LavoroGestibile";
 import { loc } from "../i18n/format";
 import { ModuleChip } from "../moduleIcon";
 import { InProduzione } from "./InProduzione";
@@ -58,6 +59,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
   const qc = useQueryClient();
   const el = detail.element;
   const canWrite = useCanWrite(detail);
+  const workTypes = useWorkTypes();
   const del = useQuery({ queryKey: ["work", "delivery", refKey], queryFn: () => workApi.delivery(refKey) });
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: el.type !== "business_request" && el.type !== "impact" });
   const refresh = () => {
@@ -131,6 +133,8 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
               </dd>
             </>
           )}
+          {d.kind === "item" && <DueRow detail={detail} onDone={refresh} />}
+          <LabelsRow detail={detail} />
           {d.space && (
             <>
               <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.worksections.space")}</dt>
@@ -148,7 +152,9 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
       )}
       <ErrorNote error={assign.error} />
       <ErrorNote error={reparent.error} />
-      {d.kind === "epic" && d.space && canWrite && <AddStory epicKey={refKey} spaceKey={d.space.key} onDone={refresh} />}
+      {d.space && canWrite && childTypesOf(el.type, d.kind, workTypes.creatable).length > 0 && (
+        <AddChild parentKey={refKey} spaceKey={d.space.key} types={childTypesOf(el.type, d.kind, workTypes.creatable)} onDone={refresh} />
+      )}
       {d.kind === "epic" && d.progress && (
         <div className="flex flex-col gap-1">
           <ProgressBar percent={d.progress.percent} label={t("lavoro.worksections.progress", { percent: d.progress.percent })} />
@@ -211,14 +217,28 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
 }
 
 /**
- * «Aggiungi una story» sull'epic: il lavoro di un work package agile nasce qui (o dalla board del team),
- * senza dover sapere in che spazio andare.
+ * I tipi che si aggiungono come figli dalla scheda: sotto l'epica story, bug e i tipi nuovi (il task sta sotto una story o
+ * un bug); sotto una story o un bug il task. Sono gli stessi vincoli del server (parentTypesOf).
  */
-function AddStory({ epicKey, spaceKey, onDone }: { epicKey: string; spaceKey: string; onDone: () => void }) {
+function childTypesOf(type: string, kind: string, creatable: string[]): string[] {
+  if (kind === "epic") return creatable.filter((k) => k !== "epic" && k !== "task");
+  if (kind === "item" && (type === "story" || type === "bug")) return creatable.filter((k) => k === "task");
+  return [];
+}
+
+/**
+ * «Aggiungi story» (o bug, o task) sulla scheda: il lavoro nasce qui, nello spazio del genitore, senza dover
+ * sapere in che spazio andare. Con più tipi possibili si sceglie il tipo.
+ */
+function AddChild({ parentKey, spaceKey, types, onDone }: { parentKey: string; spaceKey: string; types: string[]; onDone: () => void }) {
   const t = useT();
+  const tn = useTypeNames();
   const [title, setTitle] = useState("");
+  const [type, setType] = useState(types[0]);
+  const kind = types.includes(type) ? type : types[0];
+  const name = tn.lower(kind);
   const add = useInvioUnico({
-    mutationFn: () => workApi.createItem(spaceKey, { type: "story", title: title.trim(), parent: epicKey }),
+    mutationFn: () => workApi.createItem(spaceKey, { type: kind, title: title.trim(), parent: parentKey }),
     onSuccess: () => {
       setTitle("");
       onDone();
@@ -232,12 +252,21 @@ function AddStory({ epicKey, spaceKey, onDone }: { epicKey: string; spaceKey: st
         if (title.trim()) add.mutate();
       }}
     >
+      {types.length > 1 && (
+        <div role="group" aria-label={t("lavoro.gestibile.addChildType")} className="flex flex-wrap gap-1.5">
+          {types.map((k) => (
+            <button key={k} type="button" aria-pressed={k === kind} className={`btn touch-44 py-1 text-[12.5px] ${k === kind ? "bg-sel font-semibold" : ""}`} onClick={() => setType(k)}>
+              {tn.name(k)}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="flex flex-col gap-1">
-        <span className="text-[12.5px] text-muted">{t("lavoro.worksections.addStory")}</span>
-        <input className="field py-1" value={title} placeholder={t("lavoro.worksections.addStoryPlaceholder")} onChange={(e) => setTitle(e.target.value)} />
+        <span className="text-[12.5px] text-muted">{t("lavoro.gestibile.addChild", { type: name })}</span>
+        <input className="field py-1" value={title} placeholder={t("lavoro.gestibile.addChildPlaceholder", { type: name })} onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <button className="btn self-start py-1 text-[12.5px]" disabled={!title.trim() || add.isPending}>
-        {t("lavoro.worksections.addStoryButton")}
+      <button className="btn touch-44 self-start py-1 text-[12.5px]" disabled={!title.trim() || add.isPending}>
+        {t("lavoro.gestibile.addChildButton", { type: name })}
       </button>
       <ErrorNote error={add.error} />
     </form>

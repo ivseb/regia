@@ -41,6 +41,7 @@ import { adminApproval, yourApproval } from "./DecidiPasso";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
+import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./LavoroGestibile";
 import { roleKeys, ruoliApi } from "../ruoliApi";
 import { CriteriInVista, RegistraOre } from "./LavoroInVista";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
@@ -400,6 +401,9 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const [pick, setPick] = useState<{ to: string; n: number } | null>(null);
   // «Porta a un comitato…» (P14): la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
   const [booking, setBooking] = useState(false);
+  // Elimina, sposta in un altro team, cambia tipo (lavoro dei team): la conferma si apre sotto la testata.
+  const [workAction, setWorkAction] = useState<WorkAction | null>(null);
+  const workActions = useWorkActions(detail);
   const porta = usePortaAComitato(detail);
   const quietMoves = el.type === "project"
     ? (detail.transitions as Passaggio[]).filter((x) => x.forward === false && !x.back).map((x) => ({
@@ -466,6 +470,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
             onBook={porta.canBook ? () => setBooking(true) : undefined}
             moves={quietMoves}
             onMove={(to) => setPick({ to, n: (pick?.n ?? 0) + 1 })}
+            workActions={workActions}
+            onWorkAction={setWorkAction}
           />
         </span>
       </div>
@@ -542,6 +548,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
       <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={el.type === "project"} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
+      {workAction && <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />}
       <ChiediChiarimento detail={detail} open={asking} setOpen={setAsking} />
       <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
       {porta.eligible && <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />}
@@ -620,7 +627,7 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onMove }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void }) {
+function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onMove, workActions = [], onWorkAction }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void; workActions?: WorkAction[]; onWorkAction?: (a: WorkAction) => void }) {
   const t = useT();
   const el = detail.element;
   const ref = useRef<HTMLDetailsElement>(null);
@@ -720,6 +727,21 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
           >
             <span>{mv.label}</span>
             {(mv.blocked || mv.line) && <span className="text-[12px] text-muted">{mv.blocked ?? mv.line}</span>}
+          </button>
+        ))}
+        {workActions.map((a) => (
+          <button
+            key={a}
+            type="button"
+            role="menuitem"
+            className={item}
+            data-testid={`lavoro-azione-${a}`}
+            onClick={() => {
+              close();
+              onWorkAction?.(a);
+            }}
+          >
+            {t(`lavoro.gestibile.menu.${a}`)}
           </button>
         ))}
         {el.type === "business_request" && (
@@ -1359,6 +1381,8 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
       <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />
+      {/* Le etichette di una richiesta (quelle del lavoro stanno nella sezione «Lavoro»). */}
+      {el.type === "business_request" && <LabelsSide detail={detail} Section={SideSection} />}
       {el.type !== "project" && <LinkedDocuments refKey={key} open={false} />}
       <Watchers refKey={key} />
       {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}
@@ -1611,6 +1635,7 @@ function Watchers({ refKey }: { refKey: string }) {
         {following ? t("configurazione.collab.nonSeguire") : t("configurazione.collab.segui")}
       </button>
       <ErrorNote error={set.error} />
+      <FollowersList refKey={refKey} />
     </SideSection>
   );
 }

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
@@ -60,6 +60,7 @@ export function RunPage({ id }: { id: string }) {
                     if (next) setFocus(Math.min(st.position + 1, r.steps.length));
                   }}
                   onBug={() => setBugStep(st)}
+                  onChanged={set}
                 />
               ))}
             </ol>
@@ -107,7 +108,7 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
   );
 }
 
-function StepCard({ run, st, focused, onSaved, onBug }: { run: RunView; st: RunStep; focused: boolean; onSaved: (r: RunView, next: boolean) => void; onBug: () => void }) {
+function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunView; st: RunStep; focused: boolean; onSaved: (r: RunView, next: boolean) => void; onBug: () => void; onChanged: (r: RunView) => void }) {
   const t = useT();
   const ref = useRef<HTMLLIElement>(null);
   const [actual, setActual] = useState(st.actual);
@@ -183,24 +184,80 @@ function StepCard({ run, st, focused, onSaved, onBug }: { run: RunView; st: RunS
           {t("testing.run.addActual")}
         </button>
       )}
-      {st.bug ? (
-        <span className="text-[12.5px]">
-          {t("testing.run.bug")}{" "}
-          <Link to="/e/$key" params={{ key: st.bug.key }} className="font-mono text-accent underline">
-            {st.bug.key}
-          </Link>{" "}
-          {st.bug.title}
-        </span>
-      ) : (
-        can &&
-        st.status === "failed" && (
-          <button type="button" className="btn min-h-[44px] self-start text-danger" onClick={onBug}>
-            {t("testing.run.createBug")}
-          </button>
-        )
-      )}
+      <BugLine run={run} st={st} onBug={onBug} onChanged={onChanged} />
       <ErrorNote error={m.error} />
     </li>
+  );
+}
+
+/**
+ * Il bug del passo: quello collegato (con «Stacca» se è sbagliato), oppure «Crea il bug» e «Collega un bug che c'è».
+ * Vale anche a esecuzione conclusa (è una registrazione in più, non cambia l'esito): lì si offre sui passi falliti o bloccati.
+ */
+function BugLine({ run, st, onBug, onChanged }: { run: RunView; st: RunStep; onBug: () => void; onChanged: (r: RunView) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [linking, setLinking] = useState(false);
+  const [bug, setBug] = useState("");
+  const done = (r: RunView) => {
+    onChanged(r);
+    setLinking(false);
+    setBug("");
+    void qc.invalidateQueries({ queryKey: ["testing", "cycle"] });
+  };
+  const link = useMutation({ mutationFn: (b: string) => testingApi.linkBug(run.id, st.position, b), onSuccess: done });
+  const unlink = useMutation({ mutationFn: () => testingApi.unlinkBug(run.id, st.position), onSuccess: done });
+  const failedStep = st.status === "failed" || (!run.in_progress && st.status === "blocked");
+  return (
+    <>
+      {st.bug && (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+          <span>
+            {t("testing.run.bug")}{" "}
+            <Link to="/e/$key" params={{ key: st.bug.key }} className="font-mono text-accent underline">
+              {st.bug.key}
+            </Link>{" "}
+            {st.bug.title}
+          </span>
+          {run.can.bug && (
+            <button type="button" className="touch-44 text-muted underline hover:text-danger" disabled={unlink.isPending} onClick={() => unlink.mutate()}>
+              {t("testing.run.unlinkBug")}
+            </button>
+          )}
+        </span>
+      )}
+      {!st.bug && run.can.bug && failedStep && !linking && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn min-h-[44px] text-danger" onClick={onBug}>
+            {t("testing.run.createBug")}
+          </button>
+          <button type="button" className="btn min-h-[44px]" onClick={() => setLinking(true)}>
+            {t("testing.run.linkBug")}
+          </button>
+        </div>
+      )}
+      {!st.bug && linking && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (bug) link.mutate(bug);
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+            <span className="label">{t("testing.run.linkBugPick")}</span>
+            <EntitySelect kind="element" types={["bug"]} className="field" aria-label={t("testing.run.linkBugPick")} value={bug} onChange={setBug} noneLabel={t("testing.run.linkBugNone")} />
+          </label>
+          <button className="btn btn-primary min-h-[44px]" disabled={!bug || link.isPending}>
+            {t("testing.run.linkBugGo")}
+          </button>
+          <button type="button" className="btn min-h-[44px]" onClick={() => setLinking(false)}>
+            {t("testing.run.linkBugCancel")}
+          </button>
+        </form>
+      )}
+      <ErrorNote error={link.error ?? unlink.error} />
+    </>
   );
 }
 
@@ -280,6 +337,19 @@ function Concluded({ d }: { d: RunView }) {
       </p>
       {d.notes && <Markdown text={d.notes} />}
       {d.origin === "import" && <p className="m-0 text-[12px] text-muted">{t("testing.run.imported")}</p>}
+      {d.origin === "native" && (
+        <p className="m-0 max-w-prose text-[12.5px] text-muted" data-testid="esecuzione-non-modificabile">
+          {t("testing.run.lockedNote")}{" "}
+          {d.cycle ? (
+            <Link to="/test/cicli/$id" params={{ id: d.cycle.id }} className="text-accent underline">
+              {t("testing.run.lockedFix")}
+            </Link>
+          ) : (
+            t("testing.run.lockedFix")
+          )}
+          {d.can.bug && <> {t("testing.run.lockedBugs")}</>}
+        </p>
+      )}
       {d.cycle && <AfterRun d={d} cycleId={d.cycle.id} />}
     </section>
   );

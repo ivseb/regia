@@ -286,7 +286,7 @@ export type RunView = {
   steps: RunStep[];
   bug_spaces: string[];
   bug_priorities: string[];
-  can: { execute: boolean };
+  can: { execute: boolean; bug: boolean };
 };
 export type CaseRun = {
   id: string;
@@ -390,6 +390,10 @@ export const testingApi = {
   recordStep: (id: string, n: number, s: { status?: StepStatus; actual?: string }) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}`, s),
   bugFromStep: (id: string, n: number, b: { space?: string; title?: string; priority?: string; notes?: string }) =>
     call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
+  /** Collega al passo un bug che c'è già (anche a esecuzione conclusa). */
+  linkBug: (id: string, n: number, bug: string) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}/bug`, { bug }),
+  /** Stacca dal passo il bug collegato. */
+  unlinkBug: (id: string, n: number) => call<RunView>("DELETE", `${B}/runs/${q(id)}/steps/${n}/bug`),
   finishRun: (id: string, f: { status?: string; notes?: string } = {}) => call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
   abortRun: (id: string) => call<void>("DELETE", `${B}/runs/${q(id)}`),
   settings: () => call<TestSettings>("GET", `${B}/settings`),

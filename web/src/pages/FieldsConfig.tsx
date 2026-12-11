@@ -34,6 +34,7 @@ import { tr } from "../i18n/core";
 import { blocchiApi, blocchiKeys } from "../blocchiApi";
 import { BlocchiTipo, PropostaBlocchi } from "./Blocchi";
 import { FormulaEditor } from "./FormulaEditor";
+import { EtichetteConfig } from "./EtichetteConfig";
 
 const NEW = "nuovo";
 
@@ -112,6 +113,7 @@ export function FieldsConfig() {
           {tipo && catalog.data && <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />}
           {tipo && <div className="py-5"><BlocchiTipo typeKey={tipo} /></div>}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ campo: k })} loading={list.isPending} />
+          {!tipo && !t && <EtichetteConfig />}
         </div>
         {campo && catalog.data && (
           <aside ref={editor} aria-label={tr("configurazione.fields.modificaDelCampo")} className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6">

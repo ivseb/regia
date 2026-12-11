@@ -58,6 +58,9 @@ type RunView struct {
 	BugPriorities []string   `json:"bug_priorities"`
 	Can           struct {
 		Execute bool `json:"execute"`
+		// Bug: aprire, collegare e staccare i bug dei passi. Vale anche a esecuzione conclusa: è una registrazione in più
+		// e non cambia l'esito.
+		Bug bool `json:"bug"`
 	} `json:"can"`
 }
 
@@ -144,7 +147,8 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		return nil, err
 	}
 	v.Can.Execute = v.InProgress && actor.Has(PermExecute)
-	if v.Can.Execute {
+	v.Can.Bug = v.Origin == "native" && actor.Has(PermExecute)
+	if v.Can.Bug {
 		if v.BugSpaces, err = s.bugSpaces(ctx, tx, actor, caseID); err != nil {
 			return nil, err
 		}
@@ -417,10 +421,28 @@ type BugInput struct {
 	Notes    string `json:"notes"`
 }
 
+// bugRun apre l'esecuzione per i bug dei passi: in corso o conclusa (le esecuzioni importate no, non sono di Regia).
+func (s *Service) bugRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*RunView, error) {
+	if !actor.Has(PermExecute) {
+		return nil, engine.ErrForbidden
+	}
+	if _, err := tx.Exec(ctx, `select 1 from test_runs where id::text = $1 for update`, id); err != nil {
+		return nil, err
+	}
+	v, err := s.Run(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	if v.Origin != "native" {
+		return nil, engine.InvalidCode("validation.testing.run_imported", "run", "l'esecuzione è importata: i bug restano dove sono")
+	}
+	return v, nil
+}
+
 // BugFromStep apre un bug precompilato da un passo dell'esecuzione: il bug verifica il caso
 // (relazione «verifies» dal caso al bug), è un difetto del ciclo e del suo change.
 func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, pos int, in BugInput) (*RunView, error) {
-	v, err := s.openRun(ctx, tx, actor, runID)
+	v, err := s.bugRun(ctx, tx, actor, runID)
 	if err != nil {
 		return nil, err
 	}
@@ -452,8 +474,10 @@ func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update test_run_steps set bug_id = $3, status = case when status in ('no_run', 'passed') then 'failed' else status end,
-			executed_at = coalesce(executed_at, now()) where run_id = $1 and position = $2`, v.ID, pos, bug.ID); err != nil {
+	// A esecuzione conclusa il bug si aggiunge e basta: l'esito del passo non cambia.
+	if _, err := tx.Exec(ctx, `update test_run_steps set bug_id = $3,
+			status = case when $4 and status in ('no_run', 'passed') then 'failed' else status end,
+			executed_at = coalesce(executed_at, now()) where run_id = $1 and position = $2`, v.ID, pos, bug.ID, v.InProgress); err != nil {
 		return nil, err
 	}
 	if v.Case != nil {
@@ -582,4 +606,78 @@ func (s *Service) Mine(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]My
 		err := r.Scan(&x.ID, &x.CaseID, &x.CaseKey, &x.CaseTitle, &x.Status, &x.OpenRunID, &x.Cycle.ID, &x.Cycle.Name, &x.Cycle.Version, &x.Cycle.Environment, &x.Cycle.ChangeNumber)
 		return x, err
 	})
+}
+
+// LinkBug collega al passo un bug che c'è già (cercato per chiave), invece di aprirne uno nuovo. Come il bug nato dal
+// passo, verifica il caso. Vale anche a esecuzione conclusa; l'esito non cambia.
+func (s *Service) LinkBug(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, pos int, bugRef string) (*RunView, error) {
+	v, err := s.bugRun(ctx, tx, actor, runID)
+	if err != nil {
+		return nil, err
+	}
+	if pos < 1 || pos > len(v.Steps) {
+		return nil, engine.NotFound("step", "", "passo inesistente")
+	}
+	st := v.Steps[pos-1]
+	if st.Bug != nil {
+		return nil, engine.InvalidCode("validation.testing.step_has_bug", "step", "il passo ha già il bug %s", st.Bug.Key)
+	}
+	bug, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(bugRef))
+	if err != nil {
+		if errors.Is(err, engine.ErrNotFound) {
+			return nil, engine.NotFound("bug", "element", "bug inesistente")
+		}
+		return nil, err
+	}
+	if bug.TypeKey != "bug" {
+		return nil, engine.InvalidCode("validation.testing.not_a_bug", "bug", "%s non è un bug", bug.Key)
+	}
+	if _, err := tx.Exec(ctx, `update test_run_steps set bug_id = $3,
+			status = case when $4 and status in ('no_run', 'passed') then 'failed' else status end,
+			executed_at = coalesce(executed_at, now()) where run_id = $1 and position = $2`, v.ID, pos, bug.ID, v.InProgress); err != nil {
+		return nil, err
+	}
+	if v.Case != nil {
+		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
+			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, nullable(actor.MemberID)); err != nil {
+			return nil, err
+		}
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.run.bug_link", EntityType: "test_run", EntityID: v.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"bug": bug.Key, "step": pos}}); err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, tx, actor, v.ID)
+}
+
+// UnlinkBug stacca dal passo il bug sbagliato (il bug resta com'è). Il collegamento «verifica» col caso si toglie solo
+// se nessun altro passo di un'esecuzione di quel caso lo usa ancora.
+func (s *Service) UnlinkBug(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, pos int) (*RunView, error) {
+	v, err := s.bugRun(ctx, tx, actor, runID)
+	if err != nil {
+		return nil, err
+	}
+	if pos < 1 || pos > len(v.Steps) {
+		return nil, engine.NotFound("step", "", "passo inesistente")
+	}
+	st := v.Steps[pos-1]
+	if st.Bug == nil {
+		return nil, engine.InvalidCode("validation.testing.step_no_bug", "step", "il passo non ha un bug collegato")
+	}
+	if _, err := tx.Exec(ctx, `update test_run_steps set bug_id = null where run_id = $1 and position = $2`, v.ID, pos); err != nil {
+		return nil, err
+	}
+	if v.Case != nil {
+		if _, err := tx.Exec(ctx, `delete from relations r using relation_types rt
+			where rt.key = $1 and rt.tenant_id = r.tenant_id and rt.id = r.type_id and r.source_id = $2 and r.target_id = $3
+			and not exists (select 1 from test_run_steps rs join test_runs tr on tr.tenant_id = rs.tenant_id and tr.id = rs.run_id
+				where rs.bug_id = $3 and tr.test_case_id = $2)`, RelVerifies, v.Case.ID, st.Bug.ID); err != nil {
+			return nil, err
+		}
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.run.bug_unlink", EntityType: "test_run", EntityID: v.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"bug": st.Bug.Key, "step": pos}}); err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, tx, actor, v.ID)
 }
