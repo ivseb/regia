@@ -139,7 +139,7 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
   const epicKey = /epic ([A-Z]+-\d+)/.exec((await fatto.textContent()) ?? "")![1];
   await fatto.getByRole("link", { name: "Aggiungi le story" }).click();
   await expect(page).toHaveURL(new RegExp(`/e/${epicKey}$`));
-  await expect(page.getByLabel("Aggiungi una story a questa epic")).toBeVisible();
+  await expect(page.getByLabel("Aggiungi story")).toBeVisible();
 
   // Nel backlog del team l'epic senza story si vede, con il passo successivo.
   await page.goto(`/delivery/backlog?spazio=${team.space_key}`);

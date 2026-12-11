@@ -88,11 +88,11 @@ export function Governance() {
   const [editing, setEditing] = useState<GovBody | "new" | null>(null);
   const [savedBody, setSavedBody] = useState<string | null>(null);
   const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
+  const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
+  const canAdmin = !!me.data?.can_admin;
   // Gli organi archiviati si vedono solo a chi li può ripristinare, e solo se ce n'è almeno uno.
   const archivedCount = (bodies.data?.items ?? []).filter((b) => b.archived && (canAdmin || b.can_edit)).length;
   const shown = (bodies.data?.items ?? []).filter((b) => !b.archived || (showArchived && (canAdmin || b.can_edit)));
-  const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
-  const canAdmin = !!me.data?.can_admin;
   const meUser = useMe();
   // Creare un organo: chi gestisce tutta la governance. Modificarne uno: anche il suo responsabile (can_edit).
   const canNew = canAdmin || managesAll(meUser.data, "governance");

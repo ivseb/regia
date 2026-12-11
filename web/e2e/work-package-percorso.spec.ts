@@ -36,9 +36,9 @@ test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle
   await page.goto(`/e/${p.key}?scheda=wp`);
   await riga.getByRole("link", { name: `Lavoro sulla board: ${epic.key}` }).click();
   await expect(page).toHaveURL(new RegExp(`/e/${epic.key}`));
-  await page.getByLabel("Aggiungi una story a questa epic").fill("Calendario delle disponibilità");
-  await page.getByRole("button", { name: "Aggiungi la story" }).click();
-  await expect(page.getByLabel("Aggiungi una story a questa epic")).toHaveValue("");
+  await page.getByLabel("Aggiungi story").fill("Calendario delle disponibilità");
+  await page.getByRole("button", { name: "Aggiungi story", exact: true }).click();
+  await expect(page.getByLabel("Aggiungi story")).toHaveValue("");
   const items = await call<{ items: { title: string; parent_id?: string | null; parent?: { key: string } | null }[] }>(req, "GET", `/api/v1/work/spaces/${team.space_key}/backlog`);
   expect(JSON.stringify(items)).toContain("Calendario delle disponibilità");
   await req.dispose();
