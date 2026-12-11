@@ -86,8 +86,8 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
       aside={d.progress ? <span className="font-mono text-[11.5px] text-muted tabular">{d.progress.percent.toLocaleString(loc())}%</span> : undefined}
     >
       {isItem && (
-        <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] items-center text-[13px]">
-          <dt className="border-b border-hair py-1.5 text-muted" data-rimedio="field:assegnatario">{t("lavoro.worksections.assignee")}</dt>
+        <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
+          <dt className="border-b border-hair py-2 text-muted" data-rimedio="field:assegnatario">{t("lavoro.worksections.assignee")}</dt>
           <dd className="m-0 border-b border-hair py-1">
             {canWrite ? (
               <EntitySelect kind="member" noneLabel={t("lavoro.worksections.none")} aria-label={t("lavoro.worksections.assignee")} className="field py-1" value={el.assignee_id ?? ""} onChange={(v) => assign.mutate(v)} />
@@ -97,7 +97,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
           </dd>
           {d.kind === "item" && d.parent_types && d.parent_types.length > 0 && d.space && (canWrite || d.parent) && (
             <>
-              <dt className="border-b border-hair py-1.5 text-muted">{parentLabel}</dt>
+              <dt className="border-b border-hair py-2 text-muted">{parentLabel}</dt>
               <dd className="m-0 min-w-0 border-b border-hair py-1">
                 {canWrite ? (
                   <EntitySelect
@@ -121,8 +121,8 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
           )}
           {d.kind === "item" && (
             <>
-              <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.worksections.sprint")}</dt>
-              <dd className="m-0 border-b border-hair py-1.5">
+              <dt className="border-b border-hair py-2 text-muted">{t("lavoro.worksections.sprint")}</dt>
+              <dd className="m-0 border-b border-hair py-2">
                 {d.sprint ? (
                   <Link to="/e/$key" params={{ key: d.sprint.key }} className="no-underline hover:underline">
                     {d.sprint.title} <span className="text-[12px] text-muted">· {d.sprint.state}</span>
@@ -137,8 +137,8 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
           <LabelsRow detail={detail} />
           {d.space && (
             <>
-              <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.worksections.space")}</dt>
-              <dd className="m-0 flex gap-3 border-b border-hair py-1.5">
+              <dt className="border-b border-hair py-2 text-muted">{t("lavoro.worksections.space")}</dt>
+              <dd className="m-0 flex gap-3 border-b border-hair py-2">
                 <Link to="/delivery/board" search={{ spazio: d.space.key }} className="text-accent no-underline hover:underline">
                   {t("lavoro.worksections.board", { key: d.space.key })}
                 </Link>

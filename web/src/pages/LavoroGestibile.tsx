@@ -28,7 +28,7 @@ export function DueRow({ detail, onDone }: { detail: ElementDetail; onDone: () =
   if (!canWrite && !cur) return null;
   return (
     <>
-      <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.gestibile.due")}</dt>
+      <dt className="border-b border-hair py-2 text-muted">{t("lavoro.gestibile.due")}</dt>
       <dd className="m-0 min-w-0 border-b border-hair py-1">
         {canWrite ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -146,7 +146,7 @@ export function LabelsRow({ detail }: { detail: ElementDetail }) {
   if (!visible) return null;
   return (
     <>
-      <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.gestibile.labels")}</dt>
+      <dt className="border-b border-hair py-2 text-muted">{t("lavoro.gestibile.labels")}</dt>
       <dd className="m-0 min-w-0 border-b border-hair py-1">
         <LabelsBody refKey={key} canEdit={canEdit} />
       </dd>
