@@ -3,7 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "pianodoc.autore.open": "Cambia autore",
-  "pianodoc.autore.openAria": "Cambia l'autore di {name}",
+  "pianodoc.autore.openAria": "Cambia autore: {name}",
   "pianodoc.autore.title": "Chi scrive «{name}»",
   "pianodoc.autore.pickPerson": "Scegli la persona che scrive",
   "pianodoc.autore.pickGroup": "Scegli il gruppo che scrive",

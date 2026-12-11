@@ -142,9 +142,12 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 			out.TenantID, db.NewID(), roleIDs["tenant_admin"], out.AdminMemberID); err != nil {
 			return err
 		}
-		// I tipi base di collegamento servono a ogni organizzazione (collegamenti dalla scheda).
-		if err := engine.EnsureBaseRelations(ctx, tx); err != nil {
-			return err
+		// I tipi base di collegamento servono a ogni organizzazione (collegamenti dalla scheda). L'ambiente di prova
+		// nasce vuoto (nessuna configurazione iniziale) e li riceve copiando quelli del principale.
+		if len(in.Provision) > 0 {
+			if err := engine.EnsureBaseRelations(ctx, tx); err != nil {
+				return err
+			}
 		}
 		for _, p := range in.Provision {
 			if err := p(ctx, tx, out.AdminMemberID); err != nil {

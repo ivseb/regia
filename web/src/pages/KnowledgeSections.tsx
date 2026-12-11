@@ -19,6 +19,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
   const items = docs.data?.items ?? [];
   const canAdd = !!links.data?.can_add && !!links.data.add_types.some((x) => x.key === "documents" && x.direction === "in");
   const [adding, setAdding] = useState(false);
+  const [touched, setTouched] = useState(false); // dopo «Aggiungi» la sezione resta aperta, anche col primo documento
   const [page, setPage] = useState("");
   const refresh = (data?: unknown) => {
     if (data) qc.setQueryData(["links", refKey], data);
@@ -40,27 +41,13 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
   if (docs.data && items.length === 0 && !canAdd) return null;
   const relationOf = (key: string) => links.data?.relations.find((r) => r.relation_key === "documents" && r.key === key && r.can_remove)?.relation_id;
   return (
-    <details open={open || adding} className="group flex flex-col">
+    <details open={open || (!!docs.data && items.length === 0) || touched} className="group flex flex-col">
       <summary className="flex cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="label m-0">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {t("knowledge.sections.title")}
         </span>
-        <span className="flex items-baseline gap-3">
-          {canAdd && !adding && (
-            <button
-              type="button"
-              className="min-h-[44px] text-[12px] text-accent underline sm:min-h-0"
-              onClick={(e) => {
-                e.preventDefault();
-                setAdding(true);
-              }}
-            >
-              {t("collegamenti.add")}
-            </button>
-          )}
-          <span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>
-        </span>
+        <span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>
       </summary>
       <div className="flex flex-col gap-1 pt-2">
         <ErrorNote error={docs.error} />
@@ -123,6 +110,12 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
           );
         })}
         <ErrorNote error={remove.error} />
+        {/* Fuori dal titolo della sezione: un pulsante dentro <summary> non si raggiunge con le tecnologie assistive. */}
+        {canAdd && !adding && (
+          <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => { setAdding(true); setTouched(true); }}>
+            {t("collegamenti.add")}
+          </button>
+        )}
       </div>
     </details>
   );

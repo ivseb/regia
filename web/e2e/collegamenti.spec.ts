@@ -1,7 +1,7 @@
 // Collegamenti dalla scheda: da una story senza collegamenti si aggiunge «collegato a» e lo si toglie,
 // e si cambia l'epic a cui appartiene. In un'organizzazione creata apposta. Anche a 375 px.
-import { test, expect } from "@playwright/test";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli } from "./fixtures";
+import { test, expect, type Page } from "@playwright/test";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, reteFerma, scegli } from "./fixtures";
 
 let TENANT = "";
 let STORY = "";
@@ -29,11 +29,19 @@ test.describe("Collegamenti dalla scheda", () => {
     await req.dispose();
   });
 
+  // La sezione può essere chiusa: la si apre dal titolo, come fa chi la usa.
+  async function apri(page: Page) {
+    const sezione = page.locator("details").filter({ has: page.locator("summary", { hasText: /Collegamenti/ }) }).first();
+    await expect(sezione).toBeVisible();
+    await reteFerma(page, 3000);
+    if (!(await sezione.evaluate((d) => (d as HTMLDetailsElement).open))) await sezione.locator("summary").click();
+    return sezione;
+  }
+
   test("si aggiunge «collegato a» e si toglie", async ({ page }) => {
     await login(page, "admin", TENANT);
     await page.goto(`/e/${STORY}`);
-    const sezione = page.locator("details").filter({ has: page.locator("summary", { hasText: "Collegamenti" }) }).first();
-    await expect(sezione).toBeVisible();
+    let sezione = await apri(page);
     await sezione.getByRole("button", { name: "Aggiungi" }).click();
     await scegli(sezione.getByRole("combobox").first(), /collegato a/);
     await scegli(sezione.getByRole("combobox").nth(1), new RegExp(ALTRA), { cerca: "Storico" });
@@ -41,11 +49,13 @@ test.describe("Collegamenti dalla scheda", () => {
     await expect(sezione.getByRole("link", { name: new RegExp(ALTRA) })).toBeVisible();
     // Sull'altra scheda c'è lo stesso collegamento.
     await page.goto(`/e/${ALTRA}`);
-    await expect(page.getByRole("link", { name: new RegExp(STORY) }).first()).toBeVisible();
+    sezione = await apri(page);
+    await expect(sezione.getByRole("link", { name: new RegExp(STORY) })).toBeVisible();
     await page.goto(`/e/${STORY}`);
+    sezione = await apri(page);
     await page.getByRole("button", { name: `Togli il collegamento con ${ALTRA}` }).click();
-    await expect(page.getByRole("link", { name: new RegExp(ALTRA) })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Aggiungi" }).first()).toBeVisible();
+    await expect(sezione.getByRole("link", { name: new RegExp(ALTRA) })).toHaveCount(0);
+    await expect(sezione.getByRole("button", { name: "Aggiungi" })).toBeVisible();
   });
 
   test("si cambia l'epic", async ({ page }) => {
@@ -63,7 +73,8 @@ test.describe("Collegamenti dalla scheda", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
     await page.goto(`/e/${STORY}`);
-    await expect(page.getByRole("button", { name: "Aggiungi" }).first()).toBeVisible();
+    const sezione = await apri(page);
+    await expect(sezione.getByRole("button", { name: "Aggiungi" })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 });

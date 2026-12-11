@@ -1461,6 +1461,7 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
     return [...all.filter((x) => !isClosed(x)), ...all.filter(isClosed)].slice(0, LINKS_TOP_SHOWN);
   })();
   const [adding, setAdding] = useState(false);
+  const [touched, setTouched] = useState(false); // dopo «Aggiungi» la sezione resta aperta, anche col primo collegamento
   // I documenti si collegano dalla loro sezione («Documenti collegati»).
   const addTypes = (l?.add_types ?? []).filter((x) => x.key !== "documents");
   const canAdd = !!l?.can_add && addTypes.length > 0;
@@ -1469,24 +1470,8 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
   return (
     <SideSection
       title={t("lavoro.elementpage.links")}
-      open={open || adding}
-      aside={
-        <span className="flex items-baseline gap-3">
-          {canAdd && !adding && (
-            <button
-              type="button"
-              className="min-h-[44px] text-[12px] text-accent underline sm:min-h-0"
-              onClick={(e) => {
-                e.preventDefault();
-                setAdding(true);
-              }}
-            >
-              {t("collegamenti.add")}
-            </button>
-          )}
-          <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>
-        </span>
-      }
+      open={open || (!!l && n === 0) || touched}
+      aside={<span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>}
     >
       <ErrorNote error={links.error} />
       {adding && <AddLink refKey={refKey} types={addTypes} onDone={() => setAdding(false)} />}
@@ -1510,6 +1495,12 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
         <LinkGroup key={type} label={type} list={list} tab={tabs?.[list[0].type]} note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined} onTab={onTab} />
       ))}
       {!folded && l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} refKey={refKey} />}
+      {/* Dentro la sezione e non nel suo titolo: un pulsante dentro <summary> non si raggiunge con le tecnologie assistive. */}
+      {canAdd && !adding && (
+        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => { setAdding(true); setTouched(true); }}>
+          {t("collegamenti.add")}
+        </button>
+      )}
     </SideSection>
   );
 }
