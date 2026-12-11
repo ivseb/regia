@@ -393,7 +393,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if out.Status == "submitted" && !out.Mine {
+	if out.Status == "submitted" { // la propria: solo a chi amministra, d'ufficio (mayDecideWeek)
 		if out.CanDecide, err = mayDecideWeek(ctx, tx, actor, memberID, out.Week); err != nil {
 			return nil, err
 		}
