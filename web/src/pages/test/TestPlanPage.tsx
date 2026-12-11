@@ -223,21 +223,53 @@ function FolderTree({ plan, active, onPick }: { plan: Plan; active: string; onPi
         </div>
       )}
       {adding && <FolderDialog space={plan.space.key} parent={cur ?? null} onClose={() => setAdding(false)} />}
-      {editing && <FolderDialog space={plan.space.key} folder={editing} onClose={() => setEditing(null)} onDeleted={() => onPick("")} />}
+      {editing && <FolderDialog space={plan.space.key} folder={editing} folders={plan.folders} onClose={() => setEditing(null)} onDeleted={() => onPick("")} />}
     </aside>
   );
 }
 
-function FolderDialog({ space, parent, folder, onClose, onDeleted }: { space: string; parent?: Folder | null; folder?: Folder; onClose: () => void; onDeleted?: () => void }) {
+function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted }: { space: string; parent?: Folder | null; folder?: Folder; folders?: Folder[]; onClose: () => void; onDeleted?: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [name, setName] = useState(folder?.name ?? "");
+  // Dove sta la cartella: dentro quale e prima di quale sorella (vuoto = in fondo). Non sotto sé stessa né sotto una figlia.
+  const children = useMemo(() => folderChildren(folders), [folders]);
+  const byId = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
+  const own = useMemo(() => {
+    const out = new Set<string>();
+    const walk = (id: string) => {
+      out.add(id);
+      for (const c of children.get(id) ?? []) if (!out.has(c.id)) walk(c.id);
+    };
+    if (folder) walk(folder.id);
+    return out;
+  }, [children, folder]);
+  const startParent = folder?.parent_id ?? "";
+  const startBefore = useMemo(() => {
+    const list = children.get(folder?.parent_id ?? null) ?? [];
+    const i = list.findIndex((f) => f.id === folder?.id);
+    return i >= 0 ? list[i + 1]?.id ?? "" : "";
+  }, [children, folder]);
+  const [parentId, setParentId] = useState(startParent);
+  const [before, setBefore] = useState(startBefore);
+  const siblings = (children.get(parentId || null) ?? []).filter((f) => f.id !== folder?.id);
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["testing"] });
     onClose();
   };
   const save = useInvioUnico({
-    mutationFn: () => (folder ? testingApi.updateFolder(folder.id, { name: name.trim() }) : testingApi.createFolder(space, name.trim(), parent?.id)),
+    mutationFn: async () => {
+      if (!folder) return testingApi.createFolder(space, name.trim(), parent?.id);
+      const moved = parentId !== startParent || before !== startBefore;
+      if (!moved) return testingApi.updateFolder(folder.id, { name: name.trim() });
+      // Le sorelle si rinumerano nell'ordine scelto, così «prima di» non dipende da numeri uguali.
+      const at = before ? siblings.findIndex((f) => f.id === before) : -1;
+      const idx = at >= 0 ? at : siblings.length;
+      const saved = await testingApi.updateFolder(folder.id, { name: name.trim(), ...(parentId !== startParent ? { parent_id: parentId } : {}), position: idx });
+      const order = [...siblings.slice(0, idx), folder, ...siblings.slice(idx)];
+      for (const [i, f] of order.entries()) if (f.id !== folder.id && f.position !== i) await testingApi.updateFolder(f.id, { position: i });
+      return saved;
+    },
     onSuccess: done,
   });
   const del = useMutation({
@@ -261,6 +293,28 @@ function FolderDialog({ space, parent, folder, onClose, onDeleted }: { space: st
           <span className="label">{t("testing.folder.name")}</span>
           <input className="field" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        {folder && folders.length > 1 && (
+          <>
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("testing.folder.inside")}</span>
+              <Select className="field" value={parentId} onChange={(e) => (setParentId(e.target.value), setBefore(""))} data-testid="cartella-dentro">
+                <option value="">{t("testing.folder.rootOption")}</option>
+                {folders.filter((f) => !own.has(f.id)).map((f) => (
+                  <option key={f.id} value={f.id}>{folderPathOf(f.id, byId)}</option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("testing.folder.position")}</span>
+              <Select className="field" value={before} onChange={(e) => setBefore(e.target.value)} data-testid="cartella-posizione">
+                <option value="">{t("testing.folder.atEnd")}</option>
+                {siblings.map((f) => (
+                  <option key={f.id} value={f.id}>{t("testing.folder.beforeFolder", { name: f.name })}</option>
+                ))}
+              </Select>
+            </label>
+          </>
+        )}
         <ErrorNote error={save.error ?? del.error} />
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary min-h-[44px]" disabled={save.isPending || !name.trim()}>

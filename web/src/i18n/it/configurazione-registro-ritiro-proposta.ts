@@ -8,4 +8,5 @@ export default {
   "configurazione.audit.action.governance.proposal.create": "Richiesta proposta a un organo",
   "configurazione.audit.action.governance.proposal.add": "Proposta messa all'ordine del giorno",
   "configurazione.audit.action.governance.proposal.decline": "Proposta all'organo non accolta",
+  "configurazione.audit.action.governance.proposal.withdraw": "Proposta all'organo ritirata",
 } satisfies Source;

@@ -18,6 +18,7 @@ export function CampagnaCandidature({ c }: { c: CampagnaPagina }) {
     <>
       <PerGruppo c={c} />
       <Inviti c={c} editable={editable} />
+      {editable && <InCampagna c={c} />}
       {editable && <DaPortare c={c} />}
       {c.can_manage && c.status !== "draft" && <Workshop c={c} />}
     </>
@@ -127,6 +128,60 @@ function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
           </div>
         </form>
       )}
+    </section>
+  );
+}
+
+/** Le richieste che sono nella campagna, con «Togli dalla campagna» (conferma in pagina). */
+function InCampagna({ c }: { c: CampagnaPagina }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["campagne", c.id, "censimento"], queryFn: () => campagnaApi.census(c.id) });
+  const [ask, setAsk] = useState<string | null>(null);
+  const togli = useInvioUnico({
+    mutationFn: (key: string) => campagnaApi.removeRequest(c.id, key),
+    onSuccess: async () => {
+      setAsk(null);
+      await qc.invalidateQueries({ queryKey: ["campagne"] });
+    },
+  });
+  const items = q.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3" aria-label={t("campagna.togli.titolo")}>
+      <SectionTitle>{t("campagna.togli.titolo")}</SectionTitle>
+      <ul className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0" data-testid="in-campagna">
+        {items.map((i) => (
+          <li key={i.id} className="flex flex-col gap-1.5 border border-hair p-2">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1 break-words">
+                <span className="font-mono text-[12px] text-muted">{i.key}</span> {i.title}
+              </span>
+              {ask !== i.key && (
+                <button type="button" className="btn touch-44 px-2 py-0.5" onClick={() => setAsk(i.key)} aria-label={t("campagna.togli.apri", { key: i.key })}>
+                  {t("campagna.togli.bottone")}
+                </button>
+              )}
+            </span>
+            {ask === i.key && (
+              <div role="alertdialog" aria-labelledby={`togli-${i.id}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="togli-conferma">
+                <p id={`togli-${i.id}`} className="m-0 text-[13px]">
+                  {t("campagna.togli.conferma", { key: i.key })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-primary touch-44" disabled={togli.isPending} onClick={() => togli.mutate(i.key)}>
+                    {t("campagna.togli.si")}
+                  </button>
+                  <button type="button" className="btn touch-44" onClick={() => setAsk(null)}>
+                    {t("campagna.togli.annulla")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={togli.error} />
     </section>
   );
 }

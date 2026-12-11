@@ -15,6 +15,14 @@ func (s *Server) proposteRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/governance/requests/{ref}/proposals", inTenant(s.createCommitteeProposal))
 	mux.HandleFunc("POST /api/v1/governance/proposals/{id}/add", inTenant(s.addCommitteeProposal))
 	mux.HandleFunc("POST /api/v1/governance/proposals/{id}/decline", inTenant(s.declineCommitteeProposal))
+	mux.HandleFunc("POST /api/v1/governance/proposals/{id}/withdraw", inTenant(s.withdrawCommitteeProposal))
+}
+
+// withdrawCommitteeProposal: chi ha fatto la proposta la ritira finché è in attesa.
+func (s *Server) withdrawCommitteeProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.ProposalsView, error) {
+		return s.gov.WithdrawProposal(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
 }
 
 func (s *Server) listCommitteeProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

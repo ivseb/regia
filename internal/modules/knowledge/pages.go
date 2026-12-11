@@ -522,6 +522,9 @@ func (s *Service) syncRefs(ctx context.Context, tx pgx.Tx, pageID, body string) 
 
 // MoveInput sposta una pagina nell'albero.
 type MoveInput struct {
+	// Space: chiave dello spazio di destinazione; assente o uguale a quello di oggi = resta nello spazio. Cambiando
+	// spazio il genitore è quello indicato in Parent (vuoto = radice) e le sottopagine vanno con la pagina.
+	Space  *string `json:"space"`
 	Parent *string `json:"parent"` // nuovo genitore (vuoto = radice); assente = stesso genitore
 	After  string  `json:"after"`
 	Before string  `json:"before"`
@@ -536,13 +539,33 @@ func (s *Service) MovePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if !sp.Rights.Write {
 		return nil, engine.ErrForbidden
 	}
+	target, cross := sp, false
+	if in.Space != nil && strings.TrimSpace(*in.Space) != "" && !strings.EqualFold(strings.TrimSpace(*in.Space), sp.Key) {
+		dest, err := s.space(ctx, tx, actor, *in.Space)
+		if errors.Is(err, engine.ErrNotFound) {
+			return nil, engine.NotFound("space", "space", "lo spazio di destinazione non esiste")
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !dest.Rights.Write {
+			return nil, engine.ErrForbidden
+		}
+		if dest.Archived {
+			return nil, engine.InvalidCode("validation.knowledge.move_space_archived", "space", "lo spazio di destinazione è archiviato")
+		}
+		target, cross = dest, true
+	}
 	parentID := deref(el.ParentID)
+	if cross {
+		parentID = ""
+	}
 	if in.Parent != nil {
 		parentID = ""
 		if *in.Parent != "" {
 			parent, err := s.eng.Get(ctx, tx, actor, *in.Parent)
-			if err != nil || parent.TypeKey != TypePage || parent.SpaceID != sp.ID {
-				return nil, engine.NotFound("parent", "page", "la pagina genitore non esiste in questo spazio")
+			if err != nil || parent.TypeKey != TypePage || parent.SpaceID != target.ID {
+				return nil, engine.NotFound("parent", "page", "la pagina genitore non esiste nello spazio di destinazione")
 			}
 			if parent.ID == el.ID {
 				return nil, engine.InvalidCode("validation.knowledge.page_parent_self", "parent", "una pagina non può stare dentro sé stessa")
@@ -563,9 +586,24 @@ func (s *Service) MovePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			parentID = parent.ID
 		}
 	}
-	rank, err := placeAmong(ctx, tx, sp.ID, el.ID, parentID, in.After, in.Before)
+	rank, err := placeAmong(ctx, tx, target.ID, el.ID, parentID, in.After, in.Before)
 	if err != nil {
 		return nil, err
+	}
+	if cross {
+		moved, err := s.moveToSpace(ctx, tx, actor, el, target, parentID, rank)
+		if err != nil {
+			return nil, err
+		}
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "moved", map[string]any{"space": target.Key, "pages": moved}, map[string]any{"space": sp.Key}); err != nil {
+			return nil, err
+		}
+		if err := audit.Append(ctx, tx, audit.Event{Action: "page.move", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+			Payload: map[string]any{"parent_id": parentID, "space_from": sp.Key, "space_to": target.Key, "pages": moved}}); err != nil {
+			return nil, err
+		}
+		return s.GetPage(ctx, tx, actor, el.ID)
 	}
 	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, rank = $3 where id = $1`, el.ID, nullable(parentID), rank); err != nil {
 		return nil, err
@@ -581,6 +619,81 @@ func (s *Service) MovePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	return s.GetPage(ctx, tx, actor, el.ID)
+}
+
+// moveToSpace porta la pagina e le sue sottopagine in un altro spazio. La chiave contiene la chiave dello spazio
+// (DOC-12 → ARCH-7): ogni pagina riceve il numero successivo dello spazio di destinazione, il database riscrive la chiave
+// (elements_assign_ref) e tiene la vecchia come alias, così i collegamenti e i testi che la citano continuano a funzionare.
+// Un documento controllato in revisione non si sposta, né una pagina riservata o bloccata da altri. Restituisce quante
+// pagine sono state spostate.
+func (s *Service) moveToSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, target *Space, parentID, rank string) (int, error) {
+	var allowed bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
+		where st.space_id = $1 and t.key = $2)`, target.ID, TypePage).Scan(&allowed); err != nil {
+		return 0, err
+	}
+	if !allowed {
+		return 0, engine.InvalidCode("validation.knowledge.move_space_type", "space", "lo spazio di destinazione non accetta pagine")
+	}
+	rows, err := tx.Query(ctx, `with recursive t(id, depth) as (
+			select id, 0 from elements where id = $1
+			union all
+			select e.id, t.depth + 1 from elements e join t on e.parent_id = t.id where e.deleted_at is null and t.depth < 60)
+		select e.id::text, ty.key, coalesce(k.controlled, false), coalesce(o.category, ''), e.confidential_root_id is not null
+		from t join elements e on e.id = t.id
+		join element_types ty on ty.tenant_id = e.tenant_id and ty.id = e.type_id
+		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		order by t.depth, e.rank collate "C" nulls last, e.number`, el.ID)
+	if err != nil {
+		return 0, err
+	}
+	type node struct {
+		id, kind, category string
+		controlled, secret bool
+	}
+	nodes, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (node, error) {
+		var n node
+		err := r.Scan(&n.id, &n.kind, &n.controlled, &n.category, &n.secret)
+		return n, err
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, n := range nodes {
+		switch {
+		case n.kind != TypePage:
+			return 0, engine.InvalidCode("validation.knowledge.move_not_pages", "space", "sotto la pagina c'è qualcosa che non è una pagina: lo spazio non si cambia")
+		case n.controlled && n.category == "in_progress":
+			return 0, engine.InvalidCode("validation.knowledge.move_in_review", "space", "un documento controllato in revisione non si sposta: aspetta l'esito o ritiralo dalla revisione")
+		case n.secret:
+			return 0, engine.InvalidCode("validation.knowledge.move_confidential", "space", "una pagina riservata non cambia spazio")
+		}
+		if l, err := activeLock(ctx, tx, n.id, actor.MemberID); err != nil {
+			return 0, err
+		} else if l != nil && !l.Mine {
+			return 0, &LockedError{Lock: l}
+		}
+	}
+	// Lo stesso ordine di chi crea un elemento: prima il lock dell'audit, poi la riga dello spazio.
+	if err := audit.LockChain(ctx, tx); err != nil {
+		return 0, err
+	}
+	for i, n := range nodes {
+		var number int64
+		if err := tx.QueryRow(ctx, `update spaces set next_number = next_number + 1 where id = $1 returning next_number - 1`, target.ID).Scan(&number); err != nil {
+			return 0, err
+		}
+		if i == 0 {
+			_, err = tx.Exec(ctx, `update elements set space_id = $2, number = $3, parent_id = $4, rank = $5 where id = $1`, n.id, target.ID, number, nullable(parentID), rank)
+		} else {
+			_, err = tx.Exec(ctx, `update elements set space_id = $2, number = $3 where id = $1`, n.id, target.ID, number)
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	return len(nodes), nil
 }
 
 // DeletePage elimina (logicamente) una pagina; le sottopagine salgono al genitore. Un

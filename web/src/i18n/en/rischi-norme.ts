@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "rischi.norme.conf.titolo": "Compliance: evidence",
+  "rischi.norme.conf.preavviso": "Notice days",
+  "rischi.norme.conf.preavvisoAiuto": "How many days before it expires an evidence is flagged (0 to 365).",
+  "rischi.norme.conf.durata": "Default validity (days)",
+  "rischi.norme.conf.durataAiuto": "How long a new evidence is valid when nothing else is set (1 to 1825).",
   "rischi.norme.dora": "DORA",
   "rischi.norme.critica": "Critical function",
   "rischi.norme.criticoBreve": "critical",

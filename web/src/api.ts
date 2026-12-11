@@ -1014,6 +1014,7 @@ export type BodyInput = {
   bookable?: boolean;
   slot_minutes?: number;
   outcome_days?: number;
+  approval_limit_cents?: number | null;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
   groups?: { group_id: string; voting?: boolean }[];
@@ -1061,7 +1062,9 @@ export type CommitteeProposals = {
     body_id: string;
     body: string;
     ask: string;
-    status: "open" | "added" | "declined";
+    status: "open" | "added" | "declined" | "withdrawn";
+    /** Chi l'ha fatta (o chi amministra) la può ritirare finché è in attesa. */
+    can_withdraw?: boolean;
     proposed_by: string;
     created_at: string;
     decider: string;
@@ -1139,6 +1142,8 @@ export const portfolioApi = {
     call<PortfolioSettings>("PUT", "/portfolio/settings", s),
 
   bodies: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies"),
+  /** Anche gli organi archiviati (per ripristinarli). */
+  bodiesAll: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies?archived=true"),
   createBody: (b: BodyInput) => call<GovBody>("POST", "/governance/bodies", b),
   updateBody: (id: string, b: BodyInput) => call<GovBody>("PATCH", `/governance/bodies/${q(id)}`, b),
   /** «Riunisci questi organi»: con preview = true dice solo cosa si sposta. */
@@ -1162,6 +1167,7 @@ export const portfolioApi = {
   proposals: (ref: string) => call<CommitteeProposals>("GET", `/governance/requests/${q(ref)}/proposals`),
   propose: (ref: string, body_id: string, ask: string) => call<CommitteeProposals>("POST", `/governance/requests/${q(ref)}/proposals`, { body_id, ask }),
   addProposal: (id: string, meeting_id?: string) => call<MeetingDetail>("POST", `/governance/proposals/${q(id)}/add`, { meeting_id: meeting_id ?? "" }),
+  withdrawProposal: (id: string) => call<CommitteeProposals>("POST", `/governance/proposals/${q(id)}/withdraw`),
   declineProposal: (id: string, note: string) => call<{ ok: boolean }>("POST", `/governance/proposals/${q(id)}/decline`, { note }),
   approveMinutes: (id: string) => call<MeetingDetail>("POST", `${mp(id)}/minutes/approve`),
 };
@@ -1500,7 +1506,7 @@ export const financeApi = {
   saveSettings: (s: Partial<FinSettings> & { clear_portfolio?: boolean }) => call<FinSettings>("PUT", "/finance/settings", s),
   createFiscalYear: (f: { name: string; start_date: string; end_date: string; envelope_cents?: number | null }) =>
     call<FiscalYear>("POST", "/finance/fiscal-years", f),
-  updateFiscalYear: (id: string, f: { name?: string; status?: string; envelope_cents?: number | null; clear_envelope?: boolean }) =>
+  updateFiscalYear: (id: string, f: { name?: string; start_date?: string; end_date?: string; status?: string; envelope_cents?: number | null; clear_envelope?: boolean }) =>
     call<FiscalYear>("PATCH", `/finance/fiscal-years/${q(id)}`, f),
   createCategory: (c: { name: string; code?: string; nature: string; sourcing: string }) => call<CostCategory>("POST", "/finance/categories", c),
   updateCategory: (id: string, c: Partial<Omit<CostCategory, "id">>) => call<CostCategory>("PATCH", `/finance/categories/${q(id)}`, c),

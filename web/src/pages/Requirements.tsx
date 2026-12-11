@@ -573,6 +573,11 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
   const [check, setCheck] = useState(r.verification_check ?? "");
   const [criterion, setCriterion] = useState(r.verification_criterion ?? "");
   const [ver, setVer] = useState<Verifier>({ team: r.verifier_team_key ?? "", role: r.verifier_role ?? "" });
+  // L'ambito si cambia solo nei requisiti di una richiesta (non di progetto o work package): «» = tutta la richiesta.
+  const canScope = !!r.request_key && !r.project_key && !r.work_package_key;
+  const scopeNow = r.scope === "application" ? (r.impact_key ?? "") : "";
+  const [impact, setImpact] = useState(scopeNow);
+  const columns = useQuery({ queryKey: ["requirements", "ambito", r.request_key], queryFn: () => requirementsApi.matrix(r.request_key, {}, 1), enabled: canScope });
   const teams = (cfg.data?.teams ?? []).filter((t) => !t.archived || t.key === r.verifier_team_key);
   const roles = cfg.data?.roles ?? [];
   const shown = ver.team === "" && ver.role === "" && teams[0] ? { team: teams[0].key, role: "" } : ver;
@@ -585,6 +590,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
         verification_criterion: criterion,
         verifier_team: shown.team,
         verifier_role: shown.role,
+        ...(canScope && impact !== scopeNow ? (impact ? { scope: "application" as const, impact } : { scope: "project" as const }) : {}),
       }),
     onSuccess: () => {
       refresh();
@@ -633,6 +639,18 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
         <input className="field" value={criterion} onChange={(e) => setCriterion(e.target.value)} />
       </label>
       {cfg.data && <VerifierFields v={shown} onChange={setVer} teams={teams} roles={roles} />}
+      {canScope && columns.data && (
+        <label className="flex max-w-xl flex-col gap-1">
+          <span className="label">{tr("governance.requirements.ambito")}</span>
+          <Select className="field" value={impact} onChange={(e) => setImpact(e.target.value)} data-testid="requisito-ambito">
+            <option value="">{tr("governance.requirements.progetto_tutte_le_applicazioni")}</option>
+            {columns.data.columns.map((c) => (
+              <option key={c.impact_id} value={c.impact_key}>{tr("governance.requirements.solo", { application: c.application, impact_key: c.impact_key })}</option>
+            ))}
+          </Select>
+          <span className="text-[12.5px] text-muted">{tr("usabilita.b4.req.ambitoAiuto")}</span>
+        </label>
+      )}
       <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.req.nota")}</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>{tr("usabilita.b4.salva")}</button>
@@ -667,6 +685,9 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
         }
       >{tr("governance.compliance.applicazioni")}</SectionTitle>
       {v.cells.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.nessun_impatto_il_requisito_di")}</p>}
+      {v.cells.some((c) => c.status === "verified") && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="verificato-non-si-riapre">{tr("usabilita.b4.req.verificatoFirmato")}</p>
+      )}
       <ul className="m-0 list-none p-0">
         {v.cells.map((c) => (
           <li key={c.impact_id} className="flex flex-col gap-1.5 border-b border-hair py-2.5">

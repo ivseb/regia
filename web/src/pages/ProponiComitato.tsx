@@ -31,6 +31,16 @@ export function ProponiComitato({ detail, open, setOpen }: { detail: ElementDeta
   const { key, eligible, q } = useProposteComitato(detail);
   const [bodyId, setBodyId] = useState("");
   const [ask, setAsk] = useState("");
+  // «Ritira la proposta»: chiede conferma in pagina (id della proposta in attesa di conferma).
+  const [askWithdraw, setAskWithdraw] = useState<string | null>(null);
+  const withdraw = useMutation({
+    mutationFn: (id: string) => portfolioApi.withdrawProposal(id),
+    onSuccess: () => {
+      setAskWithdraw(null);
+      void qc.invalidateQueries({ queryKey: ["comitato-proposte", key] });
+      void qc.invalidateQueries({ queryKey: ["todo"] });
+    },
+  });
   const send = useMutation({
     mutationFn: () => portfolioApi.propose(key, bodyId || q.data!.bodies[0]?.id, ask.trim()),
     onSuccess: () => {
@@ -56,6 +66,7 @@ export function ProponiComitato({ detail, open, setOpen }: { detail: ElementDeta
                 {p.status === "open" && t("comitato.status.open", { body: p.body, when: fmtDate(p.created_at), who: t(p.decider_role === "chair" ? "comitato.role.chair" : "comitato.role.secretary", { name: p.decider }) })}
                 {p.status === "added" && t("comitato.status.added", { body: p.body, when: p.meeting_at ? fmtDate(p.meeting_at) : "" })}
                 {p.status === "declined" && (p.resolved_by ? t("comitato.status.declined", { who: p.resolved_by, body: p.body, note: p.resolved_note }) : t("comitato.status.declinedNoBy", { body: p.body, note: p.resolved_note }))}
+                {p.status === "withdrawn" && t("comitato.status.withdrawn", { body: p.body })}
                 {p.status === "added" && p.meeting_id && (
                   <>
                     {" "}
@@ -66,6 +77,25 @@ export function ProponiComitato({ detail, open, setOpen }: { detail: ElementDeta
                 )}
               </span>
               <span className="text-[12.5px] text-muted">{t("comitato.status.ask", { ask: p.ask })}</span>
+              {p.can_withdraw && askWithdraw !== p.id && (
+                <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setAskWithdraw(p.id)} data-testid="proposta-ritira">
+                  {t("comitato.withdraw.open")}
+                </button>
+              )}
+              {p.can_withdraw && askWithdraw === p.id && (
+                <div role="alertdialog" aria-labelledby={`ritira-${p.id}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="proposta-ritira-conferma">
+                  <p id={`ritira-${p.id}`} className="m-0">{t("comitato.withdraw.confirm", { body: p.body, who: p.decider })}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-primary touch-44" disabled={withdraw.isPending} onClick={() => withdraw.mutate(p.id)}>
+                      {t("comitato.withdraw.yes")}
+                    </button>
+                    <button type="button" className="btn touch-44" onClick={() => setAskWithdraw(null)}>
+                      {t("comitato.withdraw.no")}
+                    </button>
+                  </div>
+                  <ErrorNote error={withdraw.error} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

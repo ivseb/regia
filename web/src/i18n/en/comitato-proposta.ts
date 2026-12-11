@@ -25,6 +25,11 @@ export default {
   "comitato.status.addedLink": "Open the meeting",
   "comitato.status.declined": "{who} did not put it on the agenda of “{body}”: “{note}”",
   "comitato.status.declinedNoBy": "It was not put on the agenda of “{body}”: “{note}”",
+  "comitato.status.withdrawn": "Withdrawn: it is no longer proposed to “{body}”.",
+  "comitato.withdraw.open": "Withdraw the proposal",
+  "comitato.withdraw.confirm": "Withdraw the proposal to “{body}”? {who} will no longer see it among the things to do and will be notified. The request does not change phase and you can propose it again.",
+  "comitato.withdraw.yes": "Yes, withdraw",
+  "comitato.withdraw.no": "Cancel",
   "comitato.status.ask": "Asked: “{ask}”",
   "comitato.todo.kind": "Proposal for the committee",
   "comitato.todo.by": "Proposed by {name}",
@@ -45,5 +50,6 @@ export default {
   "comitato.notif.proposal": "{actor} proposes <b>{key}</b> for “{body}”: {ask}. The secretary puts it on the agenda.",
   "comitato.notif.proposalAdded": "<b>{key}</b> is on the agenda of the meeting “{title}” ({body}) of {date}",
   "comitato.notif.proposalDeclined": "The proposal of <b>{key}</b> for “{body}” was not accepted: {reason}",
+  "comitato.notif.proposalWithdrawn": "{actor} withdrew the proposal of <b>{key}</b> for “{body}”: there is nothing left to put on the agenda",
   "comitato.notif.agendaAdded": "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) of {date} at {time}",
 } satisfies Translation<typeof it>;

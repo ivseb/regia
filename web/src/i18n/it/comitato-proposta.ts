@@ -24,6 +24,11 @@ export default {
   "comitato.status.addedLink": "Apri la seduta",
   "comitato.status.declined": "{who} non l'ha messa all'ordine del giorno di «{body}»: «{note}»",
   "comitato.status.declinedNoBy": "Non è stata messa all'ordine del giorno di «{body}»: «{note}»",
+  "comitato.status.withdrawn": "Ritirata: non è più proposta a «{body}».",
+  "comitato.withdraw.open": "Ritira la proposta",
+  "comitato.withdraw.confirm": "Ritirare la proposta a «{body}»? {who} non la vedrà più tra le cose da fare e verrà avvisato. La richiesta non cambia fase e potrai riproporla.",
+  "comitato.withdraw.yes": "Sì, ritira",
+  "comitato.withdraw.no": "Annulla",
   "comitato.status.ask": "Si chiede: «{ask}»",
   // Voce del «Da fare» del segretario.
   "comitato.todo.kind": "Proposta per il comitato",
@@ -47,5 +52,6 @@ export default {
   "comitato.notif.proposal": "{actor} propone <b>{key}</b> per «{body}»: {ask}. La mette all'ordine del giorno il segretario.",
   "comitato.notif.proposalAdded": "<b>{key}</b> è all'ordine del giorno della seduta «{title}» ({body}) del {date}",
   "comitato.notif.proposalDeclined": "La proposta di <b>{key}</b> per «{body}» non è stata accolta: {reason}",
+  "comitato.notif.proposalWithdrawn": "{actor} ha ritirato la proposta di <b>{key}</b> per «{body}»: non c'è più niente da mettere all'ordine del giorno",
   "comitato.notif.agendaAdded": "{actor} ha aggiunto «{item}» all'ordine del giorno della seduta «{title}» ({body}) del {date} alle {time}",
 } satisfies Source;

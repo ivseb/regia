@@ -95,6 +95,12 @@ export default {
 
   "campagna.port.titolo": "Requests to bring into the campaign",
   "campagna.port.aiuto": "Live requests of the fiscal year that are not part of the campaign, for example those in triage, and those of another campaign, which move here.",
+  "campagna.togli.titolo": "Requests in the campaign",
+  "campagna.togli.bottone": "Remove from campaign",
+  "campagna.togli.apri": "Remove {key} from the campaign",
+  "campagna.togli.conferma": "Remove {key} from the campaign? The request stays in the portfolio but no longer counts in the census or in this campaign's deadlines. You can bring it back below.",
+  "campagna.togli.si": "Yes, remove",
+  "campagna.togli.annulla": "Cancel",
   "campagna.port.nessuna": "There are no requests outside the campaign.",
   "campagna.port.sposta": "now in {name}",
   "campagna.port.portaScelte": { one: "Bring the {count} selected request", other: "Bring the {count} selected requests" },

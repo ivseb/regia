@@ -10,6 +10,7 @@ import {
   type BudgetKind,
   type CostFilter,
   type FinOverview,
+  type FiscalYear,
   type FundingSource,
   type FinOverviewBudget,
   type ImportMapping,
@@ -185,6 +186,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   }, [current, fyID]);
   const fy = ov.fiscal_years.find((f) => f.id === fyID);
   const [selected, setSelected] = useState<string | null>(null);
+  const [editingFY, setEditingFY] = useState(false);
   // L'invio di «Crea e invia» non riuscito: la bozza è nata e si apre, con l'errore scritto lì.
   const [unsent, setUnsent] = useState<{ id: string; error: unknown } | null>(null);
   // Percorso guidato dalla richiesta (G18): con «?richiesta=» si apre l'esercizio giusto (quello del
@@ -213,7 +215,21 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <SectionTitle aside={<NewFiscalYear ov={ov} onDone={(id) => setFY(id)} />}>{t("budget.fin.esercizio")}</SectionTitle>
+        <SectionTitle
+          aside={
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {fy && ov.can_write && (
+                <button type="button" className="text-[12px] text-accent underline" aria-expanded={editingFY} onClick={() => setEditingFY(!editingFY)} data-testid="esercizio-modifica">
+                  {t("budget.fin.modificaEsercizio")}
+                </button>
+              )}
+              <NewFiscalYear ov={ov} onDone={(id) => setFY(id)} />
+            </span>
+          }
+        >
+          {t("budget.fin.esercizio")}
+        </SectionTitle>
+        {fy && ov.can_write && editingFY && <EditFiscalYear key={fy.id} fy={fy} onDone={() => setEditingFY(false)} />}
         {ov.fiscal_years.length === 0 ? (
           <p className="m-0 text-muted">{t("budget.fin.nessunEsercizioCreaneUno")}</p>
         ) : (
@@ -350,6 +366,63 @@ function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number
         </span>
       </Field>
       <button className="btn" disabled={save.isPending || text === centsToInput(value)}>{t("budget.fin.salva")}</button>
+      <ErrorNote error={save.error} />
+    </form>
+  );
+}
+
+/** «Modifica l'esercizio»: nome, date e stato. Chiuderlo o riaprirlo chiede conferma in pagina e dice cosa cambia. */
+function EditFiscalYear({ fy, onDone }: { fy: FiscalYear; onDone: () => void }) {
+  const t = useT();
+  const [name, setName] = useState(fy.name);
+  const [start, setStart] = useState(fy.start_date);
+  const [end, setEnd] = useState(fy.end_date);
+  const [status, setStatus] = useState<string>(fy.status);
+  const [ask, setAsk] = useState(false);
+  const invalidate = useInvalidate();
+  const save = useInvioUnico({
+    mutationFn: () => financeApi.updateFiscalYear(fy.id, { name, start_date: start, end_date: end, status }),
+    onSuccess: () => {
+      invalidate();
+      onDone();
+    },
+  });
+  const closing = status === "closed" && fy.status !== "closed";
+  const reopening = fy.status === "closed" && status !== "closed";
+  return (
+    <form
+      className="flex flex-col gap-3 border-l-2 border-accent pl-3"
+      data-testid="esercizio-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if ((closing || reopening) && !ask) setAsk(true);
+        else save.mutate();
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-4 sm:items-end">
+        <Field label={t("budget.fin.nome")}><input className="field" required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={t("budget.fin.inizio")}><input className="field" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label={t("budget.fin.fine")}><input className="field" type="date" required value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        <Field label={t("budget.fin.stato")}>
+          <Select className="field" value={status} onChange={(e) => (setStatus(e.target.value), setAsk(false))}>
+            {fy.status === "planning" && <option value="planning">{t("budget.fin.stato.planning")}</option>}
+            <option value="open">{t("budget.fin.stato.open")}</option>
+            <option value="closed">{t("budget.fin.stato.closed")}</option>
+          </Select>
+        </Field>
+      </div>
+      {ask && (
+        <div role="alertdialog" aria-labelledby={`fy-ask-${fy.id}`} className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="esercizio-conferma">
+          <p id={`fy-ask-${fy.id}`} className="m-0 font-semibold">{t(closing ? "budget.fin.chiudi.titolo" : "budget.fin.riapri.titolo", { name: fy.name })}</p>
+          <p className="m-0 text-[13px]">{t(closing ? "budget.fin.chiudi.effetto" : "budget.fin.riapri.effetto")}</p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary touch-44" disabled={save.isPending}>
+          {ask ? t(closing ? "budget.fin.chiudi.vai" : "budget.fin.riapri.vai") : t("budget.fin.salva")}
+        </button>
+        <button type="button" className="btn touch-44" onClick={onDone}>{t("budget.fin.annulla")}</button>
+      </div>
       <ErrorNote error={save.error} />
     </form>
   );

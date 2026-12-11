@@ -95,6 +95,12 @@ export default {
 
   "campagna.port.titolo": "Richieste da portare nella campagna",
   "campagna.port.aiuto": "Le richieste ancora vive dell'esercizio che non fanno parte della campagna, per esempio quelle in triage, e quelle di un'altra campagna, che si spostano qui.",
+  "campagna.togli.titolo": "Richieste nella campagna",
+  "campagna.togli.bottone": "Togli dalla campagna",
+  "campagna.togli.apri": "Togli {key} dalla campagna",
+  "campagna.togli.conferma": "Togliere {key} dalla campagna? La richiesta resta nel portafoglio ma non conta più nel censimento né nelle scadenze di questa campagna. Puoi riportarla più sotto.",
+  "campagna.togli.si": "Sì, togli",
+  "campagna.togli.annulla": "Annulla",
   "campagna.port.nessuna": "Non ci sono richieste fuori dalla campagna.",
   "campagna.port.sposta": "oggi in {name}",
   "campagna.port.portaScelte": { one: "Porta {count} richiesta scelta", other: "Porta le {count} richieste scelte" },

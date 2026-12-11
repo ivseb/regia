@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
@@ -540,6 +541,10 @@ type UpdateInput struct {
 	Criterion    *string `json:"verification_criterion"`
 	VerifierTeam *string `json:"verifier_team"`
 	VerifierRole *string `json:"verifier_role"`
+	// Scope e Impact cambiano l'ambito (project = tutta la richiesta, application = solo l'impatto indicato).
+	// Assenti = invariato. Vale per i requisiti di una richiesta, non per quelli di progetto o work package.
+	Scope  *string `json:"scope"`
+	Impact *string `json:"impact"`
 }
 
 // Update modifica il criterio di verifica del requisito.
@@ -561,6 +566,13 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	if info.Stage != StageProposed && info.Stage != StageAccepted {
 		return nil, engine.InvalidCode("validation.requirements.verification_after_stage", "stage", "il criterio di verifica si cambia solo prima della realizzazione")
+	}
+	scopeNow := ""
+	if in.Scope != nil && *in.Scope != "" {
+		var err error
+		if scopeNow, err = s.changeScope(ctx, tx, actor, el, info, *in.Scope, deref(in.Impact)); err != nil {
+			return nil, err
+		}
 	}
 	ci := CreateInput{Method: info.Method, Check: deref(info.Check), Criterion: info.Criterion, VerifierTeam: deref(info.VerifierTeamK), VerifierRole: deref(info.VerifierRole)}
 	set := func(dst *string, v *string) {
@@ -623,10 +635,104 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		map[string]any{"category": category, "method": ci.Method, "criterion": ci.Criterion}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "requirement.update", TypeKey, el.ID, map[string]any{"method": ci.Method, "verifier_team": teamID, "verifier_role": ci.VerifierRole}); err != nil {
+	if err := audited(ctx, tx, actor, "requirement.update", TypeKey, el.ID, map[string]any{"method": ci.Method, "verifier_team": teamID, "verifier_role": ci.VerifierRole, "scope": scopeNow}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// changeScope cambia l'ambito di un requisito di richiesta, ancora proposto o accettato: da «tutta la richiesta» a
+// «solo un impatto» (si tolgono le celle degli altri impatti), da un impatto a un altro, o da un impatto a tutta la
+// richiesta (si aggiungono le celle mancanti). Le regole sono quelle della creazione; una cella già lavorata
+// (realizzata, verificata, non applicabile, coperta da deroga o con una verifica firmata) non si perde: in quel caso
+// l'ambito non si cambia. Chi realizza il requisito resta chi è: si cambia dalla scheda dei ruoli. Restituisce
+// l'ambito scritto, o "" se non è cambiato niente.
+func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, info *Info, scope, impactRef string) (string, error) {
+	if info.ProjectID != nil || info.RequestID == "" {
+		return "", engine.InvalidCode("validation.requirements.scope_fixed", "scope", "l'ambito si cambia solo nei requisiti di una richiesta")
+	}
+	if scope != "project" && scope != "application" {
+		return "", engine.InvalidValue("scope", "ambito non ammesso (project, application)")
+	}
+	var cur *string
+	if err := tx.QueryRow(ctx, "select impact_id::text from ext_requirement where element_id = $1 for update", el.ID).Scan(&cur); err != nil {
+		return "", err
+	}
+	impID := ""
+	if scope == "application" {
+		if impactRef == "" {
+			return "", engine.Required("impact", "indica l'impatto (applicazione) del requisito")
+		}
+		imp, err := s.eng.Get(ctx, tx, actor, impactRef)
+		if errors.Is(err, engine.ErrNotFound) {
+			return "", engine.NotFound("impact", "impact", "impatto inesistente")
+		}
+		if err != nil {
+			return "", err
+		}
+		if imp.TypeKey != ImpactType || deref(imp.ParentID) != info.RequestID {
+			return "", engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
+		}
+		impID = imp.ID
+	}
+	if (scope == "project" && cur == nil) || (scope == "application" && deref(cur) == impID) {
+		return "", nil
+	}
+	newParent := info.RequestID
+	if impID != "" {
+		newParent = impID
+	}
+	// Il requisito si sposta sotto un altro elemento: la riservatezza dev'essere la stessa (altrimenti si cambierebbe chi lo vede).
+	var sameConf bool
+	if err := tx.QueryRow(ctx, `select e.confidential_root_id is not distinct from p.confidential_root_id
+		from elements e, elements p where e.id = $1 and p.id = $2::uuid`, el.ID, newParent).Scan(&sameConf); err != nil {
+		return "", err
+	}
+	if !sameConf {
+		return "", engine.InvalidCode("validation.requirements.scope_confidential", "scope", "il nuovo ambito ha una riservatezza diversa: l'ambito non si cambia")
+	}
+	if scope == "application" {
+		var worked int
+		if err := tx.QueryRow(ctx, `select count(*)::int from applicability a
+			where a.requirement_element_id = $1 and a.target_element_id <> $2::uuid
+			  and (a.progress <> 'open' or a.status <> 'applicable' or a.exception_id is not null or a.implemented_by is not null
+			       or a.last_verification_id is not null
+			       or exists (select 1 from requirement_verifications v where v.requirement_id = a.requirement_element_id and v.impact_id = a.target_element_id))`,
+			el.ID, impID).Scan(&worked); err != nil {
+			return "", err
+		}
+		if worked > 0 {
+			return "", engine.InvalidParams("validation.requirements.scope_cells_worked", "scope", map[string]any{"count": worked},
+				"%d celle sono già lavorate (realizzate, verificate o coperte da deroga) e non si perdono: l'ambito non si restringe", worked)
+		}
+		if _, err := tx.Exec(ctx, "delete from applicability where requirement_element_id = $1 and target_element_id <> $2::uuid", el.ID, impID); err != nil {
+			return "", err
+		}
+		if err := addCell(ctx, tx, el.ID, info.RequestID, "", impID); err != nil {
+			return "", err
+		}
+	} else if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
+		select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
+		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
+		on conflict do nothing`, el.ID, info.RequestID); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, "update ext_requirement set scope = $2, impact_id = $3::uuid where element_id = $1", el.ID, scope, nullable(impID)); err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return "", engine.InvalidCode("validation.requirements.scope_duplicate", "scope", "c'è già lo stesso requisito di catalogo sul nuovo ambito")
+		}
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, "update elements set parent_id = $2::uuid where id = $1", el.ID, newParent); err != nil {
+		return "", err
+	}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "scope", map[string]any{"scope": scope}, nil); err != nil {
+		return "", err
+	}
+	return scope, nil
 }
 
 // ---------------------------------------------------------------------------

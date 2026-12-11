@@ -70,6 +70,18 @@ export default {
   "organi.dove.aggiungi": "Aggiungilo a un cancello o a una regola di «Chi approva»",
 
   // Riunire due organi
+  "organi.archivia.archivia": "Archivia",
+  "organi.archivia.ripristina": "Ripristina",
+  "organi.archivia.annulla": "Annulla",
+  "organi.archivia.archiviaTitolo": "Archiviare «{name}»?",
+  "organi.archivia.archiviaEffetto": "Non si potranno più convocare sedute né fare proposte a questo organo, e le finestre da prenotare spariscono. Le sedute e le decisioni passate restano. Lo puoi ripristinare quando vuoi.",
+  "organi.archivia.regole": { one: "Una regola di «Chi approva» lo nomina e non lo troverà più: cambiala prima di archiviare.", other: "{count} regole di «Chi approva» lo nominano e non lo troveranno più: cambiale prima di archiviare." },
+  "organi.archivia.vaiRegole": "Vai a «Chi approva»",
+  "organi.archivia.ripristinaTitolo": "Ripristinare «{name}»?",
+  "organi.archivia.ripristinaEffetto": "L'organo torna tra quelli attivi: si possono di nuovo convocare sedute e fargli proposte, e le regole di «Chi approva» che lo nominano lo ritrovano.",
+  "organi.archivia.mostra": { one: "Mostra l'organo archiviato", other: "Mostra i {count} organi archiviati" },
+  "organi.archivia.nascondi": "Nascondi gli organi archiviati",
+
   "organi.riunisci.doppi": "Ci sono due organi dello stesso tipo ({kind}): {names}. Probabilmente sono lo stesso organo.",
   "organi.riunisci.apri": "Riunisci questi organi",
   "organi.riunisci.tieni": "Tieni questo organo",

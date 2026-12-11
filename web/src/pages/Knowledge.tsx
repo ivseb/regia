@@ -1753,19 +1753,28 @@ function LinkDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const view = useQuery({ queryKey: ["kb", "tree", d.page.space_key], queryFn: () => kb.tree(d.page.space_key) });
+  // Lo spazio di destinazione: di partenza quello della pagina; si scelgono solo gli spazi in cui si può scrivere.
+  const [dest, setDest] = useState(d.page.space_key);
+  const cross = dest !== d.page.space_key;
+  const spaces = useQuery({ queryKey: ["kb-spaces"], queryFn: kb.spaces });
+  const writable = (spaces.data?.items ?? []).filter((x) => x.rights.write && !x.archived);
+  const here = useQuery({ queryKey: ["kb", "tree", d.page.space_key], queryFn: () => kb.tree(d.page.space_key) });
+  const view = useQuery({ queryKey: ["kb", "tree", dest], queryFn: () => kb.tree(dest) });
   const idx = useMemo(() => indexTree(view.data?.pages ?? []), [view.data]);
-  const self = idx.byKey.get(d.page.key);
-  const blocked = self ? descendants(idx, self.id) : new Set<string>();
-  const [parent, setParent] = useState(() => (d.page.parent_id ? idx.byId.get(d.page.parent_id)?.key ?? "" : ""));
+  const idxHere = useMemo(() => indexTree(here.data?.pages ?? []), [here.data]);
+  const self = idxHere.byKey.get(d.page.key);
+  const blocked = self ? descendants(idxHere, self.id) : new Set<string>();
+  const moving = Math.max(1, blocked.size);
+  const [parent, setParent] = useState(() => (d.page.parent_id ? idxHere.byId.get(d.page.parent_id)?.key ?? "" : ""));
   const [position, setPosition] = useState("");
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
-    if (d.page.parent_id) setParent(idx.byId.get(d.page.parent_id)?.key ?? "");
-  }, [idx, d.page.parent_id]);
+    if (!cross && d.page.parent_id) setParent(idxHere.byId.get(d.page.parent_id)?.key ?? "");
+  }, [idxHere, d.page.parent_id, cross]);
   const options: { key: string; title: string; depth: number }[] = [];
   const walk = (pid: string, depth: number) => {
     for (const p of idx.byParent.get(pid) ?? []) {
-      if (blocked.has(p.id)) continue;
+      if (!cross && blocked.has(p.id)) continue;
       options.push({ key: p.key, title: p.title, depth });
       walk(p.id, depth + 1);
     }
@@ -1774,31 +1783,56 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const parentNode = parent ? idx.byKey.get(parent) : undefined;
   const siblings = (idx.byParent.get(parentNode?.id ?? "") ?? []).filter((p) => p.key !== d.page.key);
   const move = useMutation({
-    mutationFn: () => kb.move(d.page.key, { parent, before: position || undefined }),
+    mutationFn: () => kb.move(d.page.key, { space: cross ? dest : undefined, parent, before: position || undefined }),
     onSuccess: (r) => {
       qc.setQueryData(["kb", "page", d.page.key], r);
-      qc.invalidateQueries({ queryKey: ["kb", "tree"] });
+      qc.setQueryData(["kb", "page", r.page.key], r);
+      qc.invalidateQueries({ queryKey: ["kb"] });
+      qc.invalidateQueries({ queryKey: ["kb-spaces"] });
       onClose();
     },
   });
+  const destName = writable.find((x) => x.key === dest)?.name ?? dest;
   return (
     <Dialog title={t("knowledge.main.move.title", { title: d.page.title })} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          move.mutate();
+          if (cross && !ask) setAsk(true);
+          else move.mutate();
         }}
       >
+        {writable.length > 1 && (
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("knowledge.move.space")}</span>
+            <Select
+              className="field"
+              value={dest}
+              onChange={(e) => {
+                setDest(e.target.value);
+                setParent("");
+                setPosition("");
+                setAsk(false);
+              }}
+              data-testid="sposta-spazio"
+            >
+              {writable.map((x) => (
+                <option key={x.key} value={x.key}>{x.name}</option>
+              ))}
+            </Select>
+          </label>
+        )}
         <label className="flex flex-col gap-1">
           <span className="label">{t("knowledge.main.move.inside")}</span>
           <Select className="field" value={parent} onChange={(e) => {
             setParent(e.target.value);
             setPosition("");
+            setAsk(false);
           }}>
             <option value="">{t("knowledge.main.move.root")}</option>
             {options.map((o) => (
-              <option key={o.key} value={o.key}>{" ".repeat(o.depth)}{o.title}</option>
+              <option key={o.key} value={o.key}>{" ".repeat(o.depth)}{o.title}</option>
             ))}
           </Select>
         </label>
@@ -1809,10 +1843,21 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
             {siblings.map((s) => <option key={s.key} value={s.key}>{t("knowledge.main.move.before", { title: s.title })}</option>)}
           </Select>
         </label>
+        {cross && (
+          <p className="m-0 text-[12.5px] text-muted" data-testid="sposta-avviso">
+            {t("knowledge.move.avviso", { count: moving, space: destName })}
+          </p>
+        )}
+        {cross && ask && (
+          <div role="alertdialog" aria-labelledby="sposta-conferma" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="sposta-conferma">
+            <p id="sposta-conferma" className="m-0 font-semibold">{t("knowledge.move.conferma", { title: d.page.title, space: destName })}</p>
+            <p className="m-0 text-[13px]">{t("knowledge.move.conferma2", { key: d.page.key })}</p>
+          </div>
+        )}
         <ErrorNote error={move.error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>{t("knowledge.main.cancel")}</button>
-          <button className="btn btn-primary" disabled={move.isPending}>{t("knowledge.main.move.submit")}</button>
+          <button className="btn btn-primary" disabled={move.isPending}>{cross && ask ? t("knowledge.move.si") : t("knowledge.main.move.submit")}</button>
         </div>
       </form>
     </Dialog>

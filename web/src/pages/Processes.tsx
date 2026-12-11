@@ -637,13 +637,16 @@ function Settings({ proc }: { proc: ProcessInfo }) {
   const t = useT();
   const qc = useQueryClient();
   // Priorità e applicabilità sono una bozza: si vede cosa cambia e si pubblica (o si scarta).
-  const { draft, patch, discard, dirty } = useBozza({ priority: String(proc.priority), when: proc.applies_when }, `processo.${proc.key}.applicabilita`);
+  const { draft, patch, discard, dirty } = useBozza({ priority: String(proc.priority), when: proc.applies_when, name: proc.name, description: proc.description ?? "" }, `processo.${proc.key}.applicabilita`);
   const { priority, when } = draft;
+  // Una bozza salvata prima che nome e descrizione ci fossero non li ha: valgono quelli del processo.
+  const name = draft.name ?? proc.name;
+  const description = draft.description ?? proc.description ?? "";
   const setPriority = (v: string) => patch({ priority: v });
   const setWhen = (v: string) => patch({ when: v });
   const meta = useQuery({ queryKey: ["processMeta", proc.key], queryFn: () => processEditorApi.meta(proc.key), staleTime: 60_000 });
   const save = useMutation({
-    mutationFn: (extra: { archived?: boolean }) => api.updateProcess(proc.key, { priority: Number(priority), applies_when: when, ...extra }),
+    mutationFn: (extra: { archived?: boolean }) => api.updateProcess(proc.key, { name: name.trim(), description, priority: Number(priority), applies_when: when, ...extra }),
     onSuccess: (p) => {
       qc.setQueryData(["process", proc.key], p);
       qc.invalidateQueries({ queryKey: ["processes"] });
@@ -656,6 +659,8 @@ function Settings({ proc }: { proc: ProcessInfo }) {
   const names = useMemo(() => Object.fromEntries((meta.data?.facts ?? []).map((f) => [f.key, f.name])), [meta.data]);
   const always = t("configurazione.processes.ilProcessoValePer");
   const changes = diffFields([
+    { label: t("configurazione.processes.nome"), before: proc.name, after: name },
+    { label: t("configurazione.processes.descrizione"), before: proc.description ?? "", after: description },
     { label: t("configurazione.processes.priorita"), before: String(proc.priority), after: priority },
     { label: t("configurazione.processes.siApplicaQuando"), before: proc.applies_when, after: when, format: (v) => (String(v ?? "").trim() ? describeCondition(String(v), names) : always) },
   ]);
@@ -668,6 +673,14 @@ function Settings({ proc }: { proc: ProcessInfo }) {
           e.preventDefault();
         }}
       >
+        <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
+          <span className="label">{t("configurazione.processes.nome")}</span>
+          <input className="field" maxLength={200} value={name} onChange={(e) => patch({ name: e.target.value })} aria-invalid={!name.trim() || undefined} data-testid="processo-nome" />
+        </label>
+        <label className="flex min-w-0 basis-full flex-col gap-1">
+          <span className="label">{t("configurazione.processes.descrizione")}</span>
+          <textarea className="field min-h-[56px]" maxLength={2000} value={description} onChange={(e) => patch({ description: e.target.value })} data-testid="processo-descrizione" />
+        </label>
         <label className="flex w-28 flex-col gap-1">
           <span className="label">{t("configurazione.processes.priorita")}</span>
           <input className="field font-mono" inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} />
@@ -720,7 +733,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
         <div className="basis-full">
           <BozzaBar
             changes={changes}
-            blocked={!priorityOk}
+            blocked={!priorityOk || !name.trim()}
             pending={save.isPending}
             error={save.error}
             published={save.isSuccess && !dirty}

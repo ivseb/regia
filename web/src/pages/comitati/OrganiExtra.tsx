@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { portfolioApi, type BodyAway, type GovBody } from "../../api";
+import { portfolioApi, type BodyAway, type BodyInput, type GovBody } from "../../api";
 import { ErrorNote } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { dayOf } from "../agenda/parti";
+import { campiAgendaDi, campiAgendaInput } from "../agenda/CampiPrenotabile";
 import { Chip } from "../DaFareParti";
 import type { Key } from "../../i18n/core";
 
@@ -184,6 +185,83 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
             </button>
           </div>
           <ErrorNote error={run.error} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Quel che il server già sa dell'organo, da rimandare uguale cambiando solo «archiviato». */
+function inputDi(b: GovBody, archived: boolean): BodyInput {
+  return {
+    name: b.name,
+    kind: b.kind,
+    description: b.description,
+    chair_id: b.chair_id ?? "",
+    secretary_id: b.secretary_id ?? undefined,
+    quorum: b.quorum,
+    approval_limit_cents: b.approval_limit_cents,
+    inline_decision: b.inline_decision,
+    auto_agenda: b.auto_agenda,
+    sample_size: b.sample_size,
+    ratify_offsession: b.ratify_offsession,
+    ...campiAgendaInput(campiAgendaDi(b)),
+    archived,
+    members: b.members.map((m) => ({ member_id: m.member_id, voting: m.voting })),
+    groups: b.groups.map((g) => ({ group_id: g.group_id, voting: g.voting })),
+  };
+}
+
+/** «Archivia» e «Ripristina» un organo, con la conferma in pagina che dice cosa cambia. */
+export function ArchiviaOrgano({ body }: { body: GovBody }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState(false);
+  const usage = useQuery({ queryKey: ["bodies", "usage", body.id], queryFn: () => portfolioApi.bodyUsage(body.id), enabled: ask && !body.archived });
+  const run = useMutation({
+    mutationFn: () => portfolioApi.updateBody(body.id, inputDi(body, !body.archived)),
+    onSuccess: () => {
+      setAsk(false);
+      qc.invalidateQueries({ queryKey: ["bodies"] });
+      qc.invalidateQueries({ queryKey: ["meetings"] });
+    },
+  });
+  const rules = usage.data?.policies ?? [];
+  return (
+    <div className="flex flex-col gap-2" data-testid="organo-archivia">
+      {!ask && (
+        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setAsk(true)} data-testid="organo-archivia-apri">
+          {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
+        </button>
+      )}
+      {ask && (
+        <div role="alertdialog" aria-labelledby={`archivia-${body.id}`} className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="organo-archivia-conferma">
+          <p id={`archivia-${body.id}`} className="m-0 font-semibold">
+            {t(body.archived ? "organi.archivia.ripristinaTitolo" : "organi.archivia.archiviaTitolo", { name: body.name })}
+          </p>
+          <p className="m-0 text-[13px]">{t(body.archived ? "organi.archivia.ripristinaEffetto" : "organi.archivia.archiviaEffetto")}</p>
+          {!body.archived && rules.length > 0 && (
+            <div className="text-[13px]" data-testid="organo-archivia-regole">
+              <p className="m-0 font-semibold text-danger">{t("organi.archivia.regole", { count: rules.length })}</p>
+              <ul className="m-0 pl-5">
+                {rules.map((p) => (
+                  <li key={p.policy_id}>{p.name}</li>
+                ))}
+              </ul>
+              <Link to="/configurazione/chi-approva" className="text-accent underline">
+                {t("organi.archivia.vaiRegole")}
+              </Link>
+            </div>
+          )}
+          <ErrorNote error={run.error ?? usage.error} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary touch-44" disabled={run.isPending} onClick={() => run.mutate()} data-testid="organo-archivia-conferma-si">
+              {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
+            </button>
+            <button type="button" className="btn touch-44" onClick={() => setAsk(false)}>
+              {t("organi.archivia.annulla")}
+            </button>
+          </div>
         </div>
       )}
     </div>

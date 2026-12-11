@@ -264,6 +264,8 @@ export default {
   "configurazione.processes.importaDaJson": "Import from JSON",
   "configurazione.common.ilFileNonE": "The file isn't valid JSON.",
   "configurazione.processes.processo": "Process",
+  "configurazione.processes.nome": "Name",
+  "configurazione.processes.descrizione": "Description",
   "configurazione.processes.priorita": "Priority",
   "configurazione.processes.siApplicaQuando": "Applies when",
   "configurazione.processes.versione": "Version",

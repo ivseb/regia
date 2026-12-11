@@ -9,4 +9,5 @@ export default {
   "configurazione.audit.action.governance.proposal.create": "Request proposed to a body",
   "configurazione.audit.action.governance.proposal.add": "Proposal put on the agenda",
   "configurazione.audit.action.governance.proposal.decline": "Proposal to the body not accepted",
+  "configurazione.audit.action.governance.proposal.withdraw": "Proposal to the body withdrawn",
 } satisfies Translation<typeof it>;

@@ -15,11 +15,18 @@ export function TeamReferente({ team }: { team: TeamView }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const can = perms.includes("*") || perms.includes("architecture.write") || perms.includes("tenant.admin");
   const [lead, setLead] = useState(team.lead_id ?? "");
+  const [name, setName] = useState(team.name);
+  const refresh = () => {
+    for (const k of [["tempo", "teams"], ["teams"], ["work", "spaces"], ["avvio"]]) qc.invalidateQueries({ queryKey: k });
+  };
   const save = useMutation({
     mutationFn: (id: string) => api.updateTeam(team.id, team.name, id || undefined),
-    onSuccess: () => {
-      for (const k of [["tempo", "teams"], ["teams"], ["work", "spaces"], ["avvio"]]) qc.invalidateQueries({ queryKey: k });
-    },
+    onSuccess: refresh,
+  });
+  // Il nome si cambia con «Rinomina»: il referente resta quello scelto.
+  const rename = useMutation({
+    mutationFn: () => api.updateTeam(team.id, name.trim(), lead || undefined),
+    onSuccess: refresh,
   });
   if (!can) return team.lead ? <p className="m-0 text-[13px] text-muted">{t("lavoro.referente.di", { name: team.lead })}</p> : null;
   return (
@@ -36,6 +43,20 @@ export function TeamReferente({ team }: { team: TeamView }) {
         }}
       />
       <ErrorNote error={save.error} />
+      <form
+        className="flex flex-wrap items-center gap-x-3 gap-y-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim() && name.trim() !== team.name) rename.mutate();
+        }}
+      >
+        <label className="flex items-center gap-2">
+          <span className="label text-muted">{t("lavoro.referente.nome")}</span>
+          <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} data-testid={`team-nome-${team.id}`} />
+        </label>
+        <button className="btn touch-44" disabled={rename.isPending || !name.trim() || name.trim() === team.name}>{t("lavoro.referente.rinomina")}</button>
+        <ErrorNote error={rename.error} />
+      </form>
     </div>
   );
 }

@@ -7,6 +7,8 @@ import type it from "../it/usabilita-4b";
 export default {
   "usabilita.b4.salva": "Save",
 
+  "usabilita.b4.req.ambitoAiuto": "Narrowing the scope to one application removes the other applications' cells, but only if they are still to do: cells already implemented, verified or in exception stay, and then the scope can't change. Whoever implements the requirement stays the same: change them from the roles.",
+  "usabilita.b4.req.verificatoFirmato": "A “Verified” outcome is signed and is never reopened: it stays as proof. If it no longer holds, create a new requirement for the same application and verify it again.",
   "usabilita.b4.req.modifica": "Edit",
   "usabilita.b4.req.modulo": "Edit requirement",
   "usabilita.b4.req.nota": "Title and text are changed at the top, on the element. The verification criterion can change until the requirement is being implemented.",

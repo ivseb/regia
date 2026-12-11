@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "rischi.norme.conf.titolo": "Conformità: evidenze",
+  "rischi.norme.conf.preavviso": "Giorni di preavviso",
+  "rischi.norme.conf.preavvisoAiuto": "Quanti giorni prima della scadenza un'evidenza si segnala (da 0 a 365).",
+  "rischi.norme.conf.durata": "Durata predefinita (giorni)",
+  "rischi.norme.conf.durataAiuto": "Per quanto vale un'evidenza nuova se non si indica altro (da 1 a 1825).",
   "rischi.norme.dora": "DORA",
   "rischi.norme.critica": "Funzione critica",
   "rischi.norme.criticoBreve": "critico",

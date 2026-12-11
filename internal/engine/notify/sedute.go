@@ -36,6 +36,8 @@ func init() {
 			En: "{key} was put on the agenda of the meeting “{title}” ({body}) on {date}"},
 		"notify.meeting.proposal_declined": {It: "La proposta di {key} per «{body}» non è stata accolta: {reason}",
 			En: "The proposal of {key} for “{body}” was not accepted: {reason}"},
+		"notify.meeting.proposal_withdrawn": {It: "{actor} ha ritirato la proposta di {key} per «{body}»: non c'è più niente da mettere all'ordine del giorno",
+			En: "{actor} withdrew the proposal of {key} for “{body}”: there is nothing left to put on the agenda"},
 		"notify.meeting": {It: "Novità sulla seduta «{title}» ({body}) del {date}", En: "News about the meeting “{title}” ({body}) on {date}"},
 	})
 }

@@ -255,7 +255,7 @@ export const kb = {
   page: (ref: string) => call<PageDetail>("GET", `/kb/pages/${q(ref)}`),
   save: (ref: string, s: { title?: string; body: string; note?: string; base_version: number }) => call<PageDetail>("PUT", `/kb/pages/${q(ref)}`, s),
   remove: (ref: string) => call<void>("DELETE", `/kb/pages/${q(ref)}`),
-  move: (ref: string, m: { parent?: string; after?: string; before?: string }) => call<PageDetail>("POST", `/kb/pages/${q(ref)}/move`, m),
+  move: (ref: string, m: { space?: string; parent?: string; after?: string; before?: string }) => call<PageDetail>("POST", `/kb/pages/${q(ref)}/move`, m),
   versions: (ref: string) => call<{ items: VersionInfo[] }>("GET", `/kb/pages/${q(ref)}/versions`),
   version: (ref: string, n: number) => call<VersionView>("GET", `/kb/pages/${q(ref)}/versions/${n}`),
   diff: (ref: string, from: number, to: number) => call<Comparison>("GET", `/kb/pages/${q(ref)}/diff?from=${from}&to=${to}`),

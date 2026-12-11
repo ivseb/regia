@@ -7,6 +7,8 @@ export default {
   "usabilita.b4.salva": "Salva",
 
   // G26: requisito
+  "usabilita.b4.req.ambitoAiuto": "Se restringi l'ambito a una sola applicazione si tolgono le celle delle altre, ma solo se sono ancora da fare: quelle già realizzate, verificate o in deroga restano e l'ambito non si cambia. Chi realizza il requisito resta lo stesso: lo cambi dai ruoli.",
+  "usabilita.b4.req.verificatoFirmato": "Un esito «Verificato» è firmato e non si riapre: resta come prova. Se non vale più, crea un nuovo requisito per la stessa applicazione e verificalo di nuovo.",
   "usabilita.b4.req.modifica": "Modifica",
   "usabilita.b4.req.modulo": "Modifica del requisito",
   "usabilita.b4.req.nota": "Titolo e testo si cambiano in alto, sull'elemento. Il criterio di verifica si cambia finché il requisito non è in realizzazione.",

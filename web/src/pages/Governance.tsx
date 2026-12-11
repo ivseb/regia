@@ -27,7 +27,7 @@ import { derogheApi } from "../derogheApi";
 import { CampiPrenotabile, campiAgendaDi, campiAgendaInput } from "./agenda/CampiPrenotabile";
 import { FinestreOrgano } from "./agenda/FinestreOrgano";
 import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
-import { Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./comitati/OrganiExtra";
+import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./comitati/OrganiExtra";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -60,7 +60,8 @@ export function dayTime(iso: string): string {
 
 export function Governance() {
   const t = useT();
-  const bodies = useQuery({ queryKey: ["bodies"], queryFn: portfolioApi.bodies });
+  const bodies = useQuery({ queryKey: ["bodies", "all"], queryFn: portfolioApi.bodiesAll });
+  const [showArchived, setShowArchived] = useState(false);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -87,6 +88,9 @@ export function Governance() {
   const [editing, setEditing] = useState<GovBody | "new" | null>(null);
   const [savedBody, setSavedBody] = useState<string | null>(null);
   const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
+  // Gli organi archiviati si vedono solo a chi li può ripristinare, e solo se ce n'è almeno uno.
+  const archivedCount = (bodies.data?.items ?? []).filter((b) => b.archived && (canAdmin || b.can_edit)).length;
+  const shown = (bodies.data?.items ?? []).filter((b) => !b.archived || (showArchived && (canAdmin || b.can_edit)));
   const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
   const canAdmin = !!me.data?.can_admin;
   const meUser = useMe();
@@ -123,10 +127,10 @@ export function Governance() {
           >
             {t("lavoro.governance.bodies")}
           </SectionTitle>
-          {canNew && <OrganiDoppi bodies={bodies.data?.items ?? []} />}
+          {canNew && <OrganiDoppi bodies={(bodies.data?.items ?? []).filter((b) => !b.archived)} />}
           {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
           <ul className="m-0 flex list-none flex-col p-0">
-            {(bodies.data?.items ?? []).map((b) => (
+            {shown.map((b) => (
               <li key={b.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-[15px] font-semibold">{b.name}</span>
@@ -182,10 +186,16 @@ export function Governance() {
                 {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre (A9). */}
                 {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
                 {b.bookable && !b.archived && <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />}
+                {(canAdmin || b.can_edit) && editing !== b && <ArchiviaOrgano body={b} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
           </ul>
+          {archivedCount > 0 && (
+            <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)} data-testid="organi-mostra-archiviati">
+              {showArchived ? t("organi.archivia.nascondi") : t("organi.archivia.mostra", { count: archivedCount })}
+            </button>
+          )}
         </section>
 
         <section className="flex flex-col gap-2">
@@ -415,6 +425,9 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
         ...campiAgendaInput(agenda),
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
+        // Descrizione e limite si rimandano com'erano: il modulo non li mostra e salvare non deve cancellarli.
+        description: body?.description,
+        approval_limit_cents: body?.approval_limit_cents,
         archived: body?.archived ?? false,
       };
       return body ? portfolioApi.updateBody(body.id, input) : portfolioApi.createBody(input);

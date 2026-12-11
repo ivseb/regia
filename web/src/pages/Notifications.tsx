@@ -326,6 +326,7 @@ export function Describe({ n }: { n: Notification }) {
       // Proposta al comitato (C33) e punto aggiunto (C39).
       if (ev === "proposal") return <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />;
       if (ev === "proposal_added") return <Rich k="comitato.notif.proposalAdded" params={params} slots={{ key }} />;
+      if (ev === "proposal_withdrawn") return <Rich k="comitato.notif.proposalWithdrawn" params={{ body: str(p.body) }} slots={{ actor, key }} />;
       if (ev === "proposal_declined") return <Rich k="comitato.notif.proposalDeclined" params={params} slots={{ key }} />;
       if (ev === "agenda_added") return <Rich k="comitato.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
       const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";

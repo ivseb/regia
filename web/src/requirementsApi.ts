@@ -95,6 +95,9 @@ export type RequirementInfo = {
   verifier_role: string | null;
   verifier_role_name: string | null;
   created_at: string;
+  /** Presenti sui requisiti di progetto o di work package: lì l'ambito non si cambia. */
+  project_key?: string | null;
+  work_package_key?: string | null;
 };
 export type RequirementCell = {
   impact_id: string;

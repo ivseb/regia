@@ -59,6 +59,18 @@ export default {
   "organi.dove.inAttesa": { one: "{count} request awaits this board's decision.", other: "{count} requests await this board's decision." },
   "organi.dove.aggiungi": "Add it to a gate or a “Who approves” rule",
 
+  "organi.archivia.archivia": "Archive",
+  "organi.archivia.ripristina": "Restore",
+  "organi.archivia.annulla": "Cancel",
+  "organi.archivia.archiviaTitolo": "Archive “{name}”?",
+  "organi.archivia.archiviaEffetto": "You will no longer be able to call meetings or make proposals to this board, and its bookable windows disappear. Past meetings and decisions stay. You can restore it any time.",
+  "organi.archivia.regole": { one: "One “Who approves” rule names it and will no longer find it: change it before archiving.", other: "{count} “Who approves” rules name it and will no longer find it: change them before archiving." },
+  "organi.archivia.vaiRegole": "Go to “Who approves”",
+  "organi.archivia.ripristinaTitolo": "Restore “{name}”?",
+  "organi.archivia.ripristinaEffetto": "The board becomes active again: you can call meetings and make proposals to it, and the “Who approves” rules that name it find it again.",
+  "organi.archivia.mostra": { one: "Show the archived board", other: "Show the {count} archived boards" },
+  "organi.archivia.nascondi": "Hide archived boards",
+
   "organi.riunisci.doppi": "There are two boards of the same type ({kind}): {names}. They are probably the same board.",
   "organi.riunisci.apri": "Merge these boards",
   "organi.riunisci.tieni": "Keep this board",
