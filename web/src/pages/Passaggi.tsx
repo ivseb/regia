@@ -51,6 +51,12 @@ export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) =>
   return tr(`accordatura2.a.back.phase${m}` as never, { phase });
 }
 
+/**
+ * I passaggi che escono o tornano indietro stanno nel menu «Altro». Restano pulsanti «Riprendi» (è il modo di uscire
+ * da una sospensione) e quelli fermi per un controllo: sotto il pulsante c'è il rimedio.
+ */
+export const vaInAltro = (x: Passaggio) => x.forward === false && !x.back && (x.blocked.length === 0 || !!x.can_override);
+
 /** quietForward: il passaggio in avanti non è il pulsante in evidenza (nel progetto «Avvia l'esecuzione» è secondario: prima viene la fase del piano). */
 /**
  * quietInMenu: i passaggi in uscita o all'indietro («Sospendi», «Annulla il progetto») non sono pulsanti in testata:
@@ -109,7 +115,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuPick?.n]);
   // «Riprendi» (back) resta un pulsante: è il modo di uscire da «Sospeso».
-  const inMenu = (x: Passaggio) => quietInMenu && x.forward === false && !x.override && !x.back;
+  const inMenu = (x: Passaggio) => quietInMenu && vaInAltro(x) && !x.override;
   const doneNote = done && (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">{done}</p>
   );

@@ -3,7 +3,7 @@
 // documenti, diagramma dei processi, ricerca delle vulnerabilità in ⌘K, pulsante principale del triage.
 import { test, expect } from "@playwright/test";
 import { apiAs, advance, login, newRequest, scegli } from "./fixtures";
-import { reteFerma } from "./fixtures";
+import { passaggioInAltro, reteFerma } from "./fixtures";
 
 test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page }) => {
   await login(page, "admin");
@@ -61,7 +61,9 @@ test("triage: il pulsante principale è il passaggio in avanti", async ({ page, 
   const forward = page.getByRole("button", { name: "Avvia la valutazione" });
   await expect(forward).toBeVisible();
   await expect(forward).toHaveClass(/btn-primary/);
-  await expect(page.getByRole("button", { name: "Rimanda indietro" })).not.toHaveClass(/btn-primary/);
+  // «Rimanda indietro» sta in «Altro»: in vista c'è solo il passo in avanti.
+  await expect(page.getByRole("button", { name: "Rimanda indietro" })).toHaveCount(0);
+  await expect(await passaggioInAltro(page, /^Rimanda indietro/)).toBeVisible();
 });
 
 test("pagina dei gruppi: il testo segue l'impostazione di ereditarietà", async ({ page }) => {

@@ -3,8 +3,8 @@
 import { Children, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ModuleChip, type UiModule } from "../moduleIcon";
 import { useT } from "../i18n/react";
+import { useSpiega } from "../pulizia";
 
 export const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -70,10 +70,11 @@ export const VOCI_IN_VISTA = 5;
  * in testa, le ordina chi la usa) e «Mostra tutte (N)» che apre il resto sul posto. Con `closed` parte
  * chiusa, con il numero nel titolo; si apre dal titolo e anche dal salto della barra delle sezioni.
  */
-export function Section({ id, title, count, hint, module, children, limit = VOCI_IN_VISTA, closed = false, keep = false }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode; limit?: number; closed?: boolean; /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean }) {
+export function Section({ id, title, count, hint, children, limit = VOCI_IN_VISTA, closed = false, keep = false }: { id: string; title: string; count: number; hint?: string; children: ReactNode; limit?: number; closed?: boolean; /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(!closed);
   const [all, setAll] = useState(false);
+  const spiega = useSpiega(`da-fare.${id}`, hint, title);
   useEffect(() => {
     if (!closed) return;
     const sync = () => {
@@ -88,16 +89,16 @@ export function Section({ id, title, count, hint, module, children, limit = VOCI
   const shown = all || items.length <= limit ? items : items.slice(0, limit);
   const heading = (
     <>
-      {module && <ModuleChip module={module} size="sm" className="self-center" />}
       {title}
       <span className="font-mono text-[12px] font-normal text-muted tabular">{count}</span>
     </>
   );
   return (
     <section id={id} aria-labelledby={`${id}-t`} className="flex scroll-mt-16 flex-col gap-1.5">
-      <h2 id={`${id}-t`} className={`m-0 border-b-2 border-rule text-[17px] font-bold ${closed ? "" : "flex items-baseline gap-2 pb-1.5"}`}>
+      <div className="flex items-center gap-1 border-b border-hair">
+      <h2 id={`${id}-t`} className={`label m-0 ${closed ? "min-w-0 flex-1" : "flex items-baseline gap-2 py-1"}`}>
         {closed ? (
-          <button type="button" aria-expanded={open} aria-controls={`${id}-l`} className="touch-44 flex w-full items-baseline gap-2 pb-1.5 text-left font-bold md:min-h-0" onClick={() => setOpen(!open)}>
+          <button type="button" aria-expanded={open} aria-controls={`${id}-l`} className="touch-44 flex w-full items-center gap-2 py-1 text-left font-bold md:min-h-0 md:items-baseline" onClick={() => setOpen(!open)}>
             {heading}
             <span className="ml-auto text-[12.5px] font-normal text-accent underline">{open ? t("dafare.sec.hide") : t("dafare.sec.show")}</span>
           </button>
@@ -105,9 +106,11 @@ export function Section({ id, title, count, hint, module, children, limit = VOCI
           heading
         )}
       </h2>
+      {spiega.bottone}
+      </div>
       {open && (
         <>
-          {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
+          {spiega.testo}
           <ul id={`${id}-l`} className="m-0 flex list-none flex-col p-0">{shown}</ul>
           {items.length > limit && (
             <button type="button" aria-expanded={all} className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" onClick={() => setAll(!all)}>
@@ -135,7 +138,7 @@ export function Card({ children, label, className = "" }: { children: ReactNode;
  */
 export function CardRow({ main, actions }: { main: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-4">
+    <div className="flex flex-col gap-1.5 md:flex-row md:items-center md:justify-between md:gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">{main}</div>
       {actions && <div className="min-w-0 max-md:[&_.btn]:min-h-11 md:max-w-[55%] md:shrink-0">{actions}</div>}
     </div>
@@ -143,6 +146,5 @@ export function CardRow({ main, actions }: { main: ReactNode; actions?: ReactNod
 }
 
 export function Chip({ children, tone = "" }: { children: ReactNode; tone?: "" | "flag" | "danger" | "ok" }) {
-  const cls = tone === "flag" ? "border-flag text-flag" : tone === "danger" ? "border-danger text-danger" : tone === "ok" ? "border-ok text-ok" : "border-hair text-muted";
-  return <span className={`inline-flex items-center border px-1.5 py-px text-[12px] tabular ${cls}`}>{children}</span>;
+  return <span className={`pillola ${tone ? `pillola-${tone}` : ""}`}>{children}</span>;
 }

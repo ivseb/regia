@@ -55,14 +55,17 @@ function Row({ it }: { it: OpenApproval }) {
  * Richiamo in «Da fare» per chi amministra un iter: quante approvazioni sono ferme, con il collegamento
  * all'elenco. Il menu resta corto (menu-snello): la pagina si apre da qui. Niente di fermo, niente richiamo.
  */
+export function useApprovazioniFerme(): number {
+  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
+  return (open.data?.items ?? []).filter((x) => x.why !== "waiting").length;
+}
+
 export function ApprovazioniFermeNote() {
   const t = useT();
-  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
-  const items = open.data?.items ?? [];
-  const stuck = items.filter((x) => x.why !== "waiting").length;
+  const stuck = useApprovazioniFerme();
   if (stuck === 0) return null;
   return (
-    <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]" data-testid="ferme-richiamo">
+    <p className="m-0 text-[13px]" data-testid="ferme-richiamo">
       <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { count: stuck })}</Link>
       <span className="text-muted"> · {t("ferme.note.hint", { count: stuck })}</span>
     </p>

@@ -12,11 +12,11 @@ export const AGENDA_ID = "da-fare-agenda";
 export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
   const t = useT();
   return (
-    <Section module="demand" id={AGENDA_ID} title={t("agenda.dafare.titolo")} count={items.length} hint={t("agenda.dafare.aiuto")}>
+    <Section id={AGENDA_ID} title={t("agenda.dafare.titolo")} count={items.length} hint={t("agenda.dafare.aiuto")}>
       {items.map((x) => (
         <Card key={x.id} label={`${x.key} ${x.title}`}>
           <div className="flex flex-col gap-0.5" data-testid="dafare-agenda">
-            <span className="text-[16px] font-semibold break-words">{x.kind === "promise" ? t("agenda.dafare.prometti", { body: x.body }) : t("agenda.dafare.consegna", { body: x.body })}</span>
+            <span className="text-[15px] font-semibold break-words">{x.kind === "promise" ? t("agenda.dafare.prometti", { body: x.body }) : t("agenda.dafare.consegna", { body: x.body })}</span>
             <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted">
               <Link to="/e/$key" params={{ key: x.key }} className="font-mono font-medium text-accent no-underline hover:underline">
                 {x.key}

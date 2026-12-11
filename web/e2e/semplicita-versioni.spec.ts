@@ -67,7 +67,7 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
   // Una guida del processo standard compare nel percorso di una richiesta che lo usa.
   const shared = uniq("Guida del processo");
   const g = await call<{ id: string }>(page.request, "POST", "/api/v1/processes/demand_standard/guides", { kind: "link", title: shared, target: "https://esempio.test/standard" });
-  await page.goto("/e/DEM-5?scheda=attivita");
+  await page.goto("/e/DEM-5?scheda=sintesi");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel.getByRole("link", { name: shared })).toBeVisible();
   await call(page.request, "DELETE", `/api/v1/processes/demand_standard/guides/${g.id}`);

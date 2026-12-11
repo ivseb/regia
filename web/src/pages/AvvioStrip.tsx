@@ -1,4 +1,4 @@
-// Striscia «Inizia da qui» per l'amministratore, su una riga, in Configurazione e in «Da fare»: resta finché i passi
+// Striscia «Inizia da qui» per l'amministratore, su una riga in Configurazione e tra le cose «Da sapere» di «Da fare»: resta finché i passi
 // non sono tutti fatti e poi sparisce da sola (la guida si può richiudere o riaprire dalla pagina). Lo stato lo calcola il server.
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -11,11 +11,11 @@ export function AvvioStrip({ me }: { me: Me }) {
   const perms = me.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   const path = useRouterState({ select: (s) => s.location.pathname });
-  // Il riquadro sta solo dove si configura (Configurazione, tranne «Inizia da qui» stessa) e in «Da fare»: nelle
-  // altre pagine il lavoro viene prima e la guida si apre da Configurazione.
-  const dove = path === "/da-fare" || path === "/configurazione" || (path.startsWith("/configurazione/") && !path.startsWith("/configurazione/avvio"));
+  // Il riquadro sta solo dove si configura (Configurazione, tranne «Inizia da qui» stessa): in «Da fare» è tra le
+  // cose «Da sapere», nelle altre pagine il lavoro viene prima e la guida si apre da Configurazione.
+  const dove = path === "/configurazione" || (path.startsWith("/configurazione/") && !path.startsWith("/configurazione/avvio"));
   if (!admin || !dove) return null;
-  return <Strip member={me.active_tenant?.member_id ?? ""} />;
+  return <Strip me={me} />;
 }
 
 /** «Non mostrare più»: la scelta si ricorda per persona (su questo browser); la checklist resta in Configurazione → Inizia da qui. */
@@ -41,13 +41,23 @@ function useHidden(member: string): [boolean, () => void] {
   ];
 }
 
-function Strip({ member }: { member: string }) {
-  const t = useT();
-  const [hidden, hide] = useHidden(member);
-  const state = useQuery({ queryKey: ["avvio"], queryFn: avvioApi.state, staleTime: 60_000 });
+/** La guida da mostrare a chi amministra (null quando è finita, chiusa o nascosta). In «Da fare» sta in «Da sapere». */
+export function useAvvio(me: Me | undefined): { done: number; total: number; hide: () => void } | null {
+  const perms = me?.active_tenant?.permissions ?? [];
+  const admin = perms.includes("*") || perms.includes("tenant.admin");
+  const [hidden, hide] = useHidden(me?.active_tenant?.member_id ?? "");
+  const state = useQuery({ queryKey: ["avvio"], queryFn: avvioApi.state, staleTime: 60_000, enabled: admin });
   const s = state.data;
   // Con tutti i passi fatti la striscia sparisce da sola; la guida resta in Configurazione.
-  if (!s || s.closed || hidden || s.done === s.total) return null;
+  if (!admin || !s || s.closed || hidden || s.done === s.total) return null;
+  return { done: s.done, total: s.total, hide };
+}
+
+function Strip({ me }: { me: Me }) {
+  const t = useT();
+  const s = useAvvio(me);
+  if (!s) return null;
+  const hide = s.hide;
   return (
     <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-0 border-b border-hair bg-sel/40 px-4 py-0.5 md:px-7" data-testid="avvio-striscia">
       <span className="text-[13px]">{t("configurazione.avvio.striscia.testo", { done: s.done, total: s.total })}</span>

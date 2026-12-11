@@ -64,7 +64,7 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="label">{label}</dt>
-      <dd className={`m-0 text-[22px] leading-tight font-bold tabular ${cls}`}>{value}</dd>
+      <dd className={`m-0 text-[18px] leading-tight font-bold tabular ${cls}`}>{value}</dd>
       {children && <dd className="m-0 flex flex-col text-[12.5px] text-muted">{children}</dd>}
     </div>
   );

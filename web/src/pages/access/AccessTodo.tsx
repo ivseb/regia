@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { accessApi } from "../../accessApi";
+import { Card, CardRow, Section } from "../DaFareParti";
 
 export function AccessTodo() {
   const t = useT();
@@ -16,20 +17,15 @@ export function AccessTodo() {
     campaigns.set(i.campaign_number, c);
   }
   return (
-    <section id="revisioni-accessi" aria-labelledby="revisioni-accessi-t" className="flex scroll-mt-16 flex-col gap-2">
-      <h2 id="revisioni-accessi-t" className="m-0 flex items-baseline gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold">
-        {t("accessi.todo.title")}
-        <span className="font-mono text-[12px] font-normal text-muted tabular">{items.length}</span>
-      </h2>
-      <p className="m-0 text-[12.5px] text-muted">{t("accessi.todo.hint")} {t("accordatura.c.dafare.accessiAParte")}</p>
-      <ul className="m-0 flex list-none flex-col p-0">
-        {[...campaigns.entries()].map(([n, c]) => (
-          <li key={n} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-3">
-            <span className="min-w-0 flex-1">{t("accessi.todo.row", { title: c.title, count: c.n })}</span>
-            <Link to="/revisioni-accessi" className="btn no-underline">{t("accessi.todo.open")}</Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Section id="revisioni-accessi" title={t("accessi.todo.title")} count={items.length} hint={`${t("accessi.todo.hint")} ${t("accordatura.c.dafare.accessiAParte")}`}>
+      {[...campaigns.entries()].map(([n, c]) => (
+        <Card key={n}>
+          <CardRow
+            main={<span className="text-[15px]">{t("accessi.todo.row", { title: c.title, count: c.n })}</span>}
+            actions={<Link to="/revisioni-accessi" className="btn no-underline">{t("accessi.todo.open")}</Link>}
+          />
+        </Card>
+      ))}
+    </Section>
   );
 }

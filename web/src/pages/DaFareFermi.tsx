@@ -13,14 +13,14 @@ import { racconta, VaiAlPannello } from "./devsecops/Decidere";
 export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }) {
   const t = useT();
   return (
-    <Section module="work" id={SECTION_ID.stalled} title={t("dafare.fermi.stalled.title")} count={items.length} hint={t("dafare.fermi.stalled.hint")}>
+    <Section id={SECTION_ID.stalled} title={t("dafare.fermi.stalled.title")} count={items.length} hint={t("dafare.fermi.stalled.hint")}>
       {items.map((it) => it.note === "to_ask" ? (
         // L1: il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto.
         <Card key={it.id} label={it.key ?? it.title}>
           <div className="flex flex-col gap-0.5" data-testid="dafare-project_gate_to_ask">
             <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               {it.key && <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Link>}
-              <span className="text-[16px] font-semibold">{it.title}</span>
+              <span className="text-[15px] font-semibold">{it.title}</span>
             </span>
             <span className="text-[12.5px] text-muted">{t("dafare.fermi.stalled.toAsk", { phase: it.state ?? "" })}</span>
           </div>
@@ -35,7 +35,7 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
           <div className="flex flex-col gap-0.5" data-testid="dafare-project_stalled">
             <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               {it.key && <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Link>}
-              <span className="text-[16px] font-semibold">{it.title}</span>
+              <span className="text-[15px] font-semibold">{it.title}</span>
             </span>
             <span className="text-[12.5px] text-muted">
               {[
@@ -68,22 +68,22 @@ export function RigheSole({ data }: { data: Todo }) {
   const dec = data.to_decide;
   if (quiet === 0 && !rel && !dec) return null;
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-1">
+    <div className="flex flex-col gap-3 text-[13px]">
       {quiet > 0 && (
-        <p className="m-0 border-l-2 border-hair pl-4 text-[12.5px]" data-testid="finestre-quiete">
+        <p className="m-0" data-testid="finestre-quiete">
           {t("dafare.fermi.quiet", { count: quiet })}{" "}
           <Link to="/governance" className="text-accent underline">{t("dafare.fermi.quietLink")}</Link>
         </p>
       )}
       {dec && (
-        <div className="m-0 flex flex-col gap-1 border-l-2 border-flag pl-4 text-[12.5px]" data-testid="devsecops-da-decidere">
+        <div className="m-0 flex flex-col gap-1" data-testid="devsecops-da-decidere">
           <p className="m-0">
             <span className="font-semibold">{t("dafare.fermi.decide", { count: dec.count })}</span> {t("dafare.fermi.decideIn", { count: dec.products })}{" "}
             <Link to="/devsecops" className="text-accent underline">{t("dafare.fermi.decideLink")}</Link>
           </p>
           {/* L32: quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
           {dec.top && dec.top.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0" data-testid="devsecops-da-decidere-elenco">
+            <ul className="m-0 flex list-none flex-col p-0 [&>li]:border-t [&>li]:border-hair [&>li]:py-1.5 md:[&_.btn]:min-h-0 md:[&_.btn]:border-0 md:[&_.btn]:p-0 md:[&_.btn]:font-normal md:[&_.btn]:text-accent md:[&_.btn]:underline" data-testid="devsecops-da-decidere-elenco">
               {dec.top.map((d) => {
                 const r = racconta(d);
                 return (
@@ -99,7 +99,7 @@ export function RigheSole({ data }: { data: Todo }) {
         </div>
       )}
       {rel && (
-        <p className={`m-0 border-l-2 pl-4 text-[12.5px] ${rel.late > 0 ? "border-flag" : "border-hair"}`} data-testid="rilasci-pianificati">
+        <p className="m-0" data-testid="rilasci-pianificati">
           {t("dafare.fermi.releases", { count: rel.planned })}
           {rel.late > 0 && <> <span className="font-semibold text-flag">{t("dafare.fermi.releasesLate", { count: rel.late })}</span></>}{" "}
           <Link to="/rilasci" className="text-accent underline">{t("dafare.fermi.releasesLink")}</Link>

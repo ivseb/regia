@@ -107,6 +107,26 @@ export async function apriChiSei(page: Page) {
   return page.getByTestId("chi-sei");
 }
 
+/** Apre un gruppo chiudibile della pagina (la sezione col titolo dato), se è chiuso. */
+export async function apriGruppo(page: Page, titolo: string) {
+  const gruppo = page.locator("details").filter({ has: page.getByRole("heading", { name: titolo }) }).first();
+  await expect(gruppo).toBeVisible();
+  if (!(await gruppo.evaluate((e) => (e as HTMLDetailsElement).open))) await gruppo.locator("summary").first().click();
+}
+
+/** Portafoglio: il pannello «Simula» (cursore del budget, passi e linea di taglio) parte chiuso. */
+export async function apriSimula(page: Page) {
+  const b = page.getByTestId("cabina-simula-apri");
+  await expect(b).toBeVisible();
+  if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
+}
+
+/** Un passaggio che sta nel menu «Altro» della scheda (indietro, sospensioni). */
+export async function passaggioInAltro(page: Page, nome: RegExp) {
+  await page.getByLabel("Altro: altre azioni").click();
+  return page.getByRole("menuitem", { name: nome });
+}
+
 /**
  * «Da fare» tiene in vista al più cinque voci per sezione («Mostra tutte (N)») e parte con «In attesa di
  * altri» chiusa: apre tutte le sezioni chiuse e clicca ogni «Mostra tutte (N)», così le prove trovano la

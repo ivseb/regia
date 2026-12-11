@@ -36,11 +36,12 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/percorso");
   await login(page, "admin");
-  await page.goto("/e/DEM-5?scheda=attivita");
+  await page.goto("/e/DEM-5?scheda=sintesi");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("list", { name: "Fasi del processo" }).locator("li[aria-current=step]")).toHaveCount(1);
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
+  // Il percorso intero sta nella «Sintesi» (nelle altre schede è una riga chiusa).
   // «Chi è coinvolto», «Il lavoro che ne nasce» e «Cosa succede dopo» stanno chiusi, con titolo e conteggio.
   for (const titolo of ["Chi è coinvolto", "Il lavoro che ne nasce", "Cosa succede dopo"]) {
     await expect(panel.locator("details > summary").filter({ hasText: titolo })).toBeVisible();
@@ -52,7 +53,7 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
 
 test("spiegazione dei termini: mouse, tastiera e Esc, con aria-describedby", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/e/DEM-5?scheda=attivita");
+  await page.goto("/e/DEM-5?scheda=sintesi");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   const term = panel.locator("button[data-term=valutazione]").first();
   await term.hover();
@@ -96,7 +97,7 @@ test("impatto: il percorso funziona anche sull'impatto e la richiesta elenca l'i
   await expect(panel.getByRole("link", { name: `Fa parte della richiesta ${r.key}` })).toBeVisible();
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
   // Sulla richiesta l'impatto compare con il suo team.
-  await page.goto(`/e/${r.key}?scheda=attivita`);
+  await page.goto(`/e/${r.key}?scheda=sintesi`);
   // Con il team già coinvolto e nessuna valutazione aperta, «Chi è coinvolto» è chiuso con il conteggio.
   await apriSezione(page, "Chi è coinvolto");
   await expect(page.getByRole("region", { name: "Percorso", exact: true }).getByRole("link", { name: onReq.impacts[0].key, exact: true })).toBeVisible();
@@ -128,7 +129,7 @@ test.describe("in inglese", () => {
   test.use({ locale: "en-US" });
   test("pannello e glossario", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/e/DEM-5?scheda=attivita");
+    await page.goto("/e/DEM-5?scheda=sintesi");
     const panel = page.getByRole("region", { name: "Path", exact: true });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("region", { name: "What do I do now" })).toBeVisible();

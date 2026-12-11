@@ -43,6 +43,9 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
   const meta = (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       {!narrow && !compact && <h2 className="label m-0">{label}</h2>}
+      <span className="text-[12px] text-muted">
+        <Term k="fase">{t("percorso.richiesta.phases")}</Term>
+      </span>
       {p.process && (
         <span className="text-[12px] text-muted">
           <Term k="processo">{t("percorso.richiesta.process", { name: p.process })}</Term>
@@ -57,10 +60,6 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
   );
   const body = (
     <>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] text-muted">
-          <Term k="fase">{t("percorso.richiesta.phases")}</Term>
-        </span>
         <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0" aria-label={t("percorso.richiesta.phases")}>
           {line.map((ph, i) => (
             <li key={ph.name} aria-current={ph.status === "current" ? "step" : undefined} className="flex min-w-0 items-center gap-1.5 text-[13px]">
@@ -73,7 +72,6 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
             </li>
           ))}
         </ol>
-      </div>
 
       <VersionNotice p={p} />
       <ResumeOffer p={p} />
@@ -81,7 +79,7 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
       <Now p={p} onTab={onTab} />
       <PercorsoGuide p={p} phaseName={nm(p.current)} />
 
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
         <Involved p={p} onTab={onTab} />
         <Work p={p} />
         <Next p={p} nm={nm} />
@@ -92,15 +90,16 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
   // tocca a te, così la scheda sotto resta in vista.
   if (narrow || compact) {
     return (
-      <section aria-label={label} className="min-w-0 border border-hair">
+      <section aria-label={label} className="min-w-0 border-b border-hair">
         <details open={openNarrow} onToggle={(e) => setOpenNarrow(e.currentTarget.open)}>
-          <summary className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 px-4 py-2">
+          <summary className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 py-1.5">
             <span className="label text-muted">
+              <span aria-hidden="true" className={`mr-1.5 inline-block w-2 ${openNarrow ? "rotate-90" : ""}`}>›</span>
               {label} · {nm(p.current)}
             </span>
             <span className="text-[13.5px] font-semibold">{nowHeading(t, p)}</span>
           </summary>
-          <div className="flex min-w-0 flex-col gap-4 px-4 pt-1 pb-3.5">
+          <div className="flex min-w-0 flex-col gap-4 pt-1 pb-3.5">
             {meta}
             {body}
           </div>
@@ -109,7 +108,7 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
     );
   }
   return (
-    <section aria-label={label} className="flex min-w-0 flex-col gap-4 border border-hair px-4 py-3.5">
+    <section aria-label={label} className="flex min-w-0 flex-col gap-3">
       {meta}
       {body}
     </section>
@@ -141,15 +140,14 @@ function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
   const heading = nowHeading(t, p);
   const items = mine.length > 0 ? [...mine, ...rest] : rest;
   return (
-    <div role="region" aria-label={t("percorso.richiesta.now.title")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
-      <span className="label text-muted">{t("percorso.richiesta.now.title")}</span>
-      <span className="font-semibold">{heading}</span>
+    <div role="region" aria-label={t("percorso.richiesta.now.title")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/60 px-3 py-2.5">
+      <span className="text-[15px]"><span className="font-bold">{t("percorso.richiesta.now.title")}</span> <span className="text-muted">· {heading}</span></span>
       {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {items.map((d, i) => (
             <li key={`${d.kind}-${d.key}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className={`min-w-0 flex-1 basis-60 text-[13.5px] ${d.mine ? "" : "text-muted"}`}>{todoText(t, d)}</span>
-              <TodoAction d={d} onTab={onTab} />
+              <TodoAction d={d} onTab={onTab} primary={i === 0 && !!d.mine} />
             </li>
           ))}
         </ul>
@@ -158,10 +156,10 @@ function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
   );
 }
 
-function TodoAction({ d, onTab }: { d: PcTodo; onTab: (t: TabKey) => void }) {
+function TodoAction({ d, onTab, primary }: { d: PcTodo; onTab: (t: TabKey) => void; /** Un solo pulsante pieno: il primo. */ primary: boolean }) {
   const text = lookup(`percorso.richiesta.act.${d.kind}`);
   if (!text) return null;
-  const cls = `btn touch-44 ${d.mine ? "btn-primary" : ""}`;
+  const cls = `btn touch-44 ${primary ? "btn-primary" : d.mine ? "" : "btn-quiet"}`;
   if (d.link?.startsWith("/valutazioni/") && d.key) {
     return (
       <Link to="/valutazioni/$key" params={{ key: d.key }} className={`${cls} no-underline`}>
@@ -195,7 +193,7 @@ function TodoAction({ d, onTab }: { d: PcTodo; onTab: (t: TabKey) => void }) {
 // Chi è coinvolto
 
 function Chip({ children, tone }: { children: string; tone?: "flag" | "muted" }) {
-  return <span className={`border px-1 py-px text-[11px] ${tone === "flag" ? "border-flag text-flag" : "border-hair text-muted"}`}>{children}</span>;
+  return <span className={`pillola ${tone === "flag" ? "pillola-flag" : ""}`}>{children}</span>;
 }
 
 function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
@@ -203,11 +201,11 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
   const open = p.reviews.filter((r) => r.open).length;
   return (
     // Aperto da sé quando serve coinvolgere i team (lavoro di ogni giorno di chi analizza): richiesta aperta senza
-    // team ancora coinvolti o con valutazioni in corso. Negli altri casi è chiuso con il conteggio.
+    // team ancora coinvolti. Negli altri casi è chiuso con il conteggio: le valutazioni aperte sono nella Sintesi.
     <Piega
       title={t("percorso.richiesta.involved.title")}
       count={p.reviews.length + p.approvals.length + p.impacts.length}
-      open={p.type === "business_request" && !p.closed && (open > 0 || p.impacts.length === 0)}
+      open={p.type === "business_request" && !p.closed && p.impacts.length === 0}
       testId="percorso-coinvolti"
     >
       <div className="flex flex-col gap-1">

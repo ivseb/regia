@@ -12,6 +12,7 @@ import { moneyExact } from "../money";
 import { Field } from "./budget/budget-ui";
 import { AvvisoConflitto, ContestoPunto } from "./comitati/ContestoPunto";
 import type { AgendaItemMore } from "../comitatiApi";
+import { Gruppo } from "../pulizia";
 import "../cabina-print.css";
 
 // Pacchetto della seduta: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle
@@ -40,15 +41,15 @@ export function CabinaSeduta() {
   if (meetings.data && list.length === 0) {
     return (
       <section aria-label={t("lavoro.cabina.pack.title")} className="flex flex-col gap-2">
-        <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.pack.title")}</h2>
+        <h2 className="label m-0">{t("lavoro.cabina.pack.title")}</h2>
         <p className="m-0 text-muted">{t("lavoro.cabina.pack.none")}</p>
       </section>
     );
   }
   const d = pk.data;
   return (
-    <section aria-label={t("lavoro.cabina.pack.title")} className="flex flex-col gap-3" data-cabina-pack>
-      <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.pack.title")}</h2>
+    <section aria-label={t("lavoro.cabina.pack.title")} className="flex flex-col" data-cabina-pack>
+      <Gruppo id="portafoglio-pacchetto" title={t("lavoro.cabina.pack.title")} riepilogo={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}>
       <ErrorNote error={meetings.error ?? pk.error} />
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t("lavoro.cabina.pack.meeting")} className="w-80 max-w-full">
@@ -85,6 +86,7 @@ export function CabinaSeduta() {
       )}
       {d && <Agenda d={d} />}
       {printing && <PrintPackage d={d!} onDone={() => setPrinting(false)} />}
+      </Gruppo>
     </section>
   );
 }

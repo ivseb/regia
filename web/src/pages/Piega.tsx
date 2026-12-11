@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Piega({ title, count, open = false, testId, children }: { title: string; count?: number | string; open?: boolean; testId?: string; children: ReactNode }) {
   return (
     <details open={open} className="group flex min-w-0 flex-col" data-testid={testId}>
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 md:min-h-0 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-baseline justify-between border-b border-hair pb-1.5 md:min-h-0 [&::-webkit-details-marker]:hidden">
         <h3 className="label m-0">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {title}

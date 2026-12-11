@@ -1,7 +1,7 @@
 // Portafoglio: il cursore del budget sposta la linea di taglio e aggiorna dentro, impegnato
 // e residuo; la simulazione si annulla senza salvare. Il vecchio indirizzo /graduatoria porta qui.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq, unitaRichiedente } from "./fixtures";
+import { apiAs, call, apriSimula, login, uniq, unitaRichiedente } from "./fixtures";
 
 // Le due prove usano lo stesso tenant «altro»: una dopo l'altra, per non contarsi le richieste a vicenda.
 test.describe.configure({ mode: "serial" });
@@ -35,6 +35,7 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
   await expect(page).toHaveURL(/\/cabina$/);
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Budget disponibile" });
+  await apriSimula(page);
   const slider = panel.getByRole("slider", { name: "Budget disponibile (cursore)" });
   const inside = panel.getByRole("definition").nth(0);
   const committed = panel.getByRole("definition").nth(1);

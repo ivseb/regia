@@ -7,6 +7,7 @@ import { schedaApi, type BudgetCheck, type SumDecision } from "../schedaApi";
 import { ErrorNote, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
+import { Piega } from "./Piega";
 
 export const budgetStateName = (s: string | undefined) => (s && lookup(`budgetCheck.state.${s}`)) || s || "";
 
@@ -41,8 +42,8 @@ export function BudgetCheckBlock({ check, refKey }: { check: BudgetCheck; refKey
   });
   const steps = check.steps.map((s) => `«${s}»`).join(", ");
   return (
-    <section aria-label={t("budgetCheck.title")} className="flex max-w-3xl flex-col gap-2 border-l-[3px] border-hair pl-3" data-testid="controllo-budget">
-      <h3 className="m-0 text-[13px] font-semibold">{t("budgetCheck.title")}</h3>
+    // È configurazione del processo, non della richiesta: chiuso, si apre per cambiarlo.
+    <Piega title={t("budgetCheck.title")} testId="controllo-budget">
       <p className="m-0 text-[12.5px] text-muted">
         {check.mode === "off" ? t("budgetCheck.offerOff", { process: check.process_name, steps }) : t("budgetCheck.offerOn", { process: check.process_name, steps })}
       </p>
@@ -69,6 +70,6 @@ export function BudgetCheckBlock({ check, refKey }: { check: BudgetCheck; refKey
       )}
       {save.isSuccess && mode === save.data?.mode && <p role="status" className="m-0 text-[12.5px] text-ok">{t("budgetCheck.saved")}</p>}
       <ErrorNote error={save.error} />
-    </section>
+    </Piega>
   );
 }

@@ -80,6 +80,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   // Il blocco porta al budget; il controllo del processo si vede (senza cambiarlo: il tenant è condiviso).
   await expect(page.getByRole("button", { name: "Apri il budget" }).first()).toBeVisible();
   const check = page.getByTestId("controllo-budget");
+  await check.locator("summary").first().click();
   await expect(check).toContainText("controlla il budget prima di «Chiedi l'approvazione»");
   await expect(check.getByRole("radio", { name: "Serve il budget approvato" })).toBeChecked();
   // L'amministratore non è respinto: «Chiedi l'approvazione» resta attivo d'ufficio, con l'avviso

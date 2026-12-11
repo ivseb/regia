@@ -22,7 +22,7 @@ import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
 import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
 import { gruppoDi, raggruppa } from "./schedeGruppi";
-import { Transitions, backLine } from "./Passaggi";
+import { Transitions, backLine, vaInAltro } from "./Passaggi";
 import type { Passaggio } from "../indietroApi";
 import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
 import { useCorreggiDaBlocco } from "./Blocchi";
@@ -62,6 +62,7 @@ import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
 import { BRIEF_TYPES, BriefSwitch, useBriefPref } from "./VistaBreveScelta";
+import { Altro } from "../pulizia";
 const RequestBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.RequestBrief })));
 const ProjectBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.ProjectBrief })));
 
@@ -285,12 +286,14 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
     setAskedBrief(b);
     if (b) onTab(undefined);
   };
+  // Nella vista breve l'interruttore è in testata; in quella completa «Vista breve» sta in «Altro».
   const briefSwitch = hasBrief ? <BriefSwitch brief={brief} onChange={setBrief} /> : null;
+  const req = d.element.type === "business_request";
   if (brief) {
     return (
       <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
         <Header detail={d} active={active} onTab={onTab} brief switcher={briefSwitch} />
-        <div className="flex min-w-0 flex-col gap-5 border-t border-rule px-4 py-5 md:px-7">
+        <div className="flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7">
           <Suspense fallback={<Loading className="text-muted" />}>
             {d.element.type === "project" ? (
               <ProjectBrief detail={d} onTab={onTab} onFull={() => setBrief(false)} />
@@ -305,9 +308,9 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   return (
     <ReadOnlyProvider value={readOnlyReason(d)}>
     <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
-      <Header detail={d} active={active} onTab={onTab} switcher={briefSwitch} />
+      <Header detail={d} active={active} onTab={onTab} onBrief={hasBrief ? () => setBrief(true) : undefined} />
       {d.element.type === "incident" && <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />}
-      <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-hair lg:grid-cols-[minmax(0,1fr)_340px]">
         <aside
           aria-label={t("lavoro.elementpage.sidebarLabel")}
           className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
@@ -315,9 +318,13 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           <Sidebar detail={d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
         </aside>
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
-          {/* C34: nella richiesta la descrizione sta subito sotto titolo e stato (le prime righe, il resto dietro «Mostra tutta la descrizione»), prima del Percorso. */}
-          {d.element.type === "business_request" && !decideHere && <Description detail={d} clamp />}
-          {(d.element.type === "business_request" || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni"} />}
+          {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
+              Percorso è in una riga, così si vede subito il contenuto scelto. */}
+          {req && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+          {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
+              tranne quando c'è una decisione in attesa. */}
+          {req && active === "sintesi" && !decideHere && <Description detail={d} clamp />}
+          {(req || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni" || (req && active !== "sintesi")} />}
           {(d.element.type === "epic" || d.element.type === "work_package") && (
             <Suspense fallback={null}>
               <WorkDoneNow detail={d} />
@@ -328,20 +335,22 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               altre schede con la sintesi (applicazione) resta sotto. */}
           {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
           <RegistraOre detail={d} />
-          {active !== "sintesi" && !(d.element.type === "business_request" && !decideHere) && <Description detail={d} />}
+          {active !== "sintesi" && !req && <Description detail={d} />}
           <CriteriInVista detail={d} />
-          <CardAssistantGate detail={d} onTab={onTab} />
+          {/* Nella richiesta, fuori dalla Sintesi, l'assistente sta in fondo: prima ciò che la scheda mostra. Resta lo
+              stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
+          <CardAssistantGate detail={d} onTab={onTab} className={req && active !== "sintesi" ? "order-last" : ""} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
           {d.element.type === "epic" && d.element.key && (
             <Suspense fallback={null}>
               <AiStoryProposals epic={d.element.key} />
             </Suspense>
           )}
-          <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />
+          {!req && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
             <TabBody detail={d} tab={active} onTab={onTab} />
           </div>
-          {active === "sintesi" && (d.element.type !== "business_request" || decideHere) && <Description detail={d} />}
+          {active === "sintesi" && (!req || decideHere) && <Description detail={d} />}
         </div>
       </div>
     </article>
@@ -350,16 +359,18 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
 }
 
 /** Senza AI accesa (o senza funzioni della scheda pronte) non compare nulla: la scheda resta identica. */
-function CardAssistantGate({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKey) => void }) {
+function CardAssistantGate({ detail, onTab, className }: { detail: ElementDetail; onTab: (t: TabKey) => void; className: string }) {
   const me = useMe();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.data?.active_tenant, staleTime: 60_000, retry: false });
   const st = status.data;
   const f = st?.enabled ? (st.features ?? {}) : {};
   if (!f.riassunti && !f.mancanze && !f.bozze) return null;
   return (
-    <Suspense fallback={null}>
-      <CardAssistant detail={detail} onTab={onTab} />
-    </Suspense>
+    <div className={`min-w-0 ${className}`}>
+      <Suspense fallback={null}>
+        <CardAssistant detail={detail} onTab={onTab} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -376,7 +387,7 @@ const TERM_OF_TYPE: Partial<Record<string, TermKey>> = {
   story: "story",
 };
 
-function Header({ detail, active, onTab, brief = false, switcher }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void; brief?: boolean; switcher?: ReactNode }) {
+function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void; brief?: boolean; switcher?: ReactNode; onBrief?: () => void }) {
   const t = useT();
   const tn = useTypeNames();
   const el = detail.element;
@@ -399,7 +410,9 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const [correcting, setCorrecting] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [asking, setAsking] = useState(false);
-  // Nel progetto «Sospendi» e «Annulla il progetto» stanno in «Altro»: la scelta apre la conferma sotto la testata.
+  // Nel progetto e nella richiesta i passaggi indietro o di uscita («Respingi», «Sospendi», «Ritira») stanno in «Altro»:
+  // la scelta apre la conferma sotto la testata.
+  const inAltro = el.type === "project" || el.type === "business_request";
   const [pick, setPick] = useState<{ to: string; n: number } | null>(null);
   // «Porta a un comitato…» (P14): la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
   const [booking, setBooking] = useState(false);
@@ -407,8 +420,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const [workAction, setWorkAction] = useState<WorkAction | null>(null);
   const workActions = useWorkActions(detail);
   const porta = usePortaAComitato(detail);
-  const quietMoves = el.type === "project"
-    ? (detail.transitions as Passaggio[]).filter((x) => x.forward === false && !x.back).map((x) => ({
+  const quietMoves = inAltro
+    ? (detail.transitions as Passaggio[]).filter(vaInAltro).map((x) => ({
         to: x.to,
         label: x.label,
         line: backLine(x, detail, nm, t),
@@ -441,8 +454,14 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!c]);
+  const haFasi = (detail.phases ?? []).length > 0;
+  const obbligo = detail.demand?.is_mandatory ? (
+    <span className="pillola pillola-flag self-start font-semibold">
+      {detail.demand.regulatory_deadline ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) }) : t("lavoro.elementpage.mandatory")}
+    </span>
+  ) : null;
   return (
-    <header className="flex flex-col gap-3 px-4 pt-5 pb-4 md:px-7 md:pt-6">
+    <header className="flex flex-col gap-2 px-4 pt-3.5 pb-3 md:px-7">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted">
           <TypeMark type={el.type} />
@@ -466,6 +485,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           <FollowButton refKey={key} />
           <MoreMenu
             detail={detail}
+            onBrief={onBrief}
             onCorrect={c && c.targets.length > 0 ? () => openCorrection() : undefined}
             onPropose={proposte.canPropose ? () => setProposing(true) : undefined}
             onAsk={chiarimenti.canAsk ? () => setAsking(true) : undefined}
@@ -489,11 +509,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
         </p>
       )}
       {detail.element.confidential && <ConfidentialLabel />}
-      {detail.demand?.is_mandatory && (
-        <span className="self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag">
-          {detail.demand.regulatory_deadline ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) }) : t("lavoro.elementpage.mandatory")}
-        </span>
-      )}
+      {!haFasi && obbligo}
       {/* Nella vista breve la decisione è in «Cosa tocca a te». */}
       {waiting && !brief && (
         <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2">
@@ -523,8 +539,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           </button>
         </div>
       )}
-      {(detail.phases ?? []).length > 0 && (
-        <div className="flex max-w-3xl flex-col gap-1.5">
+      {haFasi && (
+        <div className="flex max-w-4xl flex-col gap-1.5">
           {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale (G15). La barra resta
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
           {/* P1: nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
@@ -536,6 +552,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
             )
           )}
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+            {obbligo}
             <span>
               {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")} <FaseChip states={detail.phases} current={el.state} bare />
             </span>
@@ -547,7 +564,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           </p>
         </div>
       )}
-      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={el.type === "project"} menuPick={pick} />
+      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={inAltro} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       {workAction && <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />}
@@ -585,7 +602,7 @@ function Title({ detail }: { detail: ElementDetail }) {
   const save = useSaveField(detail);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(detail.element.title);
-  const cls = "m-0 text-[26px] leading-[1.1] font-bold tracking-[-0.02em] md:text-[32px]";
+  const cls = "m-0 text-[22px] leading-[1.15] font-bold tracking-[-0.015em] md:text-[26px]";
   if (!editing) {
     return (
       <h1 className={cls}>
@@ -618,7 +635,7 @@ function Title({ detail }: { detail: ElementDetail }) {
       onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
     >
       <label className="sr-only" htmlFor="titolo">{t("lavoro.elementpage.title")}</label>
-      <input id="titolo" className={`field ${cls} md:text-[28px]`} autoFocus required maxLength={500} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <input id="titolo" className={`field ${cls}`} autoFocus required maxLength={500} value={draft} onChange={(e) => setDraft(e.target.value)} />
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementpage.save")}</button>
         <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementpage.cancel")}</button>
@@ -629,42 +646,38 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onMove, workActions = [], onWorkAction }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void; workActions?: WorkAction[]; onWorkAction?: (a: WorkAction) => void }) {
+function MoreMenu({ detail, onBrief, onCorrect, onPropose, onAsk, onBook, moves = [], onMove, workActions = [], onWorkAction }: { detail: ElementDetail; onBrief?: () => void; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void; workActions?: WorkAction[]; onWorkAction?: (a: WorkAction) => void }) {
   const t = useT();
   const el = detail.element;
-  const ref = useRef<HTMLDetailsElement>(null);
   const [copied, setCopied] = useState(false);
-  const close = () => ref.current?.removeAttribute("open");
-  const item = "block px-3 py-2 text-left text-fg no-underline hover:bg-sel/60";
   return (
-    <details ref={ref} className="relative">
-      <summary className="btn cursor-pointer list-none py-1 text-[12.5px] [&::-webkit-details-marker]:hidden" aria-label={t("lavoro.elementpage.moreLabel")}>
-        {t("lavoro.elementpage.more")}
-      </summary>
-      <div className="absolute right-0 z-30 mt-1 flex w-[240px] flex-col border border-rule bg-bg py-1 text-[13px]" role="menu">
+    <Altro label={t("lavoro.elementpage.moreLabel")} ruolo="menu">
         <button
           type="button"
           role="menuitem"
-          className={item}
-          onClick={() => {
+          onClick={(e) => {
+            // Resta aperto quel tanto che basta a leggere «copiato».
+            e.stopPropagation();
+            const menu = e.currentTarget.closest("details");
             void navigator.clipboard?.writeText(window.location.origin + `/e/${el.key || el.id}`).then(() => setCopied(true));
             setTimeout(() => {
               setCopied(false);
-              close();
+              menu?.removeAttribute("open");
             }, 900);
           }}
         >
           {copied ? t("lavoro.elementpage.linkCopied") : t("lavoro.elementpage.copyLink")}
         </button>
+        {onBrief && (
+          <button type="button" role="menuitem" data-testid="vista-breve-in-altro" onClick={onBrief}>
+            {t("vistaBreve.brief")}
+          </button>
+        )}
         {onCorrect && (
           <button
             type="button"
             role="menuitem"
-            className={item}
-            onClick={() => {
-              close();
-              onCorrect();
-            }}
+            onClick={onCorrect}
           >
             {t("percorso.correggi.open")}
           </button>
@@ -673,10 +686,8 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
           <button
             type="button"
             role="menuitem"
-            className={item}
             data-testid="chiedi-chiarimento-apri"
             onClick={() => {
-              close();
               onAsk();
             }}
           >
@@ -687,10 +698,9 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
           <button
             type="button"
             role="menuitem"
-            className={`${item} flex flex-col`}
+            className="flex-col items-start"
             data-testid="proponi-comitato-apri"
             onClick={() => {
-              close();
               onPropose();
             }}
           >
@@ -702,10 +712,9 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
           <button
             type="button"
             role="menuitem"
-            className={`${item} flex flex-col`}
+            className="flex-col items-start"
             data-testid="porta-comitato-apri"
             onClick={() => {
-              close();
               onBook();
             }}
           >
@@ -718,12 +727,11 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
             key={mv.to}
             type="button"
             role="menuitem"
-            className={`${item} flex flex-col disabled:text-muted`}
+            className="flex-col items-start disabled:text-muted"
             disabled={!!mv.blocked}
             title={mv.blocked ?? undefined}
             data-testid="passaggio-in-altro"
             onClick={() => {
-              close();
               onMove?.(mv.to);
             }}
           >
@@ -736,10 +744,8 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
             key={a}
             type="button"
             role="menuitem"
-            className={item}
             data-testid={`lavoro-azione-${a}`}
             onClick={() => {
-              close();
               onWorkAction?.(a);
             }}
           >
@@ -748,26 +754,25 @@ function MoreMenu({ detail, onCorrect, onPropose, onAsk, onBook, moves = [], onM
         ))}
         {el.type === "business_request" && (
           <>
-            <Link role="menuitem" to="/richieste" search={{ sel: el.key }} className={item} onClick={close}>
+            <Link role="menuitem" to="/richieste" search={{ sel: el.key }}>
               {t("lavoro.elementpage.showInList")}
             </Link>
-            <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }} className={item} onClick={close}>
+            <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }}>
               {t("ondata2.c.plan.tab")}
             </Link>
           </>
         )}
         {el.type === "review" && (
-          <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }} className={item} onClick={close}>
+          <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }}>
             {t("lavoro.elementpage.openQuestionnaire")}
           </Link>
         )}
         {detail.impact && (
-          <Link role="menuitem" to="/e/$key" params={{ key: detail.impact.request_key }} className={item} onClick={close}>
+          <Link role="menuitem" to="/e/$key" params={{ key: detail.impact.request_key }}>
             {t("lavoro.elementpage.requestKey", { key: detail.impact.request_key })}
           </Link>
         )}
-      </div>
-    </details>
+    </Altro>
   );
 }
 
@@ -1254,8 +1259,8 @@ function PlanPreview({ refKey }: { refKey: string }) {
 function SideSection({ title, children, open = true, aside }: { title: string; children: ReactNode; open?: boolean; aside?: ReactNode }) {
   return (
     <details open={open} className="group flex flex-col">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
-        <span className="label m-0">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between border-b border-hair pb-1.5 [&::-webkit-details-marker]:hidden">
+        <span className="m-0 text-[14px] font-bold">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {title}
         </span>

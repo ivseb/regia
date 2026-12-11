@@ -3,7 +3,7 @@
 // roadmap è una lista per mese.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
-import { reteFerma } from "./fixtures";
+import { apriGruppo, apriSimula, reteFerma } from "./fixtures";
 
 test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async ({ page, playwright, baseURL }) => {
   const { req: rq } = await apiAs(playwright, baseURL!, "richiedente");
@@ -36,6 +36,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const budgetBox = page.getByRole("textbox", { name: "Budget disponibile" });
   await expect(budgetBox).toBeVisible();
+  await apriSimula(page);
   if (cab.plafond) await expect(page.locator("[data-plafond]")).toBeVisible();
 
   // Budget: «aggiungi k€» sposta il valore di 100.
@@ -55,6 +56,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   const stats = page.getByRole("region", { name: "Budget disponibile" });
   await expect(stats.getByRole("definition").nth(0)).toHaveText(new RegExp(`^${total} di ${total}$`));
   const capacity = page.getByRole("region", { name: "Capacità dei team" });
+  await apriGruppo(page, "Capacità dei team");
   await expect(capacity.getByRole("button", { name: new RegExp(teamName) })).toContainText(/\d+%/);
   await expect(capacity.getByText(/settimane? oltre la capacità/).first()).toBeVisible();
   await expect(stats.getByRole("definition").nth(3)).not.toHaveText("nessuno");
@@ -77,6 +79,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expect(capacity.getByRole("button", { name: new RegExp(teamName) })).toContainText("dentro la capacità");
 
   // Scenari: due linee con nome, confronto affiancato.
+  await apriGruppo(page, "Scenari");
   const nameA = uniq("Scenario tutto");
   const nameB = uniq("Scenario niente");
   await page.getByRole("textbox", { name: "Nome dello scenario" }).fill(nameB);
@@ -120,6 +123,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await page.reload();
   await reteFerma(page); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
   const pk = page.locator("[data-cabina-pack]");
+  await apriGruppo(page, "Pacchetto della seduta");
   // Sotto carico gli altri test aggiornano la cabina e l'elenco a comparsa si riposiziona di continuo:
   // la seduta si sceglie per identificativo, senza aspettare che l'elenco stia fermo.
   await pk.getByRole("combobox", { name: "Seduta" }).click();

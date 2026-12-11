@@ -55,11 +55,9 @@ export function FollowButton({ refKey }: { refKey: string }) {
   const { following, followers, auto } = st.data;
   return (
     <span ref={ref} className="flex items-center gap-2">
-      <span className="hidden text-[12px] text-muted tabular sm:inline" title={auto ? t("configurazione.collab.loSeguiPercheSei") : undefined}>
-        {t("configurazione.collab.followerCount", { count: followers })}
-      </span>
       <button
-        className={`btn py-1 text-[12.5px] ${following ? "" : "btn-primary"}`}
+        className="btn btn-quiet"
+        title={[t("configurazione.collab.followerCount", { count: followers }), auto ? t("configurazione.collab.loSeguiPercheSei") : ""].filter(Boolean).join(" · ")}
         aria-pressed={following}
         disabled={set.isPending}
         onClick={() => set.mutate(!following)}

@@ -14,6 +14,7 @@ import { createKinds, SHORTCUT, useCurrentKey, useKeyboardShortcuts, usePaletteS
 import { FavoriteViews } from "./views/FavoriteViews";
 import { buildNav, menuTrimmed, navItemActive, navPages, sectionKey, type MenuView, type NavItem, type NavSection } from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
+import { useSpiega } from "./pulizia";
 import { useTypeNames } from "./typesApi";
 import { moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
@@ -135,6 +136,22 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // pagina ha già il suo comando (lavagna, crisi, scheda di un elemento) non compare, né si riserva lo spazio.
   const fabOnPath = !FAB_ESCLUSI.some((x) => path === x || path.startsWith(x + "/")) && !path.includes("/sedute/");
   const showFab = canCreate && fabOnPath;
+  // Mentre si scorre verso il basso il pulsante si toglie di mezzo e non copre le righe che si leggono; torna
+  // risalendo, in cima e in fondo alla pagina (dove c'è lo spazio riservato).
+  const [fabVia, setFabVia] = useState(false);
+  useEffect(() => {
+    if (!showFab) return;
+    let ultimo = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const fondo = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
+      if (y < 40 || fondo) setFabVia(false);
+      else if (Math.abs(y - ultimo) > 6) setFabVia(y > ultimo);
+      ultimo = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [showFab]);
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
@@ -352,7 +369,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       {showFab && !paletteOpen && !creating && (
         <button
           data-crea-flottante
-          className="btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
+          data-nascosto={fabVia || undefined}
+          tabIndex={fabVia ? -1 : undefined}
+          className="crea-flottante btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
           aria-haspopup="dialog"
           onClick={() => openCreate()}
         >
@@ -685,22 +704,26 @@ export function ThemeSwitch() {
   );
 }
 
-/** Intestazione di pagina: percorso in mono, titolo, azioni a destra. Bassa: il lavoro comincia subito sotto. */
-export function PageHeader({ path, title, actions }: { path: string; title: string; actions?: ReactNode }) {
-  // Il modulo viene dal percorso della pagina: icona nel percorso e striscia sotto il titolo nel suo colore.
+/**
+ * Intestazione di pagina, su una riga: icona del modulo, titolo, percorso, una nota breve (i contatori) e le azioni a
+ * destra. `aiuto` è la spiegazione della pagina: sta dietro il «?» accanto al titolo, chiusa di partenza.
+ */
+export function PageHeader({ path, title, actions, nota, aiuto }: { path: string; title: string; actions?: ReactNode; nota?: ReactNode; aiuto?: ReactNode }) {
+  // Il modulo viene dal percorso della pagina: dà l'icona accanto al titolo.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const module = uiModuleOfPath(pathname);
+  const spiega = useSpiega(`pagina.${path}.${title}`, aiuto, title);
   return (
-    <header className={`m-${module} flex flex-wrap items-end gap-x-4 gap-y-2 px-4 md:px-7 pt-4 pb-3`}>
-      <div className="flex flex-col gap-1">
-        <span className="flex items-center gap-2 font-mono text-[11.5px] text-muted">
-          <ModuleChip module={module} icon={uiIconOfPath(pathname)} size="sm" />
-          {path}
-        </span>
-        <h1 className="m-0 text-[26px] leading-[1.1] font-bold tracking-[-0.02em]">{title}</h1>
-        <span className="mt-1.5 block h-[3px] w-12 bg-mc" aria-hidden="true" />
+    <header className={`m-${module} flex flex-col gap-1 px-4 pt-3.5 pb-2.5 md:px-7`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <ModuleChip module={module} icon={uiIconOfPath(pathname)} size="sm" />
+        <h1 className="m-0 text-[23px] leading-[1.15] font-bold tracking-[-0.015em]">{title}</h1>
+        {spiega.bottone}
+        <span className="self-center pt-1 font-mono text-[11.5px] text-muted max-sm:hidden">{path}</span>
+        {nota && <div className="min-w-0 pt-0.5 max-sm:order-last max-sm:basis-full">{nota}</div>}
+        {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
+      {spiega.testo}
     </header>
   );
 }

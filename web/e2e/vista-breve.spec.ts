@@ -30,7 +30,8 @@ test("chi non pianifica apre la richiesta sulla vista breve e passa a «Mostra t
   await page.reload();
   await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
   // E si torna alla vista breve.
-  await page.getByRole("group", { name: "Come mostrare la scheda" }).getByRole("button", { name: "Vista breve" }).click();
+  await page.getByLabel("Altro: altre azioni").click();
+  await page.getByRole("menuitem", { name: "Vista breve" }).click();
   await expect(page.getByTestId("vista-breve")).toBeVisible();
   await expect(page).not.toHaveURL(/scheda=/);
 });

@@ -27,7 +27,12 @@
   --ui-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
+/* Il bordo di pulsanti e campi: un grigio che resta sopra 3:1 sul fondo, meno duro della linea nera. */
+:root, [data-skin] { --edge: color-mix(in srgb, var(--fg) 56%, var(--bg)); }
+[data-skin="contrasto"] { --edge: var(--rule); }
+
 @theme inline {
+  --color-edge: var(--edge);
   --color-bg: var(--bg);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
@@ -72,11 +77,13 @@
 }
 
 @layer components {
-  /* Etichetta maiuscola piccola: sezioni, intestazioni di tabella, campi. */
-  .label { font-size: 11px; font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; }
+  /* Etichetta di campi, colonne e gruppi: minuscola, piccola e in grassetto leggero. Come titolo di sezione
+     (h2, h3) è più grande: il peso e lo spazio separano le sezioni, non una riga nera né il maiuscolo. */
+  .label { font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+  h2.label, h3.label, summary > .label { font-size: 15px; font-weight: 700; line-height: 1.3; }
   .field {
     width: 100%; box-sizing: border-box; background: var(--field); color: var(--fg);
-    border: 1px solid var(--rule); padding: 8px 10px; font: inherit; border-radius: var(--radius);
+    border: 1px solid var(--edge); padding: 6px 10px; font: inherit; border-radius: var(--radius);
   }
   .field:focus { outline: var(--focus-w) solid var(--accent); outline-offset: -1px; }
   /* Campo bloccato: fondo della barra laterale, testo attenuato e bordo tratteggiato, così non si confonde
@@ -86,13 +93,14 @@
     -webkit-text-fill-color: var(--muted); opacity: 1;
   }
   .btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600;
-    border: 1px solid var(--rule); background: transparent; color: var(--fg); cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-weight: 600;
+    border: 1px solid var(--edge); background: transparent; color: var(--fg); cursor: pointer; white-space: nowrap;
     border-radius: var(--radius);
   }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
   /* Bersagli minimi: 24 px ovunque (WCAG 2.2, 2.5.8) e 44 px sul telefono, dove si tocca col pollice. */
-  .btn, .field { min-height: 24px; }
+  .btn { min-height: 32px; }
+  .field { min-height: 24px; }
   @media (max-width: 767px), (pointer: coarse) {
     .btn, button.field, input.field:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { min-height: 44px; }
   }
@@ -117,6 +125,9 @@
    la regola forte (2 px in Atlante) e il peso dei titoli. */
 @layer utilities {
   .border-b-2 { border-bottom-width: var(--rule-strong); }
+  /* La riga sotto i titoli di sezione e le intestazioni di tabella: sottile e grigia, non nera e spessa. */
+  .border-b-2.border-rule { border-bottom-width: 1px; border-bottom-color: var(--hair); }
+  th.border-b-2.border-rule, thead .border-b-2.border-rule { border-bottom-color: var(--edge); }
   /* Atlante scuro: una linea chiara da 2 px sotto ogni titolo fa rumore, basta 1 px. */
   [data-skin="atlante"][data-theme="dark"] .border-b-2 { border-bottom-width: 1px; }
   h1.font-bold, h2.font-bold { font-weight: var(--title-weight); }
@@ -178,12 +189,12 @@
   .nav-conta { margin-left: auto; padding: 0 6px; font-family: var(--font-mono); font-size: 11px; background: color-mix(in srgb, var(--mc) var(--tint), transparent); }
   .nav-conta.urgente { background: var(--mc); color: var(--chip-ink); font-weight: 700; }
 
-  /* Fase dello stage-gate come chip tinta: --pc è il colore della fase, il testo resta --fg. */
-  .chip-fase { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
-    background: color-mix(in srgb, var(--pc, var(--mc)) var(--tint), transparent); box-shadow: inset 3px 0 0 var(--pc, var(--mc)); color: var(--fg); }
+  /* Fase dello stage-gate: il nome e i quadratini dell'avanzamento, senza fondo colorato. */
+  .chip-fase { display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--fg); }
   .gates { display: inline-flex; gap: 2px; }
   .gates > i { width: 7px; height: 7px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
-  .gates > i.d { background: var(--pc, var(--mc)); }
+  .gates > i.d { background: var(--accent); }
+  .chip-fase.m-grc .gates > i.d { background: var(--danger); }
   /* Avatar tondo con le iniziali, colore stabile ricavato dal nome (tinte.ts). */
   .avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; font-size: 10.5px; font-weight: 700; background: var(--mc); color: var(--chip-ink); }
   /* Mini-barra (punteggio, avanzamento): --sc è il colore. */
@@ -214,9 +225,9 @@
   tbody tr { transition: background-color .12s; }
   tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 }
-/* Scheda attiva sottolineata nel colore del modulo della pagina (le schede usano role="tab"). */
+/* Scheda attiva sottolineata nell'unico colore d'accento (le schede usano role="tab"). */
 @layer utilities {
-  [role="tab"][aria-selected="true"].border-b-2 { border-bottom-color: var(--mc); border-bottom-width: 3px; }
+  [role="tab"][aria-selected="true"].border-b-2, nav a[aria-current="page"].border-b-2 { border-bottom-color: var(--accent); border-bottom-width: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .entra, .disegna, .cresce, .avviso-entra { animation: none; }
@@ -274,3 +285,32 @@
     .tab-schede tr.gruppo td::before { display: none; }
   }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Pulizia dell'interfaccia (pulizia.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili. */
+@layer components {
+  /* Il «?» accanto a un titolo: apre e chiude la sua spiegazione. */
+  .spiega-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .spiega-btn:hover, .spiega-btn[aria-expanded="true"] { background: var(--sel); color: var(--accent); }
+  /* Etichetta piccola senza bordo: fondo tenue, colore solo quando segnala qualcosa. */
+  .pillola { display: inline-flex; align-items: center; padding: 1px 7px; font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; background: var(--side); color: var(--muted); }
+  .pillola-flag { background: color-mix(in srgb, var(--flag) 8%, var(--bg)); color: var(--flag); }
+  .pillola-danger { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); color: var(--danger); font-weight: 600; }
+  .pillola-ok { background: color-mix(in srgb, var(--ok) 8%, var(--bg)); color: var(--ok); }
+  /* Menu a comparsa «Altro». */
+  .altro { position: relative; }
+  .altro > summary { list-style: none; }
+  .altro > summary::-webkit-details-marker { display: none; }
+  .altro-menu { position: absolute; z-index: 40; right: 0; top: calc(100% + 4px); min-width: 210px; max-width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; padding: 4px; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: 0 8px 24px color-mix(in srgb, #000 14%, transparent); }
+  .altro-menu > :is(a, button), .altro-menu .voce { display: flex; align-items: center; width: 100%; min-height: 34px; padding: 5px 10px; border: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: left; text-decoration: none; white-space: normal; cursor: pointer; transform: none; box-shadow: none; }
+  .altro-menu > :is(a, button):hover:not(:disabled), .altro-menu .voce:hover:not(:disabled) { background: var(--sel); transform: none; box-shadow: none; }
+  @media (max-width: 767px), (pointer: coarse) {
+    .altro-menu > :is(a, button), .altro-menu .voce { min-height: 44px; }
+    .spiega-btn { width: 44px; height: 44px; margin-block: -10px; }
+  }
+}
+
+/* «+ Crea» del telefono: esce di scena mentre si scorre in giù (shell.tsx). */
+.crea-flottante { transition: transform .18s ease, opacity .18s ease; }
+.crea-flottante[data-nascosto] { transform: translateY(calc(100% + 1.5rem)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .crea-flottante { transition: none; } }

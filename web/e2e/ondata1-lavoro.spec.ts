@@ -4,7 +4,7 @@
 // contatore con etichetta nel tempo; testo del documento subito sotto il titolo; origine del budget della
 // graduatoria; impostazione «si può decidere in linea» dell'organo. Con un caso a 375 px.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq, scegli } from "./fixtures";
+import { advance, apriSimula, passaggioInAltro, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq, scegli } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 /** Richiesta portata alla fase di approvazione: lo sponsor (sotto 50 k€ basta lui) ha una decisione in attesa. */
@@ -82,9 +82,11 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   await login(page, "dm");
   await page.goto(`/e/${key}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // Il passo in avanti è il pulsante principale; «Rimanda» resta ma è discreto.
+  // Il passo in avanti è il pulsante principale; «Rimanda» sta in «Altro».
   await expect(page.getByRole("button", { name: "Avvia la valutazione" })).toHaveClass(/btn-primary/);
-  await expect(page.getByRole("button", { name: /Rimanda indietro/ })).toHaveClass(/btn-quiet/);
+  await expect(page.getByRole("button", { name: /Rimanda indietro/ })).toHaveCount(0);
+  await expect(await passaggioInAltro(page, /^Rimanda indietro/)).toBeVisible();
+  await page.keyboard.press("Escape");
   // Attività (la richiesta si apre sulla «Sintesi»): i commenti per primi, gli eventi di sistema dietro un'etichetta con il numero.
   await page.getByRole("tab", { name: "Attività" }).click();
   await expect(page.getByRole("radio", { name: /^Commenti/ })).toHaveAttribute("aria-checked", "true");
@@ -195,6 +197,7 @@ test("portafoglio: dice da dove viene il budget", async ({ page }) => {
   await login(page, "pmo");
   await page.goto("/cabina");
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
+  await apriSimula(page);
   const nota = page.locator("#cabina-origine");
   await expect(nota).toBeVisible();
   await expect(nota).toContainText(/budget/i);

@@ -122,16 +122,16 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         type="button"
         data-testid="chi-sei"
         aria-expanded="false"
-        className="touch-44 flex w-full min-w-0 items-baseline gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2 text-left"
+        className="touch-44 flex max-w-full min-w-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
         onClick={() => setOpen(true)}
       >
-        <span className="min-w-0 truncate text-[14px]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
-        <span className="shrink-0 text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
+        <span className="min-w-0 truncate text-[13px]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
+        <span className="shrink-0 text-[13px] text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
       </button>
     );
   }
   return (
-    <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
+    <section aria-labelledby={id} data-testid="chi-sei" className="flex basis-full flex-col gap-2 bg-sel/60 px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
           {list.length > 0 ? t("dafare.ruolo.title", { roles: names }) : t("dafare.ruolo.noneTitle")}

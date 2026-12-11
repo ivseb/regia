@@ -1,0 +1,35 @@
+// Interface clean-up (web/src/pulizia.tsx): explanations on request, "More" menu, collapsible groups.
+import type { Translation } from "../types";
+import type it from "../it/pulizia";
+
+export default {
+  "pulizia.altro": "More",
+  "pulizia.spiega.apri": "What is “{title}”",
+  "pulizia.spiega.chiudi": "Close the explanation of “{title}”",
+  "pulizia.daSapere": "Good to know",
+  "pulizia.daSapere.critiche": { one: "one critical vulnerability", other: "{count} critical vulnerabilities" },
+  "pulizia.portafoglio.simula": "Simulate",
+  "pulizia.salto.decisions": "Decisions",
+  "pulizia.salto.reviews": "Reviews",
+  "pulizia.salto.verify": "Checks",
+  "pulizia.salto.impacts": "Impacts",
+  "pulizia.salto.time": "Timesheets and reports",
+  "pulizia.salto.mentions": "Mentions",
+  "pulizia.salto.config": "Changes",
+  "pulizia.salto.requests": "Requests",
+  "pulizia.salto.projects": "Projects",
+  "pulizia.salto.tests": "Tests",
+  "pulizia.salto.security": "Security",
+  "pulizia.salto.deadlines": "Deadlines",
+  "pulizia.salto.audit": "Auditor",
+  "pulizia.salto.checks": "To review",
+  "pulizia.salto.readings": "Readings",
+  "pulizia.salto.risks": "Risks",
+  "pulizia.salto.meetings": "Meetings",
+  "pulizia.salto.audit_watch": "Auditor in progress",
+  "pulizia.salto.waiting": "Waiting for others",
+  "pulizia.salto.setup": "Configuration",
+  "pulizia.salto.conditions": "Conditions",
+  "pulizia.salto.agenda": "Agenda",
+  "pulizia.salto.access": "Access",
+} satisfies Translation<typeof it>;

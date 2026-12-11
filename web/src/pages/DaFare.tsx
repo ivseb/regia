@@ -10,8 +10,9 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ApprovazioniFermeNote } from "./ApprovazioniFerme";
-import { ModuleChip, type UiModule } from "../moduleIcon";
+import { ApprovazioniFermeNote, useApprovazioniFerme } from "./ApprovazioniFerme";
+import { useAvvio } from "./AvvioStrip";
+import { Gruppo, useLargo } from "../pulizia";
 import { ElementTitle, ErrorNote, Loading, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { nomeAmbiente } from "../ambienti";
@@ -62,35 +63,30 @@ export function DaFare() {
       <PageHeader
         path={t("dafare.path")}
         title={t("dafare.title")}
+        nota={
+          <p className="m-0 text-muted" aria-live="polite">
+            {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
+            {data && todayItems.length > 0 && <> {t("dafare.fermi.summaryWork", { count: todayItems.length })}</>}
+            <DoneNote msg={msg} />
+          </p>
+        }
         actions={
           <Link to="/notifiche" className="btn no-underline">
             {t("dafare.activity")}
           </Link>
         }
       />
-      <div className="flex max-w-5xl flex-col gap-4 px-4 md:gap-5 pb-12 md:px-7">
+      <div className="flex flex-col gap-1 px-4 pb-12 md:gap-3 md:px-7">
         <ChiSeiPerRegia todo={data} />
-        <p className="m-0 text-muted" aria-live="polite">
-          {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
-          {data && todayItems.length > 0 && <> {t("dafare.fermi.summaryWork", { count: todayItems.length })}</>}
-          <DoneNote msg={msg} />
-        </p>
         <ErrorNote error={todo.error} />
-        <ApprovazioniFermeNote />
         {todo.isPending && <Loading className="text-muted" />}
+        {data && total > 0 && <JumpBar data={data} hasToday={todayItems.length > 0} />}
+        <div className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-3 xl:grid-cols-[minmax(0,64rem)_minmax(220px,280px)]">
+        {data && <DaSapere data={data} />}
+        <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
         {data && (
           <>
-            {total > 0 && <JumpBar data={data} hasToday={todayItems.length > 0} />}
             {total === 0 && <EmptyDone data={data} work={todayItems.length} />}
-            {data.unowned_vulns && (
-              <p className="m-0 max-w-2xl border-l-2 border-flag pl-4 text-[13.5px]" data-testid="vulnerabilita-senza-assegnatario">
-                {t("dafare.unowned.text", { count: data.unowned_vulns.open })}
-                {data.unowned_vulns.critical > 0 && <> <span className="font-semibold text-danger">{t("dafare.unowned.critical", { count: data.unowned_vulns.critical })}</span></>}
-                {" "}
-                <Link to="/devsecops/vulnerabilita" className="text-accent underline">{t("dafare.unowned.link")}</Link>
-              </p>
-            )}
-            <RigheSole data={data} />
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo (L14). */}
             {todayItems.length > 0 && <Today items={todayItems} loading={false} />}
@@ -111,8 +107,59 @@ export function DaFare() {
           </>
         )}
         {todayItems.length === 0 && <Today items={todayItems} loading={mine.isPending} />}
+        </div>
+        </div>
       </div>
     </>
+  );
+}
+
+/**
+ * «Da sapere»: ciò che non è lavoro della persona ma può servire (approvazioni ferme, vulnerabilità senza
+ * assegnatario, DevSecOps, rilasci, finestre di seduta, la guida di avvio). Di lato quando c'è spazio; altrimenti in
+ * una riga chiudibile sopra l'elenco, così la prima cosa da fare resta in vista.
+ */
+function DaSapere({ data }: { data: Todo }) {
+  const t = useT();
+  const largo = useLargo();
+  const ferme = useApprovazioniFerme();
+  const avvio = useAvvio(useMe().data);
+  const u = data.unowned_vulns;
+  const righe = (data.quiet_windows ?? 0) > 0 || !!data.releases || !!data.to_decide;
+  const n = [ferme > 0, !!u, (data.quiet_windows ?? 0) > 0, !!data.releases, !!data.to_decide, !!avvio].filter(Boolean).length;
+  if (n === 0) return null;
+  const corpo = (
+    <div className="flex flex-col gap-3 text-[13px]">
+      <ApprovazioniFermeNote />
+      {u && (
+        <p className="m-0" data-testid="vulnerabilita-senza-assegnatario">
+          {t("dafare.unowned.text", { count: u.open })}
+          {u.critical > 0 && <> <span className="font-semibold text-danger">{t("dafare.unowned.critical", { count: u.critical })}</span></>}
+          {" "}
+          <Link to="/devsecops/vulnerabilita" className="text-accent underline">{t("dafare.unowned.link")}</Link>
+        </p>
+      )}
+      {righe && <RigheSole data={data} />}
+      {avvio && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
+          <span>{t("configurazione.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
+          <Link to="/configurazione/avvio" className="text-accent underline">{t("configurazione.avvio.striscia.apri")}</Link>
+          <button type="button" className="text-muted underline" onClick={avvio.hide}>{t("accordatura.c.avvio.nonMostrare")}</button>
+        </p>
+      )}
+    </div>
+  );
+  if (largo)
+    return (
+      <aside aria-labelledby="da-sapere-t" className="flex min-w-0 flex-col gap-2 xl:col-start-2 xl:row-start-1">
+        <h2 id="da-sapere-t" className="label m-0 border-b border-hair py-1">{t("pulizia.daSapere")}</h2>
+        {corpo}
+      </aside>
+    );
+  return (
+    <Gruppo id="da-sapere" title={t("pulizia.daSapere")} count={n} riepilogo={u && u.critical > 0 ? <span className="font-semibold text-danger">{t("pulizia.daSapere.critiche", { count: u.critical })}</span> : undefined}>
+      {corpo}
+    </Gruppo>
   );
 }
 
@@ -121,16 +168,15 @@ export function DaFare() {
 function ConfigChanges({ items }: { items: Proposal[] }) {
   const t = useT();
   return (
-    <Section module="platform" id={SECTION_ID.config} title={t("configurazione.quattroOcchi.todo.title")} count={items.length} hint={t("configurazione.quattroOcchi.todo.hint")}>
+    <Section id={SECTION_ID.config} title={t("configurazione.quattroOcchi.todo.title")} count={items.length} hint={t("configurazione.quattroOcchi.todo.hint")}>
       {items.map((p) => (
         <Card key={p.id}>
-          <div className="flex flex-col gap-1" data-testid="dafare-modifica">
+          <CardRow main={<div className="flex flex-col gap-0.5" data-testid="dafare-modifica">
             <span className="text-[15px] font-semibold">{proposalTitle(p)}</span>
             <span className="text-[12.5px] text-muted">{t("configurazione.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} · {fmtDateTime(p.proposed_at)}</span>
-          </div>
-          <Link to="/configurazione/modifiche/$id" params={{ id: p.id }} className="btn touch-44 self-start no-underline">
+          </div>} actions={<Link to="/configurazione/modifiche/$id" params={{ id: p.id }} className="btn touch-44 self-start no-underline">
             {t("configurazione.quattroOcchi.todo.open")}
-          </Link>
+          </Link>} />
         </Card>
       ))}
     </Section>
@@ -179,31 +225,31 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   // La revisione degli accessi sta a parte: il conteggio «N cose aspettano te» (/todo/count) non la comprende.
   const access = useQuery({ queryKey: ["access", "mine"], queryFn: accessApi.mine, staleTime: 30_000 });
   const accessN = (access.data?.items ?? []).filter((i) => i.decision === "pending").length;
-  const items: { id: string; label: string; n: number; m: UiModule }[] = [
-    { id: SECTION_ID.decisions, label: t("dafare.sec.decisions"), n: c.decisions, m: "demand" as UiModule },
-    { id: SECTION_ID.reviews, label: t("dafare.sec.reviews"), n: c.reviews, m: "arch" as UiModule },
-    { id: SECTION_ID.verify, label: t("dafare.sec.verify"), n: c.verifications, m: "grc" as UiModule },
-    { id: SECTION_ID.impacts, label: t("dafare.sec.impacts"), n: c.impacts, m: "arch" as UiModule },
-    { id: SECTION_ID.time, label: t("dafare.sec.time"), n: c.time + c.reports, m: "work" as UiModule },
-    { id: SECTION_ID.mentions, label: t("dafare.sec.mentions"), n: c.mentions, m: "demand" as UiModule },
-    { id: SECTION_ID.config, label: t("configurazione.quattroOcchi.todo.title"), n: c.config_changes, m: "platform" as UiModule },
+  const items = [
+    { id: SECTION_ID.decisions, label: t("pulizia.salto.decisions"), n: c.decisions },
+    { id: SECTION_ID.reviews, label: t("pulizia.salto.reviews"), n: c.reviews },
+    { id: SECTION_ID.verify, label: t("pulizia.salto.verify"), n: c.verifications },
+    { id: SECTION_ID.impacts, label: t("pulizia.salto.impacts"), n: c.impacts },
+    { id: SECTION_ID.time, label: t("pulizia.salto.time"), n: c.time + c.reports },
+    { id: SECTION_ID.mentions, label: t("pulizia.salto.mentions"), n: c.mentions },
+    { id: SECTION_ID.config, label: t("pulizia.salto.config"), n: c.config_changes },
     // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
-    ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: x.key === "checks" || x.key === "setup" ? sectionItems(data, x.key).length : (c[x.key as keyof typeof c] as number | undefined) ?? 0, m: x.module })),
-    { id: CONDITIONS_ID, label: t("comitati.dafare.titolo"), n: c.conditions ?? 0, m: "demand" as UiModule },
-    { id: AGENDA_ID, label: t("agenda.dafare.titolo"), n: c.agenda ?? 0, m: "demand" as UiModule },
+    ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(`pulizia.salto.${x.key}` as const), n: x.key === "checks" || x.key === "setup" ? sectionItems(data, x.key).length : (c[x.key as keyof typeof c] as number | undefined) ?? 0 })),
+    { id: CONDITIONS_ID, label: t("pulizia.salto.conditions"), n: c.conditions ?? 0 },
+    { id: AGENDA_ID, label: t("pulizia.salto.agenda"), n: c.agenda ?? 0 },
   ]
     .filter((x) => x.n > 0)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("accessi.todo.title"), n: accessN, m: "grc" as UiModule });
-  if (hasToday) items.push({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0, m: "work" as UiModule });
+  if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("pulizia.salto.access"), n: accessN });
+  if (hasToday) items.unshift({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0 });
   // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
   if (items.length < 2) return null;
   return (
-    <nav aria-label={t("dafare.jump")} className="flex gap-2 max-md:overflow-x-auto max-md:pb-1 md:flex-wrap" data-testid="dafare-salti">
+    <nav aria-label={t("dafare.jump")} className="-mx-4 flex gap-x-5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" data-testid="dafare-salti">
       {items.map((x) => (
-        <a key={x.id} href={`#${x.id}`} className={`m-${x.m} tinta inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border border-hair border-l-[3px] border-l-mc px-3 text-fg no-underline hover:border-rule hover:border-l-mc md:min-h-0 md:py-1`}>
+        <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13.5px] text-fg no-underline hover:text-accent hover:underline md:min-h-7">
           {x.label}
-          {x.n > 0 && <span className="font-mono text-[11.5px] text-muted tabular">{x.n}</span>}
+          {x.n > 0 && <span className="font-mono text-[12px] font-semibold text-accent tabular">{x.n}</span>}
         </a>
       ))}
     </nav>
@@ -221,7 +267,7 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const title = work > 0 ? t("dafare.empty.titleWork") : u ? t("dafare.empty.titleUnowned") : open ? t("dafare.empty.titleUnowned") : t("dafare.empty.title");
   return (
     <section aria-label={title} className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u || open ? "border-flag" : "border-ok"}`}>
-      <h2 className="m-0 text-[22px] font-bold">{title}</h2>
+      <h2 className="m-0 text-[19px] font-bold">{title}</h2>
       <p className="m-0">
         {m ? t("dafare.empty.next", { body: m.body, when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : t("dafare.empty.noMeeting")}
       </p>
@@ -293,7 +339,7 @@ function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
 function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   return (
-    <Section module="demand" id={SECTION_ID.decisions} title={t("dafare.sec.decisions")} count={items.length} hint={t("dafare.hint.decisions")}>
+    <Section id={SECTION_ID.decisions} title={t("dafare.sec.decisions")} count={items.length} hint={t("dafare.hint.decisions")}>
       {items.map((d) => (
         <DecisionCard key={d.step_id} d={d} onDone={onDone} />
       ))}
@@ -368,7 +414,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </div>
   ) : null;
   return (
-    <Card label={d.element_key || d.title} className="m-demand solleva px-3">
+    <Card label={d.element_key || d.title} >
       <div className="flex flex-col gap-0.5">
         {what && (
           <span className="text-[12px] font-semibold text-muted" data-testid="decisione-cosa">
@@ -382,7 +428,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             </Link>
           )}
           {/* Un trasferimento tra due aree non riguarda nessuna richiesta: si apre nel budget per area. */}
-          <Link {...doveSiDecide(d)} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
+          <Link {...doveSiDecide(d)} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline">
             {d.title}
           </Link>
         </span>
@@ -566,7 +612,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
   // Le più in ritardo prima (a parità resta l'ordine di arrivo).
   const items = useMemo(() => [...all].sort((a, b) => Math.max(b.late_days, 0) - Math.max(a.late_days, 0)), [all]);
   return (
-    <Section module="arch" id={SECTION_ID.reviews} title={t("dafare.sec.reviews")} count={items.length} hint={t("dafare.hint.reviews")}>
+    <Section id={SECTION_ID.reviews} title={t("dafare.sec.reviews")} count={items.length} hint={t("dafare.hint.reviews")}>
       {items.map((r) => (
         <Card key={`${r.role}-${r.id}`} label={r.key}>
           <CardRow
@@ -574,7 +620,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">
                   <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
-                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0">
                     {r.type_name}
                     {r.application ? ` · ${r.application}` : ""}
                   </Link>
@@ -608,7 +654,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
 function Verifications({ items }: { items: TodoVerify[] }) {
   const t = useT();
   return (
-    <Section module="grc" id={SECTION_ID.verify} title={t("dafare.sec.verify")} count={items.length} hint={t("dafare.hint.verify")}>
+    <Section id={SECTION_ID.verify} title={t("dafare.sec.verify")} count={items.length} hint={t("dafare.hint.verify")}>
       {items.map((v) => (
         <Card key={v.requirement_id + v.impact_key} label={v.requirement_key}>
           <CardRow
@@ -616,7 +662,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">
                   <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{v.requirement_key}</Link>
-                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0">
                     {v.title}
                   </Link>
                 </span>
@@ -651,7 +697,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
 function Impacts({ items }: { items: TodoImpact[] }) {
   const t = useT();
   return (
-    <Section module="arch" id={SECTION_ID.impacts} title={t("dafare.sec.impacts")} count={items.length} hint={t("dafare.hint.impacts")}>
+    <Section id={SECTION_ID.impacts} title={t("dafare.sec.impacts")} count={items.length} hint={t("dafare.hint.impacts")}>
       {items.map((i) => (
         <ImpactCard key={i.id} i={i} />
       ))}
@@ -692,7 +738,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
       <div className="flex flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2.5">
           <Link to="/e/$key" params={{ key: i.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{i.key}</Link>
-          <Link to="/e/$key" params={{ key: i.key }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
+          <Link to="/e/$key" params={{ key: i.key }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline">
             {i.application}
           </Link>
         </span>
@@ -782,7 +828,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
     },
   });
   return (
-    <Section module="work" id={SECTION_ID.time} title={t("dafare.sec.time")} count={weeks.length + reports.length} keep={!!note || !!sent} hint={t("dafare.hint.time")}>
+    <Section id={SECTION_ID.time} title={t("dafare.sec.time")} count={weeks.length + reports.length} keep={!!note || !!sent} hint={t("dafare.hint.time")}>
       <li className="list-none" role="status">
         {note && <span className="text-ok">{note}</span>}
         {sent && (
@@ -794,31 +840,32 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
       </li>
       {weeks.map((w) => (
         <Card key={`${w.kind}-${w.member_id ?? "me"}-${w.week}`} label={weekLabel(w.week)}>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[16px] font-semibold">
+          <CardRow main={<>
+            <span className="text-[15px] font-semibold">
               {w.kind === "submit"
                 ? t("dafare.time.submit", { week: weekLabel(w.week), time: totalText(w.minutes) })
                 : w.kind === "correction"
                   ? t("dafare.time.correction", { member: w.member ?? "", week: weekLabel(w.week), reason: w.reason ?? "" })
                   : t("dafare.time.approve", { member: w.member ?? "", week: weekLabel(w.week), time: totalText(w.minutes) })}
             </span>
-          </div>
-          {w.kind === "submit" && (
+          </>} actions={w.kind === "submit" && (
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" disabled={submit.isPending} onClick={() => submit.mutate(w)}>{t("dafare.time.sendButton")}</button>
-              <Link to="/tempo" search={{ settimana: w.week }} className="btn no-underline">{t("dafare.time.open")}</Link>
+              <Link to="/tempo" search={{ settimana: w.week }} className="btn btn-quiet no-underline">{t("dafare.time.open")}</Link>
             </div>
-          )}
+          )} />
           {w.kind === "approve" && <DecideWeek week={w} onDone={setNote} />}
           {w.kind === "correction" && <CorrectWeek week={w} onDone={setNote} />}
         </Card>
       ))}
       {reports.map((r) => (
         <Card key={r.id} label={r.key}>
+          <CardRow
+            main={<>
           <div className="flex flex-col gap-0.5">
             <span className="flex flex-wrap items-baseline gap-x-2.5">
               <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
-              <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
+              <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline">
                 {t("dafare.report.title", { title: r.title })}
               </Link>
             </span>
@@ -827,7 +874,9 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
             <Chip tone={r.late ? "danger" : ""}>{r.late ? t("dafare.report.late", { date: fmtDate(r.due) }) : t("dafare.report.due", { date: fmtDate(r.due) })}</Chip>
             {r.draft && <Chip>{t("dafare.report.draft")}</Chip>}
           </div>
-          <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="btn self-start no-underline">{r.draft ? t("dafare.report.continue") : t("dafare.report.write")}</Link>
+            </>}
+            actions={<Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="btn self-start no-underline">{r.draft ? t("dafare.report.continue") : t("dafare.report.write")}</Link>}
+          />
         </Card>
       ))}
       <li className="list-none"><ErrorNote error={submit.error ?? undo.error} /></li>
@@ -895,7 +944,7 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" onClick={() => setMode("reopen")}>{t("dafare.time.reopen")}</button>
           <button className="btn" onClick={() => setMode("keep")}>{t("dafare.time.keepClosed")}</button>
-          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn no-underline">{t("dafare.ts.open")}</Link>
+          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">{t("dafare.ts.open")}</Link>
         </div>
       )}
       <ErrorNote error={act.error} />
@@ -955,14 +1004,14 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
             <button type="submit" className="btn btn-primary" disabled={decide.isPending}>{t("dafare.ts.confirm")}</button>
             <button type="button" className="btn" onClick={() => { setRejecting(false); setMissing(false); }}>{t("dafare.ts.cancel")}</button>
             {/* Mentre si scrive il motivo il timesheet resta a portata di mano. */}
-            <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn no-underline">{t("dafare.ts.open")}</Link>
+            <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">{t("dafare.ts.open")}</Link>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(true)}>{t("dafare.ts.approve")}</button>
           <button className="btn" onClick={() => setRejecting(true)}>{t("dafare.ts.reject")}</button>
-          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn no-underline">{t("dafare.ts.open")}</Link>
+          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">{t("dafare.ts.open")}</Link>
         </div>
       )}
       <ErrorNote error={decide.error} />
@@ -1095,9 +1144,9 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   if (!loading && items.length === 0 && !timer && !sheet?.total) return null;
   return (
     <section id={SECTION_ID.today} aria-labelledby={`${SECTION_ID.today}-t`} className="flex scroll-mt-16 flex-col gap-3">
-      <h2 id={`${SECTION_ID.today}-t`} className="m-0 flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold"><ModuleChip module="work" size="sm" />{t("dafare.fermi.workTitle")}</h2>
+      <h2 id={`${SECTION_ID.today}-t`} className="label m-0 border-b border-hair py-1">{t("dafare.fermi.workTitle")}</h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
-        <p className="m-0 text-[16px] font-semibold tabular" data-testid="today-total">
+        <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
           {day ? t("dafare.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) }) : t("dafare.today.totalNone")}
         </p>
         {canSubmit && (

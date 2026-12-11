@@ -2,7 +2,7 @@
 // vuote e lontane stanno in una riga, un progetto annullato non chiede più niente, il riquadro dei ruoli
 // parte chiuso e cita solo le sezioni presenti, il lavoro di oggi sta in cima.
 import { test, expect } from "@playwright/test";
-import { apiAs, apriChiSei, call, expectNoHorizontalScroll, login, memberId, mostraTutteDaFare, uniq } from "./fixtures";
+import { apiAs, apriGruppo, apriChiSei, call, expectNoHorizontalScroll, login, memberId, mostraTutteDaFare, uniq } from "./fixtures";
 
 test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async ({ page, playwright, baseURL }) => {
   const pmo = await apiAs(playwright, baseURL!, "pmo");
@@ -22,7 +22,9 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
   await expect(page.getByRole("listitem", { name: titolo, exact: true })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("finestre-1440.png"), fullPage: true });
 
+  // Sul telefono ciò che non chiede niente sta in «Da sapere», chiuso.
   await page.setViewportSize({ width: 375, height: 812 });
+  await apriGruppo(page, "Da sapere");
   await expect(riga).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("finestre-375.png"), fullPage: true });

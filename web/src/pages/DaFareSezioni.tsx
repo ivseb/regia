@@ -16,7 +16,6 @@ import { lookup, type Key } from "../i18n/core";
 import { fmtDate, fmtDateTime, fmtNumber, loc } from "../i18n/format";
 import { dafareApi, type Todo, type TodoItem, type TodoTransition } from "../dafareApi";
 import { testingApi } from "../testingApi";
-import type { UiModule } from "../moduleIcon";
 import { Card, CardRow, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
@@ -45,25 +44,25 @@ export function waitingText(t: ReturnType<typeof useT>, iso: string): string {
 
 type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch" | "waiting" | "setup";
 
-/** Le sezioni nuove, nell'ordine della pagina, con il colore del modulo. */
-export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule; closed?: boolean }[] = [
-  { key: "requests", id: SECTION_ID.requests, title: "dafare.s.sec.requests", hint: "dafare.s.hint.requests", module: "demand" },
+/** Le sezioni nuove, nell'ordine della pagina. */
+export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; closed?: boolean }[] = [
+  { key: "requests", id: SECTION_ID.requests, title: "dafare.s.sec.requests", hint: "dafare.s.hint.requests" },
   // Verifica per compiti: sedute degli organi e rischi da valutare o da trattare.
-  { key: "meetings", id: SECTION_ID.meetings, title: "ondata.compiti.sec.meetings", hint: "ondata.compiti.hint.meetings", module: "demand" },
-  { key: "risks", id: SECTION_ID.risks, title: "ondata.compiti.sec.risks", hint: "ondata.compiti.hint.risks", module: "grc" },
-  { key: "projects", id: SECTION_ID.projects, title: "dafare.s.sec.projects", hint: "dafare.s.hint.projects", module: "work" },
-  { key: "tests", id: SECTION_ID.tests, title: "dafare.s.sec.tests", hint: "dafare.s.hint.tests", module: "work" },
-  { key: "security", id: SECTION_ID.security, title: "dafare.s.sec.security", hint: "dafare.s.hint.security", module: "devsecops" },
-  { key: "deadlines", id: SECTION_ID.deadlines, title: "dafare.s.sec.deadlines", hint: "dafare.s.hint.deadlines", module: "grc" },
-  { key: "audit", id: SECTION_ID.audit, title: "dafare.s.sec.audit", hint: "dafare.s.hint.audit", module: "grc" },
+  { key: "meetings", id: SECTION_ID.meetings, title: "ondata.compiti.sec.meetings", hint: "ondata.compiti.hint.meetings" },
+  { key: "risks", id: SECTION_ID.risks, title: "ondata.compiti.sec.risks", hint: "ondata.compiti.hint.risks" },
+  { key: "projects", id: SECTION_ID.projects, title: "dafare.s.sec.projects", hint: "dafare.s.hint.projects" },
+  { key: "tests", id: SECTION_ID.tests, title: "dafare.s.sec.tests", hint: "dafare.s.hint.tests" },
+  { key: "security", id: SECTION_ID.security, title: "dafare.s.sec.security", hint: "dafare.s.hint.security" },
+  { key: "deadlines", id: SECTION_ID.deadlines, title: "dafare.s.sec.deadlines", hint: "dafare.s.hint.deadlines" },
+  { key: "audit", id: SECTION_ID.audit, title: "dafare.s.sec.audit", hint: "dafare.s.hint.audit" },
   // In sola lettura: le richieste dell'auditor del perimetro rivolte ad altri, con le scadenze.
-  { key: "audit_watch", id: SECTION_ID.auditWatch, title: "ondata.compiti.sec.auditWatch", hint: "ondata.compiti.hint.auditWatch", module: "grc" },
+  { key: "audit_watch", id: SECTION_ID.auditWatch, title: "ondata.compiti.sec.auditWatch", hint: "ondata.compiti.hint.auditWatch" },
   // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita» (L9).
-  { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", module: "demand", closed: true },
-  { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks", module: "grc" },
+  { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", closed: true },
+  { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks" },
   // Le azioni che nessuno può fare (N12): non sono cose da approvare, sono configurazione da sistemare.
-  { key: "setup", id: SECTION_ID.setup, title: "dafare.s.sec.setup", hint: "dafare.s.hint.setup", module: "platform" },
-  { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings", module: "knowledge" },
+  { key: "setup", id: SECTION_ID.setup, title: "dafare.s.sec.setup", hint: "dafare.s.hint.setup" },
+  { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings" },
 ];
 
 /** Le sezioni che stanno in alto, subito dopo le decisioni: chiedono una mossa che sblocca altri. */
@@ -93,10 +92,10 @@ export function MoreSections({ data, only, onDone }: { data: Todo; only: Section
       {MORE_SECTIONS.filter((s) => only.includes(s.key)).map((s) => {
         const items = piuUrgentiPrima(sectionItems(data, s.key));
         return (
-          <Section key={s.key} module={s.module} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)} closed={s.closed}>
-            {items.map((it) => (
-              <ItemCard key={`${it.kind}-${it.id}`} it={it} onDone={onDone} />
-            ))}
+          <Section key={s.key} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)} closed={s.closed}>
+            {perElemento(items).map((g) =>
+              g.length > 1 ? <GroupCard key={`${g[0].kind}-${g[0].id}`} items={g} onDone={onDone} /> : <ItemCard key={`${g[0].kind}-${g[0].id}`} it={g[0]} onDone={onDone} />,
+            )}
           </Section>
         );
       })}
@@ -107,6 +106,47 @@ export function MoreSections({ data, only, onDone }: { data: Todo; only: Section
 // ---------------------------------------------------------------------
 // La voce
 
+/** Le notifiche dello stesso incidente stanno sotto un titolo solo: portano tutte alla stessa pagina. */
+function perElemento(items: TodoItem[]): TodoItem[][] {
+  const out: TodoItem[][] = [];
+  for (const it of items) {
+    const g = it.kind === "notification" && it.key ? out.find((x) => x[0].kind === it.kind && x[0].key === it.key) : undefined;
+    if (g) g.push(it);
+    else out.push([it]);
+  }
+  return out;
+}
+
+function GroupCard({ items, onDone }: { items: TodoItem[]; onDone: (msg: DoneMsg) => void }) {
+  const stateName = useStateName();
+  const it = items[0];
+  return (
+    <Card label={it.key ?? it.title}>
+      <CardRow
+        main={
+          <div className="flex flex-col gap-0.5">
+            {/* Chiave e titolo nella stessa riga di testo: sul telefono il titolo è alto 44 px senza allargare la riga. */}
+            <span className="block [&>*]:mr-2.5">
+              <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>
+              <Target it={it} className="text-[15px] font-semibold text-fg no-underline hover:underline max-md:py-[13px]">{it.title}</Target>
+              <span className="text-[12px] font-semibold text-muted">{lookup(`dafare.s.kind.${it.kind}`)}</span>
+            </span>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {items.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5" data-testid={`dafare-${x.kind}`}>
+                  <Context it={x} primo />
+                  <Chips it={x} stateName={stateName} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        }
+        actions={<Actions it={it} onDone={onDone} />}
+      />
+    </Card>
+  );
+}
+
 function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   const stateName = useStateName();
@@ -116,14 +156,16 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
       <CardRow
         main={
           <div className="flex flex-col gap-0.5" data-testid={`dafare-${it.kind}`}>
-            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            {/* Chiave e titolo nella stessa riga di testo: sul telefono il titolo è alto 44 px senza allargare la riga. */}
+            <span className="block [&>*]:mr-2.5">
               {it.key && it.kind !== "test" && it.kind !== "test_cycle" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
-              <Target it={it} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+              <Target it={it} className="text-[15px] font-semibold text-fg no-underline hover:underline max-md:py-[13px]">
                 {it.kind === "coverage" ? t("chifacosa.todo.title", { count: Number(it.note ?? 0) }) : it.title || it.key}
               </Target>
             </span>
             {/* Seconda riga, in piccolo: che cosa chiede · da quanto aspetta · fase. */}
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span>
               <span className="text-[12px] font-semibold text-muted">
                 {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
                 {it.step && it.step.blocked.length > 0
@@ -135,6 +177,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                       : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
               </span>
               <Context it={it} />
+              </span>
               <Chips it={it} stateName={stateName} />
             </span>
             {it.kind === "resubmit" && it.by && (
@@ -201,7 +244,7 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
   }
 }
 
-function Context({ it }: { it: TodoItem }) {
+function Context({ it, primo = false }: { it: TodoItem; /** Non segue altro testo: niente punto davanti. */ primo?: boolean }) {
   const t = useT();
   const parts: string[] = [];
   switch (it.kind) {
@@ -278,7 +321,7 @@ function Context({ it }: { it: TodoItem }) {
   }
   if (it.since && it.kind !== "resubmit") parts.push(waitingText(t, it.since));
   if (parts.length === 0) return null;
-  return <span className="text-[12.5px] text-muted">· {parts.join(" · ")}</span>;
+  return <span className="text-[12.5px] text-muted">{primo ? "" : " · "}{parts.join(" · ")}</span>;
 }
 
 const SEVERITY: Record<string, Key> = { critical: "dafare.s.sev.critical", high: "dafare.s.sev.high", medium: "dafare.s.sev.medium", low: "dafare.s.sev.low" };
@@ -330,8 +373,9 @@ function Secondaria({ children }: { children: ReactNode }) {
 
 function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
-  const open = (label: Key) => (
-    <Target it={it} className="btn touch-44 self-start no-underline">
+  // Accanto a un'azione principale «Apri» è discreto; da solo è un pulsante.
+  const open = (label: Key, quiet = false) => (
+    <Target it={it} className={`btn touch-44 self-start no-underline ${quiet ? "btn-quiet" : ""}`}>
       {t(label)}
       {/* K7: il pulsante dice su cosa agisce anche a chi legge con lo screen reader. */}
       {it.title && <span className="sr-only"> «{it.title}»</span>}
@@ -342,7 +386,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     case "approval":
     case "start":
     case "wp":
-      return <StepAction it={it} onDone={onDone} secondary={open("dafare.s.open")} />;
+      return <StepAction it={it} onDone={onDone} secondary={open("dafare.s.open", true)} />;
     case "resubmit":
       // Prima si corregge: «Apri e correggi» è il pulsante principale, il rinvio è accanto.
       return <StepAction it={it} onDone={onDone} primaryLink={open("dafare.s.openFix")} />;
@@ -390,7 +434,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           <Link to="/finanza" search={{ tab: "budget", richiesta: it.key }} className="btn btn-primary touch-44 no-underline">
             {t("dafare.s.prepareBudget")}
           </Link>
-          <Secondaria>{open("dafare.s.open")}</Secondaria>
+          <Secondaria>{open("dafare.s.open", true)}</Secondaria>
         </div>
       );
     case "project_setup":
@@ -402,7 +446,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
               {t("ondata.compiti.setup.go", { key: it.context_key })}
             </Link>
           )}
-          <Secondaria>{open("ondata.compiti.setup.openRequest")}</Secondaria>
+          <Secondaria>{open("ondata.compiti.setup.openRequest", true)}</Secondaria>
         </div>
       );
     case "project_follow":
@@ -414,13 +458,13 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
               {t("ondata.compiti.follow.go", { key: it.context_key })}
             </Link>
           )}
-          <Secondaria>{open("ondata.compiti.setup.openRequest")}</Secondaria>
+          <Secondaria>{open("ondata.compiti.setup.openRequest", true)}</Secondaria>
         </div>
       );
     case "update_asked":
       return open("ondata.compiti.update.write");
     case "close_asked":
-      return <CloseAskedActions it={it} onDone={onDone} open={open("dafare.s.open")} />;
+      return <CloseAskedActions it={it} onDone={onDone} open={open("dafare.s.open", true)} />;
     case "meeting_proposal":
       return <MeetingProposalActions it={it} onDone={onDone} />;
     case "risk_assess":
@@ -603,7 +647,7 @@ function RunTest({ it }: { it: TodoItem }) {
           {t(it.resume ? "dafare.s.resume" : "dafare.s.run")}
         </button>
         {it.context_id && (
-          <Link to="/test/cicli/$id" params={{ id: it.context_id }} className="btn touch-44 no-underline">
+          <Link to="/test/cicli/$id" params={{ id: it.context_id }} className="btn btn-quiet touch-44 no-underline">
             {t("dafare.s.open")}
           </Link>
         )}

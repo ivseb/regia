@@ -12,7 +12,6 @@ import { Trans } from "../i18n/Trans";
 import { ErrorNote, date, euro, euroRange } from "../ui";
 import { moneyExact } from "../money";
 import { Punteggio } from "../faseChip";
-import { phaseTint } from "../tinte";
 import { Field, defaultPeriod, periodOptions } from "./budget/budget-ui";
 import { ScoreBar } from "./Evaluation";
 import { ScorecardConfig } from "./ScorecardConfig";
@@ -22,6 +21,7 @@ import { ZoomSwitch, type Zoom } from "./timeline";
 import { CabinaSeduta } from "./CabinaSeduta";
 import { autoCut, evalCut, occupants, suggestMove, whyHere, type CutEval, type TeamStat } from "./cabina-calc";
 import { PortfolioTabs } from "./portafoglio-ui";
+import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../pulizia";
 
 // Cabina di portafoglio (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari
 // e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/cabina).
@@ -51,41 +51,45 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
         title={t("shell.menu.portfolio")}
         actions={
           // Il PMO arriva qui dal menu «Portafoglio»: i semafori dei progetti sono a un clic.
-          projectsOn ? (
-            <Link to="/progetti" hash="semafori" className="btn no-underline" title={t("ondata2.c.ranking.projectsHint")} data-testid="stato-progetti">
-              {t("ondata2.c.ranking.projects")} →
-            </Link>
-          ) : undefined
+          <>
+            {projectsOn && (
+              <Link to="/progetti" hash="semafori" className="btn btn-quiet no-underline max-sm:hidden" title={t("ondata2.c.ranking.projectsHint")} data-testid="stato-progetti">
+                {t("ondata2.c.ranking.projects")}
+              </Link>
+            )}
+            <Altro testId="portafoglio-altro">
+              {projectsOn && (
+                <Link to="/progetti" hash="semafori" className="sm:!hidden">
+                  {t("ondata2.c.ranking.projects")}
+                </Link>
+              )}
+              {view === "scorecard" ? (
+                <Link to="/cabina" search={{ unita: unit, periodo: period }}>{t("accordatura2.b.view.main")}</Link>
+              ) : (
+                <Link to="/cabina" search={{ vista: "scorecard" }}>
+                  {t("budget.rank.tab.scorecard")}
+                  {q.data?.ranking.scorecard ? <span className="ml-1 font-mono text-[11.5px] tabular">v{q.data.ranking.scorecard.version}</span> : null}
+                </Link>
+              )}
+              <a href={portfolioApi.rankingCsvUrl(q.data?.ranking.budget_cents ?? null, unit, period)}>{t("lavoro.cabina.csv")}</a>
+            </Altro>
+          </>
         }
       />
       <PortfolioTabs />
-      <div role="tablist" aria-label={t("budget.rank.view")} className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7">
-        <Link
-          to="/cabina"
-          search={{ unita: unit, periodo: period }}
-          role="tab"
-          aria-selected={view === "portafoglio"}
-          className={view === "portafoglio" ? "border-b-2 border-fg pb-2.5 font-semibold text-fg no-underline" : "pb-2.5 text-muted no-underline hover:text-fg"}
-        >
-          {t("accordatura2.b.view.main")}
-        </Link>
-        <Link
-          to="/cabina"
-          search={{ vista: "scorecard" }}
-          role="tab"
-          aria-selected={view === "scorecard"}
-          className={view === "scorecard" ? "border-b-2 border-fg pb-2.5 font-semibold text-fg no-underline" : "pb-2.5 text-muted no-underline hover:text-fg"}
-        >
-          {t("budget.rank.tab.scorecard")}
-          {q.data?.ranking.scorecard ? <span className="ml-1 font-mono text-[11.5px] font-normal tabular">v{q.data.ranking.scorecard.version}</span> : null}
-        </Link>
-      </div>
       {view === "scorecard" ? (
-        <ScorecardConfig scorecardKey={q.data?.ranking.scorecard?.key ?? "portafoglio"} />
+        <>
+          <p className="m-0 px-4 pt-3 md:px-7">
+            <Link to="/cabina" search={{ unita: unit, periodo: period }} className="text-accent underline">
+              ‹ {t("accordatura2.b.view.main")}
+            </Link>
+          </p>
+          <ScorecardConfig scorecardKey={q.data?.ranking.scorecard?.key ?? "portafoglio"} />
+        </>
       ) : (
-        <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
+        <div className="flex flex-col gap-3 px-4 py-3 md:px-7">
           <ErrorNote error={q.error} />
-          <AreaPicker unit={unit} period={period} />
+          {!q.data && <AreaPicker unit={unit} period={period} />}
           {q.data && <Body key={`${unit}|${period}`} cab={q.data} unit={unit} period={period} />}
           <CabinaSeduta />
         </div>
@@ -143,7 +147,10 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
 
   return (
     <>
-      <BudgetPanel cab={cab} budget={budget} override={override} ev={ev} total={items.length} onBudget={setBudget} onCutBy={cutBy} estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)} onSaved={() => { setOverride(null); refresh(); }} unit={unit} period={period} />
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+        <AreaPicker unit={unit} period={period} />
+        <BudgetPanel cab={cab} budget={budget} override={override} ev={ev} total={items.length} onBudget={setBudget} onCutBy={cutBy} estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)} onSaved={() => { setOverride(null); refresh(); }} unit={unit} period={period} />
+      </div>
       {pending && (
         <MovePanel
           pending={pending}
@@ -159,14 +166,17 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
         />
       )}
       <RankList cab={cab} items={items} ev={ev} cut={cut} mandatoryFirst={mandatoryFirst} onCut={setManualCut} onTeam={setTeam} onMove={openMove} />
+      <p className="m-0 text-[12.5px] text-muted">
+        {t(mandatoryFirst ? "budget.rank.order.mandatory" : "budget.rank.order.plain", { basis: t(`budget.rank.basis.${cab.ranking.settings.estimate_basis}`) })}
+      </p>
       <CapacityPanel cab={cab} items={items} ev={ev} cut={cut} mandatoryFirst={mandatoryFirst} team={team} onTeam={setTeam} onMove={openMove} />
       <section aria-label={t("lavoro.cabina.roadmap")} className="flex flex-col gap-2" data-testid="cabina-roadmap">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-rule pb-1.5">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-hair">
           <h2 className="label m-0">
-            <button type="button" className="label touch-44 flex items-baseline gap-2 text-left" aria-expanded={roadmapAperta} aria-controls="cabina-roadmap-grafico" onClick={() => setRoadmapAperta((v) => !v)}>
-              <span aria-hidden="true" className="font-mono">{roadmapAperta ? "−" : "+"}</span>
+            <button type="button" className="touch-44 flex items-baseline gap-2 text-left font-bold" aria-expanded={roadmapAperta} aria-controls="cabina-roadmap-grafico" onClick={() => setRoadmapAperta((v) => !v)}>
+              <span aria-hidden="true" className={`inline-block w-2 text-muted ${roadmapAperta ? "rotate-90" : ""}`}>›</span>
               <span>{t("lavoro.cabina.roadmap")}</span>
-              <span className="font-mono font-normal normal-case tabular">{t("lavoro.cabina.roadmapCount", { count: windows.length })}</span>
+              <span className="text-[13px] font-normal text-muted tabular">{t("lavoro.cabina.roadmapCount", { count: windows.length })}</span>
             </button>
           </h2>
           {roadmapAperta && <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />}
@@ -176,9 +186,6 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
         </div>
       </section>
       <Scenarios cab={cab} items={items} ev={ev} budget={budget} />
-      <p className="m-0 text-[12.5px] text-muted">
-        {t(mandatoryFirst ? "budget.rank.order.mandatory" : "budget.rank.order.plain", { basis: t(`budget.rank.basis.${cab.ranking.settings.estimate_basis}`) })}
-      </p>
     </>
   );
 }
@@ -190,11 +197,12 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
   const units = useQuery({ queryKey: ["org", "units", false], queryFn: () => orgApi.units({}), retry: false });
   const periods = useQuery({ queryKey: ["budget", "periods"], queryFn: () => budgetApi.periods(), retry: false });
   const list = periods.data?.items ?? [];
+  const spiega = useSpiega("portafoglio.area", unit ? t("budget.rank.area.helpScoped") : t("budget.rank.area.help"), t("budget.rank.area.unit"));
   if (!units.data || units.data.items.length === 0) return null;
   const go = (u?: string, p?: string) => navigate({ to: "/cabina", search: { unita: u || undefined, periodo: u ? p || undefined : undefined } });
   return (
-    <section aria-label={t("budget.rank.area.title")} className="flex flex-wrap items-end gap-x-6 gap-y-3">
-      <Field label={t("budget.rank.area.unit")} className="w-72 max-w-full">
+    <section aria-label={t("budget.rank.area.title")} className="flex flex-wrap items-end gap-x-3 gap-y-2">
+      <Field label={t("budget.rank.area.unit")} className="w-48 max-w-full">
         <OptionSelect
           value={unit ?? ""}
           onChange={(u) => go(u, period ?? defaultPeriod(list)?.id)}
@@ -203,21 +211,13 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
         />
       </Field>
       {unit && (
-        <Field label={t("budget.rank.area.period")} className="w-56 max-w-full">
+        <Field label={t("budget.rank.area.period")} className="w-40 max-w-full">
           <OptionSelect value={period ?? ""} onChange={(p) => go(unit, p)} noneLabel={t("budget.rank.area.anyPeriod")} options={periodOptions(list)} />
         </Field>
       )}
-      <p className="m-0 max-w-[60ch] pb-2 text-[12.5px] text-muted">{unit ? t("budget.rank.area.helpScoped") : t("budget.rank.area.help")}</p>
+      <span className="pb-1">{spiega.bottone}</span>
+      {spiega.testo && <div className="basis-full">{spiega.testo}</div>}
     </section>
-  );
-}
-
-function Stat({ label, value, tone, title }: { label: string; value: string; tone?: "bad" | "muted"; title?: string }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="label text-muted">{label}</dt>
-      <dd title={title} className={`m-0 font-mono text-[16px] font-semibold ${tone === "bad" ? "text-danger" : tone === "muted" ? "text-muted" : ""}`}>{value}</dd>
-    </div>
   );
 }
 
@@ -278,118 +278,122 @@ function BudgetPanel(props: {
             : origin === "simulation"
               ? t("lavoro.cabina.src.simulation")
               : t("lavoro.cabina.src.none");
+  const [simula, setSimula] = useRicordato("portafoglio.simula", false);
   return (
-    <section aria-label={t("lavoro.cabina.budget")} className="flex flex-col gap-3 border-b-2 border-rule pb-4">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+    <section aria-label={t("lavoro.cabina.budget")} className="flex min-w-0 flex-1 basis-[34rem] flex-col gap-2 max-sm:basis-full">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <div className="flex flex-col gap-1">
           <label htmlFor="cabina-budget" className="label">{t("lavoro.cabina.budget")}</label>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetLess", { amount: 10 })} onClick={() => bump(-10)}>
-              −10
-            </button>
-            <span className="flex items-baseline gap-1.5 border-b-[1.5px] border-rule">
-              <input
-                id="cabina-budget"
-                className="w-[8ch] border-0 bg-transparent p-0 font-mono text-[30px] leading-tight font-bold tracking-tight text-fg tabular outline-none"
-                inputMode="numeric"
-                placeholder="—"
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  const v = e.target.value.replace(/\./g, "").replace(",", ".").trim();
-                  if (v === "") props.onBudget(null);
-                  else if (!Number.isNaN(Number(v))) props.onBudget(Math.max(0, Math.round(Number(v) * K)));
-                }}
-              />
-              <span className="font-mono text-[15px] text-muted">k€</span>
-            </span>
-            <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetMore", { amount: 10 })} onClick={() => bump(10)}>
-              +10
-            </button>
-            <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetMore", { amount: 100 })} onClick={() => bump(100)}>
-              +100
-            </button>
-          </div>
+          <span className="field flex w-[8rem] items-baseline gap-1.5">
+            <input
+              id="cabina-budget"
+              className="w-full min-w-0 border-0 bg-transparent p-0 text-[17px] leading-tight font-bold text-fg tabular outline-none"
+              inputMode="numeric"
+              placeholder="—"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                const v = e.target.value.replace(/\./g, "").replace(",", ".").trim();
+                if (v === "") props.onBudget(null);
+                else if (!Number.isNaN(Number(v))) props.onBudget(Math.max(0, Math.round(Number(v) * K)));
+              }}
+            />
+            <span className="text-muted">k€</span>
+          </span>
         </div>
-        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 tabular" aria-live="polite">
-          <Stat label={t("lavoro.cabina.stat.inside")} value={t("lavoro.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })} />
-          <Stat label={t("lavoro.cabina.stat.committed")} value={euro(ev.committed)} title={moneyExact(ev.committed)} />
-          <Stat
+        <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2 pb-1" aria-live="polite">
+          <Numero label={t("lavoro.cabina.stat.inside")} value={t("lavoro.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })} />
+          <Numero label={t("lavoro.cabina.stat.committed")} value={<span title={moneyExact(ev.committed)}>{euro(ev.committed)}</span>} />
+          <Numero
             label={t("lavoro.cabina.stat.residual")}
-            value={residual == null ? "—" : euro(residual)}
-            title={residual == null ? undefined : moneyExact(residual)}
-            tone={residual != null && residual < 0 ? "bad" : undefined}
+            value={<span title={residual == null ? undefined : moneyExact(residual)}>{residual == null ? "—" : euro(residual)}</span>}
+            tone={residual != null && residual < 0 ? "danger" : undefined}
           />
-          <Stat
+          <Numero
             label={t("lavoro.cabina.stat.overloaded")}
             value={ev.overloaded.length === 0 ? t("lavoro.cabina.stat.none") : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`}
-            tone={ev.overloaded.length > 0 ? "bad" : "muted"}
+            tone={ev.overloaded.length > 0 ? "danger" : undefined}
           />
-          <Stat label={t("lavoro.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} tone={ev.end ? undefined : "muted"} />
+          <Numero label={t("lavoro.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
         </dl>
+        <button type="button" className="btn touch-44 sm:ml-auto" aria-expanded={simula} aria-controls="cabina-simula" onClick={() => setSimula(!simula)} data-testid="cabina-simula-apri">
+          {t("pulizia.portafoglio.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
+        </button>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[12.5px] text-muted" id="cabina-origine">
-          {source}
-        </span>
-        {origin === "plafond" && pl && cab.ranking.can_admin && (
-          <button type="button" className="touch-44 text-accent underline" disabled={link.isPending} onClick={() => link.mutate(pl.id)}>
-            {t("lavoro.cabina.src.link")}
-          </button>
-        )}
-        {pl && pl.residual_cents > 0 && budget !== pl.residual_cents && (
-          <button type="button" className="touch-44 text-accent underline" onClick={() => props.onBudget(pl.residual_cents)}>
-            {t("lavoro.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
-          </button>
-        )}
-        {canSave && (
-          <button type="button" className="btn btn-primary touch-44" disabled={saveBudget.isPending} onClick={() => saveBudget.mutate(props.override!)}>
-            {t("budget.rank.saveBudget")}
-          </button>
-        )}
-        {props.override != null && (
+      {/* Una prova in corso si legge (e si annulla) anche col gruppo chiuso: i numeri sopra non sono quelli salvati. */}
+      {(props.override != null || canSave) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-[13px] font-semibold text-flag">{t("lavoro.cabina.src.simulation")}</span>
+          {canSave && (
+            <button type="button" className="btn btn-primary touch-44" disabled={saveBudget.isPending} onClick={() => saveBudget.mutate(props.override!)}>
+              {t("budget.rank.saveBudget")}
+            </button>
+          )}
           <button type="button" className="touch-44 text-accent underline" onClick={() => props.onBudget(null)}>
             {cab.ranking.budget_cents != null ? t("budget.rank.backTo", { amount: euro(cab.ranking.budget_cents) }) : t("common.cancel")}
           </button>
-        )}
-      </div>
-      {pl && (
-        <p className="m-0 text-[12.5px] text-muted" data-plafond>
-          {t("lavoro.cabina.plafond", { name: pl.name, envelope: euro(pl.envelope_cents), allocated: euro(pl.allocated_cents), residual: euro(pl.residual_cents) })}
-        </p>
+        </div>
       )}
       <ErrorNote error={link.error ?? saveBudget.error} />
-      <div className="flex flex-col gap-1">
-        <input
-          type="range"
-          aria-label={t("budget.rank.budgetSlider")}
-          min={0}
-          max={scale}
-          step={step}
-          value={budget ?? 0}
-          onChange={(e) => props.onBudget(Number(e.target.value))}
-          className="w-full accent-[var(--accent)]"
-        />
-        <div className="flex justify-between font-mono text-[11px] text-muted tabular">
-          <span>0</span>
-          <span title={moneyExact(total)}>{t("budget.rank.totalEstimates", { amount: euro(total) })}</span>
-          <span title={moneyExact(scale)}>{euro(scale)}</span>
+      <div id="cabina-simula" hidden={!simula} className="flex flex-col gap-2 bg-side px-3 py-2.5 [&[hidden]]:hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
+          <span id="cabina-origine">{props.override != null ? "" : source}</span>
+          {origin === "plafond" && pl && cab.ranking.can_admin && (
+            <button type="button" className="touch-44 text-accent underline" disabled={link.isPending} onClick={() => link.mutate(pl.id)}>
+              {t("lavoro.cabina.src.link")}
+            </button>
+          )}
+          {pl && <span data-plafond>{t("lavoro.cabina.plafond", { name: pl.name, envelope: euro(pl.envelope_cents), allocated: euro(pl.allocated_cents), residual: euro(pl.residual_cents) })}</span>}
+          {pl && pl.residual_cents > 0 && budget !== pl.residual_cents && (
+            <button type="button" className="touch-44 text-accent underline" onClick={() => props.onBudget(pl.residual_cents)}>
+              {t("lavoro.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
+            </button>
+          )}
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="label">{t("lavoro.cabina.cutControl")}</span>
-        <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.cutUp")} onClick={() => props.onCutBy(-1)}>
-          ↑
-        </button>
-        <span className="font-mono text-[13px] tabular" aria-live="polite">
-          {t("lavoro.cabina.cutAfter", { n: ev.cut })}
-        </span>
-        <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.cutDown")} onClick={() => props.onCutBy(1)}>
-          ↓
-        </button>
-        <a className="ml-auto text-[12.5px] text-accent underline" href={portfolioApi.rankingCsvUrl(budget, props.unit, props.period)}>
-          {t("lavoro.cabina.csv")}
-        </a>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetLess", { amount: 10 })} onClick={() => bump(-10)}>
+            −10
+          </button>
+          <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetMore", { amount: 10 })} onClick={() => bump(10)}>
+            +10
+          </button>
+          <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.budgetMore", { amount: 100 })} onClick={() => bump(100)}>
+            +100
+          </button>
+          <span className="flex min-w-[220px] flex-1 flex-col">
+            <input
+              type="range"
+              aria-label={t("budget.rank.budgetSlider")}
+              min={0}
+              max={scale}
+              step={step}
+              value={budget ?? 0}
+              onChange={(e) => props.onBudget(Number(e.target.value))}
+              className="w-full accent-[var(--accent)]"
+            />
+            <span className="flex justify-between text-[11.5px] text-muted tabular">
+              <span>0</span>
+              <span title={moneyExact(total)}>{t("budget.rank.totalEstimates", { amount: euro(total) })}</span>
+              <span title={moneyExact(scale)}>{euro(scale)}</span>
+            </span>
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="label">{t("lavoro.cabina.cutControl")}</span>
+            <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.cutUp")} onClick={() => props.onCutBy(-1)}>
+              ↑
+            </button>
+            <span className="text-[13px] tabular" aria-live="polite">
+              {t("lavoro.cabina.cutAfter", { n: ev.cut })}
+            </span>
+            <button type="button" className="btn touch-44" aria-label={t("lavoro.cabina.cutDown")} onClick={() => props.onCutBy(1)}>
+              ↓
+            </button>
+          </span>
+          {/* Il file con il budget della prova in corso; quello salvato è in «Altro». */}
+          <a className="text-[12.5px] text-accent underline" href={portfolioApi.rankingCsvUrl(budget, props.unit, props.period)}>
+            {t("lavoro.cabina.csv")}
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -502,9 +506,9 @@ function RankList(props: {
     }
   }
   const cutRow = (key: string) => (
-    <tr key={key} data-cut-row className="h-11">
-      <td colSpan={8} className="p-0">
-        <div className="relative flex h-11 items-center">
+    <tr key={key} data-cut-row>
+      <td colSpan={9} className="p-0">
+        <div className="relative flex h-11 items-center md:h-8">
           <div className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-accent" />
           <button
             type="button"
@@ -516,7 +520,7 @@ function RankList(props: {
             aria-valuenow={cut}
             aria-valuetext={t("lavoro.cabina.cutAfter", { n: cut })}
             title={t("lavoro.cabina.cutHelp")}
-            className="relative z-10 flex min-h-[44px] min-w-[44px] cursor-grab items-center gap-1.5 bg-accent px-2 font-mono text-[11px] font-semibold whitespace-nowrap text-accent-fg active:cursor-grabbing"
+            className="relative z-10 flex min-h-[44px] min-w-[44px] cursor-grab items-center gap-1.5 bg-accent px-2 text-[12px] font-semibold md:min-h-6 whitespace-nowrap text-accent-fg active:cursor-grabbing"
             style={{ touchAction: "none" }}
             onKeyDown={onKey}
             onPointerDown={(e: RPointerEvent<HTMLButtonElement>) => {
@@ -540,7 +544,7 @@ function RankList(props: {
   if (items.length === 0) return <p className="text-muted">{t("budget.rank.empty")}</p>;
   return (
     <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
-      <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.ranking")}</h2>
+      <h2 className="sr-only">{t("lavoro.cabina.ranking")}</h2>
       {/* L'avviso è fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse. */}
       {refused && (
         <div role="alert" data-drag-refused className="fixed bottom-4 left-1/2 z-30 flex w-[min(92vw,640px)] -translate-x-1/2 items-start justify-between gap-3 border border-flag bg-bg px-3 py-2 text-[12.5px] text-flag shadow-lg">
@@ -553,7 +557,7 @@ function RankList(props: {
       <div className="min-w-0 overflow-x-auto">
       <table className="w-full border-collapse tabular" data-cabina-ranking>
         <thead>
-          <tr className="label h-9 text-left">
+          <tr className="label h-8 border-b border-edge text-left text-muted">
             <th scope="col" className="w-10 pr-2">#</th>
             <th scope="col" className="md:min-w-[300px] px-2">{t("budget.rank.col.request")}</th>
             <th scope="col" className="w-px whitespace-nowrap hidden px-2 md:table-cell">{t("budget.rank.col.score")}</th>
@@ -589,7 +593,7 @@ function RankList(props: {
                     rows.current[i] = el;
                   }}
                   data-pos={it.position}
-                  className={`border-b border-hair align-top ${out ? "text-muted" : ""} ${dragIdx === i ? "opacity-40" : ""} ${dropClass(i)}`}
+                  className={`group/riga border-b border-hair align-top ${out ? "text-muted" : ""} ${dragIdx === i ? "opacity-40" : ""} ${dropClass(i)}`}
                   onDragOver={(e) => {
                     const from = dragRef.current;
                     if (from == null) return;
@@ -604,7 +608,7 @@ function RankList(props: {
                     dropOn(i);
                   }}
                 >
-                  <td className="py-2 pr-2 font-mono text-[13px] font-semibold">
+                  <td className="py-1 pr-2 text-[13.5px] font-semibold">
                     <span className="flex items-center gap-1">
                       {it.can_move && (
                         <span
@@ -612,7 +616,7 @@ function RankList(props: {
                           draggable
                           aria-hidden="true"
                           title={t("aperti.c.drag.handle", { key: it.key, n: i + 1 })}
-                          className="hidden h-8 w-4 shrink-0 cursor-grab items-center justify-center text-[14px] leading-none text-muted select-none hover:text-fg active:cursor-grabbing md:flex"
+                          className="hidden h-8 w-4 shrink-0 cursor-grab items-center justify-center text-[14px] leading-none text-muted opacity-0 select-none group-focus-within/riga:opacity-100 group-hover/riga:opacity-100 hover:text-fg active:cursor-grabbing md:flex pointer-coarse:opacity-100"
                           onPointerDown={() => setRefused(null)}
                           onDragStart={(e) => {
                             e.dataTransfer.effectAllowed = "move";
@@ -628,10 +632,10 @@ function RankList(props: {
                         </span>
                       )}
                       {it.can_move && (
-                        <span className="flex flex-col">
+                        <span className="flex flex-col opacity-0 group-focus-within/riga:opacity-100 group-hover/riga:opacity-100 max-md:opacity-100 pointer-coarse:opacity-100">
                           <button
                             type="button"
-                            className="flex h-5 w-6 items-center justify-center text-muted hover:text-fg disabled:opacity-30"
+                            className="flex h-5 w-6 items-center justify-center text-[11px] text-muted hover:text-fg disabled:opacity-30"
                             aria-label={upWhy ? `${upLabel}. ${upWhy}` : upLabel}
                             title={upWhy ?? upLabel}
                             disabled={upOff}
@@ -641,7 +645,7 @@ function RankList(props: {
                           </button>
                           <button
                             type="button"
-                            className="flex h-5 w-6 items-center justify-center text-muted hover:text-fg disabled:opacity-30"
+                            className="flex h-5 w-6 items-center justify-center text-[11px] text-muted hover:text-fg disabled:opacity-30"
                             aria-label={downWhy ? `${downLabel}. ${downWhy}` : downLabel}
                             title={downWhy ?? downLabel}
                             disabled={downOff}
@@ -654,34 +658,34 @@ function RankList(props: {
                       {it.position}
                     </span>
                   </td>
-                  <td className="md:min-w-[300px] px-2 py-2">
+                  <td className="md:min-w-[320px] px-2 py-1.5">
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <Link to="/e/$key" params={{ key: it.key }} className={`min-w-0 font-medium break-words no-underline hover:underline ${out ? "text-muted" : "text-fg"}`}>
                         {it.title}
                       </Link>
-                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px]">
+                      <span className="text-[12px] leading-[1.6] [&>*]:mr-1.5">
                         <span className="font-mono whitespace-nowrap text-accent">{it.key}</span>
-                        <span className={`chip-fase m-${phaseTint(it.state)}`}>{it.state}</span>
-                        {it.is_mandatory && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("budget.rank.row.mandatory")}</span>}
+                        <span className={`font-semibold ${out ? "" : "text-fg"}`}>{it.state}</span>
+                        {it.is_mandatory && <span className="pillola pillola-flag">{t("budget.rank.row.mandatory")}</span>}
                         {it.pinned &&
                           (it.can_move ? (
                             <button
                               type="button"
-                              className="border border-muted px-1 text-[10.5px] text-muted hover:border-fg hover:text-fg"
+                              className="pillola hover:text-fg hover:underline"
                               title={`${t("budget.rank.row.pinnedBy", { name: it.pinned_by ?? "—", reason: it.pin_reason ?? "" })}\n${t("budget.rank.row.pinnedUndo")}`}
                               onClick={() => props.onMove(it, null)}
                             >
                               {t("budget.rank.row.pinned")}
                             </button>
                           ) : (
-                            <span className="border border-muted px-1 text-[10.5px]" title={t("budget.rank.row.pinnedBy", { name: it.pinned_by ?? "—", reason: it.pin_reason ?? "" })}>
+                            <span className="pillola" title={t("budget.rank.row.pinnedBy", { name: it.pinned_by ?? "—", reason: it.pin_reason ?? "" })}>
                               {t("budget.rank.row.pinned")}
                             </span>
                           ))}
                         <span data-why className="text-muted">{t(`lavoro.cabina.why.${why.k}` as Key, why.params)}</span>
-                      </span>
                       {/* F10: lo sponsor che manca si vede anche quando c'è l'unità, e porta dove si assegna. */}
-                      <span className="text-[11.5px] text-muted">
+                      <span className="text-muted">
+                        <span aria-hidden="true">· </span>
                         {row?.sponsor ? (
                           t("lavoro.cabina.row.sponsor", { name: row.sponsor })
                         ) : (
@@ -691,16 +695,13 @@ function RankList(props: {
                         )}
                         {row?.unit && ` · ${row.unit}`}
                       </span>
-                      {row && row.risk.length > 0 && (
-                        <span className="flex flex-wrap gap-1 text-[10.5px]">
-                          {/* Ogni avviso porta alla scheda della richiesta dove si rimedia. */}
-                          {row.risk.map((r) => (
-                            <Link key={r} to="/e/$key" params={{ key: it.key }} search={{ scheda: RISK_TAB[r] ?? "dettagli" }} className="border border-flag px-1 text-flag no-underline hover:underline">
-                              {t(`lavoro.cabina.risk.${r}`)}
-                            </Link>
-                          ))}
-                        </span>
-                      )}
+                      {/* Ogni avviso porta alla scheda della richiesta dove si rimedia. */}
+                      {row?.risk.map((r) => (
+                        <Link key={r} to="/e/$key" params={{ key: it.key }} search={{ scheda: RISK_TAB[r] ?? "dettagli" }} className="pillola pillola-flag no-underline hover:underline">
+                          {t(`lavoro.cabina.risk.${r}`)}
+                        </Link>
+                      ))}
+                      </span>
                       <span className="text-[11.5px] text-muted md:hidden">
                         {it.score != null ? `${fmtNumber(it.score, { maximumFractionDigits: 1 })} · ` : ""}
                         {euroRange(it.estimate_low_cents, it.estimate_high_cents)}
@@ -709,14 +710,16 @@ function RankList(props: {
                     </span>
                   </td>
                   <td className="hidden px-2 py-2 whitespace-nowrap md:table-cell">
-                    {it.score != null && !it.score_stale && !out ? (
+                    {it.score == null ? (
+                      <span className="block text-right">—</span>
+                    ) : !it.score_stale ? (
                       <Punteggio value={it.score} text={fmtNumber(it.score, { maximumFractionDigits: 1 })} />
                     ) : (
                       <ScoreBar value={it.score} stale={it.score_stale} dim={out} />
                     )}
                   </td>
-                  <td title={rangeTitle(it.estimate_low_cents, it.estimate_high_cents)} className="hidden px-2 py-2 text-right font-mono text-[12.5px] whitespace-nowrap md:table-cell">{euroRange(it.estimate_low_cents, it.estimate_high_cents)}</td>
-                  <td className="hidden px-2 py-2 text-right font-mono text-[12.5px] whitespace-nowrap xl:table-cell">
+                  <td title={rangeTitle(it.estimate_low_cents, it.estimate_high_cents)} className="hidden px-2 py-2 text-right text-[13px] whitespace-nowrap md:table-cell">{euroRange(it.estimate_low_cents, it.estimate_high_cents)}</td>
+                  <td className="hidden px-2 py-2 text-right text-[13px] whitespace-nowrap xl:table-cell">
                     {it.value_per_cost != null ? fmtNumber(it.value_per_cost, { maximumFractionDigits: 1 }) : "—"}
                   </td>
                   <td className="hidden px-2 py-2 text-[12.5px] whitespace-nowrap lg:table-cell">
@@ -728,10 +731,10 @@ function RankList(props: {
                       "—"
                     )}
                   </td>
-                  <td title={it.estimate_cents == null ? undefined : moneyExact(cumulative)} className="hidden px-2 py-2 text-right font-mono text-[12px] whitespace-nowrap text-muted xl:table-cell">
+                  <td title={it.estimate_cents == null ? undefined : moneyExact(cumulative)} className="hidden px-2 py-2 text-right text-[13px] whitespace-nowrap text-muted xl:table-cell">
                     {it.estimate_cents == null ? t("budget.rank.row.noEstimate") : euro(cumulative)}
                   </td>
-                  <td className="hidden px-2 py-2 font-mono text-[12px] whitespace-nowrap lg:table-cell">
+                  <td className="hidden px-2 py-2 text-[12.5px] whitespace-nowrap lg:table-cell">
                     {win?.start && win.end ? `${date(win.start)} – ${date(win.end)}` : "—"}
                   </td>
                   <td className="py-0.5 pl-2">
@@ -783,9 +786,15 @@ function CapacityPanel(props: {
   if (cab.teams.length === 0) return null;
   const sorted = ev.teams.slice().sort((a, b) => b.peak - a.peak);
   const focus = sorted.find((s) => s.id === props.team) ?? null;
+  const oltre = sorted.filter((s) => s.overloaded);
   return (
-    <section aria-label={t("lavoro.cabina.capacity")} className="flex flex-col gap-2">
-      <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.capacity")}</h2>
+    <section aria-label={t("lavoro.cabina.capacity")} className="flex flex-col">
+      <Gruppo
+        id="portafoglio-capacita"
+        title={t("lavoro.cabina.capacity")}
+        apriOra={focus?.id}
+        riepilogo={oltre.length > 0 ? <span className="font-semibold text-danger">{oltre.map((s) => `${s.name} ${pct(s.peak)}`).join(" · ")}</span> : t("lavoro.cabina.withinCapacity")}
+      >
       <p className="m-0 text-[12.5px] text-muted">{t("lavoro.cabina.capacityHelp")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {sorted.map((s) => (
@@ -810,6 +819,7 @@ function CapacityPanel(props: {
         ))}
       </ul>
       {focus && <WhoOccupies cab={cab} items={items} cut={cut} stat={focus} mandatoryFirst={props.mandatoryFirst} onMove={props.onMove} onClose={() => props.onTeam(null)} />}
+      </Gruppo>
     </section>
   );
 }
@@ -907,8 +917,8 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
   const B = resolve(b);
   const options = [{ value: CURRENT, label: t("lavoro.cabina.sc.current") }, ...list.map((s: PortfolioScenario) => ({ value: s.id, label: s.name }))];
   return (
-    <section aria-label={t("lavoro.cabina.scenarios")} className="flex flex-col gap-3">
-      <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.scenarios")}</h2>
+    <section aria-label={t("lavoro.cabina.scenarios")} className="flex flex-col">
+      <Gruppo id="portafoglio-scenari" title={t("lavoro.cabina.scenarios")} count={list.length || undefined}>
       {cab.ranking.can_admin && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -956,6 +966,7 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
           {A && B && <Compare A={A} B={B} total={items.length} />}
         </>
       )}
+      </Gruppo>
     </section>
   );
 }

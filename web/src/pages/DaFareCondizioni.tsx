@@ -12,11 +12,11 @@ export const CONDITIONS_ID = "da-fare-condizioni";
 export function DaFareCondizioni({ items }: { items: ConditionTodo[] }) {
   const t = useT();
   return (
-    <Section module="demand" id={CONDITIONS_ID} title={t("comitati.dafare.titolo")} count={items.length} hint={t("comitati.dafare.aiuto")}>
+    <Section id={CONDITIONS_ID} title={t("comitati.dafare.titolo")} count={items.length} hint={t("comitati.dafare.aiuto")}>
       {items.map((c) => (
         <Card key={c.id} label={c.text}>
           <div className="flex flex-col gap-0.5" data-testid="dafare-condizione">
-            <span className="text-[16px] font-semibold break-words">{c.text}</span>
+            <span className="text-[15px] font-semibold break-words">{c.text}</span>
             <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted">
               <Link to="/e/$key" params={{ key: c.element_key }} className="font-mono font-medium text-accent no-underline hover:underline">
                 {c.element_key}

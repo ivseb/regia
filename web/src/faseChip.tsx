@@ -32,13 +32,13 @@ export function FaseChip({ states, current, bare = false }: { states?: State[] |
   );
 }
 
-/** Punteggio 0-100: mini-barra e numero; verde da 60 in su, altrimenti budget. */
+/** Punteggio 0-100: mini-barra neutra e numero. */
 export function Punteggio({ value, text }: { value: number; text: string }) {
   const w = Math.max(0, Math.min(100, value));
   return (
     <span className="inline-flex items-center gap-[7px]">
       <span className="mini-barra" aria-hidden="true">
-        <i style={{ width: `${w}%`, ["--sc" as string]: value >= 60 ? "var(--m-devsecops)" : "var(--m-budget)" }} />
+        <i style={{ width: `${w}%`, ["--sc" as string]: "var(--muted)" }} />
       </span>
       <span className="tabular">{text}</span>
     </span>
