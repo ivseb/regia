@@ -3,7 +3,7 @@
 // principale con descrizione e schede; colonna laterale stretta con fase, campi, persone,
 // date, collegamenti e osservatori. Telefono: una colonna, i campi in alto e le schede in una
 // barra scorrevole. Riusa le sezioni del dettaglio (ElementSections, Collaboration, ecc.).
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type ElementDetail } from "../api";
@@ -412,7 +412,6 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   const [asking, setAsking] = useState(false);
   // Nel progetto e nella richiesta i passaggi indietro o di uscita («Respingi», «Sospendi», «Ritira») stanno in «Altro»:
   // la scelta apre la conferma sotto la testata.
-  const inAltro = el.type === "project" || el.type === "business_request";
   const [pick, setPick] = useState<{ to: string; n: number } | null>(null);
   // «Porta a un comitato…» (P14): la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
   const [booking, setBooking] = useState(false);
@@ -420,14 +419,16 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   const [workAction, setWorkAction] = useState<WorkAction | null>(null);
   const workActions = useWorkActions(detail);
   const porta = usePortaAComitato(detail);
-  const quietMoves = inAltro
-    ? (detail.transitions as Passaggio[]).filter(vaInAltro).map((x) => ({
-        to: x.to,
-        label: x.label,
-        line: backLine(x, detail, nm, t),
-        blocked: x.blocked.length > 0 && !x.can_override ? x.blocked.join("; ") : null,
-      }))
-    : [];
+  // I passaggi in uscita (sospendere, annullare, respingere) stanno in «Altro»: in vista resta il passo avanti. Negli altri
+  // tipi solo se qualcosa resta in vista: un incidente chiuso con il solo «Riapri» lo tiene come pulsante.
+  const moves = detail.transitions as Passaggio[];
+  const inAltro = el.type === "project" || el.type === "business_request" || moves.some((x) => !vaInAltro(x));
+  const quietMoves = (inAltro ? moves.filter(vaInAltro) : []).map((x) => ({
+    to: x.to,
+    label: x.label,
+    line: backLine(x, detail, nm, t),
+    blocked: x.blocked.length > 0 && !x.can_override ? x.blocked.join("; ") : null,
+  }));
   const chiarimenti = useChiarimenti(detail);
   const proposte = useProposteComitato(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
@@ -845,39 +846,65 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
 // Schede
 
 /**
- * Le schede dell'elemento. Il progetto le raggruppa per domanda (P7): in alto «Avanzamento · Piano · Storia», sotto le
- * schede del gruppo aperto. Gli altri tipi hanno la riga unica di sempre.
+ * Le schede dell'elemento. Il progetto le raggruppa per domanda (P7): «Avanzamento · Piano · Storia». Tutto sta in una
+ * riga sola: il gruppo aperto mostra le sue schede subito dopo il suo nome, gli altri sono un nome da cliccare.
+ * Gli altri tipi hanno la riga unica di sempre.
  */
 function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
   const t = useT();
+  const bar = useRef<HTMLDivElement>(null);
   const groups = raggruppa(type, tabs);
+  useEffect(() => {
+    const b = bar.current;
+    const on = b?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (b && on) b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2);
+  }, [active]);
   if (!groups) return <Tabs tabs={tabs} active={active} onTab={onTab} />;
   const open = gruppoDi(groups, active) ?? groups[0];
   const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
   return (
-    <div className="flex min-w-0 flex-col gap-2.5" data-testid="schede-gruppi">
-      <nav aria-label={t("progetti.gruppi.aria")} className="flex flex-wrap gap-x-6 gap-y-1 border-b-2 border-rule">
-        {groups.map((g) => {
-          const on = g.key === open.key;
-          // Un conto sul gruppo: le approvazioni (la decisione in attesa si vede anche da qui).
-          const count = g.tabs.reduce((n, x) => n + (x.count ?? 0), 0);
-          return (
+    <nav ref={bar} aria-label={t("progetti.gruppi.aria")} data-testid="schede-gruppi" className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:px-0">
+      {groups.map((g) => {
+        const on = g.key === open.key;
+        // Un conto sul gruppo chiuso: le approvazioni (la decisione in attesa si vede anche da qui).
+        const count = g.tabs.reduce((n, x) => n + (x.count ?? 0), 0);
+        return (
+          <Fragment key={g.key}>
             <button
-              key={g.key}
               type="button"
               aria-current={on ? "true" : undefined}
               data-gruppo={g.key}
-              className={`touch-44 -mb-0.5 inline-flex items-center border-b-[3px] pb-1.5 text-[15px] md:min-h-0 ${on ? "border-fg font-semibold" : "border-transparent text-muted hover:text-fg"}`}
+              className={`shrink-0 pb-2.5 whitespace-nowrap ${on ? "text-[12.5px] font-semibold text-muted" : "text-muted hover:text-fg"} ${g !== groups[0] ? "border-l border-hair pl-5" : ""}`}
               onClick={() => !on && onTab(g.tabs[0].key)}
             >
               {label(g.key)}
-              {!!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
+              {on ? <span aria-hidden="true">:</span> : !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
             </button>
-          );
-        })}
-      </nav>
-      {open.tabs.length > 1 && <Tabs tabs={open.tabs} active={active} onTab={onTab} wrap />}
-    </div>
+            {on && (
+              <div role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="flex shrink-0 gap-5">
+                {g.tabs.map((tb) => {
+                  const sel = tb.key === active;
+                  return (
+                    <button
+                      key={tb.key}
+                      id={`tab-${tb.key}`}
+                      role="tab"
+                      aria-selected={sel}
+                      aria-controls={`scheda-${tb.key}`}
+                      className={`shrink-0 pb-2.5 whitespace-nowrap ${sel ? "border-b-2 border-fg font-semibold" : "text-muted hover:text-fg"}`}
+                      onClick={() => onTab(tb.key)}
+                    >
+                      {tb.label}
+                      {!!tb.count && <span className="ml-1.5 font-mono text-[11px] tabular">{tb.count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+    </nav>
   );
 }
 

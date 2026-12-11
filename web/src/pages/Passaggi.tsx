@@ -122,6 +122,29 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
   if (list.length === 0 && others.length === 0) return doneNote || null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   const shown = list.filter((x) => !inMenu(x));
+  // La riga sotto ogni pulsante; quella uguale per due o più pulsanti (di solito «Lo forzi da amministratore: spetta a…»)
+  // si scrive una volta sola sotto la fila, non ripetuta sotto ciascuno.
+  const lineOf = (t: Passaggio): { text: string; flag: boolean; testId: string } | null => {
+    const blocked = t.blocked.length > 0 && !t.can_override;
+    const forced = t.blocked.length > 0 && !!t.can_override;
+    const isReview = !!rev && t === rev.review && !blocked && !forced;
+    const text = isReview
+      ? reviewer
+        ? tr("lavoro.vista.chiRivede", { who: reviewer })
+        : tr("lavoro.vista.chiRivedeChiPuo")
+      : forced
+      ? tr("ufficio.passaggio.line")
+      : t.override
+        ? tr("passaggi.override.line", { roles: t.roles ?? "" })
+        : backLine(t, detail, nm, tr);
+    return text ? { text, flag: !!t.override || forced, testId: forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega" } : null;
+  };
+  const lineCount = new Map<string, number>();
+  for (const x of shown) {
+    const l = lineOf(x);
+    if (l) lineCount.set(l.text, (lineCount.get(l.text) ?? 0) + 1);
+  }
+  const shared = [...lineCount].filter(([, n]) => n > 1).map(([text]) => text);
   return (
     <div className="flex flex-col gap-2">
       {doneNote}
@@ -135,15 +158,8 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
           const isReview = !!rev && t === rev.review && !blocked && !forced;
-          const line = isReview
-            ? reviewer
-              ? tr("lavoro.vista.chiRivede", { who: reviewer })
-              : tr("lavoro.vista.chiRivedeChiPuo")
-            : forced
-            ? tr("ufficio.passaggio.line")
-            : t.override
-              ? tr("passaggi.override.line", { roles: t.roles ?? "" })
-              : backLine(t, detail, nm, tr);
+          const own = lineOf(t);
+          const line = own && !shared.includes(own.text) ? own.text : null;
           return (
             <span key={t.to} className={line ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
             <button
@@ -160,11 +176,19 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
             {line && (
               <span
                 className={`text-[12px] ${t.override || forced ? "font-semibold text-flag" : "text-muted"}`}
-                data-testid={forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega"}
+                data-testid={own?.testId}
               >
                 {line}
               </span>
             )}
+            </span>
+          );
+        })}
+        {shared.map((text) => {
+          const first = shown.map(lineOf).find((l) => l?.text === text)!;
+          return (
+            <span key={text} className={`basis-full text-[12px] ${first.flag ? "font-semibold text-flag" : "text-muted"}`} data-testid={first.testId}>
+              {text}
             </span>
           );
         })}
