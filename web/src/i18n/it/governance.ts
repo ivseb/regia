@@ -1076,7 +1076,7 @@ export default {
   "governance.riskdetail.nessun_contratto": "Nessun contratto.",
   "governance.riskdetail.nessun_controllo_collegato_i_controlli": "Nessun controllo collegato: i controlli arrivano con il catalogo della conformità.",
   "governance.riskdetail.nessuna": "nessuna",
-  "governance.riskdetail.nessuna_applicazione_asset_o_fornitore": "Nessuna applicazione, asset o fornitore collegato.",
+  "governance.riskdetail.nessuna_applicazione_asset_o_fornitore": "Nessuna applicazione, asset, fornitore, progetto o richiesta collegati.",
   "governance.riskdetail.nessuna_applicazione_collegata": "Nessuna applicazione collegata.",
   "governance.riskdetail.nessuna_applicazione_o_asset_collegato": "Nessuna applicazione o asset collegato.",
   "governance.riskdetail.nessuna_azione_correttiva": "Nessuna azione correttiva.",

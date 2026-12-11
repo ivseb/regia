@@ -20,6 +20,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
+import { RisksList, useCanManageRisks } from "./RischiProgetto";
 import { RitornoRichiesta } from "./RitornoRichiesta";
 import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../help";
@@ -30,6 +31,7 @@ const projectReports = reportsOf("project");
 
 export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
   const t = useT();
+  const canRisks = useCanManageRisks();
   const conflictText = useConflictText();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
@@ -52,7 +54,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     changes: noChanges,
     conflicts: conflicts.length === 0,
     waiting: !!waiting.data && waiting.data.items.length === 0 && !hadWaiting,
-    risks: n.risks.length === 0,
+    // Se chi guarda può collegarne uno, il riquadro resta: dentro c'è il comando.
+    risks: n.risks.length === 0 && !canRisks,
     roles: n.missing_roles.length === 0,
     byMode: n.by_mode.length === 0,
   };
@@ -182,7 +185,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
             {!emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
-              <ul className="m-0 list-none p-0">{n.risks.map((r) => <li key={r.id} className="border-b border-hair py-1"><ItemLink itemKey={r.key} title={r.title} /></li>)}</ul>
+              <RisksList refKey={refKey} risks={n.risks} canManage={canRisks} />
             </Block>}
             {/* Se il semaforo li nomina già (con «Assegna») non si ripetono qui. */}
             {!emptyBlocks.roles && !n.reasons.includes("missing_roles") && (

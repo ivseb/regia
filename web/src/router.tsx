@@ -998,6 +998,8 @@ export type RisksSearch = {
   tutti?: boolean;
   gravi?: boolean;
   segnala?: boolean;
+  /** Elemento (progetto o richiesta) a cui il rischio nuovo si collega fin dall'inizio. */
+  per?: string;
 };
 const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
 export const risksRoute = createRoute({
@@ -1018,6 +1020,7 @@ export const risksRoute = createRoute({
     tutti: s.tutti === true || s.tutti === "true" || s.tutti === 1 ? true : undefined,
     gravi: s.gravi === true || s.gravi === "true" || s.gravi === 1 ? true : undefined,
     segnala: s.segnala === true || s.segnala === "true" || s.segnala === 1 ? true : undefined,
+    per: str(s.per),
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();

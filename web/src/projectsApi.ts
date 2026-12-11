@@ -202,6 +202,8 @@ export type ItemRef = {
   progress: number;
   state: string;
   restricted?: boolean;
+  /** Per un rischio: il progetto o la richiesta a cui è collegato. */
+  via?: string;
 };
 
 export type Blocked = { item: ItemRef; waits_on: ItemRef; reason: "waiting" | "violated"; dep_kind: DepKind };
@@ -333,6 +335,8 @@ export type PlanItemView = PlanItem & {
   can_edit: boolean;
   /** Il responsabile della voce aggiorna avanzamento e date del suo perimetro. */
   can_update: boolean;
+  /** Id delle epic che hanno il work package come genitore: sono quelle che si staccano a mano. */
+  own_epics: string[];
   /** Il work package aspetta che il responsabile lo accetti: chi (nomi) e di quale team. */
   awaiting?: { who: string[]; team: string | null } | null;
 };
@@ -711,6 +715,14 @@ export const projectsApi = {
     call<PlanItemView>("POST", `/plan-items/${q(id)}/progress`, { percent, note, ...(date ? { date } : {}) }),
   /** Crea (se manca) l'epic del work package agile sulla board del team. */
   createEpic: (id: string) => call<Element>("POST", `/plan-items/${q(id)}/epic`),
+  /** Collega un'epic che c'è già al work package agile; la stacca. */
+  linkEpic: (id: string, epic: string) => call<PlanItemView>("POST", `/plan-items/${q(id)}/epics`, { epic }),
+  unlinkEpic: (id: string, epic: string) => call<PlanItemView>("DELETE", `/plan-items/${q(id)}/epics/${q(epic)}`),
+  /** Toglie la richiesta dal progetto. */
+  detachRequest: (ref: string, request: string) => call<void>("DELETE", `/projects/${q(ref)}/requests/${q(request)}`),
+  /** Titolo, scadenza e milestone di un deliverable ancora da consegnare ("" toglie scadenza e milestone). */
+  updateDeliverable: (id: string, d: { title?: string; due?: string; milestone_id?: string }) =>
+    call<SupplierView>("PATCH", `/deliverables/${q(id)}`, d).then(veilSupplier),
 
   updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number; reason?: string }) => call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
   deletePhase: (id: string) => call<void>("DELETE", `/plan-phases/${q(id)}`),

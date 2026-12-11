@@ -419,7 +419,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           )}
         </span>
       </div>
-      {creating && <NewRisk admin={admin} onDone={() => setCreating(false)} />}
+      {creating && <NewRisk admin={admin} forKey={s.per} onDone={() => setCreating(false)} />}
       <ErrorNote error={reg.error} />
       {r && r.items.length === 0 && (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
         <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
@@ -511,7 +511,7 @@ function RiskReported({ refKey, onAgain, onClose }: { refKey: string; onAgain: (
   );
 }
 
-function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
+function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean; forKey?: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const cfg = useQuery({ queryKey: ["risk", "config"], queryFn: riskApi.config });
@@ -535,7 +535,7 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
         matrix: m?.key,
         ...(l && i ? { inherent_likelihood: l, inherent_impact: i } : {}),
         owner_id: admin ? owner || undefined : undefined,
-        targets: app ? [app] : undefined,
+        targets: [app, forKey].filter((x): x is string => !!x).length ? [app, forKey].filter((x): x is string => !!x) : undefined,
       }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["risk"] });
@@ -633,6 +633,7 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
           <EntitySelect kind="application" noneLabel="—" className="field" value={app} onChange={(v) => setApp(v)} />
         </label>
       </div>
+      {forKey && <p className="m-0 text-[13px]" data-testid="rischio-per">{tr("progetti.gestibili.risk.per", { key: forKey })}</p>}
       {!admin && <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.risk.nota")}</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={create.isPending}>{admin ? tr("governance.risks.crea_il_rischio") : tr("usabilita.b4.risk.invia")}</button>

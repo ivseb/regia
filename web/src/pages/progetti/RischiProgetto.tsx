@@ -1,0 +1,99 @@
+// Riquadro «Rischi» della Panoramica: i rischi del progetto e delle sue richieste, con il comando per
+// collegarne uno che c'è, crearne uno nuovo (già legato al progetto) e toglierlo. I comandi li vede chi
+// ha i permessi dei rischi (gli stessi del server).
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useT } from "../../i18n/react";
+import { EntitySelect } from "../../select";
+import { riskApi } from "../../riskApi";
+import { projectKeys, type ItemRef } from "../../projectsApi";
+import { ErrorNote } from "../../ui";
+import { useMe } from "../../shell";
+import { ItemLink } from "./shared";
+import { ConfirmStep } from "./ConfirmStep";
+
+/** Chi può collegare e togliere i rischi: lo stesso permesso del server (`risk.admin`, o l'amministratore). */
+export function useCanManageRisks(): boolean {
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  return perms.includes("*") || perms.includes("tenant.admin") || perms.includes("risk.admin");
+}
+
+/** «Collega un rischio che c'è» (ricerca) e «Nuovo rischio» (porta alla creazione con il progetto già scelto). */
+export function RiskAdd({ refKey }: { refKey: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState("");
+  const link = useMutation({
+    mutationFn: (risk: string) => riskApi.linkRisk(risk, refKey),
+    onSuccess: async () => {
+      setPick("");
+      setOpen(false);
+      await qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) });
+    },
+  });
+  return (
+    <div className="flex flex-col gap-2" data-testid="rischi-aggiungi">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn touch-44" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="rischi-collega">
+          {t("progetti.gestibili.risk.link")}
+        </button>
+        <Link to="/rischi" search={{ tab: "rischi", segnala: true, per: refKey }} className="btn touch-44 no-underline" data-testid="rischi-nuovo">
+          {t("progetti.gestibili.risk.new")}
+        </Link>
+      </div>
+      {open && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pick) link.mutate(pick);
+          }}
+        >
+          <EntitySelect kind="element" types={["risk"]} className="field max-w-sm" aria-label={t("progetti.gestibili.risk.search")} placeholder={t("progetti.gestibili.risk.search")} value={pick} onChange={setPick} data-testid="rischi-cerca" />
+          <button className="btn btn-primary touch-44" disabled={!pick || link.isPending}>
+            {t("progetti.gestibili.risk.attach")}
+          </button>
+        </form>
+      )}
+      <ErrorNote error={link.error} />
+    </div>
+  );
+}
+
+/** Contenuto del riquadro quando ci sono rischi (o quando è vuoto ma chi guarda può aggiungerne). */
+export function RisksList({ refKey, risks, canManage }: { refKey: string; risks: ItemRef[]; canManage: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const unlink = useMutation({
+    mutationFn: (r: ItemRef) => riskApi.unlinkRisk(r.key, r.via || refKey),
+    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) }),
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      {risks.length > 0 && (
+        <ul className="m-0 list-none p-0">
+          {risks.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-1">
+              <ItemLink itemKey={r.key} title={r.title} />
+              {canManage && (
+                <ConfirmStep
+                  primary={false}
+                  label={t("progetti.gestibili.risk.remove")}
+                  question={t(r.via && r.via !== refKey ? "progetti.gestibili.risk.removeAskRequest" : "progetti.gestibili.risk.removeAsk", { key: r.key, via: r.via ?? refKey })}
+                  confirmLabel={t("progetti.gestibili.risk.removeYes")}
+                  onConfirm={() => unlink.mutate(r)}
+                  disabled={unlink.isPending}
+                  testId={`rischio-togli-${r.key}`}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorNote error={unlink.error} />
+      {canManage && <RiskAdd refKey={refKey} />}
+    </div>
+  );
+}

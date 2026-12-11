@@ -34,7 +34,7 @@ export default {
   "selettori.evidenza.perimetro.application": "Applicazione",
   "selettori.evidenza.perimetro.process": "Processo",
   "selettori.evidenza.perimetro.legal_entity": "Entità legale",
-  "selettori.rischio.esposti": "Applicazione, asset, fornitore o controllo da collegare",
+  "selettori.rischio.esposti": "Applicazione, asset, fornitore, progetto, richiesta o controllo da collegare",
   "selettori.rischio.impattati": "Applicazione, asset o rischio da collegare",
   "selettori.ciclo.sconosciuto": "Regia non conosce un change con il numero {number}: i test entrano nella certificazione e nel gate solo quando la pipeline lo invia. Controlla che sia scritto bene.",
   "selettori.ciclo.vaBene": "Il numero è giusto",

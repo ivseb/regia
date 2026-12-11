@@ -273,7 +273,7 @@ export default {
   "errors.validation.risk.incident_link_kind": "Un incidente si collega ad applicazioni, asset (servizi) o rischi (non a «{kind}»).",
   "errors.validation.risk.incidents_not_configured": "Gli incidenti non sono configurati in questa organizzazione.",
   "errors.validation.risk.levels_order": "I valori dei livelli vanno da 1 a {n}, in ordine.",
-  "errors.validation.risk.link_target_kind": "Un rischio si collega ad applicazioni, asset, fornitori ICT o controlli (non a «{kind}»).",
+  "errors.validation.risk.link_target_kind": "Un rischio si collega ad applicazioni, asset, fornitori ICT, progetti, richieste o controlli (non a «{kind}»).",
   "errors.validation.risk.matrix_levels": "Probabilità da 1 a {likelihood} e impatto da 1 a {impact}.",
   "errors.validation.risk.matrix_levels_in_use": "{n} rischi usano livelli che la nuova matrice non ha: rivalutali prima.",
   "errors.validation.risk.matrix_missing": "Nessuna matrice di rischio configurata.",

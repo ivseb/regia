@@ -120,6 +120,8 @@ type Item struct {
 	// CanRemind: chi pianifica può sollecitare l'autore; Reminded: l'autore è già stato sollecitato nelle ultime 24 ore.
 	CanRemind bool `json:"can_remind"`
 	Reminded  bool `json:"reminded"`
+	// CanChangeAuthor: chi pianifica può cambiare l'autore finché il documento non è approvato.
+	CanChangeAuthor bool `json:"can_change_author"`
 }
 
 // View è la scheda del piano documentale di un progetto.
@@ -237,6 +239,7 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 				v.Missing++
 			}
 		}
+		it.CanChangeAuthor = planner && it.Required && (it.Status == "pending" || it.Status == "delivered")
 		it.CanRemind = planner && it.Required && !it.Approved && it.PageKey != "" && (it.Status == "pending" || it.Status == "delivered") &&
 			(authorGroup != nil || (authorMember != nil && *authorMember != actor.MemberID))
 		if it.Required && !it.Approved && !it.HasApprover {

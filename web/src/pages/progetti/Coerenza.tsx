@@ -11,6 +11,7 @@ import { ErrorNote, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectKeys, projectsApi, type Coherence, type Overview } from "../../projectsApi";
 import { ItemLink } from "./shared";
+import { ConfirmStep } from "./ConfirmStep";
 import { CondizioniAperte } from "../comitati/CondizioniAperte";
 
 export function ProjectFrame({ data, refKey, part = "all" }: { data: Overview; refKey: string; part?: "all" | "alert" | "rest" }) {
@@ -155,6 +156,19 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
     }
   };
   const items = candidates.data?.items ?? [];
+  // «Togli dal progetto»: i work package nati dagli impatti restano; dopo, la richiesta torna fra quelle da collegare.
+  const detach = async (key: string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await projectsApi.detachRequest(refKey, key);
+      await Promise.all([refresh(), candidates.refetch()]);
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Block title={t("progetti.richieste.title")} testId="panoramica-richieste">
       {list.length === 0 ? (
@@ -172,6 +186,17 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
                 </Link>
               )}
               {!r.restricted && <span className="text-[12.5px] text-muted">{r.state}</span>}
+              {!r.restricted && data.can_edit && (
+                <ConfirmStep
+                  primary={false}
+                  label={t("progetti.gestibili.request.detach")}
+                  question={t("progetti.gestibili.request.detachAsk", { key: r.key })}
+                  confirmLabel={t("progetti.gestibili.request.detachYes")}
+                  onConfirm={() => void detach(r.key)}
+                  disabled={busy}
+                  testId={`richiesta-togli-${r.key}`}
+                />
+              )}
             </li>
           ))}
         </ul>

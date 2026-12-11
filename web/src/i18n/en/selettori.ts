@@ -34,7 +34,7 @@ export default {
   "selettori.evidenza.perimetro.application": "Application",
   "selettori.evidenza.perimetro.process": "Process",
   "selettori.evidenza.perimetro.legal_entity": "Legal entity",
-  "selettori.rischio.esposti": "Application, asset, supplier or control to link",
+  "selettori.rischio.esposti": "Application, asset, supplier, project, request or control to link",
   "selettori.rischio.impattati": "Application, asset or risk to link",
   "selettori.ciclo.sconosciuto": "Regia knows no change numbered {number}: the tests count for the certification and the gate only once the pipeline sends it. Check the spelling.",
   "selettori.ciclo.vaBene": "The number is right",

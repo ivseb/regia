@@ -218,6 +218,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{ref}/requests", inTenant(s.attachRequest))
 	// Terza ondata di correzioni di usabilità (progetti e fornitori): progetti_rettifiche.go.
 	s.projectFixRoutes(mux)
+	s.projectManageRoutes(mux)
 	// La richiesta: il suo progetto (o se può diventarlo) e «Crea il progetto».
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/project", inTenant(s.requestProject))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", inTenant(s.projectFromRequest))

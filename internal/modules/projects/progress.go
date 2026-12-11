@@ -296,6 +296,8 @@ type ItemRef struct {
 	State    string  `json:"state"`
 	// Restricted: voce che l'attore non può leggere (senza titolo né team).
 	Restricted bool `json:"restricted,omitempty"`
+	// Via: per un rischio, il riferimento del progetto o della richiesta a cui è collegato (serve a toglierlo).
+	Via string `json:"via,omitempty"`
 }
 
 // Blocked è una voce che aspetta un predecessore non chiuso (waiting) o che non rispetta
@@ -642,22 +644,23 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
 	}
-	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, '')
+	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, ''), v.ref
 		from relations rel
 		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
 		  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end
+		join elements v on v.tenant_id = rel.tenant_id and v.id = case when rel.source_id = any($1::uuid[]) then rel.source_id else rel.target_id end
 		join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
 		join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
 		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
 		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id limit 20`, append([]string{p.Project.ID}, reqIDs...))
+		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, append([]string{p.Project.ID}, reqIDs...))
 	if err != nil {
 		return nil, err
 	}
 	if n.Risks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ItemRef, error) {
 		ir := ItemRef{Kind: "risk"}
-		err := r.Scan(&ir.ID, &ir.Key, &ir.Title, &ir.State)
+		err := r.Scan(&ir.ID, &ir.Key, &ir.Title, &ir.State, &ir.Via)
 		return ir, err
 	}); err != nil {
 		return nil, err

@@ -498,6 +498,15 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
+	// Un work package con SAL dichiarati o deliverable già consegnati non sparisce: fanno prova. Lo si annulla.
+	var proofs bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from ext_progress_claim where work_package_id = $1)
+		or exists (select 1 from ext_deliverable where work_package_id = $1 and status in ('delivered', 'accepted'))`, el.ID).Scan(&proofs); err != nil {
+		return err
+	}
+	if proofs {
+		return engine.InvalidCode("validation.projects.item_has_proofs", "item", "%s ha SAL o deliverable già consegnati: non si elimina, si annulla", el.Key)
+	}
 	if _, err := tx.Exec(ctx, `update elements set deleted_at = now(), version = version + 1, updated_by = $2
 		where (id = $1 or id in (select element_id from ext_plan_activity where work_package_id = $1)) and deleted_at is null`,
 		el.ID, nullable(actor.MemberID)); err != nil {
@@ -718,6 +727,8 @@ type ItemView struct {
 	CanUpdate bool    `json:"can_update"` // avanzamento e date del proprio perimetro
 	// Awaiting: il work package aspetta che il responsabile lo accetti (attesa_accettazione.go).
 	Awaiting *Awaiting `json:"awaiting,omitempty"`
+	// OwnEpics: gli id delle epic che hanno il work package come genitore: sono quelle che si possono staccare.
+	OwnEpics []string `json:"own_epics"`
 }
 
 // ItemView restituisce la voce di piano (ErrNotFound se l'elemento non è una voce di piano).
@@ -759,6 +770,9 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if out.Awaiting, err = s.awaitingOf(ctx, tx, el, &out.Item); err != nil {
+		return nil, err
+	}
+	if out.OwnEpics, err = ownEpics(ctx, tx, el.ID, out.Epics); err != nil {
 		return nil, err
 	}
 	return out, nil

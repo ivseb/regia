@@ -270,7 +270,7 @@ export default {
   "errors.validation.risk.incident_link_kind": "An incident links to applications, assets (services), or risks (not to “{kind}”).",
   "errors.validation.risk.incidents_not_configured": "Incidents aren't set up in this organization.",
   "errors.validation.risk.levels_order": "Level values run from 1 to {n}, in order.",
-  "errors.validation.risk.link_target_kind": "A risk links to applications, assets, ICT providers, or controls (not to “{kind}”).",
+  "errors.validation.risk.link_target_kind": "A risk links to applications, assets, ICT providers, projects, requests, or controls (not to “{kind}”).",
   "errors.validation.risk.matrix_levels": "Likelihood from 1 to {likelihood} and impact from 1 to {impact}.",
   "errors.validation.risk.matrix_levels_in_use": "{n} risks use levels the new matrix doesn't have. Reassess them first.",
   "errors.validation.risk.matrix_missing": "No risk matrix is configured.",

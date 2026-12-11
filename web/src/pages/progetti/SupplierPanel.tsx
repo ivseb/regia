@@ -5,7 +5,9 @@
 // qui si mostra. Terza ondata di correzioni: decide solo il PM o il PMO (G20), un'accettazione sbagliata
 // si annulla con il motivo (G24), il contatto si invita da qui (G25).
 import { useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { moneyExact } from "../../money";
@@ -14,6 +16,7 @@ import { useTypeNames } from "../../typesApi";
 import { projectKeys, projectsApi, type Claim, type Deliverable, type SupplierView } from "../../projectsApi";
 import { useClaimName } from "./shared";
 import { InviteContact, RevokeAcceptance, RevokedLine } from "./Rettifiche";
+import { ConfirmStep } from "./ConfirmStep";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
@@ -410,7 +413,7 @@ function Deliverables({ v, busy, run, itemId, projectKey }: { v: SupplierView; b
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={many}>
           {v.deliverables.map((d) => (
-            <DeliverableRow key={d.id} d={d} v={v} busy={busy} run={run} />
+            <DeliverableRow key={d.id} d={d} v={v} busy={busy} run={run} itemId={itemId} projectKey={projectKey} />
           ))}
         </ul>
       )}
@@ -419,16 +422,24 @@ function Deliverables({ v, busy, run, itemId, projectKey }: { v: SupplierView; b
   );
 }
 
-function DeliverableRow({ d, v, busy, run }: { d: Deliverable; v: SupplierView; busy: boolean; run: Run }) {
+function DeliverableRow({ d, v, busy, run, itemId, projectKey }: { d: Deliverable; v: SupplierView; busy: boolean; run: Run; itemId: string; projectKey: string }) {
   const t = useT();
   const [note, setNote] = useState("");
   const [delivering, setDelivering] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Modifica e annullamento: chi pianifica, finché il deliverable non è accettato; la modifica anche finché non è consegnato.
+  const canEdit = v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected");
+  const canCancel = v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected" || d.status === "delivered");
   const tone = d.status === "accepted" ? "text-ok" : d.status === "rejected" ? "text-danger" : d.status === "delivered" ? "text-flag" : "text-muted"; // i18n-ok: classi CSS
   const canDeliver = v.can_declare && (d.status === "pending" || d.status === "rejected");
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-2.5" data-status={d.status}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="min-w-0 break-words font-semibold">{d.title}</span>
+        {d.restricted ? (
+          <span className="min-w-0 break-words font-semibold">{d.title}</span>
+        ) : (
+          <Link to="/e/$key" params={{ key: d.key }} className="min-w-0 break-words font-semibold text-accent no-underline hover:underline" data-testid="deliverable-scheda">{d.title}</Link>
+        )}
         <span className={`font-semibold ${tone}`}>{t(`progetti.fornitori.deliverables.status.${d.status}`)}</span>
       </div>
       <span className="flex flex-wrap gap-x-4 text-[12px] text-muted">
@@ -450,6 +461,32 @@ function DeliverableRow({ d, v, busy, run }: { d: Deliverable; v: SupplierView; 
         ) : (
           <button type="button" className="btn touch-44 self-start" disabled={busy} onClick={() => setDelivering(true)}>{t("progetti.fornitori.deliverables.deliver")}</button>
         ))}
+      {editing && canEdit && <EditDeliverable d={d} projectKey={projectKey} busy={busy} run={run} onClose={() => setEditing(false)} />}
+      {!editing && (canEdit || canCancel) && (
+        <div className="flex flex-wrap gap-2">
+          {canEdit && <button type="button" className="btn touch-44" disabled={busy} onClick={() => setEditing(true)} data-testid="deliverable-modifica">{t("progetti.gestibili.deliverable.edit")}</button>}
+          {canCancel && (
+            <ConfirmStep
+              primary={false}
+              label={t("progetti.gestibili.deliverable.cancel")}
+              question={t("progetti.gestibili.deliverable.cancelAsk", { title: d.title })}
+              confirmLabel={t("progetti.gestibili.deliverable.cancelYes")}
+              disabled={busy}
+              testId={`deliverable-annulla-${d.key}`}
+              onConfirm={() =>
+                void run(async () => {
+                  // Il passaggio «Annulla» del processo del deliverable: lo stato lo aggiorna il processo stesso.
+                  const el = await api.element(d.key);
+                  const tr = el.transitions.find((x) => x.to === "Annullato") ?? el.transitions.find((x) => x.label === "Annulla");
+                  if (!tr) throw new Error(t("progetti.gestibili.deliverable.cancelNo"));
+                  await api.transition(el.element.id, tr.to);
+                  return projectsApi.supplier(itemId);
+                })
+              }
+            />
+          )}
+        </div>
+      )}
       {d.revoked_at && <RevokedLine who={d.revoked_by} when={d.revoked_at} note={d.revoke_note} />}
       {d.status === "delivered" && v.can_decide && (
         <DecisionButtons busy={busy} acceptLabel={t("progetti.fornitori.accept")} rejectLabel={t("progetti.fornitori.reject")}
@@ -461,6 +498,51 @@ function DeliverableRow({ d, v, busy, run }: { d: Deliverable; v: SupplierView; 
         <RevokeAcceptance busy={busy} help={t("progetti.rettifiche.revoke.deliverableHelp")} onRevoke={(note) => run(() => projectsApi.revokeDeliverable(d.id, note))} />
       )}
     </li>
+  );
+}
+
+/** «Modifica»: titolo, scadenza e milestone di un deliverable ancora da consegnare. */
+function EditDeliverable({ d, projectKey, busy, run, onClose }: { d: Deliverable; projectKey: string; busy: boolean; run: Run; onClose: () => void }) {
+  const t = useT();
+  const plan = useQuery({ queryKey: projectKeys.plan(projectKey), queryFn: () => projectsApi.plan(projectKey) });
+  const milestones = (plan.data?.items ?? []).filter((i) => i.kind === "milestone");
+  const [title, setTitle] = useState(d.title);
+  const [due, setDue] = useState(d.due ?? "");
+  const [ms, setMs] = useState(d.milestone_id ?? "");
+  const unchanged = title.trim() === d.title && due === (d.due ?? "") && ms === (d.milestone_id ?? "");
+  return (
+    <form
+      className="flex flex-col gap-2 border-l-2 border-accent pl-3"
+      aria-label={t("progetti.gestibili.deliverable.edit")}
+      data-testid="deliverable-modifica-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!title.trim() || unchanged) return;
+        void run(() => projectsApi.updateDeliverable(d.id, { title: title.trim(), due, milestone_id: ms })).then(onClose);
+      }}
+    >
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px_220px] sm:items-end">
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("progetti.fornitori.deliverables.titleLabel")}</span>
+          <input className="field" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("progetti.fornitori.deliverables.dueLabel")}</span>
+          <input type="date" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("progetti.fornitori.deliverables.milestoneLabel")}</span>
+          <Select className="field" value={ms} onChange={(e) => setMs(e.target.value)}>
+            <option value="">{t("progetti.fornitori.deliverables.milestoneNone")}</option>
+            {milestones.map((m) => <option key={m.id} value={m.id}>{m.key} · {m.title}</option>)}
+          </Select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary touch-44" disabled={busy || !title.trim() || unchanged}>{t("progetti.gestibili.deliverable.save")}</button>
+        <button type="button" className="btn btn-quiet touch-44" onClick={onClose}>{t("progetti.fornitori.cancel")}</button>
+      </div>
+    </form>
   );
 }
 

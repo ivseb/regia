@@ -22,6 +22,7 @@ import (
 //	POST /api/v1/projects/{ref}/document-plan/recalc          ricalcola i documenti richiesti (chi pianifica il progetto)
 //	GET  /api/v1/projects/{ref}/document-plan/dossier         fascicolo: documenti, stato, versione, approvatori, impronta, testi
 //	POST /api/v1/deliverables/{id}/complete                   l'autore completa un documento senza approvatore
+//	PUT  /api/v1/deliverables/{id}/author                     cambia l'autore (persona o gruppo) finché il documento non è approvato
 //	GET  /api/v1/plan-templates                      modelli di piano (di sistema e dell'organizzazione)
 //	PUT  /api/v1/plan-templates/{key}                crea o modifica un modello dell'organizzazione (tenant.admin)
 
@@ -48,6 +49,7 @@ func (s *Server) pianodocRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+b+"/{ref}/document-plan/dossier", inTenant(s.docPlanDossier))
 	mux.HandleFunc("POST /api/v1/deliverables/{id}/complete", inTenant(s.docPlanComplete))
 	mux.HandleFunc("POST /api/v1/deliverables/{id}/remind", inTenant(s.docPlanRemind))
+	mux.HandleFunc("PUT /api/v1/deliverables/{id}/author", inTenant(s.docPlanAuthor))
 	mux.HandleFunc("GET /api/v1/plan-templates", inTenant(s.planTemplates))
 	mux.HandleFunc("PUT /api/v1/plan-templates/{key}", inTenant(s.savePlanTemplate))
 }
@@ -107,6 +109,20 @@ func (s *Server) docPlanDossier(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) docPlanPrint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pianodoc.Doc, error) {
 		return s.pdoc.PagePrint(r.Context(), tx, actorOf(r, p), r.PathValue("key"))
+	})
+}
+
+// docPlanAuthor: «Cambia autore» (chi pianifica il progetto); risponde con la scheda aggiornata.
+func (s *Server) docPlanAuthor(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		MemberID string `json:"member_id"`
+		GroupID  string `json:"group_id"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*pianodoc.View, error) {
+		return s.pdoc.ChangeAuthor(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.MemberID, in.GroupID)
 	})
 }
 

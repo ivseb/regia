@@ -75,6 +75,8 @@ export type PlanItem = {
   /** Chi pianifica può sollecitare l'autore; reminded: già sollecitato nelle ultime 24 ore. */
   can_remind: boolean;
   reminded: boolean;
+  /** Chi pianifica cambia l'autore finché il documento non è approvato. */
+  can_change_author: boolean;
 };
 
 export type VariantNotice = { wanted: string; phase: string; reason: "finished" | "no_phase"; at?: string };
@@ -115,6 +117,7 @@ export const pianodocApi = {
   forProject: (ref: string) => call<PlanView>("GET", `/projects/${q(ref)}/document-plan`),
   recalc: (ref: string) => call<PlanView>("POST", `/projects/${q(ref)}/document-plan/recalc`),
   complete: (deliverableId: string) => call<PlanView>("POST", `/deliverables/${q(deliverableId)}/complete`),
+  changeAuthor: (deliverableId: string, who: { member_id: string } | { group_id: string }) => call<PlanView>("PUT", `/deliverables/${q(deliverableId)}/author`, who),
   remind: (deliverableId: string) => call<{ view: PlanView; already: boolean; sent: number }>("POST", `/deliverables/${q(deliverableId)}/remind`),
   dossier: (ref: string) => call<Dossier>("GET", `/projects/${q(ref)}/document-plan/dossier`),
   print: (pageKey: string) => call<PlanDoc>("GET", `/projects/document-plan/pages/${q(pageKey)}/print`),

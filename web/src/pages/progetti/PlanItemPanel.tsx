@@ -4,7 +4,7 @@
 // data della milestone e dipendenze con tipo e ritardo. Modifica il piano chi ha `can_edit`; avanzamento
 // e date del proprio perimetro li aggiorna chi ha `can_update`. Il server calcola i numeri: qui si mostrano.
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { Select, EntitySelect } from "../../select";
@@ -14,6 +14,7 @@ import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
 import { modeLock } from "./plan-logic";
 import { useClaimName, useConflictText } from "./shared";
+import { ConfirmStep } from "./ConfirmStep";
 import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
@@ -23,6 +24,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const t = useT();
   const conflictText = useConflictText();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   // La fase dell'elemento nella chiave: un passaggio dalla testata («Coinvolgi il team», «Avvia») ricarica la voce.
   const phase = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) }).data?.element.state;
   const q = useQuery({ queryKey: [...projectKeys.item(refKey), phase], queryFn: () => projectsApi.item(refKey) });
@@ -70,6 +72,17 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const accepted = item.state_category === "in_progress" || item.state_category === "done";
   const aw = item.awaiting;
   const who = aw ? aw.who.join(", ") : "";
+  // Cosa succede davvero (DeleteItem): le attività vanno con il work package, le dipendenze si tolgono; epic, SAL e
+  // deliverable non si cancellano; una voce della baseline tolta è uno scostamento di perimetro.
+  const removeQuestion = [
+    t("progetti.gestibili.remove.ask", { title: item.title }),
+    activities.length > 0 && t("progetti.gestibili.remove.activities", { count: activities.length }),
+    (item.deps.length > 0 || siblings.some((x) => x.deps.some((d) => d.id === item.id))) && t("progetti.gestibili.remove.deps"),
+    wp && item.epics.length > 0 && t("progetti.gestibili.remove.epics", { count: item.epics.length }),
+    wp && (item.deliverables > 0 || !!item.supplier_id) && t("progetti.gestibili.remove.supplier"),
+    item.in_baseline && t("progetti.gestibili.remove.baseline"),
+    t("progetti.gestibili.remove.final"),
+  ].filter(Boolean).join(" ");
   return (
     <div className="flex max-w-[1000px] flex-col gap-8">
       {wp && aw && (
@@ -133,6 +146,13 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           </>
         )}
         {item.kind !== "milestone" && (
+          <Row label={t("progetti.gestibili.assignee")}>
+            <span className="block" data-testid="voce-responsabile">
+              <Entity kind="member" label={t("progetti.gestibili.assignee")} id={item.assignee_id} name={item.assignee} canEdit={canEdit} busy={busy} onPick={(v) => patch({ assignee_id: v })} />
+            </span>
+          </Row>
+        )}
+        {item.kind !== "milestone" && (
           <Row label={t("progetti.voci.estimate")}>
             <span className="flex items-center gap-2">
               <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canEdit || busy} onSave={(n) => n != null && patch({ estimate_effort_days: n })} />
@@ -186,7 +206,20 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           <SectionTitle>{t("progetti.voci.epic.title")}</SectionTitle>
           {item.epics.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.epic.none")}</p>}
           {item.epics.map((e) => (
-            <Link key={e.id} to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">{e.key} · {e.title}</Link>
+            <span key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Link to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">{e.key} · {e.title}</Link>
+              {canEdit && item.own_epics.includes(e.id) && (
+                <ConfirmStep
+                  primary={false}
+                  label={t("progetti.gestibili.epic.detach")}
+                  question={t("progetti.gestibili.epic.detachAsk", { epic: e.key })}
+                  confirmLabel={t("progetti.gestibili.epic.detachYes")}
+                  onConfirm={() => run(() => projectsApi.unlinkEpic(item.id, e.key))}
+                  disabled={busy}
+                  testId={`epic-stacca-${e.key}`}
+                />
+              )}
+            </span>
           ))}
           {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.epic.where")}</p>}
           {item.epics.length === 0 && !accepted && <p className="m-0 text-[12px] text-muted">{t("ondata.compiti.c.wp.epicAtAcceptance")}</p>}
@@ -195,6 +228,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           ) : (
             <p className="m-0 text-[12px] text-muted">{t("progetti.voci.epic.needTeam")}</p>
           ))}
+          {canEdit && <LinkEpic busy={busy} onLink={(epic) => run(() => projectsApi.linkEpic(item.id, epic))} />}
         </section>
       )}
 
@@ -222,9 +256,60 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
 
       <Dependencies item={item} others={siblings.filter((x) => x.id !== item.id)} busy={busy} onSave={(deps) => run(() => projectsApi.setDeps(item.id, deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag }))))} />
 
+      {canEdit && (
+        <section className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4" aria-label={t("progetti.gestibili.remove.title")}>
+          <ConfirmStep
+            primary={false}
+            className="self-start"
+            label={t("progetti.gestibili.remove.label")}
+            question={removeQuestion}
+            confirmLabel={t("progetti.gestibili.remove.yes")}
+            disabled={busy}
+            testId="voce-elimina"
+            onConfirm={() =>
+              run(async () => {
+                await projectsApi.deleteItem(item.id);
+                qc.removeQueries({ queryKey: projectKeys.item(item.id) });
+                qc.removeQueries({ queryKey: projectKeys.item(refKey) });
+                await Promise.all([qc.invalidateQueries({ queryKey: projectKeys.plan(item.project.key) }), qc.invalidateQueries({ queryKey: projectKeys.overview(item.project.key) })]);
+                await navigate({ to: "/e/$key", params: { key: item.project.key } });
+              })
+            }
+          />
+        </section>
+      )}
       {!canEdit && !item.can_update && <p className="m-0 text-[12px] text-muted">{t("progetti.voci.readOnly")}</p>}
       <ErrorNote error={err} />
     </div>
+  );
+}
+
+/** «Collega un'epic che c'è»: cerca fra le epic dei team e la lega al work package. */
+function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState("");
+  if (!open)
+    return (
+      <button type="button" className="btn touch-44 self-start" disabled={busy} onClick={() => setOpen(true)} data-testid="epic-collega">
+        {t("progetti.gestibili.epic.link")}
+      </button>
+    );
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!pick) return;
+        onLink(pick);
+        setPick("");
+        setOpen(false);
+      }}
+    >
+      <EntitySelect kind="element" types={["epic"]} className="field w-full sm:w-96" aria-label={t("progetti.gestibili.epic.search")} placeholder={t("progetti.gestibili.epic.search")} value={pick} onChange={setPick} data-testid="epic-cerca" />
+      <button className="btn btn-primary touch-44" disabled={busy || !pick}>{t("progetti.gestibili.epic.attach")}</button>
+      <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>{t("progetti.governo.confirm.cancel")}</button>
+    </form>
   );
 }
 
@@ -241,7 +326,7 @@ function Row({ label, help, children }: { label: string; help?: string; children
 }
 
 function Entity({ kind, label, id, name, canEdit, busy, onPick }: {
-  kind: "team" | "application" | "supplier"; label: string; id: string | null; name: string | null; canEdit: boolean; busy: boolean; onPick: (v: string) => void;
+  kind: "team" | "application" | "supplier" | "member"; label: string; id: string | null; name: string | null; canEdit: boolean; busy: boolean; onPick: (v: string) => void;
 }) {
   const t = useT();
   if (!canEdit) return <span>{name ?? t("progetti.voci.none")}</span>;

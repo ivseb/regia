@@ -347,7 +347,7 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
     <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.collegamenti_del_rischio")}>
       <SectionTitle>{tr("governance.riskdetail.esposti_al_rischio")}</SectionTitle>
       <RefList items={r.targets} empty={tr("governance.riskdetail.nessuna_applicazione_asset_o_fornitore")} onRemove={r.can.edit ? (x) => unlink.mutate(x.key) : undefined} busy={unlink.isPending} />
-      {r.can.edit && <LinkPicker placeholder={tr("selettori.rischio.esposti")} types={["application", "logical_asset", "ict_provider", "control"]} onPick={(k) => link.mutate(k)} busy={link.isPending} testId="collega-esposto" />}
+      {r.can.edit && <LinkPicker placeholder={tr("selettori.rischio.esposti")} types={["application", "logical_asset", "ict_provider", "project", "business_request", "control"]} onPick={(k) => link.mutate(k)} busy={link.isPending} testId="collega-esposto" />}
       <RiskControlsPanel refKey={refKey} onUnlink={r.can.edit ? (k) => unlink.mutate(k) : undefined} busy={unlink.isPending} />
       <ErrorNote error={link.error ?? unlink.error} />
     </section>

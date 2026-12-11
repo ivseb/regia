@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle, date } from "../../ui";
+import { EntitySelect } from "../../select";
 import { projectKeys, projectsApi } from "../../projectsApi";
 import { useT } from "../../i18n/react";
 import { pianodocApi, type PlanItem } from "../../pianodocApi";
@@ -74,6 +75,7 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
                 {(x.reminded || nudged[x.id]) && <span className="text-[12px] text-muted" role="status">{t(nudged[x.id] === "none" ? "pianodoc.scheda.remindedNone" : "pianodoc.scheda.reminded", { who: x.author || "—" })}</span>}
               </span>
             )}
+            {x.can_change_author && <ChangeAuthor x={x} onDone={refresh} />}
             {x.can_complete && (
               <button type="button" className="btn touch-44" disabled={complete.isPending} onClick={() => complete.mutate(x.id)}>{t("pianodoc.scheda.complete")}</button>
             )}
@@ -86,6 +88,54 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
         {v.can_recalc && <button type="button" className="btn touch-44" disabled={recalc.isPending} onClick={() => recalc.mutate()}>{t("pianodoc.scheda.recalc")}</button>}
       </div>
     </section>
+  );
+}
+
+/** «Cambia autore»: una persona o un gruppo, finché il documento non è approvato. */
+function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"member" | "group">("member");
+  const [value, setValue] = useState("");
+  const save = useMutation({
+    mutationFn: () => pianodocApi.changeAuthor(x.id, kind === "member" ? { member_id: value } : { group_id: value }),
+    onSuccess: (v) => {
+      onDone(v);
+      setOpen(false);
+      setValue("");
+    },
+  });
+  if (!open)
+    return (
+      <button type="button" className="btn touch-44" aria-label={t("pianodoc.autore.openAria", { name: x.name })} onClick={() => setOpen(true)} data-testid="documento-cambia-autore">
+        {t("pianodoc.autore.open")}
+      </button>
+    );
+  return (
+    <form
+      className="flex basis-full flex-col gap-2 border-l-2 border-accent pl-2.5"
+      aria-label={t("pianodoc.autore.title", { name: x.name })}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value) save.mutate();
+      }}
+    >
+      <span className="text-[12.5px] font-semibold">{t("pianodoc.autore.title", { name: x.name })}</span>
+      <div role="radiogroup" aria-label={t("ruoli.kind")} className="flex gap-3 text-[12.5px]">
+        {(["member", "group"] as const).map((k) => (
+          <label key={k} className="flex min-h-[44px] items-center gap-1.5 md:min-h-0">
+            <input type="radio" name={`autore-${x.id}`} checked={kind === k} onChange={() => { setKind(k); setValue(""); }} />
+            {k === "member" ? t("ruoli.person") : t("ruoli.group")}
+          </label>
+        ))}
+      </div>
+      <EntitySelect kind={kind} value={value} autoFocus className="field w-full sm:w-72" aria-label={t(kind === "group" ? "pianodoc.autore.pickGroup" : "pianodoc.autore.pickPerson")} onChange={setValue} />
+      <ErrorNote error={save.error} />
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary touch-44" disabled={!value || save.isPending}>{t("pianodoc.autore.save")}</button>
+        <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>{t("progetti.governo.confirm.cancel")}</button>
+      </div>
+    </form>
   );
 }
 

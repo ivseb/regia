@@ -372,7 +372,13 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.RiskView(ctx, tx, actor, el.ID)
 }
 
-// LinkRisk collega il rischio a un'applicazione, un asset o un fornitore (risk_of), oppure a
+// Tipi di progetto e richiesta (moduli projects e demand): il rischio li riguarda come un'applicazione.
+const (
+	projectType = "project"
+	requestType = "business_request"
+)
+
+// LinkRisk collega il rischio a un'applicazione, un asset, un fornitore, un progetto o una richiesta (risk_of), oppure a
 // un controllo (mitigates, dal controllo al rischio).
 func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string) error {
 	if err := requireAdmin(actor); err != nil {
@@ -382,7 +388,7 @@ func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 }
 
 // linkRisk collega il rischio (permesso già controllato). Chi segnala (reported) collega solo
-// ciò che è esposto: applicazioni, asset e fornitori, non i controlli che lo mitigano.
+// ciò che è esposto: applicazioni, asset, fornitori, progetti e richieste, non i controlli che lo mitigano.
 func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string, reported bool) error {
 	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if errors.Is(err, engine.ErrNotFound) {
@@ -392,7 +398,7 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return err
 	}
 	switch t.TypeKey {
-	case AppType, AssetType, ProviderType:
+	case AppType, AssetType, ProviderType, projectType, requestType:
 		_, err = relate(ctx, tx, actor, RelRiskOf, riskID, t.ID)
 	case ControlType:
 		if reported {
@@ -400,7 +406,7 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 		_, err = relate(ctx, tx, actor, RelMitigates, t.ID, riskID)
 	default:
-		return engine.InvalidParams("validation.risk.link_target_kind", "target", map[string]any{"kind": t.TypeName}, "un rischio si collega ad applicazioni, asset, fornitori ICT o controlli (non a %s)", t.TypeName)
+		return engine.InvalidParams("validation.risk.link_target_kind", "target", map[string]any{"kind": t.TypeName}, "un rischio si collega ad applicazioni, asset, fornitori ICT, progetti, richieste o controlli (non a %s)", t.TypeName)
 	}
 	return err
 }
