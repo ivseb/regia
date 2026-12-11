@@ -103,7 +103,7 @@ function Indice({ ids }: { ids: string[] }) {
   const t = useT();
   return (
     <nav aria-label={t("chi.approva.indice.titolo")} className="flex min-w-0 flex-col gap-1" data-testid="chi-approva-indice">
-      <h2 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("chi.approva.indice.titolo")}</h2>
+      <h2 className="m-0 text-[13px] font-semibold text-muted">{t("chi.approva.indice.titolo")}</h2>
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-0 p-0 text-[13px]">
         {ids.map((id) => (
           <IndiceRiga key={id} id={id} />

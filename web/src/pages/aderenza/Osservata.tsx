@@ -106,11 +106,11 @@ function Matrice({ obs }: { obs: ObservedPipelines }) {
         <table className="w-full border-collapse text-[13px]" data-testid="aderenza-matrice">
           <thead>
             <tr className="border-b-2 border-rule text-left align-bottom">
-              <th scope="col" className="py-1.5 pr-3 text-[11.5px] font-semibold tracking-wide text-muted uppercase">{tr("aderenza.matrice.servizio")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-[12px] font-semibold text-muted">{tr("aderenza.matrice.servizio")}</th>
               {cols.map((k) => (
-                <th key={k} scope="col" className="px-2 py-1.5 text-[11.5px] font-semibold tracking-wide text-muted uppercase">{familyName(k)}</th>
+                <th key={k} scope="col" className="px-2 py-1.5 text-[12px] font-semibold text-muted">{familyName(k)}</th>
               ))}
-              <th scope="col" className="py-1.5 pl-3 text-[11.5px] font-semibold tracking-wide text-muted uppercase">{tr("aderenza.matrice.ultima")}</th>
+              <th scope="col" className="py-1.5 pl-3 text-[12px] font-semibold text-muted">{tr("aderenza.matrice.ultima")}</th>
             </tr>
           </thead>
           <tbody>

@@ -21,9 +21,8 @@ export function ListsIndex() {
   const views = useQueries({ queries: lists.map((c) => ({ queryKey: ["views", c.page], queryFn: () => viewsApi.list(c.page), staleTime: 30_000 })) });
   return (
     <>
-      <PageHeader path={t("shell.menu.lists.path")} title={t("shell.menu.lists.title")} />
+      <PageHeader path={t("shell.menu.lists.path")} title={t("shell.menu.lists.title")} aiuto={t("shell.menu.lists.intro")} />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("shell.menu.lists.intro")}</p>
         <ul className="m-0 grid list-none grid-cols-1 gap-x-8 gap-y-6 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="elenchi">
           {lists.map((c, i) => {
             const name = tn.plural(c.typeKey, c.title);

@@ -47,9 +47,8 @@ export function ModifichePage() {
   const items = (list.data?.items ?? []).filter((p) => tab !== "decided" || p.status !== "pending");
   return (
     <>
-      <PageHeader path={t("configurazione.quattroOcchi.path")} title={t("configurazione.quattroOcchi.title")} />
+      <PageHeader path={t("configurazione.quattroOcchi.path")} title={t("configurazione.quattroOcchi.title")} aiuto={t("configurazione.quattroOcchi.intro")} />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7" data-testid="modifiche-pagina">
-        <p className="m-0 max-w-3xl text-muted">{t("configurazione.quattroOcchi.intro")}</p>
         <div role="group" aria-label={t("configurazione.quattroOcchi.title")} className="flex flex-wrap gap-2">
           {TABS.map((k) => (
             <button key={k} type="button" className={`btn touch-44 ${tab === k ? "btn-primary" : ""}`} aria-pressed={tab === k} onClick={() => setTab(k)} data-testid={`modifiche-tab-${k}`}>

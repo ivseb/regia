@@ -58,9 +58,8 @@ export function CollegamentiPage() {
   const items = q.data?.items ?? [];
   return (
     <>
-      <PageHeader path={crumbs("configuration", "devsecops")} title={tr("pannelli.col.titolo")} />
+      <PageHeader path={crumbs("configuration", "devsecops")} title={tr("pannelli.col.titolo")} aiuto={tr("pannelli.col.intro")} />
       <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-9 px-4 pb-24 md:px-7" data-testid="collegamenti">
-        <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.col.intro")}</p>
         <Sezione title={tr("pannelli.col.che_arriva")} note={tr("pannelli.col.che_arriva.nota")} testid="che-cosa-arriva">
           <ErrorNote error={q.error} />
           {q.isPending && <Loading className="pt-4" rows={4} />}

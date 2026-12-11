@@ -56,19 +56,18 @@ export function ConfigHome() {
   }, [hash]);
   return (
     <>
-      <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} />
+      <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} aiuto={t("casa.indice.intro")} />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("casa.indice.intro")}</p>
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
           {admin && (
-            <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-avvio">
+            <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-avvio">
               <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
               <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
             </Link>
           )}
-          <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-mappa">
+          <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-mappa">
             <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
             <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
           </Link>

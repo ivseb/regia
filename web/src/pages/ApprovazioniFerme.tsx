@@ -79,9 +79,8 @@ export function ApprovazioniFerme() {
   const stuck = items.filter((x) => x.why !== "waiting").length;
   return (
     <>
-      <PageHeader path={t("ferme.path")} title={t("ferme.title")} />
+      <PageHeader path={t("ferme.path")} title={t("ferme.title")} aiuto={t("ferme.intro")} />
       <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
-        <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("ferme.intro")}</p>
         <ErrorNote error={open.error} />
         {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { count: stuck, all: items.length })}</p>}
         <div className="overflow-x-auto">

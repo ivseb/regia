@@ -26,9 +26,8 @@ export function TestConfigPage() {
   const admin = !!d?.can.admin;
   return (
     <div>
-      <PageHeader path={t("testing.config.path")} title={t("testing.config.title")} />
+      <PageHeader path={t("testing.config.path")} title={t("testing.config.title")} aiuto={t("testing.config.intro")} />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
-        <p className="m-0 text-muted">{t("testing.config.intro")}</p>
         {st.isPending && <Loading />}
         <ErrorNote error={st.error ?? save.error} />
         {d && (

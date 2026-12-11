@@ -48,7 +48,7 @@ export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = tr
   return (
     <aside aria-label={t("configurazione.recenti.title")} className={`flex min-w-0 flex-col gap-2 border-t border-hair pt-4 ${className}`} data-testid="ultime-modifiche">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("configurazione.recenti.title")}</h2>
+        <h2 className="m-0 text-[13px] font-semibold text-muted">{t("configurazione.recenti.title")}</h2>
         {q.data?.can_audit && (
           <Link
             to="/configurazione/audit"

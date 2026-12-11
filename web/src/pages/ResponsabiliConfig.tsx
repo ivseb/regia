@@ -156,7 +156,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
   const ready = target !== "" && (scope === "whole" || obj !== "");
   return (
     <form
-      className="flex flex-col gap-3 border-2 border-rule p-3"
+      className="flex flex-col gap-3 border border-hair p-3"
       aria-label={t("responsabili.add.title")}
       data-testid="responsabili-aggiungi"
       onSubmit={(e) => {

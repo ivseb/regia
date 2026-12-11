@@ -28,9 +28,8 @@ export function ModelliStandardPage() {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader path={t("cab.path")} title={t("cab.modelli.title")} />
+      <PageHeader path={t("cab.path")} title={t("cab.modelli.title")} aiuto={t("cab.modelli.intro")} />
       <div className="flex max-w-4xl flex-col gap-5 px-4 pb-12 md:px-7">
-        <p className="m-0 text-muted">{t("cab.modelli.intro")}</p>
         {canWrite && !creating && (
           <button className="btn btn-primary self-start" data-testid="nuovo-modello" onClick={() => setCreating(true)}>
             {t("cab.modelli.nuovo")}

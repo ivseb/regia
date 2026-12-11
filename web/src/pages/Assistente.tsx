@@ -61,7 +61,7 @@ function ProposalCard({ p, onDecided }: { p: Proposal; onDecided: (p: Proposal) 
   });
   const status = lookup(`ai.proposal.status.${p.status}`) ?? p.status;
   return (
-    <div className="flex flex-col gap-2 border-2 border-rule p-3" data-testid="proposta">
+    <div className="flex flex-col gap-2 border border-hair p-3" data-testid="proposta">
       <span className="label">{t("ai.proposal.title")}</span>
       <span className="[overflow-wrap:anywhere]">{p.summary}</span>
       <span className={`text-[12.5px] ${p.status === "applied" ? "text-ok" : p.status === "failed" ? "text-danger" : "text-muted"}`} role="status">

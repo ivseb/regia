@@ -786,6 +786,7 @@ export function Notifications() {
   return (
     <InTodo.Provider value={inTodo}>
       <PageHeader
+        aiuto={portal ? t("ondata2.c.notif.portalIntro") : t("accordatura.c.attivita.intro")}
         path={portal ? t("shell.portal.name") : t("dafare.act.path")}
         title={portal ? t("ondata2.c.notif.portalTitle") : t("dafare.nav.activity")}
         actions={
@@ -802,7 +803,6 @@ export function Notifications() {
           </>
         }
       />
-      <p className="m-0 max-w-3xl px-4 pb-3 text-[13px] text-muted md:px-7">{portal ? t("ondata2.c.notif.portalIntro") : t("accordatura.c.attivita.intro")}</p>
       <div role="tablist" aria-label={t("lavoro.notifications.filter")} className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7">
         {[false, true].map((u) => (
           <button

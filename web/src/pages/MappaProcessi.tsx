@@ -164,7 +164,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
   const body = (
     <>
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-mono text-[11px] uppercase tracking-wide text-muted">{t(`mappa.kind.${it.kind}` as Key)}</span>
+        <span className="text-[12px] text-muted">{t(`mappa.kind.${it.kind}` as Key)}</span>
         <span className="font-semibold">{title}</span>
       </span>
       <span className="text-[12px] text-muted">

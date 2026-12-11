@@ -32,9 +32,8 @@ export function CriticalityConfig() {
   const changed = list.data ? list.data.items.some((i) => (draft[i.value] ?? "").trim() !== i.label) : false;
   return (
     <>
-      <PageHeader path={t("configurazione.criticita.path")} title={t("configurazione.criticita.title")} />
+      <PageHeader path={t("configurazione.criticita.path")} title={t("configurazione.criticita.title")} aiuto={t("configurazione.criticita.intro")} />
       <div className="flex max-w-2xl flex-col gap-4 px-4 pb-12 md:px-7">
-        <p className="m-0 text-muted">{t("configurazione.criticita.intro")}</p>
         {list.isLoading && <Loading />}
         {list.error instanceof ApiError && list.error.status === 403 && <p className="m-0 text-muted">{t("configurazione.criticita.forbidden")}</p>}
         {list.data && (

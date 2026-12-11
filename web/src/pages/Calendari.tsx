@@ -94,9 +94,8 @@ export function CalendariPage() {
   const canEdit = list.data?.can_edit ?? false;
   return (
     <>
-      <PageHeader path={t("calendari.path")} title={t("calendari.title")} />
+      <PageHeader path={t("calendari.path")} title={t("calendari.title")} aiuto={t("calendari.intro")} />
       <div className="flex min-w-0 flex-col gap-6 px-4 pb-12 md:px-7" data-testid="calendari-pagina">
-        <p className="m-0 max-w-3xl text-muted">{t("calendari.intro")}</p>
         {list.data && !canEdit && (
           <p className="m-0 max-w-3xl border border-hair border-l-2 border-l-accent bg-sel/40 p-3 text-[13px]" data-testid="calendari-sola-lettura">
             {t("calendari.readOnly")}

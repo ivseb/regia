@@ -25,10 +25,9 @@ export function MigrationPage() {
   });
   return (
     <div>
-      <PageHeader path={t("testing.path")} title={t("testing.migration.title")} />
+      <PageHeader path={t("testing.path")} title={t("testing.migration.title")} aiuto={t("testing.migration.intro")} />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-8 md:px-7">
         <TestNav active="migrazione" />
-        <p className="m-0 max-w-3xl text-muted">{t("testing.migration.intro")}</p>
         <NewImport />
         <section className="flex flex-col gap-2" aria-label={t("testing.migration.list")}>
           <SectionTitle>{t("testing.migration.list")}</SectionTitle>

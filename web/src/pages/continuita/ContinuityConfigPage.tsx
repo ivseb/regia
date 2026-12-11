@@ -34,9 +34,8 @@ export function ContinuityConfigPage() {
   const s = useQuery({ queryKey: ["continuity", "settings"], queryFn: continuityApi.settings });
   return (
     <>
-      <PageHeader path={t("continuita.config.path")} title={t("continuita.config.title")} />
+      <PageHeader path={t("continuita.config.path")} title={t("continuita.config.title")} aiuto={t("continuita.config.intro")} />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("continuita.config.intro")}</p>
         {s.isPending && <Loading />}
         <ContinuityError error={s.error} />
         {s.data && !s.data.ready && <NotReady can={s.data.can} />}

@@ -47,9 +47,8 @@ export function ModelliPianoPage() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("pianodoc.config.path")} title={t("pianodoc.tpl.title")} />
+      <PageHeader path={t("pianodoc.config.path")} title={t("pianodoc.tpl.title")} aiuto={t("pianodoc.tpl.intro")} />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-2xl text-[13px] text-muted">{t("pianodoc.tpl.intro")}</p>
         <Templates />
       </div>
     </>

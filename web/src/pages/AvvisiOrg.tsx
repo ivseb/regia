@@ -217,7 +217,7 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
   return (
     <form
       ref={formRef}
-      className="flex min-w-0 flex-col gap-4 border-2 border-rule p-3"
+      className="flex min-w-0 flex-col gap-4 border border-hair p-3"
       aria-label={t("configurazione.avvisi.f.title")}
       data-testid="avvisi-modulo"
       onSubmit={(e) => {

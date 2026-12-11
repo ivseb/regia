@@ -9,9 +9,8 @@ export function ChiApprovaPage() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("responsabili.chiApprova.path")} title={t("responsabili.chiApprova.title")} />
+      <PageHeader path={t("responsabili.chiApprova.path")} title={t("responsabili.chiApprova.title")} aiuto={t("responsabili.chiApprova.intro")} />
       <div className="flex flex-col gap-4 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("responsabili.chiApprova.intro")}</p>
         <ChiApprova />
       </div>
     </>

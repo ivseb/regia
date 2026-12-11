@@ -31,10 +31,9 @@ export function DecisioniGatePage() {
   const altre = groups.filter((g) => !blocchi.includes(g));
   return (
     <>
-      <PageHeader path={crumbs("devsecops")} title={t("gate.decisioni.titolo")} />
+      <PageHeader path={crumbs("devsecops")} title={t("gate.decisioni.titolo")} aiuto={t("gate.decisioni.intro")} />
       <DevsecopsTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("gate.decisioni.intro")}</p>
         <ErrorNote error={q.error} />
         {q.isPending && <Loading rows={4} />}
         {q.data && (

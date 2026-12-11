@@ -236,7 +236,7 @@ type Props = {
   label?: string;
 };
 
-export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = "QUERY" }: Props) {
+export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = "Query" }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(value.length);
@@ -316,8 +316,8 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
 
   const listId = `${id}-suggerimenti`;
   return (
-    <form onSubmit={submit} className="relative mx-4 flex flex-wrap border-[1.5px] border-rule md:mx-7">
-      <label htmlFor={id} className="flex items-center bg-rule px-3 font-mono text-[11.5px] text-bg">
+    <form onSubmit={submit} className="relative mx-4 flex flex-wrap border border-rule md:mx-7">
+      <label htmlFor={id} className="flex items-center border-r border-hair bg-side px-3 text-[12.5px] text-muted">
         {label}
       </label>
       <div className="relative min-w-0 flex-[1_1_140px] bg-bg">

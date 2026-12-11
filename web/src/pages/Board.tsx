@@ -499,7 +499,7 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
             className="flex shrink-0 snap-start items-center gap-2 border border-b-0 border-t-4 border-hair bg-side px-2.5 py-2"
             style={{ width: colW, borderTopColor: col.color || `var(--m-${colTint(col.name, i, b.columns[i]?.category)})` }}
           >
-            <span className="truncate text-[12.5px] font-bold tracking-[.05em] uppercase">{stateName(col.name)}</span>
+            <span className="truncate text-[13px] font-semibold">{stateName(col.name)}</span>
             <span className={`font-mono text-[11px] tabular ${full ? "font-bold text-flag" : "text-muted"}`} title={col.wip > 0 ? t("lavoro.board.wipTitle", { n, wip: col.wip }) : undefined}>
               {n}
               {col.wip > 0 && ` · ${t("lavoro.board.wipMax", { wip: col.wip })}`}

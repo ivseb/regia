@@ -32,9 +32,8 @@ export function IndicatoriConfigPage() {
   });
   return (
     <>
-      <PageHeader path={t("indicatori.cfg.path")} title={t("indicatori.cfg.title")} />
+      <PageHeader path={t("indicatori.cfg.path")} title={t("indicatori.cfg.title")} aiuto={t("indicatori.cfg.intro")} />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 text-muted">{t("indicatori.cfg.intro")}</p>
         {list.data && !can && <p className="m-0 text-[13px] text-muted">{t("indicatori.cfg.soloLettura")}</p>}
         {can && (
           <section className="flex flex-col gap-2 border border-rule p-3" aria-labelledby="cfg-pacchetto">

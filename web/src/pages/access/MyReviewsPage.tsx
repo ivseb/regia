@@ -19,9 +19,8 @@ export function MyReviewsPage() {
   const pending = items.filter((i) => i.decision === "pending").length;
   return (
     <>
-      <PageHeader path={t("accessi.mineView.path")} title={t("accessi.mineView.title")} />
+      <PageHeader path={t("accessi.mineView.path")} title={t("accessi.mineView.title")} aiuto={t("accessi.mineView.intro")} />
       <div className="flex max-w-[1000px] flex-col gap-4 px-4 py-4 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("accessi.mineView.intro")}</p>
         {mine.isPending && <Loading />}
         <ErrorNote error={mine.error ?? decide.error} />
         {mine.data && items.length === 0 && <p className="m-0">{t("accessi.mineView.empty")}</p>}

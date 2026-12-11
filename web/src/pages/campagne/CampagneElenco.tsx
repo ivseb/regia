@@ -21,6 +21,7 @@ export function CampagnePage() {
   return (
     <>
       <PageHeader
+        aiuto={t("campagna.intro")}
         path={t("campagna.crumb")}
         title={t("campagna.title")}
         actions={
@@ -33,7 +34,6 @@ export function CampagnePage() {
       />
       <PortfolioTabs />
       <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
-        <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("campagna.intro")}</p>
         {creating && <NuovaCampagna onDone={() => setCreating(false)} />}
         {q.isLoading && <Loading />}
         {q.error && <ErrorNote error={q.error} />}

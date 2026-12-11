@@ -14,7 +14,7 @@ export function ProvaBar() {
   if (!s || s.role !== "prova") return null;
   return (
     <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b-4 border-flag bg-sel px-4 py-2 md:px-7" data-testid="prova-barra">
-      <span className="text-[13px] font-bold uppercase tracking-wide">{t("shell.prova.titolo")}</span>
+      <span className="text-[13px] font-bold">{t("shell.prova.titolo")}</span>
       <span className="text-[13px]">{t("shell.prova.testo")}</span>
       <Link to={"/configurazione/prova" as never} className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline">
         {t("shell.prova.promuovi")}

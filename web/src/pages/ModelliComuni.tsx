@@ -13,9 +13,8 @@ export function ModelliComuniPage() {
   const q = useQuery({ queryKey: ["kb", "templates", "common"], queryFn: kb.commonTemplates });
   return (
     <>
-      <PageHeader path={t("usabilita.c5.modelli.path")} title={t("usabilita.c5.modelli.title")} />
+      <PageHeader path={t("usabilita.c5.modelli.path")} title={t("usabilita.c5.modelli.title")} aiuto={t("usabilita.c5.modelli.intro")} />
       <div className="flex max-w-[920px] min-w-0 flex-col gap-4 px-4 pb-10 md:px-7">
-        <p className="m-0 max-w-3xl text-[13px] text-muted">{t("usabilita.c5.modelli.intro")}</p>
         <TemplatesSection spaceKey={null} items={q.data?.items ?? []} canCreate={!q.error} error={q.error} />
       </div>
     </>

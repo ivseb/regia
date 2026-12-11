@@ -207,7 +207,7 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
   );
   return (
     <form
-      className="flex flex-col gap-3 border-2 border-rule p-3"
+      className="flex flex-col gap-3 border border-hair p-3"
       aria-label={provider ? t("ai.cfg.editProvider", { name: provider.name }) : t("ai.cfg.addProvider")}
       onSubmit={(e) => {
         e.preventDefault();

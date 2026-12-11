@@ -20,9 +20,8 @@ export function TestSicurezzaConfig() {
   });
   return (
     <div>
-      <PageHeader path={t("sicurezza.config.path")} title={t("sicurezza.config.title")} />
+      <PageHeader path={t("sicurezza.config.path")} title={t("sicurezza.config.title")} aiuto={t("sicurezza.config.intro")} />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
-        <p className="m-0 text-muted">{t("sicurezza.config.intro")}</p>
         {cfg.isPending && <Loading />}
         <ErrorNote error={cfg.error ?? save.error} />
         {cfg.data && <Form c={cfg.data} busy={save.isPending} onSave={(b) => save.mutate(b)} />}

@@ -56,9 +56,8 @@ export function DerogheClassiPage() {
   const items = list.data?.items ?? [];
   return (
     <>
-      <PageHeader path={t("deroghe.classi.path")} title={t("deroghe.classi.title")} />
+      <PageHeader path={t("deroghe.classi.path")} title={t("deroghe.classi.title")} aiuto={t("deroghe.classi.intro")} />
       <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="deroghe-classi">
-        <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("deroghe.classi.intro")}</p>
         <ErrorNote error={list.error} />
         {list.isPending && <Loading className="m-0 text-muted" />}
         {list.data && items.length === 0 && sel !== "new" && <EmptyState title={t("deroghe.classi.emptyTitle")} text={t("deroghe.classi.emptyText")} />}

@@ -31,9 +31,8 @@ export function ProvaPage() {
   const state = useQuery({ queryKey: ["prova"], queryFn: provaApi.state });
   return (
     <>
-      <PageHeader path={t("configurazione.prova.path")} title={t("configurazione.prova.title")} />
+      <PageHeader path={t("configurazione.prova.path")} title={t("configurazione.prova.title")} aiuto={t("configurazione.prova.intro")} />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("configurazione.prova.intro")}</p>
         {state.isPending && <Loading />}
         {!state.data && <ErrorNote error={state.error} />}
         {state.data?.role === "none" && <Create canManage={state.data.can_manage} />}

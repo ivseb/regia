@@ -53,6 +53,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   return (
     <div>
       <PageHeader
+        aiuto={t("testing.plan.intro")}
         path={t("testing.path")}
         title={t("testing.plan.title")}
         actions={
@@ -65,7 +66,6 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       />
       <div className="flex flex-col gap-4 px-4 pb-8 md:px-7">
         <TestNav active="piano" />
-        <p className="m-0 max-w-3xl text-muted">{t("testing.plan.intro")}</p>
         {/* Chi arriva da ALM cerca «Nuovo piano»: qui il piano sono le cartelle. */}
         <p className="m-0 max-w-3xl" data-testid="piano-cartelle">{t("ondata2.b.test.piano.cartelle")}</p>
         {d && !d.can.write && <RoleNote text={perms.includes("testing.execute") ? t("ondata2.b.test.piano.soloScrittura") : t("ondata2.b.test.piano.soloLettura")} />}

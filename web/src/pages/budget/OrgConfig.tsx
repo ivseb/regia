@@ -75,9 +75,8 @@ export function OrgConfig() {
   const forbidden = units.error instanceof ApiError && units.error.status === 403;
   return (
     <>
-      <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} />
+      <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} aiuto={t("budget.org.intro")} />
       <div className="flex max-w-[1100px] flex-col gap-8 px-4 pb-10 md:px-7">
-        <p className="m-0 max-w-[70ch] text-muted">{t("budget.org.intro")}</p>
         {forbidden ? <p className="text-muted">{t("budget.org.forbidden")}</p> : <ErrorNote error={units.error ?? move.error ?? archive.error} />}
         {units.isPending && <Loading />}
 

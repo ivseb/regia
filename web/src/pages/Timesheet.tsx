@@ -811,7 +811,7 @@ function CopyMenu({ busy, disabled, hint, onRows, onAll }: { busy: boolean; disa
 function PendingPanel({ items, busy, onOpen, onApprove, onReject, onReopen, onDecline }: { items: PendingWeek[]; busy: boolean; onOpen: (p: PendingWeek) => void; onApprove: (p: PendingWeek) => void; onReject: (p: PendingWeek) => void; onReopen: (p: PendingWeek) => void; onDecline: (p: PendingWeek) => void }) {
   const t = useT();
   return (
-    <section aria-label={t("lavoro.timesheet.toApprove")} className="flex flex-col gap-1 border-2 border-rule p-3">
+    <section aria-label={t("lavoro.timesheet.toApprove")} className="flex flex-col gap-1 border border-hair p-3">
       <h2 className="m-0 text-[15px] font-bold">
         {t("lavoro.timesheet.toApprove")} <span className="font-mono text-[12px] font-normal text-muted tabular">{items.length}</span>
       </h2>

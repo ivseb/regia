@@ -68,9 +68,8 @@ export function AiUsage() {
   const b = u?.budget;
   return (
     <>
-      <PageHeader path={t("ai.usage.path")} title={t("ai.usage.title")} actions={<Link to="/configurazione/ai" className="btn">{t("ai.usage.settingsLink")}</Link>} />
+      <PageHeader path={t("ai.usage.path")} title={t("ai.usage.title")} actions={<Link to="/configurazione/ai" className="btn">{t("ai.usage.settingsLink")}</Link>} aiuto={t("ai.usage.intro")} />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
-        <p className="m-0 text-muted">{t("ai.usage.intro")}</p>
         <label className="flex max-w-xs flex-col gap-1">
           <span className="label">{t("ai.usage.month")}</span>
           <input className="field" type="month" value={month || u?.month || ""} onChange={(e) => setMonth(e.target.value)} />

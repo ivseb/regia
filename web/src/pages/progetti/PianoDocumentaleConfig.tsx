@@ -38,9 +38,8 @@ export function PianoDocumentaleConfigPage() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("pianodoc.config.path")} title={t("pianodoc.config.title")} />
+      <PageHeader path={t("pianodoc.config.path")} title={t("pianodoc.config.title")} aiuto={t("pianodoc.config.intro")} />
       <div className="flex max-w-5xl flex-col gap-6 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-2xl text-[13px] text-muted">{t("pianodoc.config.intro")}</p>
         <PlanForm />
       </div>
     </>
