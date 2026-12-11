@@ -143,6 +143,9 @@ type IncidentInput struct {
 	CauseProvider *string  `json:"cause_provider"`
 	LeadID        *string  `json:"lead_id"`
 	Impacted      []string `json:"impacted"` // solo alla creazione: applicazioni o asset (chiavi o id)
+	// Clear: i numeri da svuotare, per nome (clients_affected, economic_impact_cents…). Un numero che manca resta com'è:
+	// per dire «non lo so più» va detto qui (C15).
+	Clear []string `json:"clear"`
 }
 
 func parseTime(field, v string) (*time.Time, error) {
@@ -289,17 +292,23 @@ func (s *Service) writeIncident(ctx context.Context, tx pgx.Tx, id string, in In
 	if in.DataLoss != nil {
 		dl = in.DataLoss
 	}
+	clear := in.Clear
+	if clear == nil {
+		clear = []string{}
+	}
 	_, err = tx.Exec(ctx, `update ext_incident set
 		detected_at = coalesce($2, detected_at),
 		contained_at = case when $14 then $3::timestamptz else contained_at end,
 		resolved_at = case when $15 then $4::timestamptz else resolved_at end,
-		clients_affected = coalesce($5, clients_affected), clients_affected_pct = coalesce($6, clients_affected_pct),
-		downtime_minutes = coalesce($7, downtime_minutes), data_loss = coalesce($8, data_loss),
-		economic_impact_cents = coalesce($9, economic_impact_cents), member_states = coalesce($10, member_states),
+		clients_affected = case when 'clients_affected' = any($17::text[]) then null else coalesce($5, clients_affected) end,
+		clients_affected_pct = case when 'clients_affected_pct' = any($17::text[]) then null else coalesce($6, clients_affected_pct) end,
+		downtime_minutes = case when 'downtime_minutes' = any($17::text[]) then null else coalesce($7, downtime_minutes) end, data_loss = coalesce($8, data_loss),
+		economic_impact_cents = case when 'economic_impact_cents' = any($17::text[]) then null else coalesce($9, economic_impact_cents) end,
+		member_states = case when 'member_states' = any($17::text[]) then null else coalesce($10, member_states) end,
 		reputational = coalesce($11, reputational), recurring = coalesce($12, recurring),
 		cause = case when $16 then nullif($13, '') else cause end
 		where element_id = $1`, id, detected, contained, resolved, in.ClientsAffected, in.ClientsPct, in.DowntimeMinutes, dl,
-		in.EconomicCents, in.MemberStates, in.Reputational, in.Recurring, deref(in.Cause), in.ContainedAt != nil, in.ResolvedAt != nil, in.Cause != nil)
+		in.EconomicCents, in.MemberStates, in.Reputational, in.Recurring, deref(in.Cause), in.ContainedAt != nil, in.ResolvedAt != nil, in.Cause != nil, clear)
 	return err
 }
 

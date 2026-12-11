@@ -568,7 +568,8 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
   const cfg = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config, staleTime: 60_000 });
   const refresh = useRefreshRequirement(refKey);
   const [category, setCategory] = useState(r.category ?? "");
-  const [method, setMethod] = useState<"manual" | "evidence">(r.verification_method === "evidence" ? "evidence" : "manual");
+  // Il metodo resta quello che è: prima «penetration test» e «audit» si aprivano come «manuale» e si perdevano salvando altro (B12).
+  const [method, setMethod] = useState<VerificationMethod>(r.verification_method as VerificationMethod);
   const [check, setCheck] = useState(r.verification_check ?? "");
   const [criterion, setCriterion] = useState(r.verification_criterion ?? "");
   const [ver, setVer] = useState<Verifier>({ team: r.verifier_team_key ?? "", role: r.verifier_role ?? "" });
@@ -606,9 +607,11 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("governance.requirements.criterio_di_verifica")}</span>
-          <Select className="field" value={method} onChange={(e) => setMethod(e.target.value as "manual" | "evidence")}>
+          <Select className="field" value={method} onChange={(e) => setMethod(e.target.value as VerificationMethod)}>
             <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
             <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
+            <option value="pentest">{tr("sicurezza.method.pentest.long")}</option>
+            <option value="audit">{tr("sicurezza.method.audit.long")}</option>
           </Select>
         </label>
         {method === "evidence" && (

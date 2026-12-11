@@ -512,8 +512,13 @@ function ImpactForm({ x, refKey, onDone }: { x: IncidentView; refKey: string; on
       };
       // La causa «fornitore terzo» si sceglie dall'elenco dei fornitori ICT; con un'altra causa il fornitore si toglie.
       if (f.cause === "provider") body.cause_provider = f.provider;
-      if (f.contained) body.contained_at = fromLocalInput(f.contained);
-      if (f.resolved) body.resolved_at = fromLocalInput(f.resolved);
+      // Un valore cancellato si svuota davvero, date e numeri (C15): prima restava quello vecchio, senza dirlo.
+      if (f.contained || x.contained_at) body.contained_at = f.contained ? fromLocalInput(f.contained) : "";
+      if (f.resolved || x.resolved_at) body.resolved_at = f.resolved ? fromLocalInput(f.resolved) : "";
+      const emptied = ([["clients_affected", f.clients, x.clients_affected], ["clients_affected_pct", f.pct, x.clients_affected_pct], ["downtime_minutes", f.downtime, x.downtime_minutes], ["economic_impact_cents", f.euro, x.economic_impact_cents], ["member_states", f.states, x.member_states]] as const)
+        .filter(([, now, was]) => now.trim() === "" && was != null)
+        .map(([name]) => name);
+      if (emptied.length > 0) body.clear = emptied;
       if (f.lead && f.lead !== x.lead_id) body.lead_id = f.lead;
       return riskApi.updateIncident(refKey, body);
     },

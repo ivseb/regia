@@ -469,6 +469,12 @@ func TestGRCRischi(t *testing.T) {
 	}
 	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/submit", map[string]any{"content": "di nuovo"}, http.StatusUnprocessableEntity)
 	// Più clienti in percentuale: l'incidente diventa significativo anche per NIS2.
+	// Un numero scritto per errore si svuota; uno che manca dalla modifica resta com'è (C15).
+	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"member_states": 3, "clients_affected": 40}, http.StatusOK)
+	if x := im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clear": []string{"member_states"}}, http.StatusOK); x["member_states"] != nil || x["clients_affected"] != float64(40) {
+		t.Fatalf("svuotare un numero dell'incidente: %v, %v", x["member_states"], x["clients_affected"])
+	}
+	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clear": []string{"clients_affected"}}, http.StatusOK)
 	inc = im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clients_affected_pct": 12}, http.StatusOK)
 	ns = notices(inc)
 	if len(ns) != 6 || ns["nis2/preallarme"].due == nil || !ns["nis2/preallarme"].due.Equal(detected.Add(24*time.Hour)) ||

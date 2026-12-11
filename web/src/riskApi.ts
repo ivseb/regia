@@ -324,6 +324,8 @@ export type IncidentInput = Partial<{
   cause_provider: string;
   lead_id: string;
   impacted: string[];
+  /** I numeri da svuotare, per nome: un numero che manca resta com'è. */
+  clear: string[];
 }>;
 export type IncidentItem = {
   id: string;
