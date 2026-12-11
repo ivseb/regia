@@ -173,6 +173,8 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "breach":
       return <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>{children}</Link>;
     case "waiting_approval":
+      // Un trasferimento tra due aree non ha una scheda: si decide nel budget per area.
+      if (!it.key && it.note === "budget_transfer") return <Link to="/budget" className={className}>{children}</Link>;
       if (!it.key) return <span className={className}>{children}</span>;
       if (it.note === "kb_document") return <Link to="/documenti/$key" params={{ key: it.key }} className={className}>{children}</Link>;
       return <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "approvazioni" }} className={className}>{children}</Link>;
