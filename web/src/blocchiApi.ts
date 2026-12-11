@@ -22,6 +22,37 @@ export type FieldLock = {
   by_admin?: boolean;
 };
 
+/**
+ * Un dato che non si può svuotare (internal/engine/svuota.go): l'elemento è in `phase` e un controllo del
+ * processo (`gate`) lo chiede da `since` in poi. Si cambia; per toglierlo si riporta l'elemento in `until`
+ * ("" se serve fin dalla prima fase).
+ */
+export type ClearNeed = {
+  key: string;
+  name: string;
+  phase: string;
+  since: string;
+  until: string;
+  gate: string;
+  /** Chi guarda amministra l'organizzazione: lo svuota lo stesso, d'ufficio. */
+  by_admin?: boolean;
+};
+
+/** Il rifiuto del server per un dato che non si può svuotare (null se l'errore è un altro). */
+export function needFromError(err: unknown): (ClearNeed & { elementKey?: string }) | null {
+  if (!(err instanceof ApiError) || (err.code !== "validation.needed_by_phase" && err.code !== "validation.needed_always")) return null;
+  const p = err.params ?? {};
+  return {
+    key: err.field ?? "",
+    name: String(p.field ?? ""),
+    phase: String(p.phase ?? ""),
+    since: String(p.since ?? ""),
+    until: String(p.until ?? ""),
+    gate: String(p.gate ?? ""),
+    elementKey: p.key != null ? String(p.key) : undefined,
+  };
+}
+
 /** Il «modificabile fino a» di un campo o di un dato del tipo. */
 export type TypeLockItem = {
   key: string;

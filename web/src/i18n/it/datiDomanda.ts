@@ -9,7 +9,7 @@ export default {
   "datiDomanda.approved": "Importo approvato",
   "datiDomanda.yes": "sì",
   "datiDomanda.no": "no",
-  "datiDomanda.clearHint": "Per togliere una data svuota il campo. Gli importi sono in migliaia di euro.",
+  "datiDomanda.clearHint": "Per togliere una data o una stima svuota il campo. Gli importi sono in migliaia di euro.",
   "datiDomanda.lockedTitle": "Bloccati in «{phase}»",
   "datiDomanda.lockedUntil": "Si modifica fino a «{until}»",
   "datiDomanda.over": "La nuova stima supera l'approvato ({approved}) di {amount}: serve una nuova approvazione.",

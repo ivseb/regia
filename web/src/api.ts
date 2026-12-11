@@ -270,6 +270,8 @@ export type Impact = {
   estimate_effort_days: number | null;
   estimate_cost_cents: number | null;
   depends_on: string[];
+  /** Solo nella scheda dell'impatto: la stima in giornate non si può svuotare (il processo la chiede già). */
+  estimate_needed?: import("./blocchiApi").ClearNeed;
 };
 export type Analysis = {
   assets: { id: string; key: string; name: string }[];
@@ -331,6 +333,8 @@ export type ImpactInput = {
   technical_note?: string;
   estimate_effort_days?: number;
   depends_on?: string[];
+  /** Le stime da svuotare, per nome: un numero che manca dalla modifica resta com'è. */
+  clear?: ("estimate_effort_days" | "estimate_cost_cents")[];
 };
 
 export type Activity = {

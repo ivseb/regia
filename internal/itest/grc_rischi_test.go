@@ -165,6 +165,16 @@ func TestGRCRischi(t *testing.T) {
 	if len(list(r1["targets"])) != 1 || obj(r1["element"])["state"] != "Identificato" || r1["owner"] != "owner" {
 		t.Fatalf("rischio creato: %s", jsonString(r1))
 	}
+	// Il titolare si toglie (owner_id vuoto, «—» nel modulo); una modifica che non lo cita lo lascia com'è (C31).
+	if x := rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"category": "Terze parti"}, http.StatusOK); x["owner"] != "owner" {
+		t.Fatalf("titolare dopo una modifica che non lo cita: %v", x["owner"])
+	}
+	if x := rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"owner_id": ""}, http.StatusOK); x["owner"] != nil || x["owner_id"] != nil {
+		t.Fatalf("titolare del rischio non tolto: %v %v", x["owner"], x["owner_id"])
+	}
+	if x := rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"owner_id": owner.member}, http.StatusOK); x["owner"] != "owner" {
+		t.Fatalf("titolare del rischio rimesso: %v", x["owner"])
+	}
 	rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 5, "residual_impact": 5}, http.StatusUnprocessableEntity)
 	rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 2}, http.StatusUnprocessableEntity)
 	owner.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"title": "Altro titolo"}, http.StatusForbidden)
@@ -323,6 +333,13 @@ func TestGRCRischi(t *testing.T) {
 		"owner_id": owner.member, "applications": []string{apps["PAG"]}}, http.StatusCreated)
 	p2 := rm1.do("POST", "/api/v1/ict/providers", map[string]any{"name": "Archivia Dati", "country": "DE", "applications": []string{apps["REP"]}}, http.StatusCreated)
 	p1Key, p2Key := p1["key"].(string), p2["key"].(string)
+	// Anche il referente del fornitore si toglie e si rimette (C31).
+	if x := rm1.do("PATCH", "/api/v1/ict/providers/"+p1Key, map[string]any{"owner_id": ""}, http.StatusOK); x["owner"] != nil || x["owner_id"] != nil {
+		t.Fatalf("referente del fornitore non tolto: %v %v", x["owner"], x["owner_id"])
+	}
+	if x := rm1.do("PATCH", "/api/v1/ict/providers/"+p1Key, map[string]any{"owner_id": owner.member}, http.StatusOK); x["owner"] != "owner" {
+		t.Fatalf("referente del fornitore rimesso: %v", x["owner"])
+	}
 	if p1["critical"] != true || !strings.Contains(p1["critical_reason"].(string), "funzione critica") || p1["country"] != "IT" ||
 		p2["critical"] != false {
 		t.Fatalf("criticità calcolata: %v %v / %v", p1["critical"], p1["critical_reason"], p2["critical"])
@@ -352,6 +369,22 @@ func TestGRCRischi(t *testing.T) {
 		"exit_strategy": "Migrazione su un secondo fornitore in sei mesi"}, http.StatusCreated)
 	if len(list(c1["applications"])) != 1 || c1["expiring"] != false {
 		t.Fatalf("contratto con applicazioni: %s", jsonString(c1))
+	}
+	// Preavviso e costo annuo si svuotano (clear); un numero che manca dalla modifica resta com'è (C32).
+	c1ID := c1["id"].(string)
+	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"annual_cost_cents": 1_200_000}, http.StatusOK); x["annual_cost_cents"] != float64(1_200_000) || x["notice_days"] != float64(90) {
+		t.Fatalf("costo del contratto: %v, preavviso %v", x["annual_cost_cents"], x["notice_days"])
+	}
+	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"clear": []string{"annual_cost_cents"}}, http.StatusOK); x["annual_cost_cents"] != nil || x["notice_days"] != float64(90) {
+		t.Fatalf("costo del contratto non svuotato: %v, preavviso %v", x["annual_cost_cents"], x["notice_days"])
+	}
+	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"clear": []string{"notice_days"}}, http.StatusOK); x["notice_days"] != nil {
+		t.Fatalf("preavviso del contratto non svuotato: %v", x["notice_days"])
+	}
+	rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"clear": []string{"reference"}}, http.StatusUnprocessableEntity)
+	rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"notice_days": 30, "clear": []string{"notice_days"}}, http.StatusUnprocessableEntity)
+	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"notice_days": 90}, http.StatusOK); x["notice_days"] != float64(90) {
+		t.Fatalf("preavviso del contratto rimesso: %v", x["notice_days"])
 	}
 	if p := viewer.do("GET", "/api/v1/ict/providers/"+p2Key, nil, http.StatusOK); p["critical"] != true || !strings.Contains(p["critical_reason"].(string), "contratto") {
 		t.Fatalf("fornitore critico per contratto: %v %v", p["critical"], p["critical_reason"])
@@ -560,6 +593,13 @@ func TestGRCRischi(t *testing.T) {
 	im.do("POST", "/api/v1/elements/"+eid(mKey)+"/transitions", map[string]any{"to": "Classificato"}, http.StatusOK)
 	if m := im.do("GET", "/api/v1/incidents/"+mKey, nil, http.StatusOK); m["major"] != false || len(list(m["notifications"])) != 0 || m["lead"] != "im" {
 		t.Fatalf("incidente minore: %v %v %v", m["major"], len(list(m["notifications"])), m["lead"])
+	}
+	// Il responsabile dell'incidente si toglie e si rimette (C31).
+	if x := admin.do("PATCH", "/api/v1/incidents/"+mKey, map[string]any{"lead_id": ""}, http.StatusOK); x["lead"] != nil || x["lead_id"] != nil {
+		t.Fatalf("responsabile dell'incidente non tolto: %v %v", x["lead"], x["lead_id"])
+	}
+	if x := admin.do("PATCH", "/api/v1/incidents/"+mKey, map[string]any{"lead_id": im.member}, http.StatusOK); x["lead"] != "im" {
+		t.Fatalf("responsabile dell'incidente rimesso: %v", x["lead"])
 	}
 	im.do("POST", "/api/v1/elements/"+eid(mKey)+"/transitions", map[string]any{"to": "Risolto"}, http.StatusOK)
 	im.do("POST", "/api/v1/elements/"+eid(mKey)+"/transitions", map[string]any{"to": "Chiuso", "comment": "Nessun impatto sui clienti"}, http.StatusOK)

@@ -3,6 +3,7 @@ package architecture
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,9 @@ type Impact struct {
 	EffortDays     *float64 `json:"estimate_effort_days"`
 	CostCents      *int64   `json:"estimate_cost_cents"`
 	DependsOn      []string `json:"depends_on"`
+	// EffortNeeded: solo nella scheda dell'impatto, se la stima in giornate non si può svuotare perché il processo
+	// la chiede per una fase già raggiunta (engine/svuota.go).
+	EffortNeeded *engine.ClearNeed `json:"estimate_needed,omitempty"`
 }
 
 const selectImpact = `
@@ -216,6 +220,9 @@ type ImpactInput struct {
 	EffortDays    *float64 `json:"estimate_effort_days"`
 	CostCents     *int64   `json:"estimate_cost_cents"`
 	DependsOn     []string `json:"depends_on"` // chiavi o id di altri impatti della stessa richiesta
+	// Clear: le stime da svuotare, per nome (estimate_effort_days, estimate_cost_cents). Un numero che manca dalla
+	// modifica resta com'è: per toglierlo va detto qui (engine/svuota.go).
+	Clear []string `json:"clear,omitempty"`
 }
 
 func (in ImpactInput) validate() error {
@@ -223,6 +230,14 @@ func (in ImpactInput) validate() error {
 		if _, ok := changeKinds[*in.ChangeKind]; !ok {
 			return engine.InvalidValue("change_kind", "tipo di intervento non ammesso (new, change, config, decommission, none)")
 		}
+	}
+	for _, name := range in.Clear {
+		if name != "estimate_effort_days" && name != "estimate_cost_cents" {
+			return engine.InvalidValue("clear", "si svuotano solo le stime (estimate_effort_days, estimate_cost_cents)")
+		}
+	}
+	if (in.EffortDays != nil && slices.Contains(in.Clear, "estimate_effort_days")) || (in.CostCents != nil && slices.Contains(in.Clear, "estimate_cost_cents")) {
+		return engine.InvalidValue("clear", "lo stesso dato non si scrive e si svuota insieme")
 	}
 	if in.EffortDays != nil && *in.EffortDays < 0 {
 		return engine.InvalidCode("validation.not_negative", "estimate_effort_days", "non può essere negativa")
@@ -383,13 +398,32 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
+	// Una stima che il processo dell'impatto chiede per una fase già raggiunta si cambia, non si toglie.
+	clear := []string{}
+	for _, name := range in.Clear {
+		had, label, fact := cur.EffortDays != nil, "Stima in giornate", "giornate"
+		if name == "estimate_cost_cents" {
+			had, label, fact = cur.CostCents != nil, "Stima di costo", "costo"
+		}
+		if !had {
+			continue
+		}
+		el, err := s.eng.Get(ctx, tx, actor, impactID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.eng.CheckClear(ctx, tx, actor, el, fact, label, fact); err != nil {
+			return nil, err
+		}
+		clear = append(clear, name)
+	}
 	if _, err := tx.Exec(ctx, `update ext_impact set
 		team_id = case when $2 then $3::uuid else team_id end,
 		change_kind = coalesce($4, change_kind),
 		technical_note = coalesce($5, technical_note),
-		estimate_effort_days = coalesce($6, estimate_effort_days),
-		estimate_cost_cents = coalesce($7, estimate_cost_cents)
-		where element_id = $1`, impactID, in.TeamID != nil, nullable(deref(in.TeamID)), in.ChangeKind, in.TechnicalNote, in.EffortDays, in.CostCents); err != nil {
+		estimate_effort_days = case when 'estimate_effort_days' = any($8::text[]) then null else coalesce($6, estimate_effort_days) end,
+		estimate_cost_cents = case when 'estimate_cost_cents' = any($8::text[]) then null else coalesce($7, estimate_cost_cents) end
+		where element_id = $1`, impactID, in.TeamID != nil, nullable(deref(in.TeamID)), in.ChangeKind, in.TechnicalNote, in.EffortDays, in.CostCents, clear); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}

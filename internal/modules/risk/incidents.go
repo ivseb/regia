@@ -368,7 +368,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.LeadID != nil {
-		if err := setOwner(ctx, tx, actor, el.ID, RoleIncidentLead, *in.LeadID); err != nil {
+		if err := changeOwner(ctx, tx, actor, el.ID, RoleIncidentLead, *in.LeadID); err != nil {
 			return nil, err
 		}
 	}

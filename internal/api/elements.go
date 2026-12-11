@@ -188,6 +188,17 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 				if out.Impact, err = s.arch.ImpactView(ctx, tx, el.ID); err != nil {
 					return err
 				}
+				// La stima che il processo chiede per una fase già raggiunta si cambia, non si svuota: la scheda lo dice prima.
+				if out.Impact != nil && out.Impact.EffortDays != nil {
+					n, err := s.eng.ClearNeedOf(ctx, tx, el, "giornate", "Stima in giornate", "giornate")
+					if err != nil {
+						return err
+					}
+					if n != nil {
+						n.ByAdmin = engine.ActsAsAdmin(actor)
+						out.Impact.EffortNeeded = n
+					}
+				}
 			case architecture.AppType:
 				if out.Application, err = s.arch.Application(ctx, tx, el.ID); err != nil {
 					return err
@@ -202,6 +213,10 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 				for k, l := range out.Demand.Locks {
 					l.ByAdmin = true
 					out.Demand.Locks[k] = l
+				}
+				for k, n := range out.Demand.Needed {
+					n.ByAdmin = true
+					out.Demand.Needed[k] = n
 				}
 			}
 		}

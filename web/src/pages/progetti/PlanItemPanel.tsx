@@ -155,7 +155,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
         {item.kind !== "milestone" && (
           <Row label={t("progetti.voci.estimate")}>
             <span className="flex items-center gap-2">
-              <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canEdit || busy} onSave={(n) => n != null && patch({ estimate_effort_days: n })} />
+              <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canEdit || busy} onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })} />
               <span className="text-muted">{t("progetti.voci.estimateUnit")}</span>
             </span>
           </Row>

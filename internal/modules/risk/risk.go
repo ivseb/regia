@@ -362,6 +362,30 @@ func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward 
 	return scanRefs(rows)
 }
 
+// changeOwner è setOwner per le modifiche: lì un titolare vuoto («—» scelto nel modulo) toglie chi c'era, come da
+// «Persone e ruoli». Prima il vuoto era ignorato e la persona restava, senza dirlo.
+func changeOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, memberID string) error {
+	if strings.TrimSpace(memberID) != "" {
+		return setOwner(ctx, tx, actor, elementID, role, memberID)
+	}
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = $2`, elementID, role)
+	if err != nil {
+		return err
+	}
+	type holder struct{ Member, Group string }
+	holders, err := pgx.CollectRows(rows, pgx.RowToStructByPos[holder])
+	if err != nil {
+		return err
+	}
+	for _, h := range holders {
+		if err := engine.RemoveStakeholder(ctx, tx, actor, elementID, role, h.Member, h.Group); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // setOwner assegna il ruolo (sostituendo il titolare) se memberID non è vuoto.
 func setOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, memberID string) error {
 	if strings.TrimSpace(memberID) == "" {

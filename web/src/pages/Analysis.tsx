@@ -8,6 +8,7 @@ import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
+import { BloccoErrore, NeedNote } from "./Blocchi";
 import { Markdown } from "../markdown";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
@@ -226,7 +227,9 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
   const save = useMutation({
     mutationFn: () =>
       api.updateImpact(impact.id, {
-        estimate_effort_days: days === "" ? undefined : Number(days),
+        estimate_effort_days: days.trim() === "" ? undefined : Number(days.replace(",", ".")),
+        // Il campo svuotato toglie la stima: prima restava quella vecchia, senza dirlo.
+        clear: days.trim() === "" && impact.estimate_effort_days != null ? ["estimate_effort_days"] : undefined,
         technical_note: note,
         change_kind: kind,
         depends_on: deps
@@ -299,6 +302,8 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
               <input className="field font-mono" value={deps} onChange={(e) => setDeps(e.target.value)} placeholder="DEM-12, DEM-13" />
             </label>
           </div>
+          {/* Sotto la riga, a tutta larghezza: nella colonna stretta dei giorni andrebbe a capo parola per parola. */}
+          {impact.estimate_needed && <NeedNote need={impact.estimate_needed} elementKey={impact.key} compact named />}
           <label className="flex flex-col gap-1">
             <span className="label">{t("lavoro.analysis.title")}</span>
             <textarea className="field min-h-24" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -307,7 +312,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
             <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.analysis.save")}</button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.analysis.cancel")}</button>
           </div>
-          <ErrorNote error={save.error} />
+          <BloccoErrore error={save.error} elementKey={impact.key} />
         </form>
       )}
     </section>

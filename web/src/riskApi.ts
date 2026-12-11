@@ -157,6 +157,8 @@ export type ContractInput = Partial<Omit<Contract, "id" | "provider_id" | "provi
   applications?: string[];
   /** Id o LEI delle entità che usano il contratto (sostituisce l'elenco). */
   entities?: string[];
+  /** I numeri da svuotare, per nome: un numero che manca resta com'è. */
+  clear?: ("notice_days" | "annual_cost_cents")[];
 };
 
 /** Entità del registro delle informazioni DORA (chi lo tiene e le entità del gruppo nel perimetro). */

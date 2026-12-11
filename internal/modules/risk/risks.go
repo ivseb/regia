@@ -365,7 +365,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.OwnerID != nil {
-		if err := setOwner(ctx, tx, actor, el.ID, RoleRiskOwner, *in.OwnerID); err != nil {
+		if err := changeOwner(ctx, tx, actor, el.ID, RoleRiskOwner, *in.OwnerID); err != nil {
 			return nil, err
 		}
 	}

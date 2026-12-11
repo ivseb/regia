@@ -12,12 +12,12 @@ import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
-import type { FieldLock } from "../blocchiApi";
-import { BloccoErrore, LockNote, Lucchetto, PropostaBlocchiElemento } from "./Blocchi";
+import type { ClearNeed, FieldLock } from "../blocchiApi";
+import { BloccoErrore, LockNote, Lucchetto, NeedNote, PropostaBlocchiElemento } from "./Blocchi";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
 
-/** I dati che si mandano (demand.Data); "" svuota driver e date. */
+/** I dati che si mandano (demand.Data); "" svuota driver e date, clear svuota le stime. */
 type DemandPatch = {
   requesting_unit_id?: string;
   driver?: string;
@@ -28,6 +28,7 @@ type DemandPatch = {
   estimate_high_cents?: number;
   estimate_effort_days?: number;
   reason?: string;
+  clear?: ("estimate_low_cents" | "estimate_high_cents" | "estimate_effort_days")[];
 };
 
 const patchDemand = (id: string, d: DemandPatch) => call<void>("PATCH", `/demand/requests/${encodeURIComponent(id)}`, d);
@@ -114,7 +115,14 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       const low = kToCents(f.low), high = kToCents(f.high);
       if (low !== undefined && low !== d?.estimate_low_cents) p.estimate_low_cents = low;
       if (high !== undefined && high !== d?.estimate_high_cents) p.estimate_high_cents = high;
-      if (f.days.trim() && Number(f.days) !== d?.estimate_effort_days) p.estimate_effort_days = Number(f.days.replace(",", "."));
+      if (f.days.trim() && Number(f.days.replace(",", ".")) !== d?.estimate_effort_days) p.estimate_effort_days = Number(f.days.replace(",", "."));
+      // Una stima cancellata dal campo si toglie: prima restava quella vecchia, senza dirlo (il server legge
+      // un numero che manca come «non cambiare»).
+      const clear: NonNullable<DemandPatch["clear"]> = [];
+      if (low === undefined && d?.estimate_low_cents != null) clear.push("estimate_low_cents");
+      if (high === undefined && d?.estimate_high_cents != null) clear.push("estimate_high_cents");
+      if (!f.days.trim() && d?.estimate_effort_days != null) clear.push("estimate_effort_days");
+      if (clear.length > 0) p.clear = clear;
       if (f.reason.trim()) p.reason = f.reason.trim();
       return patchDemand(detail.element.id, p);
     },
@@ -131,6 +139,8 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const locks = Object.fromEntries(Object.entries(allLocks).filter(([, l]) => !l.by_admin)) as Record<string, FieldLock>;
   const adminLocks = Object.values(allLocks).filter((l) => l.by_admin);
   const lk = (...keys: string[]) => keys.map((k) => locks[k]).find(Boolean);
+  // Le stime che il processo chiede per una fase già raggiunta: si cambiano, non si svuotano (engine/svuota.go).
+  const needed: Record<string, ClearNeed> = (d as typeof d & { needed?: Record<string, ClearNeed> }).needed ?? {};
   const notes = [...new Map(Object.values(locks).map((l) => [l.until, l])).values()];
   const refKey = detail.element.key || detail.element.id;
   const approved = approvedAmount(detail);
@@ -151,7 +161,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
   // lucchetto e fino a quando si modifica (dopo l'approvazione sono quasi tutti bloccati).
-  type Item = { id: string; lock?: FieldLock; wide?: boolean; label: string; control: ReactNode; inline?: boolean };
+  type Item = { id: string; lock?: FieldLock; need?: ClearNeed; wide?: boolean; label: string; control: ReactNode; inline?: boolean };
   const items: Item[] = [
     {
       // L'unità richiedente si cambia qui, insieme agli altri dati (F11): bloccata come loro dalla fase.
@@ -184,9 +194,9 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       id: "mandatory", lock: locks.obbligatoria, wide: true, inline: true, label: t("datiDomanda.mandatoryLong"),
       control: <input type="checkbox" checked={f.mandatory} disabled={!!locks.obbligatoria} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />,
     },
-    { id: "low", lock: locks.stima_min, label: t("lavoro.elementsections.minK"), control: <input className="field tabular" inputMode="decimal" value={f.low} disabled={!!locks.stima_min} onChange={set("low")} /> },
-    { id: "high", lock: locks.stima_max, label: t("lavoro.elementsections.maxK"), control: <input className="field tabular" inputMode="decimal" value={f.high} disabled={!!locks.stima_max} onChange={set("high")} /> },
-    { id: "days", lock: locks.giornate, label: t("lavoro.elementsections.personDaysLabel"), control: <input className="field tabular" inputMode="decimal" value={f.days} disabled={!!locks.giornate} onChange={set("days")} /> },
+    { id: "low", lock: locks.stima_min, need: needed.stima_min, label: t("lavoro.elementsections.minK"), control: <input className="field tabular" inputMode="decimal" value={f.low} disabled={!!locks.stima_min} onChange={set("low")} /> },
+    { id: "high", lock: locks.stima_max, need: needed.stima_max, label: t("lavoro.elementsections.maxK"), control: <input className="field tabular" inputMode="decimal" value={f.high} disabled={!!locks.stima_max} onChange={set("high")} /> },
+    { id: "days", lock: locks.giornate, need: needed.giornate, label: t("lavoro.elementsections.personDaysLabel"), control: <input className="field tabular" inputMode="decimal" value={f.days} disabled={!!locks.giornate} onChange={set("days")} /> },
   ];
   const free = items.filter((x) => !x.lock);
   const locked = items.filter((x) => x.lock);
@@ -223,6 +233,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
           {x.control}
         </label>
         {x.lock && <span className="text-[12px] text-muted">{t("datiDomanda.lockedUntil", { until: x.lock.until })}</span>}
+        {!x.lock && x.need && <NeedNote need={x.need} elementKey={refKey} compact />}
       </div>
     );
   return (

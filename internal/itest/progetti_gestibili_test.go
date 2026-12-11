@@ -134,6 +134,18 @@ func TestProgettiGestibili(t *testing.T) {
 	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"assignee_id": ""}, http.StatusOK); it["assignee_id"] != nil {
 		t.Errorf("B3: togliere il responsabile lo azzera: %v", it["assignee_id"])
 	}
+	// B42: la stima della voce si svuota (clear); un numero che manca dalla modifica resta com'è.
+	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"estimate_effort_days": 30}, http.StatusOK); it["estimate_effort_days"] != float64(30) {
+		t.Errorf("B42: stima del work package: %v", it["estimate_effort_days"])
+	}
+	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"title": "Sviluppo"}, http.StatusOK); it["estimate_effort_days"] != float64(30) {
+		t.Errorf("B42: una modifica che non cita la stima la lascia: %v", it["estimate_effort_days"])
+	}
+	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"clear": []string{"estimate_effort_days"}}, http.StatusOK); it["estimate_effort_days"] != nil {
+		t.Errorf("B42: la stima del work package non si svuota: %v", it["estimate_effort_days"])
+	}
+	pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"clear": []string{"weight"}}, http.StatusUnprocessableEntity)
+	pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"estimate_effort_days": 5, "clear": []string{"estimate_effort_days"}}, http.StatusUnprocessableEntity)
 
 	// --- B15: deliverable del fornitore, modifica e annullamento ----------------------------------------------
 	admin.do("PUT", "/api/v1/plan-items/"+wpID+"/supplier", map[string]any{"contract_amount_cents": 1000000, "contact_id": vendor.member, "supplier_updates": true}, http.StatusOK)

@@ -154,8 +154,32 @@ func TestArchitectureAndImpacts(t *testing.T) {
 	if r := move(man, feID, "Stimato", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "giornate") {
 		t.Fatalf("gate della stima dell'impatto: %v", r)
 	}
-	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 12}, http.StatusOK)
+	// La stima si svuota finché l'impatto è in analisi (B41): giornate e costo, uno alla volta; un numero che
+	// manca dalla modifica resta com'è.
+	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 12, "estimate_cost_cents": 900_000}, http.StatusOK)
+	if x := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"technical_note": "Nuova pagina di pagamento"}, http.StatusOK); x["estimate_effort_days"] != float64(12) || x["estimate_cost_cents"] != float64(900_000) {
+		t.Fatalf("stima dopo una modifica che non la cita: %v %v", x["estimate_effort_days"], x["estimate_cost_cents"])
+	}
+	if x := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"clear": []string{"estimate_cost_cents"}}, http.StatusOK); x["estimate_cost_cents"] != nil || x["estimate_effort_days"] != float64(12) {
+		t.Fatalf("costo dell'impatto non svuotato: %v %v", x["estimate_cost_cents"], x["estimate_effort_days"])
+	}
+	if x := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"clear": []string{"estimate_effort_days"}}, http.StatusOK); x["estimate_effort_days"] != nil {
+		t.Fatalf("giornate dell'impatto non svuotate: %v", x["estimate_effort_days"])
+	}
+	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"clear": []string{"team_id"}}, http.StatusUnprocessableEntity)
+	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 3, "clear": []string{"estimate_effort_days"}}, http.StatusUnprocessableEntity)
+	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 12, "estimate_cost_cents": 900_000}, http.StatusOK)
 	move(man, feID, "Stimato", http.StatusOK)
+	// Passato al team, le giornate servono al processo: si cambiano, non si tolgono, e il rifiuto dice perché e
+	// che cosa fare. Il costo, che nessun controllo chiede, si svuota ancora.
+	if r := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"clear": []string{"estimate_effort_days"}}, http.StatusUnprocessableEntity); r["code"] != "validation.needed_by_phase" ||
+		params(r)["until"] != "In analisi" || params(r)["since"] != "Stimato" || params(r)["remedy"] != "correct_phase" {
+		t.Fatalf("giornate svuotate dopo il passaggio al team: %v", r)
+	}
+	if x := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 14, "clear": []string{"estimate_cost_cents"}}, http.StatusOK); x["estimate_effort_days"] != float64(14) || x["estimate_cost_cents"] != nil {
+		t.Fatalf("stima cambiata dopo il passaggio al team: %v %v", x["estimate_effort_days"], x["estimate_cost_cents"])
+	}
+	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 12}, http.StatusOK)
 	move(man, feID, "Accettato", http.StatusForbidden)
 	move(lead, feID, "Accettato", http.StatusOK)
 	if d := lead.do("GET", "/api/v1/elements/"+fe["key"].(string), nil, http.StatusOK); d["impact"].(map[string]any)["state"] != "Accettato" {

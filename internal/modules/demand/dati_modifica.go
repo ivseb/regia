@@ -66,6 +66,10 @@ func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	}
 	add(d.EstimateLowCents != nil && (cur.low == nil || *d.EstimateLowCents != *cur.low), "stima_min")
 	add(d.EstimateHighCents != nil && (cur.high == nil || *d.EstimateHighCents != *cur.high), "stima_max")
+	// Svuotare una stima è cambiarla: vale lo stesso blocco.
+	add(d.clears("estimate_low_cents") && cur.low != nil, "stima_min")
+	add(d.clears("estimate_high_cents") && cur.high != nil, "stima_max")
+	add(d.clears("estimate_effort_days") && cur.days != nil, "giornate")
 	add(d.IsMandatory != nil && *d.IsMandatory != cur.mandatory, "obbligatoria")
 	add(str(d.RegulatoryDeadline, cur.deadline), "scadenza_normativa")
 	add(str(d.Driver, cur.driver), "driver")
@@ -82,6 +86,8 @@ type changeCheck struct {
 	high      *int64 // stima massima di adesso
 	estimate  bool   // la stima cambia
 	mandatory bool   // l'obbligo normativo cambia
+	// had: le stime che oggi hanno un valore, per nome di colonna (svuotarne una vuota non è una modifica).
+	had map[string]bool
 }
 
 // ApprovedAmount è l'importo dell'ultima approvazione di fase della richiesta (nil se mai approvata).
@@ -99,13 +105,16 @@ func ApprovedAmount(ctx context.Context, tx pgx.Tx, elementID string) (*int64, e
 func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, d *Data) (changeCheck, error) {
 	var c changeCheck
 	var low *int64
+	var days *float64
 	var mandatory bool
-	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, is_mandatory from ext_demand where element_id = $1`, elementID).
-		Scan(&low, &c.high, &mandatory); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, is_mandatory from ext_demand where element_id = $1`, elementID).
+		Scan(&low, &c.high, &days, &mandatory); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
+	c.had = map[string]bool{"estimate_low_cents": low != nil, "estimate_high_cents": c.high != nil, "estimate_effort_days": days != nil}
 	differs := func(next *int64, cur *int64) bool { return next != nil && (cur == nil || *next != *cur) }
-	c.estimate = differs(d.EstimateHighCents, c.high) || differs(d.EstimateLowCents, low)
+	c.estimate = differs(d.EstimateHighCents, c.high) || differs(d.EstimateLowCents, low) ||
+		(d.clears("estimate_high_cents") && c.high != nil) || (d.clears("estimate_low_cents") && low != nil)
 	c.mandatory = d.IsMandatory != nil && *d.IsMandatory != mandatory
 	var err error
 	if c.approved, err = ApprovedAmount(ctx, tx, elementID); err != nil {

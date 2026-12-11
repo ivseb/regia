@@ -519,7 +519,8 @@ function ImpactForm({ x, refKey, onDone }: { x: IncidentView; refKey: string; on
         .filter(([, now, was]) => now.trim() === "" && was != null)
         .map(([name]) => name);
       if (emptied.length > 0) body.clear = emptied;
-      if (f.lead && f.lead !== x.lead_id) body.lead_id = f.lead;
+      // «—» toglie il responsabile (C31): prima il vuoto non veniva mandato e la persona restava.
+      if (f.lead !== (x.lead_id ?? "")) body.lead_id = f.lead;
       return riskApi.updateIncident(refKey, body);
     },
     onSuccess: (saved) => {
@@ -1111,7 +1112,8 @@ function ProviderForm({ p, refKey, onDone }: { p: ProviderView; refKey: string; 
         provider_type: f.provider_type,
         is_intragroup: f.is_intragroup,
         substitutability: f.substitutability,
-        ...(f.owner && f.owner !== p.owner_id ? { owner_id: f.owner } : {}),
+        // «—» toglie il referente (C31): prima il vuoto non veniva mandato e la persona restava.
+        ...(f.owner !== (p.owner_id ?? "") ? { owner_id: f.owner } : {}),
       }),
     onSuccess: () => {
       refresh();
@@ -1322,6 +1324,13 @@ function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: strin
         rto_minutes: f.rto,
         rpo_minutes: f.rpo,
       };
+      // Preavviso e costo cancellati dal campo si svuotano (C32): prima restavano quelli vecchi, senza dirlo.
+      if (c) {
+        const emptied = ([["notice_days", f.notice, c.notice_days], ["annual_cost_cents", f.cost, c.annual_cost_cents]] as const)
+          .filter(([, now, was]) => now.trim() === "" && was != null)
+          .map(([name]) => name);
+        if (emptied.length > 0) body.clear = emptied;
+      }
       return c ? riskApi.updateContract(c.id, body) : riskApi.createContract(refKey, body);
     },
     onSuccess: () => {

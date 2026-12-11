@@ -190,7 +190,7 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.OwnerID != nil {
-		if err := setOwner(ctx, tx, actor, el.ID, RoleProviderOwner, *in.OwnerID); err != nil {
+		if err := changeOwner(ctx, tx, actor, el.ID, RoleProviderOwner, *in.OwnerID); err != nil {
 			return nil, err
 		}
 	}
@@ -517,6 +517,9 @@ type ContractInput struct {
 	// Impegno contrattuale di ripristino (continuità operativa): presente e null = cancellato.
 	RTOMinutes optMinutes `json:"rto_minutes"`
 	RPOMinutes optMinutes `json:"rpo_minutes"`
+	// Clear: i numeri da svuotare, per nome (notice_days, annual_cost_cents). Un numero che manca dalla modifica
+	// resta com'è: per toglierlo va detto qui.
+	Clear []string `json:"clear,omitempty"`
 }
 
 // optMinutes distingue un campo assente da uno messo a null.
@@ -601,6 +604,13 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
+	clear := []string{}
+	for _, name := range in.Clear {
+		if (name != "notice_days" && name != "annual_cost_cents") || (name == "notice_days" && in.NoticeDays != nil) || (name == "annual_cost_cents" && in.AnnualCostCents != nil) {
+			return nil, engine.InvalidValue("clear", "si svuotano solo preavviso e costo annuo (notice_days, annual_cost_cents), e non insieme a un valore nuovo")
+		}
+		clear = append(clear, name)
+	}
 	if in.NoticeDays != nil && (*in.NoticeDays < 0 || *in.NoticeDays > 1095) {
 		return nil, engine.OutOfRange("notice_days", 0, 1095, "preavviso di disdetta tra 0 e 1095 giorni")
 	}
@@ -661,7 +671,8 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		criticality = case when $7::text is null then criticality else nullif($7, '') end,
 		start_date = case when $20 then $8::date else start_date end,
 		end_date = case when $21 then $9::date else end_date end,
-		notice_days = coalesce($10, notice_days), annual_cost_cents = coalesce($11, annual_cost_cents),
+		notice_days = case when 'notice_days' = any($23::text[]) then null else coalesce($10, notice_days) end,
+		annual_cost_cents = case when 'annual_cost_cents' = any($23::text[]) then null else coalesce($11, annual_cost_cents) end,
 		currency = case when $12::text is null then currency else nullif($12, '') end,
 		data_locations = coalesce($13, data_locations), processing_locations = coalesce($14, processing_locations),
 		subcontractors = coalesce($15::jsonb, subcontractors), exit_strategy = coalesce($16, exit_strategy),
@@ -672,7 +683,7 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		updated_at = now()
 		where id = $1`, id, deref(in.Reference), trim(in.ServiceType), trim(in.Services), trim(in.Functions), in.CriticalFunction, in.Criticality,
 		start, end, in.NoticeDays, in.AnnualCostCents, in.Currency, dl, pl, subs, trim(in.ExitStrategy), tested, trim(in.GoverningLaw), in.AutoRenewal,
-		in.StartDate != nil, in.EndDate != nil, in.ExitTestedOn != nil)
+		in.StartDate != nil, in.EndDate != nil, in.ExitTestedOn != nil, clear)
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ict_contracts_dates"):

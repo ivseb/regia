@@ -189,6 +189,13 @@ func TestProjects(t *testing.T) {
 		"estimate_effort_days": 8, "start": "2027-01-04", "end": "2027-01-15"})
 	req1 := item(map[string]any{"kind": "plan_activity", "title": "Requisiti", "parent_id": design["key"], "estimate_effort_days": 2})
 	tech := item(map[string]any{"kind": "plan_activity", "title": "Disegno tecnico", "parent_id": design["id"], "estimate_effort_days": 6})
+	// Anche la stima di un'attività si svuota e si rimette (B42).
+	if it := admin.do("PATCH", "/api/v1/plan-items/"+req1["id"].(string), map[string]any{"clear": []string{"estimate_effort_days"}}, http.StatusOK); it["estimate_effort_days"] != nil {
+		t.Fatalf("stima dell'attività non svuotata: %v", it["estimate_effort_days"])
+	}
+	if it := admin.do("PATCH", "/api/v1/plan-items/"+req1["id"].(string), map[string]any{"estimate_effort_days": 2}, http.StatusOK); it["estimate_effort_days"] != float64(2) {
+		t.Fatalf("stima dell'attività rimessa: %v", it["estimate_effort_days"])
+	}
 	done := item(map[string]any{"kind": "milestone", "title": "Disegno approvato", "phase_id": analysis, "date": "2027-01-15",
 		"depends_on": []map[string]any{{"ref": design["key"], "kind": "fs"}}})
 	app := item(map[string]any{"kind": "work_package", "title": "App", "delivery_mode": "agile", "team_id": webTeam, "phase_id": realization,

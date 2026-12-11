@@ -370,6 +370,9 @@ type ItemPatch struct {
 	EffortDays    *float64 `json:"estimate_effort_days"`
 	Weight        *float64 `json:"weight"` // 0 = torna alla stima
 	Contractual   *bool    `json:"contractual"`
+	// Clear: i dati da svuotare, per nome; oggi solo la stima (estimate_effort_days). Una stima che manca dalla
+	// modifica resta com'è: per toglierla va detto qui.
+	Clear []string `json:"clear,omitempty"`
 }
 
 func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in ItemPatch) (*ItemView, error) {
@@ -386,6 +389,16 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if in.EffortDays != nil && *in.EffortDays < 0 {
 		return nil, engine.InvalidCode("validation.not_negative", "estimate_effort_days", "non può essere negativa")
+	}
+	clearEffort := false
+	for _, name := range in.Clear {
+		if name != "estimate_effort_days" || in.EffortDays != nil {
+			return nil, engine.InvalidValue("clear", "si svuota solo la stima (estimate_effort_days), e non insieme a un valore nuovo")
+		}
+		clearEffort = true
+	}
+	if clearEffort && el.TypeKey == TypeMilestone {
+		return nil, engine.InvalidValue("clear", "una milestone non ha una stima")
 	}
 	if in.Weight != nil && *in.Weight < 0 {
 		return nil, engine.InvalidCode("validation.projects.weight", "weight", "il peso deve essere maggiore di zero")
@@ -449,9 +462,9 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			team_id = case when $5 then $6::uuid else team_id end,
 			application_id = case when $7 then $8::uuid else application_id end,
 			supplier_id = case when $9 then $10::uuid else supplier_id end,
-			estimate_effort_days = coalesce($11, estimate_effort_days),
+			estimate_effort_days = case when $14 then null else coalesce($11, estimate_effort_days) end,
 			weight = case when $12 then $13::numeric else weight end
-			where element_id = $1`, el.ID, c1, v1, in.Mode, c2, v2, c3, v3, c4, v4, in.EffortDays, in.Weight != nil, weight); err != nil {
+			where element_id = $1`, el.ID, c1, v1, in.Mode, c2, v2, c3, v3, c4, v4, in.EffortDays, in.Weight != nil, weight, clearEffort); err != nil {
 			return nil, err
 		}
 		if in.TeamID != nil {
@@ -460,8 +473,8 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	case TypeActivity:
-		if _, err := tx.Exec(ctx, `update ext_plan_activity set estimate_effort_days = coalesce($2, estimate_effort_days) where element_id = $1`,
-			el.ID, in.EffortDays); err != nil {
+		if _, err := tx.Exec(ctx, `update ext_plan_activity set estimate_effort_days = case when $3 then null else coalesce($2, estimate_effort_days) end where element_id = $1`,
+			el.ID, in.EffortDays, clearEffort); err != nil {
 			return nil, err
 		}
 	case TypeMilestone:

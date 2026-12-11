@@ -3,6 +3,7 @@ package demand
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -171,7 +172,22 @@ type Data struct {
 	// la stima di una richiesta già approvata (verifica di usabilità, G5 e G7; dati_modifica.go).
 	// Driver, scadenza normativa e data desiderata "" si svuotano.
 	Reason *string `json:"reason,omitempty"`
+	// Clear: le stime da svuotare, per nome (estimate_low_cents, estimate_high_cents, estimate_effort_days).
+	// Un numero che manca dalla modifica resta com'è: per toglierlo va detto qui (svuota.go).
+	Clear []string `json:"clear,omitempty"`
 }
+
+// clearable: le stime che si possono svuotare, con il dato bloccabile, il nome e i fatti del processo che le usano.
+var clearable = map[string]struct {
+	lock, name string
+	facts      []string
+}{
+	"estimate_low_cents":   {"stima_min", "Stima minima", []string{"stima_min"}},
+	"estimate_high_cents":  {"stima_max", "Stima massima", []string{"stima_max", "importo"}},
+	"estimate_effort_days": {"giornate", "Giornate stimate", []string{"giornate"}},
+}
+
+func (d Data) clears(name string) bool { return slices.Contains(d.Clear, name) }
 
 // NewRequest è una nuova business request.
 type NewRequest struct {
@@ -195,6 +211,15 @@ func (d Data) validate() error {
 				return engine.DateInvalid(name, "data non valida, formato AAAA-MM-GG")
 			}
 		}
+	}
+	for _, name := range d.Clear {
+		if _, ok := clearable[name]; !ok {
+			return engine.InvalidValue("clear", "si svuotano solo le stime (estimate_low_cents, estimate_high_cents, estimate_effort_days)")
+		}
+	}
+	if (d.EstimateLowCents != nil && d.clears("estimate_low_cents")) || (d.EstimateHighCents != nil && d.clears("estimate_high_cents")) ||
+		(d.EstimateEffortDays != nil && d.clears("estimate_effort_days")) {
+		return engine.InvalidValue("clear", "lo stesso dato non si scrive e si svuota insieme")
 	}
 	if d.EstimateLowCents != nil && *d.EstimateLowCents < 0 {
 		return engine.InvalidCode("validation.not_negative", "estimate_low_cents", "non può essere negativa")
@@ -277,6 +302,14 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
+	// Una stima che il processo chiede per una fase già raggiunta si cambia, non si toglie (engine/svuota.go).
+	for _, name := range d.Clear {
+		if c := clearable[name]; chk.had[name] {
+			if err := s.eng.CheckClear(ctx, tx, actor, el, c.lock, c.name, c.facts...); err != nil {
+				return err
+			}
+		}
+	}
 	if err := s.writeData(ctx, tx, el.ID, d); err != nil {
 		return err
 	}
@@ -290,6 +323,14 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
+// clearList non è mai nil: un array SQL nullo renderebbe nullo anche «= any(...)».
+func clearList(c []string) []string {
+	if c == nil {
+		return []string{}
+	}
+	return c
+}
+
 func (s *Service) writeData(ctx context.Context, tx pgx.Tx, elementID string, d Data) error {
 	_, err := tx.Exec(ctx, `update ext_demand set
 		requesting_unit_id   = case when $2::text = '' then null else coalesce($2::text::uuid, requesting_unit_id) end,
@@ -297,14 +338,14 @@ func (s *Service) writeData(ctx context.Context, tx pgx.Tx, elementID string, d 
 		is_mandatory         = coalesce($4, is_mandatory),
 		regulatory_deadline  = case when $5::text = '' then null else coalesce($5::text::date, regulatory_deadline) end,
 		desired_date         = case when $6::text = '' then null else coalesce($6::text::date, desired_date) end,
-		estimate_low_cents   = coalesce($7, estimate_low_cents),
-		estimate_high_cents  = coalesce($8, estimate_high_cents),
-		estimate_effort_days = coalesce($9, estimate_effort_days),
+		estimate_low_cents   = case when 'estimate_low_cents' = any($12::text[]) then null else coalesce($7, estimate_low_cents) end,
+		estimate_high_cents  = case when 'estimate_high_cents' = any($12::text[]) then null else coalesce($8, estimate_high_cents) end,
+		estimate_effort_days = case when 'estimate_effort_days' = any($12::text[]) then null else coalesce($9, estimate_effort_days) end,
 		currency             = coalesce($10, currency),
 		budget_period_id     = case when $11::text = '' then null else coalesce($11::text::uuid, budget_period_id) end
 		where element_id = $1`,
 		elementID, d.RequestingUnitID, d.Driver, d.IsMandatory, d.RegulatoryDeadline, d.DesiredDate,
-		d.EstimateLowCents, d.EstimateHighCents, d.EstimateEffortDays, d.Currency, d.BudgetPeriodID)
+		d.EstimateLowCents, d.EstimateHighCents, d.EstimateEffortDays, d.Currency, d.BudgetPeriodID, clearList(d.Clear))
 	if err != nil && strings.Contains(err.Error(), "ext_demand_budget_period_fk") {
 		return engine.NotFound("budget_period_id", "period", "periodo di budget inesistente")
 	}
@@ -332,6 +373,9 @@ type View struct {
 	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (stima_max, driver…), con il
 	// motivo e la fase in cui riportarla (engine/fields_blocchi.go).
 	Locks map[string]engine.FieldLock `json:"locks"`
+	// Needed: le stime che non si possono svuotare perché il processo le chiede per una fase già raggiunta,
+	// per chiave del dato (stima_min, stima_max, giornate): si cambiano, non si tolgono (engine/svuota.go).
+	Needed map[string]engine.ClearNeed `json:"needed"`
 }
 
 func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View, error) {
@@ -351,6 +395,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 		return nil, err
 	}
 	v.Locks = map[string]engine.FieldLock{}
+	v.Needed = map[string]engine.ClearNeed{}
 	el, err := s.eng.Get(ctx, tx, engine.SystemReader, elementID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return v, nil // bozza personale: nessun blocco
@@ -365,6 +410,19 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 	for k, l := range all {
 		if !l.Field && !l.Requester {
 			v.Locks[k] = l
+		}
+	}
+	for name, c := range clearable {
+		if (name == "estimate_low_cents" && v.EstimateLowCents == nil) || (name == "estimate_high_cents" && v.EstimateHighCents == nil) ||
+			(name == "estimate_effort_days" && v.EstimateEffortDays == nil) {
+			continue
+		}
+		n, err := s.eng.ClearNeedOf(ctx, tx, el, c.lock, c.name, c.facts...)
+		if err != nil {
+			return nil, err
+		}
+		if n != nil {
+			v.Needed[c.lock] = *n
 		}
 	}
 	return v, nil

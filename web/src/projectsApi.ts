@@ -660,6 +660,8 @@ export type ItemPatch = Partial<{
   estimate_effort_days: number;
   weight: number;
   contractual: boolean;
+  /** I dati da svuotare, per nome: una stima che manca dalla modifica resta com'è. */
+  clear: "estimate_effort_days"[];
 }>;
 
 // Le voci che l'attore non può leggere arrivano senza titolo: qui prendono un'etichetta.

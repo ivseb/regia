@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { blocchiApi, blocchiKeys, lockFromError, type FieldLock, type TypeLockItem, type TypeLocks } from "../blocchiApi";
+import { blocchiApi, blocchiKeys, lockFromError, needFromError, type ClearNeed, type FieldLock, type TypeLockItem, type TypeLocks } from "../blocchiApi";
 import { indietroApi } from "../indietroApi";
 import { useT } from "../i18n/react";
 import { Select } from "../select";
@@ -78,10 +78,64 @@ export function LockNote({ lock, elementKey, compact = false }: { lock: FieldLoc
   );
 }
 
-/** L'errore di un salvataggio: se è un campo bloccato, il motivo con il rimedio; altrimenti l'errore. */
+/**
+ * Perché un dato non si può svuotare e che cosa fare: il processo lo chiede da una fase già raggiunta, quindi
+ * si cambia ma non si toglie; per toglierlo si riporta l'elemento alla fase prima. `compact` sotto il campo,
+ * `named` quando la riga sta sotto più campi e deve dire di quale parla.
+ */
+export function NeedNote({ need, elementKey, compact = false, named = false }: { need: ClearNeed; elementKey: string; compact?: boolean; named?: boolean }) {
+  const t = useT();
+  const riporta = useRiporta(elementKey);
+  const correction = useQuery({
+    queryKey: ["element", elementKey, "correzione"],
+    queryFn: () => indietroApi.correction(elementKey),
+    retry: false,
+    enabled: !!need.until && !compact,
+  });
+  const canGoBack = !!need.until && !!correction.data?.targets.some((p) => p === need.until);
+  if (need.by_admin) {
+    return (
+      <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
+        {named ? t("blocchi.serve.ufficioCampo", { field: need.name, since: need.since }) : t("blocchi.serve.ufficio", { since: need.since })}
+      </span>
+    );
+  }
+  if (compact) {
+    return (
+      <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
+        {named ? t("blocchi.serve.breveCampo", { field: need.name, since: need.since }) : t("blocchi.serve.breve", { since: need.since })}
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1 text-[12.5px]" data-testid={`serve-${need.key}`}>
+      <span className="text-muted">
+        {need.until ? t("blocchi.serve.motivo", { key: elementKey, phase: need.phase, since: need.since, gate: need.gate }) : t("blocchi.serve.sempre", { key: elementKey, since: need.since, gate: need.gate })}
+      </span>
+      {canGoBack ? (
+        <button type="button" className="self-start text-[12.5px] font-semibold text-accent underline" onClick={() => riporta(need.until)}>
+          {t("blocchi.serve.riporta", { until: need.until })}
+        </button>
+      ) : (
+        need.until && <span className="text-muted">{t("blocchi.serve.chiedi", { key: elementKey, until: need.until })}</span>
+      )}
+    </span>
+  );
+}
+
+/** L'errore di un salvataggio: se è un campo bloccato, o un dato che non si può svuotare, il motivo con il rimedio; altrimenti l'errore. */
 export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey: string }) {
   const t = useT();
   const l = lockFromError(error);
+  const n = needFromError(error);
+  if (n) {
+    return (
+      <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="serve-errore">
+        <span className="text-[13px] font-semibold">{t("blocchi.serve.errore", { field: n.name || n.key })}</span>
+        <NeedNote need={n} elementKey={n.elementKey ?? elementKey} />
+      </div>
+    );
+  }
   if (!l) return <ErrorNote error={error} />;
   return (
     <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="blocco-errore">
