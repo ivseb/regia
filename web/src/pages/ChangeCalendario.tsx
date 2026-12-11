@@ -3,7 +3,7 @@
 // del CAB ristretto, e i conflitti da guardare. Sotto il tablet la griglia lascia il posto a un elenco.
 // I blocchi condivisi li gestisce chi configura il gate (devsecops.admin).
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarioChangeApi, type CalChange, type CalMeeting, type ChangeCalendar } from "../calendarioChangeApi";
 import { MonthCalendar, monthRange, ymd, type CalendarEvent, type CalendarTone } from "../components/MonthCalendar";
@@ -15,6 +15,7 @@ import { useT } from "../i18n/react";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { BottonePianifica } from "./devsecops/BottonePianifica";
 import { finestraTesto } from "./devsecops/FinestraRilascio";
+import { BottoneNuovoChange, NuovoChange, useCanCreateChange } from "./change/NuovoChange";
 
 const CLASS_TONE: Record<string, CalendarTone> = { standard: "ok", normale: "accent", emergenza: "danger", "": "muted" };
 
@@ -26,6 +27,10 @@ export function ChangeCalendarPage() {
   const qc = useQueryClient();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canEdit = perms.some((p) => ["*", "tenant.admin", "devsecops.admin"].includes(p));
+  const canCreate = useCanCreateChange();
+  // ⌘K → «Nuovo change» arriva qui con ?nuovo=1 e il riquadro già aperto.
+  const search = useSearch({ strict: false }) as { nuovo?: boolean };
+  const [creating, setCreating] = useState(!!search.nuovo);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -99,9 +104,18 @@ export function ChangeCalendarPage() {
   const step = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   return (
     <>
-      <PageHeader path={`${crumbs("delivery")} / ${t("calendario.crumb")}`} title={t("calendario.title")} actions={data ? <BottonePianifica canPlan={!!data.can_plan} /> : undefined} />
+      <PageHeader path={`${crumbs("delivery")} / ${t("calendario.crumb")}`} title={t("calendario.title")} actions={
+          data ? (
+            <span className="flex flex-wrap items-start gap-2">
+              {canCreate && !creating && <BottoneNuovoChange onClick={() => setCreating(true)} />}
+              <BottonePianifica canPlan={!!data.can_plan} />
+            </span>
+          ) : undefined
+        }
+      />
       <RilasciTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
+        {canCreate && creating && <NuovoChange onClose={() => setCreating(false)} />}
         <p className="m-0 max-w-3xl text-muted">{t("calendario.intro")}</p>
         <section className="flex flex-col gap-3">
           <SectionTitle

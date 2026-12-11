@@ -39,7 +39,7 @@ import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
 import type { CVEFilters } from "../vulnApi";
 import { ALL_ENVS, AmbienteScelto, EtichettaTerzeParti, FiltroOrigine, useAmbiente, useOrigine, nomeAmbiente } from "../ambienti";
-import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
+import { CorreggiRilievo, NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
 import { AssignDialog } from "./devsecops/Assegna";
 import { ChiPuoFarlo } from "./ChiPuoFarlo";
 
@@ -68,6 +68,7 @@ const EVENT_TEXT: Record<string, string> = {
   get fix_withdrawn() { return tr("vulnerabilita.evento.fix_withdrawn"); },
   get campaign() { return tr("vulnerabilita.evento.campaign"); },
   get manual_created() { return tr("rilievi.evento"); },
+  get manual_edited() { return tr("rilievi.evento_corretto"); },
 };
 
 function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; canSecure: boolean }) {
@@ -96,7 +97,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {x.statement && (
               <span className="text-[12.5px]"><span className="label text-muted">{tr("vulnerabilita.dettaglio.triage")}</span>{" "}<span className="font-mono font-semibold">{x.statement}</span>{" · "}{x.statement_status === "not_affected" ? tr("vulnerabilita.risposta.not_affected") : tr("vulnerabilita.risposta.affected")}</span>
             )}
-            {x.manual ? <RilievoInfo manual={x.manual} /> : <><Avviso items={[x]} /><Percorso path={x.path} /></>}
+            {x.manual ? <><RilievoInfo manual={x.manual} />{canSecure && !CHIUSE.includes(x.stage) && <CorreggiRilievo x={x} />}</> : <><Avviso items={[x]} /><Percorso path={x.path} /></>}
             {x.phases && <BarraFasi p={x.phases} />}
             {x.aliases.length > 0 && <span className="text-[12.5px] text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{x.aliases.join(", ")}</span></span>}
             {x.application_key && (

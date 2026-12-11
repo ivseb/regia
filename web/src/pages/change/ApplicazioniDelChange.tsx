@@ -1,0 +1,90 @@
+// Applicazioni toccate dal change e richiesta collegata, con «Aggiungi» e «Togli» per chi può modificare il
+// change (server: PUT /changes/{ref}/applications, change/gestione.go; la richiesta passa da
+// PATCH /devsecops/changes/{numero}). Togliere chiede conferma in pagina. Una sezione senza contenuto e senza
+// comandi non si mostra.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { changeApi, type ChangeView } from "../../changeApi";
+import { EntitySelect } from "../../select";
+import { ErrorNote, SectionTitle } from "../../ui";
+import { useT } from "../../i18n/react";
+import { ChangeRequestLink } from "../ChangeRequestLink";
+
+export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const apps = c.applications ?? [];
+  const canEdit = !!c.can_edit_links;
+  const [pick, setPick] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (b: { add?: string[]; remove?: string[] }) => changeApi.saveApplications(refKey, b),
+    onSuccess: (v) => {
+      qc.setQueryData(["change", refKey], v);
+      void qc.invalidateQueries({ queryKey: ["element", refKey] });
+      void qc.invalidateQueries({ queryKey: ["change-calendar"] });
+      setPick("");
+      setRemoving(null);
+    },
+  });
+  const closed = !canEdit && ["Chiuso", "Respinto", "Annullato", "Rollback eseguito"].includes(c.state);
+  const showRequest = !!c.request || !!c.can_link_request;
+  if (apps.length === 0 && !canEdit && !showRequest) return null;
+  const target = apps.find((a) => a.key === removing);
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("change.apps.titolo")} data-testid="change-applicazioni">
+      <SectionTitle>{t("change.apps.titolo")}</SectionTitle>
+      {apps.length === 0 ? (
+        <p className="m-0 text-[13px] text-muted">{t("change.apps.nessuna")}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+          {apps.map((a) => (
+            <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="change-applicazione">
+              <Link to="/e/$key" params={{ key: a.key }} className="font-mono">{a.code || a.key}</Link>
+              <span className="min-w-0 break-words">{a.title}</span>
+              {canEdit && removing !== a.key && (
+                <button type="button" className="touch-44 text-[12.5px] text-muted underline" aria-label={t("change.apps.togliAria", { name: a.title })} onClick={() => setRemoving(a.key)}>
+                  {t("change.apps.togli")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {target && (
+        <div role="alertdialog" aria-labelledby="togli-app-titolo" className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-applicazione">
+          <p id="togli-app-titolo" className="m-0 font-semibold">{t("change.apps.confermaTitolo", { name: target.title })}</p>
+          <p className="m-0 text-[13px] text-muted">{t("change.apps.confermaTesto")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary touch-44" disabled={save.isPending} onClick={() => save.mutate({ remove: [target.key] })}>{t("change.apps.confermaSi")}</button>
+            <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>{t("change.apps.annulla")}</button>
+          </div>
+        </div>
+      )}
+      {canEdit && (
+        <label className="flex max-w-md flex-col gap-1">
+          <span className="label">{t("change.apps.aggiungi")}</span>
+          <EntitySelect
+            kind="application"
+            value={pick}
+            onChange={(v) => {
+              setPick(v as string);
+              if (v) save.mutate({ add: [v as string] });
+            }}
+            placeholder={t("change.apps.cerca")}
+            aria-label={t("change.apps.aggiungi")}
+          />
+        </label>
+      )}
+      {closed && apps.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("change.apps.chiuso")}</p>}
+      <ErrorNote error={save.error} />
+      {showRequest && (
+        <div className="flex flex-col gap-1 pt-1" data-testid="change-richiesta">
+          <span className="label">{t("change.richiesta.titolo")}</span>
+          <ChangeRequestLink number={c.number} request={c.request ? { key: c.request.key, title: c.request.title } : null} canLink={!!c.can_link_request} emptyText={t("change.richiesta.nessuna")} className="text-[13px]" />
+        </div>
+      )}
+    </section>
+  );
+}

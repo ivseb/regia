@@ -13,6 +13,7 @@ import { EmptyState } from "../../emptyState";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { fmtDate, loc } from "../../i18n/format";
 import { useT } from "../../i18n/react";
+import { ElencoVerifichePartenza } from "../change/ElencoVerifiche";
 
 const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
 const NO_WINDOW: CabWindow = { days: [1, 2, 3, 4, 5], from: "08:00", to: "18:00", timezone: "Europe/Rome" };
@@ -55,6 +56,7 @@ export function ModelliStandardPage() {
             ))}
           </ul>
         )}
+        <ElencoVerifichePartenza />
       </div>
     </>
   );

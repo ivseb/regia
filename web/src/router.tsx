@@ -410,6 +410,7 @@ const certificationRoute = createRoute({
 const changeCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/change/calendario",
+  validateSearch: (s: Record<string, unknown>): { nuovo?: boolean } => ({ nuovo: vero(s.nuovo) }),
   component: lazyRouteComponent(() => import("./pages/ChangeCalendario"), "ChangeCalendarPage"),
 });
 // «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».

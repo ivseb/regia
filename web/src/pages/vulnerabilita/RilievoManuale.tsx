@@ -130,3 +130,72 @@ export function RilievoInfo({ manual }: { manual: ManualInfo }) {
     </section>
   );
 }
+
+/**
+ * «Correggi»: titolo, gravità, descrizione e applicazione di un rilievo scritto a mano o venuto da un test. Non
+ * c'è per i rilievi degli scanner (il prossimo report li riscrive) né per quelli chiusi; lo offre il chiamante.
+ * Un rilievo di test si sposta solo fra le applicazioni del test.
+ */
+export function CorreggiRilievo({ x }: { x: Detail }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn touch-44 self-start" onClick={() => setOpen(true)} data-testid="correggi-rilievo">{tr("rilievi.correggi")}</button>
+      {open && <CorreggiDialog x={x} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
+  const qc = useQueryClient();
+  const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications("") });
+  const testApps = x.manual?.test_applications ?? [];
+  const [title, setTitle] = useState(x.package ?? "");
+  const [severity, setSeverity] = useState<Sev>(SEVERITIES.includes(x.severity as Sev) ? (x.severity as Sev) : "low");
+  const [description, setDescription] = useState(x.manual?.description ?? "");
+  const [application, setApplication] = useState(x.application_id ?? "");
+  const options = (apps.data?.items ?? []).filter((a) => !x.manual?.from_test || testApps.includes(a.id));
+  const m = useMutation({
+    mutationFn: () => rilieviApi.update(x.id, { title: title.trim(), severity, description: description.trim(), application }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["vuln"] });
+      void qc.invalidateQueries({ queryKey: ["vuln-item", x.id] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog title={tr("rilievi.correggi_titolo")} onClose={onClose} wide>
+      <form className="flex flex-col gap-3" data-testid="correggi-rilievo-form" onSubmit={(e) => { e.preventDefault(); if (title.trim() && application) m.mutate(); }}>
+        <p className="m-0 text-[12.5px] text-muted">{tr("rilievi.correggi_spiega")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("rilievi.cosa")}</span>
+          <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.gravita")}</span>
+            <Select className="field" value={severity} onChange={(e) => setSeverity(e.target.value as Sev)}>
+              {SEVERITIES.map((s) => <option key={s} value={s}>{SEV_NAME[s]}</option>)}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.applicazione")}</span>
+            <Select className="field" required value={application} onChange={(e) => setApplication(e.target.value)}>
+              {options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+            {x.manual?.from_test && <span className="text-[12px] text-muted">{tr("rilievi.correggi_solo_test")}</span>}
+          </label>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("rilievi.descrizione")}</span>
+          <textarea className="field min-h-24" maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <ErrorNote error={apps.error ?? m.error} />
+        <div className="flex gap-2">
+          <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !application}>{tr("rilievi.correggi_salva")}</button>
+          <button type="button" className="btn touch-44" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

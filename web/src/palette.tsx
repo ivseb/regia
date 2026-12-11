@@ -292,6 +292,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     if (canCreate && match(newReq.toLowerCase(), t("palette.kw.new"))) {
       out.push({ id: "new", group: t("palette.group.actions"), label: newReq, detail: t("palette.act.opensForm"), run: () => go("/richieste/nuova") });
     }
+    // «Nuovo change»: il riquadro si apre nel calendario dei change; lo vede chi può registrarlo (change/create.go).
+    const canNewChange = (canWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendario");
+    if (canNewChange && match(t("palette.act.newChange").toLowerCase(), t("palette.kw.newChange"))) {
+      out.push({ id: "new-change", group: t("palette.group.actions"), label: t("palette.act.newChange"), detail: t("palette.act.opensForm"), run: () => go("/change/calendario", { nuovo: "1" }) });
+    }
     // «Nuovo progetto»: fuori dal menu, resta qui e nella testata dei progetti.
     const canNewProject = canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/progetti/nuovo");
     const newProject = tn.create("project", "Progetto");

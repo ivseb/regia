@@ -91,6 +91,8 @@ export type UpdateTest = Partial<{
   title: string;
   kind: TestKind;
   applications: string[];
+  versions: Record<string, string>;
+  project: string;
   scope: string;
   cost_band: string;
   provider: string;
@@ -156,6 +158,7 @@ export const sectestApi = {
   checklistAdd: (ref: string, item: string) => call<{ items: ChecklistItem[] }>("POST", `${B}/${q(ref)}/checklist`, { item }),
   checklistSet: (ref: string, n: number, b: { done?: boolean; note?: string; due_on?: string; responsible?: string }) =>
     call<{ items: ChecklistItem[] }>("PUT", `${B}/${q(ref)}/checklist/${n}`, b),
+  checklistRemove: (ref: string, n: number) => call<{ items: ChecklistItem[] }>("DELETE", `${B}/${q(ref)}/checklist/${n}`),
   addFindings: (ref: string, findings: FindingInput[]) => call<{ created: number; findings: FindingBrief[] }>("POST", `${B}/${q(ref)}/findings`, { findings }),
   verify: (ref: string, b: BulkVerify, reason?: string) => call<BulkResult>("POST", `${B}/${q(ref)}/verify`, b, reason),
   due: (within = 60, kind = "") => call<{ items: DueItem[]; within: number }>("GET", `${B}/due?within=${within}${kind ? `&kind=${q(kind)}` : ""}`),

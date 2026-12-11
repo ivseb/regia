@@ -61,6 +61,8 @@ export type Release = {
   received_at?: string | null;
   /** Dichiarato a mano dal release manager, senza pipeline: chi, quando e perché (devsecops/plans_manual.go). */
   manual?: ManualDecl | null;
+  /** La registrazione a mano è stata annullata: chi, quando e perché (devsecops/release_void.go). */
+  voided?: ManualDecl | null;
 };
 
 /** La dichiarazione a mano di un rilascio. */

@@ -59,6 +59,8 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
   const [versioni, setVersioni] = useState<Record<string, string>>(() => Object.fromEntries(f.rows.map((r) => [chiave(r), r.version || r.proposed])));
   const [change, setChange] = useState("");
   const [request, setRequest] = useState("");
+  // In modifica il change si cambia finché nessuna voce è uscita (assetplans.go, changeAssetRelease).
+  const [cambia, setCambia] = useState(false);
   const [day, setDay] = useState(f.planned_for ?? "");
   const dentro = f.rows.filter((r) => r.status === "released" || esce[chiave(r)]);
   const fuori = f.rows.length - dentro.length;
@@ -68,7 +70,10 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
       const items = dentro.filter((r) => r.status !== "released").map((r) => ({ application: r.application_id, service: r.service_id || undefined, version: versioni[chiave(r)]!.trim() }));
       return nuovo
         ? rilasciApi.planAsset({ asset: f.asset.key, environment: f.environment, change: change.trim() || undefined, request: request || undefined, planned_for: day || undefined, items })
-        : rilasciApi.updateAsset(f.id, { planned_for: day || undefined, items, reason: tr("pannelli.ril.asset.tolta") });
+        : rilasciApi.updateAsset(f.id, {
+            planned_for: day || undefined, items, reason: tr("pannelli.ril.asset.tolta"),
+            change: cambia ? change.trim() || undefined : undefined, request: cambia ? request || undefined : undefined,
+          });
     },
     onSuccess: (r) => fatto(r.change_id),
   });
@@ -77,7 +82,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
     void qc.invalidateQueries({ queryKey: ["pannelli"] });
     void navigate({ to: "/rilasci", search: { rilascio } });
   };
-  const pronto = dentro.length > 0 && senza.length === 0 && (!nuovo || !!change.trim() || !!request);
+  const pronto = dentro.length > 0 && senza.length === 0 && (!nuovo || !!change.trim() || !!request) && (nuovo || !cambia || !!change.trim() || !!request);
   return (
     <form
       className="flex min-w-0 flex-col gap-4"
@@ -98,7 +103,26 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
             </label>
           </>
         ) : (
-          <p className="m-0 self-end pb-2"><b>{f.asset.title}</b>, {tr("pannelli.ril.change")} <Mono>{f.change}</Mono>, {nomeAmbiente(f.environment)}</p>
+          <div className="flex min-w-0 flex-col gap-1.5 self-end pb-2">
+            <p className="m-0"><b>{f.asset.title}</b>, {tr("pannelli.ril.change")} <Mono>{f.change}</Mono>, {nomeAmbiente(f.environment)}</p>
+            {f.request && <p className="m-0 text-[13px] text-muted">{tr("pannelli.ril.asset.richiesta_attuale", { key: f.request, title: f.request_title })}</p>}
+            {f.change_locked ? (
+              <p className="m-0 text-[12.5px] text-muted" data-testid="change-bloccato">{tr("pannelli.ril.asset.change_bloccato")}</p>
+            ) : (
+              !cambia && <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setCambia(true)} data-testid="cambia-change-asset">{tr("pannelli.ril.asset.cambia_change")}</button>
+            )}
+          </div>
+        )}
+        {!nuovo && cambia && !f.change_locked && (
+          <div className="flex min-w-0 flex-col gap-3 border border-hair p-3 sm:col-span-2" data-testid="cambia-change-form">
+            <CampoChange value={change} onChange={setChange} />
+            <label className={campo}>
+              <span className="label">{tr("rilasci.correggi.richiesta")}</span>
+              <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={tr("ondata.rilasci.piano.nessuna")} placeholder={tr("selettori.change.cerca")} />
+            </label>
+            <p className="m-0 text-[12.5px] text-muted">{tr("pannelli.ril.asset.cambia_change_nota")}</p>
+            <button type="button" className="btn touch-44 self-start" onClick={() => { setCambia(false); setChange(""); setRequest(""); }}>{tr("pannelli.ril.asset.cambia_change_no")}</button>
+          </div>
         )}
         <label className={campo}>
           <span className="label">{tr("ondata.rilasci.piano.data")}</span>

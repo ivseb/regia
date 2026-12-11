@@ -71,6 +71,10 @@ type AssetReleaseForm struct {
 	PlannedFor  *string           `json:"planned_for"`
 	Note        string            `json:"note"`
 	Rows        []AssetReleaseRow `json:"rows"`
+	// Request e RequestTitle: la richiesta del change. ChangeLocked: almeno una voce è già uscita, il change non si cambia più.
+	Request      string `json:"request"`
+	RequestTitle string `json:"request_title"`
+	ChangeLocked bool   `json:"change_locked"`
 }
 
 type assetRelease struct {
@@ -154,6 +158,16 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		}
 		out.ID, out.Change, out.ChangeID, out.PlannedFor, out.Note = ar.id, ar.number, ar.change, ar.plannedFor, ar.note
 		asset, env = ar.asset, ar.env
+		var rk, rt *string
+		if err := tx.QueryRow(ctx, `select re.ref, re.title from changes c
+			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null
+			  and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) where c.id = $1`, ar.change).Scan(&rk, &rt); err != nil {
+			return nil, err
+		}
+		out.Request, out.RequestTitle = deref(rk), deref(rt)
+		if out.ChangeLocked, err = assetReleaseOut(ctx, tx, ar.id); err != nil {
+			return nil, err
+		}
 	}
 	assetID, ref, err := assetByRef(ctx, tx, asset)
 	if err != nil {
@@ -275,7 +289,68 @@ func (s *Service) UpdateAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(in.Change) != "" || strings.TrimSpace(in.Request) != "" {
+		if err := s.changeAssetRelease(ctx, tx, actor, ar, in); err != nil {
+			return nil, err
+		}
+	}
 	return s.saveAssetRelease(ctx, tx, actor, *ar, in, "devsecops.asset_release.update")
+}
+
+// assetReleaseOut dice se almeno una voce del rilascio dell'asset è già uscita (agganciata a un rilascio).
+func assetReleaseOut(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var out bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from release_plans where asset_release_id = $1 and status = 'released')`, id).Scan(&out)
+	return out, err
+}
+
+// changeAssetRelease cambia il change (e la richiesta) del rilascio di un asset, finché nessuna voce è uscita
+// (verifica di usabilità, C6). Senza un change nuovo, la richiesta si collega a quello che c'è. Il change passa
+// anche ai piani ancora aperti; ar prende i valori nuovi.
+func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar *assetRelease, in AssetReleaseInput) error {
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	change := strings.TrimSpace(in.Change)
+	if change == "" {
+		change = ar.number
+	}
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, change, in.Request, "", st)
+	if err != nil {
+		return err
+	}
+	if changeID == ar.change {
+		return nil
+	}
+	if out, err := assetReleaseOut(ctx, tx, ar.id); err != nil {
+		return err
+	} else if out {
+		return engine.InvalidCode("validation.devsecops.asset_release_out", "change",
+			"una parte del rilascio è già uscita: il change non si cambia più")
+	}
+	var dup bool
+	if err := tx.QueryRow(ctx, "select exists (select 1 from asset_releases where asset_id = $1 and change_id = $2 and environment = $3 and cancelled_at is null and id <> $4)",
+		ar.asset, changeID, ar.env, ar.id).Scan(&dup); err != nil {
+		return err
+	}
+	if dup {
+		var title string
+		_ = tx.QueryRow(ctx, `select title from elements where id = $1`, ar.asset).Scan(&title)
+		return engine.InvalidParams("validation.devsecops.asset_release_duplicate", "change", map[string]any{"asset": title, "change": number},
+			"%s ha già un rilascio con il change %s: modifica quello", title, number)
+	}
+	if _, err := tx.Exec(ctx, "update asset_releases set change_id = $2, updated_at = now() where id = $1", ar.id, changeID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "update release_plans set change_id = $2, updated_at = now() where asset_release_id = $1 and status = 'planned'", ar.id, changeID); err != nil {
+		return err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.asset_release.change", "asset_release", ar.id, map[string]any{"asset": ar.asset, "from": ar.number, "to": number}); err != nil {
+		return err
+	}
+	ar.change, ar.number = changeID, number
+	return nil
 }
 
 func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar assetRelease, in AssetReleaseInput, action string) (*AssetReleaseForm, error) {

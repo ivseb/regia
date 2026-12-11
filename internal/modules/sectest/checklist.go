@@ -269,3 +269,34 @@ func (s *Service) UpdateChecklistItem(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	return s.checklist(ctx, tx, el.ID)
 }
+
+// RemoveChecklistItem toglie una voce dalla lista (verifica di usabilità, C11). Le altre tengono il loro numero:
+// un numero tolto non si riusa, così chi ha la lista aperta non spunta per errore un'altra voce.
+func (s *Service) RemoveChecklistItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, ordinal int) ([]ChecklistItem, error) {
+	if !canManage(actor) {
+		return nil, engine.ErrForbidden
+	}
+	el, err := s.testElement(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.openForChecklist(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	var item string
+	err = tx.QueryRow(ctx, `delete from security_test_checklist where test_element_id = $1 and ordinal = $2 returning item`, el.ID, ordinal).Scan(&item)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.NotFound("ordinal", "", "voce %d inesistente", ordinal)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "security_test", "checklist", map[string]any{"ordinal": ordinal, "removed": true}, nil); err != nil {
+		return nil, err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "sectest.checklist", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"ordinal": ordinal, "removed": item}}); err != nil {
+		return nil, err
+	}
+	return s.checklist(ctx, tx, el.ID)
+}

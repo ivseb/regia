@@ -28,6 +28,7 @@ import (
 //	POST /api/v1/security-tests/{ref}/transitions      cambio di fase {to, comment}
 //	GET|POST /api/v1/security-tests/{ref}/checklist    voci della preparazione (POST aggiunge una voce)
 //	PUT  /api/v1/security-tests/{ref}/checklist/{n}    spunta o cambia una voce
+//	DELETE /api/v1/security-tests/{ref}/checklist/{n}  toglie una voce
 //	GET|POST /api/v1/security-tests/{ref}/findings     rilievi (POST: più rilievi in una volta)
 //	POST /api/v1/security-tests/{ref}/verify           verifica in blocco dei requisiti coperti (anche dry_run)
 //	POST /api/v1/elements/{ref}/requirements/bulk      azioni in blocco sui requisiti: accept | ready
@@ -58,6 +59,7 @@ func (s *Server) sectestRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+base+"/{ref}/checklist", inTenant(s.secChecklist))
 	mux.HandleFunc("POST "+base+"/{ref}/checklist", inTenant(s.secChecklistAdd))
 	mux.HandleFunc("PUT "+base+"/{ref}/checklist/{n}", inTenant(s.secChecklistItem))
+	mux.HandleFunc("DELETE "+base+"/{ref}/checklist/{n}", inTenant(s.secChecklistRemove))
 	mux.HandleFunc("GET "+base+"/{ref}/findings", inTenant(s.secFindings))
 	mux.HandleFunc("POST "+base+"/{ref}/findings", inTenant(s.secAddFindings))
 	mux.HandleFunc("POST "+base+"/{ref}/verify", inTenant(s.secVerify))
@@ -179,6 +181,18 @@ func (s *Server) secChecklistAdd(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		items, err := s.sec.AddChecklistItem(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) secChecklistRemove(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil {
+		validationProblem(w, r, "n", "il numero della voce non è valido")
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.sec.RemoveChecklistItem(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), n)
 		return map[string]any{"items": items}, err
 	})
 }

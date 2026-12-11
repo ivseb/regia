@@ -85,3 +85,13 @@ func findChangeID(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	}
 	return id, err
 }
+
+// CanLinkChangeRequest: l'attore può collegare il change (riga dell'anagrafica) a una richiesta o cambiarla.
+// Lo usa la scheda del change per mostrare il comando; il server lo ricontrolla al salvataggio.
+func CanLinkChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, changeID string) (bool, error) {
+	cur, err := changeRequestID(ctx, tx, changeID)
+	if err != nil {
+		return false, err
+	}
+	return canLinkChange(ctx, tx, actor, cur)
+}

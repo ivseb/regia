@@ -6,4 +6,6 @@ import type { Source } from "../types";
 export default {
   "configurazione.audit.action.devsecops.release_plan.update": "Rilascio pianificato modificato",
   "configurazione.audit.action.devsecops.release.manual": "Rilascio dichiarato a mano, senza pipeline",
+  "configurazione.audit.action.devsecops.release.change": "Change di un rilascio già uscito collegato o cambiato",
+  "configurazione.audit.action.devsecops.release.void": "Registrazione a mano di un rilascio annullata",
 } satisfies Source;

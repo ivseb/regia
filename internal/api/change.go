@@ -19,6 +19,7 @@ import (
 //	GET  /api/v1/changes/{ref}/verifications   verifiche dopo il rilascio
 //	PUT  /api/v1/changes/{ref}/verifications   {"items": [{"id", "outcome", "note"} | {"item"} | {"id", "remove": true}]}
 //	PUT  /api/v1/changes/{ref}/plan            {"window_start", "window_end", "rollback"}: finestra e piano di rollback (L24)
+//	PUT  /api/v1/changes/{ref}/applications    {"add": [...], "remove": [...]}: applicazioni toccate (finché il change non è chiuso)
 //	GET  /api/v1/changes/settings              elenco di partenza delle verifiche
 //	PUT  /api/v1/changes/settings              {"verification_template": [...]} (amministratore)
 
@@ -30,6 +31,21 @@ func (s *Server) changeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/changes/{ref}/verifications", inTenant(s.chgVerifications))
 	mux.HandleFunc("PUT /api/v1/changes/{ref}/verifications", inTenant(s.chgSaveVerifications))
 	mux.HandleFunc("PUT /api/v1/changes/{ref}/plan", inTenant(s.chgSavePlan))
+	mux.HandleFunc("PUT /api/v1/changes/{ref}/applications", inTenant(s.chgSaveApplications))
+}
+
+// chgSaveApplications aggiunge e toglie le applicazioni toccate dal change: {"add": [...], "remove": [...]}.
+func (s *Server) chgSaveApplications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in change.ApplicationsInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.chg == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.chg.SetApplications(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
+	})
 }
 
 // chgSavePlan scrive finestra e strategia di rollback (L24): {"window_start", "window_end", "rollback"}.

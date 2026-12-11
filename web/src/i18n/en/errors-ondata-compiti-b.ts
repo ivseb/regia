@@ -13,4 +13,5 @@ export default {
   "errors.validation.devsecops.window_order": "The window must end after it starts.",
   "errors.validation.devsecops.item_already_linked": "{key} has already been added by hand to this release.",
   "errors.validation.devsecops.cert_no_releases": "Change {change} has no release yet, neither from the pipeline nor planned: there is nothing to certify.",
+  "errors.validation.devsecops.asset_release_out": "Part of the release is already out: the change can no longer be replaced.",
 } satisfies Translation<typeof it>;

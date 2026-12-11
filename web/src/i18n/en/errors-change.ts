@@ -10,4 +10,5 @@ export default {
   "errors.validation.change.verifications_closed": "Checks are recorded while the change is under observation.",
   "errors.validation.change.verification_outcome": "Outcome not allowed: to do, ok, ko or not applicable.",
   "errors.validation.change.verification_remove": "Only an item that has not been decided yet can be removed.",
+  "errors.validation.change.links_closed": "Applications can be changed until the change is closed.",
 } satisfies Translation<typeof it>;

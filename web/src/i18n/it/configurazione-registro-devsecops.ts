@@ -121,4 +121,5 @@ export default {
   "configurazione.audit.action.devsecops.blackout.created": "Periodo di blocco dei change aggiunto",
   "configurazione.audit.action.devsecops.blackout.updated": "Periodo di blocco dei change modificato",
   "configurazione.audit.action.devsecops.blackout.deleted": "Periodo di blocco dei change eliminato",
+  "configurazione.audit.action.devsecops.vuln_manual.update": "Rilievo inserito a mano corretto",
 } satisfies Source;

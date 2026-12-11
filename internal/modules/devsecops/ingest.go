@@ -618,14 +618,14 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		where = "in " + rc.Environment
 	}
 	var existing, oldHash string
-	var known bool
+	var known, voided bool
 	// Una versione sta in una riga sola finché si può: il primo rilascio che dice l'ambiente prende la
 	// riga della versione pubblicata, e una pubblicazione non si aggiunge a un rilascio che l'ambiente
 	// ce l'ha già (known: non c'è niente da cambiare).
-	err = tx.QueryRow(ctx, `select id::text, payload_sha256, $2::uuid is null and environment_id is not null from releases
+	err = tx.QueryRow(ctx, `select id::text, payload_sha256, $2::uuid is null and environment_id is not null, withdrawn_reason is not null from releases
 		where service_id = $1 and lower(version) = lower($3) and ($2::uuid is null or environment_id = $2 or environment_id is null)
 		order by (environment_id is not distinct from $2::uuid) desc, released_at desc, id limit 1`,
-		ref.ID, nullable(envID), version).Scan(&existing, &oldHash, &known)
+		ref.ID, nullable(envID), version).Scan(&existing, &oldHash, &known, &voided)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -633,7 +633,8 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := s.publishCandidate(ctx, tx, ref.ID, &r); err != nil {
 		return nil, err
 	}
-	if existing != "" && (oldHash == hash || known) {
+	// Una registrazione annullata a mano (release_void.go) si riapre con un rilascio nuovo: non è «già ricevuto».
+	if existing != "" && !voided && (oldHash == hash || known) {
 		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", ref.Name, version, where)
 		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(e.ref, '') from releases r
 			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
@@ -688,7 +689,10 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	rc.ID, rc.Changed = existing, true
-	if _, err := tx.Exec(ctx, "update releases set planned_for = coalesce($2, planned_for), withdrawn_at = null where id = $1", existing, r.PlannedFor); err != nil {
+	if _, err := tx.Exec(ctx, `update releases set planned_for = coalesce($2, planned_for), withdrawn_at = null, withdrawn_by = null, withdrawn_reason = null,
+		manual_by = case when withdrawn_reason is not null then null else manual_by end,
+		manual_at = case when withdrawn_reason is not null then null else manual_at end,
+		manual_reason = case when withdrawn_reason is not null then null else manual_reason end where id = $1`, existing, r.PlannedFor); err != nil {
 		return nil, err
 	}
 	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non

@@ -10,4 +10,5 @@ export default {
   "configurazione.audit.action.devsecops.release_plan.cancel": "Planned release cancelled",
   "configurazione.audit.action.devsecops.release_item.add": "Item added by hand to a release",
   "configurazione.audit.action.devsecops.release_item.remove": "Item removed by hand from a release",
+  "configurazione.audit.action.devsecops.asset_release.change": "Change of an asset release replaced",
 } satisfies Translation<typeof it>;

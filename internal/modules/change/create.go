@@ -73,6 +73,10 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 			fields[k] = v
 		}
 	}
+	// Inizio e fine in ordine, come quando la finestra si scrive dalla scheda (piano.go).
+	if a, b := fieldTime(&engine.Element{Fields: fields}, FieldWindowStart, nil), fieldTime(&engine.Element{Fields: fields}, FieldWindowEnd, nil); !a.IsZero() && !b.IsZero() && !b.After(a) {
+		return nil, engine.InvalidCode("validation.change.window_order", FieldWindowEnd, "la fine della finestra deve venire dopo l'inizio")
+	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeKey, Title: in.Title, Fields: fields, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -128,6 +132,10 @@ type View struct {
 	CanEditPlan bool     `json:"can_edit_plan"`
 	PlanBlocked string   `json:"plan_blocked,omitempty"`
 	PlanWho     []string `json:"plan_who"`
+	// CanEditLinks: chi guarda può aggiungere e togliere le applicazioni toccate (gestione.go); CanLinkRequest:
+	// può collegare il change a una richiesta (PATCH /devsecops/changes/{numero}).
+	CanEditLinks   bool `json:"can_edit_links"`
+	CanLinkRequest bool `json:"can_link_request"`
 	// ExternalNumber: il numero non è la chiave di Regia (CHG-12): l'ha scritto una persona o arriva da un altro
 	// sistema. Key è la chiave che il change ha in Regia.
 	ExternalNumber bool `json:"external_number"`
@@ -218,6 +226,12 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.PlanBlocked = why
 	}
 	if v.PlanWho, err = s.planWho(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	if v.CanEditLinks, err = s.canEditLinks(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
+	if v.CanLinkRequest, err = devsecops.CanLinkChangeRequest(ctx, tx, actor, id); err != nil {
 		return nil, err
 	}
 	v.ExternalNumber = !strings.EqualFold(v.Number, el.Key)

@@ -37,6 +37,7 @@ import { AmbientiERami } from "./vulnerabilita/AmbientiERami";
 import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
 import { InstallazioniApplicazione, VersioniApplicazione } from "./devsecops/Installazioni";
 import { CosaPortaLaPromozione } from "./devsecops/Promozione";
+import { CollegaChange } from "./devsecops/CorreggiRilascio";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -230,7 +231,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {isAsset && <Environments services={p.services} envs={p.environments} />}
       {!isAsset && <Suspense fallback={null}><ServicePipelinesSection refKey={refKey} /></Suspense>}
       <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
-      {enterprise && <Changes groups={p.changes} />}
+      {enterprise && <Changes groups={p.changes} canSet={p.can_configure} />}
       <Suspense fallback={null}><PipelineSection refKey={refKey} /></Suspense>
       {p.can_configure && (
         <div className="flex flex-col gap-2">
@@ -484,7 +485,7 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
   );
 }
 
-function Changes({ groups }: { groups: ChangeGroup[] }) {
+function Changes({ groups, canSet }: { groups: ChangeGroup[]; canSet: boolean }) {
   if (groups.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.rilasci_per_change")}>
@@ -519,6 +520,8 @@ function Changes({ groups }: { groups: ChangeGroup[] }) {
                   <span className={r.production ? "" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
                   <span className="text-muted tabular">{when(r.at)}</span>
                   {r.approved_by && <span className="text-muted">{tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}</span>}
+                  {/* Un rilascio senza change lo si collega qui, senza aprire la sua pagina (devsecops/release_void.go). */}
+                  {!g.change && canSet && <CollegaChange releaseId={r.id} has={false} className="basis-full" />}
                 </li>
               ))}
             </ul>

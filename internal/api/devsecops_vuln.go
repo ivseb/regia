@@ -20,6 +20,7 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items/{id}", inTenant(s.vulnItem))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/bulk", inTenant(s.vulnBulk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/manual", inTenant(s.vulnManual))
+	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/manual/{id}", inTenant(s.vulnManualUpdate))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnExceptions))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnRequestException))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/exceptions/{id}", inTenant(s.vulnExceptionRisk))
@@ -82,6 +83,17 @@ func (s *Server) vulnManual(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		return s.dso.CreateManualFinding(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+// vulnManualUpdate corregge un rilievo inserito a mano (titolo, gravità, descrizione, applicazione).
+func (s *Server) vulnManualUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ManualFindingUpdate
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.UpdateManualFinding(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

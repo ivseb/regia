@@ -134,7 +134,20 @@ export type AssetReleaseRow = {
   version: string;
   status: "" | "planned" | "released";
 };
-export type AssetReleaseForm = { id: string; asset: { key: string; title: string }; environment: string; change: string; change_id: string; planned_for: string | null; note: string; rows: AssetReleaseRow[] };
+export type AssetReleaseForm = {
+  id: string;
+  asset: { key: string; title: string };
+  environment: string;
+  change: string;
+  change_id: string;
+  planned_for: string | null;
+  note: string;
+  rows: AssetReleaseRow[];
+  /** La richiesta del change e, se una voce è già uscita, il change non si cambia più. */
+  request: string;
+  request_title: string;
+  change_locked: boolean;
+};
 export type AssetReleaseInput = {
   asset?: string;
   environment?: string;
@@ -175,6 +188,9 @@ export type ReleaseDetail = {
   next?: NextStep | null;
   /** La registrazione a mano di un rilascio pianificato ancora aperto. */
   declare?: DeclareInfo | null;
+  /** Chi guarda può collegare o cambiare il change del rilascio già uscito; annullare la registrazione a mano. */
+  can_set_change?: boolean;
+  can_void?: boolean;
 };
 
 /** change: manca il change; authorize: il change non è autorizzato; pipeline: si aspetta la versione; certify: è arrivato. */
@@ -481,6 +497,8 @@ export const rilasciApi = {
   plan: (input: PlanInput) => call<ReleaseDetail>("POST", "/devsecops/release-plans", input),
   cancelPlan: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
   updatePlan: (id: string, input: PlanUpdate) => call<ReleaseDetail>("PUT", `/devsecops/release-plans/${q(id)}`, input),
+  setReleaseChange: (id: string, input: { change?: string; request?: string }) => call<ReleaseDetail>("PUT", `/devsecops/releases/${q(id)}/change`, input),
+  voidRelease: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/releases/${q(id)}/void`, { reason }),
   declarePlan: (id: string, input: DeclareInput) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/declare`, input),
   // Il rilascio di un asset (devsecops/assetplans.go).
   assetForm: (p: { asset?: string; environment?: string; id?: string }) =>

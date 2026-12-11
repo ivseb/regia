@@ -93,6 +93,10 @@ type ReleaseDetail struct {
 	// Next: il prossimo passo di un rilascio pianificato; Declare: la registrazione a mano (plans_manual.go).
 	Next    *NextStep    `json:"next"`
 	Declare *DeclareInfo `json:"declare"`
+	// CanSetChange: chi guarda può collegare o cambiare il change del rilascio già uscito (release_void.go).
+	// CanVoid: può annullare la registrazione a mano.
+	CanSetChange bool `json:"can_set_change"`
+	CanVoid      bool `json:"can_void"`
 }
 
 const maxReleaseItems = 500
@@ -142,6 +146,8 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
 		return nil, err
 	}
+	out.CanVoid = out.CanManage && out.Release.Manual != nil && out.Release.Voided == nil
+	out.CanSetChange = out.CanManage && out.Release.Voided == nil && (plan == nil || plan.Asset == nil)
 	if plan != nil {
 		if out.Next, err = nextStep(ctx, tx, plan); err != nil {
 			return nil, err

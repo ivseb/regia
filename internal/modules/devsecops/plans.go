@@ -279,7 +279,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join members mby on mby.tenant_id = r.tenant_id and mby.id = r.manual_by
 			cross join lateral (select not exists (
 				select 1 from releases r2 where r2.tenant_id = r.tenant_id and r2.service_id = r.service_id and r2.environment_id is not distinct from r.environment_id
-				  and (r2.released_at, r2.id) > (r.released_at, r.id)) and not exists (
+				  and r2.withdrawn_reason is null and (r2.released_at, r2.id) > (r.released_at, r.id)) and not exists (
 				select 1 from installations i where i.tenant_id = r.tenant_id and i.service_id = r.service_id and i.environment_id = r.environment_id
 				  and i.retired_at >= r.released_at) as is_current) cur
 			-- Una versione pubblicata non ha un ambiente suo: gira dove un deploy l'ha messa e nessuno l'ha sostituita.
@@ -296,6 +296,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 			left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 			left join release_plans p on p.tenant_id = r.tenant_id and p.release_id = r.id
+			where r.withdrawn_reason is null
 			union all
 			select 'plan', p.id::text, p.version, coalesce(sv.name, ''), coalesce(ap.title, ''), coalesce(xa.code, ''),
 				coalesce(ap.ref, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($5::text[])),

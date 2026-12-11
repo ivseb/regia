@@ -119,4 +119,5 @@ export default {
   "configurazione.audit.action.devsecops.blackout.created": "Change blackout period added",
   "configurazione.audit.action.devsecops.blackout.updated": "Change blackout period changed",
   "configurazione.audit.action.devsecops.blackout.deleted": "Change blackout period deleted",
+  "configurazione.audit.action.devsecops.vuln_manual.update": "Manually entered finding corrected",
 } satisfies Translation<typeof it>;

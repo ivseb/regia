@@ -56,6 +56,10 @@ type ManualInfo struct {
 	Description string `json:"description"`
 	Reporter    string `json:"reporter"`
 	CreatedBy   string `json:"created_by"`
+	// FromTest: il rilievo viene da un test di sicurezza; TestApplications sono le applicazioni di quel test, fra cui
+	// si può spostare (UpdateManualFinding).
+	FromTest         bool     `json:"from_test"`
+	TestApplications []string `json:"test_applications"`
 }
 
 func (in *ManualFindingInput) clean(now time.Time) (time.Time, error) {
@@ -225,9 +229,10 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func manualInfo(ctx context.Context, tx pgx.Tx, id string) (*ManualInfo, error) {
 	var source, createdBy string
 	var raw []byte
-	err := tx.QueryRow(ctx, `select f.source, f.details, coalesce(m.display_name, '')
+	var test *string
+	err := tx.QueryRow(ctx, `select f.source, f.details, coalesce(m.display_name, ''), f.security_test_element_id::text
 		from findings f left join members m on m.tenant_id = f.tenant_id and m.id::text = f.details ->> 'created_by'
-		where f.id::text = $1`, id).Scan(&source, &raw, &createdBy)
+		where f.id::text = $1`, id).Scan(&source, &raw, &createdBy, &test)
 	if err != nil {
 		return nil, err
 	}
@@ -240,5 +245,152 @@ func manualInfo(ctx context.Context, tx pgx.Tx, id string) (*ManualInfo, error) 
 		Reporter    string `json:"reporter"`
 	}
 	_ = json.Unmarshal(raw, &d)
-	return &ManualInfo{Kind: kind, Description: d.Description, Reporter: d.Reporter, CreatedBy: createdBy}, nil
+	mi := &ManualInfo{Kind: kind, Description: d.Description, Reporter: d.Reporter, CreatedBy: createdBy, TestApplications: []string{}}
+	if test != nil {
+		mi.FromTest = true
+		if err := tx.QueryRow(ctx, `select coalesce(application_ids::text[], '{}') from ext_security_test where element_id = $1`, *test).Scan(&mi.TestApplications); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
+	return mi, nil
+}
+
+// ManualFindingUpdate corregge un rilievo a mano: i campi indicati cambiano, gli altri restano.
+type ManualFindingUpdate struct {
+	Title       *string `json:"title"`
+	Severity    *string `json:"severity"`
+	Description *string `json:"description"`
+	Application *string `json:"application"`
+}
+
+// UpdateManualFinding corregge titolo, gravità, descrizione e applicazione di un rilievo scritto a mano o venuto
+// da un test (verifica di usabilità, C12). Non vale per i rilievi degli scanner (il prossimo report li
+// riscriverebbe) né per quelli già chiusi. L'applicazione di un rilievo di test resta fra quelle del test.
+// Cambiando gravità o applicazione la scadenza si ricalcola dalla politica.
+func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ManualFindingUpdate) (*VulnDetail, error) {
+	if !canSecure(actor) {
+		return nil, engine.ErrForbidden
+	}
+	if !engine.IsUUID(id) {
+		return nil, engine.ErrNotFound
+	}
+	var source, stage, severity, title, ref string
+	var raw []byte
+	var appID, test *string
+	err := tx.QueryRow(ctx, `select f.source, f.stage, f.severity, coalesce(f.package, ''), coalesce(f.cve, ''), f.details,
+			f.application_element_id::text, f.security_test_element_id::text
+		from findings f where f.id = $1 for update`, id).Scan(&source, &stage, &severity, &title, &ref, &raw, &appID, &test)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !strings.HasPrefix(source, manualSourcePrefix) {
+		return nil, engine.InvalidCode("validation.devsecops.manual_only", "id", "si correggono solo i rilievi scritti a mano o venuti da un test: gli altri li riscrive il prossimo report dello scanner")
+	}
+	if slices.Contains([]string{"resolved", "closed", "false_positive", "not_affected"}, stage) {
+		return nil, engine.InvalidCode("validation.devsecops.manual_closed", "id", "il rilievo è chiuso: riaprilo per correggerlo")
+	}
+	changed := map[string]any{}
+	if in.Title != nil {
+		t := clip(strings.TrimSpace(*in.Title), 200)
+		if t == "" {
+			return nil, engine.Required("title", "scrivi che cosa è stato trovato")
+		}
+		if t != title {
+			if _, err := tx.Exec(ctx, `update findings set package = $2 where id = $1`, id, t); err != nil {
+				return nil, err
+			}
+			changed["title"] = map[string]any{"from": title, "to": t}
+		}
+	}
+	if in.Severity != nil {
+		v := strings.TrimSpace(*in.Severity)
+		if !slices.Contains([]string{"low", "medium", "high", "critical"}, v) {
+			return nil, engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")
+		}
+		if v != severity {
+			if _, err := tx.Exec(ctx, `update findings set severity = $2 where id = $1`, id, v); err != nil {
+				return nil, err
+			}
+			changed["severity"] = map[string]any{"from": severity, "to": v}
+		}
+	}
+	if in.Description != nil {
+		d := clip(strings.TrimSpace(*in.Description), 4000)
+		var cur struct {
+			Description string `json:"description"`
+		}
+		_ = json.Unmarshal(raw, &cur)
+		if d != cur.Description {
+			if _, err := tx.Exec(ctx, `update findings set details = coalesce(details, '{}'::jsonb) || jsonb_build_object('description', $2::text) where id = $1`, id, d); err != nil {
+				return nil, err
+			}
+			changed["description"] = true
+		}
+	}
+	appChanged := false
+	if in.Application != nil && strings.TrimSpace(*in.Application) != "" {
+		var newApp string
+		err := tx.QueryRow(ctx, `select e.id::text from elements e
+			join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			  and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
+			order by (lower(a.code) = lower($1)) desc nulls last limit 1`, strings.TrimSpace(*in.Application)).Scan(&newApp)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.InvalidValue("application", "l'applicazione non è nel catalogo")
+		}
+		if err != nil {
+			return nil, err
+		}
+		if newApp != deref(appID) {
+			if test != nil {
+				var inTest bool
+				if err := tx.QueryRow(ctx, `select coalesce($2 = any(application_ids::text[]), false) from ext_security_test where element_id = $1`, *test, newApp).Scan(&inTest); err != nil {
+					return nil, err
+				}
+				if !inTest {
+					return nil, engine.InvalidCode("validation.sectest.finding_app", "application", "l'applicazione non fa parte del test")
+				}
+			}
+			sp, err := tx.Begin(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := sp.Exec(ctx, `update findings set application_element_id = $2, fingerprint = $3 where id = $1`, id, newApp, manualSourcePrefix+newApp+":"+strings.ToLower(ref)); err != nil {
+				_ = sp.Rollback(ctx)
+				var pg *pgconn.PgError
+				if errors.As(err, &pg) && pg.Code == "23505" {
+					return nil, engine.InvalidCode("validation.devsecops.manual_duplicate", "application", "su questa applicazione c'è già un rilievo con questo identificativo")
+				}
+				return nil, err
+			}
+			if err := sp.Commit(ctx); err != nil {
+				return nil, err
+			}
+			changed["application"] = map[string]any{"from": deref(appID), "to": newApp}
+			appChanged = true
+		}
+	}
+	if len(changed) == 0 {
+		return s.VulnDetail(ctx, tx, actor, id)
+	}
+	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, note)
+		values (app_tenant(), $1, $2, $3::uuid, 'manual_edited', '')`, id, s.now(), nullable(actor.MemberID)); err != nil {
+		return nil, err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {
+		return nil, err
+	}
+	if _, sevChanged := changed["severity"]; sevChanged || appChanged {
+		pol, err := loadVulnPolicy(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+			return nil, err
+		}
+	}
+	return s.VulnDetail(ctx, tx, actor, id)
 }

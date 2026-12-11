@@ -14,4 +14,5 @@ export default {
   "errors.validation.devsecops.window_order": "La finestra deve finire dopo il suo inizio.",
   "errors.validation.devsecops.item_already_linked": "{key} è già stato aggiunto a mano a questo rilascio.",
   "errors.validation.devsecops.cert_no_releases": "Il change {change} non ha ancora nessun rilascio, né dalla pipeline né pianificato: non c'è niente da certificare.",
+  "errors.validation.devsecops.asset_release_out": "Una parte del rilascio è già uscita: il change non si cambia più.",
 } satisfies Source;

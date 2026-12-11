@@ -69,6 +69,8 @@ type ReleaseView struct {
 	// Manual: il rilascio non viene da una pipeline, l'ha dichiarato a mano il release manager
 	// (plans_manual.go): chi, quando e perché. Nullo per i rilasci della pipeline.
 	Manual *ManualDecl `json:"manual,omitempty"`
+	// Voided: la registrazione a mano è stata annullata (release_void.go): chi, quando e perché.
+	Voided *ManualDecl `json:"voided,omitempty"`
 }
 
 // ManualDecl è la dichiarazione a mano di un rilascio: chi l'ha registrata, quando e con quale motivo.
@@ -83,8 +85,10 @@ const selectRelease = `
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
 	       r.change_number, r.cves_at_release, r.checks,
 	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source,
-	       rcv.display_name, r.received_at, ce.ref, ce.id::text, r.manual_at, mby.display_name, coalesce(r.manual_reason, '')
+	       rcv.display_name, r.received_at, ce.ref, ce.id::text, r.manual_at, mby.display_name, coalesce(r.manual_reason, ''),
+	       case when r.withdrawn_reason is not null then r.withdrawn_at end, vby.display_name, coalesce(r.withdrawn_reason, '')
 	from releases r
+	left join members vby on vby.tenant_id = r.tenant_id and vby.id = r.withdrawn_by
 	left join members rcv on rcv.tenant_id = r.tenant_id and rcv.id = r.received_by
 	left join members mby on mby.tenant_id = r.tenant_id and mby.id = r.manual_by
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
@@ -109,13 +113,18 @@ func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]
 		var aliases []string
 		var ch ChangeRef
 		var manualAt *time.Time
-		var manual ManualDecl
+		var manual, voided ManualDecl
+		var voidedAt *time.Time
 		err := row.Scan(&r.ID, &r.ServiceID, &r.Service, &r.ApplicationID, &r.Application, &r.Environment, &r.Production, &r.Version,
 			&r.Commit, &r.Image, &r.Digest, &r.At, &r.RequestedBy, &r.ApprovedBy, &r.ApprovedAt, &r.PullRequest, &r.ReleaseURL,
 			&r.ChangeNumber, &cves, &checks, &cid, &cnum, &aliases, &ctitle, &ch.RequestID, &ch.RequestKey, &ch.RequestTitle, &ch.RequestState, &ch.LinkedBy,
-			&r.ReceivedBy, &r.ReceivedAt, &ch.ElementKey, &ch.ElementID, &manualAt, &manual.By, &manual.Reason)
+			&r.ReceivedBy, &r.ReceivedAt, &ch.ElementKey, &ch.ElementID, &manualAt, &manual.By, &manual.Reason, &voidedAt, &voided.By, &voided.Reason)
 		if err != nil {
 			return r, err
+		}
+		if voidedAt != nil {
+			voided.At = voidedAt.UTC()
+			r.Voided = &voided
 		}
 		if manualAt != nil {
 			manual.At = manualAt.UTC()

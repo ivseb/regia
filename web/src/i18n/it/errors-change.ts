@@ -10,4 +10,5 @@ export default {
   "errors.validation.change.verifications_closed": "Le verifiche si registrano mentre il change è in osservazione.",
   "errors.validation.change.verification_outcome": "Esito non ammesso: da fare, ok, ko oppure non applicabile.",
   "errors.validation.change.verification_remove": "Si toglie solo una voce non ancora decisa.",
+  "errors.validation.change.links_closed": "Le applicazioni si cambiano finché il change non è chiuso.",
 } satisfies Source;

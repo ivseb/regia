@@ -65,7 +65,13 @@ export type ChangeView = {
   external_number?: boolean;
   /** Le applicazioni toccate dal change, da proporre nel rilascio. */
   applications?: { key: string; code: string; title: string }[];
+  /** Chi guarda può aggiungere e togliere le applicazioni (finché il change non è chiuso) e collegare la richiesta. */
+  can_edit_links?: boolean;
+  can_link_request?: boolean;
 };
+
+export type ChangeClass = "Standard" | "Normale" | "Emergenza";
+export type NewChange = { title: string; class: ChangeClass; applications: string[]; window_start?: string; window_end?: string };
 
 export type VerificationInput = { id?: string; item?: string; outcome?: ChangeOutcome; note?: string; remove?: boolean };
 
@@ -75,6 +81,8 @@ export const changeApi = {
   view: (ref: string) => call<ChangeView>("GET", `/changes/${q(ref)}`),
   savePlan: (ref: string, plan: { window_start?: string; window_end?: string; rollback?: string }) => call<ChangeView>("PUT", `/changes/${q(ref)}/plan`, plan),
   saveVerifications: (ref: string, items: VerificationInput[]) => call<ChangeVerifications>("PUT", `/changes/${q(ref)}/verifications`, { items }),
+  create: (b: NewChange) => call<ChangeView>("POST", "/changes", b),
+  saveApplications: (ref: string, b: { add?: string[]; remove?: string[] }) => call<ChangeView>("PUT", `/changes/${q(ref)}/applications`, b),
   settings: () => call<{ verification_template: string[] }>("GET", "/changes/settings"),
   saveSettings: (verification_template: string[]) => call<{ verification_template: string[] }>("PUT", "/changes/settings", { verification_template }),
 };

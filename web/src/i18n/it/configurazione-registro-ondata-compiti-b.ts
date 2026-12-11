@@ -12,4 +12,5 @@ export default {
   "configurazione.audit.action.devsecops.release_plan.cancel": "Rilascio pianificato annullato",
   "configurazione.audit.action.devsecops.release_item.add": "Elemento aggiunto a mano a un rilascio",
   "configurazione.audit.action.devsecops.release_item.remove": "Elemento tolto a mano da un rilascio",
+  "configurazione.audit.action.devsecops.asset_release.change": "Change del rilascio di un asset cambiato",
 } satisfies Source;

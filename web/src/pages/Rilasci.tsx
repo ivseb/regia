@@ -21,6 +21,7 @@ import { CampiFinestra } from "./devsecops/CampiFinestra";
 import { FinestraRilascio, localToIso } from "./devsecops/FinestraRilascio";
 import { FormAsset } from "./devsecops/RilascioAsset";
 import { ManualNote } from "./RilascioPianificato";
+import { BottoneNuovoChange, NuovoChange, useCanCreateChange } from "./change/NuovoChange";
 
 export type ReleasesSearch = {
   change?: string;
@@ -63,17 +64,27 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
   const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
   const d = q.data;
   const [planning, setPlanning] = useState(!!search.pianifica);
+  const canCreate = useCanCreateChange();
+  const [newChange, setNewChange] = useState(false);
   return (
     <>
       <PageHeader
         path={crumbs("delivery")}
         title={t("ondata.rilasci.titolo")}
-        actions={d && !planning ? <BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} /> : undefined}
+        actions={
+          d && !planning ? (
+            <span className="flex flex-wrap items-start gap-2">
+              {canCreate && !newChange && <BottoneNuovoChange onClick={() => setNewChange(true)} />}
+              <BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />
+            </span>
+          ) : undefined
+        }
       />
       <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         <WhoCreates d={d} />
+        {canCreate && newChange && <NuovoChange onClose={() => setNewChange(false)} />}
         {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
           <SectionTitle aside={d ? <span className="font-mono text-[12px] text-muted tabular">{t("ondata.rilasci.conteggio", { count: d.items.length })}</span> : undefined}>

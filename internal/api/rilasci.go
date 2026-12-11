@@ -32,6 +32,8 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	// Portare avanti un rilascio pianificato: modificarlo sul posto e registrarlo a mano (devsecops/plans_manual.go).
 	mux.HandleFunc("PUT /api/v1/devsecops/release-plans/{id}", inTenant(s.dsoUpdatePlan))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans/{id}/declare", inTenant(s.dsoDeclarePlan))
+	mux.HandleFunc("PUT /api/v1/devsecops/releases/{id}/change", inTenant(s.dsoSetReleaseChange))
+	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/void", inTenant(s.dsoVoidRelease))
 	mux.HandleFunc("GET /api/v1/devsecops/asset-releases/form", inTenant(s.dsoAssetReleaseForm))
 	mux.HandleFunc("POST /api/v1/devsecops/asset-releases", inTenant(s.dsoPlanAssetRelease))
 	mux.HandleFunc("PUT /api/v1/devsecops/asset-releases/{id}", inTenant(s.dsoUpdateAssetRelease))
@@ -91,6 +93,34 @@ func (s *Server) dsoUpdatePlan(w http.ResponseWriter, r *http.Request, p *auth.P
 			return nil, engine.ErrNotFound
 		}
 		return s.dso.UpdatePlan(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// dsoSetReleaseChange collega o cambia il change di un rilascio già uscito: {"change", "request"}.
+func (s *Server) dsoSetReleaseChange(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ReleaseChangeInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.SetReleaseChange(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// dsoVoidRelease annulla la registrazione a mano di un rilascio: {"reason"}.
+func (s *Server) dsoVoidRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reasonInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.VoidRelease(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
 	})
 }
 

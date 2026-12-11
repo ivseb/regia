@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import { Select } from "../../select";
+import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
 import { Transitions } from "../Passaggi";
-import { sectestApi, TEST_OUTCOMES, type BulkResult, type FindingInput, type TestView } from "../../sectestApi";
+import { sectestApi, TEST_KINDS, TEST_OUTCOMES, type BulkResult, type ChecklistItem, type FindingInput, type TestKind, type TestView } from "../../sectestApi";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 const METHODS = ["pentest", "audit", "manual", "evidence"] as const;
@@ -137,7 +137,23 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
     outcome: d.outcome ?? "",
     report_url: d.report_url ?? "",
   });
-  const m = useMutation({ mutationFn: () => sectestApi.update(d.key, locked ? { report_url: f.report_url } : f), onSuccess: onDone });
+  // Tipo, applicazioni con la versione provata e progetto (C10). Il tipo si cambia solo finché il test è «Richiesto».
+  const versionOf = (a: { key: string; code?: string }) => d.versions[a.key] ?? d.versions[a.code ?? ""] ?? "";
+  const [kind, setKind] = useState<TestKind>(d.kind);
+  const [apps, setApps] = useState<string[]>(d.applications.map((a) => a.id));
+  const [versions, setVersions] = useState<Record<string, string>>(() => Object.fromEntries(d.applications.map((a) => [a.id, versionOf(a)])));
+  const [project, setProject] = useState(d.project?.id ?? "");
+  const hints = Object.fromEntries(d.applications.map((a) => [a.id, a.title]));
+  const m = useMutation({
+    mutationFn: () =>
+      sectestApi.update(
+        d.key,
+        locked
+          ? { report_url: f.report_url }
+          : { ...f, ...(d.stage === "requested" && kind !== d.kind ? { kind } : {}), applications: apps, versions: Object.fromEntries(apps.map((id) => [id, (versions[id] ?? "").trim()])), project },
+      ),
+    onSuccess: onDone,
+  });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <section className="flex flex-col gap-2" aria-label={t("sicurezza.edit")}>
@@ -167,6 +183,35 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
               <span className="label">{t("sicurezza.f.windowTo")}</span>
               <input className="field" type="date" value={f.window_to} onChange={set("window_to")} />
             </label>
+            {d.stage === "requested" && (
+              <label className="flex flex-col gap-1">
+                <span className="label">{t("sicurezza.f.kind")}</span>
+                <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as TestKind)}>
+                  {TEST_KINDS.map((k) => (
+                    <option key={k} value={k}>{t(`sicurezza.kind.${k}`)}</option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("sicurezza.f.project")}</span>
+              <EntitySelect kind="element" types={["project"]} memory="test-sicurezza-progetto" value={project} onChange={setProject} hints={d.project ? { [d.project.id]: d.project.title } : undefined} noneLabel={t("sicurezza.edit.noProject")} placeholder={t("sicurezza.edit.searchProject")} aria-label={t("sicurezza.f.project")} />
+            </label>
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <span className="label">{t("sicurezza.f.applications")}</span>
+              <EntitySelect kind="application" multiple value={apps} hints={hints} onChange={(v) => setApps(v as string[])} aria-label={t("sicurezza.f.applications")} />
+              {apps.length === 0 && <span className="text-[12.5px] text-danger">{t("sicurezza.edit.needApp")}</span>}
+            </div>
+            {apps.length > 0 && (
+              <div className="grid grid-cols-1 gap-2 md:col-span-2 md:grid-cols-2" data-testid="versioni-test">
+                {apps.map((id) => (
+                  <label key={id} className="flex min-w-0 flex-col gap-1">
+                    <span className="label truncate">{t("sicurezza.edit.versionOf", { name: hints[id] ?? t("sicurezza.edit.newApp") })}</span>
+                    <input className="field font-mono" maxLength={100} value={versions[id] ?? ""} onChange={(e) => setVersions({ ...versions, [id]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
+            )}
             <label className="flex flex-col gap-1 md:col-span-2">
               <span className="label">{t("sicurezza.f.scope")}</span>
               <textarea className="field" rows={2} value={f.scope} onChange={set("scope")} />
@@ -189,7 +234,7 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
           <input className="field" type="url" value={f.report_url} onChange={set("report_url")} />
         </label>
         <div className="md:col-span-2">
-          <button className="btn" disabled={m.isPending}>
+          <button className="btn touch-44" disabled={m.isPending || (!locked && apps.length === 0)}>
             {t("sicurezza.save")}
           </button>
         </div>
@@ -202,6 +247,7 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
 function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
   const t = useT();
   const [item, setItem] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
   const set = useMutation({
     mutationFn: (p: { n: number; done: boolean }) => sectestApi.checklistSet(d.key, p.n, { done: p.done }),
     onSuccess: onDone,
@@ -228,6 +274,12 @@ function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
             </label>
             {i.responsible && <span className="text-[12.5px] text-muted">{i.responsible}</span>}
             {i.due_on && <span className={`text-[12.5px] ${i.late ? "text-danger" : "text-muted"}`}>{t(i.late ? "sicurezza.checklist.late" : "sicurezza.checklist.due", { date: i.due_on })}</span>}
+            {editable && editing !== i.ordinal && (
+              <button type="button" className="touch-44 text-[12.5px] text-accent underline" aria-label={t("sicurezza.checklist.editAria", { item: i.item })} onClick={() => setEditing(i.ordinal)}>
+                {t("sicurezza.checklist.edit")}
+              </button>
+            )}
+            {editable && editing === i.ordinal && <VoceEditor d={d} i={i} onClose={() => setEditing(null)} onDone={onDone} />}
           </li>
         ))}
       </ul>
@@ -250,6 +302,58 @@ function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
       )}
       <ErrorNote error={set.error ?? add.error} />
     </section>
+  );
+}
+
+/** Responsabile e scadenza di una voce della preparazione, e «Togli la voce» con la conferma in pagina (C11). */
+function VoceEditor({ d, i, onClose, onDone }: { d: TestView; i: ChecklistItem; onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [who, setWho] = useState(i.responsible_id ?? "");
+  const [due, setDue] = useState(i.due_on ?? "");
+  const [confirm, setConfirm] = useState(false);
+  const save = useMutation({
+    mutationFn: () => sectestApi.checklistSet(d.key, i.ordinal, { responsible: who, due_on: due }),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+  const del = useMutation({
+    mutationFn: () => sectestApi.checklistRemove(d.key, i.ordinal),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+  return (
+    <div className="flex basis-full flex-col gap-2 border-l-2 border-hair pl-3" data-testid="voce-editor">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex min-w-[14rem] flex-col gap-1">
+          <span className="label">{t("sicurezza.checklist.responsible")}</span>
+          <EntitySelect kind="member" value={who} onChange={setWho} hints={i.responsible_id && i.responsible ? { [i.responsible_id]: i.responsible } : undefined} noneLabel={t("sicurezza.checklist.nobody")} aria-label={t("sicurezza.checklist.responsible")} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("sicurezza.checklist.dueLabel")}</span>
+          <input className="field" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        <button type="button" className="btn touch-44" disabled={save.isPending} onClick={() => save.mutate()}>{t("sicurezza.checklist.saveItem")}</button>
+        <button type="button" className="btn touch-44" onClick={onClose}>{t("sicurezza.checklist.cancel")}</button>
+        {!confirm && (
+          <button type="button" className="touch-44 text-[12.5px] text-muted underline" onClick={() => setConfirm(true)}>{t("sicurezza.checklist.remove")}</button>
+        )}
+      </div>
+      {confirm && (
+        <div role="alertdialog" aria-labelledby={`togli-voce-${i.ordinal}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-voce">
+          <p id={`togli-voce-${i.ordinal}`} className="m-0 font-semibold">{t("sicurezza.checklist.removeTitle", { item: i.item })}</p>
+          <p className="m-0 text-[13px] text-muted">{i.done ? t("sicurezza.checklist.removeDone") : t("sicurezza.checklist.removeText")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary touch-44" disabled={del.isPending} onClick={() => del.mutate()}>{t("sicurezza.checklist.removeYes")}</button>
+            <button type="button" className="btn touch-44" onClick={() => setConfirm(false)}>{t("sicurezza.checklist.removeNo")}</button>
+          </div>
+        </div>
+      )}
+      <ErrorNote error={save.error ?? del.error} />
+    </div>
   );
 }
 
@@ -281,6 +385,9 @@ function Findings({ d, onDone }: { d: TestView; onDone: () => void }) {
     },
   });
   const upd = (i: number, k: keyof Row, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  // Con più applicazioni il server vuole sapere a quale si riferisce ogni rilievo (sectest/findings.go).
+  const many = d.applications.length > 1;
+  const missingApp = many && rows.some((r) => r.title.trim() && !r.application);
   if (!can && d.findings.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("sicurezza.findings")}>
@@ -307,11 +414,22 @@ function Findings({ d, onDone }: { d: TestView; onDone: () => void }) {
         >
           <p className="m-0 text-[12.5px] text-muted">{t("sicurezza.findings.intro")}</p>
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-1 items-end gap-2 md:grid-cols-[2fr_8rem_1fr]">
+            <div key={i} className={`grid grid-cols-1 items-end gap-2 ${many ? "md:grid-cols-[2fr_1fr_8rem_1fr]" : "md:grid-cols-[2fr_8rem_1fr]"}`}>
               <label className="flex flex-col gap-1">
                 <span className="label">{t("sicurezza.findings.title")}</span>
                 <input className="field" value={r.title} onChange={(e) => upd(i, "title", e.target.value)} />
               </label>
+              {many && (
+                <label className="flex flex-col gap-1">
+                  <span className="label">{t("sicurezza.findings.application")}</span>
+                  <Select className="field" value={r.application} onChange={(e) => upd(i, "application", e.target.value)} data-testid="rilievo-applicazione">
+                    <option value="">{t("sicurezza.findings.chooseApp")}</option>
+                    {d.applications.map((a) => (
+                      <option key={a.id} value={a.id}>{a.title}</option>
+                    ))}
+                  </Select>
+                </label>
+              )}
               <label className="flex flex-col gap-1">
                 <span className="label">{t("sicurezza.findings.severity")}</span>
                 <Select className="field" value={r.severity} onChange={(e) => upd(i, "severity", e.target.value)}>
@@ -332,9 +450,10 @@ function Findings({ d, onDone }: { d: TestView; onDone: () => void }) {
             <button type="button" className="btn" onClick={() => setRows([...rows, emptyRow()])}>
               {t("sicurezza.findings.addRow")}
             </button>
-            <button className="btn btn-primary" disabled={m.isPending || !rows.some((r) => r.title.trim())}>
+            <button className="btn btn-primary" disabled={m.isPending || !rows.some((r) => r.title.trim()) || missingApp}>
               {t("sicurezza.findings.save")}
             </button>
+            {missingApp && <span className="self-center text-[12.5px] text-muted">{t("sicurezza.findings.needApp")}</span>}
           </div>
         </form>
       )}

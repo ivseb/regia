@@ -30,6 +30,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
     onSuccess: () => {
       setEditing(false);
       setPick("");
+      void qc.invalidateQueries({ queryKey: ["change"] });
       void qc.invalidateQueries({ queryKey: ["certification"] });
       void qc.invalidateQueries({ queryKey: ["release"] });
       void qc.invalidateQueries({ queryKey: ["devsecops"] });

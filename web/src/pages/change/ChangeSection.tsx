@@ -10,6 +10,7 @@ import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
 import { ChangeReleasePlans } from "./PianificaDalChange";
 import { FinestraEPiano } from "./FinestraEPiano";
+import { ApplicazioniDelChange } from "./ApplicazioniDelChange";
 import { nomeAmbiente } from "../../ambienti";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
@@ -56,6 +57,8 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           {c.outcome && (<><dt className="text-muted">{t("change.outcome")}</dt><dd className="m-0">{c.outcome}</dd></>)}
         </dl>
       </section>
+
+      <ApplicazioniDelChange c={c} refKey={refKey} />
 
       <FinestraEPiano c={c} refKey={refKey} />
 
@@ -111,6 +114,8 @@ function Checks({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["change", refKey], queryFn: () => changeApi.view(refKey) });
   const checks = q.data?.checks;
   const [rows, setRows] = useState<ChangeVerification[]>([]);
+  const [newItem, setNewItem] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => setRows(checks?.items ?? []), [checks]);
   const m = useMutation({
     mutationFn: (r: ChangeVerification) => changeApi.saveVerifications(refKey, [{ id: r.id, outcome: r.outcome, note: r.note }]),
@@ -119,7 +124,23 @@ function Checks({ refKey }: { refKey: string }) {
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
     },
   });
-  if (!checks || checks.items.length === 0)
+  const add = useMutation({
+    mutationFn: (item: string) => changeApi.saveVerifications(refKey, [{ item }]),
+    onSuccess: () => {
+      setNewItem("");
+      void qc.invalidateQueries({ queryKey: ["change", refKey] });
+      void qc.invalidateQueries({ queryKey: ["element", refKey] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => changeApi.saveVerifications(refKey, [{ id, remove: true }]),
+    onSuccess: () => {
+      setRemoving(null);
+      void qc.invalidateQueries({ queryKey: ["change", refKey] });
+      void qc.invalidateQueries({ queryKey: ["element", refKey] });
+    },
+  });
+  if (!checks || (checks.items.length === 0 && !checks.can_edit))
     return (
       <section className="flex flex-col gap-2" aria-label={t("change.checks")}>
         <SectionTitle>{t("change.checks")}</SectionTitle>
@@ -159,15 +180,46 @@ function Checks({ refKey }: { refKey: string }) {
                 onChange={(e) => set(r.id, { note: e.target.value })}
               />
               {checks.can_edit && (
-                <button type="button" className="btn" disabled={m.isPending} onClick={() => m.mutate(r)}>
+                <button type="button" className="btn touch-44" disabled={m.isPending} onClick={() => m.mutate(r)}>
                   {t("change.checkSave")}
                 </button>
               )}
+              {checks.can_edit && r.outcome === "da_fare" && removing !== r.id && (
+                <button type="button" className="touch-44 text-[12.5px] text-muted underline" aria-label={t("change.checks.togliAria", { item: r.item })} onClick={() => setRemoving(r.id)}>
+                  {t("change.checks.togli")}
+                </button>
+              )}
             </div>
+            {removing === r.id && (
+              <div role="alertdialog" aria-labelledby={`togli-verifica-${r.id}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-verifica">
+                <p id={`togli-verifica-${r.id}`} className="m-0 font-semibold">{t("change.checks.confermaTitolo", { item: r.item })}</p>
+                <p className="m-0 text-[13px] text-muted">{t("change.checks.confermaTesto")}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-primary touch-44" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>{t("change.checks.confermaSi")}</button>
+                  <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>{t("change.checks.annulla")}</button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <ErrorNote error={m.error} />
+      {checks.items.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.checks.vuoto")}</p>}
+      {checks.can_edit && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (newItem.trim()) add.mutate(newItem.trim());
+          }}
+        >
+          <label className="flex min-w-[220px] flex-1 flex-col gap-1">
+            <span className="label">{t("change.checks.nuova")}</span>
+            <input className="field" maxLength={300} value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder={t("change.checks.nuovaEsempio")} data-testid="nuova-verifica" />
+          </label>
+          <button className="btn touch-44" disabled={!newItem.trim() || add.isPending} data-testid="aggiungi-verifica">{t("change.checks.aggiungiSi")}</button>
+        </form>
+      )}
+      <ErrorNote error={m.error ?? add.error ?? remove.error} />
     </section>
   );
 }

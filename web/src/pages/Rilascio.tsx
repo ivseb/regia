@@ -26,6 +26,7 @@ import { FinestraRilascio } from "./devsecops/FinestraRilascio";
 import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
+import { AnnullaRegistrazione, CollegaChange, RegistrazioneAnnullata } from "./devsecops/CorreggiRilascio";
 import { ReleaseChangesSection } from "./RilascioCosa";
 import { ManualNote, NextStepBox } from "./RilascioPianificato";
 
@@ -125,6 +126,8 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
           className="text-[13px]"
         />
       )}
+      {/* Il change sbagliato si cambia anche a rilascio uscito (release_void.go). */}
+      {d.can_set_change && <CollegaChange releaseId={d.release.id} has />}
     </>
   );
 }
@@ -263,6 +266,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
         </p>
       )}
       {!r.change && <p className="m-0 text-muted">{t(r.manual ? "rilasci.pianificato.senza_change_a_mano" : "ondata.rilasci.provenienza.senza_change")}</p>}
+      {!r.change && d.can_set_change && <CollegaChange releaseId={r.id} has={false} />}
       {d.plan && (
         <p className="m-0 text-muted">
           {t("ondata.rilasci.provenienza.da_piano", { nome: d.plan.created_by ?? "—", quando: d.plan.attached_at ? fmtDateTime(d.plan.attached_at) : "" })}
@@ -301,6 +305,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   }
   return (
     <>
+      <RegistrazioneAnnullata d={d} />
       <NextStepBox d={d} id={id} />
       <GateBox d={d} />
       <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")}>
@@ -319,6 +324,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
         </p>
       </section>
       <Provenance d={d} />
+      <AnnullaRegistrazione d={d} id={id} />
       <VersionSecurity d={d} />
       <Arrived d={d} />
       <ReleaseChangesSection d={d} />

@@ -9,6 +9,7 @@ import { pannelliApi, type Componente, type Rilascio } from "../../pannelliApi";
 import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
 import { BottonePianifica } from "./BottonePianifica";
+import { useCanCreateChange } from "../change/NuovoChange";
 import { GateDelRilascio, bloccato, useGateRilascio } from "../GateRilascio";
 import type { ReleaseGate } from "../../gateApi";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
@@ -264,8 +265,22 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
     ),
     !!d,
   );
+  const canCreateChange = useCanCreateChange();
   return (
-    <Pannello rilasci title={tr("pannelli.rilasci")} testid="pannello-rilasci" actions={d && <BottonePianifica canPlan={d.can_plan} />}>
+    <Pannello
+      rilasci
+      title={tr("pannelli.rilasci")}
+      testid="pannello-rilasci"
+      actions={
+        d && (
+          <span className="flex flex-wrap items-start gap-2">
+            {/* «Nuovo change» si scrive nel calendario dei change, dove il change ha la sua finestra. */}
+            {canCreateChange && <Link to="/change/calendario" search={{ nuovo: true }} className="btn touch-44 no-underline" data-testid="nuovo-change">{tr("change.nuovo.apri")}</Link>}
+            <BottonePianifica canPlan={d.can_plan} />
+          </span>
+        )
+      }
+    >
       <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.ril.intro")}</p>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
