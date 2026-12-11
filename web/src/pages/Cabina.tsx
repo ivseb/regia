@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { budgetApi, financeApi, orgApi, portfolioApi, type Cabina, type CabinaRow, type PortfolioScenario, type RankItem, type RequestWindow } from "../api";
@@ -43,6 +44,7 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
   const projectsOn = moduleOn(useMe().data, "projects");
   const q = useQuery({ queryKey: ["cabina", unit ?? "", period ?? ""], queryFn: () => portfolioApi.cabina(unit, period) });
   const navigate = useNavigate();
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   useDropBadSearch(q.error, !!(unit || period), () => navigate({ to: "/cabina", search: { vista: view === "scorecard" ? "scorecard" : undefined }, replace: true }));
   return (
     <>
@@ -89,8 +91,13 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
       ) : (
         <div className="flex flex-col gap-3 px-4 py-3 md:px-7">
           <ErrorNote error={q.error} />
-          {!q.data && <AreaPicker unit={unit} period={period} />}
-          {q.data && <Body key={`${unit}|${period}`} cab={q.data} unit={unit} period={period} />}
+          {/* Area e periodo stanno fuori dal corpo (che si rimonta a ogni area): così il selettore non si rimonta mentre la
+              graduatoria si ricarica e una tendina aperta non si chiude da sola. Il riquadro del budget gli si affianca. */}
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+            <AreaPicker unit={unit} period={period} />
+            <div ref={setSlot} className="contents" />
+          </div>
+          {q.data && <Body key={`${unit}|${period}`} cab={q.data} unit={unit} period={period} slot={slot} />}
           <CabinaSeduta />
         </div>
       )}
@@ -101,7 +108,7 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
 /** Richieste sotto la linea di taglio mostrate prima di «Mostra tutte». */
 const SOTTO_LINEA = 5;
 
-function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: string }) {
+function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?: string; slot: HTMLElement | null }) {
   const t = useT();
   const qc = useQueryClient();
   const items = cab.ranking.items;
@@ -147,10 +154,11 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
 
   return (
     <>
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
-        <AreaPicker unit={unit} period={period} />
-        <BudgetPanel cab={cab} budget={budget} override={override} ev={ev} total={items.length} onBudget={setBudget} onCutBy={cutBy} estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)} onSaved={() => { setOverride(null); refresh(); }} unit={unit} period={period} />
-      </div>
+      {slot &&
+        createPortal(
+          <BudgetPanel cab={cab} budget={budget} override={override} ev={ev} total={items.length} onBudget={setBudget} onCutBy={cutBy} estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)} onSaved={() => { setOverride(null); refresh(); }} unit={unit} period={period} />,
+          slot,
+        )}
       {pending && (
         <MovePanel
           pending={pending}
