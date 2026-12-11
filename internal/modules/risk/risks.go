@@ -469,8 +469,14 @@ func (s *Service) riskForLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return el, false, err
 }
 
-// linkedView è ciò che torna dopo un collegamento: la scheda del rischio a chi lo legge, solo la chiave agli altri.
-func (s *Service) linkedView(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, readable bool) (*RiskView, error) {
+// linkedView è ciò che torna dopo un collegamento o dopo averlo tolto: la scheda del rischio a chi lo legge, solo
+// la chiave agli altri. Si guarda a cose fatte: il project manager legge i rischi collegati ai suoi progetti,
+// quindi collegandone uno lo legge e togliendo il collegamento smette.
+func (s *Service) linkedView(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, _ bool) (*RiskView, error) {
+	readable, err := s.eng.CanRead(ctx, tx, actor, el.ID)
+	if err != nil {
+		return nil, err
+	}
 	if !readable {
 		return &RiskView{Key: el.Key, Targets: []Ref{}, Controls: []Ref{}, Incidents: []Ref{}, Can: map[string]bool{}}, nil
 	}

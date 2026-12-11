@@ -46,6 +46,8 @@ export type Me = {
     committees?: boolean;
     /** Titolare, segnalatore o assegnatario di almeno un rischio o incidente: il menu gli lascia «Rischi e incidenti». */
     own_risks?: boolean;
+    /** Referente di almeno un team: il menu gli lascia «Vulnerabilità», dove trova quelle del suo team. */
+    leads_team?: boolean;
   } | null;
 };
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestProgettiGestibili(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, roles := range map[string][]string{"pm": {"viewer"}, "dev": {"editor"}, "vendor": nil} {
+	for name, roles := range map[string][]string{"pm": {"viewer"}, "pm2": {"viewer"}, "pmg": {"viewer"}, "dev": {"editor"}, "vendor": nil} {
 		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: name + "@" + slug + ".test", Name: name,
 			Password: testPassword, Roles: roles}); err != nil {
 			t.Fatal(err)
@@ -55,12 +56,11 @@ func TestProgettiGestibili(t *testing.T) {
 	}).Handler())
 	defer srv.Close()
 	u := map[string]*user{}
-	for _, n := range []string{"admin", "pm", "dev", "vendor"} {
+	for _, n := range []string{"admin", "pm", "pm2", "pmg", "dev", "vendor"} {
 		u[n] = login(t, srv.URL, n+"@"+slug+".test", testPassword)
 	}
 	admin, pm, dev, vendor := u["admin"], u["pm"], u["dev"], u["vendor"]
 	run := func(fn func(tx pgx.Tx) error) error { return d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, fn) }
-	_ = run
 
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Portale", "template": "contract", "no_phases": true,
 		"start": "2027-01-04", "end": "2027-06-30"}, http.StatusCreated)
@@ -107,15 +107,110 @@ func TestProgettiGestibili(t *testing.T) {
 	if can, _ := view(admin); !can {
 		t.Errorf("B2: l'amministratore collega rischi")
 	}
-	// Lettura per modulo (rbac/letture.go): il project manager qui è un Lettore e non legge i rischi. Li cerca per
-	// titolo per collegarli (chiave e titolo, non il registro), collegando non riceve la vista del rischio, in
-	// Panoramica li vede in breve e la scheda gli dice quale permesso serve. Chi non è project manager non cerca.
-	for who, want := range map[*user]bool{pm: true, admin: false} {
-		for _, x := range who.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)["risks"].([]any) {
-			if m := x.(map[string]any); (m["no_access"] == true) != want || m["title"] == "" {
-				t.Errorf("B2: il rischio %v in Panoramica ha no_access %v, atteso %v", m["key"], m["no_access"], want)
+	// Lettura per modulo (rbac/letture.go): il project manager qui è un Lettore e non legge il registro dei rischi.
+	// Legge però i rischi collegati ai progetti di cui è project manager, anche se collegati da altri: in
+	// Panoramica sono collegamenti che si aprono, la scheda risponde, il registro e la ricerca gli danno quelli e
+	// solo quelli. Resta una lettura: non li modifica e toglie solo i collegamenti che ha messo lui.
+	for _, who := range []*user{pm, admin} {
+		rs := who.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)["risks"].([]any)
+		if len(rs) != 2 {
+			t.Errorf("S2: in Panoramica due rischi, trovati %v", rs)
+		}
+		for _, x := range rs {
+			if m := x.(map[string]any); m["no_access"] == true || m["title"] == "" {
+				t.Errorf("S2: il rischio %v in Panoramica si apre, trovato no_access %v", m["key"], m["no_access"])
 			}
 		}
+	}
+	riskKeys := func(who *user, path string) []string {
+		var out []string
+		for _, x := range who.do("GET", path, nil, http.StatusOK)["items"].([]any) {
+			out = append(out, x.(map[string]any)["key"].(string))
+		}
+		slices.Sort(out)
+		return out
+	}
+	both := []string{rk, pmRisk}
+	slices.Sort(both)
+	lonely := admin.do("POST", "/api/v1/risks", map[string]any{"title": "Rischio di nessun progetto"}, http.StatusCreated)["key"].(string)
+	if view := pm.do("GET", "/api/v1/risks/"+rk, nil, http.StatusOK); view["element"].(map[string]any)["title"] != "Ritardo del fornitore" {
+		t.Errorf("S2: il project manager apre il rischio collegato da altri al suo progetto, trovato %v", view["element"])
+	}
+	pm.do("GET", "/api/v1/elements/"+rk, nil, http.StatusOK)
+	if reg := pm.do("GET", "/api/v1/risks", nil, http.StatusOK); reg["partial"] != true || !slices.Equal(riskKeys(pm, "/api/v1/risks"), both) {
+		t.Errorf("S2: il registro del project manager ha i rischi dei suoi progetti e solo quelli, trovato %v", riskKeys(pm, "/api/v1/risks"))
+	}
+	if got := riskKeys(pm, "/api/v1/elements?q=tipo:%20risk"); !slices.Equal(got, both) {
+		t.Errorf("S2: la ricerca del project manager trova i rischi dei suoi progetti e solo quelli, trovato %v", got)
+	}
+	if denied := pm.doRaw("GET", "/api/v1/risks/"+lonely, nil); denied.status != http.StatusForbidden || !strings.Contains(string(denied.body), "Vedere i rischi") {
+		t.Errorf("S2: un rischio di nessun suo progetto non si apre e dice quale permesso serve, trovato %d %s", denied.status, denied.body)
+	}
+	pm.raw("/api/v1/risks.csv", http.StatusForbidden)
+	// Il project manager di un altro progetto e chi non lo è di nessuno non aprono questi rischi.
+	pm2, pmg := u["pm2"], u["pmg"]
+	admin.do("PUT", "/api/v1/elements/"+otherPk+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": pm2.member, "replace": true}, http.StatusOK)
+	otherRisk := admin.do("POST", "/api/v1/risks", map[string]any{"title": "Rischio dell'altro progetto", "targets": []string{otherPk}}, http.StatusCreated)["key"].(string)
+	for _, who := range []*user{pm2, pmg} {
+		who.do("GET", "/api/v1/risks/"+rk, nil, http.StatusForbidden)
+		who.do("GET", "/api/v1/elements/"+pmRisk, nil, http.StatusForbidden)
+	}
+	if got := riskKeys(pm2, "/api/v1/risks"); !slices.Equal(got, []string{otherRisk}) {
+		t.Errorf("S2: il project manager dell'altro progetto vede solo i rischi del suo, trovato %v", got)
+	}
+	pm.do("GET", "/api/v1/risks/"+otherRisk, nil, http.StatusForbidden)
+	if got := riskKeys(pmg, "/api/v1/elements?q=tipo:%20risk"); len(got) != 0 {
+		t.Errorf("S2: chi non è project manager non trova rischi, trovato %v", got)
+	}
+	// Il ruolo dato per gruppo conta come quello personale (la pagina dei ruoli dà il project manager a una
+	// persona: qui il gruppo si scrive nel database, la regola lo deve rispettare lo stesso).
+	grp := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Ufficio progetti"}, http.StatusCreated)["id"].(string)
+	admin.do("POST", "/api/v1/admin/groups/"+grp+"/members", map[string]any{"member_id": pmg.member}, http.StatusNoContent)
+	if _, err := d.Owner.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, group_id)
+		select e.tenant_id, e.id, r.id, $3::uuid from elements e join stakeholder_roles r on r.tenant_id = e.tenant_id and r.key = 'project_manager'
+		where e.tenant_id = $1 and e.ref = $2`, ten.TenantID, pk, grp); err != nil {
+		t.Fatal(err)
+	}
+	if view := pmg.do("GET", "/api/v1/risks/"+rk, nil, http.StatusOK); view["element"].(map[string]any)["title"] != "Ritardo del fornitore" {
+		t.Errorf("S2: il project manager per gruppo apre i rischi del progetto, trovato %v", view["element"])
+	}
+	admin.do("DELETE", "/api/v1/admin/groups/"+grp+"/members/"+pmg.member, nil, http.StatusNoContent)
+	pmg.do("GET", "/api/v1/risks/"+rk, nil, http.StatusForbidden)
+	// I rischi delle richieste del progetto: la Panoramica li mostra, quindi si aprono anche quelli.
+	linkedReq := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta del progetto"}, http.StatusCreated)["key"].(string)
+	reqRisk := admin.do("POST", "/api/v1/risks", map[string]any{"title": "Rischio della richiesta", "targets": []string{linkedReq}}, http.StatusCreated)["key"].(string)
+	pm.do("GET", "/api/v1/risks/"+reqRisk, nil, http.StatusForbidden)
+	if err := run(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into project_requests (tenant_id, project_id, request_id)
+			select app_tenant(), p.id, r.id from elements p, elements r where p.ref = $1 and r.ref = $2`, pk, linkedReq)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pm.do("GET", "/api/v1/risks/"+reqRisk, nil, http.StatusOK)
+	pm2.do("GET", "/api/v1/risks/"+reqRisk, nil, http.StatusForbidden)
+	for _, x := range pm.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)["risks"].([]any) {
+		if m := x.(map[string]any); m["no_access"] == true {
+			t.Errorf("S2: il rischio %v (anche della richiesta) in Panoramica si apre", m["key"])
+		}
+	}
+	if err := run(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `delete from project_requests where request_id = (select id from elements where ref = $1)`, linkedReq)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pm.do("GET", "/api/v1/risks/"+reqRisk, nil, http.StatusForbidden)
+	// Chi smette di essere project manager smette di leggere.
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "cambio", "member_id": pm2.member, "replace": true}, http.StatusOK)
+	pm.do("GET", "/api/v1/risks/"+rk, nil, http.StatusForbidden)
+	if got := riskKeys(pm, "/api/v1/risks"); len(got) != 0 {
+		t.Errorf("S2: tolto il ruolo, il registro dell'ex project manager è vuoto, trovato %v", got)
+	}
+	pm2.do("GET", "/api/v1/risks/"+rk, nil, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "ritorno", "member_id": pm.member, "replace": true}, http.StatusOK)
+	if _, err := d.Owner.Exec(ctx, `delete from stakeholders where tenant_id = $1 and group_id = $2`, ten.TenantID, grp); err != nil {
+		t.Fatal(err)
 	}
 	found := pm.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusOK)["items"].([]any)
 	if len(found) != 1 || found[0].(map[string]any)["key"] != pmRisk || found[0].(map[string]any)["title"] != "Dati di prova in ritardo" {
@@ -123,17 +218,18 @@ func TestProgettiGestibili(t *testing.T) {
 	}
 	dev.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusForbidden)
 	vendor.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusForbidden)
-	if reg := pm.do("GET", "/api/v1/risks", nil, http.StatusOK); len(reg["items"].([]any)) != 0 || reg["partial"] != true {
-		t.Errorf("S2: il project manager non legge il registro dei rischi, trovato %v", reg)
+	// Collegando un rischio che non leggeva, il project manager ne riceve la scheda (da quel momento lo legge);
+	// togliendo il suo collegamento torna a riceverne solo la chiave.
+	if linked := pm.do("POST", "/api/v1/risks/"+lonely+"/links", map[string]any{"target": pk}, http.StatusOK); linked["key"] != lonely || linked["element"] == nil {
+		t.Errorf("S2: collegato al suo progetto, il project manager legge il rischio, trovato %v", linked)
 	}
-	if denied := pm.doRaw("GET", "/api/v1/risks/"+pmRisk, nil); denied.status != http.StatusForbidden || !strings.Contains(string(denied.body), "risk.read") {
-		t.Errorf("S2: la scheda del rischio dice quale permesso serve, trovato %d %s", denied.status, denied.body)
+	if gone := pm.do("DELETE", "/api/v1/risks/"+lonely+"/links/"+pk, nil, http.StatusOK); gone["key"] != lonely || gone["element"] != nil {
+		t.Errorf("S2: tolto il collegamento, al project manager torna solo la chiave, trovato %v", gone)
 	}
-	if again := pm.do("POST", "/api/v1/risks/"+rk+"/links", map[string]any{"target": pk}, http.StatusOK); again["key"] != rk || again["title"] != nil && again["title"] != "" {
-		t.Errorf("S2: collegando, il project manager riceve solo la chiave del rischio, trovato %v", again)
-	}
+	pm.do("GET", "/api/v1/risks/"+lonely, nil, http.StatusForbidden)
 	pm.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusForbidden)
 	pm.do("PATCH", "/api/v1/risks/"+pmRisk, map[string]any{"title": "Cambiato"}, http.StatusForbidden)
+	pm.do("PATCH", "/api/v1/risks/"+rk, map[string]any{"title": "Cambiato"}, http.StatusForbidden)
 	pm.do("DELETE", "/api/v1/risks/"+pmRisk+"/links/"+pk, nil, http.StatusOK)
 	admin.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusOK)
 	if rs := over(); len(rs) != 0 {

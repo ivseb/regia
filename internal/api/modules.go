@@ -304,7 +304,26 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 				where e.deleted_at is null and not e.is_draft
 				  and (e.reporter_id = $1 or e.assignee_id = $1 or e.created_by = $1
 				       or exists (select 1 from stakeholders sh where sh.element_id = e.id
-				                  and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))))`, p.MemberID).Scan(&out.Active.OwnRisks)
+				                  and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))))
+				or exists (
+				select 1 from stakeholders sh
+				join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'project_manager'
+				join elements pj on pj.tenant_id = sh.tenant_id and pj.id = sh.element_id and pj.deleted_at is null
+				join element_types pt on pt.tenant_id = pj.tenant_id and pt.id = pj.type_id and pt.key = 'project'
+				join relations rel on rel.tenant_id = pj.tenant_id
+				     and (pj.id in (rel.source_id, rel.target_id)
+				          or exists (select 1 from project_requests pr where pr.tenant_id = pj.tenant_id and pr.project_id = pj.id
+				                     and pr.request_id in (rel.source_id, rel.target_id)))
+				join elements k on k.tenant_id = rel.tenant_id and k.id in (rel.source_id, rel.target_id) and k.deleted_at is null and not k.is_draft
+				join element_types kt on kt.tenant_id = k.tenant_id and kt.id = k.type_id and kt.key = 'risk'
+				where sh.member_id = $1 or sh.group_id in (select member_groups($1)))`, p.MemberID).Scan(&out.Active.OwnRisks)
+			if err != nil {
+				return err
+			}
+		}
+		// Il referente di un team segue le vulnerabilità del team anche senza leggerle tutte.
+		if p.Can(rbac.ElementRead) && !p.Can(rbac.VulnRead) && p.MemberID != "" {
+			err = tx.QueryRow(ctx, `select exists (select 1 from teams where lead_id = $1)`, p.MemberID).Scan(&out.Active.LeadsTeam)
 		}
 		return err
 	}); err != nil {

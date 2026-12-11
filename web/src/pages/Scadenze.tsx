@@ -108,7 +108,12 @@ function Row({ it }: { it: DeadlineItem }) {
     <li className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid={`scadenza-${it.kind}`}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[12px] font-semibold text-muted">{t(`deroghe.kind.${it.kind}`)}</span>
-        {it.ref ? (
+        {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
+        {it.kind === "eccezione" || it.kind === "piano_rimedio" || it.kind === "tappa" ? (
+          <Link to="/devsecops/vulnerabilita" search={{ vista: "eccezioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
+            {it.key}
+          </Link>
+        ) : it.ref ? (
           <Link to="/e/$key" params={{ key: it.ref }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
             {it.key}
           </Link>

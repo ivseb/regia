@@ -156,7 +156,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
         { to: "/devsecops/cruscotto", label: tr("pannelli.cruscotto") },
         { to: "/devsecops/sviluppo", label: tr("pannelli.sviluppo") },
         { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
-        ...(reads(perms, "vuln.read") ? [{ to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") }] : []),
+        // Il referente di un team la tiene anche senza leggerle tutte: lì trova quelle del suo team.
+        ...(reads(perms, "vuln.read") || me.active_tenant?.leads_team ? [{ to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") }] : []),
         { to: "/sicurezza/test", label: tr("sicurezza.nav.menu"), match: "/sicurezza/test" },
         { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
       ]

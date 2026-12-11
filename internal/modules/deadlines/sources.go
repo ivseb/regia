@@ -12,10 +12,35 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// seesVulns: le scadenze di eccezioni e piani di rimedio nominano CVE e applicazione, quindi le vede chi
+// seesVulns: le scadenze di eccezioni e piani di rimedio nominano CVE e applicazione, quindi le vede tutte chi
 // legge le vulnerabilità (rbac/letture.go). I lavori interni, che non sono una persona, le vedono tutte.
 func seesVulns(a engine.Actor) bool {
 	return !a.Person || a.Has(rbac.VulnRead) || a.Has(rbac.TenantAdmin)
+}
+
+// TeamExceptionSQL è la condizione «l'eccezione x è del team di cui il membro è referente»: una delle sue
+// vulnerabilità è di quel team, o lo è l'applicazione. È ciò che rivede il referente che non legge le
+// vulnerabilità. member è un segnaposto di tipo uuid.
+func TeamExceptionSQL(x, member string) string {
+	return `(exists (select 1 from vuln_exception_findings tl
+	           join findings tf on tf.tenant_id = tl.tenant_id and tf.id = tl.finding_id
+	           join teams tt on tt.tenant_id = tf.tenant_id and tt.id = tf.team_id
+	           where tl.exception_id = ` + x + `.id and tt.lead_id = ` + member + `)
+	  or exists (select 1 from ext_application ta
+	           join teams tt on tt.tenant_id = ta.tenant_id and tt.id = ta.owner_team_id
+	           where ta.tenant_id = ` + x + `.tenant_id and ta.element_id = ` + x + `.application_id and tt.lead_id = ` + member + `))`
+}
+
+// vulnScope restituisce la condizione da aggiungere alle scadenze delle vulnerabilità per l'attore e il suo
+// argomento: nessuna per chi le legge, «del mio team» per gli altri (nulla se l'attore non è un membro).
+func vulnScope(a engine.Actor, x string, n int) (string, []any) {
+	if seesVulns(a) {
+		return "", nil
+	}
+	if a.MemberID == "" {
+		return " and false", nil
+	}
+	return " and " + TeamExceptionSQL(x, fmt.Sprintf("$%d::uuid", n)), []any{a.MemberID}
 }
 
 // Le sorgenti di partenza: deroghe ai requisiti, eccezioni sulle vulnerabilità, piani di rimedio, tappe dei piani
@@ -25,16 +50,10 @@ func seesVulns(a engine.Actor) bool {
 func init() {
 	Register(Source{Kind: KindDeroga, Label: "Deroghe ai requisiti", Load: loadDeroghe})
 	Register(Source{Kind: KindEccezione, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
-		if !seesVulns(a) {
-			return nil, nil
-		}
-		return loadVuln(ctx, tx, today, "eccezione", KindEccezione)
+		return loadVuln(ctx, tx, a, today, "eccezione", KindEccezione)
 	}})
 	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
-		if !seesVulns(a) {
-			return nil, nil
-		}
-		return loadVuln(ctx, tx, today, "piano_rimedio", KindPiano)
+		return loadVuln(ctx, tx, a, today, "piano_rimedio", KindPiano)
 	}})
 	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadTappe})
 	Register(Source{Kind: KindOverride, Label: "Override del gate di rilascio", Load: loadOverrides})
@@ -100,7 +119,9 @@ func fill(it *Item, due, today time.Time, expired bool) {
 	}
 }
 
-func loadVuln(ctx context.Context, tx pgx.Tx, today time.Time, kind, itemKind string) ([]Item, error) {
+func loadVuln(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time, kind, itemKind string) ([]Item, error) {
+	// Chi non legge le vulnerabilità rivede solo eccezioni e piani dei team di cui è referente.
+	scope, scopeArgs := vulnScope(actor, "x", 4)
 	rows, err := tx.Query(ctx, `
 		select x.id::text, 'EV-' || x.number, e.ref, e.title, x.until, x.status, x.renewal_count,
 		       coalesce(wc.name, ''), coalesce(wc.key, ''), wc.max_renewals,
@@ -114,7 +135,7 @@ func loadVuln(ctx context.Context, tx pgx.Tx, today time.Time, kind, itemKind st
 		from vuln_exceptions x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id`+fmt.Sprintf(bodyJoin, "x.approval_request_id")+`
-		where x.kind = $3 and x.status in ('approved', 'expired') and x.until >= $1::date - $2::int`, today, LookbackDays, kind)
+		where x.kind = $3 and x.status in ('approved', 'expired') and x.until >= $1::date - $2::int`+scope, append([]any{today, LookbackDays, kind}, scopeArgs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -137,10 +158,13 @@ func loadVuln(ctx context.Context, tx pgx.Tx, today time.Time, kind, itemKind st
 		it.Object = describeCVEs(cves, n) + " · " + title
 		fill(&it, due, today, status == "expired")
 		it.Actions = []string{ActionOpen}
-		if !renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
+		// Il referente che le rivede senza lavorare le vulnerabilità le apre e basta: rinnovo e revoca il
+		// server glieli rifiuterebbe.
+		works := seesVulns(actor) || actor.Has(rbac.ElementWrite)
+		if works && !renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
 			it.Actions = append(it.Actions, ActionRenew)
 		}
-		if it.Status == statusInVigore {
+		if works && it.Status == statusInVigore {
 			it.Actions = append(it.Actions, ActionRevoke)
 		}
 		out = append(out, it)
@@ -160,13 +184,22 @@ func describeCVEs(cves []string, total int) string {
 }
 
 func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
+	// Chi non legge le vulnerabilità vede le tappe che deve fare lui e quelle dei piani del suo team.
+	scope, scopeArgs := "", []any(nil)
+	if !seesVulns(actor) {
+		if actor.MemberID == "" {
+			return nil, nil
+		}
+		scope, scopeArgs = " and (st.owner_id = $1::uuid or "+TeamExceptionSQL("x", "$1::uuid")+")", []any{actor.MemberID}
+	}
 	rows, err := tx.Query(ctx, `
-		select st.id::text, 'EV-' || x.number, st.ordinal, st.action, st.due, e.ref, coalesce(m.display_name, ''), coalesce(st.owner_id::text, '')
+		select st.id::text, 'EV-' || x.number, st.ordinal, st.action, st.due, e.ref, coalesce(m.display_name, ''), coalesce(st.owner_id::text, ''),
+		       coalesce(x.requested_by::text, '')
 		from vuln_remediation_steps st
 		join vuln_exceptions x on x.tenant_id = st.tenant_id and x.id = st.exception_id and x.status = 'approved'
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join members m on m.tenant_id = st.tenant_id and m.id = st.owner_id
-		where not st.done`)
+		where not st.done`+scope, scopeArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,12 +210,9 @@ func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Ti
 		var ord int
 		var action string
 		var due time.Time
-		if err := rows.Scan(&it.ID, &it.Parent, &ord, &action, &due, &it.ObjectRef, &it.Owner, &it.OwnerID); err != nil {
+		var requester string
+		if err := rows.Scan(&it.ID, &it.Parent, &ord, &action, &due, &it.ObjectRef, &it.Owner, &it.OwnerID, &requester); err != nil {
 			return nil, err
-		}
-		// Chi non legge le vulnerabilità vede solo le tappe che deve fare lui.
-		if !seesVulns(actor) && it.OwnerID != actor.MemberID {
-			continue
 		}
 		it.Kind, it.Key, it.Ref, it.Application = KindTappa, fmt.Sprintf("%s · tappa %d", it.Parent, ord), it.Parent, it.ObjectRef
 		it.Object = action
@@ -192,7 +222,12 @@ func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Ti
 		if it.DaysLeft < 0 {
 			it.Status = statusRitardo
 		}
-		it.Actions = []string{ActionOpen, ActionStepDone}
+		it.Actions = []string{ActionOpen}
+		// La tappa la segna chi la deve fare, chi ha chiesto il piano e chi lavora le vulnerabilità; al
+		// referente che la rivede soltanto non si propone un pulsante che il server rifiuterebbe.
+		if seesVulns(actor) || it.OwnerID == actor.MemberID || requester == actor.MemberID {
+			it.Actions = append(it.Actions, ActionStepDone)
+		}
 		out = append(out, it)
 	}
 	return out, rows.Err()

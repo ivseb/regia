@@ -2,9 +2,12 @@
 import type { Source } from "../types";
 
 export default {
-  "letture.risks.partial": "Vedi solo i rischi di cui sei titolare o che hai segnalato. Il registro completo lo legge chi ha il permesso «Vedere i rischi».",
+  "letture.risks.partial": "Vedi solo i rischi che ti riguardano: quelli di cui sei titolare, che hai segnalato o che sono collegati ai progetti di cui sei project manager. Il registro completo lo legge chi ha il permesso «Vedere i rischi».",
   "letture.incidents.partial": "Vedi solo gli incidenti che segui o che hai segnalato. L'elenco completo lo legge chi ha il permesso «Vedere gli incidenti».",
-  "letture.vulns.partial": "Vedi solo le vulnerabilità assegnate a te. L'elenco completo lo legge chi ha il permesso «Vedere le vulnerabilità».",
+  "letture.vulns.partial": "Vedi solo le vulnerabilità assegnate a te e quelle dei team di cui sei referente. L'elenco completo lo legge chi ha il permesso «Vedere le vulnerabilità».",
+  "letture.vulns.tab.followed": "Quelle che segui",
+  "letture.vulns.tab.teamExceptions": "Eccezioni e piani del tuo team",
+  "letture.vulns.exceptions.team": "Qui trovi le eccezioni e i piani di rimedio che riguardano i team di cui sei referente: che cosa si è accettato, perché e fino a quando.",
   "letture.tab.denied": "Questa sezione si apre con il permesso «{perm}». Chiedilo a chi amministra l'organizzazione.",
   "letture.perm.risk": "Vedere i rischi",
   "letture.perm.incident": "Vedere gli incidenti",

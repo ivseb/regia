@@ -414,7 +414,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("ambienti.palette"), "/devsecops/ambienti"],
       [t("ambienti.elenco.palette"), "/devsecops/ambienti", { vista: "installazioni" }],
       [t("palette.page.dora"), "/devsecops/metriche"],
-      ...(reads(perms, "vuln.read") ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages) : []),
+      ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages) : []),
       [t("palette.page.adherence"), "/configurazione/devsecops/politica", { tab: "aderenza" }],
       [t("palette.page.profile"), "/profilo"],
       [t("palette.page.timesheet"), "/tempo"],

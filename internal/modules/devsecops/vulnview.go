@@ -25,9 +25,12 @@ type VulnFilter struct {
 	Due         string
 	Q           string
 	Mine        bool
-	Sort        string
-	Limit       int
-	Offset      int
+	// Followed: solo le vulnerabilità che la persona segue, cioè quelle assegnate a lei e quelle dei team di cui
+	// è referente (anche senza assegnatario). È il perimetro di chi non legge le vulnerabilità (rbac/letture.go).
+	Followed bool
+	Sort     string
+	Limit    int
+	Offset   int
 	// Scoped limita alle applicazioni Apps (il perimetro di un fornitore): vuoto = nessuna.
 	Scoped bool
 	Apps   []string
@@ -155,6 +158,10 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 	}
 	if fl.Mine && member != "" {
 		cond = append(cond, "f.assignee_id::text = "+arg(member))
+	}
+	if fl.Followed {
+		// Senza membro (un token di servizio) non segue nulla.
+		cond = append(cond, FollowedSQL("f", arg(member)))
 	}
 	env := strings.TrimSpace(fl.Env)
 	switch env {
@@ -492,13 +499,24 @@ type VulnDetail struct {
 	Path *DepPath `json:"path"`
 }
 
-// VulnDetail legge una vulnerabilità.
-// AssignedTo dice se la vulnerabilità è assegnata al membro: chi non legge le vulnerabilità (vuln.read)
-// apre solo le sue.
-func (d *VulnDetail) AssignedTo(memberID string) bool {
-	return d != nil && memberID != "" && d.AssigneeID != nil && *d.AssigneeID == memberID
+// FollowedSQL è la condizione «il membro segue la vulnerabilità con alias f»: gli è assegnata, o è di un team
+// di cui è referente. member è un segnaposto di tipo testo; vuoto non segue nulla.
+func FollowedSQL(f, member string) string {
+	return "(nullif(" + member + ", '') is not null and (" + f + ".assignee_id::text = " + member +
+		" or exists (select 1 from teams lt where lt.tenant_id = " + f + ".tenant_id and lt.id = " + f + ".team_id and lt.lead_id::text = " + member + ")))"
 }
 
+// Follows dice se il membro segue la vulnerabilità (FollowedSQL): chi non legge le vulnerabilità apre solo queste.
+func Follows(ctx context.Context, tx pgx.Tx, memberID, findingID string) (bool, error) {
+	if memberID == "" {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, "select exists (select 1 from findings f where f.id::text = $2 and "+FollowedSQL("f", "$1")+")", memberID, findingID).Scan(&ok)
+	return ok, err
+}
+
+// VulnDetail legge una vulnerabilità.
 func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*VulnDetail, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden

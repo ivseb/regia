@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -80,7 +81,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 
 	// --- Catalogo e rilevazioni: ORD (critica) con una vulnerabilità alta, WEB (media) con una media e una bassa.
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Ordini", "lead_id": lead.member}, http.StatusCreated)
-	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Vetrina", "lead_id": dm.member}, http.StatusCreated)
+	vetrina := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Vetrina", "lead_id": dm.member}, http.StatusCreated)["id"].(string)
 	csv := "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +
 		"ORD;Gestione ordini;critica;sì;personali;Ordini;Commercio elettronico\n" +
 		"WEB;Vetrina web;media;no;pubblici;Vetrina;Commercio elettronico\n"
@@ -297,10 +298,88 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 		}
 		return items, obj(r["counts"])
 	}
-	// La coda intera la legge chi legge le vulnerabilità (qui il demand manager, un Editor). Il referente è un
-	// Lettore: vede solo la tappa che deve fare lui.
-	if mine, _ := queue(lead, ""); len(mine) != 1 || mine[0]["key"] != "EV-2 · tappa 1" {
-		t.Fatalf("coda del referente senza lettura delle vulnerabilità: %s", jsonString(mine))
+	// Lettura per modulo (rbac/letture.go). La coda intera la legge chi legge le vulnerabilità (il demand manager,
+	// un Editor). Il referente del team Ordini è un Lettore: rivede eccezioni, piani e tappe del suo team (qui il
+	// piano EV-2 con le sue due tappe, su ORD) e non quelle degli altri (EV-3 è su WEB, del team Vetrina). Nella
+	// pagina delle vulnerabilità trova quelle del suo team, anche senza assegnatario, e le apre.
+	teamQueue := func(u *user) []string {
+		l, _ := queue(u, "")
+		var out []string
+		for _, it := range l {
+			out = append(out, it["key"].(string))
+		}
+		slices.Sort(out)
+		return out
+	}
+	vulnsOf := func(u *user) (apps map[string]int, ids map[string]string) {
+		apps, ids = map[string]int{}, map[string]string{}
+		for _, x := range list(u.do("GET", V+"/items?stage=all&limit=200", nil, http.StatusOK)["items"]) {
+			k, _ := obj(x)["application_key"].(string)
+			apps[k]++
+			ids[k] = obj(x)["id"].(string)
+		}
+		return apps, ids
+	}
+	_, anyID := vulnsOf(admin)
+	if anyID[ordKey] == "" || anyID[webKey] == "" {
+		t.Fatalf("servono vulnerabilità su tutte e due le applicazioni: %v", anyID)
+	}
+	if got := teamQueue(lead); !slices.Equal(got, []string{"EV-2", "EV-2 · tappa 1", "EV-2 · tappa 2"}) {
+		t.Fatalf("coda del referente di Ordini: %v", got)
+	}
+	if apps, _ := vulnsOf(lead); apps[ordKey] == 0 || len(apps) != 1 {
+		t.Fatalf("il referente di Ordini vede le vulnerabilità del suo team e solo quelle: %v", apps)
+	}
+	lead.do("GET", V+"/items/"+anyID[ordKey], nil, http.StatusOK)
+	lead.do("GET", V+"/items/"+anyID[webKey], nil, http.StatusNotFound)
+	// Anche il contesto del rilievo, che il dettaglio chiede insieme alla vulnerabilità.
+	lead.do("GET", "/api/v1/problems/context?kind=finding&ref="+anyID[ordKey], nil, http.StatusOK)
+	lead.do("GET", "/api/v1/problems/context?kind=finding&ref="+anyID[webKey], nil, http.StatusForbidden)
+	lead.do("GET", V+"/dashboard", nil, http.StatusForbidden)
+	excKeys := func(u *user) []string {
+		var out []string
+		for _, x := range list(u.do("GET", V+"/exceptions", nil, http.StatusOK)["items"]) {
+			out = append(out, obj(x)["key"].(string))
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := excKeys(lead); !slices.Equal(got, []string{"EV-2"}) {
+		t.Fatalf("il referente di Ordini apre le eccezioni e i piani del suo team: %v", got)
+	}
+	lettore.do("GET", V+"/exceptions", nil, http.StatusForbidden)
+	// Chi non è referente di nessun team non rivede nulla.
+	if got := teamQueue(lettore); len(got) != 0 {
+		t.Fatalf("coda di chi non è referente: %v", got)
+	}
+	if apps, _ := vulnsOf(lettore); len(apps) != 0 {
+		t.Fatalf("chi non è referente non vede vulnerabilità: %v", apps)
+	}
+	lettore.do("GET", V+"/items/"+anyID[ordKey], nil, http.StatusNotFound)
+	// Il referente di un altro team vede il suo, non questo; quando smette di esserlo smette di vedere.
+	admin.do("PATCH", "/api/v1/teams/"+vetrina, map[string]any{"lead_id": lettore.member}, http.StatusNoContent)
+	if got := teamQueue(lettore); !slices.Equal(got, []string{"EV-3"}) {
+		t.Fatalf("coda del referente di Vetrina: %v", got)
+	}
+	if got := excKeys(lettore); !slices.Equal(got, []string{"EV-1", "EV-3"}) {
+		t.Fatalf("il referente di Vetrina apre le eccezioni del suo team: %v", got)
+	}
+	if apps, _ := vulnsOf(lettore); apps[webKey] == 0 || len(apps) != 1 {
+		t.Fatalf("il referente di Vetrina vede le vulnerabilità del suo team e solo quelle: %v", apps)
+	}
+	lettore.do("GET", V+"/items/"+anyID[webKey], nil, http.StatusOK)
+	lettore.do("GET", V+"/items/"+anyID[ordKey], nil, http.StatusNotFound)
+	if tl := obj(lettore.do("GET", "/api/v1/me", nil, http.StatusOK)["active_tenant"]); tl["leads_team"] != true {
+		t.Fatalf("il referente ha la voce di menu delle vulnerabilità: %v", tl["leads_team"])
+	}
+	admin.do("PATCH", "/api/v1/teams/"+vetrina, map[string]any{"lead_id": dm.member}, http.StatusNoContent)
+	if got := teamQueue(lettore); len(got) != 0 {
+		t.Fatalf("tolto il ruolo di referente la coda è vuota: %v", got)
+	}
+	lettore.do("GET", V+"/items/"+anyID[webKey], nil, http.StatusNotFound)
+	lettore.do("GET", V+"/exceptions", nil, http.StatusForbidden)
+	if tl := obj(lettore.do("GET", "/api/v1/me", nil, http.StatusOK)["active_tenant"]); tl["leads_team"] == true {
+		t.Fatalf("chi non è più referente non ha la voce di menu")
 	}
 	all, counts := queue(dm, "")
 	if counts["eccezione"] != 1.0 || counts["piano_rimedio"] != 1.0 || counts["tappa"] != 2.0 || len(all) != 4 {

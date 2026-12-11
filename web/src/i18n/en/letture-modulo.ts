@@ -3,9 +3,12 @@ import type { Translation } from "../types";
 import type it from "../it/letture-modulo";
 
 export default {
-  "letture.risks.partial": "You only see the risks you own or reported. The full register is for people with the “View risks” permission.",
+  "letture.risks.partial": "You only see the risks that concern you: those you own, those you reported and those linked to the projects you manage. The full register is for those with the “View risks” permission.",
   "letture.incidents.partial": "You only see the incidents you follow or reported. The full list is for people with the “View incidents” permission.",
-  "letture.vulns.partial": "You only see the vulnerabilities assigned to you. The full list is for those with the “View vulnerabilities” permission.",
+  "letture.vulns.partial": "You only see the vulnerabilities assigned to you and those of the teams you lead. The full list is for those with the “View vulnerabilities” permission.",
+  "letture.vulns.tab.followed": "The ones you follow",
+  "letture.vulns.tab.teamExceptions": "Your team's exceptions and plans",
+  "letture.vulns.exceptions.team": "Here are the exceptions and remediation plans that concern the teams you lead: what was accepted, why and until when.",
   "letture.tab.denied": "This section opens with the “{perm}” permission. Ask your organization's administrator.",
   "letture.perm.risk": "View risks",
   "letture.perm.incident": "View incidents",

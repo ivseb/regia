@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/deadlines"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -217,6 +218,33 @@ func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	out, err := s.scanExceptions(ctx, tx, where, "order by x.number desc limit 300", args...)
 	if out == nil {
 		out = []ExceptionView{}
+	}
+	return out, err
+}
+
+// ListTeamExceptions elenca eccezioni e piani di rimedio dei team di cui il membro è referente: è ciò che apre
+// chi non legge le vulnerabilità ma risponde di un team (stesso perimetro della coda delle scadenze). Chi non è
+// referente di nessun team non ha un elenco da aprire.
+func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, status string) ([]ExceptionView, error) {
+	out := []ExceptionView{}
+	var leads bool
+	if memberID != "" {
+		if err := tx.QueryRow(ctx, `select exists (select 1 from teams where lead_id = $1::uuid)`, memberID).Scan(&leads); err != nil {
+			return nil, err
+		}
+	}
+	if !leads {
+		return nil, engine.ErrForbidden
+	}
+	where, args := "where "+deadlines.TeamExceptionSQL("x", "$1::uuid"), []any{memberID}
+	if status != "" {
+		where, args = where+" and x.status = $2", append(args, status)
+	}
+	// Solo le applicazioni che può vedere: la riservatezza vale comunque.
+	where += " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))"
+	list, err := s.scanExceptions(ctx, tx, where, "order by x.number desc limit 300", args...)
+	if list != nil {
+		out = list
 	}
 	return out, err
 }

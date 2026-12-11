@@ -777,6 +777,9 @@ type activeTenant struct {
 	// OwnRisks: la persona è titolare, segnalatore o assegnataria di almeno un rischio o incidente. Il menu le
 	// lascia «Rischi e incidenti» anche se non legge i registri (lettura per modulo): lì trova i suoi.
 	OwnRisks bool `json:"own_risks"`
+	// LeadsTeam: la persona è referente di almeno un team. Il menu le lascia «Vulnerabilità» anche se non le
+	// legge tutte: lì trova quelle del suo team.
+	LeadsTeam bool `json:"leads_team"`
 }
 
 func meView(p *auth.Principal) me {

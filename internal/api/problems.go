@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/problems"
 	"regia/internal/platform/auth"
 )
@@ -26,9 +27,14 @@ func (s *Server) problemRoutes(mux *http.ServeMux) {
 func (s *Server) problemContext(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*problems.Context, error) {
-		// Il contesto di un rilievo porta CVE, pacchetto e scadenza: è di chi legge le vulnerabilità.
+		// Il contesto di un rilievo porta CVE, pacchetto e scadenza: è di chi legge le vulnerabilità, e di chi
+		// segue quella (gli è assegnata, o è del team di cui è referente), che ne apre anche il dettaglio.
 		if q.Get("kind") == "finding" && !seesVulns(p) {
-			return nil, engine.ErrForbidden
+			if ok, err := devsecops.Follows(r.Context(), tx, p.MemberID, q.Get("ref")); err != nil {
+				return nil, err
+			} else if !ok {
+				return nil, engine.ErrForbidden
+			}
 		}
 		return s.prob.Context(langCtx(r.Context(), tx, p), tx, actorOf(r, p), q.Get("kind"), q.Get("ref"), q.Get("control"))
 	})

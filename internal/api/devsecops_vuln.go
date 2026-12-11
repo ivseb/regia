@@ -24,7 +24,7 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/bulk", inTenant(s.vulnBulk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/manual", inTenant(s.vulnManual))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/manual/{id}", inTenant(s.vulnManualUpdate))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", reads(rbac.VulnRead, s.vulnExceptions))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnExceptions))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnRequestException))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/exceptions/{id}", inTenant(s.vulnExceptionRisk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions/{id}/revoke", inTenant(s.vulnRevokeException))
@@ -56,15 +56,16 @@ func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
-// seesVulns: la persona legge tutte le vulnerabilità (vuln.read, o amministra). Agli altri restano quelle
-// assegnate a loro: l'elenco si restringe da solo e il dettaglio si apre solo su quelle.
+// seesVulns: la persona legge tutte le vulnerabilità (vuln.read, o amministra). Agli altri restano quelle che
+// seguono, cioè le assegnate a loro e quelle dei team di cui sono referenti: l'elenco si restringe da solo e il
+// dettaglio si apre solo su quelle.
 func seesVulns(p *auth.Principal) bool { return p.Can(rbac.VulnRead) || p.Can(rbac.TenantAdmin) }
 
 func (s *Server) vulnItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		fl := vulnFilter(r, p)
 		if !seesVulns(p) {
-			fl.Mine = true
+			fl.Followed = true
 		}
 		return s.dso.ListVulns(r.Context(), tx, actorOf(r, p), fl)
 	})
@@ -72,11 +73,14 @@ func (s *Server) vulnItems(w http.ResponseWriter, r *http.Request, p *auth.Princ
 
 func (s *Server) vulnItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		d, err := s.dso.VulnDetail(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
-		if err == nil && !seesVulns(p) && !d.AssignedTo(p.MemberID) {
-			return nil, engine.ErrNotFound
+		if !seesVulns(p) {
+			if ok, err := devsecops.Follows(r.Context(), tx, p.MemberID, r.PathValue("id")); err != nil {
+				return nil, err
+			} else if !ok {
+				return nil, engine.ErrNotFound
+			}
 		}
-		return d, err
+		return s.dso.VulnDetail(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 	})
 }
 
@@ -114,6 +118,11 @@ func (s *Server) vulnManualUpdate(w http.ResponseWriter, r *http.Request, p *aut
 
 func (s *Server) vulnExceptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		// Chi non legge le vulnerabilità apre le eccezioni e i piani dei team di cui è referente.
+		if !seesVulns(p) {
+			items, err := s.dso.ListTeamExceptions(r.Context(), tx, p.MemberID, r.URL.Query().Get("status"))
+			return map[string]any{"items": items, "partial": true}, err
+		}
 		items, err := s.dso.ListExceptions(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("status"))
 		return map[string]any{"items": items}, err
 	})

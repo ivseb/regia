@@ -607,10 +607,13 @@ export function VulnerabilitiesPage() {
   const narrow = useNarrow();
   const search = useSearch({ strict: false }) as PageSearch;
   const navigate = useNavigate();
-  // Chi non legge le vulnerabilità (lettura per modulo) ha solo l'elenco, con quelle assegnate a lui: ci arriva
-  // da «Da fare». Le altre viste e il cruscotto sono di chi le legge.
-  const canRead = reads(useMe().data?.active_tenant?.permissions ?? [], "vuln.read");
-  const view: Vista = canRead ? search.vista ?? "elenco" : "elenco";
+  // Chi non legge le vulnerabilità (lettura per modulo) ha l'elenco di quelle che segue (assegnate a lui, o dei
+  // team di cui è referente): ci arriva da «Da fare». Il referente ha anche le eccezioni e i piani del suo team,
+  // a cui arriva dalle Scadenze. Le altre viste e il cruscotto sono di chi le legge.
+  const tenant = useMe().data?.active_tenant;
+  const canRead = reads(tenant?.permissions ?? [], "vuln.read");
+  const leadsTeam = !canRead && !!tenant?.leads_team;
+  const view: Vista = canRead ? search.vista ?? "elenco" : leadsTeam && search.vista === "eccezioni" ? "eccezioni" : "elenco";
   const openCve = search.cve ?? "";
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
@@ -681,11 +684,11 @@ export function VulnerabilitiesPage() {
           {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
           {view === "elenco" && d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
         </div>}
-        {canRead && <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
-          {SCHEDE.map(({ key, label }) => (
+        {(canRead || leadsTeam) && <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
+          {SCHEDE.filter((s) => canRead || s.key === "elenco" || s.key === "eccezioni").map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
               className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}>
-              {label}
+              {!canRead && key === "elenco" ? tr("letture.vulns.tab.followed") : !canRead && key === "eccezioni" ? tr("letture.vulns.tab.teamExceptions") : label}
             </button>
           ))}
         </nav>}
@@ -755,9 +758,9 @@ export function VulnerabilitiesPage() {
 
         {view === "eccezioni" && (
           <div className="flex flex-col gap-8">
-            <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">{tr("vulnerabilita.schede.decisioni_spiega")}</p>
+            <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">{canRead ? tr("vulnerabilita.schede.decisioni_spiega") : tr("letture.vulns.exceptions.team")}</p>
             <ExceptionsRegistry canAct={!!d?.can_act} />
-            <StatementsRegistry />
+            {canRead && <StatementsRegistry />}
           </div>
         )}
         {view === "correzioni" && <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />}
