@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { servicenowApi, type SNChange, type SNIncident, type SNProposal, type SNRef } from "../servicenowApi";
 import { SectionTitle } from "../ui";
+import { EntitySelect } from "../select";
 import { MutError, Tag, dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -158,10 +159,16 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
   const t = useT();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["sn-incidents", "proposals"], queryFn: () => servicenowApi.incidents({ proposals: true, limit: 20 }), retry: false });
+  // Quelli segnati «non rilevante» spariscono dalle proposte: si ritrovano qui e si rimettono in attesa (C21).
+  const excl = useQuery({ queryKey: ["sn-incidents", "excluded"], queryFn: () => servicenowApi.incidents({ excluded: true, limit: 50 }), retry: false });
   const [busy, setBusy] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [target, setTarget] = useState("");
+  const [showExcluded, setShowExcluded] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["sn-incidents"] });
     qc.invalidateQueries({ queryKey: ["dora"] });
+    qc.invalidateQueries({ queryKey: ["incidents"] });
   };
   const open = useMutation({
     mutationFn: (id: string) => servicenowApi.proposal(id),
@@ -175,14 +182,29 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
     onSettled: () => setBusy(null),
     onSuccess: refresh,
   });
+  const link = useMutation({
+    mutationFn: (v: { id: string; incident: string }) => servicenowApi.link(v.id, v.incident),
+    onMutate: (v) => setBusy(v.id),
+    onSettled: () => setBusy(null),
+    onSuccess: () => {
+      setLinking(null);
+      setTarget("");
+      refresh();
+    },
+  });
   const items = list.data?.items ?? [];
-  if (items.length === 0) return null;
+  const excluded = excl.data?.items ?? [];
+  if (items.length === 0 && excluded.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={t("altro.servicenow.prop.title")}>
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("altro.servicenow.prop.title")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("altro.servicenow.prop.intro")}</p>
-      <p className="m-0 max-w-3xl border-l-2 border-flag pl-3 text-[13px]">{t("altro.servicenow.prop.classify")}</p>
-      <MutError errors={[open.error, decide.error]} />
+      {items.length > 0 && (
+        <>
+          <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("altro.servicenow.prop.title")}</SectionTitle>
+          <p className="m-0 max-w-3xl text-[13px] text-muted">{t("altro.servicenow.prop.intro")}</p>
+          <p className="m-0 max-w-3xl border-l-2 border-flag pl-3 text-[13px]">{t("altro.servicenow.prop.classify")}</p>
+        </>
+      )}
+      <MutError errors={[open.error, decide.error, link.error]} />
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
           <li key={x.id} className="flex min-w-0 flex-col gap-2 border-b border-hair py-2.5">
@@ -192,6 +214,9 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-primary py-1.5" disabled={busy === x.id} onClick={() => open.mutate(x.id)}>
                 {t("altro.servicenow.prop.create")}
+              </button>
+              <button type="button" className="btn touch-44 py-1.5" disabled={busy === x.id} aria-expanded={linking === x.id} onClick={() => { setLinking(linking === x.id ? null : x.id); setTarget(""); }} data-testid="collega-incidente-apri">
+                {t("gestibile.sn.collega")}
               </button>
               {x.dora_status !== "counted" ? (
                 <button type="button" className="btn py-1.5" disabled={busy === x.id} onClick={() => decide.mutate({ id: x.id, status: "counted" })}>
@@ -206,9 +231,42 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 {t("altro.servicenow.prop.exclude")}
               </button>
             </div>
+            {linking === x.id && (
+              <form className="flex max-w-xl flex-col gap-2 border-l-[3px] border-hair pl-3" onSubmit={(e) => { e.preventDefault(); if (target) link.mutate({ id: x.id, incident: target }); }} data-testid="collega-incidente">
+                <p className="m-0 text-[12.5px] text-muted">{t("gestibile.sn.collega_testo")}</p>
+                <EntitySelect kind="element" types={["incident"]} memory="sn-incidente" value={target} onChange={setTarget} placeholder={t("gestibile.sn.cerca")} aria-label={t("gestibile.sn.collega")} />
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn btn-primary touch-44" disabled={!target || busy === x.id}>{t("gestibile.sn.collega_si")}</button>
+                  <button type="button" className="btn touch-44" onClick={() => setLinking(null)}>{t("gestibile.annulla")}</button>
+                </div>
+              </form>
+            )}
           </li>
         ))}
       </ul>
+      {excluded.length > 0 && (
+        <div className="flex min-w-0 flex-col gap-1" data-testid="non-rilevanti">
+          <button type="button" aria-expanded={showExcluded} className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline" onClick={() => setShowExcluded(!showExcluded)}>
+            {t("gestibile.sn.non_rilevanti", { count: excluded.length })}
+          </button>
+          {showExcluded && (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {excluded.map((x) => (
+                <li key={x.id} className="flex min-w-0 flex-col gap-2 border-b border-hair py-2.5">
+                  <ul className="m-0 list-none p-0">
+                    <SNIncidentRow x={x} bare />
+                  </ul>
+                  <div>
+                    <button type="button" className="btn touch-44 py-1.5" disabled={busy === x.id} onClick={() => decide.mutate({ id: x.id, status: "pending" })}>
+                      {t("gestibile.sn.rimetti")}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -764,3 +764,33 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "asset", Name: "Asset", Kind: "text"},
 	)
 }
+
+// SetAssetKind cambia il tipo (prodotto, servizio, canale...) di un asset logico. Stesso permesso della creazione.
+func (s *Service) SetAssetKind(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, kind string) error {
+	if !actor.Has(PermWrite) {
+		return engine.ErrForbidden
+	}
+	if !assetKinds[kind] {
+		return engine.InvalidValue("kind", "tipo non ammesso (product, service, channel, capability, other)")
+	}
+	var old string
+	err := tx.QueryRow(ctx, `select kind from ext_logical_asset where element_id = $1`, id).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if old == kind {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `update ext_logical_asset set kind = $2 where element_id = $1`, id, kind); err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "field", "kind", kind, old); err != nil {
+		return err
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "architecture.asset.kind", EntityType: AssetType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+		Payload: map[string]any{"from": old, "to": kind}})
+}

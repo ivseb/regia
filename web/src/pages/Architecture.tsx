@@ -114,6 +114,8 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
     },
   });
   const remove = useMutation({ mutationFn: (app: string) => api.removeComponent(asset.id, app), onSuccess: done });
+  // Il tipo si cambia dove si legge (C8): prodotto, servizio, canale...
+  const setKind = useMutation({ mutationFn: (kind: string) => api.setAssetKind(asset.id, kind), onSuccess: done });
   const linked = new Set(asset.components.map((c) => c.application_id));
   return (
     <section className="flex flex-col gap-2">
@@ -121,7 +123,17 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
         aside={
           <span className="flex items-center gap-3 text-[12px] text-muted">
             <span className="font-mono">{asset.key}</span>
-            <span>{KINDS[asset.kind] ?? asset.kind}</span>
+            {canWrite ? (
+              <Select aria-label={tr("governance.compliance.tipo")} className="field touch-44 !w-auto !py-0.5 text-[12px]" value={asset.kind} disabled={setKind.isPending} onChange={(e) => setKind.mutate(e.target.value)}>
+                {Object.entries(KINDS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <span>{KINDS[asset.kind] ?? asset.kind}</span>
+            )}
             {asset.state !== "Attivo" && <span className="text-flag">{asset.state}</span>}
             {canWrite && !adding && (
               <button className="text-accent underline" onClick={() => setAdding(true)}>{tr("governance.architecture.collega_applicazione")}</button>
@@ -177,7 +189,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
           <button type="button" className="btn" onClick={() => setAdding(false)}>{tr("governance.compliance.chiudi")}</button>
         </form>
       )}
-      <ErrorNote error={add.error ?? remove.error} />
+      <ErrorNote error={add.error ?? remove.error ?? setKind.error} />
     </section>
   );
 }

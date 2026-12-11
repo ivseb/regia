@@ -470,6 +470,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/teams", inTenant(s.createTeam))
 	mux.HandleFunc("PATCH /api/v1/teams/{id}", inTenant(s.updateTeam))
 	s.criticalityRoutes(mux)
+	s.conformitaGestibileRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(s.listAssets))
 	mux.HandleFunc("POST /api/v1/architecture/assets", inTenant(s.createAsset))
 	mux.HandleFunc("POST /api/v1/architecture/assets/{id}/components", inTenant(s.addComponent))

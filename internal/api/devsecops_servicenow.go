@@ -254,12 +254,13 @@ func snLimit(r *http.Request) int {
 }
 
 // snIncidents: ?application=<id> (gli incidenti di un'applicazione), ?integration=<id>,
-// ?proposals=true (le proposte di incidente di Regia: serve poter segnalare un incidente).
+// ?proposals=true (le proposte di incidente di Regia: serve poter segnalare un incidente),
+// ?excluded=true (quelli segnati «non rilevante», con lo stesso permesso).
 func (s *Server) snIncidents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	a := actorOf(r, p)
 	q := r.URL.Query()
-	f := snconn.IncidentFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Proposals: q.Get("proposals") == "true", Limit: snLimit(r)}
-	if !a.Has(rbac.ElementRead) || (f.Proposals && !canReportIncident(a)) {
+	f := snconn.IncidentFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Proposals: q.Get("proposals") == "true", Excluded: q.Get("excluded") == "true", Limit: snLimit(r)}
+	if !a.Has(rbac.ElementRead) || ((f.Proposals || f.Excluded) && !canReportIncident(a)) {
 		s.engineError(w, r, engine.ErrForbidden)
 		return
 	}

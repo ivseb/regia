@@ -15,6 +15,7 @@ import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } f
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { GrcTabs } from "./portafoglio-ui";
+import { ModificaIncarico } from "./AuditModifica";
 import { Markdown } from "../markdown";
 
 function Stat({ label, value, sub, tone, testId }: { label: string; value: string; sub?: string; tone?: "danger"; testId?: string }) {
@@ -179,7 +180,7 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
           <ErrorNote error={request.error} />
           <div><button className="btn btn-primary" disabled={request.isPending || !rTitle.trim()}>{tr("governance.auditor.request_send")}</button></div>
         </form>
-        {reqs.length > 0 && <RequestList items={reqs} showControl={false} />}
+        {reqs.length > 0 && <RequestList items={reqs} showControl={false} canEdit={eng.can.audit} />}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.finding_section")}>
@@ -205,7 +206,7 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
           <ErrorNote error={finding.error} />
           <div><button className="btn btn-primary" disabled={finding.isPending || !fTitle.trim()}>{tr("governance.auditor.finding_open")}</button></div>
         </form>
-        {fnds.length > 0 && <FindingList items={fnds} showControl={false} />}
+        {fnds.length > 0 && <FindingList items={fnds} showControl={false} canEdit={eng.can.audit} />}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.review_section")}>
@@ -250,6 +251,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
   const refresh = useRefreshAudit();
   const q = useQuery({ queryKey: ["grc", "audit", "home", incarico ?? ""], queryFn: () => auditApi.home(incarico) });
   const [creating, setCreating] = useState(false);
+  const [editingEng, setEditingEng] = useState(false);
   const closeEng = useMutation({ mutationFn: (id: string) => auditApi.close(id), onSuccess: refresh });
   const h = q.data;
   const pick = (id: string) => navigate({ to: "/audit-spazio", search: { incarico: id } });
@@ -311,10 +313,16 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
               <div className="flex flex-wrap gap-2">
                 <a className="btn btn-primary no-underline" href={auditApi.packUrl(h.current.id)} download>{tr("governance.auditor.pack")}</a>
                 {h.can_audit && h.current.status === "open" && (
+                  <button className="btn" onClick={() => setEditingEng(true)} data-testid="modifica-incarico-apri">{tr("gestibile.audit.modifica")}</button>
+                )}
+                {h.can_audit && h.current.status === "open" && (
                   <button className="btn" disabled={closeEng.isPending} onClick={() => { if (confirm(tr("governance.auditor.close_confirm"))) closeEng.mutate(h.current!.id); }}>{tr("governance.auditor.close_engagement")}</button>
                 )}
               </div>
               <ErrorNote error={closeEng.error} />
+              {editingEng && h.current.status === "open" && <ModificaIncarico eng={h.current} onClose={() => setEditingEng(false)} />}
+              {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono (C20). */}
+              {h.current.status === "closed" && h.can_audit && <p className="m-0 max-w-[60ch] text-[12.5px] text-muted" data-testid="incarico-chiuso">{tr("gestibile.audit.chiuso")}</p>}
             </section>
 
             <section className="flex flex-col gap-1" aria-label={tr("governance.auditor.controls_title")}>
@@ -329,11 +337,11 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
             </section>
             <section className="flex flex-col gap-1" aria-label={tr("governance.auditor.requests")}>
               <SectionTitle>{tr("governance.auditor.requests")}</SectionTitle>
-              <RequestList items={h.requests} />
+              <RequestList items={h.requests} canEdit={h.current.can.audit} />
             </section>
             <section className="flex flex-col gap-1" aria-label={tr("governance.auditor.findings")}>
               <SectionTitle>{tr("governance.auditor.findings")}</SectionTitle>
-              <FindingList items={h.findings} />
+              <FindingList items={h.findings} canEdit={h.current.can.audit} />
             </section>
           </>
         )}

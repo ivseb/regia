@@ -572,6 +572,8 @@ type EvidenceCan struct {
 	Validate bool `json:"validate"`
 	Reject   bool `json:"reject"`
 	Revoke   bool `json:"revoke"`
+	// Edit: si può correggere (manuale, in bozza o scaduta; solo chi la creerebbe).
+	Edit bool `json:"edit"`
 }
 
 // Evidence restituisce un'evidenza: la vede chi ha grc.read o è responsabile di un suo controllo.
@@ -593,13 +595,15 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	linked := []LinkedControl{}
-	owner := false
+	owner, ownAll := false, true
 	var l LinkedControl
 	var own *bool
 	if _, err := pgx.ForEachRow(rows, []any{&l.ID, &l.Key, &l.Title, &own, &l.Coverage, &l.Via}, func() error {
 		linked = append(linked, l)
 		if own != nil && *own {
 			owner = true
+		} else {
+			ownAll = false
 		}
 		return nil
 	}); err != nil {
@@ -631,7 +635,9 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	v := &EvidenceView{EvidenceRef: m.evRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
 		ValidatedAt: r.validatedAt, Signature: r.signature, CreatedBy: createdBy, Linked: linked, Attachments: len(r.attachments),
 		Can: EvidenceCan{Validate: actor.Has(PermAdmin) && r.status == "draft" && (r.createdBy != actor.MemberID || engine.ActsAsAdmin(actor)),
-			Reject: actor.Has(PermAdmin) && r.status == "draft", Revoke: actor.Has(PermAdmin) && r.status == "valid"}}
+			Reject: actor.Has(PermAdmin) && r.status == "draft", Revoke: actor.Has(PermAdmin) && r.status == "valid",
+			Edit: r.source == "manual" && (actor.Has(PermAdmin) || (owner && ownAll)) &&
+				(r.status == "draft" || (r.status == "valid" && r.validUntil != nil && !r.validUntil.After(s.Now())))}}
 	var ext *string
 	if err := tx.QueryRow(ctx, "select external_ref, status_note from ext_evidence where element_id = $1", id).Scan(&ext, &v.StatusNote); err != nil {
 		return nil, err

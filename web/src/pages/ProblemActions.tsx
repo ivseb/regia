@@ -14,6 +14,7 @@ import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 
 type Act = "work_item" | "exception";
+type Dlg = Act | "link_work";
 
 const plusDays = (n: number) => {
   const d = new Date();
@@ -32,7 +33,7 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
 }) {
   const t = useT();
   const q = useQuery({ queryKey: ["problems", kind, refKey, control ?? ""], queryFn: () => problemApi.context(kind, refKey, control) });
-  const [dialog, setDialog] = useState<Act | null>(null);
+  const [dialog, setDialog] = useState<Dlg | null>(null);
   const x = q.data;
   if (q.error) return <ErrorNote error={q.error} />;
   if (!x) return null;
@@ -44,6 +45,7 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
           {x.links.map((l) => (
             <li key={`${l.action}-${l.id}`} className="text-[12.5px]">
               <LinkLine l={l} />
+              {x.can.work_item && l.action === "work_item" && !l.derived && <TogliCollegamento l={l} kind={kind} />}
             </li>
           ))}
         </ul>
@@ -57,6 +59,11 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
               {t("crisi.problem.createWork")}
             </button>
           )}
+          {actions.includes("work_item") && x.can.work_item && (
+            <button type="button" className={`btn touch-44 ${compact ? "py-1 text-[12.5px]" : ""}`} onClick={() => setDialog("link_work")} data-testid="collega-lavoro">
+              {t("gestibile.problema.collega")}
+            </button>
+          )}
           {actions.includes("exception") && (x.can.work_item || canException) && (
             <button type="button" className={`btn ${compact ? "py-1 text-[12.5px]" : ""}`} onClick={() => setDialog("exception")}>
               {t("crisi.problem.requestException")}
@@ -65,8 +72,71 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
         </div>
       )}
       {dialog === "work_item" && <WorkDialog kind={kind} refKey={refKey} control={control} ctx={x} onClose={() => setDialog(null)} />}
+      {dialog === "link_work" && <CollegaLavoro kind={kind} refKey={refKey} control={control} onClose={() => setDialog(null)} />}
       {dialog === "exception" && <ExceptionDialog refKey={refKey} ctx={x} onClose={() => setDialog(null)} />}
     </section>
+  );
+}
+
+/** «Togli» accanto a un lavoro collegato: chiede conferma e dice che il lavoro resta (C18). */
+function TogliCollegamento({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState(false);
+  const m = useMutation({
+    mutationFn: () => problemApi.unlink(l.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["problems"] });
+      void qc.invalidateQueries({ queryKey: ["elements"] });
+    },
+  });
+  if (!ask)
+    return (
+      <button type="button" className="touch-44 ml-2 text-[12px] text-muted underline hover:text-danger" onClick={() => setAsk(true)} data-testid="togli-collegamento">
+        {t("gestibile.problema.togli")}
+      </button>
+    );
+  return (
+    <div role="alertdialog" aria-labelledby={`togli-${l.id}`} className="mt-1 flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-collegamento">
+      <p id={`togli-${l.id}`} className="m-0 font-semibold">{t("gestibile.problema.togli_titolo", { work: l.ref })}</p>
+      <p className="m-0 text-[13px] text-muted">{t("gestibile.problema.togli_testo")}{kind === "continuity" ? ` ${t("gestibile.problema.togli_continuita")}` : ""}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary touch-44" disabled={m.isPending} onClick={() => m.mutate()}>{t("gestibile.problema.togli_si")}</button>
+        <button type="button" className="btn touch-44" onClick={() => setAsk(false)}>{t("gestibile.problema.togli_no")}</button>
+      </div>
+      <ErrorNote error={m.error} />
+    </div>
+  );
+}
+
+/** «Collega un lavoro che c'è»: si cerca tra task, storie, bug ed epic del team. */
+function CollegaLavoro({ kind, refKey, control, onClose }: { kind: ProblemKind; refKey: string; control?: string; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [work, setWork] = useState("");
+  const m = useInvioUnico({
+    mutationFn: () => problemApi.linkWork({ kind, ref: refKey, control, work }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["problems"] });
+      void qc.invalidateQueries({ queryKey: ["elements"] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog title={t("gestibile.problema.collega")} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (work) m.mutate(); }}>
+        <p className="m-0 text-[12.5px] text-muted">{t("gestibile.problema.collega_testo")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("gestibile.problema.lavoro")}</span>
+          <EntitySelect kind="element" types={["task", "story", "bug", "epic"]} memory="problema-lavoro" value={work} onChange={setWork} placeholder={t("gestibile.problema.cerca")} aria-label={t("gestibile.problema.lavoro")} />
+        </label>
+        <ErrorNote error={m.error} />
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary touch-44" disabled={!work || m.isPending}>{t("gestibile.problema.collega_si")}</button>
+          <button type="button" className="btn touch-44" onClick={onClose}>{t("gestibile.annulla")}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

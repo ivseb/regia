@@ -184,6 +184,8 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
       label: ty === "requirement" ? t("lavoro.elementpage.tabVerification") : req ? t("lavoro.elementpage.tabRequestData") : t("lavoro.elementpage.tabDetails"),
     });
   if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli")) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+  // Asset logico e capability: la scheda con l'architettura (EaSection) era disegnata ma senza scheda che la aprisse.
+  if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "dettagli")) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
   // Conformità (piano, passo 20): controlli ed evidenze hanno la loro scheda di dettaglio.
   if (ty === "control" || ty === "evidence") tabs.push({ key: "dettagli", label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence") });
   if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuita.biaSection.title") });

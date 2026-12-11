@@ -17,6 +17,7 @@ import { STRADE, giorniAllaScadenza, ordinaBersagli, percentuale, scadenzaPredef
 import { SevBadge, day } from "./parti";
 import { VerdettoBadge } from "./Correzioni";
 import { Markdown } from "../../markdown";
+import { ModificaCampagna, RicetteElenco } from "./CampagneGestibili";
 
 export const STATO_BERSAGLIO: Record<string, string> = {
   get late() { return tr("vulnerabilita.cmp.stato.late"); },
@@ -201,6 +202,7 @@ function Bersaglio({ t }: { t: CampaignTarget }) {
 function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void }) {
   const q = useQuery({ queryKey: ["vuln-campaigns", "detail", id], queryFn: () => campaignApi.campaign(id) });
   const [closing, setClosing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const d = q.data;
   const targets = d ? ordinaBersagli(d.targets) : [];
   const th = "border-b-2 border-rule px-2 font-semibold first:pl-0";
@@ -260,7 +262,8 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
 
           {d.can_manage && d.status === "open" && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn ml-auto" onClick={() => setClosing(true)}>{tr("vulnerabilita.cmp.chiudi.azione")}</button>
+              <button type="button" className="btn touch-44 ml-auto" onClick={() => setEditing(true)} data-testid="modifica-campagna-apri">{tr("gestibile.modifica")}</button>
+              <button type="button" className="btn touch-44" onClick={() => setClosing(true)}>{tr("vulnerabilita.cmp.chiudi.azione")}</button>
             </div>
           )}
 
@@ -275,6 +278,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
               <dd className="m-0">{tr("vulnerabilita.cmp.tecnici.calcolo_spiega")}</dd>
             </dl>
           </details>
+          {editing && <ModificaCampagna d={d} onClose={() => setEditing(false)} onDone={(m) => { setEditing(false); onDone(m); }} />}
           {closing && <CloseDialog d={d} onClose={() => setClosing(false)} onDone={(m) => { setClosing(false); onDone(m); }} />}
         </>
       )}
@@ -332,6 +336,7 @@ export function Campagne({ openCmp, onOpen }: { openCmp: string; onOpen: (code: 
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.cmp.n_campagne", { count: items.length }) : ""}</span>
       </div>
       <ErrorNote error={list.error} />
+      <RicetteElenco onDone={setMsg} />
       {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
       {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{stage === "open" ? tr("vulnerabilita.cmp.nessuna_aperta_elenco") : tr("vulnerabilita.cmp.nessuna")}</p>}
       {openCmp && list.data && !items.some(isOpen) && (

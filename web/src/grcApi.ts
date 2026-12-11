@@ -243,7 +243,7 @@ export type EvidenceView = EvidenceRef & {
   created_by: string;
   linked_controls: { id: string; key: string; title: string; coverage?: "full" | "partial"; via?: "manual" | "ai" }[];
   attachments: number;
-  can: { validate: boolean; reject: boolean; revoke: boolean };
+  can: { validate: boolean; reject: boolean; revoke: boolean; edit: boolean };
 };
 export type LinkRef = { ref: string; framework: string; req_ref: string; id?: string; title: string; found: boolean };
 export type Links = { requirement: { id: string; key: string; title: string }; manual: LinkRef[]; catalog: LinkRef[]; can_edit: boolean };
@@ -348,6 +348,8 @@ export const grcApi = {
   evidenceList: (status = "") => call<{ items: EvidenceRef[] }>("GET", `/grc/evidence?status=${q(status)}`),
   createEvidence: (e: EvidenceInput) => call<EvidenceView>("POST", "/grc/evidence", e),
   evidence: (ref: string) => call<EvidenceView>("GET", `/grc/evidence/${q(ref)}`),
+  updateEvidence: (ref: string, b: Partial<Omit<EvidenceInput, "kind" | "controls">> & { valid_from?: string; controls?: string[] }) =>
+    call<EvidenceView>("PATCH", `/grc/evidence/${q(ref)}`, b),
   validate: (ref: string, valid_until = "", note = "") => call<EvidenceView>("POST", `/grc/evidence/${q(ref)}/validate`, { valid_until, note }),
   reject: (ref: string, note: string) => call<EvidenceView>("POST", `/grc/evidence/${q(ref)}/reject`, { note }),
   revoke: (ref: string, note: string) => call<EvidenceView>("POST", `/grc/evidence/${q(ref)}/revoke`, { note }),

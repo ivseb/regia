@@ -183,7 +183,7 @@ export type SNProposal = {
   impacted: string[];
 };
 
-export type SNIncidentFilter = { application?: string; integration?: string; proposals?: boolean; limit?: number };
+export type SNIncidentFilter = { application?: string; integration?: string; proposals?: boolean; excluded?: boolean; limit?: number };
 
 function query(f: Record<string, string | number | boolean | undefined>): string {
   const s = new URLSearchParams();

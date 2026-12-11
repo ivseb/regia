@@ -147,6 +147,10 @@ export const auditApi = {
   home: (engagement = "") => call<AuditHome>("GET", `${B}/home${engagement ? `?engagement=${q(engagement)}` : ""}`),
   create: (b: EngagementInput) => call<EngagementDetail>("POST", `${B}/engagements`, b),
   close: (id: string) => call<EngagementDetail>("POST", `${B}/engagements/${id}/close`),
+  update: (id: string, b: { title?: string; period_from?: string; period_to?: string; note?: string; controls?: string[]; apps?: string[] }) =>
+    call<EngagementDetail>("PATCH", `${B}/engagements/${id}`, b),
+  updateRequest: (id: string, b: { title?: string; body?: string; due?: string }) => call<AuditRequest>("PATCH", `${B}/requests/${id}`, b),
+  updateFinding: (id: string, b: { title?: string; description?: string; severity?: Severity }) => call<Finding>("PATCH", `${B}/findings/${id}`, b),
   packUrl: (id: string) => `/api/v1${B}/engagements/${id}/pack`,
   review: (id: string, control: string, conclusion: string, note: string) =>
     call<EngagementDetail>("PUT", `${B}/engagements/${id}/controls/${q(control)}/review`, { conclusion, note }),

@@ -194,6 +194,8 @@ export const campaignApi = {
   campaign: (id: string) => call<CampaignDetail>("GET", `/devsecops/vuln/campaigns/${q(id)}`),
   open: (b: CampaignInput) => call<CampaignDetail>("POST", "/devsecops/vuln/campaigns", b),
   close: (id: string, note: string) => call<CampaignDetail>("POST", `/devsecops/vuln/campaigns/${q(id)}/close`, { note }),
+  update: (id: string, b: { title?: string; due_at?: string; owner?: string }) => call<CampaignDetail>("PATCH", `/devsecops/vuln/campaigns/${q(id)}`, b),
+  deleteRecipe: (id: string) => call<{ campaigns: number }>("DELETE", `/devsecops/vuln/recipes/${q(id)}`),
   recipes: (pkg = "") => call<{ items: Recipe[]; strategies: string[]; can_manage: boolean }>("GET", `/devsecops/vuln/recipes${qs({ package: pkg })}`),
   saveRecipe: (id: string, r: RecipeInput) =>
     id ? call<Recipe>("PUT", `/devsecops/vuln/recipes/${q(id)}`, r) : call<Recipe>("POST", "/devsecops/vuln/recipes", r),

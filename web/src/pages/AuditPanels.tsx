@@ -60,9 +60,19 @@ export function ControlLink({ k, title }: { k: string; title?: string }) {
 // ---------------------------------------------------------------------
 // Richieste di evidenza
 
-export function RequestItem({ r, showControl = true }: { r: AuditRequest; showControl?: boolean }) {
+export function RequestItem({ r, showControl = true, canEdit = false }: { r: AuditRequest; showControl?: boolean; canEdit?: boolean }) {
   const refresh = useRefreshAudit();
-  const [mode, setMode] = useState<"" | "answer">("");
+  const [mode, setMode] = useState<"" | "answer" | "edit">("");
+  const [eTitle, setETitle] = useState(r.title);
+  const [eBody, setEBody] = useState(r.body);
+  const [eDue, setEDue] = useState(r.due);
+  const edit = useMutation({
+    mutationFn: () => auditApi.updateRequest(r.id, { title: eTitle.trim(), body: eBody, due: eDue }),
+    onSuccess: () => {
+      setMode("");
+      refresh();
+    },
+  });
   const [response, setResponse] = useState("");
   const [url, setUrl] = useState("");
   const [evidence, setEvidence] = useState("");
@@ -96,6 +106,27 @@ export function RequestItem({ r, showControl = true }: { r: AuditRequest; showCo
           {r.response_evidence && <ControlLink k={r.response_evidence.key} title={r.response_evidence.title} />}
         </div>
       )}
+      {mode === "edit" && (
+        <form className="flex flex-col gap-2 border-t-2 border-rule pt-3" onSubmit={(e) => { e.preventDefault(); edit.mutate(); }} data-testid="modifica-richiesta">
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.request_title")}</span>
+            <input className="field" required maxLength={200} value={eTitle} onChange={(e) => setETitle(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.request_body")}</span>
+            <textarea className="field" rows={2} value={eBody} onChange={(e) => setEBody(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.request_due")}</span>
+            <input className="field" type="date" value={eDue} onChange={(e) => setEDue(e.target.value)} />
+          </label>
+          <ErrorNote error={edit.error} />
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary touch-44" disabled={edit.isPending || !eTitle.trim()}>{tr("gestibile.salva")}</button>
+            <button type="button" className="btn touch-44" onClick={() => setMode("")}>{tr("governance.auditor.cancel")}</button>
+          </div>
+        </form>
+      )}
       {mode === "answer" ? (
         <form
           className="flex flex-col gap-2 border-t-2 border-rule pt-3"
@@ -122,28 +153,39 @@ export function RequestItem({ r, showControl = true }: { r: AuditRequest; showCo
             <button type="button" className="btn" onClick={() => setMode("")}>{tr("governance.auditor.cancel")}</button>
           </div>
         </form>
-      ) : (
+      ) : mode === "" ? (
         <div className="flex flex-wrap gap-2">
           {r.can_answer && <button className="btn btn-primary" onClick={() => setMode("answer")}>{tr("governance.auditor.answer")}</button>}
+          {canEdit && r.status === "open" && <button className="btn touch-44" onClick={() => setMode("edit")} data-testid="modifica-richiesta-apri">{tr("gestibile.modifica")}</button>}
           {r.can_close && <button className="btn" onClick={() => close.mutate()} disabled={close.isPending}>{tr("governance.auditor.req_close")}</button>}
         </div>
-      )}
+      ) : null}
       <ErrorNote error={close.error} />
     </li>
   );
 }
 
-export function RequestList({ items, showControl = true }: { items: AuditRequest[]; showControl?: boolean }) {
+export function RequestList({ items, showControl = true, canEdit = false }: { items: AuditRequest[]; showControl?: boolean; canEdit?: boolean }) {
   if (items.length === 0) return <p className="m-0 text-muted">{tr("governance.auditor.no_requests")}</p>;
-  return <ul className="m-0 flex list-none flex-col p-0">{items.map((r) => <RequestItem key={r.id} r={r} showControl={showControl} />)}</ul>;
+  return <ul className="m-0 flex list-none flex-col p-0">{items.map((r) => <RequestItem key={r.id} r={r} showControl={showControl} canEdit={canEdit} />)}</ul>;
 }
 
 // ---------------------------------------------------------------------
 // Rilievi
 
-export function FindingItem({ f, showControl = true }: { f: Finding; showControl?: boolean }) {
+export function FindingItem({ f, showControl = true, canEdit = false }: { f: Finding; showControl?: boolean; canEdit?: boolean }) {
   const refresh = useRefreshAudit();
-  const [mode, setMode] = useState<"" | "plan" | "close">("");
+  const [mode, setMode] = useState<"" | "plan" | "close" | "edit">("");
+  const [eTitle, setETitle] = useState(f.title);
+  const [eDesc, setEDesc] = useState(f.description);
+  const [eSev, setESev] = useState<Severity>(f.severity);
+  const edit = useMutation({
+    mutationFn: () => auditApi.updateFinding(f.id, { title: eTitle.trim(), description: eDesc, severity: eSev }),
+    onSuccess: () => {
+      setMode("");
+      refresh();
+    },
+  });
   const [plan, setPlan] = useState(f.action_plan);
   const [due, setDue] = useState(f.action_due);
   const [note, setNote] = useState("");
@@ -178,6 +220,32 @@ export function FindingItem({ f, showControl = true }: { f: Finding; showControl
           {f.closure_note && <Markdown text={f.closure_note} />}
         </div>
       )}
+      {mode === "edit" && (
+        <form className="flex flex-col gap-2 border-t-2 border-rule pt-3" onSubmit={(e) => { e.preventDefault(); edit.mutate(); }} data-testid="modifica-rilievo">
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.finding_severity")}</span>
+            <Select className="field" value={eSev} onChange={(e) => setESev(e.target.value as Severity)}>
+              <option value="low">{tr("governance.auditor.sev_low")}</option>
+              <option value="medium">{tr("governance.auditor.sev_medium")}</option>
+              <option value="high">{tr("governance.auditor.sev_high")}</option>
+              <option value="critical">{tr("governance.auditor.sev_critical")}</option>
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.finding_title")}</span>
+            <input className="field" required maxLength={200} value={eTitle} onChange={(e) => setETitle(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label text-muted">{tr("governance.auditor.finding_description")}</span>
+            <textarea className="field" rows={3} value={eDesc} onChange={(e) => setEDesc(e.target.value)} />
+          </label>
+          <ErrorNote error={edit.error} />
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary touch-44" disabled={edit.isPending || !eTitle.trim()}>{tr("gestibile.salva")}</button>
+            <button type="button" className="btn touch-44" onClick={() => setMode("")}>{tr("governance.auditor.cancel")}</button>
+          </div>
+        </form>
+      )}
       {mode === "plan" && (
         <form className="flex flex-col gap-2 border-t-2 border-rule pt-3" onSubmit={(e) => { e.preventDefault(); savePlan.mutate(); }}>
           <label className="flex flex-col gap-1">
@@ -208,8 +276,9 @@ export function FindingItem({ f, showControl = true }: { f: Finding; showControl
           </div>
         </form>
       )}
-      {mode === "" && (f.can_plan || f.can_close) && (
+      {mode === "" && (f.can_plan || f.can_close || (canEdit && f.status !== "closed")) && (
         <div className="flex flex-wrap gap-2">
+          {canEdit && f.status !== "closed" && <button className="btn touch-44" onClick={() => setMode("edit")} data-testid="modifica-rilievo-apri">{tr("gestibile.modifica")}</button>}
           {f.can_plan && <button className="btn btn-primary" onClick={() => setMode("plan")}>{f.action_plan ? tr("governance.auditor.plan_edit") : tr("governance.auditor.plan_add")}</button>}
           {f.can_close && <button className="btn" onClick={() => setMode("close")}>{tr("governance.auditor.finding_close")}</button>}
         </div>
@@ -218,9 +287,9 @@ export function FindingItem({ f, showControl = true }: { f: Finding; showControl
   );
 }
 
-export function FindingList({ items, showControl = true }: { items: Finding[]; showControl?: boolean }) {
+export function FindingList({ items, showControl = true, canEdit = false }: { items: Finding[]; showControl?: boolean; canEdit?: boolean }) {
   if (items.length === 0) return <p className="m-0 text-muted">{tr("governance.auditor.no_findings")}</p>;
-  return <ul className="m-0 flex list-none flex-col p-0">{items.map((f) => <FindingItem key={f.id} f={f} showControl={showControl} />)}</ul>;
+  return <ul className="m-0 flex list-none flex-col p-0">{items.map((f) => <FindingItem key={f.id} f={f} showControl={showControl} canEdit={canEdit} />)}</ul>;
 }
 
 // ---------------------------------------------------------------------

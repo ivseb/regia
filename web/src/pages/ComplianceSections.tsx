@@ -26,6 +26,7 @@ import { RequirementRows, type ReqRow } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
 import { collab, orgApi } from "../api";
 import { ControlScopes } from "./ControlScopes";
+import { ModificaEvidenza } from "./EvidenzaModifica";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -466,6 +467,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
   const ev = useQuery({ queryKey: ["grc", "evidence", "detail", refKey], queryFn: () => grcApi.evidence(refKey) });
   const [until, setUntil] = useState("");
   const [note, setNote] = useState("");
+  const [editing, setEditing] = useState(false);
   const act = useMutation({
     mutationFn: (a: "validate" | "reject" | "revoke") =>
       a === "validate" ? grcApi.validate(refKey, until, note) : a === "reject" ? grcApi.reject(refKey, note) : grcApi.revoke(refKey, note),
@@ -531,6 +533,14 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           ...(e.status_note ? ([[tr("governance.compliancesections.nota"), e.status_note]] as [string, React.ReactNode][]) : []),
         ]}
       />
+      {e.can.edit && !editing && (
+        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setEditing(true)} data-testid="modifica-evidenza-apri">{tr("gestibile.evidenza.modifica")}</button>
+      )}
+      {editing && <ModificaEvidenza e={e} refKey={refKey} onClose={() => setEditing(false)} />}
+      {/* Già approvata e firmata: non si riscrive (C19). Chi può revocarla sa come rimediare. */}
+      {e.source === "manual" && (e.status === "valid" || e.status === "expiring") && (
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="evidenza-bloccata">{e.can.revoke ? tr("gestibile.evidenza.bloccata_rimedio") : tr("gestibile.evidenza.bloccata")}</p>
+      )}
       {(e.can.validate || e.can.reject || e.can.revoke) && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(ev) => ev.preventDefault()}>
           {e.can.validate && (

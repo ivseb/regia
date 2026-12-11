@@ -81,5 +81,7 @@ export const problemApi = {
   createWork: (b: WorkBody) => call<ProblemLink>("POST", "/problems/work-items", b),
   addLink: (b: { kind: ProblemKind; ref: string; action: "exception" | "override" | "adoption_pr"; target_ref: string; target_label?: string; note?: string }) =>
     call<ProblemLink>("POST", "/problems/links", b),
+  linkWork: (b: { kind: ProblemKind; ref: string; control?: string; work: string }) => call<ProblemLink>("POST", "/problems/work-links", b),
+  unlink: (id: string) => call<void>("DELETE", `/problems/links/${q(id)}`),
   origins: (ref: string) => call<{ items: ProblemOrigin[] }>("GET", `/elements/${q(ref)}/problems`),
 };

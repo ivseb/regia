@@ -132,7 +132,9 @@ type IncidentFilter struct {
 	ApplicationID string
 	// Proposals: solo quelli senza incidente di Regia e non esclusi (le proposte).
 	Proposals bool
-	Limit     int
+	// Excluded: gli incidenti segnati «non rilevante» (stesse condizioni delle proposte, ma esclusi), per ritrovarli e rimetterli in attesa.
+	Excluded bool
+	Limit    int
 }
 
 const selectIncident = `
@@ -193,6 +195,9 @@ func Incidents(ctx context.Context, tx pgx.Tx, f IncidentFilter) ([]Incident, er
 	}
 	if f.Proposals {
 		q += " and x.regia_incident_element_id is null and x.dora_status <> 'excluded' and x.state <> '8' and x.application_element_id is not null and i.active"
+	}
+	if f.Excluded {
+		q += " and x.regia_incident_element_id is null and x.dora_status = 'excluded' and x.state <> '8' and x.application_element_id is not null and i.active"
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100

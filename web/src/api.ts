@@ -553,6 +553,7 @@ export const api = {
     call<void>("PATCH", `/teams/${id}`, { name, lead_id, capacity_days_week }),
   assets: () => call<{ items: Asset[] }>("GET", "/architecture/assets"),
   createAsset: (a: { name: string; description?: string; kind?: string }) => call<{ id: string }>("POST", "/architecture/assets", a),
+  setAssetKind: (id: string, kind: string) => call<void>("PATCH", `/architecture/assets/${id}`, { kind }),
   addComponent: (assetId: string, application_id: string, relation: string) =>
     call<void>("POST", `/architecture/assets/${assetId}/components`, { application_id, relation }),
   removeComponent: (assetId: string, appId: string) => call<void>("DELETE", `/architecture/assets/${assetId}/components/${appId}`),

@@ -1,0 +1,157 @@
+package risk
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Correggere una notifica normativa già registrata (C17). Il motivo è obbligatorio; l'invio di
+// origine non si perde: la riga della timeline «inviata il …» resta com'è e ne nasce una nuova
+// con i valori di prima e di dopo; l'audit porta gli stessi valori. Stesso permesso di chi
+// registra l'invio (incident.manage).
+
+// NotificationFix: data e ora, protocollo e canale corretti di un invio, con il motivo.
+type NotificationFix struct {
+	SubmittedAt *string `json:"submitted_at"`
+	Reference   *string `json:"reference"`
+	Channel     *string `json:"channel"`
+	Reason      string  `json:"reason"`
+}
+
+func fixReason(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return "", engine.InvalidCode("validation.risk.fix_reason", "reason", "spiega perché si corregge: resta nella storia")
+	}
+	if len(reason) > 2000 {
+		return "", engine.InvalidCode("validation.risk.text_too_long", "reason", "motivo troppo lungo")
+	}
+	return reason, nil
+}
+
+func shownAt(t *time.Time) string {
+	if t == nil {
+		return "—"
+	}
+	return t.UTC().Format("2006-01-02 15:04") + " UTC"
+}
+
+func orDash(s *string) string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return "—"
+	}
+	return *s
+}
+
+// CorrectSubmission corregge data, protocollo e canale di un invio già registrato.
+func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationFix) (*Notification, error) {
+	if err := requireIncident(actor); err != nil {
+		return nil, err
+	}
+	n, err := s.notification(ctx, tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	if n.Status != "submitted" {
+		return nil, engine.InvalidCode("validation.risk.fix_not_sent", "status", "si corregge solo un invio già registrato")
+	}
+	reason, err := fixReason(in.Reason)
+	if err != nil {
+		return nil, err
+	}
+	at := n.SubmittedAt
+	if in.SubmittedAt != nil {
+		t, err := parseTime("submitted_at", *in.SubmittedAt)
+		if err != nil {
+			return nil, err
+		}
+		if t != nil {
+			at = t
+		}
+	}
+	if at != nil && at.After(s.now().Add(5*time.Minute)) {
+		return nil, engine.InvalidCode("validation.risk.sent_future", "submitted_at", "l'invio non può essere nel futuro")
+	}
+	ref, ch := n.Reference, n.Channel
+	if in.Reference != nil {
+		v := strings.TrimSpace(*in.Reference)
+		ref = &v
+	}
+	if in.Channel != nil {
+		v := strings.TrimSpace(*in.Channel)
+		ch = &v
+	}
+	if len(deref(ref)) > 200 || len(deref(ch)) > 200 {
+		return nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
+	}
+	same := (at == nil && n.SubmittedAt == nil || at != nil && n.SubmittedAt != nil && at.Equal(*n.SubmittedAt)) &&
+		strings.TrimSpace(deref(ref)) == strings.TrimSpace(deref(n.Reference)) && strings.TrimSpace(deref(ch)) == strings.TrimSpace(deref(n.Channel))
+	if same {
+		return nil, engine.InvalidCode("validation.risk.fix_nothing", "submitted_at", "non è cambiato niente: modifica la data, il protocollo o il canale")
+	}
+	if _, err := tx.Exec(ctx, `update regulatory_notifications set submitted_at = $2, reference = nullif($3, ''), channel = nullif($4, ''), updated_at = now() where id = $1`,
+		n.ID, at, strings.TrimSpace(deref(ref)), strings.TrimSpace(deref(ch))); err != nil {
+		return nil, err
+	}
+	text := fmt.Sprintf("%s · %s: invio corretto. Prima: %s, protocollo %s, canale %s. Ora: %s, protocollo %s, canale %s. Motivo: %s",
+		n.SchemeName, n.StageName, shownAt(n.SubmittedAt), orDash(n.Reference), orDash(n.Channel), shownAt(at), orDash(ref), orDash(ch), reason)
+	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", text, true); err != nil {
+		return nil, err
+	}
+	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "corrected", map[string]any{"scheme": n.SchemeName, "stage": n.StageName}, nil); err != nil {
+		return nil, err
+	}
+	// Le scadenze delle tappe successive partono dalla data dell'invio: si ricalcolano.
+	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
+		return nil, err
+	}
+	if err := audited(ctx, tx, actor, "regulatory_notification.correct", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
+		"stage": n.StageKey, "reason": reason, "before": map[string]any{"submitted_at": n.SubmittedAt, "reference": n.Reference, "channel": n.Channel},
+		"after": map[string]any{"submitted_at": at, "reference": ref, "channel": ch}}); err != nil {
+		return nil, err
+	}
+	return s.notification(ctx, tx, n.ID, false)
+}
+
+// ReopenNotRequired riporta una notifica dichiarata «non dovuta» tra quelle da fare.
+func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) (*Notification, error) {
+	if err := requireIncident(actor); err != nil {
+		return nil, err
+	}
+	n, err := s.notification(ctx, tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	if n.Status != "not_required" {
+		return nil, engine.InvalidCode("validation.risk.reopen_not_waived", "status", "si torna indietro solo da una notifica dichiarata non dovuta")
+	}
+	reason, err = fixReason(reason)
+	if err != nil {
+		return nil, err
+	}
+	status := "pending"
+	if strings.TrimSpace(n.Content) != "" {
+		status = "draft"
+	}
+	if _, err := tx.Exec(ctx, `update regulatory_notifications set status = $2, note = null, updated_at = now() where id = $1`, n.ID, status); err != nil {
+		return nil, err
+	}
+	text := fmt.Sprintf("%s · %s: la notifica torna da fare (era dichiarata non dovuta: %s). Motivo: %s", n.SchemeName, n.StageName, orDash(n.Note), reason)
+	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", text, true); err != nil {
+		return nil, err
+	}
+	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
+		return nil, err
+	}
+	if err := audited(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
+		"stage": n.StageKey, "reason": reason, "was_not_required_note": deref(n.Note)}); err != nil {
+		return nil, err
+	}
+	return s.notification(ctx, tx, n.ID, false)
+}

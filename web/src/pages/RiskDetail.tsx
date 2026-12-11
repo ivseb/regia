@@ -702,6 +702,53 @@ const TEMPLATED = ["dora", "nis2", "dora_volontaria", "nis2_volontaria"];
 // mostra al più le versioni salvate (che esistono solo se l'assistente è stato usato).
 const DoraNoticeAssist = lazy(() => import("./GrcAssistant").then((m) => ({ default: m.DoraNoticeAssist })));
 
+/** Correggere un invio già registrato o tornare indietro da «non dovuta»: motivo obbligatorio, resta nella storia (C17). */
+function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
+  const refresh = useRefresh(refKey);
+  const [open, setOpen] = useState(false);
+  const sent = n.status === "submitted";
+  const [at, setAt] = useState(toLocalInput(n.submitted_at));
+  const [ref, setRef] = useState(n.reference ?? "");
+  const [channel, setChannel] = useState(n.channel ?? "");
+  const [reason, setReason] = useState("");
+  const m = useMutation({
+    mutationFn: () => (sent ? riskApi.correctNotice(n.id, { submitted_at: fromLocalInput(at), reference: ref, channel, reason }) : riskApi.reopenNotice(n.id, reason)),
+    onSuccess: () => {
+      setOpen(false);
+      setReason("");
+      refresh();
+    },
+  });
+  if (!open)
+    return (
+      <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setOpen(true)} data-testid="correggi-notifica">
+        {sent ? tr("gestibile.notifica.correggi") : tr("gestibile.notifica.riapri")}
+      </button>
+    );
+  return (
+    <div role="alertdialog" aria-labelledby={`corr-${n.id}`} className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="correggi-notifica-form">
+      <p id={`corr-${n.id}`} className="m-0 font-semibold">{sent ? tr("gestibile.notifica.correggi_titolo") : tr("gestibile.notifica.riapri_titolo")}</p>
+      <p className="m-0 text-[13px] text-muted">{sent ? tr("gestibile.notifica.correggi_testo") : tr("gestibile.notifica.riapri_testo")}</p>
+      {sent && (
+        <div className="flex flex-wrap items-end gap-2">
+          <input className="field w-52" type="datetime-local" aria-label={tr("governance.riskdetail.inviata_il")} value={at} onChange={(e) => setAt(e.target.value)} />
+          <input className="field w-40" placeholder={tr("governance.riskdetail.protocollo")} aria-label={tr("governance.compliance.riferimento")} value={ref} onChange={(e) => setRef(e.target.value)} />
+          <input className="field w-48" placeholder={tr("governance.architecture.canale")} aria-label={tr("governance.riskdetail.canale")} value={channel} onChange={(e) => setChannel(e.target.value)} />
+        </div>
+      )}
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{tr("gestibile.notifica.motivo")}</span>
+        <input className="field" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="motivo-correzione-notifica" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary touch-44" disabled={!reason.trim() || m.isPending} onClick={() => m.mutate()}>{sent ? tr("gestibile.notifica.correggi_si") : tr("gestibile.notifica.riapri_si")}</button>
+        <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>{tr("gestibile.notifica.no")}</button>
+      </div>
+      <ErrorNote error={m.error} />
+    </div>
+  );
+}
+
 function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: string; manage: boolean }) {
   const refresh = useRefresh(refKey);
   const [open, setOpen] = useState(false);
@@ -755,6 +802,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
           {n.status === "draft" ? tr("governance.riskdetail.riprendi_la_bozza") : tr("governance.riskdetail.prepara")}
         </button>
       )}
+      {manage && done && <CorreggiNotifica n={n} refKey={refKey} />}
       {done && n.content && (
         <details className="text-[13px]">
           <summary className="cursor-pointer text-muted">{tr("governance.riskdetail.contenuto_inviato")}</summary>
@@ -862,6 +910,8 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
           </li>
         ))}
       </ol>
+      {/* Il registro non si riscrive: fa prova (C16). */}
+      {x.events.length > 0 && <p className="m-0 max-w-3xl text-[12.5px] text-muted">{x.can.manage ? tr("gestibile.timeline.prova") : tr("gestibile.timeline.prova_lettura")}</p>}
       {x.can.manage && (
         <form
           className="flex flex-wrap items-end gap-2"

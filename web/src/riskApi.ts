@@ -444,6 +444,9 @@ export const riskApi = {
   submit: (id: string, body: { content?: string; submitted_at?: string; reference?: string; channel?: string; note?: string }) =>
     call<Notification>("POST", `/regulatory-notifications/${q(id)}/submit`, body),
   notRequired: (id: string, note: string) => call<Notification>("POST", `/regulatory-notifications/${q(id)}/not-required`, { note }),
+  correctNotice: (id: string, body: { submitted_at?: string; reference?: string; channel?: string; reason: string }) =>
+    call<Notification>("POST", `/regulatory-notifications/${q(id)}/correct`, body),
+  reopenNotice: (id: string, reason: string) => call<Notification>("POST", `/regulatory-notifications/${q(id)}/reopen`, { reason }),
   noticeTemplate: (id: string) => call<NoticePrefill>("GET", `/regulatory-notifications/${q(id)}/template`),
   createVoluntary: (ref: string, kind: string) => call<Notification>("POST", `/incidents/${q(ref)}/voluntary-notifications`, { kind }),
 
