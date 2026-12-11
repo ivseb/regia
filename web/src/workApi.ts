@@ -193,6 +193,9 @@ export type Delivery = {
   can_create_epic: boolean;
   sprint?: Ref;
   space?: Ref;
+  /** Epic o story a cui appartiene l'elemento e i tipi che può avere come genitore (chiavi). */
+  parent?: Ref;
+  parent_types?: string[];
 };
 
 /** Voce di piano di un progetto in cui la persona lavora (work package o attività). */
@@ -259,6 +262,7 @@ export const workApi = {
   cancelSprint: (ref: string, comment: string) => call<Element>("POST", `/work/sprints/${q(ref)}/cancel`, { comment }),
   burndown: (ref: string) => call<Burndown>("GET", `/work/sprints/${q(ref)}/burndown`),
   rank: (ref: string, after?: string, before?: string) => call<{ rank: string }>("PUT", `/work/elements/${q(ref)}/rank`, { after: after ?? "", before: before ?? "" }),
+  setParent: (ref: string, parent: string) => call<Element>("PUT", `/work/elements/${q(ref)}/parent`, { parent }),
   assign: (ref: string, member_id: string) => call<Element>("PUT", `/work/elements/${q(ref)}/assignee`, { member_id }),
   plan: (ref: string, sprint: string, after?: string, before?: string) =>
     call<Element>("PUT", `/work/elements/${q(ref)}/sprint`, { sprint, after: after ?? "", before: before ?? "" }),

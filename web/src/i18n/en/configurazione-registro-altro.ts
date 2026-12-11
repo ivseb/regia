@@ -151,6 +151,8 @@ export default {
   "configurazione.audit.action.page.thread.reopen": "Thread reopened",
   "configurazione.audit.action.page.thread.resolve": "Thread resolved",
   "configurazione.audit.action.time.settings": "Time settings changed",
+  "configurazione.audit.action.element.link": "Item linked to another",
+  "configurazione.audit.action.element.unlink": "Link removed",
   "configurazione.audit.action.element.assign": "Element assigned",
   "configurazione.audit.action.element.confidential": "Element confidentiality changed",
   "configurazione.audit.action.element.delete": "Element deleted",

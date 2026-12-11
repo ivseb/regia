@@ -8,13 +8,15 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
-import { fieldsApi, type LinkedElement } from "../fieldsApi";
+import { fieldsApi, type AddLinkType, type LinkedElement } from "../fieldsApi";
 import { CLICK_TO_EDIT, CustomFields, EditLink, ReadOnlyProvider, readOnlyReason, useCanEditData, useReadOnlyReason, useSaveField } from "../fields";
 import { hasDataElsewhere } from "./CampiAltrove";
 import { Markdown } from "../markdown";
+import { EntitySelect, Select } from "../select";
+import type { Key } from "../i18n/core";
 import { ConfidentialLabel } from "../riservatezza";
 import { ConfidentialSide } from "./Riservatezza";
-import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, mainPath } from "../ui";
+import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, mainPath, useInvioUnico } from "../ui";
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
@@ -1390,7 +1392,7 @@ function summaryOf(t: T, list: LinkedElement[]): string {
 }
 
 /** Un gruppo di collegamenti: l'elenco, o (se lungo) il riepilogo con «Mostra l'elenco» e, se c'è, il rimando alla scheda. */
-function LinkGroup({ label, list, tab, note, onTab }: { label: string; list: LinkedElement[]; tab?: TabKey; note?: string; onTab?: (t: TabKey) => void }) {
+function LinkGroup({ label, list, tab, note, onTab, refKey }: { label: string; list: LinkedElement[]; tab?: TabKey; note?: string; onTab?: (t: TabKey) => void; refKey?: string }) {
   const t = useT();
   const [all, setAll] = useState(false);
   const long = list.length > LINKS_FOLD;
@@ -1410,7 +1412,7 @@ function LinkGroup({ label, list, tab, note, onTab }: { label: string; list: Lin
           )}
         </p>
       )}
-      {(!long || all) && list.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} />)}
+      {(!long || all) && list.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} refKey={refKey} />)}
     </div>
   );
 }
@@ -1418,7 +1420,8 @@ function LinkGroup({ label, list, tab, note, onTab }: { label: string; list: Lin
 function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string; open: boolean; hideDocs?: boolean; tabs?: Record<string, TabKey>; onTab?: (t: TabKey) => void }) {
   const t = useT();
   const links = useQuery({ queryKey: ["links", refKey], queryFn: () => fieldsApi.links(refKey) });
-  const l = links.data && hideDocs ? { ...links.data, relations: links.data.relations.filter((r) => r.type !== "page") } : links.data;
+  // I documenti hanno la loro sezione («Documenti collegati»): qui non si ripetono.
+  const l = links.data ? { ...links.data, relations: links.data.relations.filter((r) => (hideDocs ? r.type !== "page" : r.relation_key !== "documents")) } : links.data;
   const n = l ? (l.parent ? 1 : 0) + l.children.length + l.relations.length : 0;
   const byType = new Map<string, LinkedElement[]>();
   for (const c of l?.children ?? []) byType.set(c.type_name, [...(byType.get(c.type_name) ?? []), c]);
@@ -1431,14 +1434,39 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
     const isClosed = (x: LinkedElement) => x.state_category === "done" || x.state_category === "cancelled";
     return [...all.filter((x) => !isClosed(x)), ...all.filter(isClosed)].slice(0, LINKS_TOP_SHOWN);
   })();
-  // Senza collegamenti la sezione non compare: qui si leggono soltanto, si aggiungono dalle schede.
-  if (l && n === 0) return null;
+  const [adding, setAdding] = useState(false);
+  // I documenti si collegano dalla loro sezione («Documenti collegati»).
+  const addTypes = (l?.add_types ?? []).filter((x) => x.key !== "documents");
+  const canAdd = !!l?.can_add && addTypes.length > 0;
+  // Chi non può scrivere e non ha collegamenti non vede la sezione; chi può la trova sempre, per aggiungere il primo.
+  if (l && n === 0 && !canAdd) return null;
   return (
-    <SideSection title={t("lavoro.elementpage.links")} open={open} aside={<span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>}>
+    <SideSection
+      title={t("lavoro.elementpage.links")}
+      open={open || adding}
+      aside={
+        <span className="flex items-baseline gap-3">
+          {canAdd && !adding && (
+            <button
+              type="button"
+              className="min-h-[44px] text-[12px] text-accent underline sm:min-h-0"
+              onClick={(e) => {
+                e.preventDefault();
+                setAdding(true);
+              }}
+            >
+              {t("collegamenti.add")}
+            </button>
+          )}
+          <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>
+        </span>
+      }
+    >
       <ErrorNote error={links.error} />
+      {adding && <AddLink refKey={refKey} types={addTypes} onDone={() => setAdding(false)} />}
       {folded && (
         <div className="flex flex-col gap-0.5" data-testid="collegamenti-primi">
-          {top.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} />)}
+          {top.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} refKey={refKey} />)}
         </div>
       )}
       {n > LINKS_TOP_FOLD && (
@@ -1455,14 +1483,87 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
       {!folded && [...byType.entries()].map(([type, list]) => (
         <LinkGroup key={type} label={type} list={list} tab={tabs?.[list[0].type]} note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined} onTab={onTab} />
       ))}
-      {!folded && l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} />}
+      {!folded && l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} refKey={refKey} />}
     </SideSection>
   );
 }
 
-function LinkRow({ l }: { l: LinkedElement }) {
-  const closed = l.state_category === "done" || l.state_category === "cancelled";
+// Aggiorna ciò che un collegamento cambia: l'elenco, la storia e la scheda dei due elementi.
+function useRefreshLinks(refKey: string) {
+  const qc = useQueryClient();
+  return (data?: unknown) => {
+    if (data) qc.setQueryData(["links", refKey], data);
+    qc.invalidateQueries({ queryKey: ["links"] });
+    qc.invalidateQueries({ queryKey: ["activity"] });
+    qc.invalidateQueries({ queryKey: ["element"] });
+    qc.invalidateQueries({ queryKey: ["kb", "documents"] });
+  };
+}
+
+/** Riquadro «Aggiungi»: tipo di collegamento, elemento da collegare, «Collega» e «Annulla». */
+function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType[]; onDone: () => void }) {
+  const t = useT();
+  const refresh = useRefreshLinks(refKey);
+  const idOf = (x: AddLinkType) => `${x.key}|${x.direction}`;
+  const [kind, setKind] = useState(idOf(types[0]));
+  const [target, setTarget] = useState("");
+  const chosen = types.find((x) => idOf(x) === kind) ?? types[0];
+  const add = useInvioUnico({
+    mutationFn: () => fieldsApi.addLink(refKey, { type: chosen.key, direction: chosen.direction, target }),
+    onSuccess: (data) => {
+      refresh(data);
+      onDone();
+    },
+  });
   return (
+    <form
+      className="flex flex-col gap-2 rounded border border-hair p-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (target) add.mutate();
+      }}
+    >
+      <label className="flex flex-col gap-1 text-[12.5px] text-muted">
+        {t("collegamenti.type")}
+        <Select aria-label={t("collegamenti.type")} value={kind} onChange={(e) => { setKind(e.target.value); setTarget(""); }}>
+          {types.map((x) => (
+            <option key={idOf(x)} value={idOf(x)}>{x.label}</option>
+          ))}
+        </Select>
+      </label>
+      <div className="flex flex-col gap-1 text-[12.5px] text-muted">
+        <span>{t("collegamenti.target")}</span>
+        <EntitySelect
+          kind="element"
+          aria-label={t("collegamenti.target")}
+          placeholder={t("collegamenti.targetPlaceholder")}
+          types={chosen.target_type ? [chosen.target_type] : undefined}
+          filter={(o) => !o.label.startsWith(`${refKey} `) && o.value !== refKey}
+          value={target}
+          onChange={setTarget}
+        />
+      </div>
+      <ErrorNote error={add.error} />
+      <div className="flex gap-2">
+        <button type="submit" className="btn btn-primary min-h-[44px] sm:min-h-0" disabled={!target || add.isPending}>
+          {t("collegamenti.submit")}
+        </button>
+        <button type="button" className="btn min-h-[44px] sm:min-h-0" onClick={onDone}>
+          {t("collegamenti.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
+  const t = useT();
+  const closed = l.state_category === "done" || l.state_category === "cancelled";
+  const refresh = useRefreshLinks(refKey ?? "");
+  const remove = useInvioUnico({ mutationFn: () => fieldsApi.removeLink(refKey ?? "", l.relation_id ?? ""), onSuccess: (data) => refresh(data) });
+  const removable = !!refKey && !!l.relation_id && !!l.can_remove;
+  const manage = !!l.relation_id && !l.can_remove && l.manage ? l.manage : "";
+  const row = (
     <Link to="/e/$key" params={{ key: l.key || l.id }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
       <span className="flex min-w-0 items-baseline gap-1.5">
         <span className={`shrink-0 font-mono text-[12px] ${closed ? "text-muted line-through" : "text-accent"}`}>{l.key}</span>
@@ -1471,8 +1572,25 @@ function LinkRow({ l }: { l: LinkedElement }) {
       <span className="text-[11.5px] text-muted">
         {l.relation ? `${l.relation} · ` : ""}
         {l.state || l.type_name}
+        {manage ? ` · ${t(`collegamenti.manage.${manage}` as Key)}` : ""}
       </span>
     </Link>
+  );
+  if (!removable) return row;
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{row}</div>
+      <button
+        type="button"
+        className="flex min-h-[44px] shrink-0 items-center text-[12px] text-accent underline sm:min-h-0 sm:py-0.5"
+        aria-label={t("collegamenti.removeAria", { key: l.key })}
+        disabled={remove.isPending}
+        onClick={() => remove.mutate()}
+      >
+        {t("collegamenti.remove")}
+      </button>
+      <ErrorNote error={remove.error} />
+    </div>
   );
 }
 

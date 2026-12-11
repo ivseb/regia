@@ -477,6 +477,9 @@ type Delivery struct {
 	Sprint        *Ref     `json:"sprint,omitempty"`
 	Space         *Ref     `json:"space,omitempty"`
 	Points        *float64 `json:"points,omitempty"`
+	// Parent e ParentTypes: a chi appartiene un elemento di lavoro e di che tipo può essere (chiavi dei tipi).
+	Parent      *Ref     `json:"parent,omitempty"`
+	ParentTypes []string `json:"parent_types,omitempty"`
 }
 
 // Ref è un riferimento leggibile.
@@ -545,6 +548,18 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			break
 		}
 		out.Kind = "item"
+		out.ParentTypes = parentTypesOf(el.TypeKey)
+		if el.ParentID != nil {
+			var pr Ref
+			err := tx.QueryRow(ctx, `select e.ref, e.title, coalesce(o.name, '') from elements e
+				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+				where e.id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, *el.ParentID).Scan(&pr.Key, &pr.Title, &pr.State)
+			if err == nil {
+				out.Parent = &pr
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+		}
 		var sp Ref
 		err := tx.QueryRow(ctx, `select e.ref, e.title, coalesce(o.name, '') from relations r
 			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'

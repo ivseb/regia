@@ -153,6 +153,8 @@ export default {
   "configurazione.audit.action.page.thread.reopen": "Discussione riaperta",
   "configurazione.audit.action.page.thread.resolve": "Discussione risolta",
   "configurazione.audit.action.time.settings": "Impostazioni del tempo modificate",
+  "configurazione.audit.action.element.link": "Elemento collegato a un altro",
+  "configurazione.audit.action.element.unlink": "Collegamento tolto",
   "configurazione.audit.action.element.assign": "Elemento assegnato",
   "configurazione.audit.action.element.confidential": "Riservatezza di un elemento cambiata",
   "configurazione.audit.action.element.delete": "Elemento eliminato",

@@ -97,7 +97,7 @@ function Chevron() {
 // ---------------------------------------------------------------------
 // Nucleo
 
-type Source = { mode: "static"; opts: Opt[] } | { mode: "server"; kind: EntityKind; types?: string[]; filter?: (o: Opt) => boolean };
+type Source = { mode: "static"; opts: Opt[] } | { mode: "server"; kind: EntityKind; types?: string[]; space?: string; filter?: (o: Opt) => boolean };
 
 type CoreProps = {
   source: Source;
@@ -260,14 +260,15 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   const typeBuf = useRef({ text: "", at: 0 });
   const kind = p.source.mode === "server" ? p.source.kind : "member";
   const types = p.source.mode === "server" ? p.source.types : undefined;
+  const space = p.source.mode === "server" ? p.source.space : undefined;
 
   const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: 300_000, enabled: !!p.withMe });
   const meId = p.withMe ? me.data?.active_tenant?.member_id : undefined;
   const meLabels = useEntityLabels("member", meId ? [meId] : []);
 
   const res = useQuery({
-    queryKey: ["selettore", kind, dq.trim(), (types ?? []).join(",")],
-    queryFn: () => searchEntities(kind, dq, { types }),
+    queryKey: ["selettore", kind, dq.trim(), (types ?? []).join(","), space ?? ""],
+    queryFn: () => searchEntities(kind, dq, { types, space }),
     enabled: server,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -640,6 +641,8 @@ type EntitySelectProps = Omit<Passthrough, "name"> & Choice & {
   placeholder?: string;
   /** Solo per gli elementi: tipi ammessi. */
   types?: string[];
+  /** Solo per gli elementi: chiave dello spazio a cui restringere la ricerca. */
+  space?: string;
   /** Nomi già noti (id → nome) per non chiederli al server. */
   hints?: Record<string, string>;
   /** Nome del campo per i recenti (predefinito: il tipo di entità). */
@@ -650,13 +653,13 @@ type EntitySelectProps = Omit<Passthrough, "name"> & Choice & {
 
 /** Scelta di una persona, un gruppo, un team, un'unità, un'applicazione, un fornitore o un elemento, con ricerca sul server. */
 export function EntitySelect(props: EntitySelectProps) {
-  const { kind, noneLabel, placeholder, types, hints, memory, filter, className, ...rest } = props;
+  const { kind, noneLabel, placeholder, types, space, hints, memory, filter, className, ...rest } = props;
   delete (rest as Partial<Choice>).value;
   delete (rest as Partial<Choice>).onChange;
   delete (rest as Partial<Choice>).multiple;
   return (
     <Core
-      source={{ mode: "server", kind, types, filter }}
+      source={{ mode: "server", kind, types, space, filter }}
       values={asValues(props.value)}
       multiple={props.multiple}
       noneLabel={noneLabel}

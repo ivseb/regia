@@ -39,6 +39,7 @@ func (s *Server) workRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/rank", inTenant(s.workRank))
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/assignee", inTenant(s.workAssign))
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/sprint", inTenant(s.workPlan))
+	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/parent", inTenant(s.workSetParent))
 	mux.HandleFunc("GET /api/v1/work/elements/{ref}/time", inTenant(s.workTime))
 	mux.HandleFunc("POST /api/v1/work/elements/{ref}/time", inTenant(s.workLogTime))
 	mux.HandleFunc("DELETE /api/v1/work/time/{id}", inTenant(s.workDeleteTime))
@@ -272,6 +273,19 @@ func (s *Server) workAssign(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		return s.eng.Get(r.Context(), tx, actorOf(r, p), el.ID)
+	})
+}
+
+// workSetParent cambia l'epic o la story a cui appartiene un elemento (vuoto = nessuno).
+func (s *Server) workSetParent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Parent string `json:"parent"` // chiave o id; vuoto = nessuno
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.Element, error) {
+		return s.work.SetParent(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Parent)
 	})
 }
 

@@ -156,8 +156,21 @@ export type LinkedElement = {
   state: string;
   state_category: string;
   relation?: string;
+  /** Solo per le relazioni: come si toglie e, se non da qui, dove si gestisce (sprint, test, risk, dependencies, architecture, releases). */
+  relation_id?: string;
+  relation_key?: string;
+  can_remove?: boolean;
+  manage?: string;
 };
-export type Links = { parent: LinkedElement | null; children: LinkedElement[]; relations: LinkedElement[] };
+/** Un collegamento che si può aggiungere dalla scheda; `direction` dice se l'elemento è la sorgente (out) o il bersaglio (in). */
+export type AddLinkType = { key: string; direction: "out" | "in"; label: string; target_type?: string };
+export type Links = {
+  parent: LinkedElement | null;
+  children: LinkedElement[];
+  relations: LinkedElement[];
+  can_add: boolean;
+  add_types: AddLinkType[];
+};
 export type Group = { id: string; name: string };
 
 const f = (ref: string) => `/fields/${q(ref)}`;
@@ -179,6 +192,8 @@ export const fieldsApi = {
 
   typeFields: (type: string) => call<{ items: FieldView[] }>("GET", `/types/${q(type)}/fields`),
   links: (ref: string) => call<Links>("GET", `/elements/${q(ref)}/links`),
+  addLink: (ref: string, in_: { type: string; direction: "out" | "in"; target: string }) => call<Links>("POST", `/elements/${q(ref)}/links`, in_),
+  removeLink: (ref: string, relationId: string) => call<Links>("DELETE", `/elements/${q(ref)}/links/${q(relationId)}`),
   groups: () => call<{ items: Group[] }>("GET", "/groups"),
   /** Modifica titolo, descrizione o campi (lock ottimistico con la versione). */
   updateElement: (id: string, version: number, patch: { title?: string; body_text?: string; fields?: Record<string, unknown>; ask?: boolean }) =>

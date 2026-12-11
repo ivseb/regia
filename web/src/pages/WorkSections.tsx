@@ -68,11 +68,14 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
   };
   const epic = useInvioUnico({ mutationFn: () => workApi.createEpic(refKey), onSuccess: refresh });
   const assign = useMutation({ mutationFn: (m: string) => workApi.assign(refKey, m), onSuccess: refresh });
+  const reparent = useMutation({ mutationFn: (p: string) => workApi.setParent(refKey, p), onSuccess: refresh });
   const d = del.data;
   if (!d) return del.error ? <ErrorNote error={del.error} /> : null;
   // Nessun epic e nessun modo di crearne uno qui: la sezione non compare.
   if ((d.kind === "request" || d.kind === "impact") && d.epics.length === 0 && !d.can_create_epic) return null;
   const isItem = d.kind === "item" || d.kind === "epic";
+  // «Epica» o «Story» se il genitore può essere di un solo tipo, altrimenti «Appartiene a».
+  const parentLabel = d.parent_types?.length === 1 && d.parent_types[0] === "epic" ? t("collegamenti.parent.epic") : d.parent_types?.length === 1 && d.parent_types[0] === "story" ? t("collegamenti.parent.story") : t("collegamenti.parent.any");
   const title = d.kind === "request" ? t("lavoro.worksections.epicsTeams") : d.kind === "impact" ? t("lavoro.worksections.epicTeam") : t("lavoro.worksections.work");
   return (
     <Side
@@ -90,6 +93,30 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
               (members.data?.items.find((m) => m.id === el.assignee_id)?.display_name ?? "—")
             )}
           </dd>
+          {d.kind === "item" && d.parent_types && d.parent_types.length > 0 && d.space && (canWrite || d.parent) && (
+            <>
+              <dt className="border-b border-hair py-1.5 text-muted">{parentLabel}</dt>
+              <dd className="m-0 min-w-0 border-b border-hair py-1">
+                {canWrite ? (
+                  <EntitySelect
+                    kind="element"
+                    types={d.parent_types}
+                    space={d.space.key}
+                    noneLabel={t("collegamenti.parent.none")}
+                    aria-label={parentLabel}
+                    className="field py-1"
+                    value={el.parent_id ?? ""}
+                    hints={el.parent_id && d.parent ? { [el.parent_id]: `${d.parent.key} ${d.parent.title}` } : undefined}
+                    onChange={(v) => reparent.mutate(v)}
+                  />
+                ) : d.parent ? (
+                  <Link to="/e/$key" params={{ key: d.parent.key }} className="break-words no-underline hover:underline">
+                    {d.parent.key} {d.parent.title}
+                  </Link>
+                ) : null}
+              </dd>
+            </>
+          )}
           {d.kind === "item" && (
             <>
               <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.worksections.sprint")}</dt>
@@ -120,6 +147,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
         </dl>
       )}
       <ErrorNote error={assign.error} />
+      <ErrorNote error={reparent.error} />
       {d.kind === "epic" && d.space && canWrite && <AddStory epicKey={refKey} spaceKey={d.space.key} onDone={refresh} />}
       {d.kind === "epic" && d.progress && (
         <div className="flex flex-col gap-1">

@@ -155,16 +155,44 @@ func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // setParent cambia il genitore (swimlane per epic sulla board), con la stessa gerarchia.
 func (s *Service) setParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID string) error {
+	return s.setParentIn(ctx, tx, actor, el, parentID, "lane")
+}
+
+// SetParent cambia l'elemento a cui appartiene (epic o story, secondo il tipo); vuoto = nessuno.
+// Vale anche per i task, che dalla board si spostano seguendo la story.
+func (s *Service) SetParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, parent string) (*engine.Element, error) {
+	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	if err != nil {
+		return nil, err
+	}
+	if len(parentTypesOf(el.TypeKey)) == 0 {
+		return nil, engine.InvalidCode("validation.work.no_parent", "parent", "questo elemento non sta sotto nessun altro")
+	}
+	if parent = strings.TrimSpace(parent); parent != "" {
+		// La chiave si risolve qui: setParent confronta gli identificatori.
+		p, err := s.eng.Get(ctx, tx, actor, parent)
+		if err != nil {
+			return nil, engine.NotFound("parent", "element", "elemento inesistente o non visibile")
+		}
+		parent = p.ID
+	}
+	if err := s.setParentIn(ctx, tx, actor, el, parent, "parent"); err != nil {
+		return nil, err
+	}
+	return s.eng.Get(ctx, tx, actor, el.ID)
+}
+
+func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID, field string) error {
 	if deref(el.ParentID) == parentID {
 		return nil
 	}
 	if parentID != "" {
 		p, err := s.eng.Get(ctx, tx, actor, parentID)
 		if err != nil {
-			return engine.NotFound("lane", "", "epic inesistente")
+			return engine.NotFound(field, "", "elemento inesistente")
 		}
 		if !slices.Contains(parentTypesOf(el.TypeKey), p.TypeKey) || p.SpaceID != el.SpaceID {
-			return engine.InvalidParams("validation.work.lane_parent", "lane", map[string]any{"type": el.TypeKey, "parent_type": p.TypeKey, "parent": p.Key}, "un elemento %s non può stare sotto %s %s", el.TypeKey, p.TypeKey, p.Key)
+			return engine.InvalidParams("validation.work.lane_parent", field, map[string]any{"type": el.TypeKey, "parent_type": p.TypeKey, "parent": p.Key}, "un elemento %s non può stare sotto %s %s", el.TypeKey, p.TypeKey, p.Key)
 		}
 	}
 	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1`,

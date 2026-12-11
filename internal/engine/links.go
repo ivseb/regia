@@ -17,6 +17,11 @@ type LinkedElement struct {
 	StateCategory string `json:"state_category"`
 	// Relation: per le relazioni, il nome nel verso dell'elemento (es. "dipende da").
 	Relation string `json:"relation,omitempty"`
+	// Solo per le relazioni (collegamenti.go): come si toglie e, se non da qui, dove si gestisce.
+	RelationID  string `json:"relation_id,omitempty"`
+	RelationKey string `json:"relation_key,omitempty"`
+	CanRemove   bool   `json:"can_remove"`
+	Manage      string `json:"manage,omitempty"`
 }
 
 // Links sono i collegamenti di un elemento.
@@ -24,6 +29,9 @@ type Links struct {
 	Parent    *LinkedElement  `json:"parent"`
 	Children  []LinkedElement `json:"children"`
 	Relations []LinkedElement `json:"relations"`
+	// CanAdd e AddTypes: chi può scrivere l'elemento aggiunge collegamenti, di questi tipi (collegamenti.go).
+	CanAdd   bool      `json:"can_add"`
+	AddTypes []AddType `json:"add_types"`
 }
 
 const linkedColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')`
@@ -39,10 +47,21 @@ func scanLinked(r pgx.CollectableRow) (LinkedElement, error) {
 	return l, err
 }
 
+// scanRelated legge una relazione: l'elemento collegato più il collegamento che lo lega.
+func scanRelated(r pgx.CollectableRow) (LinkedElement, error) {
+	var l LinkedElement
+	var system bool
+	err := r.Scan(&l.ID, &l.Key, &l.Title, &l.Type, &l.TypeName, &l.State, &l.StateCategory, &l.Relation,
+		&l.RelationID, &l.RelationKey, &system)
+	l.CanRemove = removableRelation(l.RelationKey, system)
+	l.Manage = manageOf(l.RelationKey)
+	return l, err
+}
+
 // ElementLinks restituisce genitore, figli (al massimo 200) e relazioni nei due versi.
 // Chi non ha element.read (richiedente del portale) vede solo ciò che potrebbe aprire.
 func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
-	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}}
+	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
 	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
 	sc, err := s.scopeOf(ctx, tx, actor)
 	if err != nil {
@@ -92,12 +111,12 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `
-		select `+linkedColumns+`, rt.outward_name`+linkedFrom+`
+		select `+linkedColumns+`, rt.outward_name, r.id::text, rt.key, rt.is_system`+linkedFrom+`
 		join relations r on r.tenant_id = e.tenant_id and r.target_id = e.id
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
 		where r.source_id = $1 and e.deleted_at is null
 		union all
-		select `+linkedColumns+`, rt.inward_name`+linkedFrom+`
+		select `+linkedColumns+`, rt.inward_name, r.id::text, rt.key, rt.is_system`+linkedFrom+`
 		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
 		where r.target_id = $1 and e.deleted_at is null
@@ -105,11 +124,25 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if err != nil {
 		return nil, err
 	}
-	if out.Relations, err = pgx.CollectRows(rows, scanLinked); err != nil {
+	if out.Relations, err = pgx.CollectRows(rows, scanRelated); err != nil {
 		return nil, err
 	}
 	if out.Relations, err = visible(out.Relations); err != nil {
 		return nil, err
+	}
+	// Chi può scrivere l'elemento aggiunge e toglie collegamenti, anche se l'elemento è chiuso.
+	canWrite, err := s.writeBySpace(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	if canWrite {
+		if out.AddTypes, err = s.addTypes(ctx, tx, el); err != nil {
+			return nil, err
+		}
+		out.CanAdd = len(out.AddTypes) > 0
+	}
+	for i := range out.Relations {
+		out.Relations[i].CanRemove = out.Relations[i].CanRemove && canWrite
 	}
 	return out, nil
 }

@@ -24,11 +24,11 @@ const qs = (v: string) => encodeURIComponent(v);
 const elementOpt = (e: { id: string; key: string; title: string; type_name?: string }): Opt => ({ value: e.id, label: `${e.key} ${e.title}`, detail: e.type_name });
 
 /** Cerca sul server: massimo `limit` voci che contengono il testo. Per gli elementi, `types` limita ai tipi indicati. */
-export async function searchEntities(kind: EntityKind, q: string, opts: { limit?: number; types?: string[] } = {}): Promise<Opt[]> {
+export async function searchEntities(kind: EntityKind, q: string, opts: { limit?: number; types?: string[]; space?: string } = {}): Promise<Opt[]> {
   const limit = opts.limit ?? SERVER_LIMIT;
   if (kind === "element") {
     const text = q.trim();
-    const typed = opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "";
+    const typed = (opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "") + (opts.space ? `spazio: ${opts.space} ` : "");
     const body = /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(text) ? `chiave: ${text.toUpperCase()}` : text;
     const r = await api.search(typed + body, undefined, limit);
     return r.items.map(elementOpt);
