@@ -341,6 +341,10 @@ func (s *Server) dsoJoinProduct(w http.ResponseWriter, r *http.Request, p *auth.
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	// L'anteprima non cambia nulla: non è una modifica da annunciare alle pagine aperte.
+	if in.DryRun {
+		quiet(r)
+	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.JoinProduct(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
 	})

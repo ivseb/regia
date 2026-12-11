@@ -1,6 +1,7 @@
 package itest
 
 import (
+	"bufio"
 	"context"
 	"log/slog"
 	"net/http"
@@ -213,8 +214,36 @@ func TestDevsecopsTerzeParti(t *testing.T) {
 	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{keys["NOI"]}})
 	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{key}})
 	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{}})
-	// L'anteprima non cambia nulla.
+	// L'anteprima non cambia nulla, e non si annuncia alle pagine aperte: la pagina che la mostra si ricaricherebbe,
+	// la richiederebbe di nuovo e così all'infinito. La riunione vera invece si annuncia.
+	evCtx, evStop := context.WithCancel(ctx)
+	defer evStop()
+	evReq, _ := http.NewRequestWithContext(evCtx, "GET", srv.URL+"/api/v1/events", nil)
+	evResp, err := admin.c.Do(evReq)
+	if err != nil || evResp.StatusCode != http.StatusOK {
+		t.Fatalf("flusso di eventi: %v %v", err, evResp)
+	}
+	events := make(chan string, 32)
+	go func() {
+		defer evResp.Body.Close()
+		for sc := bufio.NewScanner(evResp.Body); sc.Scan(); {
+			if s, ok := strings.CutPrefix(sc.Text(), "data: "); ok {
+				events <- s
+			}
+		}
+	}()
+	announced := func(wait time.Duration) string {
+		select {
+		case s := <-events:
+			return s
+		case <-time.After(wait):
+			return ""
+		}
+	}
 	prev := join(admin, http.StatusOK, map[string]any{"applications": []string{keys["FR2"]}, "dry_run": true})
+	if ev := announced(700 * time.Millisecond); ev != "" {
+		t.Fatalf("l'anteprima della riunione non è una modifica da annunciare, arrivato %s", ev)
+	}
 	if a := obj(list(prev["applications"])[0]); len(list(a["services"])) != 1 || num(prev["statements_lost"]) != 1 || num(prev["statements_gained"]) != 0 {
 		t.Fatalf("anteprima: %v", prev)
 	}
@@ -222,6 +251,9 @@ func TestDevsecopsTerzeParti(t *testing.T) {
 		t.Fatalf("l'anteprima ha spostato i servizi: %d", n)
 	}
 	join(admin, http.StatusOK, map[string]any{"applications": []string{keys["FR2"]}})
+	if ev := announced(3 * time.Second); !strings.Contains(ev, "/join") {
+		t.Fatalf("la riunione si annuncia alle pagine aperte, arrivato %q", ev)
+	}
 	s = admin.do("GET", P+key+"/third-party", nil, http.StatusOK)
 	tot = obj(s["totals"])
 	// 5 gravi e 1 media di prima, più la sfruttata e la alta (la dichiarazione era dell'altra applicazione) del garage.

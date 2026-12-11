@@ -216,6 +216,17 @@ func (r *recorder) WriteHeader(code int) {
 
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+type quietKey struct{}
+
+// quiet dice che questa richiesta è una lettura fatta in POST (un'anteprima decisa dal corpo, che qui non si
+// legge): non si avvisano le pagine aperte. Senza, la pagina che mostra l'anteprima si ricaricherebbe da sola,
+// richiederebbe l'anteprima e così all'infinito.
+func quiet(r *http.Request) {
+	if f, ok := r.Context().Value(quietKey{}).(*bool); ok {
+		*f = true
+	}
+}
+
 // notify pubblica un evento dopo ogni modifica riuscita nell'API di un tenant.
 func (s *Server) notify(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -226,8 +237,10 @@ func (s *Server) notify(next http.Handler) http.Handler {
 			return
 		}
 		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
+		silent := new(bool)
+		r = r.WithContext(context.WithValue(r.Context(), quietKey{}, silent))
 		next.ServeHTTP(rec, r)
-		if rec.status >= 300 || !strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/api/v1/auth/") ||
+		if rec.status >= 300 || *silent || !strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/api/v1/auth/") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1/me") || strings.HasPrefix(r.URL.Path, "/api/v1/conditions/") ||
 			strings.HasSuffix(r.URL.Path, "/preview") || r.URL.Query().Get("dry_run") == "true" ||
 			// Effetto di una modifica alle regole delle pipeline: un calcolo, niente di salvato.
