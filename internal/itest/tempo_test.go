@@ -314,7 +314,10 @@ func TestTempoETeam(t *testing.T) {
 		return u.do("POST", "/api/v1/work/bulk", body, status)
 	}
 	// Anteprima: senza assegnatario la fase è bloccata, con il motivo; non cambia niente.
-	pv := bulk(dev, map[string]any{"dry_run": true, "commands": []any{map[string]any{"kind": "phase", "value": "In corso"}}}, http.StatusOK)
+	var pv map[string]any
+	silent(t, dev, "anteprima delle azioni in blocco", func() {
+		pv = bulk(dev, map[string]any{"dry_run": true, "commands": []any{map[string]any{"kind": "phase", "value": "In corso"}}}, http.StatusOK)
+	})
 	if pv["blocked"].(float64) != 2 || pv["applied"].(float64) != 1 || pv["dry_run"] != true {
 		t.Fatalf("anteprima: %v", pv)
 	}

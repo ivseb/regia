@@ -139,6 +139,8 @@ func (s *Server) gateRelease(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	// È una lettura fatta in POST: non si avvisano le pagine aperte (events.go).
+	quiet(r)
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, can, err := s.dso.ReleaseGates(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in.Items)
 		return map[string]any{"items": items, "can_configure": can}, err

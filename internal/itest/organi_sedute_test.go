@@ -54,7 +54,10 @@ func TestOrganiSpostaSerieDiFinestre(t *testing.T) {
 	// Senza niente da cambiare: 422.
 	a.seg.do("POST", move, map[string]any{"meetings": ids}, http.StatusUnprocessableEntity)
 	// Anteprima: non cambia niente, dice cosa si sposta.
-	pv := a.seg.do("POST", move, map[string]any{"meetings": ids, "weekday": 4, "preview": true}, http.StatusOK)
+	var pv map[string]any
+	silent(t, a.seg, "anteprima dello spostamento", func() {
+		pv = a.seg.do("POST", move, map[string]any{"meetings": ids, "weekday": 4, "preview": true}, http.StatusOK)
+	})
 	if len(a.list(pv["moves"])) != 3 || pv["bookings"] != float64(1) || pv["notified"].(float64) < 1 {
 		t.Fatalf("anteprima: %v", pv)
 	}
@@ -102,7 +105,10 @@ func TestOrganiPubblicaAvvisaSulleFeste(t *testing.T) {
 	slots := "/api/v1/governance/bodies/" + a.bodyID + "/slots"
 	// Lunedì 25 dicembre 2028 e lunedì 1 gennaio 2029: due feste.
 	in := map[string]any{"from": "2028-12-20", "weeks": 2, "weekday": 1, "time": "10:00", "duration": 60, "capacity": 1}
-	pv := a.seg.do("POST", slots, map[string]any{"from": "2028-12-20", "weeks": 2, "weekday": 1, "time": "10:00", "duration": 60, "capacity": 1, "preview": true}, http.StatusCreated)
+	var pv map[string]any
+	silent(t, a.seg, "anteprima delle finestre", func() {
+		pv = a.seg.do("POST", slots, map[string]any{"from": "2028-12-20", "weeks": 2, "weekday": 1, "time": "10:00", "duration": 60, "capacity": 1, "preview": true}, http.StatusCreated)
+	})
 	if len(a.list(pv["holidays"])) != 2 || len(a.list(pv["created"])) != 0 {
 		t.Fatalf("anteprima delle feste: %v", pv)
 	}
@@ -130,7 +136,10 @@ func TestOrganiRiunisciDueOrgani(t *testing.T) {
 	merge := "/api/v1/governance/bodies/" + a.bodyID + "/merge"
 	a.dm.do("POST", merge, map[string]any{"into": second, "preview": true}, http.StatusForbidden)
 	a.admin.do("POST", merge, map[string]any{"into": a.bodyID}, http.StatusUnprocessableEntity)
-	pv := a.admin.do("POST", merge, map[string]any{"into": second, "preview": true}, http.StatusOK)
+	var pv map[string]any
+	silent(t, a.admin, "anteprima dell'unione di due organi", func() {
+		pv = a.admin.do("POST", merge, map[string]any{"into": second, "preview": true}, http.StatusOK)
+	})
 	if pv["meetings"] != float64(len(ids)) || pv["applied"] != false {
 		t.Fatalf("anteprima: %v", pv)
 	}

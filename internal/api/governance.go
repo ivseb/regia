@@ -58,6 +58,10 @@ func (s *Server) mergeBodies(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	if in.Preview {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
+	}
 	govJSON(s, w, r, p, in.Preview, http.StatusOK, func(tx pgx.Tx) (*governance.MergeResult, error) {
 		return s.gov.MergeBodies(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Into, in.Preview)
 	})

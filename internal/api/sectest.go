@@ -255,6 +255,10 @@ func (s *Server) secVerify(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	if in.DryRun {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
+	}
 	tenantJSON(s, w, r, p, in.DryRun, http.StatusOK, func(tx pgx.Tx) (*requirements.BulkResult, error) {
 		return s.req.VerifyFromSecurityTest(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in)
 	})
@@ -264,6 +268,10 @@ func (s *Server) requirementsBulk(w http.ResponseWriter, r *http.Request, p *aut
 	var in requirements.BulkActionInput
 	if !decodeJSON(w, r, &in) {
 		return
+	}
+	if in.DryRun {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
 	}
 	tenantJSON(s, w, r, p, in.DryRun, http.StatusOK, func(tx pgx.Tx) (*requirements.BulkResult, error) {
 		return s.req.BulkAction(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in)

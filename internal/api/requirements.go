@@ -341,6 +341,8 @@ func (s *Server) validateCatalog(w http.ResponseWriter, r *http.Request, p *auth
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	// È una lettura fatta in POST: non si avvisano le pagine aperte (events.go).
+	quiet(r)
 	reqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ps, err := s.req.ValidateDefinition(r.Context(), tx, actorOf(r, p), in.Definition)
 		return map[string]any{"problems": ps}, err

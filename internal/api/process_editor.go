@@ -49,6 +49,8 @@ func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	// È una lettura fatta in POST: non si avvisano le pagine aperte (events.go).
+	quiet(r)
 	var out []engine.Problem
 	var moving []engine.PhaseMove
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {

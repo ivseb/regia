@@ -95,6 +95,8 @@ func (s *Server) grcSuggest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	// È una lettura fatta in POST: non si avvisano le pagine aperte (events.go).
+	quiet(r)
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.grc.Suggest(r.Context(), tx, actorOf(r, p), in.Requirements)
 		return map[string]any{"items": items}, err

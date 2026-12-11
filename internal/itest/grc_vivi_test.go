@@ -149,7 +149,11 @@ func TestGRCControlliVivi(t *testing.T) {
 	for _, r := range missing[:3] {
 		ids, refs = append(ids, obj(r)["id"]), append(refs, obj(r)["ref"])
 	}
-	if s := co.do("POST", "/api/v1/grc/mapping/suggestions", map[string]any{"requirements": ids}, http.StatusOK); s["items"] == nil {
+	var sug map[string]any
+	silent(t, co, "suggerimenti di mappatura", func() {
+		sug = co.do("POST", "/api/v1/grc/mapping/suggestions", map[string]any{"requirements": ids}, http.StatusOK)
+	})
+	if s := sug; s["items"] == nil {
 		t.Fatalf("suggerimenti: %v", s)
 	}
 	aud.do("POST", "/api/v1/grc/mapping/bulk", map[string]any{"control": key, "requirements": refs}, http.StatusForbidden)

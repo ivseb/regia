@@ -242,7 +242,7 @@ func (s *Server) notify(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		if rec.status >= 300 || *silent || !strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/api/v1/auth/") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1/me") || strings.HasPrefix(r.URL.Path, "/api/v1/conditions/") ||
-			strings.HasSuffix(r.URL.Path, "/preview") || r.URL.Query().Get("dry_run") == "true" ||
+			strings.HasSuffix(r.URL.Path, "/preview") || strings.HasSuffix(r.URL.Path, "/anteprima") || r.URL.Query().Get("dry_run") == "true" ||
 			// Effetto di una modifica alle regole delle pipeline: un calcolo, niente di salvato.
 			r.URL.Path == "/api/v1/devsecops/policy/impact" ||
 			// Letture delle notifiche e osservatori riguardano solo chi li modifica.

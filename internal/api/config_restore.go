@@ -388,6 +388,10 @@ func (s *Server) configRestore(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	dry := r.URL.Query().Get("dry") == "1"
+	if dry {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
+	}
 	tenantJSON(s, w, r, p, dry, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
 		a := actorOf(r, p)

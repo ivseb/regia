@@ -100,6 +100,10 @@ func (s *Server) publishSlots(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	if in.Preview {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
+	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.SlotsResult, error) {
 		return s.gov.PublishSlots(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
@@ -110,6 +114,10 @@ func (s *Server) moveSlots(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var in governance.SlotsMoveInput
 	if !decodeJSON(w, r, &in) {
 		return
+	}
+	if in.Preview {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
 	}
 	tenantJSON(s, w, r, p, in.Preview, http.StatusOK, func(tx pgx.Tx) (*governance.SlotsMoveResult, error) {
 		return s.gov.MoveSlots(r.Context(), tx, actorOf(r, p), in)

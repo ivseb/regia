@@ -383,6 +383,10 @@ func (s *Server) bulkRun(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	if in.DryRun {
+		// È un'anteprima: nulla cambia, non si avvisano le pagine aperte (events.go).
+		quiet(r)
+	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*work.BulkResult, error) {
 		return s.work.Bulk(r.Context(), tx, actorOf(r, p), in)
 	})

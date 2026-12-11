@@ -98,7 +98,10 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 
 	// Il gate nei rilasci: una versione senza change è bloccata dalla regola, con il suo nome unico.
 	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nBOT;Bottega;alta\n"}, http.StatusOK)
-	out := admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0", "environment": "prod"}}}, http.StatusOK)
+	var out map[string]any
+	silent(t, admin, "gate di un rilascio", func() {
+		out = admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0", "environment": "prod"}}}, http.StatusOK)
+	})
 	gs := list(out["items"])
 	if len(gs) != 1 || obj(gs[0])["blocked"] != true || obj(gs[0])["environment"] != "prod" {
 		t.Fatalf("gate del rilascio: %v", out)

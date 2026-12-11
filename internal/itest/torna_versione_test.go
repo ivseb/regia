@@ -188,7 +188,10 @@ func TestRipristinaValori(t *testing.T) {
 	}
 	last, first := seqOf(ev[0]), seqOf(ev[1])
 	// Anteprima: cambia un solo valore (9 → 5), nessuna modifica dopo.
-	pv := adm.do("POST", restore(last, true), nil, http.StatusOK)
+	var pv map[string]any
+	silent(t, adm, "anteprima del ripristino", func() {
+		pv = adm.do("POST", restore(last, true), nil, http.StatusOK)
+	})
 	ch := asList(pv["changes"])
 	if len(ch) != 1 || asObj(ch[0])["field"] != "matrix.critical.high" || asObj(ch[0])["from"] != "9" || asObj(ch[0])["to"] != "5" || pv["newer"] != 0.0 || pv["restored"] != false {
 		t.Fatalf("anteprima: %v", pv)
@@ -201,7 +204,11 @@ func TestRipristinaValori(t *testing.T) {
 	nessuno.do("POST", restore(last, true), nil, http.StatusForbidden)
 	rm.do("POST", restore(last, false), nil, http.StatusForbidden)
 	// Il ripristino: i valori tornano quelli di prima, e l'audit lo lega all'evento.
-	if r := dso.do("POST", restore(last, false), nil, http.StatusOK); r["restored"] != true {
+	var done map[string]any
+	announced(t, dso, "ripristino dei valori", func() {
+		done = dso.do("POST", restore(last, false), nil, http.StatusOK)
+	})
+	if r := done; r["restored"] != true {
 		t.Fatalf("ripristino: %v", r)
 	}
 	if got := days(asObj(adm.do("GET", "/api/v1/devsecops/vuln/config", nil, http.StatusOK)["policy"]), "critical", "high"); got != 5.0 {

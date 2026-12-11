@@ -125,7 +125,10 @@ func TestAzioniPronteDomanda(t *testing.T) {
 
 	// L'anteprima descrive e non scrive: né versioni né bozza.
 	v0 := nVersions(lead1, "quest_uno")
-	pre := lead1.do("POST", AP+"domanda/anteprima", add, http.StatusOK)
+	var pre map[string]any
+	silent(t, lead1, "anteprima di un'azione pronta", func() {
+		pre = lead1.do("POST", AP+"domanda/anteprima", add, http.StatusOK)
+	})
 	if pre["applied"] != false || !strings.Contains(sentences(pre), "I backup sono cifrati?") || nVersions(lead1, "quest_uno") != v0 {
 		t.Fatalf("anteprima: %v", pre)
 	}
