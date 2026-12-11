@@ -32,7 +32,7 @@ export function adminApproval(detail: ElementDetail) {
 }
 
 /** outcome: dice che cosa fanno «Rinvia» e «Respingi»; in Finanza no, perché un budget respinto torna in bozza. */
-export function DecidiPasso({ step, onDone, onOpen, outcome = true }: { step: Step; onDone: () => void; onOpen?: (open: boolean) => void; outcome?: boolean }) {
+export function DecidiPasso({ step, onDone, onOpen, outcome = true, subject = "stage_gate" }: { step: Step; onDone: () => void; onOpen?: (open: boolean) => void; outcome?: boolean; /** Di che approvazione si tratta: «Respingi la chiude: non si farà» vale solo per una richiesta (K15). */ subject?: string }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   useEffect(() => onOpen?.(mode !== null), [mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,7 +66,7 @@ export function DecidiPasso({ step, onDone, onOpen, outcome = true }: { step: St
           <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
           <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
         </div>
-        {outcome && <p className="m-0 max-w-2xl text-[12px] text-muted">{t("aperti.b.rinvia.approvazione")}</p>}
+        {outcome && <p className="m-0 max-w-2xl text-[12px] text-muted">{t(subject === "stage_gate" ? "aperti.b.rinvia.approvazione" : subject === "exception" ? "aperti.b.rinvia.deroga" : "aperti.b.rinvia.altro")}</p>}
         </div>
       ) : (
         <form

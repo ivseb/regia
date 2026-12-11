@@ -202,7 +202,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
-            <StepRow key={st.id} step={st} refKey={detail.element.key || detail.element.id} withdrawn={r.status === "cancelled"} onDone={onDone} />
+            <StepRow key={st.id} step={st} refKey={detail.element.key || detail.element.id} withdrawn={r.status === "cancelled"} subject={r.subject ?? "stage_gate"} onDone={onDone} />
           ))}
           {r.steps.some((st) => st.decision === "approved_with_conditions") && <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />}
           {r.subject === "budget" && r.steps[0] && (
@@ -224,7 +224,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   );
 }
 
-function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: string; withdrawn: boolean; onDone: () => void }) {
+function StepRow({ step, refKey, withdrawn, subject, onDone }: { step: Step; refKey: string; withdrawn: boolean; subject: string; onDone: () => void }) {
   const t = useT();
   const [deciding, setDeciding] = useState(false);
   const done = step.decision !== "pending";
@@ -271,7 +271,7 @@ function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: stri
       )}
       {step.can_decide && (
         <div className="pl-4 md:pl-7">
-          <DecidiPasso step={step} onDone={onDone} onOpen={setDeciding} />
+          <DecidiPasso step={step} onDone={onDone} onOpen={setDeciding} subject={subject} />
         </div>
       )}
     </div>
