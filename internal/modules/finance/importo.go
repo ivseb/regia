@@ -164,7 +164,7 @@ func (s *Service) AllocationForDecision(ctx context.Context, tx pgx.Tx, actor en
 	out := &AllocationDecision{}
 	err := withFinance(ctx, tx, func() error {
 		// Le stesse somme di ElementAllocations, ma per il nodo del budget (anche se non è quello proposto dall'unità richiedente).
-		return tx.QueryRow(ctx, `select coalesce(u.name, nullif(coalesce(e.ref, ''), ''), nullif(a.name, ''), 'Plafond'),
+		return tx.QueryRow(ctx, `select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, nullif(a.name, ''), 'Plafond'),
 				coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
 				coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 				          where c.parent_id = a.id), 0),

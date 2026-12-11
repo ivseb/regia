@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/i18n"
 )
 
 // Riservatezza della singola richiesta (migrazione 0167, docs/sviluppo/riservatezza.md).
@@ -29,6 +30,22 @@ import (
 func ConfOK(a string) string {
 	return "(" + a + ".confidential_root_id is null or conf_viewer_ok(" + a + ".confidential_root_id))"
 }
+
+// ConfText è l'espressione SQL che dà expr se l'elemento con alias a si può vedere, altrimenti un testo vuoto.
+// Serve dove una voce riservata resta nell'elenco perché conta nei totali (budget, costi, ore), ma chiave,
+// titolo e testi liberi non devono uscire: la riga porta «restricted» e l'interfaccia scrive «Voce riservata».
+func ConfText(a, expr string) string {
+	return "case when " + ConfOK(a) + " then " + expr + " else '' end"
+}
+
+// ConfName è come ConfText ma, al posto del nome nascosto, scrive ConfLabel: per i nomi che finiscono dentro una
+// frase o un percorso, dove la riga non può portare «restricted».
+func ConfName(ctx context.Context, a, expr string) string {
+	return "case when " + ConfOK(a) + " then " + expr + " else '" + ConfLabel(ctx) + "' end"
+}
+
+// ConfLabel è il nome che si legge al posto di una voce riservata, nella lingua del contesto.
+func ConfLabel(ctx context.Context) string { return i18n.Tc(ctx, "engine.restricted") }
 
 // confBypass: chi vede ogni riservata (amministratore e auditor) o non è una persona.
 func confBypass(actor Actor) bool {
@@ -82,8 +99,10 @@ type Confidentiality struct {
 	Inherited bool         `json:"inherited"`
 	Members   []ConfHolder `json:"members"`
 	Groups    []ConfHolder `json:"groups"`
-	// CanEdit: l'attore può marcare, smarcare e cambiare l'elenco.
+	// CanEdit: l'attore può marcare e cambiare l'elenco.
 	CanEdit bool `json:"can_edit"`
+	// CanRemove: l'attore può togliere la riservatezza (confCanRemove); sempre falso se non c'è o si eredita.
+	CanRemove bool `json:"can_remove"`
 }
 
 // ConfidentialityOf legge lo stato di riservatezza dell'elemento per l'attore.
@@ -120,6 +139,11 @@ func (s *Service) ConfidentialityOf(ctx context.Context, tx pgx.Tx, actor Actor,
 		}
 	}
 	out.CanEdit = confCanEdit(actor, el) && (!out.On || !out.Inherited)
+	if out.On && !out.Inherited {
+		if out.CanRemove, err = confCanRemove(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 
@@ -132,17 +156,43 @@ func confCanEdit(actor Actor, el *Element) bool {
 	return canWrite(actor, el)
 }
 
+// confCanRemove: togliere la riservatezza espone l'elemento a tutti, quindi non basta poterlo modificare. Può farlo
+// chi l'ha messa (l'ultima volta che è stata messa), il responsabile dell'elemento (l'assegnatario, o chi ne ha un
+// ruolo di responsabilità: correctionRoles) e l'amministratore.
+func confCanRemove(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bool, error) {
+	if actor.MemberID == "" {
+		return false, nil
+	}
+	if actor.Has("*") || actor.Has("tenant.admin") || (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) {
+		return true, nil
+	}
+	var mine bool
+	if err := tx.QueryRow(ctx, `select coalesce((select a.actor_id = $2::uuid from activities a
+		where a.element_id = $1 and a.kind = 'confidential' and a.added->>'change' = 'on' order by a.id desc limit 1), false)`,
+		el.ID, actor.MemberID).Scan(&mine); err != nil || mine {
+		return mine, err
+	}
+	return HasRole(ctx, tx, el.ID, actor.MemberID, correctionRoles[el.TypeKey])
+}
+
 // SetConfidential marca (on) o smarca la richiesta e imposta chi la vede. La propagazione ai
 // discendenti si ferma alle radici annidate (un figlio marcato a sua volta): il loro elenco
 // resta, anche quando la madre si smarca. Non si può marcare un
 // elemento già riservato da un genitore: si cambia la radice. Chi marca resta nell'elenco se
-// altrimenti perderebbe la vista. Ogni cambio va nell'audit e nella storia.
+// altrimenti perderebbe la vista. Smarcare è più stretto di marcare (confCanRemove). Ogni cambio va nell'audit e
+// nella storia.
 func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, on bool, members, groups []string) (*Confidentiality, error) {
 	el, err := s.lockForWrite(ctx, tx, actor, elementID)
 	if err != nil {
 		return nil, err
 	}
-	if !confCanEdit(actor, el) || actor.MemberID == "" {
+	allowed := confCanEdit(actor, el) && actor.MemberID != ""
+	if !on {
+		if allowed, err = confCanRemove(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+	}
+	if !allowed {
 		return nil, ErrForbidden
 	}
 	var root *string

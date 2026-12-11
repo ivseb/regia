@@ -12,6 +12,7 @@ import (
 func init() {
 	i18n.Register(map[string]i18n.Msg{
 		"engine.system":      {It: "Sistema", En: "System"},
+		"engine.restricted":  {It: "Voce riservata", En: "Restricted item"},
 		"engine.role_prefix": {It: "Ruolo", En: "Role"},
 	})
 }

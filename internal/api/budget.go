@@ -248,7 +248,7 @@ func (s *Server) periodRoot(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 func (s *Server) closePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.ClosurePreview, error) {
-		return s.fin.ClosePreview(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return s.fin.ClosePreview(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"))
 	})
 }
 
@@ -287,7 +287,7 @@ func (s *Server) listClosures(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		ctx := r.Context()
+		ctx := langCtx(r.Context(), tx, p)
 		pid := r.URL.Query().Get("period_id")
 		per, err := s.fin.Periods(ctx, tx, "")
 		if err != nil {
@@ -361,7 +361,7 @@ func (s *Server) setAllocationAmount(w http.ResponseWriter, r *http.Request, p *
 
 func (s *Server) allocationMovements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.fin.Movements(r.Context(), tx, r.PathValue("id"))
+		items, err := s.fin.Movements(langCtx(r.Context(), tx, p), tx, r.PathValue("id"))
 		return map[string]any{"items": items}, err
 	})
 }
@@ -372,7 +372,7 @@ func (s *Server) distributePreview(w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.DistPreview, error) {
-		return s.fin.DistributePreview(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+		return s.fin.DistributePreview(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
@@ -382,13 +382,13 @@ func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return
 	}
 	budgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.DistPreview, error) {
-		return s.fin.Distribute(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+		return s.fin.Distribute(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
 func (s *Server) listAllocTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.fin.AllocTransfers(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("period_id"))
+		items, err := s.fin.AllocTransfers(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.URL.Query().Get("period_id"))
 		return map[string]any{"items": items}, err
 	})
 }
@@ -399,14 +399,14 @@ func (s *Server) createAllocTransfer(w http.ResponseWriter, r *http.Request, p *
 		return
 	}
 	budgetJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.AllocTransfer, error) {
-		return s.fin.CreateAllocTransfer(r.Context(), tx, actorOf(r, p), in)
+		return s.fin.CreateAllocTransfer(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in)
 	})
 }
 
 func (s *Server) elementAllocations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q := r.URL.Query()
-		return s.fin.ElementAllocations(r.Context(), tx, finance.ElementAllocationQuery{Element: q.Get("element_id"), FiscalYear: q.Get("fiscal_year_id"), BudgetID: q.Get("budget_id")})
+		return s.fin.ElementAllocations(langCtx(r.Context(), tx, p), tx, finance.ElementAllocationQuery{Element: q.Get("element_id"), FiscalYear: q.Get("fiscal_year_id"), BudgetID: q.Get("budget_id")})
 	})
 }
 

@@ -31,7 +31,9 @@ type Baseline struct {
 
 // BaselineRow è una richiesta come stava al momento della fotografia.
 type BaselineRow struct {
-	ElementID     string   `json:"element_id"`
+	ElementID string `json:"element_id"`
+	// Restricted: la richiesta è riservata per chi guarda; conta nei totali ma non si nomina.
+	Restricted    bool     `json:"restricted,omitempty"`
 	Rank          int      `json:"rank"`
 	Key           string   `json:"key"`
 	Title         string   `json:"title"`
@@ -235,16 +237,18 @@ func (c *Campaigns) baseline(ctx context.Context, tx pgx.Tx, id string, rows boo
 	if !rows {
 		return &b, nil
 	}
-	rs, err := tx.Query(ctx, `select i.element_id::text, i.rank, i.ref, i.title, i.group_value, i.subgroup_value, i.score::float8, i.amount_cents, i.amount_source, i.inside, i.state,
+	rs, err := tx.Query(ctx, `select i.element_id::text, not coalesce(`+engine.ConfOK("e")+`, true), i.rank,
+			case when `+engine.ConfOK("e")+` is false then '' else i.ref end, case when `+engine.ConfOK("e")+` is false then '' else i.title end, i.group_value, i.subgroup_value, i.score::float8, i.amount_cents, i.amount_source, i.inside, i.state,
 			coalesce((select name from options where id::text = i.group_value), (select title from elements where id::text = i.group_value), i.group_value, ''),
 			coalesce((select name from options where id::text = i.subgroup_value), (select title from elements where id::text = i.subgroup_value), i.subgroup_value, '')
-		from portfolio_baseline_items i where i.baseline_id = $1 order by i.rank`, id)
+		from portfolio_baseline_items i left join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id
+		where i.baseline_id = $1 order by i.rank`, id)
 	if err != nil {
 		return nil, err
 	}
 	b.Rows, err = pgx.CollectRows(rs, func(r pgx.CollectableRow) (BaselineRow, error) {
 		var x BaselineRow
-		err := r.Scan(&x.ElementID, &x.Rank, &x.Key, &x.Title, &x.Group, &x.Subgroup, &x.Score, &x.AmountCents, &x.AmountSource, &x.Inside, &x.State, &x.GroupLabel, &x.SubgroupLabel)
+		err := r.Scan(&x.ElementID, &x.Restricted, &x.Rank, &x.Key, &x.Title, &x.Group, &x.Subgroup, &x.Score, &x.AmountCents, &x.AmountSource, &x.Inside, &x.State, &x.GroupLabel, &x.SubgroupLabel)
 		return x, err
 	})
 	if b.Rows == nil {

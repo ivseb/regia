@@ -142,7 +142,7 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 			l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: pid, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
 				AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
 			if n.ElementID != nil {
-				_ = tx.QueryRow(ctx, "select coalesce(ref, '') from elements where id = $1", *n.ElementID).Scan(&l.ElementKey)
+				_ = tx.QueryRow(ctx, "select "+engine.ConfText("e", "coalesce(e.ref, '')")+" from elements e where e.id = $1", *n.ElementID).Scan(&l.ElementKey)
 			}
 			if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
 				l.ParentLabel = path[len(path)-1]

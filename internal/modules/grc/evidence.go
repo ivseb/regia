@@ -536,21 +536,23 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 // EvidenceView è il dettaglio di un'evidenza.
 type EvidenceView struct {
 	EvidenceRef
-	Note        string          `json:"note"`
-	URL         string          `json:"url"`
-	Page        *ElementLink    `json:"page"`
-	Source      string          `json:"source"`
-	Collector   string          `json:"collector"`
-	ExternalRef string          `json:"external_ref"`
-	ValidFrom   time.Time       `json:"valid_from"`
-	ValidatedAt *time.Time      `json:"validated_at"`
-	Signature   string          `json:"signature"`
-	SignatureOK bool            `json:"signature_ok"`
-	StatusNote  string          `json:"status_note"`
-	CreatedBy   string          `json:"created_by"`
-	Linked      []LinkedControl `json:"linked_controls"`
-	Attachments int             `json:"attachments"`
-	Can         EvidenceCan     `json:"can"`
+	Note string       `json:"note"`
+	URL  string       `json:"url"`
+	Page *ElementLink `json:"page"`
+	// PageRestricted: l'evidenza è una pagina che chi guarda non può leggere; c'è, ma non si dice quale.
+	PageRestricted bool            `json:"page_restricted,omitempty"`
+	Source         string          `json:"source"`
+	Collector      string          `json:"collector"`
+	ExternalRef    string          `json:"external_ref"`
+	ValidFrom      time.Time       `json:"valid_from"`
+	ValidatedAt    *time.Time      `json:"validated_at"`
+	Signature      string          `json:"signature"`
+	SignatureOK    bool            `json:"signature_ok"`
+	StatusNote     string          `json:"status_note"`
+	CreatedBy      string          `json:"created_by"`
+	Linked         []LinkedControl `json:"linked_controls"`
+	Attachments    int             `json:"attachments"`
+	Can            EvidenceCan     `json:"can"`
 }
 
 // LinkedControl è un controllo a cui l'evidenza è collegata, con il grado dichiarato.
@@ -643,7 +645,14 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	v.ExternalRef = deref(ext)
+	readable := false
 	if r.page != "" {
+		if readable, err = s.eng.CanRead(ctx, tx, actor, r.page); err != nil {
+			return nil, err
+		}
+		v.PageRestricted = !readable
+	}
+	if readable {
 		pg := &ElementLink{}
 		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.id = $1`, r.page).Scan(&pg.ID, &pg.Key, &pg.Title); err == nil {

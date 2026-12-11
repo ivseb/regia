@@ -24,6 +24,7 @@ export default {
   "riservatezza.removed": "Done: the request no longer has restricted access.",
   "riservatezza.remove": "Remove restricted access",
   "riservatezza.removeConfirm": "Remove restricted access? From now on everyone who can read requests can see this one again.",
+  "riservatezza.removeWho": "Only the person who restricted access, the person responsible or the administrator can lift the restriction.",
   "riservatezza.keepMe": "You stay on the list even if you don't pick yourself: you can't lose sight of your own request.",
   "riservatezza.readOnly": "Only people who can edit the request change the list.",
   "riservatezza.history.on": "restricted access to the request",

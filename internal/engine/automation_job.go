@@ -567,7 +567,7 @@ func (s *Service) RuleRuns(ctx context.Context, tx pgx.Tx, actor Actor, processK
 	rows, err := tx.Query(ctx, `select coalesce(e.ref, ''), e.title, rr.occurrence, coalesce(v.number, 0), rr.status, rr.note, rr.fired_at
 		from rule_runs rr
 		join process_definitions p on p.tenant_id = rr.tenant_id and p.id = rr.process_id
-		join elements e on e.tenant_id = rr.tenant_id and e.id = rr.element_id
+		join elements e on e.tenant_id = rr.tenant_id and e.id = rr.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join process_versions v on v.tenant_id = rr.tenant_id and v.id = rr.version_id
 		where (p.key = $1 or p.id::text = $1) and rr.rule_key = $2 and rr.status <> 'skipped'

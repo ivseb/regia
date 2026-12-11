@@ -318,6 +318,7 @@ function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
           ))}
         </ul>
       )}
+      {d.partial && <p className="m-0 text-[12.5px] text-muted">{tr("lavoro.worksections.hoursPartial")}</p>}
       <ErrorNote error={remove.error} />
       {d.can_log &&
         (adding ? (

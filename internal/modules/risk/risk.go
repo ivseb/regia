@@ -334,8 +334,19 @@ func scanRefs(rows pgx.Rows) ([]Ref, error) {
 	return out, err
 }
 
-// targetsOf: elementi collegati da relKey nel verso indicato (outward: l'elemento è la sorgente).
+// targetsOf: elementi collegati da relKey nel verso indicato (outward: l'elemento è la sorgente), tra quelli che chi
+// guarda può vedere.
 func targetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
+	return linkedBy(ctx, tx, relKey, elementID, outward, " and "+engine.ConfOK("e"))
+}
+
+// allTargetsOf: come targetsOf, anche quelli riservati per chi guarda; per i calcoli che non devono dipendere da chi
+// li fa, mai per mostrarli.
+func allTargetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
+	return linkedBy(ctx, tx, relKey, elementID, outward, "")
+}
+
+func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool, where string) ([]Ref, error) {
 	join := "r.target_id = e.id where r.source_id = $2"
 	if !outward {
 		join = "r.source_id = e.id where r.target_id = $2"
@@ -343,7 +354,7 @@ func targetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward
 	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
 		join relations r on r.tenant_id = e.tenant_id and `+join+`
 		  and r.type_id = (select id from relation_types where key = $1)
-		  and e.deleted_at is null
+		  and e.deleted_at is null`+where+`
 		order by t.key, e.title limit 500`, relKey, elementID)
 	if err != nil {
 		return nil, err

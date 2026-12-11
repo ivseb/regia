@@ -10,7 +10,7 @@ import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
 import { ConfirmButton } from "../adminUi";
-import { statusLabel, versionLabel } from "../finance-ui";
+import { VoceRiservata, statusLabel, versionLabel } from "../finance-ui";
 import { mny } from "./budget-ui";
 
 /** Il nodo con i budget degli altri già inviati ma non ancora decisi (pending_cents, non ancora nel tipo condiviso). */
@@ -195,8 +195,10 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
         {list.map((b) => (
           <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
             <span className="min-w-0">
-              <Link to="/e/$key" params={{ key: b.element_key }} className="font-mono text-accent no-underline hover:underline">{b.element_key}</Link>{" "}
-              <span className="break-words">{b.element_title}</span>
+              {b.restricted ? <VoceRiservata /> : <>
+                <Link to="/e/$key" params={{ key: b.element_key }} className="font-mono text-accent no-underline hover:underline">{b.element_key}</Link>{" "}
+                <span className="break-words">{b.element_title}</span>
+              </>}
             </span>
             <span className="text-right font-mono tabular" title={t("budget.link.col.total")}>{mny(b.total_cents, cur)}</span>
             <span className="text-[12px] text-muted">

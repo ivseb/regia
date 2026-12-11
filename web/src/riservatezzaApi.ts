@@ -16,6 +16,8 @@ export type Confidentiality = {
   members: ConfHolder[];
   groups: ConfHolder[];
   can_edit: boolean;
+  /** Può togliere l'accesso ristretto: chi l'ha messo, il responsabile dell'elemento, l'amministratore. */
+  can_remove: boolean;
 };
 
 export type ConfidentialityInput = { on: boolean; members?: string[]; groups?: string[] };

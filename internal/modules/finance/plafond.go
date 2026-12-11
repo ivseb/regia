@@ -49,7 +49,9 @@ type UnassignedBudget struct {
 	Version      int    `json:"version"`
 	ElementKey   string `json:"element_key"`
 	ElementTitle string `json:"element_title"`
-	TotalCents   int64  `json:"total_cents"`
+	// Restricted: il budget è di una richiesta riservata che chi guarda non vede.
+	Restricted bool  `json:"restricted,omitempty"`
+	TotalCents int64 `json:"total_cents"`
 }
 
 // YearTotals sono i numeri del plafond dell'esercizio, gli stessi di «Finanza»: approvati = tutti i budget approvati
@@ -77,17 +79,17 @@ func (s *Service) YearTotalsOf(ctx context.Context, tx pgx.Tx, fyID string) (*Ye
 			v := *out.EnvelopeCents - out.ApprovedCents
 			out.ResidualCents = &v
 		}
-		rows, err := tx.Query(ctx, `select b.id::text, b.kind, b.version, coalesce(e.ref, ''), coalesce(e.title, ''),
+		rows, err := tx.Query(ctx, `select b.id::text, b.kind, b.version, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "coalesce(e.title, '')")+`, not `+engine.ConfOK("e")+`,
 				coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
 			from budgets b left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 			where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
-			order by 6 desc, e.ref`, fyID)
+			order by 7 desc, b.id`, fyID)
 		if err != nil {
 			return err
 		}
 		out.Unassigned, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (UnassignedBudget, error) {
 			var u UnassignedBudget
-			err := r.Scan(&u.ID, &u.Kind, &u.Version, &u.ElementKey, &u.ElementTitle, &u.TotalCents)
+			err := r.Scan(&u.ID, &u.Kind, &u.Version, &u.ElementKey, &u.ElementTitle, &u.Restricted, &u.TotalCents)
 			return u, err
 		})
 		for _, u := range out.Unassigned {

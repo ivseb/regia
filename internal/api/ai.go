@@ -110,8 +110,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 			}
 			return &mcpserver.Caller{TenantID: p.TenantID, Actor: actorOf(r, p), ReadOnly: p.ReadOnly()}
 		},
-		Changed: func(tenantID, memberID string) {
-			s.events.publish(tenantID, Event{Kind: "changed", Path: MCPPath, Actor: memberID, At: time.Now().UnixMilli()})
+		Changed: func(tenantID, _ string) {
+			s.events.publish(tenantID, Event{Kind: "changed", Path: MCPPath, At: time.Now().UnixMilli()}, nil)
 		},
 		ModulesOff: s.modulesOff,
 		// Senza token valido il 401 indica i metadati OAuth della risorsa protetta (oauth.go).

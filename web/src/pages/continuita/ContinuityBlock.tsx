@@ -294,15 +294,19 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
       <ul className="m-0 flex list-none flex-col p-0">
         {plans.map((p) => (
           <li key={p.page.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1 text-[12.5px]">
-            <Link to="/documenti/$key" params={{ key: p.page.key }} className="min-w-0 flex-[1_1_180px]">
-              {p.page.title}
-            </Link>
+            {p.page.key ? (
+              <Link to="/documenti/$key" params={{ key: p.page.key }} className="min-w-0 flex-[1_1_180px]">
+                {p.page.title}
+              </Link>
+            ) : (
+              <span className="min-w-0 flex-[1_1_180px] text-muted">{p.page.title}</span>
+            )}
             {p.approved ? (
               <span className="text-ok">{t("continuita.block.planApproved", { v: p.approved_version ?? "—" })}</span>
             ) : (
               <span className="font-semibold text-flag">{t("continuita.block.planNotApproved")}</span>
             )}
-            {can.write && (
+            {can.write && p.page.key && (
               <button type="button" className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger" disabled={remove.isPending} onClick={() => remove.mutate(p)}>
                 {t("continuita.block.unlinkPlan")}
               </button>

@@ -670,7 +670,7 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if r.Cause != nil {
 		f.Set("causa", causes[*r.Cause], *r.Cause)
 	}
-	impacted, err := targetsOf(ctx, tx, RelImpacts, el.ID, true)
+	impacted, err := allTargetsOf(ctx, tx, RelImpacts, el.ID, true)
 	if err != nil {
 		return err
 	}
@@ -1346,7 +1346,7 @@ func correctiveActions(ctx context.Context, tx pgx.Tx, incidentID string) ([]Act
 		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 		left join members m on m.tenant_id = e.tenant_id and m.id = e.assignee_id
-		where r.target_id = $1 and e.deleted_at is null order by e.created_at`, incidentID, RelCorrective)
+		where r.target_id = $1 and e.deleted_at is null and `+engine.ConfOK("e")+` order by e.created_at`, incidentID, RelCorrective)
 	if err != nil {
 		return nil, err
 	}

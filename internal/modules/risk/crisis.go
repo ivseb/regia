@@ -188,7 +188,7 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 				a.OtherIncidents = append(a.OtherIncidents, o)
 			}
 		}
-		if a.Runbooks, err = documentsOf(ctx, tx, imp.ID); err != nil {
+		if a.Runbooks, err = s.documentsOf(ctx, tx, actor, imp.ID); err != nil {
 			return nil, err
 		}
 		if a.Dependents, err = dependentsOf(ctx, tx, imp.ID); err != nil {
@@ -249,16 +249,35 @@ func lastUpdate(events []Event) *time.Time {
 	return last
 }
 
-func documentsOf(ctx context.Context, tx pgx.Tx, appID string) ([]Ref, error) {
+// documentsOf: i documenti dell'applicazione che chi guarda può leggere (una pagina di uno spazio riservato, o una
+// riservata, non si nomina), al massimo quattro, prima quelli che servono in emergenza.
+func (s *Service) documentsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) ([]Ref, error) {
 	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
 		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'documents'
 		where r.target_id = $1 and e.deleted_at is null and t.key = 'page'
-		order by (lower(e.title) ~ 'runbook|ripristino|disaster|continuit|recovery') desc, e.title limit 4`, appID)
+		order by (lower(e.title) ~ 'runbook|ripristino|disaster|continuit|recovery') desc, e.title limit 100`, appID)
 	if err != nil {
 		return nil, err
 	}
-	return scanRefs(rows)
+	all, err := scanRefs(rows)
+	if err != nil {
+		return nil, err
+	}
+	out := []Ref{}
+	for _, d := range all {
+		ok, err := s.eng.CanRead(ctx, tx, actor, d.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, d)
+		}
+		if len(out) == 4 {
+			break
+		}
+	}
+	return out, nil
 }
 
 // dependentsOf: applicazioni che dipendono direttamente da questa, secondo il verso dei tipi di dipendenza.

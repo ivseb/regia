@@ -1,28 +1,33 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
 )
 
 // Aggiornamenti in tempo reale (Server-Sent Events). Dopo ogni modifica riuscita
 // nell'API si avvisano i client collegati allo stesso tenant, che ricaricano i dati
-// visibili. L'evento non contiene dati, solo "qualcosa è cambiato qui": i permessi
-// restano quelli delle normali letture.
+// visibili. L'evento non contiene dati, né quale risorsa è cambiata né chi l'ha cambiata:
+// solo che cosa si è fatto («/api/v1/elements/{id}/comments»). Se la risorsa è un elemento
+// riservato, arriva solo a chi lo può vedere (eventAudience).
 //
 // Il broker è in memoria: basta con un'istanza; con più istanze servirà LISTEN/NOTIFY.
 
 type Event struct {
-	Kind  string `json:"kind"`  // changed
-	Path  string `json:"path"`  // risorsa modificata, es. /api/v1/elements/…/schedule
-	Actor string `json:"actor"` // membro che ha fatto la modifica
-	At    int64  `json:"at"`
+	Kind string `json:"kind"` // changed
+	Path string `json:"path"` // rotta usata, senza identificativi: es. /api/v1/elements/{id}/schedule
+	At   int64  `json:"at"`
 	// Soft: modifica ad alta frequenza che le cache con ritardo tollerato (cruscotto) possono
 	// non vedere subito; non viaggia verso i client.
 	Soft bool `json:"-"`
@@ -30,7 +35,7 @@ type Event struct {
 
 type hub struct {
 	mu     sync.Mutex
-	subs   map[string]map[chan Event]struct{} // tenant → abbonati
+	subs   map[string]map[chan Event]string // tenant → abbonati, ciascuno con la persona che ascolta
 	closed bool
 	done   chan struct{}
 	// gen conta le modifiche per tenant: invalida le cache in memoria (cruscotto, report.go).
@@ -40,16 +45,16 @@ type hub struct {
 }
 
 func newHub() *hub {
-	return &hub{subs: map[string]map[chan Event]struct{}{}, done: make(chan struct{}), gen: map[string]uint64{}, strict: map[string]uint64{}}
+	return &hub{subs: map[string]map[chan Event]string{}, done: make(chan struct{}), gen: map[string]uint64{}, strict: map[string]uint64{}}
 }
 
-func (h *hub) subscribe(tenant string) (chan Event, func()) {
+func (h *hub) subscribe(tenant, member string) (chan Event, func()) {
 	ch := make(chan Event, 16)
 	h.mu.Lock()
 	if h.subs[tenant] == nil {
-		h.subs[tenant] = map[chan Event]struct{}{}
+		h.subs[tenant] = map[chan Event]string{}
 	}
-	h.subs[tenant][ch] = struct{}{}
+	h.subs[tenant][ch] = member
 	h.mu.Unlock()
 	return ch, func() {
 		h.mu.Lock()
@@ -61,14 +66,32 @@ func (h *hub) subscribe(tenant string) (chan Event, func()) {
 	}
 }
 
-func (h *hub) publish(tenant string, ev Event) {
+// listeners: le persone collegate del tenant, senza ripetizioni.
+func (h *hub) listeners(tenant string) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	seen, out := map[string]bool{}, []string{}
+	for _, m := range h.subs[tenant] {
+		if m != "" && !seen[m] {
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// publish conta la modifica e avvisa chi ascolta; hidden (può mancare) sono le persone che non devono saperne nulla.
+func (h *hub) publish(tenant string, ev Event, hidden map[string]bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.gen[tenant]++
 	if !ev.Soft {
 		h.strict[tenant]++
 	}
-	for ch := range h.subs[tenant] {
+	for ch, member := range h.subs[tenant] {
+		if hidden[member] {
+			continue
+		}
 		select {
 		case ch <- ev:
 		default: // client lento: perde l'evento, ricaricherà al prossimo
@@ -110,7 +133,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
-	ch, cancel := s.events.subscribe(p.TenantID)
+	ch, cancel := s.events.subscribe(p.TenantID, p.MemberID)
 	defer cancel()
 	fmt.Fprint(w, "retry: 3000\n\n")
 	_ = rc.Flush()
@@ -132,6 +155,53 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return
 		}
 	}
+}
+
+var (
+	uuidSegment = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+	refSegment  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*-[0-9]+$`)
+)
+
+// hiddenFrom: fra le persone collegate, quelle che non vedono uno degli elementi riservati nominati nel percorso.
+// Chi lavora su un elemento riservato non deve farlo sapere a loro, nemmeno come «qualcosa è cambiato». Se non si
+// riesce a saperlo, nel dubbio non si avvisa nessuno: lo schermo si aggiorna al prossimo giro.
+func (s *Server) hiddenFrom(ctx context.Context, tenant, path string) map[string]bool {
+	ids, refs := []string{}, []string{}
+	for _, seg := range strings.Split(path, "/") {
+		switch {
+		case uuidSegment.MatchString(seg):
+			ids = append(ids, seg)
+		case refSegment.MatchString(seg):
+			refs = append(refs, strings.ToUpper(seg))
+		}
+	}
+	people := s.events.listeners(tenant)
+	if len(people) == 0 || len(ids)+len(refs) == 0 {
+		return nil
+	}
+	// La modifica è già scritta: l'avviso parte anche se chi l'ha fatta ha chiuso la connessione.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	out := map[string]bool{}
+	err := s.db.InTenant(ctx, tenant, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `with roots as (
+				select e.confidential_root_id as id from elements e
+				where e.confidential_root_id is not null and (e.id = any($1::uuid[]) or e.id in (select element_ref_id(x) from unnest($2::text[]) x)))
+			select m::text from unnest($3::uuid[]) m where exists (select 1 from roots r where not conf_can_see(r.id, m))`, ids, refs, people)
+		if err != nil {
+			return err
+		}
+		var m string
+		_, err = pgx.ForEachRow(rows, []any{&m}, func() error { out[m] = true; return nil })
+		return err
+	})
+	if err != nil {
+		s.log.Error("destinatari dell'aggiornamento in tempo reale", "errore", err)
+		for _, m := range people {
+			out[m] = true
+		}
+	}
+	return out
 }
 
 type recorder struct {
@@ -193,7 +263,15 @@ func (s *Server) notify(next http.Handler) http.Handler {
 			// può restare indietro di pochi secondi su di esse (non su costi, budget, report, valutazioni...).
 			soft := r.Method == http.MethodPost && (r.URL.Path == "/api/v1/demand/requests" ||
 				(strings.HasPrefix(r.URL.Path, "/api/v1/elements/") && strings.HasSuffix(r.URL.Path, "/transitions")))
-			s.events.publish(p.TenantID, Event{Kind: "changed", Path: r.URL.Path, Actor: p.MemberID, At: time.Now().UnixMilli(), Soft: soft})
+			// La rotta, non l'indirizzo: «PUT /api/v1/elements/{id}» non dice quale elemento.
+			_, route, _ := strings.Cut(r.Pattern, " ")
+			ev := Event{Kind: "changed", Path: route, At: time.Now().UnixMilli(), Soft: soft}
+			hidden := s.hiddenFrom(r.Context(), p.TenantID, r.URL.Path)
+			if strings.HasSuffix(r.URL.Path, "/confidential") {
+				// Chi ha appena perso (o ripreso) la vista dell'elemento deve ricaricare: lo si avvisa senza dire di che cosa.
+				ev.Path, hidden = "", nil
+			}
+			s.events.publish(p.TenantID, ev, hidden)
 		}
 	})
 }

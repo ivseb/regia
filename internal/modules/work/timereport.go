@@ -98,6 +98,18 @@ func memberScope(ctx context.Context, tx pgx.Tx, actor engine.Actor) (all bool, 
 	return false, append(ids, actor.MemberID), err
 }
 
+// HoursOf: le persone di cui l'attore può leggere le ore registrate; nil = tutte.
+func HoursOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+	if actor.MemberID == "" {
+		return []string{}, nil
+	}
+	all, ids, err := memberScope(ctx, tx, actor)
+	if err != nil || all {
+		return nil, err
+	}
+	return ids, nil
+}
+
 // query compone la query con i filtri; restituisce testo e argomenti ($1 e $2 sono le date).
 func (f TimeFilter) query(ctx context.Context, tx pgx.Tx, actor engine.Actor, tail string) (string, []any, error) {
 	from, err1 := time.Parse(time.DateOnly, f.From)

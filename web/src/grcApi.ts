@@ -232,6 +232,8 @@ export type EvidenceView = EvidenceRef & {
   note: string;
   url: string;
   page: { id: string; key: string; title: string } | null;
+  /** L'evidenza è una pagina che chi guarda non può leggere. */
+  page_restricted?: boolean;
   source: string;
   collector: string;
   external_ref: string;

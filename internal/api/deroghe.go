@@ -104,7 +104,22 @@ func (s *Server) bodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if _, err := s.gov.Bodies(r.Context(), tx, a, true); err != nil {
 			return nil, err
 		}
-		items, err := governance.OffSessionToRatify(r.Context(), tx, r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		all, err := governance.OffSessionToRatify(r.Context(), tx, r.PathValue("id"))
+		if err != nil {
+			return nil, err
+		}
+		// Qui si guarda soltanto: un elemento che chi legge non può aprire non si nomina. Nell'ordine del giorno della
+		// seduta entra comunque, perché va ratificato (governance/agenda.go).
+		items := []governance.RatifyItem{}
+		for _, it := range all {
+			ok, err := s.eng.CanRead(r.Context(), tx, a, it.ElementID)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				items = append(items, it)
+			}
+		}
+		return map[string]any{"items": items}, nil
 	})
 }

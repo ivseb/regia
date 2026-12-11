@@ -11,7 +11,7 @@ import { OptionSelect } from "../../select";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useMedia } from "../../views/ElementTable";
-import { versionLabel } from "../finance-ui";
+import { VoceRiservata, versionLabel } from "../finance-ui";
 import { BudgetSource, NodeBudgets } from "./BudgetSource";
 import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./NodePanels";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
@@ -219,7 +219,7 @@ type YearTotals = {
   approved_cents: number;
   residual_cents: number | null;
   unassigned_cents: number;
-  unassigned: { id: string; kind: string; version: number; element_key: string; element_title: string; total_cents: number }[];
+  unassigned: { id: string; kind: string; version: number; element_key: string; element_title: string; restricted?: boolean; total_cents: number }[];
 };
 
 /**
@@ -254,11 +254,13 @@ function YearSummary({ year, cur, finance }: { year: YearTotals; cur: string; fi
             {year.unassigned.map((u) => (
               <li key={u.id} className="flex flex-col gap-1 border-b border-hair py-1.5 text-[13px]">
                 <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                  <Link to="/e/$key" params={{ key: u.element_key }} className="font-mono text-accent no-underline hover:underline">{u.element_key}</Link>
-                  <span className="min-w-0 break-words">{u.element_title}</span>
+                  {u.restricted ? <VoceRiservata /> : <>
+                    <Link to="/e/$key" params={{ key: u.element_key }} className="font-mono text-accent no-underline hover:underline">{u.element_key}</Link>
+                    <span className="min-w-0 break-words">{u.element_title}</span>
+                  </>}
                   <span className="text-[12px] text-muted">{versionLabel(u.version, u.kind as BudgetKind)}</span>
                   <span className="ml-auto font-mono tabular">{mny(u.total_cents, cur)}</span>
-                  {finance && (
+                  {finance && !u.restricted && (
                     <button type="button" className="touch-44 text-accent underline" aria-expanded={assign === u.id} onClick={() => setAssign(assign === u.id ? null : u.id)}>
                       {t("budget.plafond.unassigned.assign")}
                     </button>

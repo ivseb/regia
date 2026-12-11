@@ -40,7 +40,9 @@ Puoi cambiare l'elenco quando vuoi. Per toglierla, togli la spunta e premi **Tog
 
 ## Chi può farlo
 
-Chi vede la richiesta e può modificarla, e l'amministratore. Se non puoi modificarla, vedi l'elenco ma non lo cambi.
+Segnarla e cambiare l'elenco: chi vede la richiesta e può modificarla, e l'amministratore. Se non puoi modificarla, vedi l'elenco ma non lo cambi.
+
+Togliere la riservatezza: solo chi l'ha messa, il responsabile della richiesta (chi ce l'ha assegnata, o chi ha un ruolo di responsabilità come demand manager o project manager) e l'amministratore.
 
 Se sei tu a segnarla, resti nell'elenco: non puoi perdere la vista della tua richiesta.
 

@@ -233,6 +233,17 @@ func TestContinuita(t *testing.T) {
 	if !issueCodes(view.do("GET", base+"/overview", nil, http.StatusOK))["plan_missing:"+bon["id"].(string)] {
 		t.Fatal("un piano non approvato non basta")
 	}
+	// Un piano scritto in uno spazio che chi guarda non può leggere conta ma non si nomina.
+	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "SEC", "name": "Segreti", "access": "restricted"}, http.StatusCreated)
+	secret := cObj(admin.do("POST", "/api/v1/kb/spaces/SEC/pages", map[string]any{"title": "Piano cobalto", "body": "Procedura."}, http.StatusCreated)["page"])["key"].(string)
+	admin.do("POST", base+"/plans", map[string]any{"page": secret, "target": "CAP-BON"}, http.StatusCreated)
+	if s := jsonString(view.do("GET", base+"/plans", nil, http.StatusOK)); strings.Contains(s, "cobalto") || strings.Contains(s, secret+`"`) || !strings.Contains(s, "Voce riservata") {
+		t.Fatalf("piano in uno spazio riservato: %s", s)
+	}
+	if s := jsonString(admin.do("GET", base+"/plans", nil, http.StatusOK)); !strings.Contains(s, "cobalto") {
+		t.Fatalf("l'amministratore legge il piano: %s", s)
+	}
+	admin.do("DELETE", base+"/plans?page="+secret+"&target=CAP-BON", nil, http.StatusNoContent)
 	if _, err := d.Owner.Exec(ctx, `update kb_pages set approved_version = 1 where element_id = $1`, cObj(page["page"])["id"]); err != nil {
 		t.Fatal(err)
 	}

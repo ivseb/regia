@@ -39,6 +39,12 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
     },
   });
   if (!c) return null;
+  // Togliere l'accesso ristretto espone la richiesta a tutti: si chiede conferma.
+  const remove = () => {
+    setNote(null);
+    if (window.confirm(t("riservatezza.removeConfirm"))) save.mutate({ on: false });
+  };
+  const locked = c.on && !c.can_remove;
 
   if (c.on && c.inherited) {
     return (
@@ -73,6 +79,12 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
           </>
         ) : null}
         <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.readOnly")}</p>
+        <ErrorNote error={save.error} />
+        {c.can_remove && (
+          <button type="button" className="btn touch-44 self-start" disabled={save.isPending} onClick={remove}>
+            {t("riservatezza.remove")}
+          </button>
+        )}
       </div>
     );
   }
@@ -82,17 +94,17 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
       className="flex flex-col gap-3 text-[13px]"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!on && c.on) return remove();
         setNote(null);
-        // Togliere la riservatezza espone la richiesta a tutti: si chiede conferma.
-        if (!on && c.on && !window.confirm(t("riservatezza.removeConfirm"))) return;
         save.mutate({ on });
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.intro")}</p>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setOn(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={on} disabled={locked} onChange={(e) => setOn(e.target.checked)} />
         <span className="font-semibold">{t("riservatezza.toggle")}</span>
       </label>
+      {locked && <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.removeWho")}</p>}
       {on && (
         <>
           <div className="flex flex-col gap-1">

@@ -135,6 +135,8 @@ export type Baseline = {
   inside_items: number;
   rows?: {
     element_id: string;
+    /** Richiesta riservata per chi guarda: conta nei totali, chiave e titolo arrivano vuoti. */
+    restricted?: boolean;
     rank: number;
     key: string;
     title: string;

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -284,7 +285,11 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 			return err
 		}
 		ctx := langCtx(r.Context(), tx, p)
-		if items, err = engine.History(ctx, tx, el.ID, after, 200); err != nil {
+		hours, err := work.HoursOf(ctx, tx, actorOf(r, p))
+		if err != nil {
+			return err
+		}
+		if items, err = engine.History(ctx, tx, el.ID, after, 200, hours); err != nil {
 			return err
 		}
 		return s.eng.Describe(ctx, tx, actorOf(r, p), el.ID, items)

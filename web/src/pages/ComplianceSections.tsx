@@ -514,6 +514,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
                 ],
               ] as [string, React.ReactNode][])
             : []),
+          ...(e.page_restricted ? ([[tr("governance.compliancesections.pagina"), tr("progetti.restricted")]] as [string, React.ReactNode][]) : []),
           [tr("governance.compliancesections.caricata_da"), e.created_by || "—"],
           ...(e.kind === "attachment" ? ([[tr("governance.compliancesections.allegati"), tr("governance.compliancesections.scheda_allegati", { attachments: e.attachments })]] as [string, React.ReactNode][]) : []),
           [

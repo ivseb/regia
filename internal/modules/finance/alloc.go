@@ -400,6 +400,8 @@ type Node struct {
 	Archived        bool    `json:"archived"`
 	Depth           int     `json:"depth"`
 	Children        int     `json:"children"`
+	// Restricted: il nodo è di una richiesta riservata che chi guarda non vede: restano gli importi.
+	Restricted bool `json:"restricted,omitempty"`
 	Numbers
 	// CanAllocate: l'attore può ripartire a un figlio; CanEdit: può cambiare l'importo del nodo.
 	CanAllocate bool `json:"can_allocate"`
@@ -419,6 +421,8 @@ type NodeBudget struct {
 	ElementKey     string `json:"element_key"`
 	ElementTitle   string `json:"element_title"`
 	CommittedCents int64  `json:"committed_cents"`
+	// Restricted: il budget è di una richiesta riservata che chi guarda non vede.
+	Restricted bool `json:"restricted,omitempty"`
 }
 
 const effLine = `(l.amount_cents
@@ -429,8 +433,8 @@ const effLine = `(l.amount_cents
 func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]*Node, error) {
 	rows, err := tx.Query(ctx, `
 		select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id,
-		       coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name, ''),
-		       u.code, mg.display_name, a.nature, a.funding_source_id, a.cost_category_id, a.end_policy, a.note, a.archived,
+		       coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, a.name, ''), not `+engine.ConfOK("e")+`,
+		       u.code, mg.display_name, a.nature, a.funding_source_id, a.cost_category_id, a.end_policy, `+engine.ConfText("e", "a.note")+`, a.archived,
 		       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)
 		from budget_allocations a
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
@@ -444,7 +448,7 @@ func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*Node, error) {
 		n := &Node{}
-		err := r.Scan(&n.ID, &n.PeriodID, &n.ParentID, &n.Kind, &n.OrgUnitID, &n.ElementID, &n.Label, &n.UnitCode, &n.ManagerName,
+		err := r.Scan(&n.ID, &n.PeriodID, &n.ParentID, &n.Kind, &n.OrgUnitID, &n.ElementID, &n.Label, &n.Restricted, &n.UnitCode, &n.ManagerName,
 			&n.Nature, &n.FundingSourceID, &n.CostCategoryID, &n.EndPolicy, &n.Note, &n.Archived, &n.AllocatedCents)
 		if n.Label == "" && n.Kind == "root" {
 			n.Label = "Plafond"
@@ -719,6 +723,11 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 			}
 		}
 	}
+	for _, n := range ordered {
+		if n.Restricted {
+			n.ElementID = nil // di chi è il nodo non si dice
+		}
+	}
 	if ordered == nil {
 		ordered = []*Node{}
 	}
@@ -729,7 +738,7 @@ func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, p *Period, nodes
 	rows, err := tx.Query(ctx, `select b.allocation_id, b.id, b.kind, b.version, b.status,
 		coalesce((select sum(`+effLine+`) from budget_lines l where l.budget_id = b.id
 		          and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))), 0),
-		coalesce(e.ref, ''), coalesce(e.title, '')
+		`+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "coalesce(e.title, '')")+`, not `+engine.ConfOK("e")+`
 		from budgets b
 		left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -746,7 +755,7 @@ func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, p *Period, nodes
 	for rows.Next() {
 		var id string
 		var nb NodeBudget
-		if err := rows.Scan(&id, &nb.ID, &nb.Kind, &nb.Version, &nb.Status, &nb.TotalCents, &nb.ElementKey, &nb.ElementTitle); err != nil {
+		if err := rows.Scan(&id, &nb.ID, &nb.Kind, &nb.Version, &nb.Status, &nb.TotalCents, &nb.ElementKey, &nb.ElementTitle, &nb.Restricted); err != nil {
 			return err
 		}
 		if nb.Status == "approved" && nb.Kind != "forecast" {
@@ -816,13 +825,15 @@ func (s *Service) Movements(ctx context.Context, tx pgx.Tx, id string) ([]Moveme
 	}
 	rows, err := tx.Query(ctx, `
 		select m.id, m.kind, m.amount_cents, m.counterpart_id,
-		       (select coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), c.name)
+		       (select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, c.name)
 		        from budget_allocations c
 		        left join org_units u on u.tenant_id = c.tenant_id and u.id = c.org_unit_id
 		        left join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
 		        left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		        where c.id = m.counterpart_id),
-		       m.batch_id, m.closure_id, m.transfer_id, m.approval_request_id, m.reason, mm.display_name, m.created_at,
+		       m.batch_id, m.closure_id, m.transfer_id, m.approval_request_id,
+		       case when exists (select 1 from budget_allocations c join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
+		                         where c.id in (m.allocation_id, m.counterpart_id) and not `+engine.ConfOK("e")+`) then '' else m.reason end, mm.display_name, m.created_at,
 		       (sum(m.amount_cents) over (order by m.created_at, m.id))::bigint
 		from budget_movements m left join members mm on mm.tenant_id = m.tenant_id and mm.id = m.created_by
 		where m.allocation_id::text = $1 order by m.created_at, m.id`, id)
@@ -876,7 +887,7 @@ func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error
 		var parentLabel string
 		var parentAmount, parentKids int64
 		err := tx.QueryRow(ctx, `
-			select coalesce(u.name, nullif(coalesce(e.ref, ''), ''), a.name, 'Plafond'), a.parent_id,
+			select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, a.name, 'Plafond'), a.parent_id,
 			       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
 			       coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 			                 where c.parent_id = a.id), 0)
@@ -896,7 +907,7 @@ func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error
 		}
 		if parent != nil {
 			if err := tx.QueryRow(ctx, `
-				select coalesce(u.name, nullif(coalesce(e.ref, ''), ''), a.name, 'Plafond'),
+				select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, a.name, 'Plafond'),
 				       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
 				       coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 				                 where c.parent_id = a.id), 0)
@@ -1072,7 +1083,7 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 		kind = "element"
 		el = *in.ElementID
 		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from elements where id::text = $1 and deleted_at is null and not is_draft)", *in.ElementID).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, "select exists (select 1 from elements e where e.id::text = $1 and e.deleted_at is null and not e.is_draft and "+engine.ConfOK("e")+")", *in.ElementID).Scan(&ok); err != nil {
 			return "", err
 		}
 		if !ok {
@@ -1345,7 +1356,7 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		var periodID string
 		var ps, pe time.Time
 		var label string
-		if err := tx.QueryRow(ctx, `select p.id, p.start_date, p.end_date, coalesce(u.name, nullif(coalesce(e.ref, ''), ''), nullif(a.name, ''), 'Plafond')
+		if err := tx.QueryRow(ctx, `select p.id, p.start_date, p.end_date, coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, nullif(a.name, ''), 'Plafond')
 			from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 			left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 			left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
@@ -1544,7 +1555,7 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	var elementID string
 	if q.Element != "" {
 		err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where e.id::text = $1 or e.id = element_ref_id($1)`, q.Element).Scan(&elementID)
+			where (e.id::text = $1 or e.id = element_ref_id($1)) and `+engine.ConfOK("e"), q.Element).Scan(&elementID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -1552,7 +1563,9 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	res := &ElementAllocationsResult{Items: []ElementAllocation{}}
 	var linked *string
 	if q.BudgetID != "" {
-		if err := tx.QueryRow(ctx, "select allocation_id::text, element_id::text, fiscal_year_id::text from budgets where id::text = $1", q.BudgetID).Scan(&linked, &elementID, &q.FiscalYear); err != nil {
+		if err := tx.QueryRow(ctx, `select b.allocation_id::text, b.element_id::text, b.fiscal_year_id::text
+			from budgets b join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
+			where b.id::text = $1 and `+engine.ConfOK("e"), q.BudgetID).Scan(&linked, &elementID, &q.FiscalYear); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.ErrNotFound
 			}
@@ -1668,7 +1681,7 @@ func (s *Service) nodePath(ctx context.Context, tx pgx.Tx, id string) ([]string,
 			select a.id, a.parent_id, 0 as lvl from budget_allocations a where a.id::text = $1
 			union all select p.id, p.parent_id, up.lvl + 1 from up join budget_allocations p on p.id = up.parent_id
 		)
-		select case when a.kind = 'root' then 'Plafond' else coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name, '') end
+		select case when a.kind = 'root' then 'Plafond' else coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, a.name, '') end
 		from up join budget_allocations a on a.id = up.id
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 		left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id

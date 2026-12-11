@@ -125,7 +125,7 @@ func (s *Service) AutomationRuns(ctx context.Context, tx pgx.Tx, actor Actor, f 
 	rows, err := tx.Query(ctx, `select l.id, l.at, l.rule_key, l.rule_name, l.event, coalesce(p.key, ''), coalesce(p.name, ''), coalesce(l.version, 0),
 			coalesce(e.ref, ''), e.title, l.occurrence, l.status, l.note, l.system, coalesce(m.display_name, '')
 		from automation_log l
-		join elements e on e.tenant_id = l.tenant_id and e.id = l.element_id
+		join elements e on e.tenant_id = l.tenant_id and e.id = l.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join process_definitions p on p.tenant_id = l.tenant_id and p.id = l.process_id
 		left join members m on m.tenant_id = l.tenant_id and m.id = l.actor_id

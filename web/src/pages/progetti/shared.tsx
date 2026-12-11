@@ -45,6 +45,9 @@ export function ProgressBar({ percent, className = "" }: { percent: number; clas
 }
 
 export function ItemLink({ itemKey, title, className = "" }: { itemKey: string; title?: string; className?: string }) {
+  const t = useT();
+  // Senza chiave è un elemento che chi guarda non può vedere: si dice che c'è, non quale.
+  if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("progetti.restricted")}</span>;
   return (
     <Link to="/e/$key" params={{ key: itemKey }} className={`inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0 ${className}`}>
       <span className="font-mono text-[11.5px] font-medium">{itemKey}</span>

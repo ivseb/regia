@@ -28,7 +28,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
         title: title.trim(),
         note,
         ...(e.kind === "link" ? { url: url.trim() } : {}),
-        ...(e.kind === "knowledge_page" ? { page } : {}),
+        ...(e.kind === "knowledge_page" && page ? { page } : {}),
         scope,
         target: scope === "tenant" ? "" : target,
         valid_from: from,
@@ -41,7 +41,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       onClose();
     },
   });
-  const missing = !title.trim() || controls.length === 0 || (scope !== "tenant" && !target) || (e.kind === "link" && !url.trim()) || (e.kind === "knowledge_page" && !page);
+  const missing = !title.trim() || controls.length === 0 || (scope !== "tenant" && !target) || (e.kind === "link" && !url.trim()) || (e.kind === "knowledge_page" && !page && !e.page_restricted);
   return (
     <form
       className="grid grid-cols-1 gap-2 border-y border-hair py-3 md:grid-cols-2"
@@ -69,7 +69,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       {e.kind === "knowledge_page" && (
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label text-muted">{tr("selettori.evidenza.pagina")}</span>
-          <EntitySelect kind="element" types={["page"]} memory="pagina-evidenza" required value={page} onChange={setPage} hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined} placeholder={tr("selettori.evidenza.cercaPagina")} />
+          <EntitySelect kind="element" types={["page"]} memory="pagina-evidenza" required={!e.page_restricted} value={page} onChange={setPage} hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined} placeholder={e.page_restricted ? tr("progetti.restricted") : tr("selettori.evidenza.cercaPagina")} />
         </label>
       )}
       <label className="flex flex-col gap-1 md:col-span-2">

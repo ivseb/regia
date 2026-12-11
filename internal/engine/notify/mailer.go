@@ -177,7 +177,7 @@ func (m *Mailer) tenant(ctx context.Context, tenantID string) (int, error) {
 				left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 				left join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 				left join members a on a.tenant_id = n.tenant_id and a.id = n.actor_id
-				where n.id::text = $1 and conf_can_see(e.confidential_root_id, n.member_id)`, *c.nid).Scan(&p.item.ID, &p.item.Kind, &payload, &p.item.ElementID, &p.item.ElementKey,
+				where n.id::text = $1 and conf_can_see(e.confidential_root_id, n.member_id) and `+payloadVisible, *c.nid).Scan(&p.item.ID, &p.item.Kind, &payload, &p.item.ElementID, &p.item.ElementKey,
 				&p.item.Title, &p.item.Type, &p.item.ActorName, &p.item.ReadAt, &p.item.CreatedAt, &memberID, &email, &name, &lang)
 			p.eventID, p.attempts = c.id, c.attempts
 			if errors.Is(err, pgx.ErrNoRows) {

@@ -275,7 +275,9 @@ func (s *Service) Application(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		p := m.provs[pid]
 		out.Dependencies = append(out.Dependencies, DepRef{Ref: p.Ref, Kind: "provider", RTO: p.RTO, Slower: slower(p.RTO)})
 	}
-	out.Plans = m.planRefs(append([]string{a.ID}, r.Caps...))
+	if out.Plans, err = s.plansFor(ctx, tx, actor, m, append([]string{a.ID}, r.Caps...)); err != nil {
+		return nil, err
+	}
 	if t := m.lastDone(append([]string{a.ID}, r.Caps...)...); t != nil {
 		b := t.brief()
 		out.LastTest = &b
@@ -330,7 +332,9 @@ func (s *Service) Capability(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out.Applications = append(out.Applications, AppBrief{Ref: a.Ref, RTO: a.RTO, RPO: a.RPO})
 		ids = append(ids, a.ID)
 	}
-	out.Plans = m.planRefs(m.ancestors(c.ID))
+	if out.Plans, err = s.plansFor(ctx, tx, actor, m, m.ancestors(c.ID)); err != nil {
+		return nil, err
+	}
 	if t := m.lastDone(ids...); t != nil {
 		b := t.brief()
 		out.LastTest = &b
@@ -425,6 +429,22 @@ func (m *model) planRefs(ids []string) []PlanRef {
 	return out
 }
 
+// plansFor sono i piani degli oggetti come li vede l'attore: un piano scritto in uno spazio che non può leggere resta
+// nell'elenco (dire «manca il piano» sarebbe falso), senza chiave e senza titolo.
+func (s *Service) plansFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, ids []string) ([]PlanRef, error) {
+	out := m.planRefs(ids)
+	for i := range out {
+		ok, err := s.eng.CanRead(ctx, tx, actor, out[i].Page.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out[i].Page.Key, out[i].Page.Title = "", engine.ConfLabel(ctx)
+		}
+	}
+	return out, nil
+}
+
 // Plans elenca tutti i piani collegati.
 func (s *Service) Plans(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PlanRef, error) {
 	if !canRead(actor) {
@@ -435,7 +455,7 @@ func (s *Service) Plans(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]P
 		return nil, err
 	}
 	ids := append(append([]string{}, m.capOrder...), m.appOrder...)
-	return m.planRefs(ids), nil
+	return s.plansFor(ctx, tx, actor, m, ids)
 }
 
 // PlanInput collega una pagina come piano di continuità.

@@ -25,6 +25,7 @@ export default {
   "riservatezza.removed": "Fatto: la richiesta non ha più l'accesso ristretto.",
   "riservatezza.remove": "Togli l'accesso ristretto",
   "riservatezza.removeConfirm": "Togliere l'accesso ristretto? Da subito la richiesta torna visibile a tutti quelli che possono leggere le richieste.",
+  "riservatezza.removeWho": "Può togliere l'accesso ristretto solo chi l'ha messo, il responsabile o l'amministratore.",
   "riservatezza.keepMe": "Resti nell'elenco anche se non ti scegli: non puoi perdere la vista della tua richiesta.",
   "riservatezza.readOnly": "Solo chi può modificare la richiesta cambia l'elenco.",
   "riservatezza.history.on": "ha limitato l'accesso alla richiesta",

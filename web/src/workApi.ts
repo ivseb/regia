@@ -169,7 +169,7 @@ export type Burndown = {
 };
 
 export type TimeEntry = { id: string; element_key: string; member_id: string; member: string; date: string; minutes: number; text: string | null; mine: boolean };
-export type TimeSummary = { entries: TimeEntry[]; minutes: number; total_minutes: number; estimate: number | null; can_log: boolean };
+export type TimeSummary = { entries: TimeEntry[]; minutes: number; total_minutes: number; estimate: number | null; can_log: boolean; /** ci sono ore di altri che chi guarda non può leggere */ partial: boolean };
 export type TimeInput = { duration?: string; hours?: number; date?: string; text?: string };
 
 export type Progress = { done: number; total: number; percent: number; epics: number; open_epics: number };

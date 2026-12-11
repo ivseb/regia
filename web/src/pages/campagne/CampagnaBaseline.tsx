@@ -88,10 +88,12 @@ function Dettaglio({ campaign, b }: { campaign: string; b: Baseline }) {
       {rows.map((r) => (
         <li key={r.element_id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-hair p-2 text-[13px]">
           <span className="tabular w-6 text-muted">{r.rank}</span>
-          <Link to="/e/$key" params={{ key: r.key }} className="font-mono text-[12px]">
-            {r.key}
-          </Link>
-          <span className="min-w-0 flex-1 break-words">{r.title}</span>
+          {!r.restricted && (
+            <Link to="/e/$key" params={{ key: r.key }} className="font-mono text-[12px]">
+              {r.key}
+            </Link>
+          )}
+          <span className={`min-w-0 flex-1 break-words ${r.restricted ? "text-muted" : ""}`}>{r.restricted ? t("progetti.restricted") : r.title}</span>
           <span className="text-[12px] text-muted">{[r.group_label, r.subgroup_label].filter(Boolean).join(" / ")}</span>
           <span className="tabular" title={moneyExact(r.amount_cents)}>
             {r.amount_source === "none" ? "—" : moneyShort(r.amount_cents)}

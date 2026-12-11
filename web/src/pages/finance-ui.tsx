@@ -9,6 +9,12 @@ import { useT } from "../i18n/react";
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
 
 
+/** Al posto di chiave e titolo, dove una voce conta nei totali ma è di un elemento riservato che chi guarda non vede. */
+export function VoceRiservata({ className = "" }: { className?: string }) {
+  const t = useT();
+  return <span className={`text-muted ${className}`}>{t("progetti.restricted")}</span>;
+}
+
 /** Un mese «AAAA-MM» (o una data «AAAA-MM-GG») scritto nella lingua della persona: «set 2026», «Sep 2026». */
 export function fmtMonth(period: string): string {
   const m = /^(\d{4})-(\d{2})/.exec(period);

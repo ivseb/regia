@@ -30,7 +30,7 @@ import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
 import { moneyExact } from "../money";
-import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, fmtMonth, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
+import { METHOD_KEYS, SOURCE_KEYS, SCurve, VoceRiservata, centsToInput, fmtMonth, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
 import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
@@ -306,14 +306,14 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             {budgets.data?.items.map((b) => (
               <tr
                 key={b.id}
-                className={`cursor-pointer border-b border-hair hover:bg-sel ${selected === b.id ? "bg-sel" : ""}`}
-                onClick={() => setSelected(selected === b.id ? null : b.id)}
+                className={b.restricted ? "border-b border-hair" : `cursor-pointer border-b border-hair hover:bg-sel ${selected === b.id ? "bg-sel" : ""}`}
+                onClick={b.restricted ? undefined : () => setSelected(selected === b.id ? null : b.id)}
               >
                 <Td>
-                  <span className="flex min-w-0 flex-col">
+                  {b.restricted ? <VoceRiservata /> : <span className="flex min-w-0 flex-col">
                     <button className="self-start text-left font-mono text-[12px] text-accent" aria-expanded={selected === b.id}>{b.element_key}</button>
                     <span className="min-w-0 break-words">{b.element_title}</span>
-                  </span>
+                  </span>}
                 </Td>
                 <Td mono>{versionLabel(b.version, b.kind)}</Td>
                 <Td><Status s={b.status} /><OutcomeTag b={b as WithOutcome} /></Td>
@@ -777,7 +777,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const t = useT();
   const cur = ov.settings.base_currency;
   const list = useQuery({ queryKey: ["finance", "transfers", fyID], queryFn: () => financeApi.transfers(fyID) });
-  const approved = budgets.filter((b) => b.status === "approved" && b.kind !== "forecast");
+  const approved = budgets.filter((b) => b.status === "approved" && b.kind !== "forecast" && !b.restricted);
   const [fromB, setFromB] = useState("");
   const [toB, setToB] = useState("");
   const [fromL, setFromL] = useState("");
@@ -821,8 +821,8 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
         {list.data?.items.map((t) => (
           <tr key={t.id} className="border-b border-hair">
             <Td mono>{date(t.created_at)}</Td>
-            <Td><span className="font-mono text-accent">{t.from_element}</span> <span className="text-muted">{t.from_category}</span></Td>
-            <Td><span className="font-mono text-accent">{t.to_element}</span> <span className="text-muted">{t.to_category}</span></Td>
+            <Td>{t.from_restricted ? <VoceRiservata /> : <span className="font-mono text-accent">{t.from_element}</span>} <span className="text-muted">{t.from_category}</span></Td>
+            <Td>{t.to_restricted ? <VoceRiservata /> : <span className="font-mono text-accent">{t.to_element}</span>} <span className="text-muted">{t.to_category}</span></Td>
             <Td right mono>{money(t.amount_cents, cur, true)}</Td>
             <Td>
               <Status s={t.status} />
@@ -830,7 +830,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               {ov.can_write && t.status === "pending" && t.approval_request_id && (
                 <WithdrawApproval requestId={t.approval_request_id} kind="transfer" onDone={invalidate} short />
               )}
-              {t.status === "pending" && t.approval_request_id && <ApriApprovazione elementKey={t.from_element} />}
+              {t.status === "pending" && t.approval_request_id && !t.from_restricted && <ApriApprovazione elementKey={t.from_element} />}
             </Td>
             <Td hide="hidden md:table-cell"><span className="block max-w-80 break-words">{t.reason}</span></Td>
           </tr>
@@ -967,10 +967,10 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         {items.map((c) => (
           <tr key={c.id} className="border-b border-hair">
             <Td mono className="whitespace-nowrap text-[12px] sm:text-[13px]">{fmtDate(c.entry_date, { day: "2-digit", month: "2-digit", year: "2-digit" })}</Td>
-            <Td mono hide="hidden sm:table-cell"><Link to="/e/$key" params={{ key: c.element_key }} className="text-accent no-underline hover:underline">{c.element_key}</Link></Td>
+            <Td mono={!c.restricted} hide="hidden sm:table-cell">{c.restricted ? <VoceRiservata /> : <Link to="/e/$key" params={{ key: c.element_key }} className="text-accent no-underline hover:underline">{c.element_key}</Link>}</Td>
             <Td hide="hidden md:table-cell">{c.category}</Td>
             <Td>
-              <span className="font-mono text-[11.5px] text-accent sm:hidden">{c.element_key} </span>
+              {c.restricted ? <VoceRiservata className="text-[11.5px] sm:hidden" /> : <span className="font-mono text-[11.5px] text-accent sm:hidden">{c.element_key} </span>}
               <span className="block max-w-[46vw] break-words sm:max-w-80">{c.member ? `${c.member} · ${fmtNumber(c.hours)} ${t("budget.fin.hoursUnit")}` : c.description || "—"}</span>
               <span className="block text-[11.5px] text-muted">
                 {c.kind === "committed" ? t("budget.fin.impegnato") : t("budget.fin.consuntivo")}
@@ -984,7 +984,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             <Td right mono hide="hidden sm:table-cell">{c.currency !== cur ? money(c.amount_cents, c.currency, true) : ""}</Td>
             <Td right mono>{money(c.amount_base_cents, cur, true)}</Td>
             <Td right>
-              {ov.can_write && c.source !== "work_log" && (
+              {ov.can_write && c.source !== "work_log" && !c.restricted && (
                 <ConfirmCostDelete label={t("budget.fin.deleteEntryOf", { date: date(c.entry_date) })} pending={del.isPending} onConfirm={() => del.mutate(c.id)} />
               )}
             </Td>
@@ -1068,7 +1068,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
       {overrun && (
         <p role="alert" className="m-0 text-[13px] font-semibold text-danger sm:col-span-2 lg:col-span-4" data-testid="voce-sforamento">
           {t("budget.fin.overrunSaved", {
-            key: overrun.element_key,
+            key: overrun.element_key || t("progetti.restricted"),
             exposure: moneyExact(overrun.exposure_cents, overrun.currency),
             over: moneyExact(overrun.over_cents, overrun.currency),
             approved: moneyExact(overrun.approved_cents, overrun.currency),
@@ -1481,7 +1481,7 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           {logs.data?.items.map((w) => (
             <tr key={w.id} className="border-b border-hair">
               <Td mono className="whitespace-nowrap">{date(w.work_date)}</Td>
-              <Td mono><span className="text-accent">{w.element_key}</span></Td>
+              <Td mono={!w.restricted}>{w.restricted ? <VoceRiservata /> : <span className="text-accent">{w.element_key}</span>}</Td>
               <Td>{w.member}</Td>
               <Td right mono>{fmtNumber(w.hours)}</Td>
               <Td hide="hidden md:table-cell">{w.role_key ?? "—"}</Td>
@@ -1494,7 +1494,7 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                 )}
               </Td>
               <Td right>
-                {ov.can_write && <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => delLog.mutate(w.id)}>{t("budget.fin.elimina")}</button>}
+                {ov.can_write && !w.restricted && <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => delLog.mutate(w.id)}>{t("budget.fin.elimina")}</button>}
               </Td>
             </tr>
           ))}

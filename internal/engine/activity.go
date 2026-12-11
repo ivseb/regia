@@ -56,13 +56,15 @@ func jsonOrNil(v any) any {
 	return b
 }
 
-// History restituisce la storia dell'elemento, dalla voce più vecchia; after = ultimo id già letto.
-func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limit int) ([]Activity, error) {
+// History restituisce la storia dell'elemento, dalla voce più vecchia; after = ultimo id già letto. Le voci delle ore
+// registrate dicono chi ha lavorato e quanto: escono solo quelle delle persone in hoursOf (nil = tutte).
+func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limit int, hoursOf []string) ([]Activity, error) {
 	rows, err := tx.Query(ctx, `
 		select a.id, a.actor_id, coalesce(m.display_name, ''), a.kind, a.field_key, a.added, a.removed, a.created_at
 		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
 		where a.element_id = $1 and a.id > $2
-		order by a.id limit $3`, elementID, after, limit)
+		  and ($4::text[] is null or a.kind <> 'work' or a.field_key is distinct from 'time' or a.actor_id::text = any($4))
+		order by a.id limit $3`, elementID, after, limit, hoursOf)
 	if err != nil {
 		return nil, err
 	}

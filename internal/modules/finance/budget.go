@@ -19,10 +19,12 @@ import (
 // Budget è una versione del budget di un elemento (richiesta, progetto, programma,
 // portafoglio) per un esercizio.
 type Budget struct {
-	ID              string     `json:"id"`
-	ElementID       string     `json:"element_id"`
-	ElementKey      string     `json:"element_key"`
-	ElementTitle    string     `json:"element_title"`
+	ID           string `json:"id"`
+	ElementID    string `json:"element_id"`
+	ElementKey   string `json:"element_key"`
+	ElementTitle string `json:"element_title"`
+	// Restricted: il budget è di una richiesta riservata che chi guarda non vede: restano importi e stato, non di chi è.
+	Restricted      bool       `json:"restricted,omitempty"`
 	FiscalYearID    string     `json:"fiscal_year_id"`
 	FiscalYear      string     `json:"fiscal_year"`
 	Kind            string     `json:"kind"` // requested | revised | forecast
@@ -72,9 +74,21 @@ type Line struct {
 	Note            *string `json:"note"`
 }
 
-const budgetSelect = `
-	select b.id, b.element_id, coalesce(e.ref, ''), e.title, b.fiscal_year_id, f.name, b.kind, b.version, b.status,
-	       b.note, b.decision_note, b.based_on_id,
+// budgetColumns sono le colonne di scanBudgets. masked nasconde di chi è un budget di una richiesta riservata che
+// chi guarda non vede (gli importi restano, altrimenti i totali non tornerebbero).
+func budgetColumns(masked bool) string {
+	ok := "true"
+	txt := func(s string) string { return s }
+	if masked {
+		ok = engine.ConfOK("e")
+		txt = func(s string) string { return engine.ConfText("e", s) }
+	}
+	return `
+	select b.id, ` + txt("b.element_id::text") + `, ` + txt("coalesce(e.ref, '')") + `, ` + txt("e.title") + `, not ` + ok + `, b.fiscal_year_id, f.name, b.kind, b.version, b.status,
+	       ` + txt("b.note") + `, ` + "case when " + ok + " then b.decision_note end" + `, b.based_on_id,` + budgetRest
+}
+
+const budgetRest = `
 	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0),
 	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)
 	         + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
@@ -102,7 +116,7 @@ const budgetSelect = `
 func scanBudgets(rows pgx.Rows) ([]Budget, error) {
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Budget, error) {
 		var b Budget
-		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
+		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.Restricted, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
 			&b.Note, &b.DecisionNote, &b.BasedOnID, &b.TotalCents, &b.EffectiveCents, &b.ApprovalID, &b.ApprovalStatus, &b.ApprovedBy,
 			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto, &b.LastOutcome, &b.PresentedCents, &b.ApprovedTargetCents)
 		return b, err
@@ -123,7 +137,7 @@ type BudgetFilter struct {
 // Budgets elenca le versioni del budget (le più recenti prima). Non contiene dati
 // riservati, ma è una vista di dettaglio: l'API la espone a chi ha finance.read.
 func (s *Service) Budgets(ctx context.Context, tx pgx.Tx, f BudgetFilter) ([]Budget, error) {
-	q := budgetSelect + ` where e.deleted_at is null and ($1 = '' or b.fiscal_year_id::text = $1) and ($2 = '' or b.element_id::text = $2)
+	q := budgetColumns(true) + ` where e.deleted_at is null and ($1 = '' or b.fiscal_year_id::text = $1) and ($2 = '' or b.element_id::text = $2)
 		and (not $3 or b.status <> 'superseded')
 		order by f.start_date desc, e.number, b.version desc limit 1000`
 	rows, err := tx.Query(ctx, q, f.FiscalYearID, f.ElementID, f.CurrentOnly)
@@ -135,7 +149,7 @@ func (s *Service) Budgets(ctx context.Context, tx pgx.Tx, f BudgetFilter) ([]Bud
 
 // Budget restituisce una versione con le sue righe.
 func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Budget, error) {
-	rows, err := tx.Query(ctx, budgetSelect+` where b.id = $1`, id)
+	rows, err := tx.Query(ctx, budgetColumns(false)+` where b.id = $1`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -693,30 +707,34 @@ func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine
 // ---------------------------------------------------------------------
 
 type Transfer struct {
-	ID           string     `json:"id"`
-	FromLineID   string     `json:"from_line_id"`
-	ToLineID     string     `json:"to_line_id"`
-	FromElement  string     `json:"from_element"`
-	ToElement    string     `json:"to_element"`
-	FromCategory string     `json:"from_category"`
-	ToCategory   string     `json:"to_category"`
-	FiscalYear   string     `json:"fiscal_year"`
-	AmountCents  int64      `json:"amount_cents"`
-	Reason       string     `json:"reason"`
-	Status       string     `json:"status"` // pending | approved | rejected
-	ApprovalID   *string    `json:"approval_request_id"`
-	CreatedBy    *string    `json:"created_by"`
-	CreatedAt    time.Time  `json:"created_at"`
-	DecidedBy    *string    `json:"decided_by"`
-	DecidedAt    *time.Time `json:"decided_at"`
-	DecisionNote *string    `json:"decision_note"`
+	ID          string `json:"id"`
+	FromLineID  string `json:"from_line_id"`
+	ToLineID    string `json:"to_line_id"`
+	FromElement string `json:"from_element"`
+	ToElement   string `json:"to_element"`
+	// FromRestricted e ToRestricted: quel lato è di una richiesta riservata che chi guarda non vede.
+	FromRestricted bool       `json:"from_restricted,omitempty"`
+	ToRestricted   bool       `json:"to_restricted,omitempty"`
+	FromCategory   string     `json:"from_category"`
+	ToCategory     string     `json:"to_category"`
+	FiscalYear     string     `json:"fiscal_year"`
+	AmountCents    int64      `json:"amount_cents"`
+	Reason         string     `json:"reason"`
+	Status         string     `json:"status"` // pending | approved | rejected
+	ApprovalID     *string    `json:"approval_request_id"`
+	CreatedBy      *string    `json:"created_by"`
+	CreatedAt      time.Time  `json:"created_at"`
+	DecidedBy      *string    `json:"decided_by"`
+	DecidedAt      *time.Time `json:"decided_at"`
+	DecisionNote   *string    `json:"decision_note"`
 }
 
 func (s *Service) Transfers(ctx context.Context, tx pgx.Tx, fyID string) ([]Transfer, error) {
 	rows, err := tx.Query(ctx, `
-		select t.id, t.from_line_id, t.to_line_id, coalesce(fe.ref, ''), coalesce(te.ref, ''),
-		       fc.name, tc.name, fy.name, t.amount_cents, t.reason, t.status, t.approval_request_id, cm.display_name, t.created_at,
-		       dm.display_name, t.decided_at, t.decision_note
+		select t.id, t.from_line_id, t.to_line_id, `+engine.ConfText("fe", "coalesce(fe.ref, '')")+`, `+engine.ConfText("te", "coalesce(te.ref, '')")+`,
+		       not `+engine.ConfOK("fe")+`, not `+engine.ConfOK("te")+`,
+		       fc.name, tc.name, fy.name, t.amount_cents, case when `+engine.ConfOK("fe")+` and `+engine.ConfOK("te")+` then t.reason else '' end, t.status, t.approval_request_id, cm.display_name, t.created_at,
+		       dm.display_name, t.decided_at, case when `+engine.ConfOK("fe")+` and `+engine.ConfOK("te")+` then t.decision_note end
 		from budget_transfers t
 		join budget_lines fl on fl.tenant_id = t.tenant_id and fl.id = t.from_line_id
 		join budget_lines tl on tl.tenant_id = t.tenant_id and tl.id = t.to_line_id

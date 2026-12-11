@@ -46,6 +46,8 @@ type TimeSummary struct {
 	TotalMinutes int64       `json:"total_minutes"` // con tutta la discendenza (story → task)
 	Estimate     *float64    `json:"estimate"`      // minuti stimati (campo "stima")
 	CanLog       bool        `json:"can_log"`
+	// Partial: sull'elemento ci sono ore di altri che chi guarda non può leggere (memberScope); contano nei totali.
+	Partial bool `json:"partial"`
 }
 
 // LogTime registra le ore dell'attore sull'elemento e restituisce l'id della registrazione
@@ -121,7 +123,8 @@ func canLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Eleme
 	return onPlanTeam(ctx, tx, actor, el.ID)
 }
 
-// TimeOf restituisce le ore registrate sull'elemento (ultime 200) e i totali.
+// TimeOf restituisce le ore registrate sull'elemento (ultime 200) e i totali. Chi ha lavorato quanto si vede come nel
+// report delle ore: le proprie, quelle dei team che si guidano, o tutte; i totali dell'elemento invece li vedono tutti.
 func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*TimeSummary, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -131,13 +134,18 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if out.CanLog, err = canLog(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
+	hours, err := HoursOf(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `
 		select w.id::text, e.ref, w.member_id::text, m.display_name, to_char(w.work_date, 'YYYY-MM-DD'), w.minutes, w.text
 		from work_logs w
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = w.tenant_id and e.id = w.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
-		where w.element_id = $1 order by w.work_date desc, w.created_at desc limit 200`, el.ID)
+		where w.element_id = $1 and ($2::text[] is null or w.member_id::text = any($2))
+		order by w.work_date desc, w.created_at desc limit 200`, el.ID, hours)
 	if err != nil {
 		return nil, err
 	}
@@ -152,8 +160,9 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err := tx.QueryRow(ctx, `
 		with recursive fam(id) as (select $1::uuid union select c.id from elements c join fam f on c.parent_id = f.id where c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)))
 		select coalesce((select sum(minutes) from work_logs where element_id = $1), 0),
-		       coalesce((select sum(minutes) from work_logs where element_id in (select id from fam)), 0)`, el.ID).
-		Scan(&out.Minutes, &out.TotalMinutes); err != nil {
+		       coalesce((select sum(minutes) from work_logs where element_id in (select id from fam)), 0),
+		       $2::text[] is not null and exists (select 1 from work_logs where element_id = $1 and not member_id::text = any($2))`, el.ID, hours).
+		Scan(&out.Minutes, &out.TotalMinutes, &out.Partial); err != nil {
 		return nil, err
 	}
 	if v, ok := el.Fields[FieldEstimate].(float64); ok {

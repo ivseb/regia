@@ -1236,6 +1236,8 @@ export type Budget = {
   element_id: string;
   element_key: string;
   element_title: string;
+  /** Riguarda un elemento riservato che chi guarda non vede: chiave, titolo e testi arrivano vuoti, gli importi no. */
+  restricted?: boolean;
   fiscal_year_id: string;
   fiscal_year: string;
   kind: BudgetKind;
@@ -1274,6 +1276,9 @@ export type Transfer = {
   to_line_id: string;
   from_element: string;
   to_element: string;
+  /** Budget di un elemento riservato che chi guarda non vede. */
+  from_restricted?: boolean;
+  to_restricted?: boolean;
   from_category: string;
   to_category: string;
   fiscal_year: string;
@@ -1288,7 +1293,7 @@ export type Transfer = {
   decision_note: string | null;
 };
 /** Speso e impegnato oltre il budget approvato di una richiesta o di un progetto. */
-export type BudgetOverrun = { element_id: string; element_key: string; element_title: string; currency: string; approved_cents: number; exposure_cents: number; over_cents: number };
+export type BudgetOverrun = { element_id: string; element_key: string; element_title: string; currency: string; approved_cents: number; exposure_cents: number; over_cents: number; restricted?: boolean };
 export type CostEntry = {
   /** Solo nella risposta alla creazione: con questa voce speso e impegnato superano il budget approvato. */
   budget_overrun?: BudgetOverrun;
@@ -1296,6 +1301,8 @@ export type CostEntry = {
   element_id: string;
   element_key: string;
   element_title: string;
+  /** Riguarda un elemento riservato che chi guarda non vede: chiave, titolo e testi arrivano vuoti, gli importi no. */
+  restricted?: boolean;
   cost_category_id: string;
   category: string;
   nature: string;
@@ -1364,6 +1371,8 @@ export type WorkLog = {
   id: string;
   element_id: string;
   element_key: string;
+  /** Riguarda un elemento riservato che chi guarda non vede: chiave, titolo e testi arrivano vuoti, gli importi no. */
+  restricted?: boolean;
   member_id: string;
   member: string;
   work_date: string;
@@ -2138,6 +2147,8 @@ export type NodeBudget = {
   total_cents: number;
   element_key: string;
   element_title: string;
+  /** Riguarda un elemento riservato che chi guarda non vede: chiave, titolo e testi arrivano vuoti, gli importi no. */
+  restricted?: boolean;
   committed_cents: number;
 };
 export type BudgetTree = { periods: BudgetPeriod[]; period_id?: string; items: AllocationNode[] };

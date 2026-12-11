@@ -38,6 +38,7 @@ export default {
   "lavoro.worksections.noEpicImpact": "No epic yet. It's created when the team accepts the scope.",
   "lavoro.worksections.createEpic": "Create the epic in the team's space",
   "lavoro.worksections.hoursWorked": "Hours worked",
+  "lavoro.worksections.hoursPartial": "The total also includes hours logged by other people, not listed here.",
   "lavoro.worksections.here": "Here",
   "lavoro.worksections.withChildren": "with children",
   "lavoro.worksections.estimate": "estimate",

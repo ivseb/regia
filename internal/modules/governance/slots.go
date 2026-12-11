@@ -269,7 +269,7 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 	}
 	if len(ids) > 0 {
 		rows, err := tx.Query(ctx, `select b.meeting_id::text, e.ref, e.title, coalesce(m.display_name, '')
-			from meeting_bookings b join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
+			from meeting_bookings b join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join members m on m.tenant_id = b.tenant_id and m.id = b.booked_by
 			where b.meeting_id::text = any($1) and b.status <> 'cancelled' order by b.booked_at`, ids)
 		if err != nil {

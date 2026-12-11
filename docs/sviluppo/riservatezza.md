@@ -17,7 +17,7 @@ Sempre:
 - le persone e i gruppi dell'elenco (`element_visibility`, tabella dalla 0001; i gruppi con ereditarietà via `member_groups`);
 - l'amministratore (`*` o `tenant.admin`) e l'auditor (`audit.read`).
 
-Chi la vede e può modificarla (`element.write`, o il segnalatore finché è in uno stato iniziale), più l'amministratore, la marca, la smarca e cambia l'elenco (`Service.SetConfidential`). Chi marca resta nell'elenco se altrimenti perderebbe la vista. Ogni cambio scrive l'audit `element.confidential` e la storia (`activities.kind = 'confidential'`, `added.change` = `on`, `list` o `off`).
+Chi la vede e può modificarla (`element.write`, o il segnalatore finché è in uno stato iniziale), più l'amministratore, la marca e cambia l'elenco (`Service.SetConfidential`). **Smarcare è più stretto** (`confCanRemove`, `can_remove` nel dettaglio): chi l'ha messa (l'attore dell'ultima voce di storia `change = on`), il responsabile dell'elemento (l'assegnatario, o chi ha sull'elemento un ruolo di `correctionRoles`) e l'amministratore. Chi marca resta nell'elenco se altrimenti perderebbe la vista. Ogni cambio scrive l'audit `element.confidential` e la storia (`activities.kind = 'confidential'`, `added.change` = `on`, `list` o `off`).
 
 Non si marca un elemento già riservato da un genitore (errore `validation.confidential_inherited`): si cambia la radice.
 
@@ -59,6 +59,12 @@ Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione 
 | Notifiche (lista, contatore, nuove, email) | `notify` |
 | Casella delle approvazioni | `approval.go` (`Inbox`) |
 | Esportazioni (CSV della graduatoria, pacchetti) | query dei moduli |
+| Eventi in tempo reale | `internal/api/events.go`: un evento su un elemento riservato arriva solo a chi lo vede; agli altri nulla. Il percorso esce senza identificativi e senza chi ha modificato |
+| Finanza (budget, costi, trasferimenti, ore) | la riga resta, con gli importi, perché conta nei totali; chiave, titolo e testi liberi no: `restricted` e «Voce riservata» (`ConfText`, `ConfName`) |
+| Fotografia di una campagna | come la Finanza: la riga conta nei totali, senza chiave né titolo |
+| Pagine di spazi riservati nella vista di crisi, nelle evidenze e tra i piani di continuità | `CanRead` sulla pagina |
+| Ore sul singolo elemento | voci, persone e storia come il report delle ore (`work.HoursOf`); il totale resta intero |
+| Ratifica fuori seduta, prenotazioni delle sedute, registro delle automazioni | query dei moduli |
 | API e server MCP | middleware + `Search`/`Get` |
 | Assistente AI (contesto, wiki) | `internal/ai/*.go` |
 
@@ -67,8 +73,9 @@ I moduli (`internal/modules/*`, `internal/api/*`, `internal/ai/*`) sono stati co
 ## Strade scoperte o dubbie
 
 - **Moduli del catalogo, GRC, DevSecOps, continuità, conoscenza, finanza, connettori, importazioni**: coperti solo dove la query unisce `elements` con `deleted_at` o con un join semplice; le query di aggregazione su tabelle `ext_*` senza `elements` (alcuni cruscotti di finanza e DevSecOps) non filtrano. Le richieste riservate hanno per figli impatti e lavoro: lì il filtro c'è.
-- **Eventi in tempo reale** (`events.go`): il percorso della risorsa modificata (con l'id) arriva a tutti i client dell'organizzazione, senza dati.
-- **Webhook** in uscita: sistema, senza persona; mandano ciò che è configurato.
+- **Webhook** in uscita: sistema, senza persona; mandano ciò che è configurato, titoli compresi.
+- **Aggirare il limite di chi smarca**: chi può modificare l'elenco può aggiungervi tutti, e un elemento figlio spostato fuori dal genitore riservato smette di esserlo.
+- **Eventi in tempo reale su oggetti che non sono elementi** (una riga di budget, un commento): non si sa di quale elemento parlano, quindi arrivano a tutti; non dicono né chi né che cosa.
 - **Wiki personale già generata**: i testi scritti prima della marcatura restano nella wiki di chi li ha ricevuti.
 - **Regole di processo e automazioni** con una persona nel contesto: contano ciò che la persona vede (un figlio riservato non conta per chi non lo vede).
 - **Titoli nelle chiavi di ricerca o nei campi che puntano a un elemento** (`fields.go`): la risoluzione degli id non è filtrata; le etichette mostrate lo sono (`fields_view.go`).

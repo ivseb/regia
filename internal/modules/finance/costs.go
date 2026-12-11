@@ -24,10 +24,12 @@ import (
 // ---------------------------------------------------------------------
 
 type CostEntry struct {
-	ID              string    `json:"id"`
-	ElementID       string    `json:"element_id"`
-	ElementKey      string    `json:"element_key"`
-	ElementTitle    string    `json:"element_title"`
+	ID           string `json:"id"`
+	ElementID    string `json:"element_id"`
+	ElementKey   string `json:"element_key"`
+	ElementTitle string `json:"element_title"`
+	// Restricted: la voce è di una richiesta riservata che chi guarda non vede: restano importi, data e categoria.
+	Restricted      bool      `json:"restricted,omitempty"`
 	CategoryID      string    `json:"cost_category_id"`
 	Category        string    `json:"category"`
 	Nature          string    `json:"nature"`
@@ -120,7 +122,8 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 	where := `($1::uuid is null or c.element_id in (select id from finance_family($1::uuid)))
 		and ($2 = '' or c.cost_category_id::text = $2) and ($3 = '' or c.kind = $3) and ($4 = '' or c.source = $4)
 		and ($5::date is null or c.entry_date >= $5) and ($6::date is null or c.entry_date <= $6)
-		and ($7 = '' or c.description ilike '%' || $7 || '%' or c.supplier ilike '%' || $7 || '%' or c.source_ref ilike '%' || $7 || '%')
+		and ($7 = '' or (c.description ilike '%' || $7 || '%' and exists (select 1 from elements ce where ce.tenant_id = c.tenant_id and ce.id = c.element_id and ` + engine.ConfOK("ce") + `))
+			or c.supplier ilike '%' || $7 || '%' or c.source_ref ilike '%' || $7 || '%')
 		and ($8 = '' or c.id::text = $8)`
 	args := []any{nullable(elementID), f.CategoryID, f.Kind, f.Source, from, to, f.Text, f.id}
 	page := &CostPage{}
@@ -131,9 +134,10 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 	}
 	args = append(args, curDate, curID, f.Limit+1)
 	rows, err := tx.Query(ctx, `
-		select c.id, c.element_id, coalesce(e.ref, ''), e.title, c.cost_category_id, cc.name, cc.nature, u.name,
+		select c.id, `+engine.ConfText("e", "c.element_id::text")+`, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "e.title")+`,
+		       not `+engine.ConfOK("e")+`, c.cost_category_id, cc.name, cc.nature, u.name,
 		       c.source, c.source_ref, c.entry_date, c.kind, c.amount_cents, c.currency, c.amount_base_cents, c.fx_rate::float8,
-		       c.capitalizable, c.description, c.supplier, m.display_name, round(w.minutes / 60.0, 2)::float8, r.hourly_cents,
+		       c.capitalizable, `+engine.ConfText("e", "c.description")+`, c.supplier, m.display_name, round(w.minutes / 60.0, 2)::float8, r.hourly_cents,
 		       c.import_run_id, c.created_at
 		from cost_entries c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
@@ -151,7 +155,7 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 	page.Items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (CostEntry, error) {
 		var c CostEntry
 		var d time.Time
-		err := r.Scan(&c.ID, &c.ElementID, &c.ElementKey, &c.ElementTitle, &c.CategoryID, &c.Category, &c.Nature, &c.OrgUnit,
+		err := r.Scan(&c.ID, &c.ElementID, &c.ElementKey, &c.ElementTitle, &c.Restricted, &c.CategoryID, &c.Category, &c.Nature, &c.OrgUnit,
 			&c.Source, &c.SourceRef, &d, &c.Kind, &c.AmountCents, &c.Currency, &c.AmountBaseCents, &c.FxRate,
 			&c.Capitalizable, &c.Description, &c.Supplier, &c.Member, &c.Hours, &c.HourlyCents, &c.ImportRunID, &c.CreatedAt)
 		c.EntryDate = d.Format(time.DateOnly)
@@ -512,9 +516,11 @@ func (s *Service) DeleteRate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // ---------------------------------------------------------------------
 
 type WorkLog struct {
-	ID            string   `json:"id"`
-	ElementID     string   `json:"element_id"`
-	ElementKey    string   `json:"element_key"`
+	ID         string `json:"id"`
+	ElementID  string `json:"element_id"`
+	ElementKey string `json:"element_key"`
+	// Restricted: le ore sono su una richiesta riservata che chi guarda non vede.
+	Restricted    bool     `json:"restricted,omitempty"`
 	MemberID      string   `json:"member_id"`
 	Member        string   `json:"member"`
 	WorkDate      string   `json:"work_date"`
@@ -563,8 +569,8 @@ func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		to = &d
 	}
 	rows, err := tx.Query(ctx, `
-		select w.id, w.element_id, coalesce(e.ref, ''), w.member_id, m.display_name, w.work_date,
-		       round(w.minutes / 60.0, 2)::float8, w.role_key, w.capitalizable, w.text, c.amount_base_cents,
+		select w.id, `+engine.ConfText("e", "w.element_id::text")+`, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, not `+engine.ConfOK("e")+`, w.member_id, m.display_name, w.work_date,
+		       round(w.minutes / 60.0, 2)::float8, w.role_key, w.capitalizable, case when `+engine.ConfOK("e")+` then w.text end, c.amount_base_cents,
 		       case when r.member_id is not null then 'member' when r.id is not null then 'role' end, r.hourly_cents, r.currency, c.fx_rate::float8
 		from work_logs w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id
@@ -581,7 +587,7 @@ func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (WorkLog, error) {
 		var w WorkLog
 		var d time.Time
-		err := r.Scan(&w.ID, &w.ElementID, &w.ElementKey, &w.MemberID, &w.Member, &d, &w.Hours, &w.RoleKey, &w.Capitalizable, &w.Text,
+		err := r.Scan(&w.ID, &w.ElementID, &w.ElementKey, &w.Restricted, &w.MemberID, &w.Member, &d, &w.Hours, &w.RoleKey, &w.Capitalizable, &w.Text,
 			&w.CostCents, &w.RateKind, &w.HourlyCents, &w.RateCurrency, &w.FxRate)
 		w.WorkDate = d.Format(time.DateOnly)
 		return w, err

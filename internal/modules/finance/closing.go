@@ -246,7 +246,7 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 				_ = tx.QueryRow(ctx, "select name from org_units where id::text = $1", *t.OrgUnitID).Scan(&l.Label)
 			} else {
 				_ = tx.QueryRow(ctx, `select coalesce(e.ref, '') || ' ' || e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-					where e.id::text = $1`, *t.ElementID).Scan(&l.Label)
+					where e.id::text = $1 and `+engine.ConfOK("e"), *t.ElementID).Scan(&l.Label)
 			}
 			if l.Label == "" {
 				return nil, nil, engine.NotFound("targets", "", "destinatario inesistente")
@@ -731,9 +731,10 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 			return "", err
 		}
 		id = db.NewID()
+		// La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
 		if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-			id, next.ID, parent, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID, src.CostCategoryID, src.EndPolicy, src.Note, nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce((select o.note from budget_allocations o where o.id::text = $11), ''), $12)`,
+			id, next.ID, parent, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID, src.CostCategoryID, src.EndPolicy, src.ID, nullable(a.MemberID)); err != nil {
 			return "", err
 		}
 	} else if err != nil {
@@ -1008,21 +1009,27 @@ type AllocTransfer struct {
 	Approval *approval.RequestView `json:"approval,omitempty"`
 }
 
-const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
-	(select coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
+// transferSelect legge i trasferimenti tra stanziamenti. Se un lato è di una richiesta riservata che chi guarda non vede,
+// il suo nome e i testi liberi del trasferimento non escono.
+func transferSelect(ctx context.Context) string {
+	return `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
+	(select coalesce(u.name, ` + engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')") + `, a.name) from budget_allocations a
 	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	   where a.id = t.from_allocation_id),
-	(select coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
+	(select coalesce(u.name, ` + engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')") + `, a.name) from budget_allocations a
 	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	   where a.id = t.to_allocation_id),
-	t.amount_cents, t.reason, t.status, t.approval_kind, t.approver_member_id, t.approval_request_id,
+	t.amount_cents, case when not exists (select 1 from budget_allocations a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
+	   where a.id in (t.from_allocation_id, t.to_allocation_id) and not ` + engine.ConfOK("e") + `) then t.reason else '' end, t.status, t.approval_kind, t.approver_member_id, t.approval_request_id,
 	(select ae.ref from approval_requests rq join elements ae on ae.tenant_id = rq.tenant_id and ae.id = rq.element_id and ae.deleted_at is null
 	   and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 	   where rq.tenant_id = t.tenant_id and rq.id = t.approval_request_id),
-	cm.display_name, t.created_at, t.decided_at, t.decision_note
+	cm.display_name, t.created_at, t.decided_at, case when not exists (select 1 from budget_allocations a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
+	   where a.id in (t.from_allocation_id, t.to_allocation_id) and not ` + engine.ConfOK("e") + `) then t.decision_note end
 	from allocation_transfers t left join members cm on cm.tenant_id = t.tenant_id and cm.id = t.created_by`
+}
 
 // AllocTransfers elenca i trasferimenti di un periodo (quelli che l'attore vede), con l'approvazione di quelli in attesa.
 func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) ([]AllocTransfer, error) {
@@ -1042,7 +1049,7 @@ func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, a engine.Actor,
 }
 
 func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string) ([]AllocTransfer, error) {
-	rows, err := tx.Query(ctx, transferSelect+` where ($1 = '' or t.period_id::text = $1) order by t.created_at desc limit 500`, periodID)
+	rows, err := tx.Query(ctx, transferSelect(ctx)+` where ($1 = '' or t.period_id::text = $1) order by t.created_at desc limit 500`, periodID)
 	if err != nil {
 		return nil, err
 	}
@@ -1292,7 +1299,22 @@ func (s *Service) notifyTransferDone(ctx context.Context, tx pgx.Tx, a engine.Ac
 	if err != nil || mgr == "" || mgr == a.MemberID {
 		return err
 	}
-	_, err = notify.EmitDirect(ctx, tx, notify.KindBudget, []string{mgr}, map[string]any{"event": "transfer_done", "from": from.Label, "to": to.Label,
+	// I nomi come li vede chi riceve l'avviso: un nodo può essere di una richiesta riservata che non vede.
+	names := [2]string{from.Label, to.Label}
+	for i, n := range []*Node{from, to} {
+		if n.ElementID == nil {
+			continue
+		}
+		var sees bool
+		if err := tx.QueryRow(ctx, `select conf_can_see(e.confidential_root_id, $2::uuid), coalesce(e.ref, '') || ' ' || e.title
+			from elements e where e.id::text = $1`, *n.ElementID, mgr).Scan(&sees, &names[i]); err != nil {
+			return err
+		}
+		if !sees {
+			names[i], reason = engine.ConfLabel(ctx), "" // anche il motivo può dire di che cosa si tratta
+		}
+	}
+	_, err = notify.EmitDirect(ctx, tx, notify.KindBudget, []string{mgr}, map[string]any{"event": "transfer_done", "from": names[0], "to": names[1],
 		"amount_cents": amount, "reason": reason, "by_member_id": a.MemberID})
 	return err
 }

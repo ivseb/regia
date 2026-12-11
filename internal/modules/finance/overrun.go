@@ -13,9 +13,11 @@ import (
 // Overrun dice che speso e impegnato superano il budget approvato di una richiesta o di un progetto
 // (simulazione Voltaria, B2: prima lo sforamento non lasciava alcun segnale).
 type Overrun struct {
-	ElementID     string `json:"element_id"`
-	ElementKey    string `json:"element_key"`
-	ElementTitle  string `json:"element_title"`
+	ElementID    string `json:"element_id"`
+	ElementKey   string `json:"element_key"`
+	ElementTitle string `json:"element_title"`
+	// Restricted: lo sforamento è di una richiesta riservata che chi registra il costo non vede.
+	Restricted    bool   `json:"restricted,omitempty"`
 	Currency      string `json:"currency"`
 	ApprovedCents int64  `json:"approved_cents"`
 	ExposureCents int64  `json:"exposure_cents"` // speso + impegnato
@@ -125,7 +127,8 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		// Una volta sola per persona e per importo approvato: una revisione del budget riapre l'avviso.
 		rows, err := tx.Query(ctx, `select m::text from unnest($1::uuid[]) m
 			where not exists (select 1 from notifications x where x.member_id = m and x.kind = $2
-				and x.payload->>'event' = 'budget_overrun' and x.payload->>'element_id' = $3 and x.payload->>'approved_cents' = $4)`,
+				and x.payload->>'event' = 'budget_overrun' and x.payload->>'element_id' = $3 and x.payload->>'approved_cents' = $4)
+			  and conf_can_see((select e.confidential_root_id from elements e where e.id::text = $3), m)`,
 			who, notify.KindBudget, o.ElementID, strconv.FormatInt(o.ApprovedCents, 10))
 		if err != nil {
 			return err
@@ -138,5 +141,16 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			"key": o.ElementKey, "title": o.ElementTitle, "approved_cents": o.ApprovedCents, "exposure_cents": o.ExposureCents, "over_cents": o.OverCents})
 		return err
 	})
-	return out, err
+	if err != nil || out == nil {
+		return out, err
+	}
+	// L'avviso è già partito con il nome; a chi registra il costo si dice di chi è solo se può vederlo.
+	var ok bool
+	if err := tx.QueryRow(ctx, "select "+engine.ConfOK("e")+" from elements e where e.id::text = $1", out.ElementID).Scan(&ok); err != nil {
+		return nil, err
+	}
+	if !ok {
+		out.ElementID, out.ElementKey, out.ElementTitle, out.Restricted = "", "", "", true
+	}
+	return out, nil
 }

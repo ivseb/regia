@@ -63,6 +63,8 @@ type MonthTotal struct {
 type BudgetRef struct {
 	ID         string `json:"id"`
 	ElementKey string `json:"element_key"`
+	// Restricted: il budget è di una richiesta riservata che chi guarda non vede.
+	Restricted bool   `json:"restricted,omitempty"`
 	FiscalYear string `json:"fiscal_year"`
 	Kind       string `json:"kind"`
 	Version    int    `json:"version"`
@@ -118,7 +120,7 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	first := ids[0]
 	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
 	rows, err := tx.Query(ctx, `
-		select b.id, e.ref, f.name, b.kind, b.version, b.status,
+		select b.id, `+engine.ConfText("e", "e.ref")+`, not `+engine.ConfOK("e")+`, f.name, b.kind, b.version, b.status,
 		       coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
 		         + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
 		                     where l.budget_id = b.id and t.status = 'approved'), 0)
