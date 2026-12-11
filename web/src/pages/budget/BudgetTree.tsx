@@ -579,7 +579,7 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
                 <td className="py-1 pr-2">{x.from}</td>
                 <td className="px-2 py-1">{x.to}</td>
                 <td className="px-2 py-1 text-right font-mono">{mny(x.amount_cents, cur)}</td>
-                <td className={`px-2 py-1 ${x.status === "pending" ? "text-accent" : x.status === "rejected" ? "text-muted" : ""}`}>
+                <td className={`px-2 py-1 ${x.status === "pending" ? "text-accent" : x.status === "rejected" || x.status === "cancelled" ? "text-muted" : ""}`}>
                   {t(`budget.transfers.st.${x.status}`)}
                   {x.status === "pending" && !x.approval && x.approval_kind !== "none" && <span className="block text-[11px] text-muted">{t(`budget.transfers.by.${x.approval_kind}`)}</span>}
                   {x.status === "pending" && x.approval_element && <ApriApprovazione elementKey={x.approval_element} />}

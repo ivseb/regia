@@ -2260,7 +2260,7 @@ export type AllocationTransfer = {
   to: string;
   amount_cents: number;
   reason: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "cancelled";
   approval_kind: "none" | "manager" | "body";
   approver_member_id: string | null;
   approval_request_id: string | null;

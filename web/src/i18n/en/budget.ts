@@ -152,6 +152,7 @@ export default {
   "budget.transfers.st.pending": "pending",
   "budget.transfers.st.approved": "approved",
   "budget.transfers.st.rejected": "rejected",
+  "budget.transfers.st.cancelled": "withdrawn",
   "budget.transfers.by.none": "automatic",
   "budget.transfers.by.manager": "the manager decides",
   "budget.transfers.by.body": "the board decides",
