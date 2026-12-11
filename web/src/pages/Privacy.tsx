@@ -16,7 +16,7 @@ import { Dialog } from "./work-ui";
 import { Countdown, dateTime, fromLocalInput, toLocalInput } from "./riskUi";
 import { DpiaDialog, DpiaTab, TreatmentDialog, TreatmentsTab, emptyTreatment, useTreatments } from "./PrivacyRegister";
 import { Block, Check, DataBadges, DpiaBadge, Empty, IssueBadge, TField } from "./privacy-ui";
-import { GrcTabs } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portafoglio-ui";
 
 export type PrivacyTab = "panoramica" | "trattamenti" | "dpia" | "violazioni" | "flussi";
 const TABS: PrivacyTab[] = ["panoramica", "trattamenti", "dpia", "violazioni", "flussi"];
@@ -35,21 +35,24 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
   return (
     <>
       <PageHeader path={`${crumbs("governance")} / ${t("governance.privacy.crumb")}`} title={t("governance.privacy.title")} />
-      <GrcTabs />
-      <div role="tablist" aria-label={t("governance.privacy.tabs")} className="flex flex-wrap gap-x-5 gap-y-0 border-b border-hair px-4 pt-1 md:px-7">
-        {TABS.map((k) => (
-          <Link
-            key={k}
-            to="/privacy"
-            search={{ scheda: k === "panoramica" ? undefined : k }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`touch-44 inline-flex items-center pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t(`governance.privacy.tab.${k}`)}
-          </Link>
-        ))}
-      </div>
+      <GrcTabs
+        sub={
+          <div role="tablist" aria-label={t("governance.privacy.tabs")} className="flex shrink-0 items-end gap-x-5">
+            {TABS.map((k) => (
+              <Link
+                key={k}
+                to="/privacy"
+                search={{ scheda: k === "panoramica" ? undefined : k }}
+                role="tab"
+                aria-selected={tab === k}
+                className={subTabClass(tab === k)}
+              >
+                {t(`governance.privacy.tab.${k}`)}
+              </Link>
+            ))}
+          </div>
+        }
+      />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 md:px-7">
         {tab === "panoramica" && <HomeTab canWrite={canWrite} onEdit={edit} onDpia={dpia} onNew={fresh} />}
         {tab === "trattamenti" && <TreatmentsTab canWrite={canWrite} onEdit={edit} onNew={() => fresh()} onDpia={dpia} />}
@@ -73,9 +76,8 @@ function Tile({ n, label, to, hot }: { n: number; label: string; to: PrivacyTab;
     <Link
       to="/privacy"
       search={{ scheda: to === "panoramica" ? undefined : to }}
-      className={`entra m-grc relative flex min-h-[44px] min-w-0 flex-col gap-0.5 border px-3 pb-2 pt-3 text-fg no-underline ${hot && n > 0 ? "border-flag" : "border-hair"}`}
+      className={`flex min-h-[44px] min-w-0 flex-col gap-0.5 border-l pl-3 text-fg no-underline hover:[&>span:last-child]:underline ${hot && n > 0 ? "border-flag" : "border-hair"}`}
     >
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
       <span className={`text-[26px] font-bold leading-none tabular ${hot && n > 0 ? "text-flag" : ""}`}>{n}</span>
       <span className="break-words text-[12.5px] text-muted">{label}</span>
     </Link>

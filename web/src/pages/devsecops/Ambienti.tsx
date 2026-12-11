@@ -182,9 +182,8 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   const senza = (d?.apps ?? []).flatMap((a) => a.services.filter((s) => Object.keys(s.cells).length === 0).map((s) => ({ a, s })));
   const temp = tipo === "produzione" ? [] : d?.temporary ?? [];
   return (
-    <Pannello title={tr("pannelli.ambienti")} testid="pannello-ambienti">
+    <Pannello aiuto={tr("pannelli.amb.intro")} title={tr("pannelli.ambienti")} testid="pannello-ambienti">
       <div className="flex flex-col gap-4">
-        <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.amb.intro")}</p>
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           {conProd && conAltri && (
             <Scelta label={tr("pannelli.amb.quali")} value={tipo} onChange={(t) => onSearch({ ...search, tipo: t })} testid="ambienti-tipo"

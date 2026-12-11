@@ -25,7 +25,6 @@ import {
 } from "../devsecopsApi";
 import { PageHeader, useMe } from "../shell";
 import { enterpriseOn } from "../modules";
-import { ModuleChip } from "../moduleIcon";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { useNarrow } from "./timeline";
 import { tr } from "../i18n/core";
@@ -64,10 +63,9 @@ function KpiNumber({ label, t, note, i }: { label: string; t: Trend; note?: Reac
   const tone = diff > 0 ? "text-danger" : diff < 0 ? "text-ok" : "text-muted";
   const delta = diff === 0 ? tr("governance.devsecops.uguale_a_7_giorni_fa") : tr("governance.devsecops.rispetto_a_7_giorni_fa", { p: diff > 0 ? "+" : "−", p2: Math.abs(diff) });
   return (
-    <div className="entra relative flex min-w-0 flex-col gap-1.5 border border-hair px-3.5 pb-3 pt-3 m-devsecops" style={{ background: "linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg))", animationDelay: `${(i ?? 0) * 60}ms` }}>
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
-      <span className="label flex items-center gap-2 text-muted"><ModuleChip module="devsecops" size="sm" />{label}</span>
-      <span className={`font-mono text-[34px] leading-none font-semibold tabular ${t.now > 0 ? "text-fg" : "text-muted"}`}>{t.now}</span>
+    <div className="flex min-w-0 flex-col gap-1.5 border-l border-hair pl-3" data-i={i}>
+      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className={`font-mono text-[28px] leading-none font-semibold tabular ${t.now > 0 ? "text-fg" : "text-muted"}`}>{t.now}</span>
       <span className={`text-[12px] tabular ${tone}`}>
         {delta} <span className="text-muted">({t.week_ago})</span>
       </span>

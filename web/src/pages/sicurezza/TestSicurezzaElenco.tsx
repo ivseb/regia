@@ -17,10 +17,9 @@ export function TestSicurezzaElenco() {
   const list = useQuery({ queryKey: ["sectest", "list", kind, stage], queryFn: () => sectestApi.list({ kind, stage }) });
   return (
     <div>
-      <PageHeader path={t("sicurezza.path")} title={t("sicurezza.title")} />
+      <PageHeader path={t("sicurezza.path")} title={t("sicurezza.title")} aiuto={t("sicurezza.intro")} />
       <DevsecopsTabs />
       <div className="flex max-w-[980px] flex-col gap-6 px-4 pt-5 pb-8 md:px-7">
-        <p className="m-0 text-muted">{t("sicurezza.intro")}</p>
         <Due />
         <section className="flex flex-col gap-2" aria-label={t("sicurezza.list")}>
           <SectionTitle>{t("sicurezza.list")}</SectionTitle>

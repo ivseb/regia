@@ -12,7 +12,6 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../shell";
-import { ModuleChip } from "../moduleIcon";
 import { ErrorNote, SectionTitle, date, Loading } from "../ui";
 import {
   EFFECTIVENESS,
@@ -43,7 +42,7 @@ import { crumbs } from "../crumbs";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import type { CondCount } from "../casaApi";
 import type { FactInfo } from "../api";
-import { GrcTabs } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portafoglio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
 
 export type ComplianceTab = "panoramica" | "normative" | "applicazioni" | "controlli" | "mappatura" | "evidenze" | "cataloghi" | "regole";
@@ -83,21 +82,24 @@ export function Compliance({ search }: { search: ComplianceSearch }) {
           </>
         }
       />
-      <GrcTabs />
-      <div role="tablist" aria-label={tr("governance.compliance.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {COMPLIANCE_TABS.map((k) => (
-          <Link
-            key={k}
-            to="/conformita"
-            search={{ tab: k === "panoramica" ? undefined : k }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {TAB_LABELS[k]}
-          </Link>
-        ))}
-      </div>
+      <GrcTabs
+        sub={
+          <div role="tablist" aria-label={tr("governance.compliance.sezioni")} className="flex shrink-0 items-end gap-x-5">
+            {COMPLIANCE_TABS.map((k) => (
+              <Link
+                key={k}
+                to="/conformita"
+                search={{ tab: k === "panoramica" ? undefined : k }}
+                role="tab"
+                aria-selected={tab === k}
+                className={subTabClass(tab === k)}
+              >
+                {TAB_LABELS[k]}
+              </Link>
+            ))}
+          </div>
+        }
+      />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 pb-10 md:px-7">
         <ErrorNote error={dash.error} />
         {tab === "panoramica" && dash.data && <Overview d={dash.data} />}
@@ -117,12 +119,12 @@ export function Compliance({ search }: { search: ComplianceSearch }) {
 // ---------------------------------------------------------------------
 // Panoramica
 
-function Stat({ label, value, note, tone, i }: { label: string; value: ReactNode; note?: ReactNode; tone?: string; i?: number }) {
+// Un numero della sintesi: niente riquadro né fascia colorata, solo una linea sottile a sinistra (nuovo aspetto).
+function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: string; i?: number }) {
   return (
-    <div className="entra relative flex min-w-0 flex-col gap-1.5 border border-hair px-3.5 pb-3 pt-3 m-grc" style={{ background: "linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg))", animationDelay: `${(i ?? 0) * 60}ms` }}>
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
-      <span className="label flex items-center gap-2 text-muted"><ModuleChip module="grc" size="sm" />{label}</span>
-      <span className={`font-mono text-[34px] leading-none font-semibold tabular ${tone ?? ""}`}>{value}</span>
+    <div className="flex min-w-0 flex-col gap-1 border-l border-hair pl-3">
+      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className={`font-mono text-[28px] leading-none font-semibold tabular ${tone ?? ""}`}>{value}</span>
       {note && <span className="text-[12px] text-muted">{note}</span>}
     </div>
   );
@@ -132,7 +134,7 @@ function Overview({ d }: { d: Dashboard }) {
   if (d.frameworks.length === 0) return <Empty canEdit={d.can_edit} />;
   return (
     <>
-      <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
         <Stat i={0}
           label={tr("governance.compliance.copertura_pesata_per_criticita")}
           value={d.tenant.applicable ? `${d.tenant.weighted_percent}%` : "—"}

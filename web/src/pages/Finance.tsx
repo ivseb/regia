@@ -31,7 +31,7 @@ import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
 import { moneyExact } from "../money";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, VoceRiservata, centsToInput, fmtMonth, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
-import { FinanceTabs } from "./portafoglio-ui";
+import { FinanceTabs, subTabClass } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
 import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
@@ -51,21 +51,24 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
   return (
     <>
       <PageHeader path={t("accordatura.b.crumb.finance")} title={t("accordatura.b.finance.title")} />
-      <FinanceTabs />
-      <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 pt-1 md:px-7">
-        {TABS.map((k) => (
-          <Link
-            key={k}
-            to="/finanza"
-            search={{ tab: k === "budget" ? undefined : k, richiesta }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t(`budget.fin.tab.${k}`)}
-          </Link>
-        ))}
-      </div>
+      <FinanceTabs
+        sub={
+          <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex shrink-0 items-end gap-x-5">
+            {TABS.map((k) => (
+              <Link
+                key={k}
+                to="/finanza"
+                search={{ tab: k === "budget" ? undefined : k, richiesta }}
+                role="tab"
+                aria-selected={tab === k}
+                className={subTabClass(tab === k)}
+              >
+                {t(`budget.fin.tab.${k}`)}
+              </Link>
+            ))}
+          </div>
+        }
+      />
       <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
         {forbidden ? (
           <p className="text-muted">{t("budget.fin.forbidden")}</p>

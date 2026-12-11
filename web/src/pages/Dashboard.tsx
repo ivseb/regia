@@ -20,7 +20,7 @@ import { MyBudget } from "./budget/MyBudget";
 import { FuoriSoglia } from "./indicatori/FuoriSoglia";
 import { DashboardTabs } from "./portafoglio-ui";
 import { crumbs } from "../crumbs";
-import { ModuleChip, type UiModule } from "../moduleIcon";
+import { type UiModule } from "../moduleIcon";
 import { phaseTint } from "../tinte";
 
 export function Dashboard({ filter }: { filter: DashFilter }) {
@@ -101,17 +101,11 @@ function Stat({ label, n, note, tone, size = "lg" }: { label: string; n: Num; no
   );
 }
 
-function Kpi({ module, label, n, tone, note, i }: { module: UiModule; label: string; n: Num; tone?: "flag" | "danger"; note?: ReactNode; i: number }) {
+// Un numero della sintesi: niente riquadro né colore del modulo, solo una linea sottile a sinistra (nuovo aspetto).
+function Kpi({ label, n, tone, note }: { module: UiModule; label: string; n: Num; tone?: "flag" | "danger"; note?: ReactNode; i: number }) {
   return (
-    <div
-      className={`entra relative flex min-w-0 flex-col gap-1.5 border border-hair px-3.5 pb-3 pt-3 m-${module}`}
-      style={{ background: "linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg))", animationDelay: `${i * 60}ms` }}
-    >
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
-      <span className="label flex items-center gap-2 text-muted">
-        <ModuleChip module={module} size="sm" />
-        {label}
-      </span>
+    <div className="flex min-w-0 flex-col gap-1.5 border-l border-hair pl-3">
+      <span className="text-[12.5px] text-muted">{label}</span>
       <Count n={n} size="xl" tone={tone} label={label} />
       {note && <span className="text-[12px] text-muted">{note}</span>}
     </div>

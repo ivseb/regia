@@ -269,6 +269,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
   return (
     <Pannello
       rilasci
+      aiuto={tr("pannelli.ril.intro")}
       title={tr("pannelli.rilasci")}
       testid="pannello-rilasci"
       actions={
@@ -281,7 +282,6 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
         )
       }
     >
-      <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.ril.intro")}</p>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
       {d && (

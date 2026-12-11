@@ -133,13 +133,12 @@ function Tile({ label, value, note, tone, href }: { label: string; value: number
   const color = value > 0 && tone === "danger" ? "text-danger" : value > 0 && tone === "flag" ? "text-flag" : "text-fg";
   const body = (
     <>
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
-      <span className="label flex items-center gap-2 text-muted"><ModuleChip module="knowledge" size="sm" />{label}</span>
+      <span className="text-[12.5px] text-muted">{label}</span>
       <span className={`font-mono text-[28px] leading-none font-semibold tabular ${color}`}>{value}</span>
       <span className="text-[12px] text-muted">{note}</span>
     </>
   );
-  const cls = "entra m-knowledge relative flex min-w-0 flex-col gap-1.5 border border-hair px-3 pb-2.5 pt-3 text-fg no-underline";
+  const cls = "flex min-w-0 flex-col gap-1.5 border-l border-hair pl-3 text-fg no-underline";
   return href ? (
     <a href={href} className={`${cls} hover:text-accent`}>{body}</a>
   ) : (

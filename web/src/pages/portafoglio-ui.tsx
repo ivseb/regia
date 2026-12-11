@@ -4,7 +4,7 @@
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
@@ -13,37 +13,56 @@ import { useT } from "../i18n/react";
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
-/** `labels`: il nome della scheda quando non è quello della voce del menu completo (Da decidere). */
-function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: string; labels?: Record<string, string> }) {
+/** La classe di una scheda di sezione dentro la riga delle pagine (`sub` di PageTabs). */
+export const subTabClass = (on: boolean) =>
+  `touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+
+/**
+ * `labels`: il nome della scheda quando non è quello della voce del menu completo (Da decidere).
+ * `sub`: le schede di sezione della pagina aperta (un role="tablist" con classi subTabClass). Stanno nella stessa riga,
+ * subito dopo il nome della pagina: una sola riga di schede invece di due.
+ */
+function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: string; labels?: Record<string, string>; sub?: ReactNode }) {
   const me = useMe();
   const tn = useTypeNames();
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Sul telefono la riga scorre: la scheda attiva si porta in vista (L42), senza muovere la pagina.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
-    const on = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
-    if (on && nav.current) nav.current.scrollLeft = Math.max(0, on.offsetLeft - nav.current.offsetLeft - 16);
+    const n = nav.current;
+    const on = n?.querySelector<HTMLElement>('[aria-selected="true"]') ?? n?.querySelector<HTMLElement>("[aria-current=page]");
+    // Solo se la scheda attiva non si vede già: altrimenti la riga resta dall'inizio.
+    if (on && n && (on.offsetLeft - n.offsetLeft < n.scrollLeft || on.offsetLeft - n.offsetLeft + on.offsetWidth > n.scrollLeft + n.clientWidth))
+      n.scrollLeft = Math.max(0, on.offsetLeft - n.offsetLeft - 16);
   }, [path, me.data]);
   const pages = me.data ? navPages(me.data, {}, tn) : [];
   const tabs = paths.map((p) => pages.find((it) => it.to === p)).filter((it): it is NavItem => !!it);
-  if (tabs.length < 2) return null;
+  // Sul telefono la riga scorre; da tablet in su va a capo se non ci sta, così nessuna scheda resta nascosta.
+  const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:flex-wrap md:overflow-visible md:px-7";
+  if (tabs.length < 2) return sub ? <nav aria-label={label} ref={nav} className={row}>{sub}</nav> : null;
   // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];
   return (
-    <nav aria-label={label} ref={nav} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
-      {tabs.map((it) => {
+    <nav aria-label={label} ref={nav} className={row}>
+      {tabs.map((it, i) => {
         const active = it === current;
+        const open = active && !!sub;
         return (
-          <Link
-            key={it.to}
-            to={it.to!}
-            aria-current={active ? "page" : undefined}
-            // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
-            activeOptions={{ exact: true, includeSearch: false }}
-            className={`touch-44 inline-flex shrink-0 items-center pb-2 no-underline ${active ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {labels[it.to!] ?? it.label}
-          </Link>
+          <Fragment key={it.to}>
+            <Link
+              to={it.to!}
+              aria-current={active ? "page" : undefined}
+              // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
+              activeOptions={{ exact: true, includeSearch: false }}
+              className={`touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${
+                open ? "text-[12.5px] font-semibold text-muted hover:text-fg" : active ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"
+              } ${sub && i > 0 ? "border-l border-hair pl-5" : ""}`}
+            >
+              {labels[it.to!] ?? it.label}
+              {open && <span aria-hidden="true">:</span>}
+            </Link>
+            {open && sub}
+          </Fragment>
         );
       })}
     </nav>
@@ -63,9 +82,9 @@ export function DashboardTabs() {
 }
 
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
-export function FinanceTabs() {
+export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
   const t = useT();
-  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.nav.finance")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
+  return <PageTabs sub={sub} paths={["/finanza", "/budget"]} label={t("shell.nav.finance")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */
@@ -81,7 +100,7 @@ export function RilasciTabs() {
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */
-export function GrcTabs() {
+export function GrcTabs({ sub }: { sub?: ReactNode } = {}) {
   const t = useT();
-  return <PageTabs paths={GRC_TABS} label={t("shell.colori.section.grc")} />;
+  return <PageTabs sub={sub} paths={GRC_TABS} label={t("shell.colori.section.grc")} />;
 }

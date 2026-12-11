@@ -295,9 +295,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
   const fermi = filtrato ? [] : services.filter(fermo);
   const raccolti = fermi.length > 1 && fermi.length < services.length;
   return (
-    <Pannello title={tr("pannelli.sviluppo")} testid="pannello-sviluppo">
+    <Pannello aiuto={tr("pannelli.svi.intro")} title={tr("pannelli.sviluppo")} testid="pannello-sviluppo">
       <div className="flex flex-col gap-4">
-        <p className="m-0 max-w-[70ch] text-[16px] text-muted">{tr("pannelli.svi.intro")}</p>
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <Scelta label={tr("pannelli.vista")} value={vista} onChange={(v) => onSearch({ ...search, vista: v === "aggiornamenti" ? v : undefined })} testid="sviluppo-vista"
             options={[{ key: "rami", label: tr("pannelli.svi.vista.rami") }, { key: "aggiornamenti", label: tr("pannelli.svi.vista.aggiornamenti") }]} />

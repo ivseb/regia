@@ -18,10 +18,11 @@ import { DevsecopsTabs, RilasciTabs } from "../portafoglio-ui";
 import { Dialog } from "../work-ui";
 
 /** La cornice di un pannello: titolo, schede, e il contenuto con il testo dei pannelli. */
-export function Pannello({ title, testid, actions, rilasci, children }: { title: string; testid: string; actions?: ReactNode; rilasci?: boolean; children: ReactNode }) {
+/** `aiuto`: la frase che spiega il pannello, dietro il «?» del titolo (chiusa di partenza, ricordata per persona). */
+export function Pannello({ title, testid, actions, rilasci, aiuto, children }: { title: string; testid: string; actions?: ReactNode; rilasci?: boolean; aiuto?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <PageHeader path={crumbs(rilasci ? "delivery" : "devsecops")} title={title} actions={actions} />
+      <PageHeader path={crumbs(rilasci ? "delivery" : "devsecops")} title={title} actions={actions} aiuto={aiuto} />
       {rilasci ? <RilasciTabs /> : <DevsecopsTabs />}
       <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-8 px-4 pt-5 pb-24 md:px-7" data-testid={testid}>{children}</div>
     </>

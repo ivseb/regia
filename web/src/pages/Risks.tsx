@@ -18,7 +18,7 @@ import { tr, type Key } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
 import { EmptyState } from "../emptyState";
-import { GrcTabs } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portafoglio-ui";
 import { CreateAssistant } from "./CreateAssistant";
 import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
@@ -59,21 +59,24 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
   return (
     <>
       <PageHeader path={crumbs("governance", "risksIncidents")} title={tr("governance.risks.rischi_e_incidenti")} />
-      <GrcTabs />
-      <div role="tablist" aria-label={tr("governance.risks.sezione")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            to="/rischi"
-            search={{ tab: t.id === "cruscotto" || (!dashboard && t.id === "rischi") ? undefined : t.id }}
-            className={`shrink-0 pb-2.5 no-underline ${tab === t.id ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </div>
+      <GrcTabs
+        sub={
+          <div role="tablist" aria-label={tr("governance.risks.sezione")} className="flex shrink-0 items-end gap-x-5">
+            {tabs.map((t) => (
+              <Link
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                to="/rischi"
+                search={{ tab: t.id === "cruscotto" || (!dashboard && t.id === "rischi") ? undefined : t.id }}
+                className={subTabClass(tab === t.id)}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </div>
+        }
+      />
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
         {denied && <p className="m-0 max-w-3xl text-muted">{tr("letture.tab.denied", { perm: tr(denied.name) })}</p>}
         {tab === "cruscotto" && <DashboardTab />}
