@@ -259,6 +259,22 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	// Una versione che gira già non si sblocca (L28): sulle sue decisioni passate non si chiede l'override, da qualunque
+	// pagina le si guardi (applicazione, richiesta, change, elenco).
+	live := map[string]string{}
+	runs := func(app, env, version string) (bool, error) {
+		k := app + "|" + strings.ToLower(env)
+		v, ok := live[k]
+		if !ok {
+			err := tx.QueryRow(ctx, `select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+				where d.application_element_id::text = $1 and lower(e.name) = lower($2) and d.status = 'succeeded' order by d.started_at desc limit 1`, app, env).Scan(&v)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return false, err
+			}
+			live[k] = v
+		}
+		return v != "" && strings.EqualFold(v, version), nil
+	}
 	canPlan := CanManageReleases(actor)
 	canLink := false
 	if len(list) > 0 {
@@ -289,6 +305,13 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		pol := policyFor(policies, r.v.Environment)
 		possible := r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
 			(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")
+		if possible {
+			on, err := runs(r.app, r.v.Environment, r.v.Version)
+			if err != nil {
+				return nil, err
+			}
+			possible = !on
+		}
 		// Il pulsante solo a chi può chiedere davvero (RequestOverride vuole element.write); agli altri il nome di chi può.
 		r.v.CanOverride = possible && actor.Has("element.write")
 		if r.v.CanOverride {
@@ -507,15 +530,6 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {
 		return nil, err
-	}
-	// Una versione che gira già non si sblocca: sulle sue decisioni passate non si chiede l'override (L28).
-	for i := range p.Decisions {
-		d := &p.Decisions[i]
-		if slices.ContainsFunc(p.Cells, func(c GateCell) bool {
-			return c.Installed && c.Application.Key == d.Application.Key && strings.EqualFold(c.Environment, d.Environment) && strings.EqualFold(c.Version, d.Version)
-		}) {
-			d.CanOverride, d.OverrideBy = false, nil
-		}
 	}
 	where, arg := "o.application_element_id::text = $1", el.ID
 	switch el.TypeKey {

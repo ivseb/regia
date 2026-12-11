@@ -10,6 +10,7 @@ export default {
   "tracciabilita.scarica": "Download CSV",
   "tracciabilita.totali": "{total} rows, {uncovered} without test cases, {defects} with open defects.",
   "tracciabilita.vuota": "No rows: there is no epic, story or requirement under the project yet.",
+  "tracciabilita.mostraTutte": "Show all ({count})",
   "tracciabilita.nonCoperto": "Not covered by any case",
   "tracciabilita.difetti": "Open defects: {list}",
 } satisfies Source;

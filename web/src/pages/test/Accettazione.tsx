@@ -260,6 +260,8 @@ export function KindProjectFields({ f, set, cycle }: { f: CycleInput; set: (k: "
 }
 
 /** La matrice: una riga per elemento, con i casi che lo provano e l'esito per tipo di ciclo. */
+const TRACE_ROWS = 30;
+
 export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; kinds: string[]; links?: boolean }) {
   const t = useT();
   const key = (r: { key: string; title: string }) =>
@@ -270,11 +272,15 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
     ) : (
       <span className="font-mono text-[12px] text-muted">{r.key}</span>
     );
+  // Un progetto grande ha centinaia di righe: se ne vedono trenta (i non coperti in cima), le altre a richiesta.
+  const [all, setAll] = useState(false);
   const outcome = (o: string | undefined) => (o ? t(`test.casi.${o}` as Key) : "—");
   if (rows.length === 0) return null;
+  const shown = all || rows.length <= TRACE_ROWS + 5 ? rows : rows.slice(0, TRACE_ROWS);
   return (
+    <>
     <ul className="m-0 flex list-none flex-col p-0" data-testid="matrice">
-      {rows.map((r) => (
+      {shown.map((r) => (
         <li
           key={r.element.key}
           className={`grid gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] ${r.covered ? "" : "border-l-[3px] border-l-flag pl-2"}`}
@@ -316,6 +322,10 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
         </li>
       ))}
     </ul>
+    {shown.length < rows.length && (
+      <button type="button" className="btn self-start" onClick={() => setAll(true)} data-testid="matrice-tutte">{t("tracciabilita.mostraTutte", { count: rows.length })}</button>
+    )}
+    </>
   );
 }
 

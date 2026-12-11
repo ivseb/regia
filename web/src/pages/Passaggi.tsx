@@ -29,7 +29,7 @@ const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 
 
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
 // Tipi il cui nome è maschile: «Lo chiude senza portarlo a termine» (verifica di usabilità, L7). Il resto («richiesta») è femminile.
-const MASCHILI = ["project", "program", "work_package", "impact", "change", "incident", "risk", "control", "requirement", "milestone", "epic", "bug", "story"];
+const MASCHILI = ["project", "program", "work_package", "impact", "change", "incident", "risk", "control", "requirement", "milestone", "epic", "bug", "task", "deliverable", "test_case", "security_test", "resilience_test"];
 
 export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
   if (t.forward !== false) return null;

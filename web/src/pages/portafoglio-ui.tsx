@@ -4,6 +4,7 @@
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
+import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
@@ -17,13 +18,19 @@ function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: strin
   const me = useMe();
   const tn = useTypeNames();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Sul telefono la riga scorre: la scheda attiva si porta in vista (L42), senza muovere la pagina.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (on && nav.current) nav.current.scrollLeft = Math.max(0, on.offsetLeft - nav.current.offsetLeft - 16);
+  }, [path, me.data]);
   const pages = me.data ? navPages(me.data, {}, tn) : [];
   const tabs = paths.map((p) => pages.find((it) => it.to === p)).filter((it): it is NavItem => !!it);
   if (tabs.length < 2) return null;
   // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];
   return (
-    <nav aria-label={label} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
+    <nav aria-label={label} ref={nav} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
       {tabs.map((it) => {
         const active = it === current;
         return (
