@@ -4,6 +4,9 @@ import type { Source } from "../types";
 
 export default {
   "shell.menu.portfolio": "Portafoglio",
+  "shell.menu.icons": "Solo icone",
+  "shell.menu.names": "Mostra i nomi del menu",
+  "shell.menu.account": "account e preferenze",
   "shell.menu.section": "Sezione {name}",
   "shell.menu.lists.path": "elenchi",
   "shell.menu.lists.title": "Elenchi",

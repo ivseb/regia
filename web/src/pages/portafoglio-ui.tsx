@@ -4,12 +4,13 @@
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
+import { Altro } from "../pulizia";
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
@@ -37,6 +38,34 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   }, [path, me.data]);
   const pages = me.data ? navPages(me.data, {}, tn) : [];
   const tabs = paths.map((p) => pages.find((it) => it.to === p)).filter((it): it is NavItem => !!it);
+  // Da tablet in su la riga è una sola: se con le schede di sezione non ci sta, le pagine sorelle passano in
+  // «Altro» in fondo, dall'ultima (Conformità a 1440). Cambiando larghezza si riparte da zero e si rimisura.
+  const [via, setVia] = useState(0);
+  const sorelle = tabs.filter((it) => !under(path, it.to!)).reverse();
+  useLayoutEffect(() => {
+    const n = nav.current;
+    if (!n || !sub || getComputedStyle(n).flexWrap !== "wrap") return;
+    const kids = [...n.children] as HTMLElement[];
+    // Le schede sono allineate in basso: va a capo se il fondo di una sta più in giù di quello della prima.
+    const fondo = (k: HTMLElement) => k.offsetTop + k.offsetHeight;
+    const capo = kids.some((k) => fondo(k) > fondo(kids[0]) + 4);
+    if (capo && via < sorelle.length) setVia(via + 1);
+  });
+  useEffect(() => {
+    const n = nav.current;
+    if (!n || !sub || typeof ResizeObserver !== "function") return;
+    let w = n.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (n.clientWidth !== w) {
+        w = n.clientWidth;
+        setVia(0);
+      }
+    });
+    ro.observe(n);
+    return () => ro.disconnect();
+  }, [sub]);
+  useEffect(() => setVia(0), [path]);
+  const nascoste = new Set(sub ? sorelle.slice(0, via).map((it) => it.to) : []);
   // Sul telefono la riga scorre; da tablet in su va a capo se non ci sta, così nessuna scheda resta nascosta.
   const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:flex-wrap md:overflow-visible md:px-7";
   if (tabs.length < 2) return sub ? <nav aria-label={label} ref={nav} className={row}>{sub}</nav> : null;
@@ -45,6 +74,7 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   return (
     <nav aria-label={label} ref={nav} className={row}>
       {tabs.map((it, i) => {
+        if (nascoste.has(it.to)) return null;
         const active = it === current;
         const open = active && !!sub;
         return (
@@ -65,6 +95,19 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
           </Fragment>
         );
       })}
+      {nascoste.size > 0 && (
+        <span className="flex shrink-0 items-center border-l border-hair pb-1 pl-3" data-testid="schede-altro">
+          <Altro quieto>
+            {tabs
+              .filter((it) => nascoste.has(it.to))
+              .map((it) => (
+                <Link key={it.to} to={it.to!} className="no-underline">
+                  {labels[it.to!] ?? it.label}
+                </Link>
+              ))}
+          </Altro>
+        </span>
+      )}
     </nav>
   );
 }

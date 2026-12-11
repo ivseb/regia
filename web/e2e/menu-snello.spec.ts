@@ -86,8 +86,11 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "Rischi e conformità", exact: true }).click();
   await expect(page).toHaveURL(/\/rischi/);
   const grc = page.getByRole("navigation", { name: "Rischi e conformità" });
-  await expect(grc.getByRole("link")).toHaveCount(5); // con «Scadenze»
-  await grc.getByRole("link", { name: "Privacy" }).click();
+  // Le schede stanno su una riga: quelle che non ci stanno sono in «Altro», in fondo (si contano anche quelle).
+  await expect(grc.locator("a[href]:not([role=tab])")).toHaveCount(5); // con «Scadenze»
+  const privacy = grc.locator("a[href='/privacy']");
+  if (!(await privacy.isVisible())) await grc.getByTestId("schede-altro").locator("summary").click();
+  await privacy.click();
   await expect(page).toHaveURL(/\/privacy/);
   await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("aria-current", "page");
 

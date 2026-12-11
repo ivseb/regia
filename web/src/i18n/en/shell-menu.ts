@@ -3,6 +3,9 @@ import type it from "../it/shell-menu";
 
 export default {
   "shell.menu.portfolio": "Portfolio",
+  "shell.menu.icons": "Icons only",
+  "shell.menu.names": "Show menu names",
+  "shell.menu.account": "account and preferences",
   "shell.menu.section": "{name} section",
   "shell.menu.lists.path": "lists",
   "shell.menu.lists.title": "Lists",

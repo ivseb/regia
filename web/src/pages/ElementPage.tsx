@@ -467,9 +467,10 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted">
           <TypeMark type={el.type} />
           {el.type === "business_request" ? (
-            <Link to="/richieste" className="text-muted no-underline hover:text-fg">DEMAND</Link>
+            <Link to="/richieste" className="text-muted no-underline hover:text-fg">demand</Link>
           ) : (
-            tn.name(el.type, el.type_name).toUpperCase()
+            // In minuscolo, come il percorso in testa alle altre pagine («rischi e conformità / conformità»).
+            tn.name(el.type, el.type_name).toLocaleLowerCase()
           )}{" "}
           / <span className="font-medium text-accent">{detail.application?.code ? <CatalogId code={detail.application.code} itemKey={el.key} /> : el.key || t("lavoro.elementpage.draft")}</span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}

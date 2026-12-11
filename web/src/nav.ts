@@ -406,3 +406,36 @@ export function navItemActive(it: NavItem, path: string, prefix: ReadonlySet<str
 
 /** Chiave stabile di una sezione (per ricordare quali sono chiuse): modulo e icona la distinguono. */
 export const sectionKey = (s: NavSection) => (s.icon ? `${s.module}-${s.icon}` : s.module);
+
+/**
+ * Aree del menu che riguardano chi guarda: partono aperte, le altre chiuse (si aprono con un clic e la scelta si
+ * ricorda per persona). Le chiavi sono quelle di `sectionKey`, i profili quelli di «Chi sei per Regia» (ruoli.go).
+ * «Personale», «Elenchi» e «Configurazione» riguardano tutti; un'area che non compare qui resta aperta.
+ */
+const AREA_PROFILES: Record<string, readonly string[]> = {
+  demand: ["demand_manager", "decider", "project_manager", "finance", "committee", "requester"],
+  "work-list": ["project_manager", "decider", "finance", "architect"],
+  work: ["team", "tester", "release", "project_manager"],
+  grc: ["risk", "compliance", "dpo", "auditor", "continuity", "incident", "assurance"],
+  devsecops: ["security", "release"],
+  knowledge: ["knowledge"],
+  arch: ["architect", "continuity"],
+  // «Configurazione» non c'è: per l'amministratore è un collegamento unico, per gli altri contiene solo le pagine
+  // dei loro permessi (Revisione degli accessi), che quindi li riguardano.
+};
+
+/**
+ * Permessi specifici (non l'«*» dell'amministratore) che portano una voce propria in un'area anche senza il profilo:
+ * il responsabile degli accessi trova «Revisione degli accessi» in Rischi e conformità, e l'area resta aperta.
+ */
+const AREA_PERMS: Record<string, readonly string[]> = {
+  grc: ["access.review", "continuity.write", "continuity.approve", "continuity.admin", "grc.audit"],
+};
+
+/** L'area parte aperta per questi profili e permessi? Senza profili (ancora da caricare) tutto resta aperto. */
+export function areaForProfiles(key: string, profiles: readonly string[] | undefined, perms: readonly string[] = []): boolean {
+  const want = AREA_PROFILES[key];
+  // Il revisore ha già un menu ridotto ai moduli di controllo, che legge tutti: non si chiude niente.
+  if (!want || !profiles || profiles.includes("auditor")) return true;
+  return want.some((p) => profiles.includes(p)) || (AREA_PERMS[key] ?? []).some((p) => perms.includes(p));
+}

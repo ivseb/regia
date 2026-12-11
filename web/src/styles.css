@@ -314,3 +314,13 @@
 .crea-flottante { transition: transform .18s ease, opacity .18s ease; }
 .crea-flottante[data-nascosto] { transform: translateY(calc(100% + 1.5rem)); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .crea-flottante { transition: none; } }
+
+/* Menu a sole icone (shell.tsx, MenuIcone): icone da 40×36, contatore sull'angolo, pannello accanto. */
+@layer components {
+  .nav-icona { position: relative; display: flex; width: 40px; height: 36px; flex-shrink: 0; align-items: center; justify-content: center; color: var(--fg); text-decoration: none; }
+  .nav-icona:hover { background: color-mix(in srgb, var(--mc, var(--fg)) 10%, transparent); }
+  .nav-icona.attiva { background: color-mix(in srgb, var(--mc) var(--tint), transparent); }
+  .nav-icona.attiva::before { content: ""; position: absolute; left: -8px; top: 6px; bottom: 6px; width: 3px; background: var(--mc); }
+  .nav-icona .nav-conta { position: absolute; top: -1px; right: -5px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 14px; }
+  .volo-pannello { z-index: 60; display: flex; min-width: 232px; flex-direction: column; overflow-y: auto; border: 1px solid var(--rule); background: var(--bg); box-shadow: 4px 4px 0 color-mix(in srgb, var(--fg) 12%, transparent); }
+}

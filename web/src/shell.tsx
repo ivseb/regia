@@ -12,7 +12,8 @@ import { ErrorNote } from "./ui";
 import { useLiveUpdates } from "./live";
 import { createKinds, SHORTCUT, useCurrentKey, useKeyboardShortcuts, usePaletteShortcut, type CreateKind, type ItemAction, type PaletteStart } from "./shortcuts";
 import { FavoriteViews } from "./views/FavoriteViews";
-import { buildNav, menuTrimmed, navItemActive, navPages, sectionKey, type MenuView, type NavItem, type NavSection } from "./nav";
+import { viewsApi } from "./views/viewsApi";
+import { areaForProfiles, buildNav, menuTrimmed, navItemActive, navPages, sectionKey, type MenuView, type NavItem, type NavSection } from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
 import { useSpiega } from "./pulizia";
 import { useTypeNames } from "./typesApi";
@@ -198,16 +199,16 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // Pagine raggiungibili con «g» + lettera: le pagine del menu (con i permessi e i moduli accesi) e le due fisse.
   const allowedKey = pages.map((i) => i.to ?? "").join("|");
   const allowed = useMemo(() => new Set<string>(["/notifiche", "/profilo", ...allowedKey.split("|")]), [allowedKey]);
-  // Sezioni chiuse dall'utente, ricordate nel browser; quella della pagina attiva resta aperta.
-  const [closed, setClosed] = useState<ReadonlySet<string>>(readClosed);
-  const toggleSection = useCallback((key: string) => {
-    setClosed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      writeClosed(next);
-      return next;
-    });
-  }, []);
+  // Aree del menu: partono aperte quelle dei ruoli della persona, le altre chiuse; un clic le apre o le chiude e
+  // la scelta si ricorda per persona, su questo browser. Quella della pagina attiva resta sempre aperta.
+  const member = me.active_tenant?.member_id ?? "";
+  const [aree, setArea] = useAreeMenu(member);
+  // Con «Mostra tutto il menu» si vede tutto: nessuna area parte chiusa (restano quelle chiuse a mano).
+  const areaOpen = (key: string) => aree[key] ?? (showAll || areaForProfiles(key, profilo.data?.profiles, me.active_tenant?.permissions));
+  // Menu a sole icone (dal tablet in su): la scelta si ricorda per persona; sul telefono il menu resta intero.
+  const [icone, setIcone] = useMenuIcone(member);
+  const desktop = useDesktop();
+  const compatto = icone && desktop;
   const currentKey = useCurrentKey();
   useKeyboardShortcuts(
     {
@@ -253,8 +254,27 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <nav
         id="menu-principale"
         aria-label={t("shell.mainNav")}
-        className={`${menuOpen ? "fixed inset-x-0 top-[49px] bottom-0 z-50 flex overflow-y-auto bg-side" : "hidden"} flex-col gap-5 border-r border-hair bg-side px-3 py-4 md:sticky md:top-0 md:flex md:h-screen md:w-[248px] md:shrink-0 md:overflow-y-auto`}
+        className={`${menuOpen ? "fixed inset-x-0 top-[49px] bottom-0 z-50 flex overflow-y-auto bg-side" : "hidden"} flex-col border-r border-hair bg-side md:sticky md:top-0 md:flex md:h-screen md:shrink-0 md:overflow-y-auto ${compatto ? "items-center gap-1.5 px-2 py-3 md:w-14" : "gap-5 px-3 py-4 md:w-[248px]"}`}
+        data-compatto={compatto || undefined}
       >
+        {compatto ? (
+          <MenuIcone
+            me={me}
+            tenantName={tenantName}
+            sections={sections}
+            path={path}
+            onPickTenant={(id) => switchTenant.mutate(id)}
+            onSearch={() => openPalette()}
+            onCreate={canCreate ? () => openCreate() : undefined}
+            onHelp={() => setHelpOpen(true)}
+            onAssistant={aiReady ? () => setAssistantOpen(true) : undefined}
+            assistantOpen={assistantOpen}
+            mostraTutto={trimmed ? { on: showAll, set: setShowAll } : undefined}
+            onLogout={() => logout.mutate()}
+            onNomi={() => setIcone(false)}
+          />
+        ) : (
+        <>
         <div className="flex items-center gap-2.5">
           <Logo />
           {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
@@ -303,7 +323,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <FavoriteViews enabled={!!me.active_tenant} />
         {sections.map((sec) => {
           const key = sectionKey(sec);
-          return <NavGroup key={key} id={key} sec={sec} path={path} closed={closed.has(key)} onToggle={toggleSection} />;
+          const open = areaOpen(key);
+          return <NavGroup key={key} id={key} sec={sec} path={path} closed={!open} onToggle={() => setArea(key, !open)} />;
         })}
         {trimmed && (
           <button type="button" className="-mt-2 min-h-11 shrink-0 self-start text-left text-[12.5px] text-muted underline hover:text-fg md:min-h-0" data-testid="menu-mostra-tutto" onClick={() => setShowAll(!showAll)}>
@@ -327,6 +348,10 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             </button>
           )}
           <ThemeSwitch />
+          <button type="button" className="hidden items-center gap-2 text-left text-[12.5px] text-muted underline hover:text-fg md:flex" data-testid="menu-solo-icone" onClick={() => setIcone(true)}>
+            <FrecciaMenu verso="sinistra" />
+            {t("shell.menu.icons")}
+          </button>
           <div className="flex items-center gap-2.5">
             <Link to="/profilo" title={t("shell.profileLink")} className="flex min-w-0 flex-1 items-center gap-2.5 text-fg no-underline hover:text-accent">
             <Avatar name={me.display_name} className="size-7 text-[11px]" />
@@ -341,6 +366,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           </div>
           <SourceLink className="text-muted" />
         </div>
+        </>
+        )}
       </nav>
       <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${showFab ? "max-md:pb-20" : ""}`}>
         {!me.active_tenant ? (
@@ -460,21 +487,80 @@ function useMenuAll(member: string): [boolean, (v: boolean) => void] {
   ];
 }
 
-function readClosed(): ReadonlySet<string> {
+/** Aree aperte o chiuse a mano, per persona. Alla prima lettura si riprendono le sezioni chiuse di prima. */
+function readAree(storeKey: string): Record<string, boolean> {
   try {
-    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const v: unknown = JSON.parse(localStorage.getItem(storeKey) ?? "null");
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      return Object.fromEntries(Object.entries(v).filter((e): e is [string, boolean] => typeof e[1] === "boolean"));
+    }
+    const old: unknown = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
+    return Array.isArray(old) ? Object.fromEntries(old.filter((x): x is string => typeof x === "string").map((k) => [k, false])) : {};
   } catch {
-    return new Set();
+    return {};
   }
 }
 
-function writeClosed(keys: ReadonlySet<string>) {
-  try {
-    localStorage.setItem(CLOSED_KEY, JSON.stringify([...keys]));
-  } catch {
-    // Archivio del browser non disponibile: la scelta vale fino al prossimo caricamento.
-  }
+function useAreeMenu(member: string): [Record<string, boolean>, (key: string, open: boolean) => void] {
+  const storeKey = `regia.menu.aree.${member}`;
+  const [state, setState] = useState(() => ({ storeKey, aree: readAree(storeKey) }));
+  // Cambiando organizzazione cambia la persona: si rilegge la sua scelta.
+  const aree = state.storeKey === storeKey ? state.aree : readAree(storeKey);
+  if (state.storeKey !== storeKey) setState({ storeKey, aree });
+  const set = useCallback(
+    (key: string, open: boolean) =>
+      setState((prev) => {
+        const next = { ...(prev.storeKey === storeKey ? prev.aree : readAree(storeKey)), [key]: open };
+        try {
+          localStorage.setItem(storeKey, JSON.stringify(next));
+        } catch {
+          // Archivio del browser non disponibile: la scelta vale fino al prossimo caricamento.
+        }
+        return { storeKey, aree: next };
+      }),
+    [storeKey],
+  );
+  return [aree, set];
+}
+
+function useMenuIcone(member: string): [boolean, (v: boolean) => void] {
+  const storeKey = `regia.menu.icone.${member}`;
+  const read = () => {
+    try {
+      return localStorage.getItem(storeKey) === "1";
+    } catch {
+      return false;
+    }
+  };
+  const [state, setState] = useState(() => ({ storeKey, on: read() }));
+  const on = state.storeKey === storeKey ? state.on : read();
+  if (state.storeKey !== storeKey) setState({ storeKey, on });
+  return [
+    on,
+    (v) => {
+      setState({ storeKey, on: v });
+      try {
+        if (v) localStorage.setItem(storeKey, "1");
+        else localStorage.removeItem(storeKey);
+      } catch {
+        /* la scelta vale fino al prossimo caricamento */
+      }
+    },
+  ];
+}
+
+/** Schermo da tablet in su (768 px, il «md» di Tailwind). */
+function useDesktop() {
+  const q = "(min-width: 768px)";
+  const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia(q);
+    const f = () => setOn(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  return on;
 }
 
 /** Freccia della sezione richiudibile: giù se aperta, a destra se chiusa. */
@@ -486,13 +572,297 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
+/** Freccia doppia del pulsante che riduce o allarga il menu. */
+function FrecciaMenu({ verso }: { verso: "sinistra" | "destra" }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true" className={`shrink-0 ${verso === "destra" ? "rotate-180" : ""}`}>
+      <path d="M8 3 3 8l5 5M13 3 8 8l5 5" />
+    </svg>
+  );
+}
+
+/**
+ * Pannello del menu a sole icone: si apre al passaggio del mouse e quando l'icona prende il fuoco (Tab), si chiude
+ * uscendo, con Esc o portando il fuoco altrove. Sta in posizione fissa, così la colonna può scorrere senza tagliarlo.
+ */
+function Volo({ className = "", trigger, children }: { className?: string; trigger: (aperto: boolean, apri: () => void) => ReactNode; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const zitto = useRef(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; maxHeight: number } | null>(null);
+  const apri = useCallback(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r || zitto.current) return;
+    const h = window.innerHeight;
+    // Il pannello parte dal bordo della colonna, così non copre il contatore sull'icona.
+    const left = (ref.current?.closest("nav")?.getBoundingClientRect().right ?? r.right) - 1;
+    // Vicino al fondo il pannello si apre verso l'alto.
+    setPos(h - r.top < 280 ? { bottom: h - r.bottom, left, maxHeight: r.bottom - 8 } : { top: r.top, left, maxHeight: h - r.top - 8 });
+  }, []);
+  const chiudi = useCallback(() => {
+    zitto.current = false;
+    setPos(null);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={`relative ${className}`}
+      onMouseEnter={apri}
+      onMouseLeave={chiudi}
+      onFocus={apri}
+      onBlur={(e) => {
+        const to = e.relatedTarget as HTMLElement | null;
+        // La tendina di un selettore sta in un portale: andarci non chiude il pannello.
+        if (to && (e.currentTarget.contains(to) || to.closest("[role=listbox]"))) return;
+        chiudi();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !pos) return;
+        e.stopPropagation();
+        setPos(null);
+        zitto.current = true;
+        ref.current?.querySelector<HTMLElement>("a,button")?.focus();
+      }}
+    >
+      {trigger(!!pos, apri)}
+      {pos && (
+        <div className="volo-pannello" style={{ position: "fixed", ...pos }}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Badge sull'icona di un'area: le voci che chiedono un'azione, se ce ne sono, altrimenti tutte. */
+function contiArea(items: NavItem[]) {
+  const conti = items.filter((it) => it.to && it.count);
+  const hot = conti.filter((it) => it.hot);
+  const base = hot.length ? hot : conti;
+  const n = base.reduce((a, it) => a + (it.count ?? 0), 0);
+  const more = base.some((it) => it.more) || n > 99;
+  return { conti, hot: hot.length > 0, testo: n ? `${Math.min(n, 99)}${more ? "+" : ""}` : "" };
+}
+
+type MenuIconeProps = {
+  me: Me;
+  tenantName: string;
+  sections: NavSection[];
+  path: string;
+  onPickTenant: (id: string) => void;
+  onSearch: () => void;
+  onCreate?: () => void;
+  onHelp: () => void;
+  onAssistant?: () => void;
+  assistantOpen: boolean;
+  mostraTutto?: { on: boolean; set: (v: boolean) => void };
+  onLogout: () => void;
+  onNomi: () => void;
+};
+
+/**
+ * Menu a sole icone (dal tablet in su, per scelta della persona). Nessuna funzione sparisce: ogni area è un'icona
+ * con il suo nome e le sue voci nel pannello; i contatori restano sull'icona. In fondo, il pulsante che rimette i nomi.
+ */
+function MenuIcone(p: MenuIconeProps) {
+  const t = useT();
+  const { me, path } = p;
+  const pannelloTitolo = "px-6 pt-1 pb-1.5 text-[12.5px] font-bold";
+  // Stessa richiesta delle viste preferite nella barra intera: la stella compare solo se ce n'è almeno una.
+  const favs = useQuery({ queryKey: ["views", "favorites"], queryFn: viewsApi.favorites, enabled: !!me.active_tenant, staleTime: 15_000 });
+  const icona = "nav-icona";
+  return (
+    <>
+      <Volo
+        trigger={(aperto, apri) => (
+          <button type="button" className={icona} aria-label={p.tenantName} aria-expanded={aperto} onClick={apri}>
+            <Logo />
+          </button>
+        )}
+      >
+        <div className="flex flex-col gap-2 p-2">
+          {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
+            <OrgSelect me={me} onPick={p.onPickTenant} />
+          ) : (
+            <span className="text-[15px] font-bold">{p.tenantName}</span>
+          )}
+          {me.is_platform_admin && (
+            <Link to={"/piattaforma/organizzazioni" as never} className="text-[12.5px] text-muted underline hover:text-fg">
+              {t("organizzazioni.gestisci")}
+            </Link>
+          )}
+        </div>
+      </Volo>
+      <span className="flex h-9 items-center">
+        <Bell enabled={!!me.active_tenant} todo />
+      </span>
+      <button type="button" className={icona} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" aria-label={t("shell.searchOrGo")} title={`${t("shell.searchOrGo")} ${SHORTCUT}`} onClick={p.onSearch}>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="m10.5 10.5 3.5 3.5" strokeLinecap="square" />
+        </svg>
+      </button>
+      {p.onCreate && (
+        <button type="button" className="btn btn-primary size-9 justify-center p-0 text-[18px] leading-none" aria-haspopup="dialog" aria-keyshortcuts="c" aria-label={t("tastiera.create.button")} title={`${t("tastiera.create.button")} (C)`} onClick={p.onCreate}>
+          +
+        </button>
+      )}
+      <button type="button" className={`${icona} font-bold`} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t("tastiera.help.open")} title={t("tastiera.help.open")} onClick={p.onHelp}>
+        ?
+      </button>
+      {p.onAssistant && (
+        <button type="button" className={`${icona} font-mono text-[11px] font-bold`} aria-haspopup="dialog" aria-expanded={p.assistantOpen} aria-label={t("ai.panel.open")} title={t("ai.panel.open")} data-testid="apri-assistente" onClick={p.onAssistant}>
+          AI
+        </button>
+      )}
+      {(favs.data?.items.length ?? 0) > 0 && (
+      <Volo
+        trigger={(aperto, apri) => (
+          <button type="button" className={`${icona} text-flag`} aria-label={t("altro.views.mine")} aria-expanded={aperto} onClick={apri}>
+            <span aria-hidden="true">★</span>
+          </button>
+        )}
+      >
+        <div className="p-1">
+          <FavoriteViews enabled={!!me.active_tenant} />
+        </div>
+      </Volo>
+      )}
+      <span className="my-1 h-px w-8 bg-hair" aria-hidden="true" />
+      {p.sections.map((sec) => {
+        const head = sec.items[0]?.to && sec.items[0].label === sec.label ? sec.items[0] : null;
+        const rest = head ? sec.items.slice(1) : sec.items;
+        const attiva = sec.items.some((it) => navItemActive(it, path, NAV_PREFIX));
+        const c = contiArea(sec.items);
+        const id = `menu-icona-${sectionKey(sec)}`;
+        const descr = c.conti.length > 0 ? `${id}-conti` : undefined;
+        const corpo = (
+          <>
+            <ModuleChip module={sec.module} icon={sec.icon} />
+            {c.testo && (
+              <span className={`nav-conta tabular ${c.hot ? "urgente" : ""}`} aria-hidden="true">
+                {c.testo}
+              </span>
+            )}
+            {descr && (
+              <span id={descr} className="sr-only">
+                {c.conti.map((it) => `${it.label} ${it.count}${it.more ? "+" : ""}${it.countLabel ? ` ${it.countLabel}` : ""}`).join(", ")}
+              </span>
+            )}
+          </>
+        );
+        return (
+          <Volo
+            key={sectionKey(sec)}
+            className={`m-${sec.module}`}
+            trigger={(aperto, apri) =>
+              head ? (
+                <Link
+                  to={head.to!}
+                  aria-label={sec.label}
+                  aria-describedby={descr}
+                  {...(navItemActive(head, path, NAV_PREFIX) ? { "aria-current": "page" as const } : {})}
+                  className={`${icona} ${attiva ? "attiva" : ""}`}
+                >
+                  {corpo}
+                </Link>
+              ) : (
+                <button type="button" aria-label={sec.label} aria-describedby={descr} aria-expanded={aperto} className={`${icona} ${attiva ? "attiva" : ""}`} onClick={apri}>
+                  {corpo}
+                </button>
+              )
+            }
+          >
+            <div className={`m-${sec.module} flex flex-col gap-0.5 py-1`}>
+              <span className={pannelloTitolo}>{sec.label}</span>
+              {rest.length > 0 && <VociSezione items={rest} path={path} indent={false} />}
+            </div>
+          </Volo>
+        );
+      })}
+      <div className="mt-auto flex flex-col items-center gap-1.5 border-t border-hair pt-3">
+        <Volo
+          trigger={(aperto, apri) => (
+            <button type="button" className={icona} aria-label={`${me.display_name}, ${t("shell.menu.account")}`} aria-expanded={aperto} onClick={apri}>
+              <Avatar name={me.display_name} className="size-7 text-[11px]" />
+            </button>
+          )}
+        >
+          <div className="flex w-[248px] flex-col gap-3 p-3">
+            <Link to="/profilo" title={t("shell.profileLink")} className="flex min-w-0 flex-col text-fg no-underline hover:text-accent">
+              <span className="font-semibold [overflow-wrap:anywhere]">{me.display_name}</span>
+              <span className="text-[12px] [overflow-wrap:anywhere] text-muted">{me.email}</span>
+            </Link>
+            {me.active_tenant && (
+              <button type="button" className="flex items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg" aria-haspopup="dialog" data-testid="avvia-visita" onClick={() => startVisita()}>
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold" aria-hidden="true">?</span>
+                {t("visita.start")}
+              </button>
+            )}
+            {p.mostraTutto && (
+              <button type="button" className="self-start text-left text-[12.5px] text-muted underline hover:text-fg" data-testid="menu-mostra-tutto" onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}>
+                {p.mostraTutto.on ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
+              </button>
+            )}
+            <ThemeSwitch />
+            <button type="button" className="self-start text-[12px] text-muted underline hover:text-fg" onClick={p.onLogout}>
+              {t("shell.logout")}
+            </button>
+            <SourceLink className="text-muted" />
+          </div>
+        </Volo>
+        <button type="button" className={icona} aria-label={t("shell.menu.names")} title={t("shell.menu.names")} data-testid="menu-mostra-nomi" onClick={p.onNomi}>
+          <FrecciaMenu verso="destra" />
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Contatore di una voce di menu (a pillola, pieno se chiede un'azione). */
+function Conta({ it, nome = false }: { it: NavItem; nome?: boolean }) {
+  return (
+    <span className={`nav-conta tabular ${it.hot ? "urgente" : ""}`}>
+      {nome && <span className="sr-only">{it.label} </span>}
+      {it.count}
+      {it.more ? "+" : ""}
+      {it.countLabel ? ` ${it.countLabel}` : ""}
+    </span>
+  );
+}
+
+/** Le voci di una sezione: nella barra intera e nel pannello del menu a sole icone. */
+function VociSezione({ items, path, indent = true }: { items: NavItem[]; path: string; indent?: boolean }) {
+  const t = useT();
+  const pad = indent ? "pl-[30px]" : "pl-6";
+  return items.map((it) =>
+    it.to ? (
+      <Link
+        key={it.label}
+        to={it.to}
+        {...(navItemActive(it, path, NAV_PREFIX) ? { "aria-current": "page" as const } : {})}
+        activeOptions={{ exact: true, includeSearch: false }}
+        className={`nav-voce flex min-h-11 items-center gap-2 py-1 pr-2 ${pad} text-fg no-underline md:min-h-0 ${navItemActive(it, path, NAV_PREFIX) ? "nav-attiva" : ""}`}
+      >
+        <span className="flex-1">{it.label}</span>
+        {!!it.count && <Conta it={it} />}
+      </Link>
+    ) : (
+      <span key={it.label} className={`flex items-center gap-2 py-1 ${pad} text-muted`} aria-disabled="true">
+        <span className="flex-1">{it.label}</span>
+        <span className="font-mono text-[10.5px]">{t("shell.soon")}</span>
+      </span>
+    ),
+  );
+}
+
 /**
  * Sezione della barra laterale: quadratino del modulo con l'icona, voci con la barretta del colore del
  * modulo quando sono attive, contatori a pillola (pieni se chiedono un'azione). Una sezione con una sola
  * voce dallo stesso nome (Documenti, Architettura, Elenchi, Configurazione) è un collegamento unico.
  * Le sezioni con più voci si chiudono dalla testata; quella della pagina attiva resta sempre aperta.
+ * Ad area chiusa i contatori delle voci restano sulla testata, così «Da fare 14» non si perde.
  */
-function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSection; path: string; closed: boolean; onToggle: (key: string) => void }) {
+function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSection; path: string; closed: boolean; onToggle: () => void }) {
   const t = useT();
   // La prima voce con il nome della sezione (DevSecOps, Documenti, Architettura) diventa la testata.
   const head = sec.items[0]?.to && sec.items[0].label === sec.label ? sec.items[0] : null;
@@ -502,20 +872,29 @@ function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSec
   const canClose = rest.length > 0 && !current;
   const open = !canClose || !closed;
   const listId = `menu-sezione-${id}`;
-  const voce = (it: NavItem) => (isActive(it) ? { "aria-current": "page" as const } : {});
+  const conti = open ? [] : rest.filter((it) => it.to && it.count);
+  // I contatori stanno fuori dal pulsante: il suo nome resta quello dell'area.
+  const contiTesta = conti.length > 0 && (
+    <span id={`${listId}-conti`} className="flex shrink-0 items-center gap-1" data-testid="menu-conti-area">
+      {conti.map((it) => (
+        <Conta key={it.label} it={it} nome />
+      ))}
+    </span>
+  );
   return (
     <div className={`m-${sec.module} flex flex-col gap-0.5`}>
       {head ? (
         <div className="flex items-center">
           <Link
             to={head.to!}
-            {...voce(head)}
+            {...(isActive(head) ? { "aria-current": "page" as const } : {})}
             activeOptions={{ exact: true, includeSearch: false }}
             className={`nav-voce nav-testa -mx-1 flex min-h-11 flex-1 items-center gap-2 px-1 py-1 text-[12.5px] font-bold text-fg no-underline md:min-h-0 ${isActive(head) ? "nav-attiva" : ""}`}
           >
             <ModuleChip module={sec.module} icon={sec.icon} />
             <span className="flex-1">{sec.label}</span>
           </Link>
+          {contiTesta}
           {canClose && (
             <button
               type="button"
@@ -523,7 +902,7 @@ function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSec
               aria-expanded={open}
               aria-controls={listId}
               aria-label={t("shell.menu.section", { name: sec.label })}
-              onClick={() => onToggle(id)}
+              onClick={onToggle}
             >
               <Chevron open={open} />
             </button>
@@ -535,10 +914,13 @@ function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSec
           className="flex min-h-11 w-full items-center gap-2 pb-1 text-left text-fg md:min-h-0"
           aria-expanded={open}
           aria-controls={listId}
-          onClick={() => onToggle(id)}
+          aria-label={sec.label}
+          aria-describedby={contiTesta ? `${listId}-conti` : undefined}
+          onClick={onToggle}
         >
           <ModuleChip module={sec.module} icon={sec.icon} />
           <span className="flex-1 text-[12.5px] font-bold">{sec.label}</span>
+          {contiTesta}
           <Chevron open={open} />
         </button>
       ) : (
@@ -549,31 +931,7 @@ function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSec
       )}
       {rest.length > 0 && (
         <div id={listId} hidden={!open} className="flex flex-col gap-0.5">
-          {rest.map((it) =>
-            it.to ? (
-              <Link
-                key={it.label}
-                to={it.to}
-                {...voce(it)}
-                activeOptions={{ exact: true, includeSearch: false }}
-                className={`nav-voce flex min-h-11 items-center gap-2 py-1 pr-2 pl-[30px] text-fg no-underline md:min-h-0 ${isActive(it) ? "nav-attiva" : ""}`}
-              >
-                <span className="flex-1">{it.label}</span>
-                {!!it.count && (
-                  <span className={`nav-conta tabular ${it.hot ? "urgente" : ""}`}>
-                    {it.count}
-                    {it.more ? "+" : ""}
-                    {it.countLabel ? ` ${it.countLabel}` : ""}
-                  </span>
-                )}
-              </Link>
-            ) : (
-              <span key={it.label} className="flex items-center gap-2 py-1 pl-[30px] text-muted" aria-disabled="true">
-                <span className="flex-1">{it.label}</span>
-                <span className="font-mono text-[10.5px]">{t("shell.soon")}</span>
-              </span>
-            ),
-          )}
+          <VociSezione items={rest} path={path} />
         </div>
       )}
     </div>
