@@ -75,6 +75,8 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   await call(admin, "PUT", `/api/v1/elements/${project.key}/stakeholders/project_manager`, { reason: "prova", member_id: await memberId(admin, "Davide Costa") });
   await call(admin, "POST", `/api/v1/projects/${project.key}/items`, { kind: "milestone", title: uniq("Collaudo"), date: "2031-06-30" });
   await page.reload();
+  // Dopo il ricarico le sezioni tornano a cinque voci: con altre prove in parallelo la carta può stare oltre.
+  await mostraTutteDaFare(page);
   // Il progetto c'è e impostato: l'esecuzione si avvia lì (P10), «Da fare» dice «avanza con il progetto» senza un secondo «Avvia».
   await expect(card.getByRole("link", { name: `Avanza con il progetto ${project.key}` })).toHaveAttribute("href", `/e/${project.key}`);
   await expect(card.getByRole("button", { name: "Avvia l'esecuzione", exact: true })).toHaveCount(0);

@@ -10,7 +10,8 @@ test("richiesta ritirata per errore: anteprima in frasi, motivazione obbligatori
   const before = await call<{ versions: unknown[] }>(req, "GET", "/api/v1/processes/demand_standard");
 
   await login(page, "admin");
-  await page.goto(`/e/${key}?scheda=attivita`);
+  // Il riquadro sta nel percorso intero, che si legge nella Sintesi.
+  await page.goto(`/e/${key}?scheda=sintesi`);
   const box = page.getByRole("region", { name: "Correggi la fase" });
   await expect(box).toContainText("È in «Ritirata» per errore?");
   await box.getByRole("button", { name: "Correggi la fase…" }).click();
