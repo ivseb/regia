@@ -7,6 +7,7 @@ export default {
   "accordatura2.a.closedFinal": "È chiuso: non si modifica più.",
   "accordatura2.a.closedFinalCorrect": "È chiuso: non si modifica più. Chi amministra il processo può correggere la fase da «Altro».",
   "accordatura2.a.back.phase": "Torna in «{phase}»: chi l'aveva mandata la corregge e la rimanda.",
+  "accordatura2.a.back.phaseWork": "Torna in «{phase}»: si riprende da lì.",
   "accordatura2.a.back.resume": "Riprende da «{phase}»: la fase di prima non si perde.",
   "accordatura2.a.back.pause": "Si ferma in «{phase}» senza perdere la fase: si riprende quando serve.",
   "accordatura2.a.back.reject": "La chiude: non si farà.",

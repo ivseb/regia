@@ -82,7 +82,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
     >
       {isItem && (
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] items-center text-[13px]">
-          <dt className="border-b border-hair py-1.5 text-muted">{t("lavoro.worksections.assignee")}</dt>
+          <dt className="border-b border-hair py-1.5 text-muted" data-rimedio="field:assegnatario">{t("lavoro.worksections.assignee")}</dt>
           <dd className="m-0 border-b border-hair py-1">
             {canWrite ? (
               <EntitySelect kind="member" noneLabel={t("lavoro.worksections.none")} aria-label={t("lavoro.worksections.assignee")} className="field py-1" value={el.assignee_id ?? ""} onChange={(v) => assign.mutate(v)} />

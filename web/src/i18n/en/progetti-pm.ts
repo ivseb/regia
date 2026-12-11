@@ -181,5 +181,6 @@ export default {
   "progetti.overview.reportDiffers": "Latest status report sent: {rag}, of {date}: it says something different from the signal above. The signal is calculated from the plan, the report is written by the manager.",
   "progetti.list.signalHint": "Calculated from the plan. The status report, written by the manager, is a different thing: read it in the Status tab.",
   "progetti.list.gatesWaiting": { one: "{count} gate waiting for {days} days", other: "{count} gates waiting, the oldest for {days} days" },
+  "progetti.list.reportSays": "Latest report sent: {rag}",
   "progetti.list.gatesWaitingToday": { one: "{count} gate waiting since today", other: "{count} gates waiting since today" },
 } satisfies Translation<typeof it>;

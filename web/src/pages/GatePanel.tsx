@@ -80,8 +80,12 @@ function itLink(url: string | undefined): string | undefined {
  * «Requisiti» della richiesta, le vulnerabilità con un'eccezione nella loro pagina. Gli altri
  * motivi (finestra, change, controlli) non hanno una deroga: restano l'override.
  */
-function derogaTarget(kind: string, requestKey?: string): { to: string; search?: Record<string, string>; label: string } | null {
+function derogaTarget(kind: string, requestKey?: string, message = ""): { to: string; search?: Record<string, string>; label: string } | null {
   // R8: accanto a «Chiedi override» (passa una volta, per questo rilascio) il nome dice su cosa vale la deroga.
+  // I requisiti di un progetto non stanno sulla richiesta da cui nasce: si va al primo requisito che manca, lì si chiede la deroga (K15).
+  const req = /\bREQ-\d+\b/.exec(message)?.[0];
+  if (kind === "requirements" && req && !(requestKey && message.includes(`${requestKey}, impatto`)))
+    return { to: `/e/${req}`, search: { scheda: "dettagli" }, label: tr("governance.gatepanel.chiedi_deroga_requisito") };
   if (kind === "requirements" && requestKey) return { to: `/e/${requestKey}`, search: { scheda: "requisiti" }, label: tr("governance.gatepanel.chiedi_deroga_requisito") };
   if (kind === "vulnerabilities") return { to: "/devsecops/vulnerabilita", search: { vista: "elenco" }, label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita") };
   return null;
@@ -122,7 +126,7 @@ export function ReasonList({ reasons, onOverride, requestKey, decision }: { reas
       {reasons.map((r, i) => {
         const to = itLink(r.url);
         const open = r.status !== "pass" && !r.overridden;
-        const deroga = open ? derogaTarget(r.kind, requestKey) : null;
+        const deroga = open ? derogaTarget(r.kind, requestKey, r.message) : null;
         return (
           <li key={r.rule + i} className="flex items-baseline gap-2 text-[13px]">
             <span aria-hidden="true" className={`w-3 shrink-0 text-center font-semibold ${TEXT_TONE[r.status]}`}>
@@ -327,6 +331,7 @@ function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: Gat
             prova={prova}
             cited={first ? tr("governance.gatepanel.si_rilascia_lo_stesso_nonostante", { label: first.label, message: first.message }) : ""}
             maxHours={cell.override_max_hours}
+            approvers={cell.override_approvers}
             onDone={() => setAsking(false)}
           />
         )}
@@ -530,7 +535,7 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
             : tr("governance.gatepanel.override_chiedilo_a_chi_puo")}
         </p>
       )}
-      {asking && <OverrideForm decision={d.id} refKey={refKey} cited={seed} maxHours={d.override_max_hours} onDone={() => setAsking(false)} />}
+      {asking && <OverrideForm decision={d.id} refKey={refKey} cited={seed} maxHours={d.override_max_hours} approvers={d.override_approvers} onDone={() => setAsking(false)} />}
       {open && d.result !== "pass" && <ProblemActions kind="gate_decision" refKey={d.id} compact />}
     </div>
   );
@@ -545,7 +550,7 @@ const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
 };
 
 /** Il modulo dell'override: parte da una decisione registrata (decision) o da una simulazione (prova). */
-function OverrideForm({ decision, prova, refKey, cited = "", maxHours, onDone }: { decision?: string; prova?: ProvaInput; refKey?: string; cited?: string; maxHours?: number; onDone: () => void }) {
+function OverrideForm({ decision, prova, refKey, cited = "", maxHours, approvers, onDone }: { decision?: string; prova?: ProvaInput; refKey?: string; cited?: string; maxHours?: number; approvers?: string[]; onDone: () => void }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const [hours, setHours] = useState("");
@@ -567,7 +572,7 @@ function OverrideForm({ decision, prova, refKey, cited = "", maxHours, onDone }:
         m.mutate();
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{tr("governance.gatepanel.un_override_supera_i_motivi")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("governance.gatepanel.un_override_supera_i_motivi")} {approvers?.length ? tr("governance.gatepanel.override_lo_approva", { names: approvers.join(", ") }) : tr("governance.gatepanel.override_lo_approva_config")}</p>
       {cited && <p className="m-0 text-[12.5px]">{cited}</p>}
       <label className="flex flex-col gap-1">
         <span className="label">{tr("governance.gatepanel.perche_si_rilascia_lo_stesso")}</span>

@@ -323,6 +323,8 @@ export type ProjectSummary = {
   /** Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio. */
   gates_waiting?: number;
   gate_waiting_days?: number;
+  /** Il semaforo dell'ultimo status report inviato: green, amber, red. */
+  report?: string;
 };
 
 export type PlanItemView = PlanItem & {

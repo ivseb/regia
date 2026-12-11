@@ -7,6 +7,7 @@ export default {
   "accordatura2.a.closedFinal": "It is closed: it can no longer be edited.",
   "accordatura2.a.closedFinalCorrect": "It is closed: it can no longer be edited. Whoever manages the process can correct the phase from «More».",
   "accordatura2.a.back.phase": "Goes back to «{phase}»: whoever sent it corrects it and sends it again.",
+  "accordatura2.a.back.phaseWork": "Goes back to “{phase}”: work resumes from there.",
   "accordatura2.a.back.resume": "Resumes from «{phase}»: the earlier phase is not lost.",
   "accordatura2.a.back.pause": "Stops in «{phase}» without losing the phase: it resumes when needed.",
   "accordatura2.a.back.reject": "Closes it: it will not be done.",

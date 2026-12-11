@@ -98,6 +98,11 @@ func TestPortaleUnitaBozzaSimili(t *testing.T) {
 	if p := other.do("GET", "/api/v1/portal", nil, http.StatusOK); p["my_unit"] != "" {
 		t.Fatalf("chi non è in un'unità non ne ha una precompilata: %v", p["my_unit"])
 	}
+	// Con una richiesta già fatta, l'unità è quella dell'ultima (C4).
+	other.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Prima richiesta", "description": "Serve.", "requesting_unit_id": area["id"]}, http.StatusCreated)
+	if p := other.do("GET", "/api/v1/portal", nil, http.StatusOK); p["my_unit"] != area["id"] {
+		t.Fatalf("l'unità dell'ultima richiesta: %v", p["my_unit"])
+	}
 
 	// Più bozze dello stesso tipo (migrazione 0200): la seconda non sovrascrive la prima.
 	d1 := dmU.do("POST", "/api/v1/portal/drafts", map[string]any{"type": "business_request", "title": "Prima", "step": 0}, http.StatusCreated)

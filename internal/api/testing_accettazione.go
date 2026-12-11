@@ -89,19 +89,23 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 		if err != nil {
 			return err
 		}
+		asked, err := stepAsked(r.Context(), tx, reqID, actor.MemberID)
+		if err != nil {
+			return err
+		}
 		if subject == testmgmt.SubjectAcceptance {
 			rv, err := s.tm.AcceptanceReviewOf(langCtx(r.Context(), tx, p), tx, reqID)
 			if err != nil {
 				return err
 			}
-			out = map[string]any{"kind": "test_acceptance", "review": rv, "decided": decided}
+			out = map[string]any{"kind": "test_acceptance", "review": rv, "decided": decided, "asked": asked}
 			return nil
 		}
 		var pg *knowledge.PageToSign
 		if pg, err = s.kb.PageForApproval(r.Context(), tx, reqID); err != nil {
 			return err
 		}
-		out = map[string]any{"kind": "page", "page": pg, "decided": decided}
+		out = map[string]any{"kind": "page", "page": pg, "decided": decided, "asked": asked}
 		return nil
 	})
 	if err != nil {
@@ -119,6 +123,24 @@ type stepDecision struct {
 	Note    string    `json:"note"`
 	// Mine: la decisione l'ha presa chi guarda («Hai firmato il …»).
 	Mine bool `json:"mine"`
+}
+
+// stepAskedBy: chi ha chiesto la firma e quando, per chi deve firmare e vuole prima fare una domanda (C20).
+type stepAskedBy struct {
+	By    string    `json:"by"`
+	Email string    `json:"email,omitempty"`
+	At    time.Time `json:"at"`
+}
+
+func stepAsked(ctx context.Context, tx pgx.Tx, requestID, memberID string) (*stepAskedBy, error) {
+	var a stepAskedBy
+	err := tx.QueryRow(ctx, `select m.display_name, coalesce(m.email, ''), rq.requested_at from approval_requests rq
+		join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
+		where rq.id::text = $1 and m.id::text <> $2`, requestID, memberID).Scan(&a.By, &a.Email, &a.At)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &a, err
 }
 
 func stepDecided(ctx context.Context, tx pgx.Tx, stepID, memberID string) (*stepDecision, error) {

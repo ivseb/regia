@@ -181,5 +181,6 @@ export default {
   "progetti.overview.reportDiffers": "Ultimo status report inviato: {rag}, del {date}: dice altro dal semaforo qui sopra. Il semaforo lo calcola il piano, il report lo scrive il responsabile.",
   "progetti.list.signalHint": "Calcolato dal piano. Lo status report, scritto dal responsabile, è un'altra cosa: si legge nella scheda Stato.",
   "progetti.list.gatesWaiting": { one: "{count} cancello in attesa da {days} giorni", other: "{count} cancelli in attesa, il primo da {days} giorni" },
+  "progetti.list.reportSays": "Ultimo report inviato: {rag}",
   "progetti.list.gatesWaitingToday": { one: "{count} cancello in attesa da oggi", other: "{count} cancelli in attesa da oggi" },
 } satisfies Source;

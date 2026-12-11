@@ -759,6 +759,15 @@ type todoContext struct {
 	Reason       string `json:"reason,omitempty"`
 	Compensating string `json:"compensating,omitempty"`
 	Until        string `json:"until,omitempty"`
+	// Cancello di fase: la fase, quella che segue e i documenti che il piano chiede in questa.
+	Phase     string            `json:"phase,omitempty"`
+	NextPhase string            `json:"next_phase,omitempty"`
+	Documents []todoContextDocs `json:"documents,omitempty"`
+}
+
+type todoContextDocs struct {
+	Title    string `json:"title"`
+	Approved bool   `json:"approved"`
 }
 
 // todoDecisionContext riempie Context: chi ha chiesto per ogni decisione, e i dati di override e deroghe.
@@ -780,7 +789,7 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 	rows, err := tx.Query(ctx, `select st.id::text, coalesce(m.display_name, '') from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where st.id::text = any($1) and rq.subject in ('gate_override', 'exception', 'stage_gate')`, ids)
+		where st.id::text = any($1)`, ids)
 	if err != nil {
 		return err
 	}
@@ -820,6 +829,27 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 	if _, err := pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
 		c := get(id)
 		c.Requirement, c.Reason, c.Compensating, c.Until = reqTitle, reason, comp, until
+		return nil
+	}); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `select st.id::text, ph.name, coalesce((select nx.name from plan_phases nx where nx.project_id = ph.project_id and nx.ordinal > ph.ordinal order by nx.ordinal limit 1), ''),
+			coalesce(de.title, ''), coalesce(d.status = 'accepted', false)
+		from approval_steps st join plan_phases ph on ph.tenant_id = st.tenant_id and ph.gate_request_id = st.request_id
+		left join ext_deliverable d on d.tenant_id = ph.tenant_id and d.plan_phase_id = ph.id and d.internal and d.status <> 'cancelled'
+		left join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
+		where st.id::text = any($1) order by de.number`, ids)
+	if err != nil {
+		return err
+	}
+	var phase, next, doc string
+	var done bool
+	if _, err := pgx.ForEachRow(rows, []any{&id, &phase, &next, &doc, &done}, func() error {
+		c := get(id)
+		c.Phase, c.NextPhase = phase, next
+		if doc != "" {
+			c.Documents = append(c.Documents, todoContextDocs{Title: doc, Approved: done})
+		}
 		return nil
 	}); err != nil {
 		return err

@@ -215,7 +215,7 @@ function Context({ it }: { it: TodoItem }) {
       if (it.context) parts.push(t("dafare.s.cycle", { name: it.context }));
       break;
     case "test_cycle":
-      parts.push(t("dafare.s.cycleGroup", { count: Number(it.note ?? 0), who: it.assignee ?? "" }));
+      parts.push(it.assignee ? t("dafare.s.cycleGroup", { count: Number(it.note ?? 0), who: it.assignee }) : t("dafare.s.cycleNobody", { count: Number(it.note ?? 0) }));
       break;
     case "vuln":
     case "vuln_team":

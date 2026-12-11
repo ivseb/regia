@@ -1443,7 +1443,11 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
   const [sentTo, setSentTo] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
   const receivers = [...d.reviewers, ...d.approvers].map((r) => r.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
-  const empty = !p.body.replace(/[#>*_`\-\s]/g, "").trim();
+  // I soli titoli contano come vuoto. Un documento del piano nasce con la traccia del modello: finché nessuno lo salva
+  // (versione 1) non c'è niente di scritto, anche se la pagina non è bianca.
+  const empty = !p.body.replace(/^#.*$/gm, "").replace(/[#>*_`\-\s|]/g, "").trim();
+  const plan = useQuery({ queryKey: ["pianodoc", "page", p.key], queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
+  const untouched = !empty && p.version === 1 && !!plan.data?.project;
   const refresh = () => qc.invalidateQueries({ queryKey: ["kb"] });
   const move = useMutation({
     mutationFn: (x: { to: string; comment?: string }) => api.transition(p.id, x.to, x.comment),
@@ -1556,7 +1560,7 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
       {askSend && (
         <div role="alertdialog" aria-labelledby="invia-revisione" className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-invio-revisione">
           <p id="invia-revisione" className="m-0 font-semibold">{t("knowledge.send.title", { label: askSend.label })}</p>
-          {empty && <p className="m-0 text-[13px] font-semibold text-danger">{t("knowledge.send.empty")}</p>}
+          {(empty || untouched) && <p className="m-0 text-[13px] font-semibold text-danger" data-testid="invio-vuoto">{t(empty ? "knowledge.send.empty" : "knowledge.send.untouched")}</p>}
           <p className="m-0 text-[13px]">{receivers ? t("knowledge.send.who", { who: receivers }) : t("knowledge.send.whoRule")}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={move.isPending} onClick={() => move.mutate({ to: askSend.to })}>{t("knowledge.send.go")}</button>

@@ -29,6 +29,8 @@ type Summary struct {
 	// Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio (L2).
 	GatesWaiting    int `json:"gates_waiting,omitempty"`
 	GateWaitingDays int `json:"gate_waiting_days,omitempty"`
+	// Report: il semaforo dell'ultimo status report inviato (green, amber, red); lo scrive il responsabile (L12).
+	Report string `json:"report,omitempty"`
 }
 
 // List elenca i progetti aperti (o tutti), i più recenti prima.
@@ -94,6 +96,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 			where sh.element_id = $1 order by sh.created_at limit 1`, el.ID).Scan(&sm.PM)
+		_ = tx.QueryRow(ctx, `select overall from status_reports where element_id = $1 and status = 'submitted' order by period_end desc limit 1`, el.ID).Scan(&sm.Report)
 		out = append(out, sm)
 	}
 	return out, nil

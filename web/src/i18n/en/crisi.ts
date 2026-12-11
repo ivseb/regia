@@ -159,6 +159,7 @@ export default {
   "crisi.problem.requestException": "Request exception",
   "crisi.problem.action.work_item": "Work item",
   "crisi.problem.action.exception": "Exception",
+  "crisi.problem.action.waiver": "Waiver",
   "crisi.problem.action.override": "Override",
   "crisi.problem.action.adoption_pr": "Pull request",
   "crisi.problem.status.pending": "awaiting approval",

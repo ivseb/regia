@@ -72,7 +72,8 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
 
 function LinkLine({ l }: { l: ProblemLink }) {
   const t = useT();
-  const label = t(`crisi.problem.action.${l.action}`);
+  // La deroga a un requisito ha il suo nome (DER-n); «Eccezione» è quella sulle vulnerabilità (K15).
+  const label = l.action === "exception" && l.element ? t("crisi.problem.action.waiver") : t(`crisi.problem.action.${l.action}`);
   const status = l.status ? ` · ${statusText(t, l)}` : "";
   const by = l.by ? ` · ${l.by}` : "";
   const when = l.at ? ` · ${fmtDate(l.at)}` : "";

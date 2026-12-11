@@ -19,6 +19,7 @@ export default {
   "knowledge.chiFirma.manual": "Li ha scelti chi gestisce il documento, da «Altro → Documento controllato».",
   "knowledge.send.title": "«{label}»: confermi?",
   "knowledge.send.empty": "Il documento è vuoto: i revisori riceverebbero una pagina bianca.",
+  "knowledge.send.untouched": "Nessuno ha ancora scritto questo documento: c'è solo la traccia del modello. Chi lo riceve non avrebbe niente da leggere.",
   "knowledge.send.who": "Lo ricevono per la revisione e la firma: {who}.",
   "knowledge.send.whoRule": "Lo ricevono le persone indicate in «Chi approva» per i documenti controllati.",
   "knowledge.send.go": "Sì, invia",

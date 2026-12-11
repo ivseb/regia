@@ -27,7 +27,8 @@ function pageTabs(): { tab: string; types: string[] }[] {
   const end = page.indexOf("return tabs;", start);
   assert.ok(start > 0 && end > start, "tabsFor non trovata in ElementPage.tsx");
   const rows: { tab: string; types: string[] }[] = [];
-  for (const line of page.slice(start, end).split("\n")) {
+  // Una condizione e la scheda che aggiunge possono stare su righe diverse.
+  for (const line of page.slice(start, end).replace(/\)\n\s+tabs\.push\(\{\n\s+/g, ") tabs.push({ ").split("\n")) {
     if (!line.includes("tabs.push")) continue;
     const types = [...line.matchAll(/ty === "([a-z_]+)"/g)].map((m) => m[1]);
     for (const m of line.matchAll(/key: "([a-z]+)"/g)) rows.push({ tab: m[1], types });

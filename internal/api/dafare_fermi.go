@@ -131,20 +131,23 @@ func (s *Server) todoReleaseSummary(ctx context.Context, tx pgx.Tx, actor engine
 	return &r, nil
 }
 
-// todoGroupCycles: i cicli di test aperti con casi ancora da eseguire assegnati ai colleghi dei miei gruppi,
-// quando nessuno è assegnato a me (altrimenti il ciclo è già tra i miei casi).
+// todoGroupCycles: i cicli di test aperti con casi ancora da eseguire assegnati ai colleghi dei miei gruppi o a
+// nessuno, quando nessuno è assegnato a me (altrimenti il ciclo è già tra i miei casi). Per chi esegue i test: ha il
+// ruolo «Tester», oppure gliene hanno già assegnato uno.
 func (s *Server) todoGroupCycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, mine []string) ([]todoItem, error) {
 	if actor.MemberID == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, count(*)::int, array_agg(distinct m.display_name order by m.display_name)
+	rows, err := tx.Query(ctx, `select s.id::text, s.name, count(*)::int, coalesce(array_agg(distinct m.display_name order by m.display_name) filter (where m.id is not null), '{}')
 		from test_sets s
 		join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		join members m on m.tenant_id = i.tenant_id and m.id = i.assignee_id
+		left join members m on m.tenant_id = i.tenant_id and m.id = i.assignee_id
 		where s.origin = 'native' and s.status = 'open' and i.status in ('no_run', 'not_completed', 'blocked')
-		  and i.assignee_id <> $1::uuid and not (s.id::text = any($2))
-		  and exists (select 1 from test_set_items x where x.assignee_id = $1) -- solo chi esegue test davvero
-		  and exists (select 1 from group_members gm where gm.member_id = i.assignee_id and gm.group_id in (select member_groups($1)))
+		  and i.assignee_id is distinct from $1::uuid and not (s.id::text = any($2))
+		  and (exists (select 1 from test_set_items x where x.assignee_id = $1)
+		    or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+		      where ro.key = 'tester' and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))))
+		  and (i.assignee_id is null or exists (select 1 from group_members gm where gm.member_id = i.assignee_id and gm.group_id in (select member_groups($1))))
 		group by s.id, s.name, s.starts_on order by s.starts_on nulls last, s.name limit 20`, actor.MemberID, mine)
 	if err != nil {
 		return nil, err

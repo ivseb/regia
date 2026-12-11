@@ -46,6 +46,8 @@ export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) =>
   const cur = detail.element.state_category;
   if (cur === "done" || cur === "cancelled") return null;
   if (target?.off_path) return tr("accordatura2.a.back.pause", { phase });
+  // Il lavoro di un team torna indietro e si riprende: nessuno l'aveva «mandato» (L15).
+  if (["story", "task", "bug", "epic"].includes(detail.element.type)) return tr("accordatura2.a.back.phaseWork", { phase });
   return tr(`accordatura2.a.back.phase${m}` as never, { phase });
 }
 

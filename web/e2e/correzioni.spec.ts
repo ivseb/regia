@@ -89,7 +89,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(verdetto.locator('[data-livello="green"]')).toContainText("Ricontrollo in attesa della scansione di 1.0.2");
   const tempo = det.getByRole("region", { name: "Linea del tempo" });
   await expect(tempo).toContainText("verdetto rosso");
-  await expect(tempo).toContainText("Aspetta la firma (0 di 1)");
+  await expect(tempo).toContainText(/Aspetta la firma di chi fa sicurezza.* \(0 di 1\)/);
   await expect(det.getByRole("region", { name: "Vulnerabilità che corregge" })).toContainText(cve);
   // I dettagli tecnici sono chiusi: la libreria e la strada si vedono solo aprendoli.
   const tecnici = det.getByTestId("dettagli-tecnici");

@@ -364,7 +364,11 @@ func fixTimeline(d *FixDetail) []FixStep {
 	}
 	switch {
 	case d.Approval == "pending":
-		steps = append(steps, FixStep{Kind: "waiting", Text: fmt.Sprintf("Aspetta la firma (%d di %d)", d.Approvals, d.Needed)})
+		who := "chi fa sicurezza"
+		if d.SignBy == "security_or_lead" {
+			who += " o del responsabile dell'applicazione"
+		}
+		steps = append(steps, FixStep{Kind: "waiting", Text: fmt.Sprintf("Aspetta la firma di %s (%d di %d)", who, d.Approvals, d.Needed)})
 	}
 	if d.Status == "withdrawn" {
 		steps = append(steps, FixStep{At: d.WithdrawnAt, Kind: "withdrawn", Text: "Ritirata: " + d.WithdrawNote, Done: true})

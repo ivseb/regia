@@ -379,7 +379,7 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
     await page.getByRole("button", { name: "Avanti" }).click();
     await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Per quale unità/ })).toHaveAttribute("data-value", unit.id);
-    await expect(page.getByText("Unità precompilata dal tuo profilo.")).toBeVisible();
+    await expect(page.getByText("Già compilata con la tua unità: cambiala se la richiesta è per un'altra.")).toBeVisible();
   } finally {
     await call(who.req, "DELETE", `/api/v1/portal/drafts/${d1.id}`);
     await call(who.req, "DELETE", `/api/v1/portal/drafts/${d2.id}`);

@@ -18,6 +18,7 @@ export default {
   "knowledge.chiFirma.manual": "Chosen by whoever manages the document, from «More → Controlled document».",
   "knowledge.send.title": "«{label}»: confirm?",
   "knowledge.send.empty": "The document is empty: reviewers would receive a blank page.",
+  "knowledge.send.untouched": "Nobody has written this document yet: it only holds the template outline. Whoever receives it would have nothing to read.",
   "knowledge.send.who": "They receive it for review and signature: {who}.",
   "knowledge.send.whoRule": "The people set in «Who approves» for controlled documents receive it.",
   "knowledge.send.go": "Yes, send",

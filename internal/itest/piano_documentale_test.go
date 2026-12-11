@@ -135,6 +135,19 @@ func TestPianoDocumentale(t *testing.T) {
 	plan["settings"] = map[string]any{"space_key": "DOC", "gate_mode": "warn"}
 	admin.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusOK)
 	admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusOK)
+	// Chi decide il cancello legge la fase, i documenti che mancano e chi lo chiede, senza aprire il progetto (L33).
+	visto := false
+	for _, u := range []*user{spo, pm, admin} {
+		for _, x := range u.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"].([]any) {
+			if c, _ := x.(map[string]any)["context"].(map[string]any); c != nil && c["phase"] == "Analisi" {
+				doc := c["documents"].([]any)[0].(map[string]any)
+				visto = c["next_phase"] != nil && c["requested_by"] != nil && doc["title"] == "Analisi dei requisiti" && doc["approved"] == false
+			}
+		}
+	}
+	if !visto {
+		t.Fatal("la decisione sul cancello non dice la fase e i documenti")
+	}
 	plan["settings"] = map[string]any{"space_key": "DOC", "gate_mode": "block"}
 	admin.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusOK)
 

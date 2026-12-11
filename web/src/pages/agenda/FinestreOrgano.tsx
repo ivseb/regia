@@ -264,7 +264,7 @@ function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDo
       {p && changed && (
         <div className="flex flex-col gap-1 text-[12.5px]" data-testid="sposta-anteprima">
           <p className="m-0">
-            {t("organi.sposta.anteprima", { count: p.moves.length, from: dayOf(p.moves[0]?.from), to: dayOf(p.moves[p.moves.length - 1]?.to) })}{" "}
+            {t("organi.sposta.anteprima", { count: p.moves.length, from: dayOf(p.moves[0]?.from), to: dayOf(p.moves[0]?.to), last: dayOf(p.moves[p.moves.length - 1]?.to) })}{" "}
             {p.bookings > 0 ? t("organi.sposta.prenotazioni", { count: p.bookings }) : t("organi.sposta.nessunaPrenotazione")}{" "}
             {t("organi.sposta.avvisati", { count: p.notified })}
           </p>

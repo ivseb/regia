@@ -603,8 +603,9 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 		}
 	}
 	// Chi esegue test e non ha casi propri vede i cicli aperti dei colleghi del gruppo (L20): «Hai finito» non è vero.
-	if n := e.count("tester2", "tests"); n != 0 {
-		t.Fatalf("tester2 non ha mai avuto casi: %d", n)
+	// Basta il ruolo «Tester», anche senza aver mai avuto un caso.
+	if x := e.section("tester2", "tests"); len(x) != 1 || x[0]["kind"] != "test_cycle" || x[0]["context_id"] != cy["id"] || x[0]["assignee"] != "tester" {
+		t.Fatalf("tester2 vede il ciclo del collega: %v", x)
 	}
 	f2 := u["qa"].do("POST", tb+"/folders", map[string]any{"space": space, "name": "Fumo"}, http.StatusCreated)
 	u["qa"].do("POST", tb+"/cases", map[string]any{"space": space, "folder_id": f2["id"], "title": "Accesso",
@@ -618,6 +619,12 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 	t2 := e.section("tester2", "tests")
 	if len(t2) != 2 || t2[1]["kind"] != "test_cycle" || t2[1]["context_id"] != cy["id"] || t2[1]["assignee"] != "tester" {
 		t.Fatalf("il collega vede il ciclo del tester: %v", t2)
+	}
+	// Un ciclo con casi che nessuno ha ancora preso si vede lo stesso.
+	cy3 := u["qa"].do("POST", tb+"/cycles", map[string]any{"name": "Libero 2.5", "application": "ORD", "version": "2.5.0", "environment": "collaudo"}, http.StatusCreated)
+	u["qa"].do("POST", tb+"/cycles/"+cy3["id"].(string)+"/items", map[string]any{"folder": f2["id"]}, http.StatusOK)
+	if x := e.section("tester", "tests"); len(x) != 3 || x[2]["context_id"] != cy3["id"] || x[2]["note"] != "1" || x[2]["assignee"] != nil {
+		t.Fatalf("il ciclo senza assegnatari: %v", x)
 	}
 	if n := e.count("qa", "tests"); n != 0 {
 		t.Fatalf("chi non esegue test non vede i cicli del gruppo: %d", n)

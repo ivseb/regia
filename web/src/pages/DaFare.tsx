@@ -14,6 +14,7 @@ import { ApprovazioniFermeNote } from "./ApprovazioniFerme";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { ElementTitle, ErrorNote, Loading, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
+import { nomeAmbiente } from "../ambienti";
 import { fmtDate, fmtDateTime, fmtNumber } from "../i18n/format";
 import {
   dafareApi,
@@ -267,12 +268,14 @@ export function decisionWhat(t: ReturnType<typeof useT>, d: Pick<TodoDecision, "
 function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
   const t = useT();
   const rows: [string, string][] = [];
-  if (c.application) rows.push([t("dafare.ctx.application"), [c.application, c.environment, c.version].filter(Boolean).join(" · ")]);
+  if (c.application) rows.push([t("dafare.ctx.application"), [c.application, c.environment && nomeAmbiente(c.environment), c.version].filter(Boolean).join(" · ")]);
   if (c.requirement) rows.push([t("dafare.ctx.requirement"), c.requirement]);
   if (c.reason) rows.push([t("dafare.ctx.reason"), c.reason]);
   if (c.compensating) rows.push([t("dafare.ctx.compensating"), c.compensating]);
   if (c.hours) rows.push([t("dafare.ctx.duration"), t("dafare.ctx.hours", { count: c.hours })]);
   if (c.until) rows.push([t("dafare.ctx.until"), fmtDate(c.until)]);
+  if (c.documents?.length) rows.push([t("dafare.ctx.documents"), c.documents.map((x) => `${x.title}: ${x.approved ? t("dafare.ctx.docApproved") : t("dafare.ctx.docMissing")}`).join(" · ")]);
+  if (c.phase) rows.push([t("dafare.ctx.ifApproved"), c.next_phase ? t("dafare.ctx.nextPhase", { phase: c.next_phase }) : t("dafare.ctx.lastPhase")]);
   if (c.requested_by) rows.push([t("dafare.ctx.requestedBy"), c.requested_by]);
   if (rows.length === 0) return null;
   return (
@@ -409,6 +412,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
             {d.score != null && <li>{t("dafare.decision.scoreExplained", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</li>}
             {d.position != null && <li>{t("dafare.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>}
+            {cum != null && d.budget_cents != null && d.budget_cents > 0 && <li>{t("dafare.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>}
             <li className="text-muted">{t("dafare.decision.cutExplained")}</li>
           </ul>
         </details>
@@ -523,7 +527,7 @@ function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
     }
     return choice === "deferred" ? (
       <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
-        {t("aperti.b.rinvia.approvazione")}
+        {t(d.approval_subject === "exception" ? "aperti.b.rinvia.deroga" : "aperti.b.rinvia.altro")}
       </p>
     ) : null;
   }
@@ -771,7 +775,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
     },
   });
   return (
-    <Section module="work" id={SECTION_ID.time} title={t("dafare.sec.time")} count={weeks.length + reports.length} hint={t("dafare.hint.time")}>
+    <Section module="work" id={SECTION_ID.time} title={t("dafare.sec.time")} count={weeks.length + reports.length} keep={!!note || !!sent} hint={t("dafare.hint.time")}>
       <li className="list-none" role="status">
         {note && <span className="text-ok">{note}</span>}
         {sent && (

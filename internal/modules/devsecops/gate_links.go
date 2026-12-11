@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/requirements"
 )
 
 // GateLinkTabs: le schede della pagina dell'elemento che i link del gate possono chiedere, per tipo di
@@ -18,6 +20,7 @@ var GateLinkTabs = map[string][]string{
 	"impact":           {"requisiti"},
 	"change":           {"gate", "dettagli"},
 	"security_test":    {"dettagli"},
+	"requirement":      {"dettagli"},
 }
 
 // elementLinkOf è il link a un elemento di quel tipo, sulla scheda indicata se il tipo ce l'ha;
@@ -30,13 +33,18 @@ func (s *Service) elementLinkOf(typeKey, key, tab string) string {
 }
 
 // requisitiLink porta ai requisiti di un impatto: sulla scheda «Requisiti» della richiesta se è una richiesta
-// (lì si valutano e si derogano), altrimenti su quella dell'impatto (una richiesta gestita come progetto non ha la scheda).
-func (s *Service) requisitiLink(ctx context.Context, tx pgx.Tx, requestKey, impactKey string) string {
+// (lì si valutano e si derogano), altrimenti su quella dell'impatto (una richiesta gestita come progetto non ha la scheda). Il work package
+// di un progetto non ha la scheda: lì si va al primo requisito che manca (missing).
+func (s *Service) requisitiLink(ctx context.Context, tx pgx.Tx, requestKey, impactKey string, missing []requirements.MissingItem) string {
 	var typeKey string
 	err := tx.QueryRow(ctx, `select t.key from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = element_ref_id($1)`, requestKey).Scan(&typeKey)
 	if err == nil && typeKey == "business_request" {
 		return s.elementLinkOf("business_request", requestKey, "requisiti")
+	}
+	err = tx.QueryRow(ctx, `select t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = element_ref_id($1)`, impactKey).Scan(&typeKey)
+	if err == nil && typeKey != "impact" && len(missing) > 0 {
+		return s.elementLinkOf("requirement", missing[0].Key, "dettagli")
 	}
 	return s.elementLinkOf("impact", impactKey, "requisiti")
 }

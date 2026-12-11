@@ -25,6 +25,7 @@ export function PortalFirma({ step }: { step: string }) {
     mutationFn: (d: "approved" | "rejected") => dafareApi.decide(step, d, note.trim()).then(() => d),
     onSuccess: (d) => {
       setDone(d);
+      window.scrollTo({ top: 0 });
       void qc.invalidateQueries({ queryKey: ["inbox"] });
       void qc.invalidateQueries({ queryKey: ["portale-da-decidere"] });
     },
@@ -45,13 +46,25 @@ export function PortalFirma({ step }: { step: string }) {
         {q.error && <p role="alert" className="m-0 border-l-[3px] border-flag pl-3">{t("test.firma.gone")}</p>}
         {/* C23: se è già deciso, l'esito sta in cima e la frase che chiede di accettare non c'è più. */}
         {!done && d?.decided && <Decided d={d.decided} review={d.kind === "test_acceptance" ? d.review : undefined} />}
-        {d?.kind === "test_acceptance" && <AcceptanceBody r={d.review} decided={!!d.decided} />}
-        {d?.kind === "page" && <PageBody p={d.page} decided={!!d.decided} />}
-        {done ? (
+        {done && (
           <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14.5px]" data-testid="firma-registrata">
             {done === "approved" ? t("test.firma.signedDone") : t("test.firma.rejectedDone")}
           </p>
-        ) : d?.decided ? null : (
+        )}
+        {!done && d && !d.decided && d.asked && (
+          <p className="m-0 max-w-3xl text-[13.5px] text-muted" data-testid="firma-chiesta-da">
+            {t("test.firma.asked", { by: d.asked.by, date: date(d.asked.at) })}{" "}
+            {d.asked.email && (
+              <>
+                {t("test.firma.question")}{" "}
+                <a href={`mailto:${d.asked.email}`} className="text-accent underline">{t("test.firma.questionTo", { email: d.asked.email })}</a>
+              </>
+            )}
+          </p>
+        )}
+        {d?.kind === "test_acceptance" && <AcceptanceBody r={d.review} decided={!!d.decided} />}
+        {d?.kind === "page" && <PageBody p={d.page} decided={!!d.decided} />}
+        {done || d?.decided ? null : (
           d && (
             <section className="flex flex-col gap-3 border-t border-rule pt-4" aria-label={t("test.firma.title")}>
               <label className="flex flex-col gap-1">

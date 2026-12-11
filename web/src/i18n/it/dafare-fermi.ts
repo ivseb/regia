@@ -21,7 +21,8 @@ export default {
   "dafare.fermi.stalled.open": "Apri",
   "dafare.fermi.stalled.toAsk": "Il cancello «{phase}» si può chiedere e nessuno lo ha ancora chiesto: finché non lo chiedi il progetto non va avanti.",
   "dafare.fermi.stalled.openPlan": "Apri il progetto",
-  "dafare.s.kind.test_cycle": "Ciclo di test del tuo gruppo",
+  "dafare.s.kind.test_cycle": "Ciclo di test aperto",
   "dafare.s.cycleGroup": { one: "{count} caso da eseguire, assegnato a {who}", other: "{count} casi da eseguire, assegnati a {who}" },
+  "dafare.s.cycleNobody": { one: "{count} caso da eseguire, non ancora assegnato", other: "{count} casi da eseguire, non ancora assegnati" },
   "dafare.s.openCycle": "Apri il ciclo",
 } satisfies Source;

@@ -20,7 +20,8 @@ export default {
   "dafare.fermi.stalled.open": "Open",
   "dafare.fermi.stalled.toAsk": "The \"{phase}\" gate can be requested and nobody has requested it yet: the project does not move on until you do.",
   "dafare.fermi.stalled.openPlan": "Open the project",
-  "dafare.s.kind.test_cycle": "Test cycle of your group",
+  "dafare.s.kind.test_cycle": "Open test cycle",
   "dafare.s.cycleGroup": { one: "{count} case to run, assigned to {who}", other: "{count} cases to run, assigned to {who}" },
+  "dafare.s.cycleNobody": { one: "{count} case to run, not assigned yet", other: "{count} cases to run, not assigned yet" },
   "dafare.s.openCycle": "Open the cycle",
 } satisfies Translation<typeof it>;

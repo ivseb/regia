@@ -161,6 +161,8 @@ export type DecisionView = {
   /** L'override si potrebbe chiedere ma non da te: i responsabili dell'applicazione a cui chiederlo (vuoto se nessuno). */
   override_by?: string[];
   override_max_hours?: number;
+  /** Chi approva l'override, per nome. */
+  override_approvers?: string[];
   override?: OverrideView;
   /** Azioni nella riga del motivo «Change autorizzato»: collegare il change a una richiesta, pianificare il rilascio. */
   can_link_change?: boolean;
@@ -192,6 +194,8 @@ export type GateCell = {
   can_override?: boolean;
   override_by?: string[];
   override_max_hours?: number;
+  /** Chi approva l'override, per nome. */
+  override_approvers?: string[];
   override_pending?: boolean;
 };
 

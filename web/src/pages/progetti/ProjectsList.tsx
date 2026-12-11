@@ -1,4 +1,5 @@
 // Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
+import { RAG_LABEL, type RAG } from "../../reportApi";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -452,11 +453,17 @@ function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: 
 /** L2: sotto il semaforo, i cancelli di fase che aspettano una decisione e da quanti giorni. */
 function GatesWaiting({ p }: { p: ProjectSummary }) {
   const t = useT();
-  if (!p.gates_waiting) return null;
   const d = p.gate_waiting_days ?? 0;
+  // L12: il semaforo lo calcola il piano; se l'ultimo report inviato dice altro, lo si legge qui.
+  const says = p.report && ["green", "amber", "red"].includes(p.signal) && p.report !== p.signal ? (p.report as RAG) : null;
   return (
-    <div className="text-[12px] text-flag" data-testid="cancelli-in-attesa">
-      {d > 0 ? t("progetti.list.gatesWaiting", { count: p.gates_waiting, days: d }) : t("progetti.list.gatesWaitingToday", { count: p.gates_waiting })}
-    </div>
+    <>
+      {!!p.gates_waiting && (
+        <div className="text-[12px] text-flag" data-testid="cancelli-in-attesa">
+          {d > 0 ? t("progetti.list.gatesWaiting", { count: p.gates_waiting, days: d }) : t("progetti.list.gatesWaitingToday", { count: p.gates_waiting })}
+        </div>
+      )}
+      {says && <div className="text-[12px] text-muted" data-testid="report-diverso">{t("progetti.list.reportSays", { rag: RAG_LABEL[says] })}</div>}
+    </>
   );
 }

@@ -153,8 +153,10 @@ type DecisionView struct {
 	// elementi). Dice a chi chiederlo: i responsabili dell'applicazione, o vuoto se non ce ne sono.
 	OverrideBy *[]string `json:"override_by,omitempty"`
 	// OverrideMaxHours: la durata massima dell\'override nell\'ambiente, per il modulo.
-	OverrideMaxHours int           `json:"override_max_hours,omitempty"`
-	Override         *OverrideView `json:"override,omitempty"`
+	OverrideMaxHours int `json:"override_max_hours,omitempty"`
+	// OverrideApprovers: chi approva l'override, per nome (L27). Solo con CanOverride.
+	OverrideApprovers []string      `json:"override_approvers,omitempty"`
+	Override          *OverrideView `json:"override,omitempty"`
 	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change autorizzato» (verifica per
 	// compiti): collegare il change a una richiesta e, senza change, pianificare il rilascio.
 	CanLinkChange bool `json:"can_link_change"`
@@ -323,6 +325,9 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		r.v.CanOverride = possible && actor.Has("element.write")
 		if r.v.CanOverride {
 			r.v.OverrideMaxHours = pol.OverrideHours
+			if r.v.OverrideApprovers, err = overrideApprovers(ctx, tx); err != nil {
+				return nil, err
+			}
 		}
 		if possible && !r.v.CanOverride {
 			_, names, err := engine.RoleHolders(ctx, tx, r.app, []string{"application_owner"})
@@ -335,6 +340,21 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			r.v.OverrideBy = &names
 		}
 		out = append(out, r.v)
+	}
+	return out, nil
+}
+
+// overrideApprovers sono i nomi di chi approva un override.
+func overrideApprovers(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	list, err := loadApprovers(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, a := range list {
+		if a.Name != "" && !slices.Contains(out, a.Name) {
+			out = append(out, a.Name)
+		}
 	}
 	return out, nil
 }
@@ -366,7 +386,9 @@ type GateCell struct {
 	CanOverride      bool      `json:"can_override,omitempty"`
 	OverrideBy       *[]string `json:"override_by,omitempty"`
 	OverrideMaxHours int       `json:"override_max_hours,omitempty"`
-	OverridePending  bool      `json:"override_pending,omitempty"`
+	// OverrideApprovers: chi approva l'override, per nome (L27). Solo con CanOverride.
+	OverrideApprovers []string `json:"override_approvers,omitempty"`
+	OverridePending   bool     `json:"override_pending,omitempty"`
 }
 
 // GatePanel è la scheda «Gate di rilascio» dell'applicazione, della richiesta e del change.
@@ -533,6 +555,11 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 		cell.CanOverride, cell.OverrideBy, cell.OverrideMaxHours, cell.OverridePending = ab.can, ab.by, ab.maxHours, ab.pending
+		if ab.can {
+			if cell.OverrideApprovers, err = overrideApprovers(ctx, tx); err != nil {
+				return nil, err
+			}
+		}
 		p.Cells = append(p.Cells, cell)
 	}
 	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {

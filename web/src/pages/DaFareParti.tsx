@@ -70,7 +70,7 @@ export const VOCI_IN_VISTA = 5;
  * in testa, le ordina chi la usa) e «Mostra tutte (N)» che apre il resto sul posto. Con `closed` parte
  * chiusa, con il numero nel titolo; si apre dal titolo e anche dal salto della barra delle sezioni.
  */
-export function Section({ id, title, count, hint, module, children, limit = VOCI_IN_VISTA, closed = false }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode; limit?: number; closed?: boolean }) {
+export function Section({ id, title, count, hint, module, children, limit = VOCI_IN_VISTA, closed = false, keep = false }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode; limit?: number; closed?: boolean; /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(!closed);
   const [all, setAll] = useState(false);
@@ -83,7 +83,7 @@ export function Section({ id, title, count, hint, module, children, limit = VOCI
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, [closed, id]);
-  if (count === 0) return null;
+  if (count === 0 && !keep) return null;
   const items = Children.toArray(children);
   const shown = all || items.length <= limit ? items : items.slice(0, limit);
   const heading = (

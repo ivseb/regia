@@ -1289,15 +1289,15 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 		       exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))),
 		       coalesce(pe.ref, ''), coalesce(po.name, '')
-		from project_requests pr
-		join ext_deliverable d on d.tenant_id = pr.tenant_id and d.project_id = pr.project_id and d.internal and d.status <> 'cancelled'
+		from ext_deliverable d
 		join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
 		join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id and pj.deleted_at is null
 		  and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
 		left join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id and pe.deleted_at is null
 		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
 		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
-		where pr.request_id = $2
+		where d.internal and d.status <> 'cancelled'
+		  and (d.project_id = $2 or d.project_id in (select pr.project_id from project_requests pr where pr.request_id = $2))
 		  and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))
 		       or exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))))
@@ -2162,6 +2162,18 @@ func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 				return nil, "", err
 			}
 			if n == 1 && slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
+				mine = id
+			}
+		}
+		// Altrimenti l'unità della sua ultima richiesta: chi chiede lo fa quasi sempre per la stessa.
+		if mine == "" {
+			var id string
+			err := tx.QueryRow(ctx, `select d.requesting_unit_id::text from ext_demand d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
+				where e.reporter_id = $1 and e.deleted_at is null and d.requesting_unit_id is not null order by e.created_at desc limit 1`, actor.MemberID).Scan(&id)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, "", err
+			}
+			if slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
 				mine = id
 			}
 		}

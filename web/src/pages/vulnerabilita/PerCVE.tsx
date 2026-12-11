@@ -95,6 +95,10 @@ const VIVE = ["checking", "running"];
  * Sotto lo stadio di una riga: dove si va a vedere la correzione («in correzione» non portava da nessuna parte)
  * e, per le chiuse da sole, quale versione (e quale change) le ha chiuse.
  */
+/** Per questa riga una correzione o una richiesta è già in corso: non se ne offre un'altra, c'è il collegamento (L37). */
+const giaInCorso = (it: Item, fixes: CVEDetail["fixes"], ops: CVEDetail["operations"]) =>
+  fixes.some((f) => f.service_id === it.service_id && !["withdrawn", "abandoned", "failed"].includes(f.status)) || ops.some((o) => o.service_id === it.service_id && VIVE.includes(o.status) && !o.stale);
+
 function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"]; ops: CVEDetail["operations"] }) {
   const aperta = ["open", "taken", "in_progress"].includes(it.stage);
   if (aperta) {
@@ -212,7 +216,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                         <ComeSiChiude it={it} fixes={d.fixes} ops={d.operations} />
                         {it.statement && <span className="block text-muted"><span className="font-mono">{it.statement}</span></span>}
                         {it.exception && <span className="block text-muted"><span className="font-mono">{it.exception}</span></span>}
-                        {["open", "taken", "in_progress"].includes(it.stage) && <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />}
+                        {["open", "taken", "in_progress"].includes(it.stage) && !giaInCorso(it, d.fixes, d.operations) && <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />}
                       </td>
                       <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.team")}</span>

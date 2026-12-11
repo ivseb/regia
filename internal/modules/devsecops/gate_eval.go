@@ -565,11 +565,11 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	for i, im := range open {
 		if i == 4 && len(open) > 5 {
 			// Le schede dei requisiti stanno sugli impatti e sulla richiesta, non sull'applicazione.
-			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.requisitiLink(ctx, tx, open[i].Request, open[i].Impact)))
+			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.requisitiLink(ctx, tx, open[i].Request, open[i].Impact, open[i].Summary.Missing)))
 			break
 		}
 		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
-		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.requisitiLink(ctx, tx, im.Request, im.Impact)))
+		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.requisitiLink(ctx, tx, im.Request, im.Impact, im.Summary.Missing)))
 	}
 	if len(out) == 0 { // per sicurezza: i motivi del modulo dei requisiti così come sono
 		for _, text := range res.Reasons {
