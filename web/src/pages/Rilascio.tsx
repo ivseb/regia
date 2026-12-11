@@ -127,7 +127,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
         />
       )}
       {/* Il change sbagliato si cambia anche a rilascio uscito (release_void.go). */}
-      {d.can_set_change && <CollegaChange releaseId={d.release.id} has />}
+      {d.can_set_change && <CollegaChange releaseId={d.release.id} has current={r.change.number} />}
     </>
   );
 }

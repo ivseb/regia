@@ -21,7 +21,7 @@ function useRefresh() {
 }
 
 /** Il comando e il modulo per collegare o cambiare il change. `has`: il rilascio ne ha già uno. */
-export function CollegaChange({ releaseId, has, className = "" }: { releaseId: string; has: boolean; className?: string }) {
+export function CollegaChange({ releaseId, has, current, className = "" }: { releaseId: string; has: boolean; current?: string; className?: string }) {
   const t = useT();
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
@@ -54,6 +54,7 @@ export function CollegaChange({ releaseId, has, className = "" }: { releaseId: s
       }}
     >
       <p className="m-0 font-semibold">{t(has ? "rilasci.correggi.titoloCambia" : "rilasci.correggi.titoloCollega")}</p>
+      {current && <p className="m-0 text-[13px]">{t("rilasci.correggi.adesso", { change: current })}</p>}
       <CampoChange value={change} onChange={setChange} />
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("rilasci.correggi.richiesta")}</span>

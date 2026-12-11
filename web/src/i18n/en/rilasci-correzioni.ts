@@ -11,6 +11,7 @@ export default {
   "rilasci.correggi.nota": "The change is written on the release and on the deployments of the same version. Gate decisions already taken do not change: they stay as they were, with the change they had.",
   "rilasci.correggi.conferma": "Save the change",
   "rilasci.correggi.annulla": "Cancel",
+  "rilasci.correggi.adesso": "It is {change} now: pick the right one.",
   "rilasci.correggi.serveChange": "Pick a change or type its number.",
   "rilasci.annullaReg.apri": "Cancel this registration",
   "rilasci.annullaReg.titolo": "Cancel the registration of this release?",

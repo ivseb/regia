@@ -11,6 +11,7 @@ export default {
   "rilasci.correggi.nota": "Il change si scrive sul rilascio e sui deploy della stessa versione. Le decisioni del gate già prese non cambiano: restano quelle di allora, con il change di allora.",
   "rilasci.correggi.conferma": "Salva il change",
   "rilasci.correggi.annulla": "Annulla",
+  "rilasci.correggi.adesso": "Adesso è {change}: scegli quello giusto.",
   "rilasci.correggi.serveChange": "Scegli un change o scrivi il numero.",
   "rilasci.annullaReg.apri": "Annulla questa registrazione",
   "rilasci.annullaReg.titolo": "Annullare la registrazione di questo rilascio?",
