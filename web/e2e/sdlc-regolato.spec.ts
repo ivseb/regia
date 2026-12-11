@@ -296,6 +296,35 @@ test.describe("SDLC regolato", () => {
     expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toContain("sicurezza_progetto");
   });
 
+  // Nella scheda una scelta si salva con un clic; se però cambia il processo e chiude valutazioni, prima si conferma.
+  test("percorso 2: scegliere «Correttiva» con un clic chiede conferma, perché cambia il processo", async ({ page }) => {
+    test.skip(!slug, "serve il test dell'applicazione del modello");
+    const p = await call<El>(admin, "POST", "/api/v1/projects", { title: uniq("Da correggere con un clic") });
+    await scriviCampi(admin, p.key, { metodologia: "Cascata" });
+    await login(page, "admin", slug);
+    await page.goto(`/e/${p.key}`);
+    const apri = page.getByRole("button", { name: /^Modifica Metodologia/ });
+    const scelte = page.getByRole("group", { name: "Metodologia", exact: true });
+    const conferma = page.getByTestId("campo-conferma");
+    await apri.click();
+    await scelte.getByRole("button", { name: "Correttiva", exact: true }).click();
+    await expect(conferma).toContainText("Cambiare «Metodologia» cambia anche altro");
+    await expect(conferma).toContainText("Il processo passa da «");
+    await expect(conferma).toContainText(/valutazion[ei] apert[ea]/);
+    // «Annulla» lascia tutto com'era.
+    await conferma.getByRole("button", { name: "Annulla", exact: true }).click();
+    await expect(conferma).toHaveCount(0);
+    await expect(apri).toContainText("Cascata");
+    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).not.toBe("project_correttiva");
+    // «Cambia lo stesso» lo fa.
+    await apri.click();
+    await scelte.getByRole("button", { name: "Correttiva", exact: true }).click();
+    await conferma.getByRole("button", { name: "Cambia lo stesso" }).click();
+    await expect(conferma).toHaveCount(0);
+    await expect(apri).toContainText("Correttiva");
+    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).toBe("project_correttiva");
+  });
+
   test("percorso 2: il CAB approva il modello standard e il change del correttivo passa senza riunione", async ({ page }) => {
     test.skip(!correttivo, "serve il test precedente");
     // I due modelli d'esempio nascono in bozza: il catalogo è vuoto finché il CAB non ne approva uno.

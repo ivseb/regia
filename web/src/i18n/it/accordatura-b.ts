@@ -2,9 +2,9 @@
 import type { Source } from "../types";
 
 export default {
-  "accordatura.b.crumb.finance": "finanza e budget / budget delle richieste",
-  "accordatura.b.crumb.budgetTree": "finanza e budget / budget per area",
-  "accordatura.b.finance.title": "Finanza e budget",
+  "accordatura.b.crumb.finance": "finanza / budget delle richieste",
+  "accordatura.b.crumb.budgetTree": "budget / budget per area",
+  "accordatura.b.finance.title": "Finanza",
   "accordatura.b.tab.requests": "Budget delle richieste",
   "accordatura.b.tab.areas": "Budget per area",
   "accordatura.b.tab.committees": "Organi e sedute",

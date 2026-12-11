@@ -181,7 +181,7 @@ export const fieldsApi = {
   links: (ref: string) => call<Links>("GET", `/elements/${q(ref)}/links`),
   groups: () => call<{ items: Group[] }>("GET", "/groups"),
   /** Modifica titolo, descrizione o campi (lock ottimistico con la versione). */
-  updateElement: (id: string, version: number, patch: { title?: string; body_text?: string; fields?: Record<string, unknown> }) =>
+  updateElement: (id: string, version: number, patch: { title?: string; body_text?: string; fields?: Record<string, unknown>; ask?: boolean }) =>
     call<Element>("PATCH", `/elements/${id}`, { version, ...patch }),
 };
 

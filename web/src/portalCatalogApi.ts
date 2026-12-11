@@ -49,6 +49,8 @@ export type Entry = {
   form: EntryForm;
   draft: EntryForm | null;
   published_at: string | null;
+  /** Chi ha pubblicato il modulo online; vuoto se non si sa. */
+  published_by: string;
   /** La persona può modificare questa voce (portfolio.admin o responsabile della voce). */
   can_edit?: boolean;
 };

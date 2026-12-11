@@ -47,7 +47,7 @@ export default {
   "prepara.passo.release_scan": "SBOM and scan at release",
   "prepara.passo.weekly_scan": "Weekly scan",
   "prepara.passo.actions": "Allowed actions approved",
-  "prepara.passo.renovate": "Renovate follows the policy",
+  "prepara.passo.renovate": "Automatic updates follow the policy",
 
   "prepara.serve.connected": "What it is for: Regia reads releases and pipeline output from the repository, and knows which application it belongs to.",
   "prepara.serve.release_scan": "What it is for: at every release the pipeline publishes the list of components (SBOM) and the vulnerability scan, so Regia knows what is in production.",
@@ -87,7 +87,7 @@ export default {
   "prepara.azione.pipeline": "Propose the pipeline change",
   "prepara.azione.token": "Create the CI token",
   "prepara.azione.azioni": "Set up allowed actions",
-  "prepara.azione.renovate": "Open the service's Renovate panel",
+  "prepara.azione.renovate": "Open the service's updates",
   "prepara.chiedi.connected": "Connecting repositories is up to an administrator.",
   "prepara.chiedi.release_scan": "Proposing the pipeline change is up to whoever configures DevSecOps.",
   "prepara.chiedi.weekly_scan": "The CI token is created by someone allowed to send data to Regia (devsecops.write permission).",

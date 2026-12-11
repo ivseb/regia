@@ -58,6 +58,7 @@ export default {
 
   "errors.element.not_found": "No such item.",
   "errors.element.version_conflict": "Someone else changed this item. Reload and try again.",
+  "errors.element.confirm_change": "This choice also changes other things: confirm it.",
   "errors.approval.state": "This approval is no longer pending, or it isn't your turn.",
   "errors.notification.not_found": "No such notification.",
   "errors.api_token.not_found": "No such token.",

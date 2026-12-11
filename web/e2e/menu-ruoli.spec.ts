@@ -6,7 +6,7 @@ import { expectNoHorizontalScroll, login } from "./fixtures";
 const NAV = "Navigazione principale";
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-c";
 
-test("il revisore trova Richieste, Portafoglio, Progetti e Finanza e budget, in sola lettura", async ({ page }) => {
+test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lettura", async ({ page }) => {
   await login(page, "revisore");
   const me = await page.request.get("/api/v1/me").then((r) => r.json());
   expect(me.active_tenant.menu_profile).toBe("auditor");
@@ -14,14 +14,14 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza e budget, in 
   expect(me.active_tenant.permissions).not.toContain("finance.write");
   await page.goto("/conformita");
   const nav = page.getByRole("navigation", { name: NAV });
-  for (const name of ["Richieste", "Portafoglio", "Progetti", "Finanza e budget", "Rischi e conformità", "Registro di audit"]) {
+  for (const name of ["Richieste", "Portafoglio", "Progetti", "Finanza", "Rischi e conformità", "Registro di audit"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   // Niente da creare: le azioni restano fuori dal menu.
   for (const name of ["Nuova richiesta", "Nuovo progetto"]) await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
 
-  // «Finanza e budget» si apre: prima rispondeva «riservata a chi ha il ruolo Finanza».
-  await nav.getByRole("link", { name: "Finanza e budget", exact: true }).click();
+  // «Finanza» si apre: prima rispondeva «riservata a chi ha il ruolo Finanza».
+  await nav.getByRole("link", { name: "Finanza", exact: true }).click();
   await expect(page).toHaveURL(/\/finanza/);
   await expect(page.getByText(/riservata a chi ha il ruolo Finanza/)).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -46,7 +46,7 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza e budget, in 
   // Telefono: il menu non esce dallo schermo.
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/finanza");
-  await expect(page.getByRole("heading", { level: 1, name: "Finanza e budget" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Finanza" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/revisore-finanza-375.png`, fullPage: true });
 });

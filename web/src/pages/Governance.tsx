@@ -423,7 +423,8 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
       onDone(saved?.id ?? body?.id);
     },
   });
-  const list = people.data?.items.filter((m) => m.member_type !== "requester") ?? [];
+  // Un utente di servizio (la pipeline) non siede in un organo; se c'è già si vede, così si può togliere.
+  const list = people.data?.items.filter((m) => m.member_type !== "requester" && (!m.service || m.id in members || m.id === chair || m.id === secretary)) ?? [];
   return (
     <form
       className="mt-2 flex flex-col gap-3 border-l-2 border-accent pl-3"

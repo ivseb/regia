@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ElementDetail } from "./api";
+import { ApiError, type ChangeEffects, type ElementDetail } from "./api";
 import { loc } from "./i18n/format";
 import { tr } from "./i18n/core";
 import { moneyExact } from "./money";
@@ -487,7 +487,7 @@ export function useSaveField(detail: ElementDetail) {
   const qc = useQueryClient();
   const refKey = detail.element.key || detail.element.id;
   return useMutation({
-    mutationFn: (patch: { title?: string; body_text?: string; fields?: Record<string, unknown> }) =>
+    mutationFn: (patch: { title?: string; body_text?: string; fields?: Record<string, unknown>; ask?: boolean }) =>
       fieldsApi.updateElement(detail.element.id, detail.element.version, patch),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["element", refKey] });
@@ -504,6 +504,7 @@ export function useSaveField(detail: ElementDetail) {
 export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: ElementDetail; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(null);
+  const [effects, setEffects] = useState<ChangeEffects>();
   const save = useSaveField(detail);
   const box = useRef<HTMLFormElement>(null);
   // Bloccato dopo la fase (blocchi per fase): in sola lettura, con il motivo e il rimedio.
@@ -513,19 +514,27 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   const open = () => {
     setDraft(f.value ?? (f.multi ? [] : null));
     save.reset();
+    setEffects(undefined);
     setEditing(true);
   };
   // La modifica d'ufficio resta con la conferma: lì il clic in più è voluto.
   const instant = !f.multi && !f.locked?.by_admin && (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
-  const store = (v: unknown) => save.mutate({ fields: { [f.key]: isEmpty(v) ? null : v } }, { onSuccess: () => setEditing(false) });
+  // ask: se la scelta cambia il processo o chiude qualcosa il server non la salva e dice che cosa succede; si conferma.
+  const store = (v: unknown, confirmed = false) => {
+    setDraft(v);
+    save.mutate(
+      { fields: { [f.key]: isEmpty(v) ? null : v }, ask: !confirmed },
+      { onSuccess: () => setEditing(false), onError: (e) => setEffects(e instanceof ApiError ? e.effects : undefined) },
+    );
+  };
   const pick = (v: unknown) => {
     if (!instant) return setDraft(v);
     if (save.isPending) return;
     // Il clic sull'opzione già scelta non la toglie: chiude e basta. Per toglierla c'è «Svuota».
     if (isEmpty(v) || v === f.value) return setEditing(false);
-    setDraft(v);
     store(v);
   };
+  if (editing && effects) return <ConfermaEffetti name={f.name} effects={effects} busy={save.isPending} onConfirm={() => store(draft, true)} onCancel={() => setEditing(false)} />;
   if (!editing) {
     // Un valore con link (indirizzo web, elemento) non sta dentro il pulsante: link e pulsante annidati non si
     // usano con la tastiera né col lettore di schermo (axe, nested-interactive). Il pulsante gli sta accanto.
@@ -593,6 +602,40 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
       </span>
       <BloccoErrore error={save.error} elementKey={refKey} />
     </form>
+  );
+}
+
+/** La scelta cambia il processo o chiude qualcosa: si dice che cosa succede e si conferma. Esc e «Annulla» lasciano tutto com'è. */
+function ConfermaEffetti({ name, effects, busy, onConfirm, onCancel }: { name: string; effects: ChangeEffects; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  const title = tr("altro.fields.effetti.title", { name });
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className="my-1 flex flex-col gap-1.5 border-l-[3px] border-flag pl-2 text-[12.5px]"
+      data-testid="campo-conferma"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <p className="m-0 font-semibold" role="status">{title}</p>
+      <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4">
+        {effects.process_to && <li>{tr("altro.fields.effetti.process", { from: effects.process_from ?? "", to: effects.process_to })}</li>}
+        {effects.phase_to && <li>{tr("altro.fields.effetti.phase", { from: effects.phase_from ?? "", to: effects.phase_to })}</li>}
+        {!!effects.reviews?.length && <li>{tr("altro.fields.effetti.reviews", { count: effects.reviews.length, names: effects.reviews.join(", ") })}</li>}
+        {!!effects.documents?.length && <li>{tr("altro.fields.effetti.documents", { count: effects.documents.length, names: effects.documents.join(", ") })}</li>}
+        {!!effects.phases?.length && <li>{tr("altro.fields.effetti.phases", { count: effects.phases.length, names: effects.phases.join(", ") })}</li>}
+      </ul>
+      <span className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary py-1" disabled={busy} onClick={onConfirm}>{tr("altro.fields.effetti.confirm")}</button>
+        <button ref={cancel} type="button" className="btn py-1" disabled={busy} onClick={onCancel}>{tr("altro.fields.cancel")}</button>
+      </span>
+    </div>
   );
 }
 

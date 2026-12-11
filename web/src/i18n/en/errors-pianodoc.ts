@@ -7,6 +7,7 @@ export default {
   "errors.validation.pianodoc.too_many": "Too many documents in the plan.",
   "errors.validation.pianodoc.space": "The documents space does not exist.",
   "errors.validation.pianodoc.condition": "The condition is not valid: write \"field: value\".",
+  "errors.validation.projects.template_when": "A phase condition is not valid.",
   "errors.validation.pianodoc.role": "The role is not among the project roles.",
   "errors.validation.pianodoc.group": "The group does not exist.",
   "errors.validation.pianodoc.template": "The page template does not exist.",

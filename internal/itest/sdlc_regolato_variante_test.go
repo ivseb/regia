@@ -82,6 +82,27 @@ func TestSdlcRegolatoCorrettivoDopoLaNascita(t *testing.T) {
 	}
 
 	el := admin.do("GET", "/api/v1/elements/"+prj["id"].(string), nil, http.StatusOK)
+	// Con ask (il clic sulla scheda) la modifica non si salva: si dice il processo nuovo e che cosa si chiuderebbe.
+	chiesta := admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusConflict)
+	eff := obj(chiesta["effects"])
+	if chiesta["code"] != "element.confirm_change" || eff["process_to"] == nil || eff["process_from"] == eff["process_to"] {
+		t.Fatalf("effetti da confermare: %v", chiesta)
+	}
+	if l, _ := eff["reviews"].([]any); len(l) == 0 {
+		t.Errorf("la conferma non elenca le valutazioni che si chiudono: %v", eff)
+	}
+	ancora := admin.do("GET", "/api/v1/elements/"+prj["id"].(string), nil, http.StatusOK)
+	if obj(ancora["element"])["version"] != obj(el["element"])["version"] {
+		t.Errorf("la modifica chiesta e non confermata è rimasta scritta")
+	}
+	for k, st := range stages() {
+		if st == "cancelled" {
+			t.Errorf("«%s» si è chiusa senza conferma", k)
+		}
+	}
+	// Un campo che non cambia strada si salva subito anche con ask.
+	el = admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "title": "Correzione degli interessi"}, http.StatusOK)
+	el = map[string]any{"element": el}
 	admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusOK)
 
 	dopo := stages()

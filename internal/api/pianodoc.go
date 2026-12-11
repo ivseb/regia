@@ -30,6 +30,8 @@ func (s *Server) pianodocInit() {
 		return
 	}
 	s.pdoc = pianodoc.Register(s.eng, s.kb, s.proj)
+	// Fasi del modello secondo i dati del progetto: dopo i documenti, perché una fase con documenti richiesti resta.
+	s.eng.OnFieldsChanged(s.proj.FieldsChanged)
 }
 
 func (s *Server) pianodocRoutes(mux *http.ServeMux) {

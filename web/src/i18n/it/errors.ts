@@ -61,6 +61,7 @@ export default {
 
   "errors.element.not_found": "Elemento inesistente.",
   "errors.element.version_conflict": "L'elemento è stato modificato da qualcun altro: ricarica e riprova.",
+  "errors.element.confirm_change": "Questa scelta cambia anche altro: va confermata.",
   "errors.approval.state": "Questa approvazione non è più in attesa o non tocca a te.",
   "errors.notification.not_found": "Notifica inesistente.",
   "errors.api_token.not_found": "Token inesistente.",

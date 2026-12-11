@@ -22,6 +22,8 @@ type phaseTpl struct {
 	gate bool
 	// build: la fase in cui vanno i work package nati dagli impatti della richiesta.
 	build bool
+	// when: solo per i progetti che la soddisfano (fasi_condizionate.go); vuota = sempre.
+	when string
 }
 
 // templatePhases: fasi di partenza per modello (progetti.md §8: cancelli spenti nel modello

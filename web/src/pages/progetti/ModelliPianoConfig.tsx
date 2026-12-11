@@ -9,6 +9,10 @@ import { useT } from "../../i18n/react";
 import { projectsApi } from "../../projectsApi";
 import { pianodocApi, type PlanTemplate } from "../../pianodocApi";
 import type { Key } from "../../i18n/core";
+import { ConditionBuilder } from "../processEditor/ConditionBuilder";
+import { humanFact } from "../processEditor/model";
+import { phrase } from "../../casa/gruppi";
+import { useTypeFacts } from "../../casaApi";
 
 /** Le fasi dei modelli di sistema che hanno una riga di spiegazione. */
 const FASI = ["Analisi", "Disegno", "Sviluppo", "Realizzazione", "Test", "Collaudo", "Rilascio", "Gara", "Esecuzione", "Accettazione"];
@@ -27,6 +31,14 @@ export function keyFromName(name: string, taken: string[]): string {
   let key = base;
   for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`;
   return key;
+}
+
+/** «Dimensione del progetto è Grande»: la condizione di una fase in parole. */
+function useQuando(): (when: string) => string {
+  const t = useT();
+  const facts = useTypeFacts("project");
+  const names = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
+  return (when) => (when.trim() ? phrase(when, names) : t("pianodoc.tpl.always"));
 }
 
 const blank = (): PlanTemplate => ({ key: "", name: "", description: "", phases: [{ name: "", gate: false, build: false }], system: false, archived: false });
@@ -48,6 +60,7 @@ function Templates() {
   const t = useT();
   const list = useQuery({ queryKey: ["pianodoc", "templates"], queryFn: pianodocApi.templates });
   const settings = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
+  const quando = useQuando();
   const [edit, setEdit] = useState<PlanTemplate | null>(null);
   const [formId, setFormId] = useState(0);
   const open = (x: PlanTemplate) => {
@@ -69,7 +82,7 @@ function Templates() {
                 {x.archived && <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.archived")}</span>}
               </span>
               {/* K29: la chiave tecnica non si mostra nell'elenco: si legge il nome e le fasi. */}
-              <span className="text-[12.5px] text-muted">{x.phases.map((p) => p.name + (p.gate ? " ◆" : "")).join(" → ")}</span>
+              <span className="text-[12.5px] text-muted">{x.phases.map((p) => p.name + (p.gate ? " ◆" : "") + (p.when ? ` (${t("pianodoc.tpl.onlyIf", { when: quando(p.when) })})` : "")).join(" → ")}</span>
               {x.system && (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-[12.5px] text-accent underline">{t("pianodoc.tpl.fasi")}</summary>
@@ -110,7 +123,10 @@ function Templates() {
 function TemplateForm({ value, isNew, taken, onClose }: { value: PlanTemplate; isNew: boolean; taken: string[]; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const quando = useQuando();
   const [tpl, setTpl] = useState(value);
+  // La fase di cui si sta scrivendo la condizione.
+  const [cond, setCond] = useState<number | null>(null);
   // La chiave segue il nome finché chi compila non la tocca.
   const [keyTouched, setKeyTouched] = useState(!isNew || value.key !== "");
   const save = useMutation({
@@ -124,6 +140,7 @@ function TemplateForm({ value, isNew, taken, onClose }: { value: PlanTemplate; i
   const move = (i: number, d: -1 | 1) => {
     const phases = [...tpl.phases];
     [phases[i], phases[i + d]] = [phases[i + d], phases[i]];
+    setCond(null);
     setTpl({ ...tpl, phases });
   };
   return (
@@ -177,8 +194,22 @@ function TemplateForm({ value, isNew, taken, onClose }: { value: PlanTemplate; i
             <span className="flex gap-1">
               <button type="button" className="btn btn-quiet touch-44" disabled={i === 0} aria-label={t("pianodoc.row.up", { name: p.name })} onClick={() => move(i, -1)}>↑</button>
               <button type="button" className="btn btn-quiet touch-44" disabled={i === tpl.phases.length - 1} aria-label={t("pianodoc.row.down", { name: p.name })} onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="btn btn-quiet touch-44" aria-label={t("pianodoc.row.remove", { name: p.name })} onClick={() => setTpl({ ...tpl, phases: tpl.phases.filter((_, j) => j !== i) })}>×</button>
+              <button type="button" className="btn btn-quiet touch-44" aria-label={t("pianodoc.row.remove", { name: p.name })} onClick={() => { setCond(null); setTpl({ ...tpl, phases: tpl.phases.filter((_, j) => j !== i) }); }}>×</button>
             </span>
+            <div className="flex w-full flex-col gap-2 text-[12.5px]" data-testid="tpl-fase-quando">
+              <span className="text-muted">
+                {t("pianodoc.tpl.when")}: <span className="text-fg">{quando(p.when ?? "")}</span>{" "}
+                <button type="button" className="text-accent underline" aria-expanded={cond === i} aria-label={t("pianodoc.tpl.whenEditOf", { name: p.name || String(i + 1) })} onClick={() => setCond(cond === i ? null : i)}>
+                  {cond === i ? t("pianodoc.tpl.whenClose") : t("pianodoc.tpl.whenEdit")}
+                </button>
+              </span>
+              {cond === i && (
+                <div className="border-l-2 border-hair pl-3">
+                  <ConditionBuilder label={t("pianodoc.tpl.when")} value={p.when ?? ""} type="project" noun={t("pianodoc.row.progetti")} empty={t("pianodoc.tpl.always")} onChange={(v) => setPhase(i, { when: v })} />
+                  <p className="m-0 mt-2 max-w-xl text-[12.5px] text-muted">{t("pianodoc.tpl.whenHint")}</p>
+                </div>
+              )}
+            </div>
           </div>
         ))}
         <div><button type="button" className="btn touch-44" onClick={() => setTpl({ ...tpl, phases: [...tpl.phases, { name: "", gate: false, build: false }] })}>{t("pianodoc.tpl.addPhase")}</button></div>

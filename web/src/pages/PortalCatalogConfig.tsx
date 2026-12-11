@@ -9,12 +9,13 @@ import { CampoNuovo } from "./PortalCampoNuovo";
 import { RitornoImpostazione } from "./RitornoImpostazione";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route, type SponsorMode } from "../portalCatalogApi";
 import { useDebounced } from "../casaApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { CatalogIcon, EMPTY, FirstStep, ICONS, ReviewStep, SponsorField, StepBody, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
+import { fmtDateTime } from "../i18n/format";
 
 function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x));
@@ -203,7 +204,9 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
       : justPublished
         ? t("configurazione.portale.justPublished")
         : entry.published_at
-          ? t("configurazione.portale.liveSince", { when: ago(entry.published_at) })
+          ? entry.published_by
+            ? t("configurazione.portale.liveBy", { when: fmtDateTime(entry.published_at), who: entry.published_by })
+            : t("configurazione.portale.liveSince", { when: fmtDateTime(entry.published_at) })
           : t("configurazione.portale.live");
 
   const debounced = useDebounced(form, 500);
@@ -435,9 +438,10 @@ function StepsSection({ cfg, entry, typeFields, form, setForm }: { cfg: CatalogC
                           <input className="field" maxLength={300} value={f.help ?? ""} onChange={(e) => setField(si, fi, { help: e.target.value })} />
                         </label>
                         <ConditionBuilder value={f.visible_when ?? ""} onChange={(v) => setField(si, fi, { visible_when: v })} type={entry.type}
-                          label={t("configurazione.portale.visibleWhen")} empty={t("configurazione.portale.alwaysShown")} noun={t("configurazione.portale.noun")} />
+                          label={t("configurazione.portale.visibleWhen")} empty={t("configurazione.portale.alwaysShown")} noun={t("configurazione.portale.noun")}
+                          emptyNote={f.std && f.key === "regulatory_deadline" ? t("configurazione.portale.deadlineOnlyThen") : undefined} />
                         {f.required && f.visible_when && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.requiredOnlyWhenShown")}</p>}
-                        {f.std && f.key === "regulatory_deadline" && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.deadlineOnlyIfMandatory")}</p>}
+                        {f.std && f.key === "regulatory_deadline" && f.visible_when && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.deadlineOnlyIfMandatory")}</p>}
                       </div>
                     )}
                   </li>

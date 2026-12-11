@@ -27,6 +27,9 @@ type TemplatePhase struct {
 	Gate bool `json:"gate"`
 	// Build: la fase in cui vanno i work package nati dagli impatti della richiesta.
 	Build bool `json:"build"`
+	// When: la fase serve solo ai progetti che soddisfano la condizione («dimensione_progetto: Grande»), come nel
+	// piano documentale; vuota = sempre (fasi_condizionate.go).
+	When string `json:"when,omitempty"`
 }
 
 // PlanTemplate è un modello di piano, di sistema o dell'organizzazione.
@@ -106,6 +109,13 @@ func (s *Service) SavePlanTemplate(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 		in.Phases[i].Name = n
+		in.Phases[i].When = strings.TrimSpace(in.Phases[i].When)
+		if w := in.Phases[i].When; w != "" {
+			if _, err := engine.ParseCondition(w); err != nil {
+				return nil, engine.InvalidParams("validation.projects.template_when", "phases", map[string]any{"phase": n, "error": err.Error()},
+					"la condizione della fase «%s» non è valida: %v", n, err)
+			}
+		}
 		if seen[strings.ToLower(n)] {
 			return nil, engine.Duplicate("phases", "la fase «%s» c'è due volte", n)
 		}
@@ -148,7 +158,7 @@ func phasesFor(ctx context.Context, tx pgx.Tx, key string) ([]phaseTpl, error) {
 	}
 	out := make([]phaseTpl, 0, len(list))
 	for _, p := range list {
-		out = append(out, phaseTpl{name: p.Name, gate: p.Gate, build: p.Build})
+		out = append(out, phaseTpl{name: p.Name, gate: p.Gate, build: p.Build, when: p.When})
 	}
 	return out, nil
 }

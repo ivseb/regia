@@ -6,6 +6,7 @@ export default {
   "errors.validation.pianodoc.too_many": "Troppi documenti nel piano.",
   "errors.validation.pianodoc.space": "Lo spazio dei documenti non esiste.",
   "errors.validation.pianodoc.condition": "La condizione non è valida: scrivi «campo: valore».",
+  "errors.validation.projects.template_when": "La condizione di una fase non è valida.",
   "errors.validation.pianodoc.role": "Il ruolo indicato non esiste tra i ruoli del progetto.",
   "errors.validation.pianodoc.group": "Il gruppo indicato non esiste.",
   "errors.validation.pianodoc.template": "Il modello di pagina indicato non esiste.",

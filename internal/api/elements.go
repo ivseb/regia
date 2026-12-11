@@ -35,6 +35,7 @@ func inTenant(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.
 func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *engine.ValidationError
 	var qe *engine.QueryError
+	var cc *engine.ErrConfirmChange
 	switch {
 	case errors.As(err, &qe):
 		// Errore della query con la posizione (unità UTF-16), per sottolinearlo nella barra.
@@ -53,6 +54,11 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 			body["params"] = ve.Params
 		}
 		writeJSONBody(w, body)
+	case errors.As(err, &cc):
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusConflict)
+		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Conflict", "status": http.StatusConflict,
+			"detail": cc.Error(), "code": "element.confirm_change", "effects": cc.Effects, "request_id": requestID(r.Context())})
 	case errors.Is(err, engine.ErrNotFound):
 		writeProblem(w, r, http.StatusNotFound, "element.not_found", err.Error())
 	case errors.Is(err, engine.ErrForbidden):
@@ -220,6 +226,9 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 		Title    *string        `json:"title"`
 		BodyText *string        `json:"body_text"`
 		Fields   map[string]any `json:"fields"`
+		// Ask: se la modifica cambia il processo o la fase, o chiude valutazioni e documenti, non salvarla e dillo
+		// (409 element.confirm_change, con gli effetti). Chi conferma rimanda la stessa modifica senza ask.
+		Ask bool `json:"ask"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -227,8 +236,12 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 	var el *engine.Element
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		actor := actorOf(r, p)
+		update := s.eng.Update
+		if in.Ask {
+			update = s.eng.UpdateAsking
+		}
 		var err error
-		el, err = s.eng.Update(r.Context(), tx, actor, r.PathValue("id"),
+		el, err = update(r.Context(), tx, actor, r.PathValue("id"),
 			engine.UpdateInput{Version: in.Version, Title: in.Title, BodyText: in.BodyText, Fields: in.Fields, Manual: true})
 		return err
 	})
@@ -406,6 +419,9 @@ type memberView struct {
 	// Email sotto il nome nelle tendine, per distinguere gli omonimi (verifica di usabilità K19); solo per
 	// chi lavora nell'organizzazione, non per richiedenti e ospiti.
 	Email string `json:"email,omitempty"`
+	// Service: un utente di servizio (ha solo il ruolo «Pipeline»): scrive per conto della pipeline, non è una persona
+	// da mettere in un organo (N22).
+	Service bool `json:"service,omitempty"`
 }
 
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -414,7 +430,10 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		q, limit, ids := searchParams(r)
 		// q cerca nel nome, ids restringe a quelle voci, limit 0 = tutti.
 		showEmail := p.MemberType == "" || p.MemberType == "standard"
-		rows, err := tx.Query(r.Context(), `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end from members
+		rows, err := tx.Query(r.Context(), `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end,
+			exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key = 'pipeline')
+			  and not exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key is distinct from 'pipeline')
+			from members
 			where status = 'active' and ($1 = '' or display_name ilike '%' || $1 || '%')
 			  and (cardinality($2::text[]) = 0 or id::text = any($2))
 			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit, showEmail)

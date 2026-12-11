@@ -14,7 +14,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
   // «Organi e sedute» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
   expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery (R1)
-  for (const name of ["Portafoglio", "Finanza e budget", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
+  for (const name of ["Portafoglio", "Finanza", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   for (const name of ["Campagne", "Monitoraggio", "Indicatori", "Graduatoria", "Cabina di portafoglio", "Persone e accessi", "Webhook", "Nuova richiesta", "Nuovo progetto", "Metriche di consegna", "Vulnerabilità", "Conformità", "Privacy (DPO)", "Spazio dell'auditor"]) {
@@ -50,12 +50,12 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/indicatori$/);
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // Finanza e budget: due schede.
-  await nav.getByRole("link", { name: "Finanza e budget", exact: true }).click();
+  // Finanza: due schede.
+  await nav.getByRole("link", { name: "Finanza", exact: true }).click();
   await expect(page).toHaveURL(/\/finanza/);
-  await page.getByRole("navigation", { name: "Finanza e budget" }).getByRole("link", { name: "Budget per area", exact: true }).click();
+  await page.getByRole("navigation", { name: "Finanza" }).getByRole("link", { name: "Budget per area", exact: true }).click();
   await expect(page).toHaveURL(/\/budget/);
-  await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Rilasci (R1): una voce di Delivery, con il calendario come seconda scheda.
   await nav.getByRole("link", { name: "Rilasci", exact: true }).click();

@@ -9,7 +9,7 @@
 - Read the ranking of requests and the cut line.
 - Choose an area and a period and see what its allocation covers.
 - Move the cut line, save two scenarios and compare them.
-- Raise the area's allocation from "Finance and budget" and see the effect on the portfolio.
+- Raise the area's allocation from "Finance" and see the effect on the portfolio.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 | --- | --- | --- | --- |
 | Reading | Davide Costa, PMO | Reads the ranking and the area's budget | **Portfolio** |
 | Scenarios | Davide Costa, PMO | Moves the cut line, saves and compares two scenarios | **Portfolio** → **Scenarios** |
-| Allocation | Giulia Bassi, Finance | Raises the area's allocation | **Finance and budget** |
+| Allocation | Giulia Bassi, Finance | Raises the area's allocation | **Finance** |
 | Check | Davide Costa, PMO | Reads the portfolio again with the new budget | **Portfolio** |
 
 ## How to read the ranking
@@ -91,7 +91,7 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 ### 3. Finance raises the allocation
 
 **Step 9. The budget tree.**
-- Who: Giulia Bassi, Finance. Where: **Demand** menu → **Finance and budget** → "Budget by area", period 2027. The "Banca digitale" row (owner Davide Costa) has 100,000 EUR allocated, 0 committed.
+- Who: Giulia Bassi, Finance. Where: **Demand** menu → **Finance** → "Budget by area", period 2027. The "Banca digitale" row (owner Davide Costa) has 100,000 EUR allocated, 0 committed.
 - Why: an area's allocation is managed by Finance, not by the PMO.
 
 **Step 10. Edit in place.**

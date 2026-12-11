@@ -67,7 +67,7 @@ Per Renovate self-hosted servono le solite cose di Renovate: un utente (o un tok
 ## Come verificare che funziona
 
 1. Nella sezione Renovate del servizio il confronto dice «Il repository usa la configurazione di Regia» (dopo l'unione della pull request e «Rileggi dal repository»).
-2. In **DevSecOps → Vulnerabilità → Prepara le vulnerabilità** il passo 5, «Renovate come la politica», è fatto.
+2. In **DevSecOps → Vulnerabilità → Prepara le vulnerabilità** il passo 5, «Aggiornamenti automatici come la politica», è fatto.
 3. La vista **Aggiornamenti** della pagina Vulnerabilità elenca le pull request aperte dei robot, con applicazione, servizio, robot, tipo, pacchetti, età e rischio. In rosso quelle da guardare: toccano un pacchetto fermo per una correzione o introducono un override.
 4. Su GitHub o Gitea, nella pull request di Renovate, il pannello (Dependency Dashboard) è un'issue aperta del repository.
 

@@ -2,9 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/accordatura-b";
 
 export default {
-  "accordatura.b.crumb.finance": "finance and budget / request budgets",
-  "accordatura.b.crumb.budgetTree": "finance and budget / budget by area",
-  "accordatura.b.finance.title": "Finance and budget",
+  "accordatura.b.crumb.finance": "finance / request budgets",
+  "accordatura.b.crumb.budgetTree": "budget / budget by area",
+  "accordatura.b.finance.title": "Finance",
   "accordatura.b.tab.requests": "Request budgets",
   "accordatura.b.tab.areas": "Budget by area",
   "accordatura.b.tab.committees": "Boards and meetings",

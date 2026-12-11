@@ -172,7 +172,9 @@ func TestCatalogoPortale(t *testing.T) {
 	if got := admin.do("PUT", "/api/v1/portal/catalog/"+key, map[string]any{"form": form}, http.StatusOK); got["draft"] == nil {
 		t.Fatal("bozza da ripubblicare")
 	}
-	admin.do("POST", "/api/v1/portal/catalog/"+key+"/publish", nil, http.StatusOK)
+	if got := admin.do("POST", "/api/v1/portal/catalog/"+key+"/publish", nil, http.StatusOK); got["published_by"] == "" || got["published_at"] == nil {
+		t.Fatalf("modulo pubblicato senza chi e quando: %v, %v", got["published_by"], got["published_at"])
+	}
 	v := entryOf(req, key)
 	if v == nil || len(list(v["steps"])) != 2 || v["title_label"] != "Che accesso ti serve?" || v["type"] != "accesso" {
 		t.Fatalf("voce pubblicata: %v", v)

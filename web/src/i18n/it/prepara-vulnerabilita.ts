@@ -46,7 +46,7 @@ export default {
   "prepara.passo.release_scan": "SBOM e scansione al rilascio",
   "prepara.passo.weekly_scan": "Scansione settimanale",
   "prepara.passo.actions": "Azioni consentite approvate",
-  "prepara.passo.renovate": "Renovate come la politica",
+  "prepara.passo.renovate": "Aggiornamenti automatici come la politica",
 
   "prepara.serve.connected": "A cosa serve: Regia legge dal repository i rilasci e quello che la pipeline produce, e sa a quale applicazione appartiene.",
   "prepara.serve.release_scan": "A cosa serve: a ogni rilascio la pipeline pubblica l'elenco dei componenti (SBOM) e la scansione delle vulnerabilità; così Regia sa cosa c'è in produzione.",
@@ -86,7 +86,7 @@ export default {
   "prepara.azione.pipeline": "Proponi la modifica della pipeline",
   "prepara.azione.token": "Crea il token per il CI",
   "prepara.azione.azioni": "Configura le azioni consentite",
-  "prepara.azione.renovate": "Apri Renovate del servizio",
+  "prepara.azione.renovate": "Apri gli aggiornamenti del servizio",
   "prepara.chiedi.connected": "Collegare i repository spetta a un amministratore.",
   "prepara.chiedi.release_scan": "Proporre la modifica della pipeline spetta a chi configura DevSecOps.",
   "prepara.chiedi.weekly_scan": "Il token per il CI lo crea chi può inviare dati a Regia (permesso devsecops.write).",

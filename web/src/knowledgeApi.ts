@@ -29,6 +29,9 @@ export type TreeNode = {
   state_category?: string;
   controlled: boolean;
   updated_at: string;
+  /** Il progetto di cui la pagina è un documento del piano. */
+  project_key?: string;
+  project_title?: string;
 };
 export type SpaceView = { space: Space; pages: TreeNode[] };
 export type Crumb = { key: string; title: string };

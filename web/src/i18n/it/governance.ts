@@ -1397,7 +1397,7 @@ export default {
   "governance.vulnerabilities.senza_sla_2": "senza SLA",
   "governance.vulnerabilities.senza_team": "senza team",
   "governance.vulnerabilities.solo_quelle_assegnate_a_me": "solo quelle assegnate a me",
-  "governance.vulnerabilities.stadio": "Stadio",
+  "governance.vulnerabilities.stadio": "A che punto è",
   "governance.vulnerabilities.stato_delle_eccezioni": "Stato delle eccezioni",
   "governance.vulnerabilities.stessa_vulnerabilita_altrove": "Stessa vulnerabilità altrove",
   "governance.vulnerabilities.storia": "Storia",

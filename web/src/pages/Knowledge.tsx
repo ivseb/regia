@@ -396,19 +396,58 @@ function descendants(idx: TreeIndex, id: string): Set<string> {
   return out;
 }
 
+type ProjectGroup = { key: string; title: string; pages: TreeNode[] };
+
+/** Le pagine di primo livello, con quelle di uno stesso progetto riunite nel posto della prima. */
+function byProject(roots: TreeNode[]): (TreeNode | ProjectGroup)[] {
+  const out: (TreeNode | ProjectGroup)[] = [];
+  const groups = new Map<string, ProjectGroup>();
+  for (const p of roots) {
+    if (!p.project_key) {
+      out.push(p);
+      continue;
+    }
+    let g = groups.get(p.project_key);
+    if (!g) {
+      g = { key: p.project_key, title: p.project_title ?? "", pages: [] };
+      groups.set(p.project_key, g);
+      out.push(g);
+    }
+    g.pages.push(p);
+  }
+  return out;
+}
+
+/** «PRJ-5 · Disdetta delle polizze: Analisi tecnica» → «Analisi tecnica»: sotto il progetto il resto è già scritto. */
+function shortTitle(p: TreeNode): string {
+  const head = `${p.project_key} · ${p.project_title}: `;
+  return p.title.startsWith(head) ? p.title.slice(head.length) : p.title;
+}
+
+/** Il progetto del ramo in cui sta la pagina: lo dice la pagina di primo livello. */
+function projectOf(idx: TreeIndex, key?: string): string | undefined {
+  let n = key ? idx.byKey.get(key) : undefined;
+  for (let i = 0; n?.parent_id && idx.byId.has(n.parent_id) && i < 50; i++) n = idx.byId.get(n.parent_id);
+  return n?.project_key;
+}
+
 type DropZone = "before" | "inside" | "after";
 
 function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: string; onPick?: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const idx = useMemo(() => indexTree(view.pages), [view.pages]);
-  const [open, setOpen] = useState<Set<string>>(() => ancestors(idx, current));
+  // I documenti dei progetti stanno sotto il loro progetto, chiuso tranne quello della pagina aperta (N21): nello
+  // spazio di tutti i progetti l'elenco era lungo un centinaio di righe.
+  const openFor = () => new Set([...ancestors(idx, current), ...(projectOf(idx, current) ? ["project:" + projectOf(idx, current)] : [])]);
+  const [open, setOpen] = useState<Set<string>>(openFor);
   const [filter, setFilter] = useState("");
   const [drag, setDrag] = useState<{ key: string; over?: string; zone?: DropZone } | null>(null);
   const narrow = useNarrow();
   const canDrag = view.space.rights.write && !narrow;
   useEffect(() => {
-    setOpen((o) => new Set([...o, ...ancestors(idx, current)]));
+    setOpen((o) => new Set([...o, ...openFor()]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, current]);
   const move = useMutation({
     mutationFn: (m: { key: string; parent?: string; after?: string; before?: string }) => kb.move(m.key, { parent: m.parent, after: m.after, before: m.before }),
@@ -484,7 +523,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
             aria-current={active ? "page" : undefined}
           >
             <span aria-hidden="true" className="m-knowledge relative top-px inline-block size-2 shrink-0 bg-mc" />
-            <span className="min-w-0 break-words">{p.title}</span>
+            <span className="min-w-0 break-words">{p.project_key ? shortTitle(p) : p.title}</span>
             {p.controlled && p.state && <span className="shrink-0 text-[10.5px] text-muted">{p.state}</span>}
           </Link>
         </div>
@@ -514,7 +553,27 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
         </ul>
       ) : (
         <ul role="tree" aria-label={t("knowledge.main.tree.pagesOf", { name: view.space.name })} className="m-0 flex list-none flex-col p-0 text-[13px]">
-          {(idx.byParent.get("") ?? []).map((p) => node(p, 0))}
+          {byProject(idx.byParent.get("") ?? []).map((x) => {
+            if (!("pages" in x)) return node(x, 0);
+            const id = "project:" + x.key;
+            const isOpen = open.has(id);
+            return (
+              <li key={id} role="treeitem" aria-expanded={isOpen} aria-selected={false} className="flex flex-col" data-testid="albero-progetto">
+                <button type="button" className="flex min-w-0 items-baseline gap-1.5 border-0 bg-transparent py-1 pr-2 text-left text-fg hover:text-accent" onClick={() => toggle(id)}>
+                  <span aria-hidden="true" className={`inline-block w-6 shrink-0 text-center text-muted transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                  <span className="min-w-0 flex-1 break-words">
+                    <span className="font-mono text-[11.5px] text-muted">{x.key}</span> {x.title}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted">{x.pages.length}</span>
+                </button>
+                {isOpen && (
+                  <ul role="group" className="m-0 flex list-none flex-col p-0">
+                    {x.pages.map((p) => node(p, 1))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
           {view.pages.length === 0 && <li className="text-[12.5px] text-muted">{t("knowledge.main.tree.empty")}</li>}
         </ul>
       )}

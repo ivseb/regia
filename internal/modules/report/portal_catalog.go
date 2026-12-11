@@ -84,6 +84,8 @@ type Entry struct {
 	Form        EntryForm  `json:"form"`
 	Draft       *EntryForm `json:"draft"`
 	PublishedAt *time.Time `json:"published_at"`
+	// PublishedBy: il nome di chi ha pubblicato il modulo online; vuoto se non si sa.
+	PublishedBy string `json:"published_by"`
 	// CanEdit: l'attore può modificare questa voce (portfolio.admin o responsabile della voce).
 	CanEdit bool `json:"can_edit"`
 }
@@ -143,7 +145,8 @@ func (e *Entry) portalType() PortalType {
 
 func (s *Service) storedEntries(ctx context.Context, tx pgx.Tx) ([]Entry, bool, error) {
 	rows, err := tx.Query(ctx, `select id::text, key, label, description, category, icon, type_key, position, active,
-		coalesce(group_id::text, ''), form, draft, published_at from portal_entries order by position, lower(label), key`)
+		coalesce(group_id::text, ''), form, draft, published_at,
+		coalesce((select m.display_name from members m where m.tenant_id = portal_entries.tenant_id and m.id = published_by), '') from portal_entries order by position, lower(label), key`)
 	if err != nil {
 		return nil, false, err
 	}
@@ -151,7 +154,7 @@ func (s *Service) storedEntries(ctx context.Context, tx pgx.Tx) ([]Entry, bool, 
 	var e Entry
 	var form, draft []byte
 	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.Key, &e.Label, &e.Description, &e.Category, &e.Icon, &e.Type, &e.Position, &e.Active,
-		&e.GroupID, &form, &draft, &e.PublishedAt}, func() error {
+		&e.GroupID, &form, &draft, &e.PublishedAt, &e.PublishedBy}, func() error {
 		x := e
 		x.Form, x.Draft = EntryForm{}, nil
 		if len(form) > 0 {
@@ -742,8 +745,8 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	form, _ := json.Marshal(defaultForm(pt))
-	if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, category, icon, type_key, position, form, published_at, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select coalesce(max(position), -1) + 1 from portal_entries), $8, now(), $9)`,
+	if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, category, icon, type_key, position, form, published_at, updated_by, published_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select coalesce(max(position), -1) + 1 from portal_entries), $8, now(), $9, $9)`,
 		db.NewID(), key, label, desc, cat, icon, in.Type, form, nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
@@ -851,7 +854,7 @@ func (s *Service) PublishEntry(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `update portal_entries set form = draft, draft = null, published_at = now(), updated_by = $2, updated_at = now()
+	tag, err := tx.Exec(ctx, `update portal_entries set form = draft, draft = null, published_at = now(), published_by = $2, updated_by = $2, updated_at = now()
 		where key = $1 and draft is not null`, key, nullable(actor.MemberID))
 	if err != nil {
 		return nil, err

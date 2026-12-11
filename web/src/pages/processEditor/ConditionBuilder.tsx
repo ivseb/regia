@@ -48,6 +48,8 @@ type Props = {
   count?: (condition: string) => Promise<CondCount>;
   /** Testo quando la condizione è vuota (es. "sempre"). */
   empty?: string;
+  /** Frase intera al posto di «Nessuna condizione: …», quando il dato ha già una sua condizione altrove (K24). */
+  emptyNote?: string;
   /** Elemento proposto per la prova (dai metadati). */
   sample?: string;
   /** Valori suggeriti aggiuntivi per fatto (es. le fasi della bozza per "stato"). */
@@ -74,7 +76,7 @@ export function unknownValues(groups: CondGroups, facts: FactInfo[], extra?: Rec
   return out;
 }
 
-export function ConditionBuilder({ value, onChange, facts: factsProp, type, count, empty = tr("configurazione.conditionBuilder.alwaysTrue"), sample, extraValues, label = tr("configurazione.common.condizione"), noun }: Props) {
+export function ConditionBuilder({ value, onChange, facts: factsProp, type, count, empty = tr("configurazione.conditionBuilder.alwaysTrue"), emptyNote, sample, extraValues, label = tr("configurazione.common.condizione"), noun }: Props) {
   const t = useT();
   const loaded = useTypeFacts(factsProp ? undefined : type);
   const facts = factsProp ?? loaded.facts;
@@ -217,7 +219,7 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
           </p>
         )
       ) : (
-        <p className="m-0 text-[12px] text-muted">{t("configurazione.conditionBuilder.noCondition", { empty })}</p>
+        <p className="m-0 text-[12px] text-muted">{emptyNote ?? t("configurazione.conditionBuilder.noCondition", { empty })}</p>
       )}
       {(advanced || text) && value.trim() && (
         <p className="m-0 text-[12px] text-muted">

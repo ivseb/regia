@@ -9,7 +9,7 @@
 - Leggere la graduatoria delle richieste e la linea di taglio.
 - Scegliere un'area e un periodo e vedere che cosa copre il suo stanziamento.
 - Spostare la linea di taglio, salvare due scenari e confrontarli.
-- Alzare lo stanziamento dell'area da «Finanza e budget» e vedere l'effetto sul portafoglio.
+- Alzare lo stanziamento dell'area da «Finanza» e vedere l'effetto sul portafoglio.
 
 ## Prima di cominciare
 
@@ -33,7 +33,7 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 | --- | --- | --- | --- |
 | Lettura | Davide Costa, PMO | Legge la graduatoria e il budget dell'area | **Portafoglio** |
 | Scenari | Davide Costa, PMO | Sposta la linea di taglio, salva e confronta due scenari | **Portafoglio** → **Scenari** |
-| Stanziamento | Giulia Bassi, Finanza | Alza lo stanziato dell'area | **Finanza e budget** |
+| Stanziamento | Giulia Bassi, Finanza | Alza lo stanziato dell'area | **Finanza** |
 | Verifica | Davide Costa, PMO | Rilegge il portafoglio con il nuovo budget | **Portafoglio** |
 
 ## Come si legge la graduatoria
@@ -91,7 +91,7 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 ### 3. La Finanza alza lo stanziamento
 
 **Passo 9. L'albero del budget.**
-- Chi: Giulia Bassi, Finanza. Dove: menu **Demand** → **Finanza e budget** → «Budget per area», periodo 2027. La riga «Banca digitale» (responsabile Davide Costa) ha 100.000 € stanziati, 0 impegnati.
+- Chi: Giulia Bassi, Finanza. Dove: menu **Demand** → **Finanza** → «Budget per area», periodo 2027. La riga «Banca digitale» (responsabile Davide Costa) ha 100.000 € stanziati, 0 impegnati.
 - Perché: lo stanziamento dell'area lo gestisce la Finanza, non la PMO.
 
 **Passo 10. Modifica in linea.**

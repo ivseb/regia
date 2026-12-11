@@ -364,7 +364,8 @@ export type InboxItem = {
   on_behalf_of?: string | null;
 };
 
-export type Member = { id: string; display_name: string; member_type: string };
+/** service: utente di servizio (solo il ruolo «Pipeline»), non una persona. */
+export type Member = { id: string; display_name: string; member_type: string; service?: boolean };
 export type OrgUnit = { id: string; name: string; kind: string };
 
 export type NewRequest = {
@@ -456,6 +457,17 @@ export type MigrationGroup = { from_version: number; phase: string; count: numbe
 export type MigrationPlan = { to_version: number; groups: MigrationGroup[]; total: number; blocked: number };
 export type ConditionCheck = { ok: boolean; error?: string; keys: string[]; result?: boolean; facts?: Record<string, unknown[]> };
 
+/** Che cosa fa una modifica dei campi oltre a scriverli (engine/effetti_modifica.go). */
+export interface ChangeEffects {
+  process_from?: string;
+  process_to?: string;
+  phase_from?: string;
+  phase_to?: string;
+  reviews?: string[];
+  documents?: string[];
+  phases?: string[];
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -467,6 +479,8 @@ export class ApiError extends Error {
     public span?: { pos: number; end: number },
     // Valori variabili del messaggio (campo `params` del Problem), per la traduzione.
     public params?: Record<string, string | number>,
+    // La modifica cambia altro e va confermata (code element.confirm_change): che cosa succede.
+    public effects?: ChangeEffects,
   ) {
     // Fuori dall'italiano il messaggio è la traduzione del code; il detail del server resta come riserva.
     // Il nome tecnico del campo davanti al detail («state: …») non si mostra: resta in `field`.
@@ -492,7 +506,7 @@ export async function call<T>(method: string, path: string, body?: unknown, reas
   }
   if (!res.ok)
     throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems,
-      typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined, data.params);
+      typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined, data.params, data.effects);
   // Quattro occhi: la modifica sensibile non è stata applicata ma proposta (202). Il guscio lo dice a chi l'ha fatta.
   if (res.status === 202 && data.proposed === true) window.dispatchEvent(new CustomEvent("regia:proposed", { detail: data }));
   return data as T;

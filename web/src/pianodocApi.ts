@@ -103,7 +103,8 @@ export type PlanDoc = PlanItem & {
 
 export type Dossier = { project: { key: string; title: string }; at: string; documents: PlanDoc[]; required: number; missing: number };
 
-export type PlanTemplatePhase = { name: string; gate: boolean; build: boolean };
+/** when: la fase serve solo ai progetti che soddisfano la condizione; vuota o assente = sempre. */
+export type PlanTemplatePhase = { name: string; gate: boolean; build: boolean; when?: string };
 export type PlanTemplate = { key: string; name: string; description: string; phases: PlanTemplatePhase[]; system: boolean; archived: boolean };
 
 export const pianodocApi = {

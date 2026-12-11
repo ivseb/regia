@@ -33,6 +33,10 @@ type TreeNode struct {
 	StateCategory string    `json:"state_category,omitempty"`
 	Controlled    bool      `json:"controlled"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	// Progetto di cui la pagina è un documento del piano: l'albero raggruppa per progetto (N21). Vuoto se non lo è, o
+	// se il progetto è riservato e chi guarda non lo vede.
+	ProjectKey   string `json:"project_key,omitempty"`
+	ProjectTitle string `json:"project_title,omitempty"`
 }
 
 // SpaceView è lo spazio con l'albero delle pagine (nell'ordine manuale).
@@ -50,12 +54,15 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 	}
 	rows, err := tx.Query(ctx, `
 		select e.id::text, e.ref, e.title, e.parent_id::text, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(k.controlled, false), e.updated_at
+		       coalesce(k.controlled, false), e.updated_at, coalesce(pr.ref, ''), coalesce(pr.title, '')
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'page'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
+		left join lateral (select p.ref, p.title from ext_deliverable d join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id
+			where d.tenant_id = e.tenant_id and d.kb_page_id = e.id and d.internal and p.deleted_at is null
+			  and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) limit 1) pr on true
 		where e.space_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		order by e.rank collate "C" nulls last, e.number`, sp.ID)
 	if err != nil {

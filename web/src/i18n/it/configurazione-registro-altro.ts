@@ -56,6 +56,7 @@ export default {
   "configurazione.audit.action.plan.progress": "Avanzamento del piano aggiornato",
   "configurazione.audit.action.plan.phase.update": "Fase del piano modificata",
   "configurazione.audit.action.plan.phase.delete": "Fase del piano eliminata",
+  "configurazione.audit.action.plan.phases.fit": "Fasi del piano adattate ai dati del progetto",
   "configurazione.audit.action.plan.item.create": "Voce del piano creata",
   "configurazione.audit.action.plan.item.update": "Voce del piano modificata",
   "configurazione.audit.action.plan.item.delete": "Voce del piano eliminata",

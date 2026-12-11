@@ -1,6 +1,7 @@
 package itest
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -258,6 +259,16 @@ func TestPianoDocumentale(t *testing.T) {
 			t.Fatalf("%s doveva diventare «non più richiesto»: %v", k, x)
 		}
 	}
+	// Nell'albero dello spazio la pagina dice di quale progetto è.
+	inAlbero := false
+	for _, x := range admin.do("GET", "/api/v1/kb/spaces/DOC", nil, http.StatusOK)["pages"].([]any) {
+		if m := x.(map[string]any); m["key"] == items2()["analisi"]["page_key"] {
+			inAlbero = m["project_key"] == k2 && m["project_title"] == "Sito vetrina"
+		}
+	}
+	if !inAlbero {
+		t.Fatal("l'albero non dice di quale progetto è il documento")
+	}
 	// La pagina non si è cancellata.
 	admin.do("GET", "/api/v1/kb/pages/"+items2()["analisi"]["page_key"].(string), nil, http.StatusOK)
 	setField(admin, k2, "dimensione_progetto", "Media")
@@ -286,6 +297,45 @@ func TestPianoDocumentale(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "Idea,Analisi,Progettazione,Sviluppo,Test,Rilascio,Esercizio" {
 		t.Fatalf("fasi del modello: %v", names)
+	}
+	// --- Fasi che servono solo ad alcuni progetti (K29) -----------------------------------------------------
+	fasi := func(key string) string {
+		var n []string
+		for _, p := range admin.do("GET", "/api/v1/projects/"+key+"/plan", nil, http.StatusOK)["phases"].([]any) {
+			n = append(n, p.(map[string]any)["name"].(string))
+		}
+		return strings.Join(n, ",")
+	}
+	corto := map[string]any{"name": "Secondo la dimensione", "phases": []map[string]any{
+		{"name": "Idea"}, {"name": "Progettazione", "gate": true, "when": "dimensione_progetto: Grande"}, {"name": "Sviluppo", "build": true}, {"name": "Rilascio", "gate": true}}}
+	admin.do("PUT", "/api/v1/plan-templates/corto", map[string]any{"name": "Sbagliato", "phases": []map[string]any{{"name": "A", "when": "dimensione_progetto senza due punti"}}}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/plan-templates/corto", corto, http.StatusOK)
+	const tutte, senza = "Idea,Progettazione,Sviluppo,Rilascio", "Idea,Sviluppo,Rilascio"
+	kc := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Fasi secondo la dimensione", "template": "corto"}, http.StatusCreated)["key"].(string)
+	if f := fasi(kc); f != tutte {
+		t.Fatalf("senza dimensione il progetto nasce con tutte le fasi: %s", f)
+	}
+	// Con ask lo dice e non toglie niente; confermato, la fase esce; con «Grande» rientra al suo posto.
+	prima := admin.do("GET", "/api/v1/elements/"+kc, nil, http.StatusOK)["element"].(map[string]any)
+	if x := admin.do("PATCH", "/api/v1/elements/"+kc, map[string]any{"version": prima["version"], "ask": true, "fields": map[string]any{"dimensione_progetto": "Piccola"}}, http.StatusConflict); x["effects"].(map[string]any)["phases"].([]any)[0] != "Progettazione" || fasi(kc) != tutte {
+		t.Fatalf("conferma della fase che esce: %v, %s", x, fasi(kc))
+	}
+	setField(admin, kc, "dimensione_progetto", "Piccola")
+	if f := fasi(kc); f != senza {
+		t.Fatalf("un progetto piccolo non ha la progettazione: %s", f)
+	}
+	setField(admin, kc, "dimensione_progetto", "Grande")
+	if f := fasi(kc); f != tutte {
+		t.Fatalf("diventato grande, la progettazione rientra: %s", f)
+	}
+	// Un progetto già partito non perde fasi: qui un cancello è già stato chiesto.
+	if _, err := needDB(t).Owner.Exec(context.Background(), `update plan_phases set gate_status = 'approved' where tenant_id = $1 and name = 'Progettazione'
+		and project_id = (select id from elements where tenant_id = $1 and ref = $2)`, e.ten.TenantID, kc); err != nil {
+		t.Fatal(err)
+	}
+	setField(admin, kc, "dimensione_progetto", "Piccola")
+	if f := fasi(kc); f != tutte {
+		t.Fatalf("un progetto già partito non perde fasi: %s", f)
 	}
 	admin.do("POST", "/api/v1/projects", map[string]any{"title": "Modello sconosciuto", "template": "boh"}, http.StatusUnprocessableEntity)
 	// Un modello dell'organizzazione può essere il predefinito (i progetti nati dalle richieste lo usano).

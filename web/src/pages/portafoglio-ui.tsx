@@ -1,5 +1,5 @@
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Portafoglio, Campagne e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza e budget» con Finanza e Budget; «DevSecOps» con i suoi cinque
+// Portafoglio, Campagne e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza» con il budget delle richieste e quello per area; «DevSecOps» con i suoi cinque
 // pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
@@ -58,7 +58,7 @@ export function DashboardTabs() {
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
 export function FinanceTabs() {
   const t = useT();
-  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
+  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.nav.finance")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */
