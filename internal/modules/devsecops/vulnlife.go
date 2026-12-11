@@ -37,6 +37,9 @@ var StageNames = map[string]string{
 // chiudere, riaprire). Chi modifica gli elementi e chi fa sicurezza (devsecops.vuln).
 func canAct(a engine.Actor) bool { return a.Has("element.write") || canSecure(a) }
 
+// CanAct: l'attore lavora le vulnerabilità (le prende in carico, chiede un'eccezione).
+func CanAct(a engine.Actor) bool { return canAct(a) }
+
 // canSecure: chi decide da sicurezza (terza ondata, G21). Chiude anche le critiche e segna i
 // falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
 // che guidano (reservedFor). Configurare DevSecOps non basta: gli architetti lo fanno per

@@ -16,6 +16,6 @@ func init() {
 	permissionInfo[PrivacyWrite] = PermissionInfo{Name: "Gestire la privacy", Area: "Governo",
 		Description: "Tiene il registro dei trattamenti e le DPIA, segna gli incidenti che toccano dati personali e registra la notifica al Garante."}
 	SystemRoles = append(SystemRoles,
-		SystemRole{"dpo", "Responsabile della protezione dei dati (DPO)", []string{ElementRead, CommentWrite, PrivacyRead, PrivacyWrite}},
+		SystemRole{"dpo", "Responsabile della protezione dei dati (DPO)", []string{ElementRead, CommentWrite, PrivacyRead, PrivacyWrite, RiskRead, IncidentRead, ProviderRead}},
 	)
 }

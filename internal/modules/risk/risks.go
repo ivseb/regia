@@ -437,10 +437,106 @@ func CanLinkToProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, projec
 	return managesProject(ctx, tx, actor, project)
 }
 
+// managesAnyProject: l'attore è project manager di almeno un progetto.
+func managesAnyProject(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool, error) {
+	if actor.MemberID == "" {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
+		where sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))`, actor.MemberID, projectType).Scan(&ok)
+	return ok, err
+}
+
+// riskForLink trova il rischio da collegare o da scollegare. Chi lo può leggere lo risolve come sempre. Il
+// project manager collega ai suoi progetti i rischi che trova per titolo (LinkableRisks) anche senza leggere
+// il registro: per lui il rischio si risolve lo stesso, ma readable è falso e della scheda non torna nulla.
+func (s *Service) riskForLink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (el *engine.Element, readable bool, err error) {
+	el, err = s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	if err == nil {
+		return el, true, nil
+	}
+	if !errors.Is(err, engine.ErrNotFound) || seesAll(actor, RiskType) {
+		return nil, false, err
+	}
+	if ok, e := managesAnyProject(ctx, tx, actor); e != nil || !ok {
+		return nil, false, errors.Join(e, err)
+	}
+	el, err = s.resolveTyped(ctx, tx, reader(actor.MemberID), ref, RiskType)
+	return el, false, err
+}
+
+// linkedView è ciò che torna dopo un collegamento: la scheda del rischio a chi lo legge, solo la chiave agli altri.
+func (s *Service) linkedView(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, readable bool) (*RiskView, error) {
+	if !readable {
+		return &RiskView{Key: el.Key, Targets: []Ref{}, Controls: []Ref{}, Incidents: []Ref{}, Can: map[string]bool{}}, nil
+	}
+	return s.RiskView(ctx, tx, actor, el.ID)
+}
+
+// LinkableRisks cerca per chiave o titolo i rischi aperti da collegare a un progetto: solo chiave e titolo,
+// non il registro. Per chi legge i rischi e per chi è project manager di almeno un progetto.
+func (s *Service) LinkableRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, limit int, ids []string) ([]Ref, error) {
+	if !seesAll(actor, RiskType) {
+		if ok, err := managesAnyProject(ctx, tx, actor); err != nil || !ok {
+			return nil, errors.Join(err, engine.ErrForbidden)
+		}
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title from ext_risk x
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft
+		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where coalesce(o.category, '') not in ('done', 'cancelled')
+		  and ($1 = '' or e.title ilike '%' || $1 || '%' or e.ref ilike $1 || '%')
+		  and (cardinality($3::text[]) = 0 or e.id::text = any($3))
+		order by e.title limit $2`, strings.TrimSpace(q), limit, ids)
+	if err != nil {
+		return nil, err
+	}
+	found := []Ref{}
+	var r Ref
+	if _, err = pgx.ForEachRow(rows, []any{&r.ID, &r.Key, &r.Title}, func() error {
+		found = append(found, Ref{ID: r.ID, Key: r.Key, Title: r.Title})
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// Gli spazi riservati valgono anche qui: resta fuori ciò che l'attore non vedrebbe nemmeno in breve.
+	out := found[:0]
+	for _, r := range found {
+		ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), r.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+// UnlinkRiskRef è UnlinkRisk che restituisce la vista del rischio (solo la chiave a chi non lo legge).
+func (s *Service) UnlinkRiskRef(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string) (*RiskView, error) {
+	el, readable, err := s.riskForLink(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.UnlinkRisk(ctx, tx, actor, el.ID, target); err != nil {
+		return nil, err
+	}
+	return s.linkedView(ctx, tx, actor, el, readable)
+}
+
 // UnlinkRisk toglie il collegamento: chi gestisce i rischi li toglie tutti, il project manager solo quelli che ha
 // messo lui sui suoi progetti.
 func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string) error {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, _, err := s.riskForLink(ctx, tx, actor, ref)
 	if err != nil {
 		return err
 	}
@@ -470,14 +566,14 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // LinkRiskRef è LinkRisk con il riferimento del rischio.
 func (s *Service) LinkRiskRef(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string) (*RiskView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, readable, err := s.riskForLink(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.LinkRisk(ctx, tx, actor, el.ID, target); err != nil {
 		return nil, err
 	}
-	return s.RiskView(ctx, tx, actor, el.ID)
+	return s.linkedView(ctx, tx, actor, el, readable)
 }
 
 // RiskView è la vista del rischio.
@@ -825,6 +921,10 @@ type RiskFilter struct {
 	Over      bool
 	Owner     string
 	Target    string // chiave o id di un'applicazione, asset o fornitore collegato
+	// Linked: i rischi collegati a una scheda che l'attore legge (sintesi della richiesta, scheda
+	// dell'applicazione): tutti, perché chi chiama ne mostra solo chiave, titolo, fase e livello. Non viene
+	// mai dalla rotta dell'elenco.
+	Linked bool
 }
 
 // RiskItem è una riga del registro.
@@ -854,14 +954,21 @@ type RiskRegister struct {
 	Categories []string   `json:"categories"`
 	Matrix     *Matrix    `json:"matrix"`
 	CanCreate  bool       `json:"can_create"`
+	// Partial: l'attore non legge il registro (risk.read): vede solo i rischi in cui è coinvolto.
+	Partial bool `json:"partial"`
 }
 
-// Risks restituisce il registro dei rischi (element.read).
+// Risks restituisce il registro dei rischi (risk.read); chi non lo legge trova solo i rischi in cui è coinvolto.
 func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f RiskFilter) (*RiskRegister, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectRisk+` order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc limit 2000`)
+	var args []any
+	own := ""
+	if !f.Linked {
+		own = ownOnly(actor, RiskType, &args)
+	}
+	rows, err := tx.Query(ctx, selectRisk+` where true`+own+` order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc limit 2000`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -946,7 +1053,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	}); err != nil {
 		return nil, err
 	}
-	reg := &RiskRegister{Items: []RiskItem{}, Phases: []string{}, Categories: []string{}, CanCreate: actor.Has(PermAdmin)}
+	reg := &RiskRegister{Items: []RiskItem{}, Phases: []string{}, Categories: []string{}, CanCreate: actor.Has(PermAdmin), Partial: !seesAll(actor, RiskType)}
 	if len(ms) > 0 {
 		reg.Matrix = ms[0]
 	}

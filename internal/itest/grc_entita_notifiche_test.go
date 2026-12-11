@@ -84,10 +84,15 @@ func TestGRCEntitaENotifiche(t *testing.T) {
 	}
 	rm.do("PATCH", "/api/v1/ict/entities/"+sub["id"].(string), map[string]any{"parent_lei": subLEI}, http.StatusUnprocessableEntity)
 	rm.do("PATCH", "/api/v1/ict/entities/"+holderLEI, map[string]any{"is_register_holder": true}, http.StatusOK)
-	ents := viewer.do("GET", "/api/v1/ict/entities", nil, http.StatusOK)
+	// Entità e registro dei contratti sono di chi legge fornitori e contratti: il Lettore no (lettura per modulo).
+	viewer.do("GET", "/api/v1/ict/entities", nil, http.StatusForbidden)
+	if code, _, _ := viewer.get("/api/v1/ict/register.csv?grain=entity"); code != http.StatusForbidden {
+		t.Fatalf("il registro dei contratti a chi non legge i fornitori risponde %d", code)
+	}
+	ents := rm.do("GET", "/api/v1/ict/entities", nil, http.StatusOK)
 	items := list(ents["items"])
 	if len(items) != 2 || obj(items[0])["lei"] != holderLEI || obj(items[0])["is_register_holder"] != true || obj(items[1])["is_register_holder"] != false ||
-		ents["can_edit"] != false || len(list(ents["entity_types"])) == 0 {
+		ents["can_edit"] != true || len(list(ents["entity_types"])) == 0 {
 		t.Fatalf("elenco delle entità: %s", jsonString(ents))
 	}
 
@@ -100,7 +105,7 @@ func TestGRCEntitaENotifiche(t *testing.T) {
 		t.Fatalf("entità del contratto: %s", jsonString(c1))
 	}
 	rm.do("POST", "/api/v1/ict/providers/"+prov["key"].(string)+"/contracts", map[string]any{"reference": "C-2", "entities": []string{holderLEI}}, http.StatusCreated)
-	if e := obj(list(viewer.do("GET", "/api/v1/ict/entities", nil, http.StatusOK)["items"])[0]); len(list(e["contracts"])) != 2 {
+	if e := obj(list(rm.do("GET", "/api/v1/ict/entities", nil, http.StatusOK)["items"])[0]); len(list(e["contracts"])) != 2 {
 		t.Fatalf("contratti dell'entità: %s", jsonString(e))
 	}
 
@@ -110,7 +115,7 @@ func TestGRCEntitaENotifiche(t *testing.T) {
 		t.Fatalf("catalogo delle colonne senza le entità: %s", s)
 	}
 	csvOf := func(q string) []string {
-		out := strings.TrimPrefix(viewer.raw("/api/v1/ict/register.csv?"+q, http.StatusOK), "\ufeff")
+		out := strings.TrimPrefix(rm.raw("/api/v1/ict/register.csv?"+q, http.StatusOK), "\ufeff")
 		return strings.Split(strings.TrimSpace(out), "\n")
 	}
 	if rows := csvOf("grain=entity&columns=registro.lei,entita.lei,entita.nome,entita.tipo,entita.madre_lei,entita.madre_nome,entita.inclusione"); len(rows) != 3 ||
@@ -126,7 +131,7 @@ func TestGRCEntitaENotifiche(t *testing.T) {
 	if rows := csvOf("columns=contratto.riferimento,entita.lei"); len(rows) != 3 || rows[1] != "C-1;"+holderLEI+", "+subLEI {
 		t.Fatalf("registro per contratto con le entità: %q", rows)
 	}
-	if code, _, _ := viewer.get("/api/v1/ict/register.csv?grain=altro"); code != http.StatusUnprocessableEntity {
+	if code, _, _ := rm.get("/api/v1/ict/register.csv?grain=altro"); code != http.StatusUnprocessableEntity {
 		t.Fatalf("grano inventato: %d", code)
 	}
 

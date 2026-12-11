@@ -22,9 +22,9 @@ func init() {
 	permissionInfo[DevsecopsVuln] = PermissionInfo{Name: "Gestire le vulnerabilità", Area: "DevSecOps",
 		Description: "Prende in carico e assegna le vulnerabilità, chiede le eccezioni, chiude anche le critiche, segna i falsi positivi e riapre quelle chiuse. Non cambia la politica né i tempi di correzione."}
 	SystemRoles = append(SystemRoles,
-		SystemRole{"devsecops_admin", "Responsabile DevSecOps", []string{ElementRead, CommentWrite, DevsecopsAdmin, DevsecopsVuln}},
+		SystemRole{"devsecops_admin", "Responsabile DevSecOps", []string{ElementRead, CommentWrite, DevsecopsAdmin, DevsecopsVuln, IncidentRead, VulnRead}},
 		// Sicurezza operativa segnala anche rischi e incidenti (quinta ondata, risk.report).
-		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln, RiskReport}},
+		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln, RiskReport, RiskRead, IncidentRead, VulnRead}},
 	)
 	Implied[ArchWrite] = append(Implied[ArchWrite], DevsecopsAdmin)
 }

@@ -471,7 +471,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/teams/{id}", inTenant(s.updateTeam))
 	s.criticalityRoutes(mux)
 	s.conformitaGestibileRoutes(mux)
-	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(s.listAssets))
+	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(internalOnly(s.listAssets)))
 	mux.HandleFunc("POST /api/v1/architecture/assets", inTenant(s.createAsset))
 	mux.HandleFunc("POST /api/v1/architecture/assets/{id}/components", inTenant(s.addComponent))
 	mux.HandleFunc("DELETE /api/v1/architecture/assets/{id}/components/{app}", inTenant(s.removeComponent))
@@ -774,6 +774,9 @@ type activeTenant struct {
 	Config []engine.ConfigMineArea `json:"config"`
 	// Committees: la persona siede in un organo (presidente, segretario o membro): il menu ha «Comitati».
 	Committees bool `json:"committees"`
+	// OwnRisks: la persona è titolare, segnalatore o assegnataria di almeno un rischio o incidente. Il menu le
+	// lascia «Rischi e incidenti» anche se non legge i registri (lettura per modulo): lì trova i suoi.
+	OwnRisks bool `json:"own_risks"`
 }
 
 func meView(p *auth.Principal) me {

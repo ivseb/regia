@@ -214,9 +214,9 @@ func (s *Service) scanEntities(ctx context.Context, tx pgx.Tx, rows pgx.Rows) ([
 	return out, r.Err()
 }
 
-// Entities elenca le entità del registro (element.read): prima chi tiene il registro, poi per nome.
+// Entities elenca le entità del registro (provider.read): prima chi tiene il registro, poi per nome.
 func (s *Service) Entities(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Entity, error) {
-	if err := requireRead(actor); err != nil {
+	if err := requireType(actor, ProviderType); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, selectEntity+` order by is_register_holder desc, lower(name), lei`)

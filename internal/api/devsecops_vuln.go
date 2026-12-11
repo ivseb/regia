@@ -6,22 +6,25 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/risk"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/rbac"
 )
 
 // Vulnerabilità governate (replica/devsecops.md §3.2): cruscotto, elenco, azioni in blocco,
 // eccezioni con approvazione, politica di SLA e di escalation con l'anteprima.
 
 func (s *Server) vulnRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/dashboard", inTenant(s.vulnDashboard))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/dashboard", reads(rbac.VulnRead, s.vulnDashboard))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items", inTenant(s.vulnItems))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items/{id}", inTenant(s.vulnItem))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/bulk", inTenant(s.vulnBulk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/manual", inTenant(s.vulnManual))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/manual/{id}", inTenant(s.vulnManualUpdate))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnExceptions))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", reads(rbac.VulnRead, s.vulnExceptions))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnRequestException))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/exceptions/{id}", inTenant(s.vulnExceptionRisk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions/{id}/revoke", inTenant(s.vulnRevokeException))
@@ -32,9 +35,9 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/exception-policy", inTenant(s.vulnSaveExceptionPolicy))
 	// Triage (dichiarazioni VEX) e vista per CVE.
 	s.remedyRoutes(mux)
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves", inTenant(s.vulnCVEs))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves/{cve}", inTenant(s.vulnCVE))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/statements", inTenant(s.vulnStatements))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves", reads(rbac.VulnRead, s.vulnCVEs))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves/{cve}", reads(rbac.VulnRead, s.vulnCVE))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/statements", reads(rbac.VulnRead, s.vulnStatements))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/statements", inTenant(s.vulnCreateStatement))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/statements/{id}/revoke", inTenant(s.vulnRevokeStatement))
 }
@@ -53,15 +56,27 @@ func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// seesVulns: la persona legge tutte le vulnerabilità (vuln.read, o amministra). Agli altri restano quelle
+// assegnate a loro: l'elenco si restringe da solo e il dettaglio si apre solo su quelle.
+func seesVulns(p *auth.Principal) bool { return p.Can(rbac.VulnRead) || p.Can(rbac.TenantAdmin) }
+
 func (s *Server) vulnItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.ListVulns(r.Context(), tx, actorOf(r, p), vulnFilter(r, p))
+		fl := vulnFilter(r, p)
+		if !seesVulns(p) {
+			fl.Mine = true
+		}
+		return s.dso.ListVulns(r.Context(), tx, actorOf(r, p), fl)
 	})
 }
 
 func (s *Server) vulnItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.VulnDetail(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		d, err := s.dso.VulnDetail(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		if err == nil && !seesVulns(p) && !d.AssignedTo(p.MemberID) {
+			return nil, engine.ErrNotFound
+		}
+		return d, err
 	})
 }
 
@@ -141,6 +156,11 @@ func (s *Server) vulnRevokeException(w http.ResponseWriter, r *http.Request, p *
 
 func (s *Server) vulnRisks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		// La scelta del rischio a cui legare un'eccezione (chiave e titolo): per chi legge i rischi e per chi le
+		// eccezioni le chiede o le gestisce. Prima rispondeva a chiunque fosse dentro, anche dal portale.
+		if a := actorOf(r, p); !engine.CanReadType(a, risk.RiskType) && !devsecops.CanAct(a) && !a.Has(rbac.DevsecopsAdmin) {
+			return nil, engine.ErrForbidden
+		}
 		items, err := s.dso.RiskChoices(r.Context(), tx, r.URL.Query().Get("q"))
 		return map[string]any{"items": items}, err
 	})

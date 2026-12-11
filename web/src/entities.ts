@@ -5,7 +5,7 @@ import { api, call } from "./api";
 import { tr } from "./i18n/core";
 import { SERVER_LIMIT, type Opt } from "./selectLogic";
 
-export type EntityKind = "member" | "group" | "team" | "unit" | "application" | "supplier" | "element";
+export type EntityKind = "member" | "group" | "team" | "unit" | "application" | "supplier" | "risk" | "element";
 
 type Conf = { path: string; parse: (x: Record<string, unknown>) => Opt };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -17,6 +17,8 @@ const CONF: Record<Exclude<EntityKind, "element">, Conf> = {
   unit: { path: "/org-units", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || undefined }) },
   application: { path: "/architecture/applications", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || s(x.key) || undefined }) },
   supplier: { path: "/ict/providers", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.key) || undefined }) },
+  // I rischi da collegare a un progetto: chiave e titolo, anche per il project manager che non legge il registro.
+  risk: { path: "/risks/linkable", parse: (x) => ({ value: s(x.id), label: `${s(x.key)} ${s(x.title)}` }) },
 };
 
 const qs = (v: string) => encodeURIComponent(v);

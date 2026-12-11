@@ -51,17 +51,18 @@ type SystemRole struct {
 // SystemRoles sono i ruoli di default; nomi in italiano, modificabili dal tenant.
 var SystemRoles = []SystemRole{
 	{"tenant_admin", "Amministratore del tenant", []string{All}},
-	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite}},
+	// L'editor corregge incidenti e vulnerabilità: li legge. Registro dei rischi e contratti no (rbac/letture.go).
+	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite, IncidentRead, VulnRead}},
 	{"viewer", "Lettore", []string{ElementRead}},
 	// Il revisore legge anche la finanza (mai scrive): FinanceRead, non FinanceWrite (migrazione 0268 per i tenant esistenti).
-	{"auditor", "Auditor", []string{ElementRead, AuditRead, FinanceRead}},
+	{"auditor", "Auditor", []string{ElementRead, AuditRead, FinanceRead, RiskRead, IncidentRead, ProviderRead, VulnRead}},
 	// «Finanza»: prima «Finanza e PMO», ma il PMO non ha il ruolo e leggeva di gestire un budget che non
 	// poteva aprire (verifica di usabilità; migrazione 0187 per i tenant esistenti).
-	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite}},
-	{"requester", "Richiedente (portale)", []string{PortalSubmit, CommentWrite}}, // commenta solo ciò che vede
+	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite, ProviderRead}}, // i contratti: costo e scadenze
+	{"requester", "Richiedente (portale)", []string{PortalSubmit, CommentWrite}},           // commenta solo ciò che vede
 	{"process_admin", "Amministratore di processo", []string{ElementRead, ProcessAdmin}},
-	{"architect", "Architetto", []string{ElementRead, ElementWrite, CommentWrite, ArchWrite}},
-	{"portfolio_manager", "Governo del portafoglio", []string{ElementRead, ElementWrite, CommentWrite, PortfolioAdmin}},
+	{"architect", "Architetto", []string{ElementRead, ElementWrite, CommentWrite, ArchWrite, IncidentRead, ProviderRead, VulnRead}},
+	{"portfolio_manager", "Governo del portafoglio", []string{ElementRead, ElementWrite, CommentWrite, PortfolioAdmin, RiskRead}},
 	// Membro di un team valutatore (piano, passo 4): legge, commenta per i chiarimenti, decide
 	// sulle valutazioni del suo team (il permesso di decidere viene dal gruppo del team).
 	{"assessor", "Valutatore", []string{ElementRead, CommentWrite}},

@@ -23,7 +23,7 @@ import (
 func (s *Server) workRoutes(mux *http.ServeMux) {
 	s.workBoardTeamRoutes(mux)
 	s.workGestibileRoutes(mux)
-	mux.HandleFunc("GET /api/v1/work/spaces", inTenant(s.workSpaces))
+	mux.HandleFunc("GET /api/v1/work/spaces", inTenant(internalOnly(s.workSpaces)))
 	mux.HandleFunc("POST /api/v1/work/spaces", inTenant(s.createWorkSpace))
 	mux.HandleFunc("GET /api/v1/work/spaces/{key}/board", inTenant(s.workBoard))
 	mux.HandleFunc("PUT /api/v1/work/spaces/{key}/board/settings", inTenant(s.workBoardSettings))

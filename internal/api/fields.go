@@ -197,6 +197,9 @@ type groupRef struct {
 func (s *Server) listGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := searchParams(r)
+		if restricted, search := portalNamesOnly(p, q, ids); restricted && !search {
+			return map[string]any{"items": []any{}}, nil
+		}
 		rows, err := tx.Query(r.Context(), `select id::text, name from groups
 			where ($1 = '' or name ilike '%' || $1 || '%') and (cardinality($2::text[]) = 0 or id::text = any($2))
 			order by lower(name), id limit nullif($3, 0)`, likeEscape(q), ids, limit)

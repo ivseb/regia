@@ -330,10 +330,34 @@ func reasonOf(st providerStats) string {
 	return ""
 }
 
-// Providers elenca i fornitori con la criticità calcolata (element.read). critical = solo i critici.
+// providerNames: del fornitore, a chi non ha provider.read, resta il nome dove serve a lavorare (il
+// fornitore di un work package, quelli di un'applicazione): chiave e nome, senza sede, criticità, contratti.
+func (s *Service) providerNames(ctx context.Context, tx pgx.Tx, q string, critical bool) ([]Provider, error) {
+	out := []Provider{}
+	if critical {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from ext_ict_provider p
+		join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null
+		where ($1 = '' or e.title ilike '%' || $1 || '%') order by e.title limit 1000`, strings.TrimSpace(q))
+	if err != nil {
+		return nil, err
+	}
+	var p Provider
+	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.Key, &p.Name}, func() error {
+		out = append(out, Provider{ID: p.ID, Key: p.Key, Name: p.Name, Applications: []string{}})
+		return nil
+	})
+	return out, err
+}
+
+// Providers elenca i fornitori con la criticità calcolata (provider.read; senza, solo chiave e nome). critical = solo i critici.
 func (s *Service) Providers(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, critical bool) ([]Provider, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
+	}
+	if !seesAll(actor, ProviderType) {
+		return s.providerNames(ctx, tx, q, critical)
 	}
 	rows, err := tx.Query(ctx, selectProvider+` where ($1 = '' or e.title ilike '%' || $1 || '%' or p.legal_name ilike '%' || $1 || '%' or p.lei = upper($1))
 		order by e.title limit 1000`, strings.TrimSpace(q))
@@ -778,10 +802,19 @@ func (s *Service) DeleteContract(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return audited(ctx, tx, actor, "ict_contract.delete", "ict_contract", id, map[string]any{"provider": providerID})
 }
 
-// Contracts elenca i contratti (element.read); expiring = solo quelli in scadenza o scaduti.
+// Contracts elenca i contratti (provider.read); expiring = solo quelli in scadenza o scaduti. Chi non legge i
+// fornitori vede i contratti del solo fornitore indicato, se lo può aprire (ne è il referente).
 func (s *Service) Contracts(ctx context.Context, tx pgx.Tx, actor engine.Actor, providerID string, expiring bool) ([]Contract, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
+	}
+	if !seesAll(actor, ProviderType) {
+		if providerID == "" {
+			return nil, engine.ErrForbidden
+		}
+		if ok, err := s.eng.CanRead(ctx, tx, actor, providerID); err != nil || !ok {
+			return nil, errors.Join(err, engine.ErrForbidden)
+		}
 	}
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
@@ -1140,7 +1173,7 @@ var registerGrains = []string{"contract", "provider", "entity", "entity_contract
 //
 // columns vuoto = quelle configurate.
 func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer, keys []string, grain string) error {
-	if err := requireRead(actor); err != nil {
+	if err := requireType(actor, ProviderType); err != nil {
 		return err
 	}
 	st, err := loadSettings(ctx, tx)

@@ -158,7 +158,9 @@ func TestDevsecopsTriage(t *testing.T) {
 		obj(cves[0])["triage"] != "none" || obj(cves[0])["severity"] != "critical" {
 		t.Fatalf("vista per CVE: %s", jsonString(cves))
 	}
-	if l := list(lettore.do("GET", V+"/cves?application="+keys["LEG"], nil, http.StatusOK)["items"]); len(l) != 1 || obj(l[0])["cve"] != cveC {
+	// La vista per CVE è di chi legge le vulnerabilità: il Lettore no (lettura per modulo).
+	lettore.do("GET", V+"/cves?application="+keys["LEG"], nil, http.StatusForbidden)
+	if l := list(lead.do("GET", V+"/cves?application="+keys["LEG"], nil, http.StatusOK)["items"]); len(l) != 1 || obj(l[0])["cve"] != cveC {
 		t.Fatalf("vista per CVE filtrata: %s", jsonString(l))
 	}
 	det := lead.do("GET", V+"/cves/"+strings.ToLower(cveA), nil, http.StatusOK)

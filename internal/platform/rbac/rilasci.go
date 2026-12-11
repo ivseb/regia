@@ -14,7 +14,7 @@ const (
 func init() {
 	Known = append(Known, ReleaseManage)
 	SystemRoles = append(SystemRoles,
-		SystemRole{"release_manager", "Release manager", []string{ElementRead, CommentWrite, ReleaseManage}},
+		SystemRole{"release_manager", "Release manager", []string{ElementRead, CommentWrite, ReleaseManage, IncidentRead, VulnRead}},
 	)
 	permissionInfo[ReleaseManage] = PermissionInfo{Name: "Gestire i rilasci", Area: "DevSecOps",
 		Description: "Pianifica i rilasci, collega a mano gli elementi, collega il change a una richiesta e genera la certificazione del rilascio. Non invia i dati della pipeline e non chiede il gate."}

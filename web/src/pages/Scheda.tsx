@@ -135,6 +135,13 @@ function ToTab({ tab, onTab, primary }: { tab?: string; onTab: (t: SummaryTab) =
   );
 }
 
+/** La chiave di un collegato in breve: un collegamento, o solo il testo se chi guarda non può aprirlo. */
+function BriefKey({ k, noAccess }: { k: string; noAccess?: boolean }) {
+  const t = useT();
+  if (noAccess) return <span className={`${keyCls} text-muted`} aria-label={t("letture.link.noAccessAria", { key: k })}>{k}</span>;
+  return <Link to="/e/$key" params={{ key: k }} className={`${keyCls} no-underline`}>{k}</Link>;
+}
+
 function RiskList({ items, empty }: { items: SumRisk[]; empty: string }) {
   const t = useT();
   if (items.length === 0) return <p className="m-0 text-muted">{empty}</p>;
@@ -142,13 +149,14 @@ function RiskList({ items, empty }: { items: SumRisk[]; empty: string }) {
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((r) => (
         <li key={r.key} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
-          <Link to="/e/$key" params={{ key: r.key }} className={`${keyCls} no-underline`}>{r.key}</Link>
+          <BriefKey k={r.key} noAccess={r.no_access} />
           <span className="min-w-0 flex-[1_1_10rem] break-words">{r.title}</span>
           <span className="text-[12.5px] text-muted">
             {r.phase}
             {r.band && <> · <span className={r.over_appetite ? "font-semibold text-danger" : ""}>{r.band}</span></>}
             {r.over_appetite && <> · {t("scheda.req.riskOver")}</>}
             {r.via && <> · {t("scheda.req.riskVia", { key: r.via })}</>}
+            {r.no_access && <> · {t("letture.link.noAccess")}</>}
           </span>
         </li>
       ))}
@@ -404,10 +412,10 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
       case "pipeline_gap":
         return <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="btn no-underline">{t("scheda.open")}</Link>;
       case "incident_open":
-        return s.incidents[0] ? <Link to="/e/$key" params={{ key: s.incidents[0].key }} className="btn no-underline">{t("scheda.open")}</Link> : <span />;
+        return s.incidents[0] && !s.incidents[0].no_access ? <Link to="/e/$key" params={{ key: s.incidents[0].key }} className="btn no-underline">{t("scheda.open")}</Link> : <span />;
       case "risk_over": {
         const r = s.risks.find((x) => x.over_appetite);
-        return r ? <Link to="/e/$key" params={{ key: r.key }} className="btn no-underline">{t("scheda.open")}</Link> : <span />;
+        return r && !r.no_access ? <Link to="/e/$key" params={{ key: r.key }} className="btn no-underline">{t("scheda.open")}</Link> : <span />;
       }
       case "controls_invalid":
       case "compliance_gap":
@@ -586,11 +594,12 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
           <ul className="m-0 flex list-none flex-col p-0">
             {s.incidents.map((i) => (
               <li key={i.key} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
-                <Link to="/e/$key" params={{ key: i.key }} className={`${keyCls} no-underline`}>{i.key}</Link>
+                <BriefKey k={i.key} noAccess={i.no_access} />
                 <span className="min-w-0 flex-[1_1_10rem] break-words">{i.title}</span>
                 <span className="text-[12.5px] text-muted">
                   {i.state}
                   {i.major && <> · <span className="font-semibold text-danger">{t("scheda.app.incidentMajor")}</span></>} · {ago(i.detected_at)}
+                  {i.no_access && <> · {t("letture.link.noAccess")}</>}
                 </span>
               </li>
             ))}

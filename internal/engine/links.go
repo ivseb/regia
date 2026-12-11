@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -22,6 +23,8 @@ type LinkedElement struct {
 	RelationKey string `json:"relation_key,omitempty"`
 	CanRemove   bool   `json:"can_remove"`
 	Manage      string `json:"manage,omitempty"`
+	// NoAccess: l'elemento si vede solo in breve; per aprirlo serve la lettura del suo tipo (lettura_tipo.go).
+	NoAccess bool `json:"no_access,omitempty"`
 }
 
 // Links sono i collegamenti di un elemento.
@@ -67,13 +70,28 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if err != nil {
 		return nil, err
 	}
+	// I collegati di un tipo con lettura propria (rischi, incidenti, fornitori) restano in breve: chiave,
+	// titolo e stato si vedono, NoAccess dice che la scheda non si apre.
+	hiddenTypes := HiddenTypes(actor)
+	brief := func(list []LinkedElement) ([]LinkedElement, error) {
+		for i := range list {
+			if slices.Contains(hiddenTypes, list[i].Type) {
+				ok, err := s.typeReadOK(ctx, tx, actor, list[i].ID)
+				if err != nil {
+					return nil, err
+				}
+				list[i].NoAccess = !ok
+			}
+		}
+		return list, nil
+	}
 	visible := func(list []LinkedElement) ([]LinkedElement, error) {
 		if actor.Has("element.read") && len(sc.hidden) == 0 && len(sc.confHidden) == 0 {
-			return list, nil
+			return brief(list)
 		}
 		keep := list[:0]
 		for _, l := range list {
-			ok, err := s.CanRead(ctx, tx, actor, l.ID)
+			ok, err := s.CanRead(ctx, tx, actor.Brief(), l.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -81,7 +99,7 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 				keep = append(keep, l)
 			}
 		}
-		return keep, nil
+		return brief(keep)
 	}
 	if el.ParentID != nil {
 		rows, err := tx.Query(ctx, `select `+linkedColumns+`, ''`+linkedFrom+` where e.id = $1 and e.deleted_at is null`, *el.ParentID)

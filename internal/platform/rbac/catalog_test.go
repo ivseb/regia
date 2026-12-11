@@ -23,6 +23,21 @@ func TestImplicazioni(t *testing.T) {
 	if got := Expand([]string{ElementRead}); len(got) != 1 {
 		t.Errorf("Expand non deve aggiungere nulla a element.read: %v", got)
 	}
+	// Chi gestisce un modulo lo legge; il revisore legge tutti e quattro (letture.go).
+	for perm, want := range map[string][]string{
+		RiskAdmin: {RiskRead, ProviderRead}, IncidentManage: {IncidentRead}, DevsecopsVuln: {VulnRead},
+		ArchWrite: {VulnRead}, AuditRead: ModuleReads,
+	} {
+		got := Expand([]string{perm})
+		for _, w := range want {
+			if !contains(got, w) {
+				t.Errorf("Expand(%s): manca %s in %v", perm, w, got)
+			}
+		}
+	}
+	if got := Expand([]string{RiskReport}); len(got) != 1 {
+		t.Errorf("chi segnala non legge il registro: %v", got)
+	}
 	if got := Expand([]string{All}); len(got) != 1 || got[0] != All {
 		t.Errorf("Expand(*) = %v", got)
 	}

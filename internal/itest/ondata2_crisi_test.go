@@ -194,8 +194,11 @@ func TestOndata2Crisi(t *testing.T) {
 	if len(list(c["decisions"])) != 1 || len(list(c["communications"])) != 1 {
 		t.Fatalf("decisioni e comunicazioni: %s / %s", jsonString(c["decisions"]), jsonString(c["communications"]))
 	}
-	// Chi non gestisce incidenti legge la vista ma non registra.
-	viewer.do("GET", "/api/v1/incidents/"+incKey+"/crisis", nil, http.StatusOK)
+	// Chi non gestisce incidenti ma li legge (un Editor) apre la vista e non registra; il Lettore, che non li legge
+	// e non segue questo incidente, non la apre (lettura per modulo).
+	ed.do("GET", "/api/v1/incidents/"+incKey+"/crisis", nil, http.StatusOK)
+	ed.do("POST", "/api/v1/incidents/"+incKey+"/events", map[string]any{"kind": "decision", "text": "no"}, http.StatusForbidden)
+	viewer.do("GET", "/api/v1/incidents/"+incKey+"/crisis", nil, http.StatusForbidden)
 	viewer.do("POST", "/api/v1/incidents/"+incKey+"/events", map[string]any{"kind": "decision", "text": "no"}, http.StatusForbidden)
 	im.do("GET", "/api/v1/incidents/INC-99999/crisis", nil, http.StatusNotFound)
 
@@ -211,9 +214,8 @@ func TestOndata2Crisi(t *testing.T) {
 	if len(list(ctxF["links"])) != 0 || obj(ctxF["can"])["work_item"] != true {
 		t.Fatalf("collegamenti iniziali: %s", jsonString(ctxF["links"]))
 	}
-	if obj(viewer.do("GET", P+"/context?kind=finding&ref="+findingID, nil, http.StatusOK)["can"])["work_item"] != false {
-		t.Fatalf("chi sola legge non crea lavoro")
-	}
+	// Il contesto di una vulnerabilità porta CVE e scadenza: il Lettore, che non le legge, non lo apre.
+	viewer.do("GET", P+"/context?kind=finding&ref="+findingID, nil, http.StatusForbidden)
 	viewer.do("POST", P+"/work-items", map[string]any{"kind": "finding", "ref": findingID}, http.StatusForbidden)
 	ed.do("GET", P+"/context?kind=finding&ref=00000000-0000-0000-0000-000000000000", nil, http.StatusUnprocessableEntity)
 	ed.do("GET", P+"/context?kind=boh&ref=x", nil, http.StatusUnprocessableEntity)

@@ -87,6 +87,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/roles", adminSession(s.adminCreateRole))
 	mux.HandleFunc("PATCH /api/v1/admin/roles/{id}", adminSession(s.adminUpdateRole))
 	mux.HandleFunc("DELETE /api/v1/admin/roles/{id}", adminSession(s.adminDeleteRole))
+	mux.HandleFunc("POST /api/v1/admin/roles/{id}/notices/{kind}/seen", adminSession(s.adminRoleNoticeSeen))
 	mux.HandleFunc("POST /api/v1/admin/roles/{id}/assignments", adminSession(s.adminAssign))
 	mux.HandleFunc("DELETE /api/v1/admin/role-assignments/{id}", adminSession(s.adminUnassign))
 
@@ -353,6 +354,15 @@ func (s *Server) adminUpdateRole(w http.ResponseWriter, r *http.Request, p *auth
 
 func (s *Server) adminDeleteRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.adm.admin.DeleteRole(r.Context(), adminActor(r, p), r.PathValue("id")); err != nil {
+		s.adminError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// adminRoleNoticeSeen: l'amministratore ha visto l'avviso sul ruolo (letture tenute dai ruoli dell'organizzazione).
+func (s *Server) adminRoleNoticeSeen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if err := s.adm.admin.SeenRoleNotice(r.Context(), adminActor(r, p), r.PathValue("id"), r.PathValue("kind")); err != nil {
 		s.adminError(w, r, err)
 		return
 	}

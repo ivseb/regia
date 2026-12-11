@@ -17,6 +17,7 @@ import { useTypeNames, useWorkTypes } from "./typesApi";
 import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
 import { startVisita } from "./visita";
+import { reads, seesRiskArea } from "./letture";
 import { configEntries, entryHref, searchEntries } from "./casa/indice";
 
 const RECENT_KEY = "regia.palette.recenti";
@@ -183,7 +184,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
 
   // Le vulnerabilità non sono elementi: si cercano a parte, per identificativo (CVE-2026-…, GHSA-…),
   // pacchetto o servizio. Il modulo si carica solo se si scrive qualcosa che somiglia a un identificativo.
-  const canVuln = (perms.includes("*") || perms.includes("element.read")) && moduleOn(me, "devsecops");
+  const canVuln = reads(perms, "vuln.read") && moduleOn(me, "devsecops");
   const vq = dq.trim();
   const vulns = useQuery({
     queryKey: ["palette-vuln", vq],
@@ -405,16 +406,15 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.deps"), "/architettura/dipendenze"],
       [t("palette.page.rationalization"), "/architettura/razionalizzazione"],
       [t("palette.page.diagrams"), "/architettura/diagrammi"],
-      [t("palette.page.risks"), "/rischi"],
-      [t("palette.page.providers"), "/rischi", { tab: "fornitori" }],
-      [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }],
+      ...(seesRiskArea(perms) || me?.active_tenant?.own_risks ? ([[t("palette.page.risks"), "/rischi"], [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }]] as typeof pages) : []),
+      ...(reads(perms, "provider.read") ? ([[t("palette.page.providers"), "/rischi", { tab: "fornitori" }]] as typeof pages) : []),
       [t("palette.page.devsecops"), "/devsecops"],
       [t("pannelli.cru.palette"), "/devsecops/cruscotto"],
       [t("pannelli.sviluppo"), "/devsecops/sviluppo"],
       [t("ambienti.palette"), "/devsecops/ambienti"],
       [t("ambienti.elenco.palette"), "/devsecops/ambienti", { vista: "installazioni" }],
       [t("palette.page.dora"), "/devsecops/metriche"],
-      [t("palette.page.vulns"), "/devsecops/vulnerabilita"],
+      ...(reads(perms, "vuln.read") ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages) : []),
       [t("palette.page.adherence"), "/configurazione/devsecops/politica", { tab: "aderenza" }],
       [t("palette.page.profile"), "/profilo"],
       [t("palette.page.timesheet"), "/tempo"],

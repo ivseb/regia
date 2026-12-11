@@ -51,6 +51,8 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/services/{id}", inTenant(s.dsoService))
 	mux.HandleFunc("PATCH /api/v1/devsecops/services/{id}", inTenant(s.dsoUpdateService))
 	mux.HandleFunc("GET /api/v1/devsecops/config", inTenant(s.dsoConfig))
+	// «Prepara le vulnerabilità» dice che cosa manca a ogni applicazione per riceverle (collegamento, scansioni,
+	// azioni): non mostra vulnerabilità, quindi non chiede la loro lettura.
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/prepare", inTenant(s.dsoVulnPrepare))
 	mux.HandleFunc("PUT /api/v1/devsecops/config/settings", inTenant(s.dsoSaveSettings))
 	mux.HandleFunc("PATCH /api/v1/devsecops/environments/{id}", inTenant(s.dsoUpdateEnvironment))

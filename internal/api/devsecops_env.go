@@ -7,6 +7,7 @@ import (
 
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/rbac"
 )
 
 // Le letture dei pannelli DevSecOps: Da decidere, Sviluppo, Rilasci e certificazioni, Ambienti,
@@ -16,7 +17,7 @@ func (s *Server) envRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/envs", inTenant(s.envList))
 	mux.HandleFunc("GET /api/v1/devsecops/env-matrix", inTenant(s.envMatrix))
 	mux.HandleFunc("GET /api/v1/devsecops/installations", inTenant(s.envInstallations))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/by-env", inTenant(s.vulnByEnv))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/by-env", reads(rbac.VulnRead, s.vulnByEnv))
 	mux.HandleFunc("GET /api/v1/devsecops/promotion", inTenant(s.envPromotion))
 	mux.HandleFunc("GET /api/v1/devsecops/config/branches", inTenant(s.envBranches))
 	mux.HandleFunc("PUT /api/v1/devsecops/config/branches", inTenant(s.envSaveBranches))

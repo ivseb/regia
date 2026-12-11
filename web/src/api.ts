@@ -44,6 +44,8 @@ export type Me = {
     config?: { area: string; all: boolean; objects: { area: string; kind: string; key: string; name: string }[] }[];
     /** Siede in un organo (presidente, segretario o membro): il menu ha «Comitati». */
     committees?: boolean;
+    /** Titolare, segnalatore o assegnatario di almeno un rischio o incidente: il menu gli lascia «Rischi e incidenti». */
+    own_risks?: boolean;
   } | null;
 };
 

@@ -217,6 +217,7 @@ export default {
   "altro.select.entity.unit": "Cerca un'unità organizzativa",
   "altro.select.entity.application": "Cerca un'applicazione",
   "altro.select.entity.supplier": "Cerca un fornitore",
+  "altro.select.entity.risk": "Cerca un rischio per chiave o titolo",
   "altro.select.entity.element": "Cerca per chiave o titolo",
   "altro.query.kind.field": "campo",
   "altro.query.kind.value": "valore",

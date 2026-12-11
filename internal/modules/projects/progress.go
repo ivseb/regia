@@ -300,6 +300,8 @@ type ItemRef struct {
 	Via string `json:"via,omitempty"`
 	// OwnLink: per un rischio, il collegamento al progetto l'ha messo l'attore (il project manager toglie solo i suoi).
 	OwnLink bool `json:"own_link,omitempty"`
+	// NoAccess: per un rischio, l'attore lo vede in breve ma non può aprirlo (lettura per modulo).
+	NoAccess bool `json:"no_access,omitempty"`
 }
 
 // Blocked è una voce che aspetta un predecessore non chiuso (waiting) o che non rispetta
@@ -668,8 +670,17 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}); err != nil {
 		return nil, err
 	}
-	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor), n.Risks); err != nil {
+	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
+	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), n.Risks); err != nil {
 		return nil, err
+	}
+	full := s.reader(actor)
+	for i := range n.Risks {
+		ok, err := full.can(ctx, tx, n.Risks[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		n.Risks[i].NoAccess = !ok
 	}
 	if withBudget && s.Budget != nil {
 		proj := &engine.Element{ID: p.Project.ID}

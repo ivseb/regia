@@ -94,7 +94,7 @@ export type SumReview = {
   impact?: string;
 };
 
-export type SumRisk = { key: string; title: string; phase: string; band?: string; tone?: string; over_appetite: boolean; via?: string };
+export type SumRisk = { key: string; title: string; phase: string; band?: string; tone?: string; over_appetite: boolean; via?: string; no_access?: boolean };
 
 export type RequestSummary = {
   key: string;
@@ -167,7 +167,7 @@ export type App360 = {
   } | null;
   risks: SumRisk[];
   risks_open: number;
-  incidents: { key: string; title: string; state: string; state_category: string; detected_at: string; major: boolean }[];
+  incidents: { key: string; title: string; state: string; state_category: string; detected_at: string; major: boolean; no_access?: boolean }[];
   incidents_open: number;
   documents: { key: string; title: string; space: string; controlled: boolean }[];
   has_risks: boolean;

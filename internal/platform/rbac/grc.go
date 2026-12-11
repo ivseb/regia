@@ -24,7 +24,7 @@ func init() {
 	permissionInfo[GRCCollect] = PermissionInfo{Name: "Inviare evidenze automatiche", Area: "Conformità",
 		Description: "Registra evidenze automatiche dalle pipeline e dai collettori (rilasci, scansioni), per i token API."}
 	SystemRoles = append(SystemRoles,
-		SystemRole{"compliance_officer", "Compliance officer", []string{ElementRead, ElementWrite, CommentWrite, GRCRead, GRCAdmin}},
+		SystemRole{"compliance_officer", "Compliance officer", []string{ElementRead, ElementWrite, CommentWrite, GRCRead, GRCAdmin, RiskRead, IncidentRead, ProviderRead, VulnRead}},
 		SystemRole{"evidence_collector", "Raccolta evidenze", []string{GRCCollect}},
 	)
 	// L'auditor vede anche la conformità, sempre in sola lettura.

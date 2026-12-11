@@ -8,12 +8,13 @@ import type { RisksSearch } from "../router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
+import { reads, type ModuleRead } from "../letture";
 import { useNorme } from "../norme";
 import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { riskApi, type Cell, type Contract, type Dashboard, type IncidentItem, type Notification, type Provider, type RiskFilter, type RiskItem } from "../riskApi";
 import { Countdown, Heatmap, ScoreBadge, dateTime, fromLocalInput, toLocalInput, hasPerm, type HeatArrow } from "./riskUi";
 import { useTypeNames } from "../typesApi";
-import { tr } from "../i18n/core";
+import { tr, type Key } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
 import { EmptyState } from "../emptyState";
@@ -30,9 +31,19 @@ const EntitiesTab = lazy(() => import("./RiskEntities"));
 export type RiskTab = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
 export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita", "incidenti", "configurazione"];
 
-export function RisksPage({ tab }: { tab: RiskTab }) {
+/** La lettura che serve per ogni scheda (letture.ts); le altre si aprono a chiunque arrivi alla pagina. */
+const TAB_READ: Partial<Record<RiskTab, { perm: ModuleRead; name: Key }>> = {
+  fornitori: { perm: "provider.read", name: "letture.perm.provider" },
+  entita: { perm: "provider.read", name: "letture.perm.provider" },
+};
+
+export function RisksPage({ tab: asked }: { tab: RiskTab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const norme = useNorme();
+  // Il cruscotto è di chi legge almeno un registro: agli altri la pagina si apre sui loro rischi.
+  const dashboard = reads(perms, "risk.read") || reads(perms, "incident.read") || reads(perms, "provider.read");
+  const tab: RiskTab = asked === "cruscotto" && !dashboard ? "rischi" : asked;
+  const denied = TAB_READ[tab] && !reads(perms, TAB_READ[tab]!.perm) ? TAB_READ[tab] : undefined;
   const all: { id: RiskTab; label: string }[] = [
     { id: "cruscotto", label: tr("governance.risks.cruscotto") },
     { id: "rischi", label: tr("governance.risks.rischi") },
@@ -42,7 +53,9 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
     { id: "configurazione", label: tr("governance.risks.configurazione") },
   ];
   // Il registro delle entità è DORA: senza la norma la scheda si nasconde (resta raggiungibile se aperta).
-  const tabs = all.filter((x) => x.id !== "entita" || norme.dora || !norme.ready || tab === "entita");
+  const tabs = all
+    .filter((x) => x.id !== "entita" || norme.dora || !norme.ready || tab === "entita")
+    .filter((x) => (x.id !== "cruscotto" || dashboard) && (!TAB_READ[x.id] || reads(perms, TAB_READ[x.id]!.perm)));
   return (
     <>
       <PageHeader path={crumbs("governance", "risksIncidents")} title={tr("governance.risks.rischi_e_incidenti")} />
@@ -54,7 +67,7 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
             role="tab"
             aria-selected={tab === t.id}
             to="/rischi"
-            search={{ tab: t.id === "cruscotto" ? undefined : t.id }}
+            search={{ tab: t.id === "cruscotto" || (!dashboard && t.id === "rischi") ? undefined : t.id }}
             className={`shrink-0 pb-2.5 no-underline ${tab === t.id ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
           >
             {t.label}
@@ -62,10 +75,11 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
         ))}
       </div>
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
+        {denied && <p className="m-0 max-w-3xl text-muted">{tr("letture.tab.denied", { perm: tr(denied.name) })}</p>}
         {tab === "cruscotto" && <DashboardTab />}
         {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write") || hasPerm(perms, "risk.report")} admin={hasPerm(perms, "risk.admin")} />}
-        {tab === "fornitori" && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
-        {tab === "entita" && (
+        {tab === "fornitori" && !denied && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
+        {tab === "entita" && !denied && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <EntitiesTab />
           </Suspense>
@@ -88,8 +102,11 @@ function DashboardTab() {
   const dash = useQuery({ queryKey: ["risk", "dashboard"], queryFn: riskApi.dashboard });
   const [mode, setMode] = useState<"residual" | "inherent">("residual");
   const [cell, setCell] = useState<Cell | null>(null);
-  const reg = useQuery({ queryKey: ["risk", "register", { fase: "aperti" }], queryFn: () => riskApi.risks({ fase: "aperti" }) });
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const reg = useQuery({ queryKey: ["risk", "register", { fase: "aperti" }], queryFn: () => riskApi.risks({ fase: "aperti" }), enabled: reads(perms, "risk.read") });
   const d = dash.data;
+  // Ogni riquadro con la lettura del suo modulo: quelli che non si leggono non ci sono.
+  const sees = d?.sees ?? { risks: true, incidents: true, providers: true };
   if (dash.error) return <ErrorNote error={dash.error} />;
   if (!d) return <Loading className="text-muted" />;
   // Rischi della cella scelta (secondo la vista inerente o residua) e frecce inerente → residuo.
@@ -111,7 +128,7 @@ function DashboardTab() {
           </Link>
         </div>
       )}
-      <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+      {sees.risks && <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.heatmap")}>
           <SectionTitle
             aside={
@@ -195,18 +212,18 @@ function DashboardTab() {
             </>
           )}
         </section>
-      </div>
+      </div>}
       <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
-        <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
+        {sees.incidents && <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
           <SectionTitle aside={<Link to="/rischi" search={{ tab: "incidenti" }} className="text-[12px] text-accent">{tr("governance.risks.tutti")}</Link>}>{tr("governance.risks.incidenti_aperti_notifiche_in_scadenza")}</SectionTitle>
           <OpenNotifications items={d.open_notifications} />
           <IncidentRows items={d.open_incidents} empty={tr("governance.risks.nessun_incidente_aperto")} />
-        </section>
-        <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
+        </section>}
+        {sees.providers && <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
           <SectionTitle aside={<Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12px] text-accent">{tr("governance.risks.fornitori", { count: d.providers })}</Link>}>{tr("governance.risks.fornitori_critici_e_contratti_in")}</SectionTitle>
           <ProviderRows items={d.critical_providers} empty={tr("governance.risks.nessun_fornitore_critico")} />
           <ExpiringContracts items={d.expiring_contracts} settings={d.settings} />
-        </section>
+        </section>}
       </div>
     </>
   );
@@ -411,7 +428,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={!!f.oltre_soglia} onChange={(e) => set("oltre_soglia", e.target.checked)} />{tr("governance.risks.oltre_la_soglia")}</label>
         <span className="ml-auto flex gap-2">
-          <a className="btn no-underline" href={riskApi.risksCSV(f)} download>{tr("governance.requirements.esporta_csv")}</a>
+          {!r?.partial && <a className="btn no-underline" href={riskApi.risksCSV(f)} download>{tr("governance.requirements.esporta_csv")}</a>}
           {canCreate && (
             <button className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
               {admin ? tn.create("risk", tr("governance.risks.rischio")) : tr("usabilita.b4.risk.segnala")}
@@ -421,6 +438,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       </div>
       {creating && <NewRisk admin={admin} forKey={s.per} onDone={() => setCreating(false)} />}
       <ErrorNote error={reg.error} />
+      {r?.partial && <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="rischi-parziale">{tr("letture.risks.partial")}</p>}
       {r && r.items.length === 0 && (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
         <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
       ) : (
@@ -958,6 +976,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
         />
       )}
       <ErrorNote error={list.error} />
+      {list.data?.partial && <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="incidenti-parziale">{tr("letture.incidents.partial")}</p>}
       {list.data && <IncidentRows items={list.data.items} empty={tr("governance.risks.nessun_incidente")} />}
     </>
   );

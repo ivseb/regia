@@ -4,6 +4,7 @@ import type { Me } from "./api";
 import { managesAny } from "./responsabiliModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
+import { reads, seesRiskArea } from "./letture";
 import { LISTS } from "./views/lists";
 import { newLabel } from "./typesApi";
 import type { IconKey, UiModule } from "./moduleIcon";
@@ -128,7 +129,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const grc: NavItem[] = [
     // Spazio dell'auditor (ondata 3, C6): per chi ha il permesso di audit.
     ...(has("grc.audit") ? [{ to: "/audit-spazio", label: tr("shell.nav.auditSpace") }] : []),
-    ...(readEl ? [{ to: "/rischi", label: tr("shell.nav.risks") }] : []),
+    // Lettura per modulo: la voce c'è per chi legge almeno uno dei tre registri o può segnalare.
+    // Chi non legge i registri ma ha rischi o incidenti suoi (titolare, segnalatore) la tiene: lì trova i suoi.
+    ...(readEl && (seesRiskArea(perms) || me.active_tenant?.own_risks) ? [{ to: "/rischi", label: tr("shell.nav.risks") }] : []),
     // Conformità (piano, passo 20): con grc.read o grc.admin; senza, la voce non compare.
     ...(has("grc.read", "grc.admin") ? [{ to: "/conformita", label: tr("shell.nav.compliance") }] : []),
     // Vista DPO (ondata 3): con privacy.read o privacy.write.
@@ -153,7 +156,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
         { to: "/devsecops/cruscotto", label: tr("pannelli.cruscotto") },
         { to: "/devsecops/sviluppo", label: tr("pannelli.sviluppo") },
         { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
-        { to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") },
+        ...(reads(perms, "vuln.read") ? [{ to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") }] : []),
         { to: "/sicurezza/test", label: tr("sicurezza.nav.menu"), match: "/sicurezza/test" },
         { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
       ]

@@ -24,6 +24,7 @@ func (s *Server) riskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/risk/dashboard", inTenant(s.riskDashboard))
 	mux.HandleFunc("GET /api/v1/risks", inTenant(s.listRisks))
 	mux.HandleFunc("GET /api/v1/risks.csv", inTenant(s.risksCSV))
+	mux.HandleFunc("GET /api/v1/risks/linkable", inTenant(s.linkableRisks))
 	mux.HandleFunc("POST /api/v1/risks", inTenant(s.createRisk))
 	mux.HandleFunc("GET /api/v1/risks/{ref}", inTenant(s.getRisk))
 	mux.HandleFunc("PATCH /api/v1/risks/{ref}", inTenant(s.updateRisk))
@@ -107,8 +108,21 @@ func (s *Server) csvDownload(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	_, _ = w.Write(buf.Bytes())
 }
 
+// linkableRisks: la ricerca con cui il project manager trova un rischio da collegare al suo progetto (chiave e titolo).
+func (s *Server) linkableRisks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		q, limit, ids := searchParams(r)
+		items, err := s.risk.LinkableRisks(r.Context(), tx, actorOf(r, p), q, limit, ids)
+		return map[string]any{"items": items}, err
+	})
+}
+
 func (s *Server) risksCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.csvDownload(w, r, p, "registro-rischi", func(tx pgx.Tx, buf io.Writer) error {
+		// L'esportazione è del registro: serve la lettura dei rischi, non basta esserne coinvolti.
+		if !engine.CanReadType(actorOf(r, p), risk.RiskType) {
+			return engine.ErrForbidden
+		}
 		reg, err := s.risk.Risks(r.Context(), tx, actorOf(r, p), riskFilter(r))
 		if err != nil {
 			return err
@@ -159,11 +173,7 @@ func (s *Server) linkRisk(w http.ResponseWriter, r *http.Request, p *auth.Princi
 
 func (s *Server) unlinkRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.RiskView, error) {
-		a := actorOf(r, p)
-		if err := s.risk.UnlinkRisk(r.Context(), tx, a, r.PathValue("ref"), r.PathValue("target")); err != nil {
-			return nil, err
-		}
-		return s.risk.RiskView(r.Context(), tx, a, r.PathValue("ref"))
+		return s.risk.UnlinkRiskRef(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), r.PathValue("target"))
 	})
 }
 
@@ -312,7 +322,8 @@ func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.P
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.risk.Incidents(r.Context(), tx, actorOf(r, p), q.Get("q"), q.Get("aperti") == "true", q.Get("gravi") == "true")
-		return map[string]any{"items": items}, err
+		// partial: senza la lettura degli incidenti l'elenco ha solo quelli in cui la persona è coinvolta.
+		return map[string]any{"items": items, "partial": !engine.CanReadType(actorOf(r, p), risk.IncidentType)}, err
 	})
 }
 
@@ -407,11 +418,7 @@ func (s *Server) addCorrectiveAction(w http.ResponseWriter, r *http.Request, p *
 
 func (s *Server) openNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		a := actorOf(r, p)
-		if !a.Has("element.read") {
-			return nil, engine.ErrForbidden
-		}
-		items, err := s.risk.OpenNotifications(r.Context(), tx)
+		items, err := s.risk.OpenNotificationsFor(r.Context(), tx, actorOf(r, p))
 		return map[string]any{"items": items}, err
 	})
 }

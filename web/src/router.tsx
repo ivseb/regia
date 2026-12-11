@@ -1,6 +1,7 @@
 import { validDay } from "./badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
-import { Root } from "./shell";
+import { Root, useMe } from "./shell";
+import { reads } from "./letture";
 import { ElementoOAltrove } from "./altreOrganizzazioni";
 import { scorrimentoDaGestire } from "./scorrimento";
 import { Requests } from "./pages/Requests";
@@ -505,7 +506,9 @@ const vulnerabilityRoutes = [
     component: function VulnRoute() {
       const search = useSearch({ strict: false }) as VulnSearch;
       const navigate = useNavigate();
-      if (search.vista) return <VulnerabilitiesPage />;
+      // Chi non legge le vulnerabilità ha solo l'elenco delle sue (lettura per modulo): la vista «che cosa fare» no.
+      const perms = useMe().data?.active_tenant?.permissions ?? [];
+      if (search.vista || !reads(perms, "vuln.read")) return <VulnerabilitiesPage />;
       return <InterventiPage search={search} onSearch={(next) => navigate({ to: "/devsecops/vulnerabilita", search: next, replace: true })} />;
     },
   }),

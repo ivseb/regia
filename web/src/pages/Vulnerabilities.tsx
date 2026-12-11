@@ -18,7 +18,8 @@ import {
   type Filters,
   type Item,
 } from "../vulnApi";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { reads } from "../letture";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../ui";
 import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
@@ -606,7 +607,10 @@ export function VulnerabilitiesPage() {
   const narrow = useNarrow();
   const search = useSearch({ strict: false }) as PageSearch;
   const navigate = useNavigate();
-  const view: Vista = search.vista ?? "elenco";
+  // Chi non legge le vulnerabilità (lettura per modulo) ha solo l'elenco, con quelle assegnate a lui: ci arriva
+  // da «Da fare». Le altre viste e il cruscotto sono di chi le legge.
+  const canRead = reads(useMe().data?.active_tenant?.permissions ?? [], "vuln.read");
+  const view: Vista = canRead ? search.vista ?? "elenco" : "elenco";
   const openCve = search.cve ?? "";
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
@@ -647,7 +651,7 @@ export function VulnerabilitiesPage() {
   const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine, origin: origine };
   const dashF: Filters = { ...base, env };
   // Il cruscotto del server dà le scelte dei filtri, i permessi e i giorni della scadenza vicina.
-  const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData });
+  const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData, enabled: canRead });
   const listF: Filters = { ...dashF, kev, stage, due: stage === "open" ? due : "", sort, limit };
   const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData, enabled: view === "elenco" });
   const d: Dashboard | undefined = dash.data;
@@ -662,25 +666,29 @@ export function VulnerabilitiesPage() {
   const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
   const conFiltri = view === "elenco" || view === "cve";
   // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
-  const titolo = view === "cve" && openCve ? openCve : SCHEDE.find((s) => s.key === view)?.label ?? "";
+  // Chi vede solo le sue non ha un «elenco completo»: il titolo è quello della pagina.
+  const titolo = !canRead ? tr("governance.vulnerabilities.vulnerabilita") : view === "cve" && openCve ? openCve : SCHEDE.find((s) => s.key === view)?.label ?? "";
   return (
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={titolo} />
       <DevsecopsTabs />
       <div className="flex max-w-[1400px] flex-col gap-5 px-4 pt-5 pb-24 md:px-7">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {!canRead && (
+          <p className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[13px] text-muted" role="note" data-testid="vulnerabilita-parziale">{tr("letture.vulns.partial")}</p>
+        )}
+        {canRead && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Link to="/devsecops/vulnerabilita" className="text-accent underline" data-testid="torna-interventi">{tr("pannelli.vul.torna")}</Link>
           {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
           {view === "elenco" && d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
-        </div>
-        <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
+        </div>}
+        {canRead && <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
           {SCHEDE.map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
               className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}>
               {label}
             </button>
           ))}
-        </nav>
+        </nav>}
         <ErrorNote error={dash.error} />
 
         {conFiltri && (

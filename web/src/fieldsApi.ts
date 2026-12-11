@@ -161,6 +161,8 @@ export type LinkedElement = {
   relation_key?: string;
   can_remove?: boolean;
   manage?: string;
+  /** Si vede solo in breve: per aprirlo serve la lettura del suo tipo (rischi, incidenti, fornitori). */
+  no_access?: boolean;
 };
 /** Un collegamento che si può aggiungere dalla scheda; `direction` dice se l'elemento è la sorgente (out) o il bersaglio (in). */
 export type AddLinkType = { key: string; direction: "out" | "in"; label: string; target_type?: string };

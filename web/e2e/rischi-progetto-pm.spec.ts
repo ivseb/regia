@@ -26,8 +26,13 @@ test("il project manager collega i rischi ai suoi progetti e toglie solo i suoi"
   await page.getByRole("button", { name: "Collega", exact: true }).click();
   const togli = page.getByTestId(`rischio-togli-${mio.key}`);
   await expect(togli).toBeVisible();
-  // Il collegamento messo da chi gestisce i rischi si vede ma non si toglie.
-  await expect(page.getByRole("link", { name: new RegExp(suo.key) }).first()).toBeVisible();
+  // Il collegamento messo da chi gestisce i rischi si vede ma non si toglie. Il project manager qui non legge il
+  // registro dei rischi (lettura per modulo): li vede in breve, chiave e titolo, senza poterli aprire.
+  // Compare due volte, nei rischi del progetto e tra i collegamenti (chiusi in partenza): mai come collegamento.
+  const breve = page.getByLabel(`${suo.key}: lo vedi in breve, non hai il permesso di aprirlo`).filter({ visible: true }).first();
+  await expect(breve).toBeVisible();
+  await expect(breve).toContainText("senza accesso al dettaglio");
+  await expect(page.getByRole("link", { name: new RegExp(suo.key) })).toHaveCount(0);
   await expect(page.getByTestId(`rischio-togli-${suo.key}`)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("pm-1400.png"), fullPage: true });
   await page.setViewportSize({ width: 375, height: 800 });

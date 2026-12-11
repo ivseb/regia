@@ -18,7 +18,7 @@ import (
 )
 
 func actorOf(r *http.Request, p *auth.Principal) engine.Actor {
-	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, IP: clientIP(r)}
+	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, IP: clientIP(r), Person: true}
 }
 
 // inTenant richiede una sessione con un tenant attivo; i permessi fini li verifica il motore.
@@ -37,7 +37,21 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 	var ve *engine.ValidationError
 	var qe *engine.QueryError
 	var cc *engine.ErrConfirmChange
+	var tr *engine.TypeReadError
 	switch {
+	case errors.As(err, &tr):
+		// Lettura per tipo (engine/lettura_tipo.go): l'elemento c'è, manca il permesso di leggerne il tipo.
+		params := map[string]any{"perm": tr.Perm, "type": tr.TypeKey}
+		switch tr.TypeKey {
+		case "risk":
+			writeProblemParams(w, r, http.StatusForbidden, "element.read_denied.risk", "Questo rischio "+tr.Error()+".", params)
+		case "incident":
+			writeProblemParams(w, r, http.StatusForbidden, "element.read_denied.incident", "Questo incidente "+tr.Error()+".", params)
+		case "ict_provider":
+			writeProblemParams(w, r, http.StatusForbidden, "element.read_denied.ict_provider", "Questo fornitore "+tr.Error()+".", params)
+		default:
+			writeProblemParams(w, r, http.StatusForbidden, "element.read_denied", "Questo elemento "+tr.Error()+".", params)
+		}
 	case errors.As(err, &qe):
 		// Errore della query con la posizione (unità UTF-16), per sottolinearlo nella barra.
 		w.Header().Set("Content-Type", "application/problem+json")
@@ -450,13 +464,29 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		q, limit, ids := searchParams(r)
 		// q cerca nel nome, ids restringe a quelle voci, limit 0 = tutti.
 		showEmail := p.MemberType == "" || p.MemberType == "standard"
+		// Il richiedente del portale non sfoglia l'elenco: senza una ricerca per nome o voci già scelte gli
+		// restano le persone delle sue richieste (chi le ha in carico, gli stakeholder, chi vi ha commentato).
+		restricted, search := portalNamesOnly(p, q, ids)
+		mine := restricted && !search
+		if restricted && search && len(ids) == 0 {
+			limit = 20
+		}
 		rows, err := tx.Query(r.Context(), `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end,
 			exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key = 'pipeline')
 			  and not exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key is distinct from 'pipeline')
 			from members
 			where status = 'active' and ($1 = '' or display_name ilike '%' || $1 || '%')
 			  and (cardinality($2::text[]) = 0 or id::text = any($2))
-			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit, showEmail)
+			  and (not $5 or id = $6 or exists (
+			    select 1 from elements e
+			    where e.tenant_id = members.tenant_id and e.deleted_at is null
+			      and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			      and (e.reporter_id = $6 or exists (select 1 from stakeholders mine where mine.element_id = e.id
+			            and (mine.member_id = $6 or mine.group_id in (select member_groups($6)))))
+			      and (e.reporter_id = members.id or e.assignee_id = members.id
+			           or exists (select 1 from stakeholders sh where sh.element_id = e.id and sh.member_id = members.id)
+			           or exists (select 1 from comments c where c.element_id = e.id and c.author_id = members.id))))
+			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit, showEmail, mine, p.MemberID)
 		if err != nil {
 			return err
 		}

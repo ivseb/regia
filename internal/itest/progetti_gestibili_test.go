@@ -107,6 +107,31 @@ func TestProgettiGestibili(t *testing.T) {
 	if can, _ := view(admin); !can {
 		t.Errorf("B2: l'amministratore collega rischi")
 	}
+	// Lettura per modulo (rbac/letture.go): il project manager qui è un Lettore e non legge i rischi. Li cerca per
+	// titolo per collegarli (chiave e titolo, non il registro), collegando non riceve la vista del rischio, in
+	// Panoramica li vede in breve e la scheda gli dice quale permesso serve. Chi non è project manager non cerca.
+	for who, want := range map[*user]bool{pm: true, admin: false} {
+		for _, x := range who.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)["risks"].([]any) {
+			if m := x.(map[string]any); (m["no_access"] == true) != want || m["title"] == "" {
+				t.Errorf("B2: il rischio %v in Panoramica ha no_access %v, atteso %v", m["key"], m["no_access"], want)
+			}
+		}
+	}
+	found := pm.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusOK)["items"].([]any)
+	if len(found) != 1 || found[0].(map[string]any)["key"] != pmRisk || found[0].(map[string]any)["title"] != "Dati di prova in ritardo" {
+		t.Errorf("S2: il project manager cerca i rischi per titolo, trovato %v", found)
+	}
+	dev.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusForbidden)
+	vendor.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusForbidden)
+	if reg := pm.do("GET", "/api/v1/risks", nil, http.StatusOK); len(reg["items"].([]any)) != 0 || reg["partial"] != true {
+		t.Errorf("S2: il project manager non legge il registro dei rischi, trovato %v", reg)
+	}
+	if denied := pm.doRaw("GET", "/api/v1/risks/"+pmRisk, nil); denied.status != http.StatusForbidden || !strings.Contains(string(denied.body), "risk.read") {
+		t.Errorf("S2: la scheda del rischio dice quale permesso serve, trovato %d %s", denied.status, denied.body)
+	}
+	if again := pm.do("POST", "/api/v1/risks/"+rk+"/links", map[string]any{"target": pk}, http.StatusOK); again["key"] != rk || again["title"] != nil && again["title"] != "" {
+		t.Errorf("S2: collegando, il project manager riceve solo la chiave del rischio, trovato %v", again)
+	}
 	pm.do("DELETE", "/api/v1/risks/"+rk+"/links/"+pk, nil, http.StatusForbidden)
 	pm.do("PATCH", "/api/v1/risks/"+pmRisk, map[string]any{"title": "Cambiato"}, http.StatusForbidden)
 	pm.do("DELETE", "/api/v1/risks/"+pmRisk+"/links/"+pk, nil, http.StatusOK)

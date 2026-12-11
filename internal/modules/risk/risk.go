@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -149,6 +150,9 @@ func describe(eng *engine.Service) {
 		engine.FactInfo{Key: "funzione_critica", Name: "Riguarda una funzione critica (DORA)", Kind: "bool"},
 		engine.FactInfo{Key: "incidenti", Name: "Incidenti che lo hanno concretizzato", Kind: "number", Example: "0"},
 	)
+	engine.ProtectType(RiskType, rbac.RiskRead)
+	engine.ProtectType(IncidentType, rbac.IncidentRead)
+	engine.ProtectType(ProviderType, rbac.ProviderRead)
 	eng.DescribeFacts(IncidentType,
 		engine.FactInfo{Key: "clienti_coinvolti", Name: "Clienti coinvolti", Kind: "number", Example: "12000"},
 		engine.FactInfo{Key: "clienti_coinvolti_pct", Name: "Clienti coinvolti (%)", Kind: "number", Example: "8"},
@@ -212,6 +216,31 @@ func requireRead(actor engine.Actor) error {
 		return engine.ErrForbidden
 	}
 	return nil
+}
+
+// Lettura per modulo (rbac/letture.go, engine/lettura_tipo.go): il registro dei rischi, gli incidenti e
+// i fornitori con i contratti si leggono con un permesso proprio. Chi non lo ha trova negli elenchi solo
+// ciò in cui è coinvolto; cruscotto, esportazioni e contratti chiedono il permesso.
+
+// seesAll dice se l'attore legge per permesso tutti gli elementi del tipo.
+func seesAll(actor engine.Actor, typeKey string) bool { return engine.CanReadType(actor, typeKey) }
+
+// requireType: serve il permesso di lettura del tipo (oltre a element.read).
+func requireType(actor engine.Actor, typeKey string) error {
+	if !actor.Has(rbac.ElementRead) || !seesAll(actor, typeKey) {
+		return engine.ErrForbidden
+	}
+	return nil
+}
+
+// ownOnly è la condizione SQL in più per chi non legge il tipo per permesso: solo gli elementi (alias e)
+// in cui è coinvolto. Vuota per chi li legge tutti. args cresce del membro.
+func ownOnly(actor engine.Actor, typeKey string, args *[]any) string {
+	if seesAll(actor, typeKey) {
+		return ""
+	}
+	*args = append(*args, nullable(actor.MemberID))
+	return " and " + engine.InvolvedSQL("e.id", "$"+strconv.Itoa(len(*args))+"::uuid")
 }
 
 func requireAdmin(actor engine.Actor) error {

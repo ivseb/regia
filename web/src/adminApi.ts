@@ -51,6 +51,8 @@ export type AdminRole = {
   members: Holder[];
   groups: Holder[];
   created_at: string;
+  /** Avvisi sul ruolo non ancora visti. module_reads_kept: ha tenuto le quattro letture per modulo, da rivedere. */
+  notices?: string[];
 };
 export type Permission = { key: string; name: string; description: string; area: string; sensitive?: boolean };
 
@@ -130,6 +132,7 @@ export const adminApi = {
   createRole: (r: { name: string; description: string; permissions: string[]; copy_of?: string }) => call<{ id: string }>("POST", "/admin/roles", r),
   updateRole: (id: string, r: { name: string; description: string; permissions: string[] }) => call<void>("PATCH", `/admin/roles/${q(id)}`, r),
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
+  roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
   assign: (roleID: string, to: { member_id?: string; group_id?: string }) => call<{ id: string }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 

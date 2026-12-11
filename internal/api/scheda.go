@@ -176,6 +176,18 @@ type sumRisk struct {
 	Tone  string `json:"tone,omitempty"`
 	Over  bool   `json:"over_appetite"`
 	Via   string `json:"via,omitempty"` // la chiave dell'applicazione o della richiesta a cui è legato
+	// NoAccess: si vede in breve, ma chi guarda non può aprirlo (lettura per modulo).
+	NoAccess bool `json:"no_access,omitempty"`
+}
+
+// briefOnly dice se l'elemento di un tipo con lettura propria si vede solo in breve: l'attore non legge il tipo
+// e non è coinvolto in quell'elemento.
+func (s *Server) briefOnly(ctx context.Context, tx pgx.Tx, actor engine.Actor, typeKey, id string) (bool, error) {
+	if engine.CanReadType(actor, typeKey) {
+		return false, nil
+	}
+	ok, err := s.eng.CanRead(ctx, tx, actor, id)
+	return !ok, err
 }
 
 type requestSummaryOut struct {
@@ -487,7 +499,7 @@ func (s *Server) risksLinked(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(via) == 0 || s.risk == nil {
 		return out, nil
 	}
-	reg, err := s.risk.Risks(ctx, tx, actor, risk.RiskFilter{})
+	reg, err := s.risk.Risks(ctx, tx, actor, risk.RiskFilter{Linked: true})
 	if ok, e := soft(err); e != nil {
 		return nil, e
 	} else if !ok {
@@ -499,6 +511,9 @@ func (s *Server) risksLinked(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			continue
 		}
 		x := sumRisk{Key: it.Key, Title: it.Title, Phase: it.Phase, Via: v}
+		if x.NoAccess, err = s.briefOnly(ctx, tx, actor, risk.RiskType, it.ID); err != nil {
+			return nil, err
+		}
 		sc := it.Residual
 		if sc == nil {
 			sc = it.Inherent
@@ -705,6 +720,8 @@ type a360Incident struct {
 	StateCategory string    `json:"state_category"`
 	DetectedAt    time.Time `json:"detected_at"`
 	Major         bool      `json:"major"`
+	// NoAccess: si vede in breve, ma chi guarda non può aprirlo (lettura per modulo).
+	NoAccess bool `json:"no_access,omitempty"`
 }
 
 type a360Doc struct {
@@ -881,9 +898,12 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 		} else if ok {
 			v := &a360Vulns{Open: dash.KPIs.Open, Overdue: dash.KPIs.Overdue, Soon: dash.KPIs.Soon, CriticalOpen: dash.KPIs.CriticalOpen,
 				CriticalProd: dash.KPIs.CriticalProd, KEVOpen: dash.KPIs.KEVOpen, Exceptions: dash.KPIs.Exceptions, Items: []a360Vuln{}}
-			list, err := s.dso.ListVulns(ctx, tx, actor, devsecops.VulnFilter{Application: el.ID, Stage: "open", Limit: 5})
-			if err != nil {
-				return nil, err
+			// I numeri restano a tutti; l'elenco con CVE e pacchetto è di chi legge le vulnerabilità.
+			list := &devsecops.VulnList{}
+			if actor.Has(rbac.VulnRead) || actor.Has(rbac.TenantAdmin) {
+				if list, err = s.dso.ListVulns(ctx, tx, actor, devsecops.VulnFilter{Application: el.ID, Stage: "open", Limit: 5}); err != nil {
+					return nil, err
+				}
 			}
 			for _, it := range list.Items {
 				v.Items = append(v.Items, a360Vuln{ID: it.ID, CVE: it.CVE, Severity: it.Severity, Package: it.Package, DueAt: it.DueAt, DaysLeft: it.DaysLeft, Overdue: it.Overdue})
@@ -1042,7 +1062,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 		// Rischi e incidenti legati all'applicazione.
 		out.HasRisks, out.HasIncidents = true, true
 		if s.risk != nil {
-			reg, err := s.risk.Risks(ctx, tx, actor, risk.RiskFilter{Target: el.Key})
+			reg, err := s.risk.Risks(ctx, tx, actor, risk.RiskFilter{Target: el.Key, Linked: true})
 			if ok, e := soft(err); e != nil {
 				return nil, e
 			} else if ok {
@@ -1052,6 +1072,9 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 					}
 					out.RisksOpen++
 					x := sumRisk{Key: it.Key, Title: it.Title, Phase: it.Phase, Via: el.Key}
+					if x.NoAccess, err = s.briefOnly(ctx, tx, actor, risk.RiskType, it.ID); err != nil {
+						return nil, err
+					}
 					sc := it.Residual
 					if sc == nil {
 						sc = it.Inherent
@@ -1112,13 +1135,17 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 				if !isOpenCat(ir.x.StateCategory) {
 					continue
 				}
-				if ok, err := s.eng.CanRead(ctx, tx, actor, ir.id); err != nil {
+				// Gli incidenti dell'applicazione si vedono in breve anche senza leggere gli incidenti.
+				if ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), ir.id); err != nil {
 					return nil, err
 				} else if !ok {
 					continue
 				}
 				out.IncidentsOpen++
 				if len(out.Incidents) < 4 {
+					if ir.x.NoAccess, err = s.briefOnly(ctx, tx, actor, risk.IncidentType, ir.id); err != nil {
+						return nil, err
+					}
 					out.Incidents = append(out.Incidents, ir.x)
 				}
 			}

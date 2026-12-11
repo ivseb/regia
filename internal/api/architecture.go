@@ -40,7 +40,17 @@ func tenantJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := searchParams(r)
+		if restricted, search := portalNamesOnly(p, q, ids); restricted && !search {
+			return map[string]any{"items": []any{}}, nil
+		}
 		items, err := s.arch.TeamsSearch(r.Context(), tx, likeEscape(q), limit, ids)
+		if err == nil && portalOnly(p) {
+			names := make([]nameOnly, len(items))
+			for i, t := range items {
+				names[i] = nameOnly{ID: t.ID, Name: t.Name}
+			}
+			return map[string]any{"items": names}, nil
+		}
 		return map[string]any{"items": items}, err
 	})
 }
@@ -140,6 +150,14 @@ func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *aut
 			limit = 500
 		}
 		items, err := s.arch.ApplicationsSearch(r.Context(), tx, q, limit, ids)
+		if err == nil && portalOnly(p) {
+			// Al richiedente l'applicazione serve solo per indicarla: nome e codice, non criticità, dati e team.
+			names := make([]nameOnly, len(items))
+			for i, a := range items {
+				names[i] = nameOnly{ID: a.ID, Key: a.Key, Code: a.Code, Name: a.Name}
+			}
+			return map[string]any{"items": names}, nil
+		}
 		return map[string]any{"items": items}, err
 	})
 }

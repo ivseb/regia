@@ -503,7 +503,8 @@ func (s *Service) linkContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if provider == "" {
 		return engine.NotFound("contract_id", "contract", "contratto inesistente")
 	}
-	if ok, err := s.eng.CanRead(ctx, tx, actor, provider); err != nil || !ok {
+	// Come nella scelta (ContractOptions): chi pianifica collega il contratto anche senza leggere i fornitori.
+	if ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), provider); err != nil || !ok {
 		return firstErr(err, engine.NotFound("contract_id", "contract", "contratto inesistente"))
 	}
 	var supplier *string
@@ -561,7 +562,9 @@ func (s *Service) ContractOptions(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	out := []ContractOption{}
-	rd := s.reader(actor)
+	// Chi pianifica sceglie il contratto anche senza leggere fornitori e contratti (lettura per modulo): qui
+	// passano riferimento, fornitore, tipo di servizio e date, non i costi.
+	rd := s.reader(actor.Brief())
 	for _, c := range list {
 		if ok, err := rd.can(ctx, tx, c.ProviderID); err != nil {
 			return nil, err

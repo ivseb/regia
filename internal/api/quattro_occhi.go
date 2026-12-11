@@ -33,7 +33,7 @@ func (s *Server) quattroOcchiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/{id}/approve", inTenant(s.approveProposal))
 	mux.HandleFunc("POST "+base+"/{id}/reject", inTenant(s.rejectProposal))
 	mux.HandleFunc("POST "+base+"/{id}/withdraw", inTenant(s.withdrawProposal))
-	mux.HandleFunc("GET /api/v1/config-sensitive", inTenant(s.getSensitive))
+	mux.HandleFunc("GET /api/v1/config-sensitive", inTenant(internalOnly(s.getSensitive)))
 	mux.HandleFunc("PUT /api/v1/config-sensitive", inTenant(s.putSensitive))
 }
 

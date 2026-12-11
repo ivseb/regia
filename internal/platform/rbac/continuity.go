@@ -14,7 +14,7 @@ const (
 func init() {
 	Known = append(Known, ContinuityWrite, ContinuityApprove, ContinuityAdmin)
 	SystemRoles = append(SystemRoles,
-		SystemRole{"continuity_manager", "Responsabile della continuità", []string{ElementRead, ElementWrite, CommentWrite, ContinuityWrite, ContinuityApprove, ContinuityAdmin}},
+		SystemRole{"continuity_manager", "Responsabile della continuità", []string{ElementRead, ElementWrite, CommentWrite, ContinuityWrite, ContinuityApprove, ContinuityAdmin, RiskRead, IncidentRead, ProviderRead}},
 	)
 	permissionInfo[ContinuityWrite] = PermissionInfo{Name: "Gestire BIA e test di continuità", Area: "Governo",
 		Description: "Compila le BIA in bozza, pianifica e registra i test di resilienza, collega i piani di continuità."}

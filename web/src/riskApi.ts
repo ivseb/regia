@@ -53,7 +53,8 @@ export type RiskItem = {
   controls: number;
   overdue: boolean;
 };
-export type RiskRegister = { items: RiskItem[]; phases: string[]; categories: string[]; matrix: Matrix | null; can_create: boolean };
+/** partial: chi guarda non legge il registro (risk.read) e vede solo i rischi in cui è coinvolto. */
+export type RiskRegister = { items: RiskItem[]; phases: string[]; categories: string[]; matrix: Matrix | null; can_create: boolean; partial?: boolean };
 export type RiskFilter = { q?: string; fase?: string; livello?: string; trattamento?: string; categoria?: string; oltre_soglia?: boolean };
 
 export type RiskView = {
@@ -357,6 +358,8 @@ export type Dashboard = {
   open_notifications: Notification[];
   settings: Settings;
   can: { risk: boolean; incident: boolean; manage_incidents: boolean; report_risk?: boolean };
+  /** I riquadri che chi guarda può leggere: ognuno con la lettura del suo modulo. */
+  sees?: { risks: boolean; incidents: boolean; providers: boolean };
 };
 
 export type Column = { key: string; label: string };
@@ -430,7 +433,7 @@ export const riskApi = {
   updateEntity: (id: string, in_: EntityInput) => call<Entity>("PATCH", `/ict/entities/${q(id)}`, in_),
   deleteEntity: (id: string) => call<void>("DELETE", `/ict/entities/${q(id)}`),
 
-  incidents: (f: { q?: string; aperti?: boolean; gravi?: boolean } = {}) => call<{ items: IncidentItem[] }>("GET", `/incidents${qs(f)}`),
+  incidents: (f: { q?: string; aperti?: boolean; gravi?: boolean } = {}) => call<{ items: IncidentItem[]; partial?: boolean }>("GET", `/incidents${qs(f)}`),
   createIncident: (in_: IncidentInput) => call<IncidentView>("POST", "/incidents", in_),
   incident: (ref: string) => call<IncidentView>("GET", `/incidents/${q(ref)}`),
   updateIncident: (ref: string, in_: IncidentInput) => call<IncidentView>("PATCH", `/incidents/${q(ref)}`, in_),

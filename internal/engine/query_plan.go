@@ -1523,6 +1523,9 @@ func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 	if len(sc.confHidden) > 0 {
 		where = append(where, ConfHiddenSQL(a, sb.arg(sc.confHidden)))
 	}
+	if len(sc.typeHidden) > 0 {
+		where = append(where, "("+a+".type_id <> all("+sb.arg(sc.typeHidden)+"::uuid[]) or "+InvolvedSQL(a+".id", sb.arg(actor.MemberID)+"::uuid")+")")
+	}
 	return where
 }
 

@@ -682,6 +682,9 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
 // Ruoli
 // ---------------------------------------------------------------------------
 
+/** L'avviso dei ruoli che hanno tenuto le letture per modulo (role_notices, migrazione 0400). */
+const READS_KEPT = "module_reads_kept";
+
 function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
   const roles = useQuery({ queryKey: ["admin-roles"], queryFn: adminApi.roles });
@@ -689,6 +692,8 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
   const panel = useScrollOnMobile(selected);
   const items = roles.data?.items ?? [];
   const role = items.find((r) => r.id === selected);
+  // Ruoli dell'organizzazione che hanno tenuto le quattro letture per modulo: l'amministratore li rivede.
+  const kept = items.filter((r) => r.notices?.includes(READS_KEPT));
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
@@ -697,6 +702,18 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
         </p>
         <button className="btn btn-primary" onClick={() => { setCopyOf(null); onSelect(NEW); }}>{t("configurazione.admin.nuovoRuolo")}</button>
       </div>
+      {kept.length > 0 && (
+        <div className="mx-4 mt-3 max-w-3xl border-l-2 border-flag pl-3 text-[13px] md:mx-7" role="status" data-testid="ruoli-letture-tenute">
+          <p className="m-0">{t("letture.role.kept.summary", { count: kept.length })}</p>
+          <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+            {kept.map((r) => (
+              <li key={r.id}>
+                <button type="button" className="touch-44 cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline" onClick={() => onSelect(r.id)}>{r.name}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap">
         <div className="min-w-0 flex-[999_1_520px] px-4 md:px-7">
           <ErrorNote error={roles.error} />
@@ -707,6 +724,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                   <span className="font-medium hover:underline">{r.name}</span>
                   {r.system ? <Tag>{t("configurazione.common.diSistema")}</Tag> : <Tag tone="fg">{t("configurazione.admin.personalizzato")}</Tag>}
                   {r.admin && <Tag tone="accent">{t("configurazione.admin.amministrazione2")}</Tag>}
+                  {r.notices?.includes(READS_KEPT) && <Tag tone="flag">{t("letture.role.kept.badge")}</Tag>}
                   <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
                     {t("configurazione.admin.peopleCount", { count: r.members.length })} · {t("configurazione.admin.groupCount", { count: r.groups.length })}
                   </span>
@@ -857,6 +875,7 @@ function RolePanel({ role, catalog, onDuplicate, onDeleted }: { role: AdminRole;
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [who, setWho] = useState("");
   const del = useMutation({ mutationFn: () => adminApi.deleteRole(role.id), onSuccess: () => { invalidateAll(qc); onDeleted(); } });
+  const seen = useMutation({ mutationFn: () => adminApi.roleNoticeSeen(role.id, READS_KEPT), onSuccess: () => invalidateAll(qc) });
   const unassign = useMutation({ mutationFn: adminApi.unassign, onSuccess: () => invalidateAll(qc) });
   const assign = useMutation({
     mutationFn: () => {
@@ -877,6 +896,16 @@ function RolePanel({ role, catalog, onDuplicate, onDeleted }: { role: AdminRole;
           {role.admin && <Tag tone="accent">{t("configurazione.admin.amministrazione2")}</Tag>}
         </span>
       </div>
+      {role.notices?.includes(READS_KEPT) && (
+        <div className="flex flex-col items-start gap-2 border-l-2 border-flag pl-3" data-testid="ruolo-letture-tenute">
+          <p className="m-0 font-semibold">{t("letture.role.kept.title")}</p>
+          <p className="m-0 max-w-[620px] text-[13px]">{t("letture.role.kept.body")}</p>
+          <button className="btn touch-44" disabled={seen.isPending} onClick={() => seen.mutate()}>
+            {t("letture.role.kept.seen")}
+          </button>
+          <ErrorNote error={seen.error} />
+        </div>
+      )}
       {role.system ? (
         <>
           <p className="m-0 text-muted">

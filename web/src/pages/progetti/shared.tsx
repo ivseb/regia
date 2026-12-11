@@ -44,8 +44,18 @@ export function ProgressBar({ percent, className = "" }: { percent: number; clas
   );
 }
 
-export function ItemLink({ itemKey, title, className = "" }: { itemKey: string; title?: string; className?: string }) {
+export function ItemLink({ itemKey, title, className = "", noAccess }: { itemKey: string; title?: string; className?: string; noAccess?: boolean }) {
   const t = useT();
+  // Si vede in breve ma non si può aprire (lettura per modulo): chiave e titolo senza collegamento.
+  if (itemKey && noAccess) {
+    return (
+      <span className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`} aria-label={t("letture.link.noAccessAria", { key: itemKey })}>
+        <span className="font-mono text-[11.5px] font-medium text-muted">{itemKey}</span>
+        {title && <span className="text-fg">{title}</span>}
+        <span className="text-[12px] text-muted">· {t("letture.link.noAccess")}</span>
+      </span>
+    );
+  }
   // Senza chiave è un elemento che chi guarda non può vedere: si dice che c'è, non quale.
   if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("progetti.restricted")}</span>;
   return (

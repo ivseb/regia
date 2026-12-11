@@ -293,7 +293,19 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	out.Active.Config = []engine.ConfigMineArea{}
 	if err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID)
+		if out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID); err != nil {
+			return err
+		}
+		// Solo per chi non legge i registri: agli altri la voce di menu c'è già.
+		if p.Can(rbac.ElementRead) && !(p.Can(rbac.RiskRead) && p.Can(rbac.IncidentRead)) && p.MemberID != "" {
+			err = tx.QueryRow(ctx, `select exists (
+				select 1 from elements e
+				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key in ('risk', 'incident')
+				where e.deleted_at is null and not e.is_draft
+				  and (e.reporter_id = $1 or e.assignee_id = $1 or e.created_by = $1
+				       or exists (select 1 from stakeholders sh where sh.element_id = e.id
+				                  and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))))`, p.MemberID).Scan(&out.Active.OwnRisks)
+		}
 		return err
 	}); err != nil {
 		s.log.Warn("organi della persona non disponibili", "errore", err, "request_id", requestID(ctx))

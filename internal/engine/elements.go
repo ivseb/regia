@@ -122,7 +122,7 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (
 	if ok, err := s.CanRead(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	} else if !ok {
-		return nil, ErrNotFound // non si rivela l'esistenza
+		return nil, s.readDenied(ctx, tx, actor, el)
 	}
 	return el, nil
 }
@@ -153,6 +153,10 @@ func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
 	// Riservatezza della singola richiesta (riservatezza.go): vale prima di ogni altro permesso.
 	if ok, err := s.confVisible(ctx, tx, actor, elementID); err != nil || !ok {
+		return false, err
+	}
+	// Lettura per tipo (lettura_tipo.go): rischi, incidenti e fornitori hanno un permesso proprio.
+	if ok, err := s.typeReadOK(ctx, tx, actor, elementID); err != nil || !ok {
 		return false, err
 	}
 	// Accesso per spazio (space_access.go): uno spazio riservato decide da solo, un ruolo
@@ -589,7 +593,7 @@ func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elem
 	if ok, err := s.CanRead(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	} else if !ok {
-		return nil, ErrNotFound
+		return nil, s.readDenied(ctx, tx, actor, el)
 	}
 	return el, nil
 }

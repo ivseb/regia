@@ -18,8 +18,8 @@ const (
 func init() {
 	Known = append(Known, RiskAdmin, IncidentManage, RiskReport)
 	SystemRoles = append(SystemRoles,
-		SystemRole{"risk_manager", "Risk manager", []string{ElementRead, ElementWrite, CommentWrite, RiskAdmin}},
-		SystemRole{"incident_manager", "Incident manager", []string{ElementRead, ElementWrite, CommentWrite, IncidentManage}},
+		SystemRole{"risk_manager", "Risk manager", []string{ElementRead, ElementWrite, CommentWrite, RiskAdmin, RiskRead, IncidentRead, ProviderRead, VulnRead}},
+		SystemRole{"incident_manager", "Incident manager", []string{ElementRead, ElementWrite, CommentWrite, IncidentManage, RiskRead, IncidentRead, ProviderRead, VulnRead}},
 	)
 	permissionInfo[RiskAdmin] = PermissionInfo{Name: "Gestire rischi e fornitori ICT", Area: "Governo",
 		Description: "Valuta e tratta i rischi ICT, gestisce matrici, fornitori, contratti e il registro delle informazioni."}

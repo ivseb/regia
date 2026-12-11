@@ -9,7 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/rbac"
 )
+
+// seesVulns: le scadenze di eccezioni e piani di rimedio nominano CVE e applicazione, quindi le vede chi
+// legge le vulnerabilità (rbac/letture.go). I lavori interni, che non sono una persona, le vedono tutte.
+func seesVulns(a engine.Actor) bool {
+	return !a.Person || a.Has(rbac.VulnRead) || a.Has(rbac.TenantAdmin)
+}
 
 // Le sorgenti di partenza: deroghe ai requisiti, eccezioni sulle vulnerabilità, piani di rimedio, tappe dei piani
 // e override del gate. Leggono le tabelle direttamente (sotto RLS e con la visibilità degli elementi) per non
@@ -18,9 +25,15 @@ import (
 func init() {
 	Register(Source{Kind: KindDeroga, Label: "Deroghe ai requisiti", Load: loadDeroghe})
 	Register(Source{Kind: KindEccezione, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
+		if !seesVulns(a) {
+			return nil, nil
+		}
 		return loadVuln(ctx, tx, today, "eccezione", KindEccezione)
 	}})
 	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
+		if !seesVulns(a) {
+			return nil, nil
+		}
 		return loadVuln(ctx, tx, today, "piano_rimedio", KindPiano)
 	}})
 	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadTappe})
@@ -166,6 +179,10 @@ func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Ti
 		var due time.Time
 		if err := rows.Scan(&it.ID, &it.Parent, &ord, &action, &due, &it.ObjectRef, &it.Owner, &it.OwnerID); err != nil {
 			return nil, err
+		}
+		// Chi non legge le vulnerabilità vede solo le tappe che deve fare lui.
+		if !seesVulns(actor) && it.OwnerID != actor.MemberID {
+			continue
 		}
 		it.Kind, it.Key, it.Ref, it.Application = KindTappa, fmt.Sprintf("%s · tappa %d", it.Parent, ord), it.Parent, it.ObjectRef
 		it.Object = action

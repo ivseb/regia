@@ -38,6 +38,10 @@ type Role struct {
 	Members     []Holder  `json:"members"`
 	Groups      []Holder  `json:"groups"`
 	CreatedAt   time.Time `json:"created_at"`
+	// Notices: gli avvisi sul ruolo che l'amministratore non ha ancora visto (role_notices). Oggi uno solo,
+	// module_reads_kept: il ruolo è nato nell'organizzazione e alla separazione delle letture ha tenuto rischi,
+	// incidenti, fornitori e vulnerabilità; l'amministratore decide che cosa stringere.
+	Notices []string `json:"notices"`
 }
 
 // ListRoles elenca i ruoli, prima quelli di sistema.
@@ -51,7 +55,9 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 			            where ra.role_id = r.id and ra.space_id is null and m.status <> 'anonymized'), '[]'),
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', g.id, 'name', g.name) order by lower(g.name))
 			            from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			            where ra.role_id = r.id and ra.space_id is null), '[]')
+			            where ra.role_id = r.id and ra.space_id is null), '[]'),
+			  coalesce((select array_agg(n.kind order by n.kind) from role_notices n
+			            where n.tenant_id = r.tenant_id and n.role_id = r.id and n.seen_at is null), '{}')
 			from roles r
 			order by r.key is null, lower(r.name)`)
 		if err != nil {
@@ -61,7 +67,7 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 		for rows.Next() {
 			var r Role
 			var members, groups []byte
-			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &members, &groups); err != nil {
+			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &members, &groups, &r.Notices); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(members, &r.Members)
@@ -76,6 +82,24 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 		return rows.Err()
 	})
 	return out, err
+}
+
+// SeenRoleNotice segna come visto un avviso sul ruolo: resta nell'audit chi lo ha visto e quando.
+func (s *Service) SeenRoleNotice(ctx context.Context, a Actor, id, kind string) error {
+	if !ValidID(id) {
+		return ErrNotFound
+	}
+	return s.tx(ctx, a, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `update role_notices set seen_at = now(), seen_by = $3 where role_id = $1 and kind = $2 and seen_at is null`,
+			id, kind, a.MemberID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return a.audit(ctx, tx, "role.notice_seen", "role", id, map[string]any{"kind": kind})
+	})
 }
 
 // RoleInput crea o modifica un ruolo personalizzato.

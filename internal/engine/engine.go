@@ -20,6 +20,9 @@ type Actor struct {
 	MemberID    string
 	Permissions []string
 	IP          netip.Addr
+	// Person: l'attore è la persona che ha fatto la richiesta (sessione o token), non un attore che un
+	// modulo si costruisce per i suoi calcoli. Per lei vale la lettura per tipo (lettura_tipo.go).
+	Person bool
 }
 
 // Has dice se l'attore ha il permesso ("*" li concede tutti).

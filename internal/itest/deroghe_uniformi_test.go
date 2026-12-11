@@ -297,7 +297,12 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 		}
 		return items, obj(r["counts"])
 	}
-	all, counts := queue(lead, "")
+	// La coda intera la legge chi legge le vulnerabilità (qui il demand manager, un Editor). Il referente è un
+	// Lettore: vede solo la tappa che deve fare lui.
+	if mine, _ := queue(lead, ""); len(mine) != 1 || mine[0]["key"] != "EV-2 · tappa 1" {
+		t.Fatalf("coda del referente senza lettura delle vulnerabilità: %s", jsonString(mine))
+	}
+	all, counts := queue(dm, "")
 	if counts["eccezione"] != 1.0 || counts["piano_rimedio"] != 1.0 || counts["tappa"] != 2.0 || len(all) != 4 {
 		t.Fatalf("coda unica: %s", jsonString(all))
 	}
@@ -310,16 +315,16 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 			t.Fatalf("EV-3 nella coda: %s", jsonString(it))
 		}
 	}
-	if l, _ := queue(lead, "?kind=tappa"); len(l) != 2 || !strings.Contains(jsonString(l[0]["actions"]), "step_done") {
+	if l, _ := queue(dm, "?kind=tappa"); len(l) != 2 || !strings.Contains(jsonString(l[0]["actions"]), "step_done") {
 		t.Fatalf("filtro per tipo: %v", l)
 	}
-	if l, _ := queue(lead, "?within=45"); len(l) != 1 || l[0]["key"] != "EV-2 · tappa 1" {
+	if l, _ := queue(dm, "?within=45"); len(l) != 1 || l[0]["key"] != "EV-2 · tappa 1" {
 		t.Fatalf("filtro entro 45 giorni: %v", l)
 	}
-	if l, _ := queue(lead, "?body=investment_committee"); len(l) != 1 || l[0]["key"] != "EV-2" || l[0]["body"] != "Comitato rischi" {
+	if l, _ := queue(dm, "?body=investment_committee"); len(l) != 1 || l[0]["key"] != "EV-2" || l[0]["body"] != "Comitato rischi" {
 		t.Fatalf("filtro per organo: %v", l)
 	}
-	if l, _ := queue(lead, "?status=in_ritardo"); len(l) != 0 {
+	if l, _ := queue(dm, "?status=in_ritardo"); len(l) != 0 {
 		t.Fatalf("nessuna tappa in ritardo ancora: %v", l)
 	}
 

@@ -206,10 +206,13 @@ func TestDevsecopsCampagne(t *testing.T) {
 	}
 	lettore.do("POST", V+"/campaigns/CMP-1/close", map[string]any{"note": "x"}, http.StatusForbidden)
 	lead.do("POST", V+"/campaigns/CMP-1/close", map[string]any{"note": "x"}, http.StatusForbidden)
-	if l := list(lettore.do("GET", V+"/campaigns?cve="+cve, nil, http.StatusOK)["items"]); len(l) != 1 || num(obj(obj(l[0])["summary"])["total"]) != 5 {
+	// Campagne e ricette sono di chi legge le vulnerabilità: il Lettore no (lettura per modulo).
+	lettore.do("GET", V+"/campaigns?cve="+cve, nil, http.StatusForbidden)
+	lettore.do("GET", V+"/recipes?package=MINIMATCH", nil, http.StatusForbidden)
+	if l := list(lead.do("GET", V+"/campaigns?cve="+cve, nil, http.StatusOK)["items"]); len(l) != 1 || num(obj(obj(l[0])["summary"])["total"]) != 5 {
 		t.Fatalf("elenco delle campagne: %s", jsonString(l))
 	}
-	if r := list(lettore.do("GET", V+"/recipes?package=MINIMATCH", nil, http.StatusOK)["items"]); len(r) != 1 || num(obj(r[0])["campaigns"]) != 1 {
+	if r := list(lead.do("GET", V+"/recipes?package=MINIMATCH", nil, http.StatusOK)["items"]); len(r) != 1 || num(obj(r[0])["campaigns"]) != 1 {
 		t.Fatalf("ricette del pacchetto: %s", jsonString(r))
 	}
 

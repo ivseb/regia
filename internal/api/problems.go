@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"regia/internal/engine"
 
 	"github.com/jackc/pgx/v5"
 
@@ -25,6 +26,10 @@ func (s *Server) problemRoutes(mux *http.ServeMux) {
 func (s *Server) problemContext(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*problems.Context, error) {
+		// Il contesto di un rilievo porta CVE, pacchetto e scadenza: è di chi legge le vulnerabilità.
+		if q.Get("kind") == "finding" && !seesVulns(p) {
+			return nil, engine.ErrForbidden
+		}
 		return s.prob.Context(langCtx(r.Context(), tx, p), tx, actorOf(r, p), q.Get("kind"), q.Get("ref"), q.Get("control"))
 	})
 }

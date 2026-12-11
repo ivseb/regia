@@ -61,12 +61,17 @@ type spaceScope struct {
 	hidden, granted []string
 	// confHidden: radici delle richieste riservate che l'attore non vede (riservatezza.go).
 	confHidden []string
+	// typeHidden: tipi che l'attore non legge per permesso (lettura_tipo.go); restano gli elementi in cui è coinvolto.
+	typeHidden []string
 }
 
 func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceScope, error) {
 	var sc spaceScope
 	var err error
 	if sc.confHidden, err = ConfHidden(ctx, tx, actor); err != nil {
+		return sc, err
+	}
+	if sc.typeHidden, err = hiddenTypeIDs(ctx, tx, actor); err != nil {
 		return sc, err
 	}
 	if actor.Has("*") {

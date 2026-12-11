@@ -56,7 +56,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	// Budget
 	mux.HandleFunc("GET /api/v1/budget/settings", inTenant(s.getBudgetSettings))
 	mux.HandleFunc("PUT /api/v1/budget/settings", inTenant(s.putBudgetSettings))
-	mux.HandleFunc("GET /api/v1/budget/periods", inTenant(s.listPeriods))
+	mux.HandleFunc("GET /api/v1/budget/periods", inTenant(internalOnly(s.listPeriods)))
 	mux.HandleFunc("POST /api/v1/budget/fiscal-years/{id}/periods", inTenant(s.generatePeriods))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/open", inTenant(s.openPeriod))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/root", inTenant(s.periodRoot))
@@ -65,7 +65,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/close", inTenant(s.closePeriod))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/undo-close", inTenant(s.undoClose))
 	mux.HandleFunc("GET /api/v1/budget/periods/{id}/closures", inTenant(s.listClosures))
-	mux.HandleFunc("GET /api/v1/budget/tree", inTenant(s.budgetTree))
+	mux.HandleFunc("GET /api/v1/budget/tree", inTenant(internalOnly(s.budgetTree)))
 	mux.HandleFunc("POST /api/v1/budget/allocations", inTenant(s.createAllocation))
 	mux.HandleFunc("GET /api/v1/budget/allocations/{id}", inTenant(s.getAllocation))
 	mux.HandleFunc("PATCH /api/v1/budget/allocations/{id}", inTenant(s.patchAllocation))
@@ -89,6 +89,14 @@ func (s *Server) orgUnits(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.fin.OrgUnits(r.Context(), tx, q.Get("q"), limit, q.Get("archived") == "1")
+		if err == nil && portalOnly(p) {
+			// Al richiedente servono i nomi delle unità, non i responsabili né quante persone hanno.
+			names := make([]nameOnly, len(items))
+			for i, u := range items {
+				names[i] = nameOnly{ID: u.ID, Code: u.Code, Name: u.Name}
+			}
+			return map[string]any{"items": names}, nil
+		}
 		return map[string]any{"items": items}, err
 	})
 }

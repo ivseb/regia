@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 )
 
 type ctxKey int
@@ -257,6 +258,23 @@ func can(perm string, h func(http.ResponseWriter, *http.Request, *auth.Principal
 		}
 		if !p.Can(perm) {
 			writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+perm, map[string]any{"perm": perm})
+			return
+		}
+		h(w, r, p)
+	})
+}
+
+// reads è can per le letture per modulo (rbac/letture.go): passa chi ha il permesso e chi amministra
+// l'organizzazione, che può sempre tutto.
+func reads(perm string, h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
+	return authed(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		if p.TenantID == "" {
+			writeProblem(w, r, http.StatusForbidden, "tenant.required", "nessun tenant attivo")
+			return
+		}
+		if !p.Can(perm) && !p.Can(rbac.TenantAdmin) {
+			writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden",
+				"serve il permesso «"+rbac.ReadName(perm)+"»: chiedilo a chi amministra l'organizzazione", map[string]any{"perm": perm})
 			return
 		}
 		h(w, r, p)

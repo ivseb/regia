@@ -1717,6 +1717,7 @@ export default {
   "configurazione.audit.action.role.create": "New role",
   "configurazione.audit.action.role.update": "Role edited",
   "configurazione.audit.action.role.delete": "Role deleted",
+  "configurazione.audit.action.role.notice_seen": "Role notice seen",
   "configurazione.audit.action.role.assign": "Role assigned",
   "configurazione.audit.action.role.unassign": "Role removed",
   "configurazione.audit.action.group.create": "New group",

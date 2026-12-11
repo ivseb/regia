@@ -17,7 +17,7 @@ import (
 //	DELETE /api/v1/config-owners/{id}                revoca (tenant.admin)
 //	GET    /api/v1/me/config                         cosa gestisce chi guarda (aree e oggetti)
 func (s *Server) configOwnerRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/config-owners", inTenant(s.listConfigOwners))
+	mux.HandleFunc("GET /api/v1/config-owners", inTenant(internalOnly(s.listConfigOwners)))
 	mux.HandleFunc("GET /api/v1/config-owners/objects", inTenant(s.configObjects))
 	mux.HandleFunc("POST /api/v1/config-owners", inTenant(s.addConfigOwner))
 	mux.HandleFunc("DELETE /api/v1/config-owners/{id}", inTenant(s.removeConfigOwner))

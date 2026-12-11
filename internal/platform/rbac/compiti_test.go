@@ -9,6 +9,8 @@ var notDuties = map[string]bool{
 	ProcessAdmin: true, FieldsAdmin: true, RequirementsAdmin: true, TenantAdmin: true,
 	ReleaseRead: true, DevsecopsWrite: true, DevsecopsGate: true, GRCCollect: true, AccessImport: true,
 	GRCRead: true, PrivacyRead: true, RiskReport: true, ContinuityAdmin: true,
+	// Le letture per modulo (letture.go) sono sola lettura, come grc.read e privacy.read.
+	RiskRead: true, IncidentRead: true, ProviderRead: true, VulnRead: true,
 }
 
 func TestDutiesCoverOperationalPermissions(t *testing.T) {

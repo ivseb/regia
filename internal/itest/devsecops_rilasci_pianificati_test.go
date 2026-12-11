@@ -76,7 +76,7 @@ func TestRilasciPianificati(t *testing.T) {
 	// --- Il ruolo di sistema: pianifica, collega e certifica, ma non ha i permessi delle macchine.
 	var perms []string
 	if err := d.Owner.QueryRow(ctx, "select permissions from roles where tenant_id = $1 and key = 'release_manager'", ten.TenantID).Scan(&perms); err != nil ||
-		strings.Join(perms, ",") != "element.read,comment.write,release.manage" {
+		strings.Join(perms, ",") != "element.read,comment.write,release.manage,incident.read,vuln.read" {
 		t.Fatalf("permessi del ruolo Release manager: %v %v", perms, err)
 	}
 

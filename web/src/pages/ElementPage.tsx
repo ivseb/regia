@@ -1580,17 +1580,28 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
   const remove = useInvioUnico({ mutationFn: () => fieldsApi.removeLink(refKey ?? "", l.relation_id ?? ""), onSuccess: (data) => refresh(data) });
   const removable = !!refKey && !!l.relation_id && !!l.can_remove;
   const manage = !!l.relation_id && !l.can_remove && l.manage ? l.manage : "";
-  const row = (
-    <Link to="/e/$key" params={{ key: l.key || l.id }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
+  const body = (
+    <>
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className={`shrink-0 font-mono text-[12px] ${closed ? "text-muted line-through" : "text-accent"}`}>{l.key}</span>
+        <span className={`shrink-0 font-mono text-[12px] ${closed ? "text-muted line-through" : l.no_access ? "text-muted" : "text-accent"}`}>{l.key}</span>
         <span className="min-w-0 break-words">{l.title}</span>
       </span>
       <span className="text-[11.5px] text-muted">
         {l.relation ? `${l.relation} · ` : ""}
         {l.state || l.type_name}
         {manage ? ` · ${t(`collegamenti.manage.${manage}` as Key)}` : ""}
+        {l.no_access ? ` · ${t("letture.link.noAccess")}` : ""}
       </span>
+    </>
+  );
+  // Un collegato che si vede solo in breve (lettura per modulo) non è un collegamento: non si aprirebbe.
+  const row = l.no_access ? (
+    <div className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg" aria-label={t("letture.link.noAccessAria", { key: l.key })}>
+      {body}
+    </div>
+  ) : (
+    <Link to="/e/$key" params={{ key: l.key || l.id }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
+      {body}
     </Link>
   );
   if (!removable) return row;

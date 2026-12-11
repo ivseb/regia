@@ -55,6 +55,8 @@ func TestGRCRischi(t *testing.T) {
 	add(slug, "im2", tenant.MemberInput{Roles: []string{"incident_manager"}, Groups: []string{"Incident management"}})
 	add(slug, "editor", tenant.MemberInput{Roles: []string{"editor"}})
 	add(slug, "viewer", tenant.MemberInput{Roles: []string{"viewer"}})
+	// Lettura per modulo (rbac/letture.go): i registri li legge il revisore; al lettore restano i suoi.
+	add(slug, "revisore", tenant.MemberInput{Roles: []string{"auditor"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)
@@ -76,6 +78,7 @@ func TestGRCRischi(t *testing.T) {
 	defer srv.Close()
 	u := func(name string) *user { return login(t, srv.URL, name+"@"+slug+".test", testPassword) }
 	admin, rm1, rm2, owner, im, editor, viewer := u("admin"), u("rm1"), u("rm2"), u("owner"), u("im"), u("editor"), u("viewer")
+	revisore := u("revisore")
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	runJob := func() risk.DeadlineReport {
@@ -260,7 +263,7 @@ func TestGRCRischi(t *testing.T) {
 	rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "In trattamento"}, http.StatusOK)
 
 	// --- Heatmap e registro con filtri ed export.
-	dash := viewer.do("GET", "/api/v1/risk/dashboard", nil, http.StatusOK)
+	dash := revisore.do("GET", "/api/v1/risk/dashboard", nil, http.StatusOK)
 	hm := obj(dash["heatmap"])
 	cellCount := func(cells []any, l, i float64) float64 {
 		for _, c := range cells {
@@ -277,7 +280,7 @@ func TestGRCRischi(t *testing.T) {
 	if over := list(dash["over_threshold"]); len(over) != 1 || obj(over[0])["key"] != r2Key {
 		t.Fatalf("rischi oltre la soglia: %s", jsonString(over))
 	}
-	reg := func(q string) []any { return list(viewer.do("GET", "/api/v1/risks"+q, nil, http.StatusOK)["items"]) }
+	reg := func(q string) []any { return list(revisore.do("GET", "/api/v1/risks"+q, nil, http.StatusOK)["items"]) }
 	if n := len(reg("")); n != 3 {
 		t.Fatalf("registro: %d rischi", n)
 	}
@@ -296,7 +299,7 @@ func TestGRCRischi(t *testing.T) {
 	if it := reg("?fase=In%20trattamento"); len(it) != 1 {
 		t.Fatalf("filtro per fase: %v", it)
 	}
-	out := viewer.raw("/api/v1/risks.csv?oltre_soglia=true", http.StatusOK)
+	out := revisore.raw("/api/v1/risks.csv?oltre_soglia=true", http.StatusOK)
 	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 2 || !strings.Contains(lines[0], "Punteggio residuo") || !strings.Contains(lines[1], r2Key) {
 		t.Fatalf("export del registro dei rischi: %q", out)
 	}
@@ -344,7 +347,7 @@ func TestGRCRischi(t *testing.T) {
 		p2["critical"] != false {
 		t.Fatalf("criticità calcolata: %v %v / %v", p1["critical"], p1["critical_reason"], p2["critical"])
 	}
-	if crit := list(viewer.do("GET", "/api/v1/ict/providers?critici=true", nil, http.StatusOK)["items"]); len(crit) != 1 || obj(crit[0])["key"] != p1Key {
+	if crit := list(revisore.do("GET", "/api/v1/ict/providers?critici=true", nil, http.StatusOK)["items"]); len(crit) != 1 || obj(crit[0])["key"] != p1Key {
 		t.Fatalf("fornitori critici: %v", crit)
 	}
 	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "critico: sì funzioni_critiche: 1 paese: IT", "element": p1Key}, http.StatusOK); f["result"] != true {
@@ -386,10 +389,10 @@ func TestGRCRischi(t *testing.T) {
 	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"notice_days": 90}, http.StatusOK); x["notice_days"] != float64(90) {
 		t.Fatalf("preavviso del contratto rimesso: %v", x["notice_days"])
 	}
-	if p := viewer.do("GET", "/api/v1/ict/providers/"+p2Key, nil, http.StatusOK); p["critical"] != true || !strings.Contains(p["critical_reason"].(string), "contratto") {
+	if p := revisore.do("GET", "/api/v1/ict/providers/"+p2Key, nil, http.StatusOK); p["critical"] != true || !strings.Contains(p["critical_reason"].(string), "contratto") {
 		t.Fatalf("fornitore critico per contratto: %v %v", p["critical"], p["critical_reason"])
 	}
-	if exp := list(viewer.do("GET", "/api/v1/ict/contracts?in_scadenza=true", nil, http.StatusOK)["items"]); len(exp) != 1 || obj(exp[0])["reference"] != "C-2025-07" {
+	if exp := list(revisore.do("GET", "/api/v1/ict/contracts?in_scadenza=true", nil, http.StatusOK)["items"]); len(exp) != 1 || obj(exp[0])["reference"] != "C-2025-07" {
 		t.Fatalf("contratti in scadenza: %v", exp)
 	}
 	// Il job avvisa una volta sola; il contratto lontano no.
@@ -404,24 +407,24 @@ func TestGRCRischi(t *testing.T) {
 	}
 
 	// --- Registro delle informazioni: colonne di default, scelte nella richiesta, configurate.
-	out = viewer.raw("/api/v1/ict/register.csv", http.StatusOK)
+	out = revisore.raw("/api/v1/ict/register.csv", http.StatusOK)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 3 || !strings.Contains(lines[0], "Codice LEI") || !strings.Contains(out, "C-2025-07") || !strings.Contains(out, "815600ABCDEF12345678") ||
 		!strings.Contains(out, "DE, IT") || !strings.Contains(out, "Server Nord (AT)") {
 		t.Fatalf("registro delle informazioni: %q", out)
 	}
-	out = viewer.raw("/api/v1/ict/register.csv?columns=fornitore.nome,fornitore.critico&grain=provider", http.StatusOK)
+	out = revisore.raw("/api/v1/ict/register.csv?columns=fornitore.nome,fornitore.critico&grain=provider", http.StatusOK)
 	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 3 || strings.TrimPrefix(lines[0], "\ufeff") != "Fornitore;Fornitore critico (calcolato)" ||
 		!strings.Contains(out, "Archivia Dati;sì") {
 		t.Fatalf("registro con colonne scelte: %q", out)
 	}
-	if code, _, _ := viewer.get("/api/v1/ict/register.csv?columns=fornitore.inventata"); code != http.StatusUnprocessableEntity {
+	if code, _, _ := revisore.get("/api/v1/ict/register.csv?columns=fornitore.inventata"); code != http.StatusUnprocessableEntity {
 		t.Fatalf("colonna sconosciuta: %d", code)
 	}
 	st := obj(cfg["settings"])
 	st["register_columns"] = []any{map[string]any{"key": "contratto.riferimento", "label": "Contratto"}, map[string]any{"key": "fornitore.nome"}}
 	rm1.do("PUT", "/api/v1/risk-config/settings", st, http.StatusOK)
-	if out := viewer.raw("/api/v1/ict/register.csv", http.StatusOK); !strings.HasPrefix(strings.TrimPrefix(out, "\ufeff"), "Contratto;Fornitore\r\n") &&
+	if out := revisore.raw("/api/v1/ict/register.csv", http.StatusOK); !strings.HasPrefix(strings.TrimPrefix(out, "\ufeff"), "Contratto;Fornitore\r\n") &&
 		!strings.HasPrefix(strings.TrimPrefix(out, "\ufeff"), "Contratto;Fornitore\n") {
 		t.Fatalf("colonne configurate: %q", out)
 	}
@@ -529,7 +532,7 @@ func TestGRCRischi(t *testing.T) {
 	if !hasRiskNote(im, "notification_overdue") {
 		t.Fatalf("avviso della notifica scaduta: %v", im.notes())
 	}
-	if dash := viewer.do("GET", "/api/v1/risk/dashboard", nil, http.StatusOK); len(list(dash["open_incidents"])) != 1 || len(list(dash["open_notifications"])) != 5 ||
+	if dash := revisore.do("GET", "/api/v1/risk/dashboard", nil, http.StatusOK); len(list(dash["open_incidents"])) != 1 || len(list(dash["open_notifications"])) != 5 ||
 		obj(list(dash["open_incidents"])[0])["next_stage"] != "NIS2 · incidenti significativi · Preallarme" {
 		t.Fatalf("cruscotto degli incidenti: %s", jsonString(dash["open_incidents"]))
 	}
@@ -546,7 +549,7 @@ func TestGRCRischi(t *testing.T) {
 	im.do("POST", "/api/v1/incidents/"+incKey+"/events", map[string]any{"kind": "update", "text": "Failover sul sito secondario"}, http.StatusOK)
 	im.do("POST", "/api/v1/incidents/"+incKey+"/events", map[string]any{"kind": "update", "text": "Nel futuro", "at": detected.Add(48 * time.Hour).Format(time.RFC3339)}, http.StatusUnprocessableEntity)
 	im.do("POST", "/api/v1/incidents/"+incKey+"/links", map[string]any{"target": r1Key}, http.StatusOK)
-	if r := viewer.do("GET", "/api/v1/risks/"+r1Key, nil, http.StatusOK); len(list(r["incidents"])) != 1 {
+	if r := revisore.do("GET", "/api/v1/risks/"+r1Key, nil, http.StatusOK); len(list(r["incidents"])) != 1 {
 		t.Fatalf("rischio concretizzato: %v", r["incidents"])
 	}
 	im.do("POST", "/api/v1/elements/"+eid(incKey)+"/transitions", map[string]any{"to": "In gestione"}, http.StatusOK)

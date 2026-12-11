@@ -19,11 +19,11 @@ import (
 func (s *Server) devsecopsFixRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/fix-attempts", can(rbac.DevsecopsWrite, s.dsoPushFixAttempt))
 	mux.HandleFunc("GET /api/v1/devsecops/fix-locks", inTenant(s.dsoFixLocks))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/fixes", inTenant(s.vulnFixes))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/fixes/{id}", inTenant(s.vulnFix))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/fixes", reads(rbac.VulnRead, s.vulnFixes))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/fixes/{id}", reads(rbac.VulnRead, s.vulnFix))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/fixes/{id}/decision", inTenant(s.vulnDecideFix))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/fixes/{id}/withdraw", inTenant(s.vulnWithdrawFix))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/override-debts", inTenant(s.vulnOverrideDebts))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/override-debts", reads(rbac.VulnRead, s.vulnOverrideDebts))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/config/fix-policy", inTenant(s.vulnFixPolicy))
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/fix-policy", inTenant(s.vulnSaveFixPolicy))
 }

@@ -9,17 +9,20 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/rbac"
 )
 
 // I pannelli DevSecOps. Il server manda codici e numeri: le frasi le compone la pagina, nella lingua
 // di chi legge.
 
 func (s *Server) boardRoutes(mux *http.ServeMux) {
-	read := func(path string, f func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error)) {
-		mux.HandleFunc("GET /api/v1/devsecops/"+path, inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	type board = func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error)
+	serve := func(f board) func(http.ResponseWriter, *http.Request, *auth.Principal) {
+		return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 			tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return f(tx, r, actorOf(r, p), boardFilter(r)) })
-		}))
+		}
 	}
+	read := func(path string, f board) { mux.HandleFunc("GET /api/v1/devsecops/"+path, inTenant(serve(f))) }
 	read("dashboard", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		days := 0
 		if v := r.URL.Query().Get("days"); v != "" {
@@ -42,9 +45,10 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 	read("release-board", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.ReleaseBoardOf(r.Context(), tx, a, fl)
 	})
-	read("interventions", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	// Gli interventi sono le vulnerabilità viste per rimedio (pacchetto, CVE, scadenza): di chi le legge.
+	mux.HandleFunc("GET /api/v1/devsecops/interventions", reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.InterventionsOf(r.Context(), tx, a, devsecops.InterventionFilter{MatrixFilter: fl, Severity: r.URL.Query().Get("severity")})
-	})
+	})))
 	read("journeys", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		items, err := s.dso.JourneysOf(r.Context(), tx, a, fl.Application)
 		return map[string]any{"items": items}, err

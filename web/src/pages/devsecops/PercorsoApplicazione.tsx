@@ -1,6 +1,8 @@
 // Il percorso di un'applicazione (/devsecops/applicazioni/$key): in cima che cosa gira in ogni ambiente e a che punto è
 // ogni ramo, con la sicurezza di oggi (StatoInstallazioni.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
 // tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
+import { useMe } from "../../shell";
+import { reads } from "../../letture";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
@@ -64,7 +66,9 @@ function Componente({ p, solo }: { p: Percorso; solo: boolean }) {
 
 export function PercorsoApplicazionePage({ application }: { application: string }) {
   const q = useQuery({ queryKey: ["pannelli", "percorso", application], queryFn: () => pannelliApi.percorsi(application) });
-  const v = useQuery({ queryKey: ["pannelli", "interventi", "app", application], queryFn: () => pannelliApi.interventi({ application }) });
+  // Gli interventi sono le vulnerabilità viste per rimedio: li chiede solo chi le legge (lettura per modulo).
+  const canVuln = reads(useMe().data?.active_tenant?.permissions ?? [], "vuln.read");
+  const v = useQuery({ queryKey: ["pannelli", "interventi", "app", application], queryFn: () => pannelliApi.interventi({ application }), enabled: canVuln });
   const items = q.data?.items ?? [];
   const interventi = (v.data?.items ?? []).filter((i) => i.state !== "nofix");
   const titolo = items.find((i) => i.application)?.application ?? application;

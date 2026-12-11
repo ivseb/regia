@@ -1218,6 +1218,14 @@ func (s *Service) NotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.notification(ctx, tx, n.ID, false)
 }
 
+// OpenNotificationsFor è OpenNotifications per una persona: serve la lettura degli incidenti (incident.read).
+func (s *Service) OpenNotificationsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Notification, error) {
+	if err := requireType(actor, IncidentType); err != nil {
+		return nil, err
+	}
+	return s.OpenNotifications(ctx, tx)
+}
+
 // OpenNotifications elenca le notifiche da inviare di tutti gli incidenti, per scadenza.
 func (s *Service) OpenNotifications(ctx context.Context, tx pgx.Tx) ([]Notification, error) {
 	rows, err := tx.Query(ctx, selectNotification+` where n.status in ('pending', 'draft') order by n.due_at nulls last, n.ordinal limit 200`)
@@ -1580,10 +1588,11 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
+	args := []any{strings.TrimSpace(q), open, major}
 	rows, err := tx.Query(ctx, selectIncident+`
 		where ($1 = '' or e.title ilike '%' || $1 || '%' or (e.ref) ilike $1)
-		  and (not $2 or coalesce(o.category, '') not in ('done', 'cancelled')) and (not $3 or x.is_major)
-		order by x.detected_at desc limit 500`, strings.TrimSpace(q), open, major)
+		  and (not $2 or coalesce(o.category, '') not in ('done', 'cancelled')) and (not $3 or x.is_major)`+ownOnly(actor, IncidentType, &args)+`
+		order by x.detected_at desc limit 500`, args...)
 	if err != nil {
 		return nil, err
 	}

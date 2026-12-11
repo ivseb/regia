@@ -493,6 +493,12 @@ type VulnDetail struct {
 }
 
 // VulnDetail legge una vulnerabilità.
+// AssignedTo dice se la vulnerabilità è assegnata al membro: chi non legge le vulnerabilità (vuln.read)
+// apre solo le sue.
+func (d *VulnDetail) AssignedTo(memberID string) bool {
+	return d != nil && memberID != "" && d.AssigneeID != nil && *d.AssigneeID == memberID
+}
+
 func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*VulnDetail, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden

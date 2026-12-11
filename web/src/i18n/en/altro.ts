@@ -216,6 +216,7 @@ export default {
   "altro.select.entity.unit": "Search for an organizational unit",
   "altro.select.entity.application": "Search for an application",
   "altro.select.entity.supplier": "Search for a supplier",
+  "altro.select.entity.risk": "Search for a risk by key or title",
   "altro.select.entity.element": "Search by key or title",
   "altro.query.kind.field": "field",
   "altro.query.kind.value": "value",

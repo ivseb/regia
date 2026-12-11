@@ -23,9 +23,12 @@ type Dashboard struct {
 	Notifications []Notification  `json:"open_notifications"`
 	Settings      *Settings       `json:"settings"`
 	Can           map[string]bool `json:"can"`
+	// Sees: che cosa l'attore legge per permesso (risks, incidents, providers). Il resto non c'è: la
+	// pagina mostra solo i riquadri di ciò che si legge.
+	Sees map[string]bool `json:"sees"`
 }
 
-// DashboardView calcola il cruscotto (element.read).
+// DashboardView calcola il cruscotto (element.read): ogni riquadro con la lettura del suo modulo.
 func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Dashboard, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -33,7 +36,9 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	d := &Dashboard{OverThreshold: []RiskItem{}, Overdue: []RiskItem{}, Can: map[string]bool{
 		"risk": actor.Has(PermAdmin), "incident": canReport(actor), "manage_incidents": actor.Has(PermIncident),
 		// report_risk: «Segnala un rischio» anche dal cruscotto (quinta ondata).
-		"report_risk": canReportRisk(actor)}}
+		"report_risk": canReportRisk(actor)},
+		Critical: []Provider{}, Expiring: []Contract{}, Incidents: []IncidentItem{}, Notifications: []Notification{},
+		Sees: map[string]bool{"risks": seesAll(actor, RiskType), "incidents": seesAll(actor, IncidentType), "providers": seesAll(actor, ProviderType)}}
 	var err error
 	if d.Settings, err = loadSettings(ctx, tx); err != nil {
 		return nil, err
@@ -42,14 +47,16 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if len(ms) > 0 {
+	if len(ms) > 0 && d.Sees["risks"] {
 		if d.Heatmap, err = s.HeatmapOf(ctx, tx, ms[0]); err != nil {
 			return nil, err
 		}
 	}
-	reg, err := s.Risks(ctx, tx, actor, RiskFilter{Phase: "aperti"})
-	if err != nil {
-		return nil, err
+	reg := &RiskRegister{}
+	if d.Sees["risks"] {
+		if reg, err = s.Risks(ctx, tx, actor, RiskFilter{Phase: "aperti"}); err != nil {
+			return nil, err
+		}
 	}
 	d.OpenRisks = len(reg.Items)
 	for _, it := range reg.Items {
@@ -63,25 +70,28 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 			d.Overdue = append(d.Overdue, it)
 		}
 	}
-	provs, err := s.Providers(ctx, tx, actor, "", false)
-	if err != nil {
-		return nil, err
-	}
-	d.Providers = len(provs)
-	d.Critical = []Provider{}
-	for _, p := range provs {
-		if p.Critical {
-			d.Critical = append(d.Critical, p)
+	if d.Sees["providers"] {
+		provs, err := s.Providers(ctx, tx, actor, "", false)
+		if err != nil {
+			return nil, err
+		}
+		d.Providers = len(provs)
+		for _, p := range provs {
+			if p.Critical {
+				d.Critical = append(d.Critical, p)
+			}
+		}
+		if d.Expiring, err = s.Contracts(ctx, tx, actor, "", true); err != nil {
+			return nil, err
 		}
 	}
-	if d.Expiring, err = s.Contracts(ctx, tx, actor, "", true); err != nil {
-		return nil, err
-	}
-	if d.Incidents, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
-		return nil, err
-	}
-	if d.Notifications, err = s.OpenNotifications(ctx, tx); err != nil {
-		return nil, err
+	if d.Sees["incidents"] {
+		if d.Incidents, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
+			return nil, err
+		}
+		if d.Notifications, err = s.OpenNotifications(ctx, tx); err != nil {
+			return nil, err
+		}
 	}
 	return d, nil
 }

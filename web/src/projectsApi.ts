@@ -206,6 +206,8 @@ export type ItemRef = {
   via?: string;
   /** Per un rischio: il collegamento al progetto l'ha messo chi guarda. */
   own_link?: boolean;
+  /** Per un rischio: si vede in breve, ma chi guarda non può aprirlo (lettura per modulo). */
+  no_access?: boolean;
 };
 
 export type Blocked = { item: ItemRef; waits_on: ItemRef; reason: "waiting" | "violated"; dep_kind: DepKind };

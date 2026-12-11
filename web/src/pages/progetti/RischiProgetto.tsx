@@ -54,7 +54,7 @@ export function RiskAdd({ refKey }: { refKey: string }) {
             if (pick) link.mutate(pick);
           }}
         >
-          <EntitySelect kind="element" types={["risk"]} className="field max-w-sm" aria-label={t("progetti.gestibili.risk.search")} placeholder={t("progetti.gestibili.risk.search")} value={pick} onChange={setPick} data-testid="rischi-cerca" />
+          <EntitySelect kind="risk" className="field max-w-sm" aria-label={t("progetti.gestibili.risk.search")} placeholder={t("progetti.gestibili.risk.search")} value={pick} onChange={setPick} data-testid="rischi-cerca" />
           <button className="btn btn-primary touch-44" disabled={!pick || link.isPending}>
             {t("progetti.gestibili.risk.attach")}
           </button>
@@ -79,7 +79,7 @@ export function RisksList({ refKey, risks, canManage, canLink }: { refKey: strin
         <ul className="m-0 list-none p-0">
           {risks.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-1">
-              <ItemLink itemKey={r.key} title={r.title} />
+              <ItemLink itemKey={r.key} title={r.title} noAccess={r.no_access} />
               {(canManage || (canLink && r.own_link)) && (
                 <ConfirmStep
                   primary={false}
