@@ -467,7 +467,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted">
           <TypeMark type={el.type} />
           {el.type === "business_request" ? (
-            <Link to="/richieste" className="text-muted no-underline hover:text-fg">demand</Link>
+            <Link to="/richieste" className="text-muted no-underline hover:text-fg">{t("shell.nav.section.demand").toLocaleLowerCase()}</Link>
           ) : (
             // In minuscolo, come il percorso in testa alle altre pagine («rischi e conformità / conformità»).
             tn.name(el.type, el.type_name).toLocaleLowerCase()
