@@ -109,13 +109,15 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if name == "" {
 		return engine.InvalidCode("validation.approval.reassign_member", "member_id", "scegli una persona attiva dell'organizzazione")
 	}
-	if s.separate[st.subject] && st.requestedBy == memberID {
+	// Chi amministra può prendere il passo su di sé anche se ha chiesto lui l'approvazione: lo decide d'ufficio.
+	toSelf := AdminDecides(actor) && memberID == actor.MemberID
+	if s.separate[st.subject] && st.requestedBy == memberID && !toSelf {
 		return engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
 	}
 	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
 	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
 		return err
-	} else if why != "" {
+	} else if why != "" && !toSelf {
 		return engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
 			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
 	}

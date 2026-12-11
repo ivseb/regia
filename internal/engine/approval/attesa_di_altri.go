@@ -29,7 +29,8 @@ type WaitingItem struct {
 	// Who: i nomi di chi deve decidere adesso (persone, gruppi, organi).
 	Who []string `json:"who"`
 	// OnMe: tra chi deve decidere adesso c'è l'attore stesso (anche per un gruppo, un organo con voto o una
-	// delega). Una richiesta che aspetta me non è «in attesa di altri» (N7).
+	// delega) e può decidere. Una richiesta che aspetta me non è «in attesa di altri» (N7); ma chi l'ha
+	// chiesta di solito non la decide, e allora resta qui: altrimenti non si leggerebbe da nessuna parte.
 	OnMe bool `json:"on_me"`
 }
 
@@ -68,8 +69,20 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		if out[i].OnMe, err = actorAmong(ctx, tx, actor.MemberID, members, groups, bodies); err != nil {
 			return nil, err
 		}
+		if out[i].OnMe && !AdminDecides(actor) {
+			if out[i].OnMe, err = aloneInOrg(ctx, tx); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
+}
+
+// aloneInOrg: nell'organizzazione c'è una sola persona attiva, e la separazione dei passi non si applica (excludedWhy).
+func aloneInOrg(ctx context.Context, tx pgx.Tx) (bool, error) {
+	var alone bool
+	err := tx.QueryRow(ctx, `select count(*) <= 1 from members where status = 'active'`).Scan(&alone)
+	return alone, err
 }
 
 // actorAmong dice se la persona è tra chi deve decidere: per nome, per un suo gruppo o per un organo in cui vota.

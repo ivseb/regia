@@ -17,6 +17,7 @@ import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./Node
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
 import { FinanceTabs } from "../portafoglio-ui";
+import { ApriApprovazione } from "../BudgetChiDecide";
 
 type Tab = "history" | "distribute" | "transfer" | "add" | "details" | "budgets";
 type Edit = { id: string; cents: number | null };
@@ -575,6 +576,7 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
                 <td className={`px-2 py-1 ${x.status === "pending" ? "text-accent" : x.status === "rejected" ? "text-muted" : ""}`}>
                   {t(`budget.transfers.st.${x.status}`)}
                   {x.status === "pending" && x.approval_kind !== "none" && <span className="block text-[11px] text-muted">{t(`budget.transfers.by.${x.approval_kind}`)}</span>}
+                  {x.status === "pending" && x.approval_element && <ApriApprovazione elementKey={x.approval_element} />}
                 </td>
                 <td className="hidden px-2 py-1 text-muted md:table-cell">{x.reason}</td>
               </tr>

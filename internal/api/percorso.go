@@ -315,7 +315,7 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 					continue
 				}
 				a.Waiting = append(a.Waiting, st.Approver)
-				if st.CanDecide && !st.ByAdmin { // d'ufficio non è «tocca a te»
+				if st.Yours() {
 					a.CanDecide = true
 				}
 			}

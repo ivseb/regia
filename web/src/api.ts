@@ -360,6 +360,8 @@ export type InboxItem = {
   element_type?: string;
   timesheet_member: string | null;
   timesheet_week: string | null;
+  /** L'hai chiesto tu (o ne hai deciso un altro passo): da amministratore lo decidi d'ufficio. */
+  by_admin?: boolean;
   /** Nome di chi sostituisci, se il passo arriva solo per sostituzione. */
   on_behalf_of?: string | null;
 };
@@ -2255,6 +2257,8 @@ export type AllocationTransfer = {
   approval_kind: "none" | "manager" | "body";
   approver_member_id: string | null;
   approval_request_id: string | null;
+  /** L'elemento su cui si decide l'approvazione. */
+  approval_element: string | null;
   created_by: string | null;
   created_at: string;
   decided_at: string | null;

@@ -5,6 +5,15 @@ import type { Source } from "../types";
 
 export default {
   "separazione.byAdmin": "Questo passo non è tuo: lo decidi d'ufficio, da amministratore. La decisione resta segnata così nella storia e nell'audit.",
+  "separazione.byAdmin.requested": "L'approvazione l'hai chiesta tu: da amministratore la puoi decidere lo stesso, d'ufficio. La decisione resta segnata così nella storia e nell'audit.",
+  "separazione.byAdmin.decided": "Hai già deciso un altro passo: da amministratore puoi decidere anche questo, d'ufficio. La decisione resta segnata così nella storia e nell'audit.",
+  "separazione.byAdmin.approve": "Approva d'ufficio",
+  "separazione.aspetta": "L'approvazione «{stage}» aspetta {who}",
+  "separazione.puoi": "Da amministratore la puoi decidere tu, d'ufficio.",
+  "separazione.decidi": "Decidi d'ufficio",
+  "separazione.dafare": "L'hai chiesta tu: la decidi d'ufficio, con una motivazione",
+  "separazione.apri": "Apri l'approvazione",
+  "separazione.byAdmin.why": "Perché decidi d'ufficio (resta nella storia)",
   "separazione.byAdmin.reason": "Perché decidi d'ufficio (lo legge chi avrebbe deciso)",
   "separazione.notYou.decided": "Hai già deciso un altro passo di questa approvazione: questo lo decidono gli altri del passo o il loro sostituto.",
   "separazione.notYou.requested": "Hai chiesto tu questa approvazione: la decidono gli altri del passo o il loro sostituto.",

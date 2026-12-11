@@ -22,6 +22,7 @@ import { RemedyOpen, actionText } from "./Scheda";
 import { withoutBlocked } from "./blocco";
 import { FaseChip } from "../faseChip";
 import type { TabKey } from "./ElementPage";
+import { yourApproval } from "./DecidiPasso";
 
 // ---------------------------------------------------------------------
 // Pezzi comuni
@@ -183,7 +184,7 @@ function Where({ detail, extra }: { detail: ElementDetail; extra?: ReactNode }) 
 /** La decisione che aspetta proprio te, dalla richiesta di approvazione in corso. */
 function MyDecision({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKey) => void }) {
   const t = useT();
-  const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide && !s.by_admin));
+  const waiting = yourApproval(detail);
   if (!waiting) return null;
   return (
     <Todo
@@ -251,7 +252,7 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
   const d = detail.demand;
   const key = detail.element.key || detail.element.id;
   const mine = s.missing.filter((a) => a.mine && a.kind !== "decision");
-  const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide && !x.by_admin));
+  const decision = !!yourApproval(detail);
   // Un passaggio bloccato si legge in cima, sotto i pulsanti, con il rimedio: qui solo il rimando (è dell'attore).
   const { rest: others, blocked } = withoutBlocked(s.missing.filter((a) => !a.mine && a.kind !== "decision"));
   const next = others[0];
@@ -355,7 +356,7 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
   const n = o.numbers;
   const waiting = useQuery({ queryKey: ["project-waiting", key], queryFn: () => dafareApi.supplierWaiting(key), retry: false });
   const toDecide = (waiting.data?.items ?? []).filter((x) => x.can_decide).length;
-  const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide && !x.by_admin));
+  const decision = !!yourApproval(detail);
   const b = n.budget;
   const target = o.project.target;
   // Il passaggio principale che la persona può fare (lo stesso in testata) e ciò che non torna nel progetto.

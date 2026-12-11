@@ -58,6 +58,7 @@ export function Inbox() {
                         {it.title}
                       </Link>
                       {it.on_behalf_of && <OnBehalf name={it.on_behalf_of} />}
+                      {it.by_admin && <span className="block text-[12.5px] text-flag">{t("separazione.dafare")}</span>}
                     </td>
                     <td className="hidden px-3 py-2.5 sm:table-cell">{it.stage}</td>
                   </>

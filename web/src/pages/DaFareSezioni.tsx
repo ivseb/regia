@@ -23,6 +23,7 @@ import { RemedyButton } from "./Rimedio";
 import { RemindApproval } from "./RitiraApprovazione";
 import { dutyName } from "../chiFaCosa";
 import { CloseAskedActions, MeetingProposalActions } from "./DaFareChiusura";
+import { useMe } from "../shell";
 
 /**
  * Da quanto qualcosa aspetta: «2 minuti», «3 ore», «5 giorni» (per «In attesa da …», non «… fa»).
@@ -172,7 +173,9 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "breach":
       return <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>{children}</Link>;
     case "waiting_approval":
-      return it.key ? <Link to={it.note === "kb_document" ? "/documenti/$key" : "/e/$key"} params={{ key: it.key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+      if (!it.key) return <span className={className}>{children}</span>;
+      if (it.note === "kb_document") return <Link to="/documenti/$key" params={{ key: it.key }} className={className}>{children}</Link>;
+      return <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "approvazioni" }} className={className}>{children}</Link>;
     case "audit":
     case "audit_watch":
       return it.context_key ? <Link to="/e/$key" params={{ key: it.context_key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
@@ -446,6 +449,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
 /** «In attesa di altri»: il «Sollecita» di sempre (RemindApproval) e il collegamento alla pagina. La scadenza è già nei chip. */
 function WaitingActions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
+  const admin = !!useMe().data?.active_tenant?.permissions.some((p) => p === "tenant.admin" || p === "*");
   const refresh = useRefreshTodo();
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -457,7 +461,8 @@ function WaitingActions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) =
         }}
       />
       <Target it={it} className="btn btn-quiet touch-44 no-underline">
-        {t("firma.voce.apri")}
+        {/* Chi amministra non aspetta per forza: nella pagina trova i pulsanti per decidere d'ufficio. */}
+        {admin ? t("separazione.decidi") : t("firma.voce.apri")}
       </Target>
     </div>
   );

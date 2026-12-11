@@ -34,7 +34,7 @@ test("l'amministratore trova la richiesta tra le approvazioni ferme e la approva
   await row.getByRole("link").click();
 
   await expect(page.getByTestId("passo-d-ufficio")).toContainText("lo decidi d'ufficio, da amministratore");
-  await page.getByRole("button", { name: "Approva", exact: true }).click();
+  await page.getByRole("button", { name: "Approva d'ufficio", exact: true }).click();
   // «Approva» non decide subito: chiede la motivazione.
   const reason = page.getByLabel("Perché decidi d'ufficio (lo legge chi avrebbe deciso)");
   await expect(reason).toBeVisible();

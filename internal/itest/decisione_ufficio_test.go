@@ -75,7 +75,7 @@ func TestDecisioneDUfficio(t *testing.T) {
 		t.Fatalf("chi non amministra non vede le approvazioni aperte: %v", got)
 	}
 	// Senza motivazione la decisione d'ufficio si rifiuta.
-	if r := decideWith(admin, s, "  ", http.StatusUnprocessableEntity); !strings.Contains(fmt.Sprint(r), "validation.approval.admin_reason") {
+	if r := decideWith(admin, s, "  ", http.StatusUnprocessableEntity); !strings.Contains(fmt.Sprint(r), "validation.by_admin_reason") {
 		t.Fatalf("serve la motivazione: %v", r)
 	}
 	decide(admin, s, http.StatusNoContent)

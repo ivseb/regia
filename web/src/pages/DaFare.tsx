@@ -329,7 +329,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
     if (choice === "approved_with_conditions") form.current?.querySelector<HTMLInputElement>("[data-testid=condizioni-input] input")?.focus();
     else if (choice) input.current?.focus();
   }, [choice]);
-  const needsText = choice !== null && choice !== "approved" && !withConds;
+  // D'ufficio la motivazione serve sempre: si scrive qui, senza un secondo riquadro dopo «Invia».
+  const needsText = choice !== null && (!!d.by_admin || (choice !== "approved" && !withConds));
   const condsOk = conds.some((c) => c.text.trim());
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -338,7 +339,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
     if (withConds && !condsOk) return;
     decide.mutate({ decision: choice, note: text.trim() });
   };
-  const noteLabel = choice === "approved" || withConds ? t("dafare.note.optional") : t("dafare.note.reason");
+  const noteLabel = d.by_admin ? t("separazione.byAdmin.why") : choice === "approved" || withConds ? t("dafare.note.optional") : t("dafare.note.reason");
   const cum = d.cumulative_cents;
   const what = decisionWhat(t, d);
   const changeBox = d.change ? (
@@ -391,6 +392,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       </div>
       <div className="flex flex-wrap gap-1.5">
         {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
+        {d.by_admin && <Chip tone="flag">{t("separazione.dafare")}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
         {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta (C26). */}
         {d.amount_cents != null && d.amount_cents > 0 && (
@@ -455,7 +457,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
                 className={`btn ${x.quiet ? "btn-quiet" : ""} ${choice === x.key ? "btn-primary" : ""}`}
                 onClick={() => setChoice(choice === x.key ? null : x.key)}
               >
-                {t(x.label)}
+                {t(d.by_admin && x.key === "approved" ? "separazione.byAdmin.approve" : x.label)}
               </button>
             ))}
           </div>

@@ -660,6 +660,10 @@ func meetingAuthority(ctx context.Context, tx pgx.Tx, stepID, meetingID, memberI
 	return ok, err
 }
 
+// Yours: il passo tocca a chi guarda. Lo è anche quello che un amministratore decide d'ufficio perché ha chiesto lui
+// l'approvazione pur essendo tra chi decide; non lo è il passo di altri, che può decidere ma non gli tocca.
+func (v StepView) Yours() bool { return v.CanDecide && (!v.ByAdmin || v.NotYou != "") }
+
 // Decide registra la decisione e, se il passo chiude la richiesta, fa avanzare lo stato.
 func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, in DecideInput) error {
 	in.Comment, in.Conditions = strings.TrimSpace(in.Comment), strings.TrimSpace(in.Conditions)
@@ -740,9 +744,16 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		if in.Comment == "" {
 			in.Comment = engine.ByAdminReasonOf(ctx)
 		}
-		// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go).
+		// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go). Il codice è
+		// quello di ogni azione d'ufficio: il client la chiede nel dialogo unico, da qualunque pagina si decida.
 		if in.Comment == "" {
-			return engine.InvalidCode("validation.approval.admin_reason", "comment", "scrivi perché decidi d'ufficio: resta nella storia della richiesta e la legge chi avrebbe deciso")
+			who := ""
+			if why == "" { // se l'attore è tra chi decide, «al posto di …» farebbe il suo nome
+				if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&who); err != nil {
+					return err
+				}
+			}
+			return engine.ErrByAdminReason(who)
 		}
 		byAdmin, onBehalfOf = true, nil
 		if err := notifyByAdmin(ctx, tx, actor, stepID, reqID, elementID, stage, in.Decision, in.Comment); err != nil {
@@ -905,7 +916,8 @@ type StepView struct {
 	// OnBehalfOf: nome di chi l'attore sostituisce, se può decidere il passo solo per sostituzione.
 	OnBehalfOf *string `json:"on_behalf_of,omitempty"`
 	// NotYou: l'attore sarebbe tra chi decide il passo ma non può, e perché: «requested» (ha chiesto
-	// l'approvazione) o «decided» (ne ha deciso un altro passo). Decidono gli altri o il loro sostituto.
+	// l'approvazione) o «decided» (ne ha deciso un altro passo). Decidono gli altri o il loro sostituto;
+	// con ByAdmin lo decide lo stesso lui, d'ufficio, perché amministra l'organizzazione.
 	NotYou string `json:"not_you,omitempty"`
 	// ByAdmin: l'attore può decidere il passo solo d'ufficio, da amministratore dell'organizzazione.
 	ByAdmin bool `json:"by_admin,omitempty"`
@@ -1016,7 +1028,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 						}
 					} else if AdminDecides(actor) {
 						// Decisione d'ufficio (Decide): l'interfaccia lo dice prima di far decidere.
-						steps[j].CanDecide, steps[j].ByAdmin, steps[j].NotYou = true, true, ""
+						steps[j].CanDecide, steps[j].ByAdmin = true, true
 					}
 				}
 			}
@@ -1054,6 +1066,9 @@ type InboxItem struct {
 	TimesheetWeek   *string `json:"timesheet_week"`
 	// ElementType: chiave del tipo dell'elemento (project, page…): il portale sceglie dove far firmare.
 	ElementType string `json:"element_type"`
+	// ByAdmin: l'attore è tra chi decide il passo ma ha chiesto lui l'approvazione (o ne ha deciso un altro
+	// passo): lo decide d'ufficio, perché amministra l'organizzazione. Agli altri il passo non arriva.
+	ByAdmin bool `json:"by_admin,omitempty"`
 	// OnBehalfOf: nome di chi l'attore sostituisce, se il passo arriva solo per sostituzione (sostituti.go).
 	OnBehalfOf *string `json:"on_behalf_of" db:"-"`
 }
@@ -1081,33 +1096,40 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		)
 		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, ''), rq.stage, rq.amount_cents, rq.requested_at,
 		       coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
-		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, '')
+		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, ''), x.excluded
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 			and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id and sg.member_id = $1::uuid)
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-			-- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva
-			and ((select count(*) from members where status = 'active') <= 1 or (rq.requested_by is distinct from $1::uuid
-			and not exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
-				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped'))))
+		-- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva; chi amministra
+		-- li riceve lo stesso e li decide d'ufficio (ByAdmin)
+		cross join lateral (select ((select count(*) from members where status = 'active') > 1 and (rq.requested_by is not distinct from $1::uuid
+			or exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
+				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped')))) as excluded) x
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
-		where (e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet'
+		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet')
 		order by rq.requested_at
-		limit 500`, actor.MemberID)
+		limit 500`, actor.MemberID, AdminDecides(actor))
 	if err != nil {
 		return nil, err
 	}
 	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[InboxItem])
+	if err != nil {
+		return nil, err
+	}
+	if out, err = withoutPrepared(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	if out, err = markOnBehalf(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []InboxItem{}
 	}
-	if err == nil {
-		out, err = markOnBehalf(ctx, tx, actor, out)
-	}
-	return out, err
+	return out, nil
 }
 
 func nullable(s string) any {
@@ -1115,4 +1137,26 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
+}
+
+// withoutPrepared toglie dalla casella i passi che l'attore non può decidere perché ha preparato ciò che si
+// approva (RegisterPreparers: il budget), come farebbe Decide; a chi amministra restano, d'ufficio.
+func withoutPrepared(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []InboxItem) ([]InboxItem, error) {
+	out := items[:0]
+	for _, it := range items {
+		if _, special := preparersSQL[it.ApprovalSubject]; special && !it.ByAdmin {
+			why, err := excludedWhy(ctx, tx, it.StepID, actor.MemberID)
+			if err != nil {
+				return nil, err
+			}
+			if why != "" {
+				if !AdminDecides(actor) {
+					continue
+				}
+				it.ByAdmin = true
+			}
+		}
+		out = append(out, it)
+	}
+	return out, nil
 }

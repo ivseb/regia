@@ -531,7 +531,7 @@ func scanProposal(r pgx.CollectableRow) (proposalRow, error) {
 func (f *FourEyes) decorate(ctx context.Context, tx pgx.Tx, actor Actor, x *proposalRow) (visible bool, err error) {
 	mine := IsUUID(actor.MemberID) && x.ProposedByID != nil && *x.ProposedByID == actor.MemberID
 	admin := actor.Has(permTenantAdminKey)
-	x.CanWithdraw = mine && x.Status == "pending"
+	x.CanWithdraw = (mine || ActsAsAdmin(actor)) && x.Status == "pending" // chi amministra la ritira d'ufficio (Withdraw)
 	h, herr := f.handler(x.SensitiveKind)
 	can := admin
 	if herr == nil && !admin {

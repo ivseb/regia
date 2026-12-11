@@ -85,7 +85,8 @@ func (s *Service) acceptanceOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if a.Status == AcceptRequested && req != nil && actor.MemberID != "" {
 		var step *string
 		if err := tx.QueryRow(ctx, `select (select st.id::text from approval_steps st join approval_step_assignees x on x.step_id = st.id
-				where st.request_id::text = $1 and st.decision = 'pending' and x.member_id = $2 limit 1)`, *req, actor.MemberID).Scan(&step); err != nil {
+				where st.request_id::text = $1 and st.decision = 'pending' and (x.member_id = $2 or $3)
+				order by st.ordinal limit 1)`, *req, actor.MemberID, engine.ActsAsAdmin(actor)).Scan(&step); err != nil {
 			return nil, err
 		}
 		a.StepID = step

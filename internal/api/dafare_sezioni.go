@@ -596,14 +596,14 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		evOK, evFallback = ownOrFallback(actor, people, grc.PermAdmin, "grc_admin")
 	}
 	if evOK {
-		// Evidenze in bozza da validare: mai da chi le ha caricate (come grc.Validate).
+		// Evidenze in bozza da validare: mai da chi le ha caricate, salvo che amministri (come grc.Validate).
 		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(m.display_name, ''), e.created_at
 			from ext_evidence x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join members m on m.tenant_id = x.tenant_id and m.id = x.created_by
-			where x.status = 'draft' and x.created_by is distinct from $1::uuid
-			order by e.created_at limit 150`, actor.MemberID)
+			where x.status = 'draft' and (x.created_by is distinct from $1::uuid or $2)
+			order by e.created_at limit 150`, actor.MemberID, engine.ActsAsAdmin(actor))
 		if err != nil {
 			return nil, err
 		}

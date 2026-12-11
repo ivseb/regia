@@ -17,9 +17,7 @@ import { RemedyButton, type Remedy } from "./Rimedio";
 import { DatiDomanda } from "./DatiDomanda";
 import { BudgetInDecisione } from "./BudgetInDecisione";
 import { CondizioniRichiesta } from "./comitati/CondizioniRichiesta";
-import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
-import type { ConditionInput } from "../comitatiApi";
-import { dafareApi, type Decision } from "../dafareApi";
+import { DecidiPasso, isYourStep } from "./DecidiPasso";
 import { scrollToDecisionSettled } from "./scorriDecisione";
 import { PrenotaProssima } from "./agenda/AgendaElemento";
 
@@ -176,7 +174,7 @@ export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean
 
 /** Vero se la persona che guarda deve decidere un passo di approvazione di questo elemento. */
 export function awaitsMyDecision(detail: ElementDetail): boolean {
-  return detail.approvals.some((r) => r.steps.some((s) => s.can_decide && !s.by_admin)); // d'ufficio non è «tocca a te»
+  return detail.approvals.some((r) => r.steps.some(isYourStep)); // il passo di altri, d'ufficio, non è «tocca a te»
 }
 
 export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
@@ -228,22 +226,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
 
 function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: string; withdrawn: boolean; onDone: () => void }) {
   const t = useT();
-  const [mode, setMode] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  // Le condizioni una per una, con chi le soddisfa (persona scelta) e la scadenza, anche fuori dalla
-  // seduta (G12): senza responsabile vanno a chi ha chiesto l'approvazione.
-  const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
-  const decide = useMutation({
-    mutationFn: (decision: string) =>
-      dafareApi.decide(step.id, decision as Decision, text.trim(), decision === "approved_with_conditions" ? conds : undefined),
-    onSuccess: () => {
-      setMode(null);
-      setText("");
-      setConds([emptyCondition()]);
-      onDone();
-    },
-  });
-  const withConds = mode === "approved_with_conditions";
+  const [deciding, setDeciding] = useState(false);
   const done = step.decision !== "pending";
   // Un passo «non necessario» (approvata insieme al budget, ritirata) non è un rifiuto: segno neutro.
   const skipped = step.decision === "skipped";
@@ -279,7 +262,7 @@ function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: stri
           <PrenotaProssima refKey={refKey} organo={step.approver} />
         </div>
       )}
-      {!mode && <ReassignStep step={step} onDone={onDone} />}
+      {!deciding && <ReassignStep step={step} onDone={onDone} />}
       {/* Separazione dei passi: perché questo passo non è tuo, e a chi resta. */}
       {!step.can_decide && step.not_you && (
         <p className="m-0 pl-4 text-[12.5px] text-muted md:pl-7" data-testid="passo-non-tuo">
@@ -287,55 +270,8 @@ function StepRow({ step, refKey, withdrawn, onDone }: { step: Step; refKey: stri
         </p>
       )}
       {step.can_decide && (
-        <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
-          {step.on_behalf_of && <p className="m-0 text-[12.5px] font-semibold text-flag">{t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}</p>}
-          {step.by_admin && <p className="m-0 max-w-2xl text-[12.5px] font-semibold text-flag" data-testid="passo-d-ufficio">{t("separazione.byAdmin")}</p>}
-          {!mode ? (
-            <div className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap gap-2">
-              {/* D'ufficio serve la motivazione: «Approva» apre il modulo invece di decidere subito. */}
-              <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => (step.by_admin ? setMode("approved") : decide.mutate("approved"))}>{t("lavoro.elementsections.approve")}</button>
-              <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>{t("lavoro.elementsections.withConditions")}</button>
-              <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
-              <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
-            </div>
-            <p className="m-0 max-w-2xl text-[12px] text-muted">{t("aperti.b.rinvia.approvazione")}</p>
-            </div>
-          ) : (
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (withConds && !conds.some((c) => c.text.trim())) return;
-                decide.mutate(mode);
-              }}
-            >
-              {withConds ? (
-                <>
-                  <CondizioniInput value={conds} onChange={setConds} />
-                  <label className="flex flex-col gap-1">
-                    <span className="label">{step.by_admin ? t("separazione.byAdmin.reason") : t("dafare.note.optional")}</span>
-                    <textarea className="field min-h-12" required={step.by_admin} value={text} onChange={(e) => setText(e.target.value)} />
-                  </label>
-                </>
-              ) : (
-                <label className="flex flex-col gap-1">
-                  <span className="label">{step.by_admin ? t("separazione.byAdmin.reason") : t("lavoro.elementsections.reason")}</span>
-                  <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
-                </label>
-              )}
-              <div className="flex gap-2">
-                <button
-                  className={`btn touch-44 ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
-                  disabled={decide.isPending || (withConds && !conds.some((c) => c.text.trim()))}
-                >
-                  {t("lavoro.elementsections.confirmDecision", { decision: decisionName(mode) })}
-                </button>
-                <button type="button" className="btn touch-44" onClick={() => setMode(null)}>{t("lavoro.elementsections.cancel")}</button>
-              </div>
-            </form>
-          )}
-          <ErrorNote error={decide.error} />
+        <div className="pl-4 md:pl-7">
+          <DecidiPasso step={step} onDone={onDone} onOpen={setDeciding} />
         </div>
       )}
     </div>

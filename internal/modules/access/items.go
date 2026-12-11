@@ -69,7 +69,7 @@ func scanItems(rows pgx.Rows, a engine.Actor) ([]Item, error) {
 		it.Reviewer, it.DecidedBy, it.OutcomeBy = person(rvID, rvName), person(dbID, dbName), person(obID, obName)
 		self := it.MemberID != nil && *it.MemberID == a.MemberID
 		mine := rvID != nil && *rvID == a.MemberID
-		it.CanDecide = it.CampaignStatus == "open" && !self && (mine || canManage(a)) && decisionOpen(it.Outcome)
+		it.CanDecide = it.CampaignStatus == "open" && (!self || engine.ActsAsAdmin(a)) && (mine || canManage(a)) && decisionOpen(it.Outcome)
 		if it.Snapshot == nil {
 			it.Snapshot = map[string]any{}
 		}
@@ -383,7 +383,7 @@ func (s *Service) Apply(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		if it.Decision != "revoke" || (it.Outcome != "to_apply" && it.Outcome != "failed") {
 			continue
 		}
-		if it.MemberID != nil && *it.MemberID == a.MemberID {
+		if it.MemberID != nil && *it.MemberID == a.MemberID && !engine.ActsAsAdmin(a) {
 			continue
 		}
 		outcome, err := s.applyRevoke(ctx, tx, a, c, it)
@@ -466,7 +466,8 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, a engine.Actor, ref s
 	}
 	res := &Result{Outcomes: map[string]int{}}
 	for _, it := range rows {
-		if it.MemberID != nil && *it.MemberID == in.ReviewerID {
+		// Chi amministra può affidarsi anche i propri accessi: li rivede d'ufficio (Decide).
+		if it.MemberID != nil && *it.MemberID == in.ReviewerID && !(engine.ActsAsAdmin(a) && in.ReviewerID == a.MemberID) {
 			return nil, invalid("access.self_review", "reviewer_id", "nessuno rivede i propri accessi")
 		}
 		if it.Decision != "pending" {

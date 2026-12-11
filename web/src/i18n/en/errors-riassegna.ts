@@ -8,5 +8,4 @@ export default {
   "errors.validation.approval.reassign_requester": "Whoever asked for the approval cannot decide it: choose someone else.",
   "errors.validation.approval.reassign_same": "The step already belongs to this person.",
   "errors.validation.approval.reassign_excluded": "This person asked for the approval or already decided another step of it: choose someone else.",
-  "errors.validation.approval.admin_reason": "Write why you decide as administrator: it stays in the request history and is read by whoever would have decided.",
 } satisfies Translation<typeof it>;

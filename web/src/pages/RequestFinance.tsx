@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { financeApi, type ElementDetail } from "../api";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -8,6 +8,8 @@ import { RequestBudget } from "./budget/RequestBudget";
 import { RequestBudgetSource } from "./budget/RequestBudgetSource";
 import { moneyExact } from "../money";
 import { ConsumptionBar, money, pct } from "./finance-ui";
+import { BudgetChiDecide } from "./BudgetChiDecide";
+import type { ApprovalRequestMore } from "../approvazioniApi";
 
 // "Budget e costi" nel dettaglio della richiesta (demand.md §9-10): preventivo, budget
 // approvato, consuntivo e impegnato, con la barra consumo/budget. Sono aggregati, visibili
@@ -16,6 +18,8 @@ import { ConsumptionBar, money, pct } from "./finance-ui";
 export function RequestFinance({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const key = detail.element.key || detail.element.id;
+  const qc = useQueryClient();
+  const pending = (detail.approvals as ApprovalRequestMore[]).filter((r) => r.status === "pending" && r.subject === "budget");
   const q = useQuery({ queryKey: ["finance", "totals", key], queryFn: () => financeApi.totals(key) });
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return null;
@@ -70,6 +74,10 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
           <span className="text-[12.5px] text-muted">{draft ? t("selettori.budget.completaAiuto") : t("selettori.budget.preparaAiuto")}</span>
         </p>
       )}
+      {/* Il budget inviato aspetta una decisione: chi decide e, per chi può, i pulsanti qui (Finanza li ha uguali). */}
+      {pending.map((r) => (
+        <BudgetChiDecide key={r.id} elementKey={key} requestId={r.id} onDone={() => void qc.invalidateQueries({ queryKey: ["finance"] })} />
+      ))}
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
         {numbers.map((n) => (
           <div key={n.label} className="flex flex-col gap-0.5 border-l-2 border-hair pl-2.5">

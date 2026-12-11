@@ -35,6 +35,7 @@ import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { Evaluation } from "./Evaluation";
 import { IncidentBand } from "./IncidentBand";
+import { adminApproval, yourApproval } from "./DecidiPasso";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
@@ -379,7 +380,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const narrow = useNarrow();
   const readOnly = useReadOnlyReason(detail);
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
-  const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide && !s.by_admin));
+  const waiting = yourApproval(detail);
+  const byAdmin = adminApproval(detail);
   // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
   const correction = useQuery({
     queryKey: ["element", key, "correzione"],
@@ -497,6 +499,18 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
               {t("lavoro.elementpage.goToDecision")}
             </button>
           )}
+        </div>
+      )}
+      {/* Tocca ad altri, ma chi amministra la può decidere d'ufficio: lo dice qui, con chi si aspetta. */}
+      {!waiting && byAdmin && active !== "approvazioni" && (
+        <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2" data-testid="approvazione-di-altri">
+          <span className="flex min-w-0 flex-1 basis-60 flex-col">
+            <span className="font-semibold">{t("separazione.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}</span>
+            <span className="text-[12.5px] text-muted">{t("separazione.puoi")}</span>
+          </span>
+          <button type="button" className="btn touch-44" onClick={() => onTab("approvazioni")}>
+            {t("separazione.decidi")}
+          </button>
         </div>
       )}
       {(detail.phases ?? []).length > 0 && (

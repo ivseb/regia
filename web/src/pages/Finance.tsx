@@ -21,9 +21,9 @@ import {
 } from "../api";
 import { fmtDate, fmtDuration, fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
-import { Trans } from "../i18n/Trans";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { ErroreInvio } from "./ErroreInvio";
 import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
@@ -32,6 +32,7 @@ import { moneyExact } from "../money";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, fmtMonth, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
+import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 import { Markdown } from "../markdown";
 
@@ -184,6 +185,8 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   }, [current, fyID]);
   const fy = ov.fiscal_years.find((f) => f.id === fyID);
   const [selected, setSelected] = useState<string | null>(null);
+  // L'invio di «Crea e invia» non riuscito: la bozza è nata e si apre, con l'errore scritto lì.
+  const [unsent, setUnsent] = useState<{ id: string; error: unknown } | null>(null);
   // Percorso guidato dalla richiesta (G18): con «?richiesta=» si apre l'esercizio giusto (quello del
   // budget già avviato, o del periodo di competenza della richiesta) e la bozza aperta o il modulo nuovo.
   const guide = useBudgetGuide(ov, richiesta);
@@ -304,7 +307,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               </tr>
             ))}
           </Table>
-          {selected && <BudgetDetail id={selected} ov={ov} onClose={() => setSelected(null)} onSelect={setSelected} />}
+          {selected && <BudgetDetail key={selected} id={selected} ov={ov} unsent={unsent?.id === selected ? unsent.error : undefined} onClose={() => setSelected(null)} onSelect={setSelected} />}
           {ov.can_write && (
             <NewBudget
               key={`${fy.id}-${richiesta ?? ""}`}
@@ -312,7 +315,10 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               fyID={fy.id}
               richiesta={richiesta}
               startOpen={!!guide && !guide.openBudgetId && guide.fiscalYearId === fy.id && !guide.hasBudgetIn.includes(fy.id)}
-              onCreated={setSelected}
+              onCreated={(id, error) => {
+                setSelected(id);
+                setUnsent(error ? { id, error } : null);
+              }}
             />
           )}
         </section>
@@ -454,7 +460,7 @@ function LinesEditor({ ov, lines, setLines }: { ov: FinOverview; lines: EditLine
   );
 }
 
-function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOverview; onClose: () => void; onSelect: (id: string) => void }) {
+function BudgetDetail({ id, ov, unsent, onClose, onSelect }: { id: string; ov: FinOverview; unsent?: unknown; onClose: () => void; onSelect: (id: string) => void }) {
   const t = useT();
   const cur = ov.settings.base_currency;
   const b = useQuery({ queryKey: ["finance", "budget", id], queryFn: () => financeApi.budget(id) });
@@ -506,7 +512,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
       )}
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">
-          <BudgetDecider elementKey={d.element_key} requestId={d.approval_request_id} />
+          <BudgetChiDecide elementKey={d.element_key} requestId={d.approval_request_id} onDone={invalidate} />
           {ov.can_write && d.approval_request_id && <WithdrawApproval requestId={d.approval_request_id} kind="budget" onDone={invalidate} />}
         </div>
       )}
@@ -557,38 +563,8 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
           <button className="btn" disabled={derive.isPending} onClick={() => derive.mutate("forecast")}>{t("budget.fin.nuovaPrevisioneAFinire")}</button>
         </div>
       )}
-      <ErrorNote error={save.error ?? submit.error ?? del.error ?? derive.error} />
+      <ErroreInvio error={save.error ?? submit.error ?? del.error ?? derive.error ?? (submit.isIdle ? unsent : undefined)} elementKey={d.element_key} />
     </section>
-  );
-}
-
-/**
- * Chi decide il budget inviato: «In approvazione: decide Marta Ferri (Sponsor).» dai passi aperti della sua
- * richiesta di approvazione. Il passo si legge «Sponsor · Marta Ferri» (ruolo e persone) o con il solo nome;
- * senza passi leggibili resta la frase generale con «Le mie approvazioni».
- */
-function BudgetDecider({ elementKey, requestId }: { elementKey: string; requestId: string | null }) {
-  const t = useT();
-  const el = useQuery({ queryKey: ["element", elementKey], queryFn: () => api.element(elementKey), enabled: !!requestId, retry: false });
-  const req = el.data?.approvals.find((a) => a.id === requestId);
-  const who = (req?.steps ?? [])
-    .filter((s) => s.decision === "pending" || s.decision === "")
-    .map((s) => {
-      const [role, names] = s.approver.split(" · ");
-      return names ? t("ondata2.c.budget.approverRole", { name: names, role }) : s.approver;
-    });
-  if (who.length === 0) {
-    return (
-      <p className="m-0 text-[13px] text-muted">
-        <Trans k="budget.fin.inApproval" slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }} />
-      </p>
-    );
-  }
-  return (
-    <p className="m-0 flex flex-col gap-0.5 text-[13px]" data-testid="budget-chi-decide">
-      <span className="font-semibold">{t("ondata2.c.budget.decides", { who: who.join(", ") })}</span>
-      <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.decidesHint")}</span>
-    </p>
   );
 }
 
@@ -621,7 +597,7 @@ function useBudgetGuide(ov: FinOverview, richiesta?: string): BudgetGuide | null
 
 type NewBudgetDraft = { open: boolean; element: string; lines: EditLine[]; allocId: string };
 
-function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverview; fyID: string; richiesta?: string; startOpen?: boolean; onCreated: (id: string) => void }) {
+function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverview; fyID: string; richiesta?: string; startOpen?: boolean; onCreated: (id: string, error?: unknown) => void }) {
   const t = useT();
   // Il modulo aperto, l'elemento e le righe restano cambiando scheda; uscendo dalla pagina con
   // righe scritte si chiede conferma (useBozzaModulo).
@@ -665,7 +641,7 @@ function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverv
         // La bozza c'è: si apre il dettaglio con l'errore dell'invio, senza crearne un'altra.
         invalidate();
         bozza.discard();
-        onCreated(b.id);
+        onCreated(b.id, e);
         throw e;
       }
     },
@@ -781,6 +757,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               {ov.can_write && t.status === "pending" && t.approval_request_id && (
                 <WithdrawApproval requestId={t.approval_request_id} kind="transfer" onDone={invalidate} short />
               )}
+              {t.status === "pending" && t.approval_request_id && <ApriApprovazione elementKey={t.from_element} />}
             </Td>
             <Td hide="hidden md:table-cell"><span className="block max-w-80 break-words">{t.reason}</span></Td>
           </tr>

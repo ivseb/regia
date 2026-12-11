@@ -430,7 +430,7 @@ func delegatorName(ctx context.Context, tx pgx.Tx, from *string) (*string, error
 
 // markOnBehalf scrive in OnBehalfOf il nome di chi l'attore sostituisce, per i passi della casella
 // che arrivano solo per sostituzione. Toglie i passi che l'attore, anche da sostituto, non può decidere
-// perché ne ha già deciso un altro (separazione dei passi, approval.go). Senza sostituzioni in corso non
+// perché ne ha già deciso un altro (separazione dei passi, approval.go), salvo che amministri. Senza sostituzioni in corso non
 // costa nulla: l'esclusione diretta la fa già la query della casella.
 func markOnBehalf(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []InboxItem) ([]InboxItem, error) {
 	if len(items) == 0 {
@@ -450,7 +450,10 @@ func markOnBehalf(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []In
 			return nil, err
 		}
 		if why != "" {
-			continue
+			if !AdminDecides(actor) {
+				continue
+			}
+			it.ByAdmin = true // chi amministra lo decide lo stesso, d'ufficio
 		}
 		if ok && from != nil {
 			if n, seen := names[*from]; seen {

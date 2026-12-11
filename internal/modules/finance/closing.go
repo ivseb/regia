@@ -985,22 +985,24 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 // ---------------------------------------------------------------------
 
 type AllocTransfer struct {
-	ID           string     `json:"id"`
-	PeriodID     string     `json:"period_id"`
-	FromID       string     `json:"from_allocation_id"`
-	ToID         string     `json:"to_allocation_id"`
-	From         string     `json:"from"`
-	To           string     `json:"to"`
-	AmountCents  int64      `json:"amount_cents"`
-	Reason       string     `json:"reason"`
-	Status       string     `json:"status"`        // pending | approved | rejected
-	ApprovalKind string     `json:"approval_kind"` // none | manager | body
-	ApproverID   *string    `json:"approver_member_id"`
-	ApprovalID   *string    `json:"approval_request_id"`
-	CreatedBy    *string    `json:"created_by"`
-	CreatedAt    time.Time  `json:"created_at"`
-	DecidedAt    *time.Time `json:"decided_at"`
-	DecisionNote *string    `json:"decision_note"`
+	ID           string  `json:"id"`
+	PeriodID     string  `json:"period_id"`
+	FromID       string  `json:"from_allocation_id"`
+	ToID         string  `json:"to_allocation_id"`
+	From         string  `json:"from"`
+	To           string  `json:"to"`
+	AmountCents  int64   `json:"amount_cents"`
+	Reason       string  `json:"reason"`
+	Status       string  `json:"status"`        // pending | approved | rejected
+	ApprovalKind string  `json:"approval_kind"` // none | manager | body
+	ApproverID   *string `json:"approver_member_id"`
+	ApprovalID   *string `json:"approval_request_id"`
+	// ApprovalElement: l'elemento su cui si decide l'approvazione (il rimando dall'elenco); nullo se non lo si vede.
+	ApprovalElement *string    `json:"approval_element"`
+	CreatedBy       *string    `json:"created_by"`
+	CreatedAt       time.Time  `json:"created_at"`
+	DecidedAt       *time.Time `json:"decided_at"`
+	DecisionNote    *string    `json:"decision_note"`
 }
 
 const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
@@ -1012,7 +1014,11 @@ const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_all
 	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	   where a.id = t.to_allocation_id),
-	t.amount_cents, t.reason, t.status, t.approval_kind, t.approver_member_id, t.approval_request_id, cm.display_name, t.created_at, t.decided_at, t.decision_note
+	t.amount_cents, t.reason, t.status, t.approval_kind, t.approver_member_id, t.approval_request_id,
+	(select ae.ref from approval_requests rq join elements ae on ae.tenant_id = rq.tenant_id and ae.id = rq.element_id and ae.deleted_at is null
+	   and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+	   where rq.tenant_id = t.tenant_id and rq.id = t.approval_request_id),
+	cm.display_name, t.created_at, t.decided_at, t.decision_note
 	from allocation_transfers t left join members cm on cm.tenant_id = t.tenant_id and cm.id = t.created_by`
 
 // AllocTransfers elenca i trasferimenti di un periodo (quelli che l'attore vede).
@@ -1025,7 +1031,7 @@ func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, periodID string
 		var t AllocTransfer
 		var from, to *string
 		err := r.Scan(&t.ID, &t.PeriodID, &t.FromID, &t.ToID, &from, &to, &t.AmountCents, &t.Reason, &t.Status, &t.ApprovalKind, &t.ApproverID,
-			&t.ApprovalID, &t.CreatedBy, &t.CreatedAt, &t.DecidedAt, &t.DecisionNote)
+			&t.ApprovalID, &t.ApprovalElement, &t.CreatedBy, &t.CreatedAt, &t.DecidedAt, &t.DecisionNote)
 		t.From, t.To = deref(from), deref(to)
 		return t, err
 	})

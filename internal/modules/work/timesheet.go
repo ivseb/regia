@@ -975,13 +975,14 @@ type PendingWeek struct {
 
 // PendingWeeks elenca le settimane inviate che l'attore può decidere: quelle in cui è tra gli
 // approvatori scelti all'invio (direttamente o per delega) o, se amministra il tempo, tutte.
-// È lo stesso insieme che il motore mostra in «Le mie approvazioni».
+// È lo stesso insieme che il motore mostra in «Le mie approvazioni». Le proprie no, salvo a chi amministra
+// l'organizzazione, che le decide d'ufficio (DecideWeek).
 func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PendingWeek, error) {
 	rows, err := tx.Query(ctx, `
 		select t.member_id::text, m.display_name, to_char(t.week_start, 'YYYY-MM-DD'), t.minutes, to_char(t.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'),
 		       (m.weekly_hours * 60)::int
 		from timesheets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id
-		where t.status = 'submitted' and t.member_id <> $1::uuid and (
+		where t.status = 'submitted' and (t.member_id <> $1::uuid or $3::boolean) and (
 		  $2::boolean or exists (
 		    select 1 from approval_requests rq
 		    join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id and st.decision = 'pending'
@@ -990,7 +991,7 @@ func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		      and a.member_id in (select $1::uuid union
 		            select d.from_member_id from delegations d where d.to_member_id = $1::uuid and d.scope in ('approvals', 'all')
 		              and now() between d.valid_from and d.valid_to)))
-		order by t.submitted_at limit 200`, actor.MemberID, canAdminTime(actor))
+		order by t.submitted_at limit 200`, actor.MemberID, canAdminTime(actor), engine.ActsAsAdmin(actor))
 	if err != nil {
 		return nil, err
 	}
@@ -1024,7 +1025,7 @@ func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	for _, p := range asks {
 		if ok, err := mayReopen(ctx, tx, actor, p.MemberID, p.Week); err != nil {
 			return nil, err
-		} else if ok && p.MemberID != actor.MemberID {
+		} else if ok && (p.MemberID != actor.MemberID || engine.ActsAsAdmin(actor)) {
 			out = append(out, p)
 		}
 	}
