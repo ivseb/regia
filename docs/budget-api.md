@@ -148,7 +148,7 @@ Dopo la chiusura il vecchio `envelope_cents` dell'esercizio segue la somma delle
 - Approvazione, con il motore esistente (`GET /approvals/inbox`, stage «Trasferimento di stanziamento»):
   - importo sopra `transfer_threshold_cents`: l'organo `transfer_body_kind`;
   - altrimenti il responsabile del nodo comune più vicino (risalendo fino al primo nodo con un responsabile): se è chi chiede, e `free_allocation` è attiva, si applica subito; se nessuno ha un responsabile e chi chiede è la finanza, si applica subito;
-  - la richiesta di approvazione si aggancia a un elemento: quello del nodo di partenza o di arrivo se è un elemento, altrimenti un portafoglio o una richiesta del tenant (serve che ne esista uno).
+  - se il nodo di partenza o di arrivo è un elemento, la richiesta di approvazione si aggancia a quello (`approval_element`); tra due aree sta da sola, con il titolo «Da → A»: si decide da «Budget per area» (il campo `approval` dell'elenco, con i passi) e da «Da fare», e nessun'altra richiesta resta bloccata. Non si approva «con condizioni», perché non c'è un elemento dove leggerle. Se decide un organo, non entra nell'ordine del giorno di una seduta: lo decidono i membri da «Da fare».
 - All'approvazione si scrivono i movimenti `transfer` sul percorso dai due nodi fino al nodo comune (−X da una parte, +X dall'altra): nessun nodo di mezzo viola la regola dei figli.
 
 ## Avvisi

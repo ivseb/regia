@@ -34,17 +34,17 @@ type WaitingItem struct {
 	OnMe bool `json:"on_me"`
 }
 
-// WaitingOn elenca le richieste di approvazione aperte chieste dall'attore (con un elemento), dalla più
-// vecchia. Chi le ha chieste può sempre sollecitarle (mayRemind).
+// WaitingOn elenca le richieste di approvazione aperte chieste dall'attore (con un elemento, o un trasferimento tra
+// due aree: allora senza chiave), dalla più vecchia. Chi le ha chieste può sempre sollecitarle (mayRemind).
 func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]WaitingItem, error) {
 	if actor.MemberID == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select q.id::text, e.id::text, e.ref, e.title, q.stage, q.subject, q.requested_at, q.due_at, q.reminded_at
+	rows, err := tx.Query(ctx, `select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, q.title), q.stage, q.subject, q.requested_at, q.due_at, q.reminded_at
 		from approval_requests q
-		join elements e on e.tenant_id = q.tenant_id and e.id = q.element_id and e.deleted_at is null
+		left join elements e on e.tenant_id = q.tenant_id and e.id = q.element_id and e.deleted_at is null
 			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where q.status = 'pending' and q.requested_by = $1
+		where q.status = 'pending' and q.requested_by = $1 and (e.id is not null or (q.element_id is null and q.title <> ''))
 		order by q.requested_at limit 100`, actor.MemberID)
 	if err != nil {
 		return nil, err

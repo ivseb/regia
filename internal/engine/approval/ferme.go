@@ -67,7 +67,7 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, ''), q.stage, q.subject,
+		select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, q.title), q.stage, q.subject,
 		       q.amount_cents, q.requested_at, rb.display_name, q.due_at, q.reminded_at,
 		       coalesce(w.waiting, ''), coalesce(w.deciders, 0),
 		       q.timesheet_member_id::text, to_char(q.timesheet_week, 'YYYY-MM-DD'),
@@ -95,7 +95,7 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 			  and act.ordinal = (select min(o.ordinal) from approval_steps o where o.request_id = q.id and o.decision = 'pending')
 		) w on true
 		where q.status = 'pending'
-		  and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or q.subject = 'timesheet')
+		  and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or q.element_id is null)
 		order by q.requested_at
 		limit 1000`, actor.MemberID)
 	if err != nil {

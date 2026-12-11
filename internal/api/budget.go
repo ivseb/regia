@@ -388,7 +388,7 @@ func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 func (s *Server) listAllocTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.fin.AllocTransfers(r.Context(), tx, r.URL.Query().Get("period_id"))
+		items, err := s.fin.AllocTransfers(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("period_id"))
 		return map[string]any{"items": items}, err
 	})
 }

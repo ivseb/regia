@@ -123,7 +123,7 @@ function Rich({ k, params, slots }: { k: Key; params?: Params; slots?: Record<st
 export function Describe({ n }: { n: Notification }) {
   const t = useT();
   const portal = usePortalOnly();
-  const key = n.element_key ? <span className="font-mono text-[12.5px] font-medium text-accent">{n.element_key}</span> : t("lavoro.notifications.anItem");
+  const key = n.element_key ? <span className="font-mono text-[12.5px] font-medium text-accent">{n.element_key}</span> : n.kind === "approval" && n.payload.title ? <span className="font-semibold">{str(n.payload.title)}</span> : t("lavoro.notifications.anItem"); // un trasferimento tra due aree
   const actor = <span className="font-semibold">{n.actor_name}</span>;
   const by = <span className="text-muted"> · {n.actor_name}</span>;
   const p = n.payload;
@@ -156,9 +156,13 @@ export function Describe({ n }: { n: Notification }) {
     case "approval":
       if (ev === "withdrawn" || ev === "reminder" || ev === "overdue" || ev === "escalation")
         return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
+      // Deciso d'ufficio da chi amministra al posto di chi legge: non aspetta più la sua decisione.
+      if (ev === "by_admin_approved" || ev === "by_admin_rejected" || ev === "by_admin_deferred")
+        return <Rich k={`separazione.notif.${ev}`} params={{ stage: str(p.stage), reason: str(p.reason) }} slots={{ actor, key }} />;
       if (ev === "ratified" || ev === "not_ratified") return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
       // L'avviso di firma dice di che cosa si tratta (chiave e titolo), non in che «fase» sta.
       if (n.title) return <Rich k="portale.notif.firma" params={{ title: n.title }} slots={{ key }} />;
+      if (!n.element_key && p.title) return <Rich k="portale.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
       return R("approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
@@ -467,6 +471,7 @@ function useInTodo(enabled: boolean): (n: Notification) => string | null {
   return (n) => {
     if (!d) return null;
     if (n.kind === "approval" && n.element_key && d.decisions.some((x) => x.element_key === n.element_key)) return SECTION_ID.decisions;
+    if (n.kind === "approval" && !n.element_key && !n.read_at && d.decisions.some((x) => !x.element_key && x.title === n.payload.title)) return SECTION_ID.decisions;
     if (n.kind === "timesheet" && n.payload.event === "submitted" && d.time.some((w) => w.kind === "approve" && w.week === str(n.payload.week) && w.member_id === str(n.payload.member_id))) return SECTION_ID.time;
     if (n.kind === "config_change" && d.config_proposals.some((p) => p.id === str(n.payload.proposal_id))) return SECTION_ID.config;
     if (n.kind === "mention" && !n.read_at && d.mentions.some((m) => m.id === n.id)) return SECTION_ID.mentions;
@@ -541,6 +546,11 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         // Le pagine si aprono nei documenti (/e/KEY ci rimanda comunque); chi entra solo dal portale
         // ci arriva da autore: il portale porta /documenti/KEY al suo documento da scrivere.
         <Link to="/documenti/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : !n.element_key && n.kind === "approval" ? (
+        // Un trasferimento tra due aree: si decide nel budget per area.
+        <Link to="/budget" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.element_key && n.kind === "approval" ? (

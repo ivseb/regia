@@ -17,7 +17,7 @@ import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./Node
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
 import { FinanceTabs } from "../portafoglio-ui";
-import { ApriApprovazione } from "../BudgetChiDecide";
+import { ApriApprovazione, DecidiTrasferimento } from "../BudgetChiDecide";
 
 type Tab = "history" | "distribute" | "transfer" | "add" | "details" | "budgets";
 type Edit = { id: string; cents: number | null };
@@ -551,7 +551,12 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
   const t = useT();
   const q = useQuery({ queryKey: ["budget", "transfers", period.id], queryFn: () => budgetApi.transfers(period.id) });
   const items = q.data?.items ?? [];
+  const qc = useQueryClient();
   if (items.length === 0 && !q.error) return null;
+  // La decisione muove gli importi dell'albero e toglie la voce da «Da fare».
+  const refresh = () => {
+    for (const k of [["budget"], ["inbox"], ["todo"], ["todo-count"]]) qc.invalidateQueries({ queryKey: k });
+  };
   return (
     <section className="flex flex-col gap-2" aria-label={t("budget.transfers.title")}>
       <SectionTitle>{t("budget.transfers.title")}</SectionTitle>
@@ -569,17 +574,27 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
           </thead>
           <tbody>
             {items.map((x) => (
-              <tr key={x.id} className="border-b border-hair">
+              <Fragment key={x.id}>
+              <tr className={x.approval ? "" : "border-b border-hair"}>
                 <td className="py-1 pr-2">{x.from}</td>
                 <td className="px-2 py-1">{x.to}</td>
                 <td className="px-2 py-1 text-right font-mono">{mny(x.amount_cents, cur)}</td>
                 <td className={`px-2 py-1 ${x.status === "pending" ? "text-accent" : x.status === "rejected" ? "text-muted" : ""}`}>
                   {t(`budget.transfers.st.${x.status}`)}
-                  {x.status === "pending" && x.approval_kind !== "none" && <span className="block text-[11px] text-muted">{t(`budget.transfers.by.${x.approval_kind}`)}</span>}
+                  {x.status === "pending" && !x.approval && x.approval_kind !== "none" && <span className="block text-[11px] text-muted">{t(`budget.transfers.by.${x.approval_kind}`)}</span>}
                   {x.status === "pending" && x.approval_element && <ApriApprovazione elementKey={x.approval_element} />}
                 </td>
                 <td className="hidden px-2 py-1 text-muted md:table-cell">{x.reason}</td>
               </tr>
+              {x.approval && (
+                <tr className="border-b border-hair">
+                  <td colSpan={5} className="pt-1 pb-3">
+                    {x.reason && <p className="m-0 mb-1.5 text-muted md:hidden">{x.reason}</p>}
+                    <DecidiTrasferimento approval={x.approval} onDone={refresh} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

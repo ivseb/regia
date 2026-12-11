@@ -89,7 +89,7 @@ var handoverQueries = map[string]string{
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.owner_id = $1 and e.deleted_at is null order by sp.key, e.number`,
 	// Passi in attesa di lei: per nome, o in un insieme di cui è rimasta l'unica.
-	hoApproval: `select st.id::text, coalesce(e.ref, ''), coalesce(e.title, rq.subject), st.ordinal::text
+	hoApproval: `select st.id::text, coalesce(e.ref, ''), coalesce(e.title, nullif(rq.title, ''), rq.subject), st.ordinal::text
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id

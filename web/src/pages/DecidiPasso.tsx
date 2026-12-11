@@ -32,7 +32,7 @@ export function adminApproval(detail: ElementDetail) {
 }
 
 /** outcome: dice che cosa fanno «Rinvia» e «Respingi»; in Finanza no, perché un budget respinto torna in bozza. */
-export function DecidiPasso({ step, onDone, onOpen, outcome = true, subject = "stage_gate" }: { step: Step; onDone: () => void; onOpen?: (open: boolean) => void; outcome?: boolean; /** Di che approvazione si tratta: «Respingi la chiude: non si farà» vale solo per una richiesta (K15). */ subject?: string }) {
+export function DecidiPasso({ step, onDone, onOpen, outcome = true, conditions = true, subject = "stage_gate" }: { step: Step; onDone: () => void; onOpen?: (open: boolean) => void; outcome?: boolean; /** «Con condizioni»: no se non c'è un elemento dove leggerle. */ conditions?: boolean; /** Di che approvazione si tratta: «Respingi la chiude: non si farà» vale solo per una richiesta (K15). */ subject?: string }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   useEffect(() => onOpen?.(mode !== null), [mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,7 +62,7 @@ export function DecidiPasso({ step, onDone, onOpen, outcome = true, subject = "s
         <div className="flex flex-wrap gap-2">
           {/* D'ufficio serve la motivazione: «Approva» apre il modulo invece di decidere subito. */}
           <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => (step.by_admin ? setMode("approved") : decide.mutate("approved"))}>{t(step.by_admin ? "separazione.byAdmin.approve" : "lavoro.elementsections.approve")}</button>
-          <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>{t("lavoro.elementsections.withConditions")}</button>
+          {conditions && <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>{t("lavoro.elementsections.withConditions")}</button>}
           <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
           <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
         </div>

@@ -16,9 +16,6 @@ import (
 
 // notifyByAdmin avvisa chi avrebbe deciso il passo. Va chiamata prima di scrivere la decisione.
 func notifyByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID, requestID, elementID, stage, decision, reason string) error {
-	if elementID == "" {
-		return nil
-	}
 	rows, err := tx.Query(ctx, `
 		with who as (select c.member_id from (`+candidatesSQL+`) c(member_id) where c.member_id is not null)
 		select member_id::text from who

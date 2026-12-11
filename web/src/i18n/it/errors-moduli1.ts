@@ -16,7 +16,7 @@ export default {
   "errors.validation.demand.estimate_range": "Il massimo è minore del minimo.",
   "errors.validation.finance.allocation_negative": "Lo stanziamento di «{label}» non può diventare negativo.",
   "errors.validation.finance.amount_not_positive": "L'importo deve essere positivo.",
-  "errors.validation.finance.approval_no_anchor": "Non c'è un elemento a cui agganciare l'approvazione: crea un portafoglio o una richiesta.",
+  "errors.validation.approval.no_conditions": "Questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché.",
   "errors.validation.finance.base_currency_no_rate": "La valuta base non ha un cambio.",
   "errors.validation.finance.budget_already_approved": "Il budget è già approvato: crea una revisione.",
   "errors.validation.finance.budget_exceeds_allocation": "Il budget ({budget}) supera lo stanziamento di «{label}»: disponibili {available} su {allocated}.",

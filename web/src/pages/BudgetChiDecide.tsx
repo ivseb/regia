@@ -2,11 +2,12 @@
 // decidere (o amministra l'organizzazione, e decide d'ufficio) lo fa lì, senza cercare la scheda Approvazioni.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, type AllocationTransfer, type Step } from "../api";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { DecidiPasso } from "./DecidiPasso";
 import { useRefreshElement } from "./ElementSections";
+import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
 
 /**
  * «In approvazione: decide Marta Ferri (Sponsor).» dai passi aperti della richiesta di approvazione. Il passo si
@@ -25,14 +26,10 @@ export function BudgetChiDecide({ elementKey, requestId, onDone }: { elementKey:
       </p>
     );
   }
-  const who = open.map((s) => {
-    const [role, names] = s.approver.split(" · ");
-    return names ? t("ondata2.c.budget.approverRole", { name: names, role }) : s.approver;
-  });
   return (
     <div className="flex flex-col gap-2 text-[13px]" data-testid="budget-chi-decide">
       <p className="m-0 flex flex-col gap-0.5">
-        <span className="font-semibold">{t("ondata2.c.budget.decides", { who: who.join(", ") })}</span>
+        <span className="font-semibold">{t("ondata2.c.budget.decides", { who: chi(t, open) })}</span>
         {!step && <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.decidesHint")}</span>}
       </p>
       {step && (
@@ -45,6 +42,38 @@ export function BudgetChiDecide({ elementKey, requestId, onDone }: { elementKey:
             onDone?.();
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/** «Marta Ferri (Sponsor)»: chi decide i passi aperti. */
+function chi(t: ReturnType<typeof useT>, open: Step[]): string {
+  return open
+    .map((s) => {
+      const [role, names] = s.approver.split(" · ");
+      return names ? t("ondata2.c.budget.approverRole", { name: names, role }) : s.approver;
+    })
+    .join(", ");
+}
+
+/**
+ * Un trasferimento tra due aree in attesa: chi decide, il comando per deciderlo e quelli di chi l'ha chiesto
+ * («Sollecita», «Ritira»). Non riguarda nessuna richiesta: si decide qui e in «Da fare».
+ */
+export function DecidiTrasferimento({ approval, onDone }: { approval: NonNullable<AllocationTransfer["approval"]>; onDone: () => void }) {
+  const t = useT();
+  const open = approval.steps.filter((s) => s.decision === "pending");
+  const step = open.find((s) => s.can_decide);
+  return (
+    <div className="flex flex-col gap-2 border-l-2 border-accent pl-3 text-[13px]" data-testid="trasferimento-decidi">
+      {open.length > 0 && <p className="m-0 font-semibold">{t("separazione.trasferimento", { who: chi(t, open) })}</p>}
+      {step && <DecidiPasso key={step.id} step={step} outcome={false} conditions={false} onDone={onDone} />}
+      {(approval.can_remind || approval.can_withdraw) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {approval.can_remind && <RemindApproval request={approval} onDone={onDone} />}
+          {approval.can_withdraw && <WithdrawApproval requestId={approval.id} kind="transfer" onDone={onDone} short />}
+        </div>
       )}
     </div>
   );

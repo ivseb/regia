@@ -170,7 +170,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 		select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name, b.secretary_id, sec.display_name,
 		       b.quorum, b.approval_limit_cents, b.inline_decision, b.auto_agenda, b.sample_size, b.archived, b.ratify_offsession,
 		       b.bookable, b.slot_minutes, b.outcome_days,
-		       (select count(distinct rq.element_id) from approval_step_assignees a
+		       (select count(distinct coalesce(rq.element_id, rq.id)) from approval_step_assignees a
 		          join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 		          where a.tenant_id = b.tenant_id and a.body_id = b.id),

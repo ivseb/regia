@@ -997,12 +997,15 @@ type AllocTransfer struct {
 	ApprovalKind string  `json:"approval_kind"` // none | manager | body
 	ApproverID   *string `json:"approver_member_id"`
 	ApprovalID   *string `json:"approval_request_id"`
-	// ApprovalElement: l'elemento su cui si decide l'approvazione (il rimando dall'elenco); nullo se non lo si vede.
+	// ApprovalElement: l'elemento su cui si decide l'approvazione, se il trasferimento sposta soldi da o verso una richiesta
+	// o un progetto (il rimando dall'elenco); nullo se non lo si vede. Altrimenti si decide qui: Approval.
 	ApprovalElement *string    `json:"approval_element"`
 	CreatedBy       *string    `json:"created_by"`
 	CreatedAt       time.Time  `json:"created_at"`
 	DecidedAt       *time.Time `json:"decided_at"`
 	DecisionNote    *string    `json:"decision_note"`
+	// Approval: per un trasferimento tra due aree ancora da approvare, chi decide e cosa può fare chi guarda.
+	Approval *approval.RequestView `json:"approval,omitempty"`
 }
 
 const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
@@ -1021,8 +1024,24 @@ const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_all
 	cm.display_name, t.created_at, t.decided_at, t.decision_note
 	from allocation_transfers t left join members cm on cm.tenant_id = t.tenant_id and cm.id = t.created_by`
 
-// AllocTransfers elenca i trasferimenti di un periodo (quelli che l'attore vede).
-func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, periodID string) ([]AllocTransfer, error) {
+// AllocTransfers elenca i trasferimenti di un periodo (quelli che l'attore vede), con l'approvazione di quelli in attesa.
+func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) ([]AllocTransfer, error) {
+	out, err := s.allocTransfers(ctx, tx, periodID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].Status != "pending" || out[i].ApprovalID == nil {
+			continue
+		}
+		if out[i].Approval, err = s.ap.ForRequest(ctx, tx, a, *out[i].ApprovalID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string) ([]AllocTransfer, error) {
 	rows, err := tx.Query(ctx, transferSelect+` where ($1 = '' or t.period_id::text = $1) order by t.created_at desc limit 500`, periodID)
 	if err != nil {
 		return nil, err
@@ -1088,30 +1107,25 @@ func (s *Service) approverOf(ctx context.Context, tx pgx.Tx, chain []*Node) (str
 	return "", nil
 }
 
-// anchorElement: l'elemento a cui si aggancia la richiesta di approvazione di un trasferimento
-// (il motore delle approvazioni lavora su elementi): il primo nodo di elemento tra i due,
-// altrimenti un portafoglio, altrimenti una richiesta.
+// anchorElement: l'elemento a cui si aggancia la richiesta di approvazione di un trasferimento, se uno dei due nodi è
+// una richiesta o un progetto. Tra due aree non ce n'è: la richiesta sta da sola, con il titolo «Da → A», e si decide dal
+// budget per area e da «Da fare» (agganciarla a una richiesta qualunque la bloccava senza motivo).
 func (s *Service) anchorElement(ctx context.Context, tx pgx.Tx, from, to *Node) (*engine.Element, error) {
-	var id, typeID, typeKey string
 	for _, n := range []*Node{from, to} {
-		if n.ElementID != nil {
-			err := tx.QueryRow(ctx, `select e.id, e.type_id, t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where e.id::text = $1`, *n.ElementID).Scan(&id, &typeID, &typeKey)
-			if err == nil {
-				return &engine.Element{ID: id, TypeID: typeID, TypeKey: typeKey}, nil
-			}
+		if n.ElementID == nil {
+			continue
+		}
+		var el engine.Element
+		err := tx.QueryRow(ctx, `select e.id, e.type_id, t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+			where e.id::text = $1`, *n.ElementID).Scan(&el.ID, &el.TypeID, &el.TypeKey)
+		if err == nil {
+			return &el, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
 		}
 	}
-	err := tx.QueryRow(ctx, `select e.id, e.type_id, t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key in ('portfolio', 'business_request') and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		order by (t.key = 'portfolio') desc, e.created_at limit 1`).Scan(&id, &typeID, &typeKey)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.InvalidCode("validation.finance.approval_no_anchor", "approval", "non c'è un elemento a cui agganciare l'approvazione: crea un portafoglio o una richiesta")
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &engine.Element{ID: id, TypeID: typeID, TypeKey: typeKey}, nil
+	return &engine.Element{Title: from.Label + " → " + to.Label}, nil
 }
 
 // CreateAllocTransfer chiede il trasferimento di un importo da un nodo a un altro dello stesso
@@ -1287,7 +1301,7 @@ func (s *Service) notifyTransferDone(ctx context.Context, tx pgx.Tx, a engine.Ac
 func (n *Node) chainFrom(byID map[string]*Node) []*Node { return ancestors(n, byID) }
 
 func (s *Service) allocTransfer(ctx context.Context, tx pgx.Tx, id string) (*AllocTransfer, error) {
-	all, err := s.AllocTransfers(ctx, tx, "")
+	all, err := s.allocTransfers(ctx, tx, "")
 	if err != nil {
 		return nil, err
 	}

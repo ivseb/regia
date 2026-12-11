@@ -76,7 +76,7 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	err = tx.QueryRow(ctx, `select count(distinct rq.element_id)::int from approval_step_assignees a
+	err = tx.QueryRow(ctx, `select count(distinct coalesce(rq.element_id, rq.id))::int from approval_step_assignees a
 		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 		where a.body_id = $1`, id).Scan(&out.OpenSteps)

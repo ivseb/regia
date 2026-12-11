@@ -68,6 +68,9 @@ func auditEntities(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[stri
 		  join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id `+elementOf+`
 		  where st.id = any($1::uuid[])
 		union all select x.id::text, e.ref, e.title from approval_requests x `+elementOf+` where x.id = any($1::uuid[])
+		union all select x.id::text, '', x.title from approval_requests x where x.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
+		union all select st.id::text, '', x.title from approval_steps st join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id
+		  where st.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
 		union all select id::text, '', display_name from members where id = any($1::uuid[])
 		union all select id::text, '', name from groups where id = any($1::uuid[])
 		union all select id::text, coalesce(key, ''), name from roles where id = any($1::uuid[])

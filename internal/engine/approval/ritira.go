@@ -142,11 +142,11 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "withdrawn", added, nil); err != nil {
 			return err
 		}
-		if len(members)+len(groups)+len(bodies) > 0 {
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
-				Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "withdrawn", "stage": w.stage, "reason": reason}}); err != nil {
-				return err
-			}
+	}
+	if len(members)+len(groups)+len(bodies) > 0 {
+		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
+			Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "withdrawn", "request_id": w.id, "stage": w.stage, "reason": reason}}); err != nil {
+			return err
 		}
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.withdraw", EntityType: "approval_request", EntityID: w.id,

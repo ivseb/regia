@@ -301,6 +301,10 @@ function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneM
   );
 }
 
+/** Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il budget. */
+const doveSiDecide = (d: Pick<TodoDecision, "element_key">) =>
+  d.element_key ? ({ to: "/e/$key", params: { key: d.element_key }, search: { scheda: "approvazioni" } } as const) : ({ to: "/budget" } as const);
+
 function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   const refresh = useRefreshTodo();
@@ -317,8 +321,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       dafareApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: (_r, v) => {
       onDone({
-        text: t("dafare.decision.done", { key: d.element_key, decision: t(`dafare.decision.result.${v.decision}` as const) }),
-        link: { label: t("ondata.compiti.done.open", { key: d.element_key }), to: "/e/$key", params: { key: d.element_key } },
+        text: t("dafare.decision.done", { key: d.element_key || d.title, decision: t(`dafare.decision.result.${v.decision}` as const) }),
+        link: d.element_key ? { label: t("ondata.compiti.done.open", { key: d.element_key }), to: "/e/$key", params: { key: d.element_key } } : undefined,
       });
       setChoice(null);
       setText("");
@@ -364,7 +368,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </div>
   ) : null;
   return (
-    <Card label={d.element_key} className="m-demand solleva px-3">
+    <Card label={d.element_key || d.title} className="m-demand solleva px-3">
       <div className="flex flex-col gap-0.5">
         {what && (
           <span className="text-[12px] font-semibold text-muted" data-testid="decisione-cosa">
@@ -372,10 +376,13 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           </span>
         )}
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
-            {d.element_key}
-          </Link>
-          <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
+          {d.element_key && (
+            <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
+              {d.element_key}
+            </Link>
+          )}
+          {/* Un trasferimento tra due aree non riguarda nessuna richiesta: si apre nel budget per area. */}
+          <Link {...doveSiDecide(d)} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
             {d.title}
           </Link>
         </span>
@@ -399,7 +406,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
         {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta (C26). */}
         {d.amount_cents != null && d.amount_cents > 0 && (
-          <Chip>{t(d.approval_subject === "budget" ? "dafare.decision.amountBudget" : "dafare.decision.amountEstimate", { amount: euro(d.amount_cents) })}</Chip>
+          <Chip>{t(d.approval_subject === "budget" ? "dafare.decision.amountBudget" : d.approval_subject === "budget_transfer" ? "separazione.trasferimento.importo" : "dafare.decision.amountEstimate", { amount: euro(d.amount_cents) })}</Chip>
         )}
         {d.mandatory && <Chip tone="flag">{t("dafare.decision.mandatory")}</Chip>}
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
@@ -452,8 +459,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
       {d.inline_decision ? (
         <>
-          <div role="group" aria-label={t("dafare.decision.group", { key: d.element_key })} className="flex flex-wrap gap-2">
-            {DECISIONS.map((x) => (
+          <div role="group" aria-label={t("dafare.decision.group", { key: d.element_key || d.title })} className="flex flex-wrap gap-2">
+            {DECISIONS.filter((x) => d.element_key || x.key !== "approved_with_conditions").map((x) => (
               <button
                 key={x.key}
                 type="button"
@@ -502,7 +509,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       ) : (
         <div className="flex flex-col items-start gap-1.5">
           <p className="m-0 text-[12.5px] text-muted">{t("dafare.decision.packageFirst")}</p>
-          <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="btn btn-primary no-underline">
+          <Link {...doveSiDecide(d)} className="btn btn-primary no-underline">
             {t("dafare.decision.openPackage")}
           </Link>
         </div>

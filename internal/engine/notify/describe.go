@@ -20,6 +20,9 @@ func DescribeLang(lang string, it Item) string {
 		return ""
 	}
 	key := it.ElementKey
+	if key == "" && it.Kind == KindApproval {
+		key = str("title") // un'approvazione senza elemento (approvazioni_sole.go)
+	}
 	if key == "" {
 		key = i18n.T(lang, "notify.an_item")
 	}

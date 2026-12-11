@@ -19,11 +19,11 @@ import { CRProposal } from "./progetti/ProjectBaseline";
 
 const KEY = ["portal", "decisioni"];
 
-/** I passi che aspettano la decisione della persona e che riguardano una richiesta (non i timesheet). */
+/** I passi che aspettano la decisione della persona (non i timesheet); un trasferimento tra due aree non ha una richiesta. */
 export function useDaDecidere() {
   return useQuery({
     queryKey: KEY,
-    queryFn: async () => (await api.inbox()).items.filter((i) => i.element_key && i.approval_subject !== "timesheet"),
+    queryFn: async () => (await api.inbox()).items.filter((i) => i.approval_subject !== "timesheet"),
     staleTime: 15_000,
   });
 }
@@ -32,9 +32,13 @@ export function useDaDecidere() {
 export function DaDecidereHome() {
   const t = useT();
   const q = useDaDecidere();
-  const items = q.data ?? [];
-  if (items.length === 0) return null;
+  const all = q.data ?? [];
+  const items = all.filter((i) => i.element_key);
+  const sole = all.filter((i) => !i.element_key);
+  if (items.length === 0) return sole.length ? <>{sole.map((i) => <Riquadro key={i.step_id} item={i} onDone={() => undefined} />)}</> : null;
   return (
+    <>
+    {sole.map((i) => <Riquadro key={i.step_id} item={i} onDone={() => undefined} />)}
     <section className="flex flex-col gap-3 border-l-4 border-accent bg-sel/40 py-3 pr-3 pl-4" aria-label={t("portale.decisioni.home.title")} data-testid="portale-da-decidere">
       <h2 className="m-0 text-[20px] font-bold">{t("portale.decisioni.home.title")}</h2>
       <p className="m-0 text-[14px] text-muted">{t("portale.decisioni.home.intro")}</p>
@@ -61,6 +65,7 @@ export function DaDecidereHome() {
         ))}
       </ul>
     </section>
+    </>
   );
 }
 
@@ -117,7 +122,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
       <dl className="m-0 flex flex-col text-[14px]">
         <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
           <dt className="text-muted">{t("portale.decisioni.what")}</dt>
-          <dd className="m-0 font-semibold break-words" data-testid="decisione-cosa">{item.stage}</dd>
+          <dd className="m-0 font-semibold break-words" data-testid="decisione-cosa">{item.element_key ? item.stage : `${item.stage}: ${item.title}`}</dd>
         </div>
         {item.amount_cents != null && (
           <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
@@ -137,7 +142,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
           </label>
           <div className="flex flex-wrap gap-2">
             {go("approved", t("portale.decisioni.approve"), true)}
-            {go("approved_with_conditions", t("portale.decisioni.conditions"))}
+            {item.element_key && go("approved_with_conditions", t("portale.decisioni.conditions"))}
             {go("deferred", t("portale.decisioni.defer"))}
             {go("rejected", t("portale.decisioni.reject"))}
           </div>

@@ -284,6 +284,14 @@ func (s *Service) OpenSubjectWith(ctx context.Context, tx pgx.Tx, actor engine.A
 	return s.create(ctx, tx, actor, el, policyID, label, subject, f.AmountCents, rule)
 }
 
+// looseTitle: il titolo di una richiesta che non riguarda un elemento (un trasferimento tra due aree: «Da → A»).
+func looseTitle(el *engine.Element) string {
+	if el.ID != "" {
+		return ""
+	}
+	return el.Title
+}
+
 // create scrive la richiesta e i suoi passi, risolve gli assegnatari e avvisa i primi.
 func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule) (string, error) {
@@ -298,9 +306,9 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	amount *int64, rule Rule, tg Together) (reqID string, closed bool, err error) {
 	reqID = db.NewID()
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
-	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3))`,
-		reqID, el.ID, nullable(policyID), stage, subject, amount, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version, title)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3), $8)`,
+		reqID, nullable(el.ID), nullable(policyID), stage, subject, amount, nullable(actor.MemberID), looseTitle(el)); err != nil {
 		return "", false, err
 	}
 	for i, st := range rule.Steps {
@@ -381,7 +389,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0); err != nil {
 		return "", false, err
 	}
-	if len(s.opened) > 0 {
+	if len(s.opened) > 0 && el.ID != "" {
 		rows, err := tx.Query(ctx, `select distinct approver_body_id::text from approval_steps where request_id = $1 and approver_body_id is not null`, reqID)
 		if err != nil {
 			return "", false, err
@@ -398,16 +406,21 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": len(rule.Steps)}, nil); err != nil {
-		return "", false, err
+	if el.ID != "" {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": len(rule.Steps)}, nil); err != nil {
+			return "", false, err
+		}
 	}
-	payload := map[string]any{"element_id": el.ID, "stage": stage, "amount_cents": amount}
+	payload := map[string]any{"element_id": nullable(el.ID), "stage": stage, "amount_cents": amount}
 	if subject != "stage_gate" {
 		payload["subject"] = subject
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return "", false, err
+	}
+	if el.ID == "" {
+		return reqID, false, nil
 	}
 	if len(covered) > 0 {
 		if err := s.recordPartial(ctx, tx, actor, el.ID, reqID, stage, tg.Note, covered, remaining); err != nil {
@@ -704,6 +717,10 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if reqStatus != "pending" || stepDecision != "pending" {
 		return ErrNotPending
 	}
+	if elementID == "" && len(conds) > 0 {
+		// Senza un elemento le condizioni non si leggerebbero da nessuna parte.
+		return engine.InvalidCode("validation.approval.no_conditions", "decision", "questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché")
+	}
 	var active int
 	if err := tx.QueryRow(ctx, `select min(ordinal) from approval_steps where request_id = $1 and decision = 'pending'`, reqID).Scan(&active); err != nil {
 		return err
@@ -954,10 +971,25 @@ type RequestView struct {
 
 // ForElement elenca le richieste di approvazione di un elemento, la più recente prima.
 func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) ([]RequestView, error) {
+	return s.views(ctx, tx, actor, "rq.element_id = $1", elementID, elementID)
+}
+
+// ForRequest è la richiesta con i suoi passi, per chi la mostra fuori da un elemento (i trasferimenti tra aree); nil se
+// non c'è o se è legata a un elemento.
+func (s *Service) ForRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (*RequestView, error) {
+	l, err := s.views(ctx, tx, actor, "rq.id = $1 and rq.element_id is null", requestID, "")
+	if err != nil || len(l) == 0 {
+		return nil, err
+	}
+	return &l[0], nil
+}
+
+// views legge le richieste che rispettano la condizione, con chi decide e cosa può fare chi guarda.
+func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, where, arg, elementID string) ([]RequestView, error) {
 	rows, err := tx.Query(ctx, `select rq.id, rq.stage, rq.status, rq.amount_cents, rq.requested_at, rq.closed_at, rq.subject, coalesce(rq.requested_by::text, ''),
 		m.display_name, rq.due_at, rq.reminded_at
 		from approval_requests rq left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where rq.element_id = $1 order by rq.requested_at desc`, elementID)
+		where `+where+` order by rq.requested_at desc`, arg)
 	if err != nil {
 		return nil, err
 	}
@@ -1056,11 +1088,13 @@ type InboxItem struct {
 	Stage       string    `json:"stage"`
 	AmountCents *int64    `json:"amount_cents"`
 	RequestedAt time.Time `json:"requested_at"`
-	// InlineDecision: false se ogni organo che aspetta la decisione vuole prima l'apertura del pacchetto.
+	// InlineDecision: false se ogni organo che aspetta la decisione vuole prima l'apertura del pacchetto; senza un
+	// elemento non c'è pacchetto da aprire.
 	InlineDecision bool `json:"inline_decision"`
 	// ApprovalSubject: «stage_gate», «budget», … o «timesheet». Una settimana di timesheet non ha
 	// un elemento (ElementID e ElementKey sono vuoti, Title è il nome della persona): la apre
-	// il timesheet della persona (TimesheetMember, TimesheetWeek).
+	// il timesheet della persona (TimesheetMember, TimesheetWeek). Nemmeno un trasferimento tra due aree
+	// («budget_transfer», Title «Da → A»): si apre nel budget per area.
 	ApprovalSubject string  `json:"approval_subject"`
 	TimesheetMember *string `json:"timesheet_member"`
 	TimesheetWeek   *string `json:"timesheet_week"`
@@ -1094,8 +1128,8 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 			where a.body_id in (select bm.body_id from governance_body_members bm where bm.voting and bm.member_id in (select member_id from who)
 				union select bg.body_id from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups(w.member_id) from who w))
 		)
-		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, ''), rq.stage, rq.amount_cents, rq.requested_at,
-		       coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
+		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, rq.title), rq.stage, rq.amount_cents, rq.requested_at,
+		       rq.element_id is null or coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
 		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, ''), x.excluded
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
@@ -1110,7 +1144,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
-		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet')
+		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.element_id is null)
 		order by rq.requested_at
 		limit 500`, actor.MemberID, AdminDecides(actor))
 	if err != nil {

@@ -117,6 +117,9 @@ const canReadSQL = `(conf_can_see((select e.confidential_root_id from elements e
 // Emit scrive una riga di notifica per ogni destinatario e, se le email sono attive e la
 // persona non le ha silenziate, un evento nell'outbox. Restituisce i destinatari.
 func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
+	if n.ElementID == "" && n.Kind == KindApproval {
+		return emitLooseApproval(ctx, tx, n)
+	}
 	if n.ElementID == "" || !ValidKind(n.Kind) {
 		return nil, nil
 	}
@@ -182,7 +185,7 @@ func ApprovalActive(ctx context.Context, tx pgx.Tx, actorID, requestID string, p
 	var active *int
 	var elementID, stage string
 	err := tx.QueryRow(ctx, `select (select min(ordinal) from approval_steps where request_id = rq.id and decision = 'pending'),
-		rq.element_id, rq.stage from approval_requests rq where rq.id = $1 and rq.status = 'pending'`, requestID).Scan(&active, &elementID, &stage)
+		coalesce(rq.element_id::text, ''), rq.stage from approval_requests rq where rq.id = $1 and rq.status = 'pending'`, requestID).Scan(&active, &elementID, &stage)
 	if err == pgx.ErrNoRows || (err == nil && (active == nil || *active <= prevOrdinal)) {
 		return nil
 	}

@@ -19,7 +19,7 @@ function Row({ it }: { it: OpenApproval }) {
   const timesheet = it.subject === "timesheet";
   return (
     <tr className="border-b border-hair align-top hover:bg-sel/50" data-testid={`ferma-${it.why}`}>
-      <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">{timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key}</td>
+      <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">{timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key || t("separazione.trasferimento.riga")}</td>
       <td className="px-3 py-2.5">
         {timesheet ? (
           <Link to="/tempo" search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
@@ -28,7 +28,7 @@ function Row({ it }: { it: OpenApproval }) {
             {it.timesheet_week && <span className="font-normal text-muted">· {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}</span>}
           </Link>
         ) : (
-          <Link to="/e/$key" params={{ key: it.element_key }} search={{ scheda: "approvazioni" }} className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline">
+          <Link {...(it.element_key ? { to: "/e/$key", params: { key: it.element_key }, search: { scheda: "approvazioni" } } as const : { to: "/budget" } as const)} className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline">
             {it.title}
           </Link>
         )}

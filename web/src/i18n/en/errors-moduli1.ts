@@ -13,7 +13,7 @@ export default {
   "errors.validation.demand.estimate_range": "The maximum is lower than the minimum.",
   "errors.validation.finance.allocation_negative": "The allocation of “{label}” can't go negative.",
   "errors.validation.finance.amount_not_positive": "The amount must be positive.",
-  "errors.validation.finance.approval_no_anchor": "There is no item to attach the approval to. Create a portfolio or a request first.",
+  "errors.validation.approval.no_conditions": "This approval cannot have conditions: approve it, or reject it and say why.",
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",
   "errors.validation.finance.budget_already_approved": "The budget is already approved. Create a revision.",
   "errors.validation.finance.budget_exceeds_allocation": "The budget ({budget}) exceeds the allocation of “{label}”: {available} available out of {allocated}.",

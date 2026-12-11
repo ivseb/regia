@@ -297,45 +297,85 @@ func TestAmministratoreEQuattroOcchi(t *testing.T) {
 func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 	e := newBudgetEnv(t, "btam")
 	period, ids := e.baseTree()
-	e.request("Aggancio per le approvazioni")
+	dem, _ := e.request("Una richiesta che non c'entra")
 	chiedi := func(u *user) map[string]any {
 		return u.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
 	}
 	riga := func(u *user, id any) map[string]any {
 		return vociDi(u.do("GET", "/api/v1/budget/transfers?period_id="+period, nil, http.StatusOK)["items"], "id", id.(string))[0]
 	}
-	// Decide il responsabile dell'area: l'amministratore che l'ha chiesto arriva all'approvazione dall'elenco e la decide.
+	passo := func(u *user, id any) map[string]any {
+		l, _ := asObj(riga(u, id)["approval"])["steps"].([]any)
+		if len(l) != 1 {
+			t.Fatalf("passo del trasferimento: %v", riga(u, id))
+		}
+		return l[0].(map[string]any)
+	}
+	posta := func(u *user, step any) []map[string]any {
+		return vociDi(u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", step.(string))
+	}
+	avvisi := func(u *user, event string) (n int) {
+		for _, x := range asList(u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"]) {
+			p := asObj(asObj(x)["payload"])
+			ev, _ := p["event"].(string)
+			if asObj(x)["kind"] == "approval" && ev == event && p["title"] == "Sviluppo → Infrastruttura" && asObj(x)["read_at"] == nil {
+				n++
+			}
+		}
+		return n
+	}
+	// Decide il responsabile dell'area: l'amministratore che l'ha chiesto lo decide dal budget per area, d'ufficio. La
+	// richiesta che c'era già non c'entra: resta libera e senza approvazioni.
 	r := chiedi(e.admin)
-	if r["status"] != "pending" {
+	if r["status"] != "pending" || r["approval_element"] != nil {
 		t.Fatalf("trasferimento da approvare: %v", r)
 	}
-	el, _ := riga(e.admin, r["id"])["approval_element"].(string)
-	if el == "" {
-		t.Fatalf("manca il rimando all'approvazione: %v", riga(e.admin, r["id"]))
+	if a := asList(e.admin.do("GET", "/api/v1/elements/"+dem, nil, http.StatusOK)["approvals"]); len(a) != 0 {
+		t.Fatalf("la richiesta estranea non porta il trasferimento: %v", a)
 	}
-	s := passoAttivo(t, e.admin, el)
+	s := passo(e.admin, r["id"])
+	if s["can_decide"] != true || s["by_admin"] != true || len(posta(e.admin, s["id"])) != 0 {
+		t.Fatalf("passo per l'amministratore: %v", s)
+	}
+	if d := posta(e.area, s["id"]); len(d) != 1 || d[0]["title"] != "Sviluppo → Infrastruttura" || d[0]["element_key"] != "" || avvisi(e.area, "") != 1 {
+		t.Fatalf("al responsabile dell'area: %v", d)
+	}
+	decisioni := asList(e.area.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"])
+	if d := vociDi(decisioni, "step_id", s["id"].(string)); len(d) != 1 || asObj(d[0]["context"])["reason"] != "Spostamento" {
+		t.Fatalf("in «Da fare»: %v", decisioni)
+	}
+	if c := jsonString(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["waiting"]); !strings.Contains(c, "Sviluppo → Infrastruttura") {
+		t.Fatalf("in attesa di altri: %v", c)
+	}
+	if o := jsonString(e.admin.do("GET", "/api/v1/approvals/open", nil, http.StatusOK)["items"]); !strings.Contains(o, "Sviluppo → Infrastruttura") {
+		t.Fatalf("tra le approvazioni aperte: %v", o)
+	}
+	decidi := func(u *user, id any, want int) {
+		u.conMotivo("POST", "/api/v1/approvals/steps/"+id.(string)+"/decision", map[string]any{"decision": "approved"}, "lo decido io", want)
+	}
+	e.area.do("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved_with_conditions", "conditions": "Una"}, http.StatusUnprocessableEntity)
 	dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-	if st := riga(e.admin, r["id"])["status"]; st != "approved" {
-		t.Fatalf("trasferimento approvato: %v", st)
+	if st := riga(e.admin, r["id"]); st["status"] != "approved" || st["approval"] != nil || avvisi(e.area, "by_admin_approved") != 1 || avvisi(e.area, "") != 0 {
+		t.Fatalf("trasferimento approvato, e chi doveva deciderlo lo sa: %v", st)
 	}
-	// È lui anche il responsabile dell'area: sta tra le sue decisioni.
-	e.admin.do("PATCH", "/api/v1/org/units/"+e.it, map[string]any{"manager_id": e.admin.member}, http.StatusOK)
-	r = chiedi(e.admin)
-	if r["status"] == "pending" {
-		el = riga(e.admin, r["id"])["approval_element"].(string)
-		s = passoAttivo(t, e.admin, el)
-		if d := vociDi(e.admin.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", s["id"].(string)); len(d) != 1 || d[0]["by_admin"] != true {
-			t.Fatalf("tra le sue approvazioni: %v", d)
-		}
-		dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-	}
-	if st := riga(e.admin, r["id"])["status"]; st != "approved" {
-		t.Fatalf("chiesto e deciso da lui: %v", st)
-	}
-	// Chi l'ha chiesto e non amministra non lo decide.
+	// Sollecito e ritiro funzionano anche senza un elemento.
 	r = chiedi(e.fin)
-	if s := e.fin.do("GET", "/api/v1/elements/"+riga(e.admin, r["id"])["approval_element"].(string), nil, http.StatusOK); strings.Contains(jsonString(s["approvals"]), `"can_decide":true`) {
-		t.Fatalf("chi ha chiesto non decide: %v", s["approvals"])
+	e.fin.do("POST", "/api/v1/approvals/requests/"+r["approval_request_id"].(string)+"/remind", nil, http.StatusOK)
+	// Chi l'ha chiesto e non amministra non lo decide.
+	s = passo(e.fin, r["id"])
+	if s["can_decide"] == true || avvisi(e.area, "reminder") != 1 {
+		t.Fatalf("chi ha chiesto non decide: %v", s)
+	}
+	decidi(e.fin, s["id"], http.StatusForbidden)
+	e.fin.do("POST", "/api/v1/approvals/requests/"+r["approval_request_id"].(string)+"/withdraw", map[string]any{"reason": "Non serve"}, http.StatusNoContent)
+	if st := riga(e.fin, r["id"]); st["status"] == "pending" || st["status"] == "approved" || avvisi(e.area, "withdrawn") != 1 {
+		t.Fatalf("ritirato: %v", st)
+	}
+	// Il responsabile lo decide da sé, e lo respinge.
+	r = chiedi(e.admin)
+	e.area.do("POST", "/api/v1/approvals/steps/"+passo(e.area, r["id"])["id"].(string)+"/decision", map[string]any{"decision": "rejected", "comment": "No"}, http.StatusNoContent)
+	if st := riga(e.admin, r["id"])["status"]; st != "rejected" {
+		t.Fatalf("respinto: %v", st)
 	}
 }
 

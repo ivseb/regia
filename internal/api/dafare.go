@@ -496,13 +496,13 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		rules              []byte
 	}
 	metas := map[string]meta{}
-	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, t.key, coalesce(b.name, ''),
+	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, coalesce(t.key, ''), coalesce(b.name, ''),
 		coalesce((select v.rules from approval_policy_versions v where v.tenant_id = rq.tenant_id and v.policy_id = rq.policy_id and v.version = rq.policy_version),
 		         (select p.rules from approval_policies p where p.id = rq.policy_id))
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+		left join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = rq.tenant_id and e.id = rq.element_id
+		left join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
 		where st.id::text = any($1)`, stepIDs)
 	if err != nil {
@@ -829,6 +829,20 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 	if _, err := pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
 		c := get(id)
 		c.Requirement, c.Reason, c.Compensating, c.Until = reqTitle, reason, comp, until
+		return nil
+	}); err != nil {
+		return err
+	}
+	// Un trasferimento tra due aree non ha una scheda da aprire: il motivo si legge qui.
+	rows, err = tx.Query(ctx, `select st.id::text, t.reason from approval_steps st
+		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.element_id is null
+		join allocation_transfers t on t.tenant_id = rq.tenant_id and t.approval_request_id = rq.id
+		where st.id::text = any($1)`, ids)
+	if err != nil {
+		return err
+	}
+	if _, err := pgx.ForEachRow(rows, []any{&id, &reason}, func() error {
+		get(id).Reason = reason
 		return nil
 	}); err != nil {
 		return err

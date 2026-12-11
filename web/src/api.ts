@@ -354,7 +354,7 @@ export type InboxItem = {
   amount_cents: number | null;
   requested_at: string;
   inline_decision: boolean;
-  /** «stage_gate», «budget», … o «timesheet»: una settimana di timesheet non ha elemento (element_key vuoto). */
+  /** «stage_gate», «budget», … o «timesheet». Una settimana di timesheet e un trasferimento tra due aree non hanno elemento (element_key vuoto). */
   approval_subject: string;
   /** Tipo dell'elemento del passo («project», «page»…): serve a scegliere dove si firma. */
   element_type?: string;
@@ -2264,8 +2264,10 @@ export type AllocationTransfer = {
   approval_kind: "none" | "manager" | "body";
   approver_member_id: string | null;
   approval_request_id: string | null;
-  /** L'elemento su cui si decide l'approvazione. */
+  /** L'elemento su cui si decide l'approvazione, se sposta soldi da o verso una richiesta o un progetto. */
   approval_element: string | null;
+  /** Tra due aree, in attesa: chi decide e cosa può fare chi guarda (si decide nel budget per area). */
+  approval?: ApprovalRequest & { can_withdraw?: boolean; can_remind?: boolean };
   created_by: string | null;
   created_at: string;
   decided_at: string | null;

@@ -170,11 +170,11 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if _, err := tx.Exec(ctx, `update approval_requests set reminded_at = now() where id = $1`, w.id); err != nil {
 		return nil, err
 	}
+	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
+		Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "reminder", "request_id": w.id, "stage": w.stage}}); err != nil {
+		return nil, err
+	}
 	if w.elementID != "" {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
-			Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "reminder", "request_id": w.id, "stage": w.stage}}); err != nil {
-			return nil, err
-		}
 		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "reminded", map[string]any{"request_id": w.id, "stage": w.stage}, nil); err != nil {
 			return nil, err
 		}
@@ -287,9 +287,6 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (int, err
 		if _, err := tx.Exec(ctx, `update approval_requests set escalated_at = now() where id = $1`, l.id); err != nil {
 			return 0, err
 		}
-		if l.elementID == "" {
-			continue
-		}
 		// La scadenza era la fine del giorno: si mostra il giorno.
 		due := l.due.AddDate(0, 0, -1).Format("02/01/2006")
 		members, groups, bodies, err := activeAssignees(ctx, tx, l.id)
@@ -327,6 +324,9 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (int, err
 			Members: ownerMembers, Groups: ownerGroups, Exclude: members,
 			Payload: map[string]any{"event": "escalation", "request_id": l.id, "stage": l.stage, "due": due, "waiting": strings.TrimSpace(waiting)}}); err != nil {
 			return 0, err
+		}
+		if l.elementID == "" {
+			continue
 		}
 		if err := engine.AddActivity(ctx, tx, l.elementID, "", "approval", "overdue", map[string]any{"request_id": l.id, "stage": l.stage, "due": due}, nil); err != nil {
 			return 0, err
