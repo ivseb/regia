@@ -181,6 +181,10 @@ export default {
     other: "{count} incidents are waiting for a decision in {link}.",
   },
   "altro.servicenow.pendingLink": "Risks and incidents",
+  "altro.servicenow.heldNote": {
+    one: "The integration is off: {count} incident it read is not proposed in {link} until you turn it back on.",
+    other: "The integration is off: {count} incidents it read are not proposed in {link} until you turn it back on.",
+  },
   "altro.servicenow.incidents": "Incidents",
   "altro.servicenow.noIncidents": "No incidents read.",
   "altro.servicenow.changes": "Change requests",

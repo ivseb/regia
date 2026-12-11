@@ -864,6 +864,16 @@ function RecordsTab({ it }: { it: SNIntegration }) {
           />
         </p>
       )}
+      {/* Disattivata, l'integrazione non propone nulla: lo dice qui, invece di annunciare decisioni che in Rischi non ci sono. */}
+      {!it.active && it.records.held > 0 && (
+        <p className="m-0 max-w-[720px] border-l-2 border-hair pl-3 text-[13px] text-muted" data-testid="sn-trattenuti">
+          <Trans
+            k="altro.servicenow.heldNote"
+            params={{ count: it.records.held }}
+            slots={{ link: <Link to="/rischi" search={{ tab: "incidenti" }}>{t("altro.servicenow.pendingLink")}</Link> }}
+          />
+        </p>
+      )}
       <MutError errors={[inc.error, chg.error]} />
       <section className="flex min-w-0 flex-col gap-1">
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{inc.data?.items.length ?? 0}</span>}>{t("altro.servicenow.incidents")}</SectionTitle>

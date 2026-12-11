@@ -290,6 +290,38 @@ func TestServiceNowConnector(t *testing.T) {
 		t.Fatalf("proposte dopo le decisioni: %v", props)
 	}
 	_ = inc1
+	// Il «da decidere» dell'integrazione annuncia solo ciò che «Rischi e incidenti» propone davvero. Disattivata,
+	// l'integrazione non propone più nulla: il conteggio va a zero e gli incidenti trattenuti sono contati a parte;
+	// riattivata, proposta e conteggio tornano insieme.
+	snCounts := func() (pending, held float64) {
+		t.Helper()
+		rec := obj(admin.do("GET", snAPI+"/integrations/"+id, nil, http.StatusOK)["records"])
+		h, _ := rec["held"].(float64)
+		return rec["pending"].(float64), h
+	}
+	propCount := func() int {
+		t.Helper()
+		return len(list(admin.do("GET", snAPI+"/incidents?proposals=true", nil, http.StatusOK)["items"]))
+	}
+	if pe, he := snCounts(); pe != 1 || he != 0 || propCount() != 1 {
+		t.Fatalf("da decidere con l'integrazione attiva: %v in attesa, %v trattenuti, %d proposte", pe, he, propCount())
+	}
+	onOff := func(active bool) {
+		t.Helper()
+		b := map[string]any{"active": active}
+		for k, v := range in {
+			b[k] = v
+		}
+		admin.do("PATCH", snAPI+"/integrations/"+id, b, http.StatusNoContent)
+	}
+	onOff(false)
+	if pe, he := snCounts(); pe != 0 || he != 1 || propCount() != 0 {
+		t.Fatalf("da decidere con l'integrazione disattivata: %v in attesa (attesi 0), %v trattenuti (atteso 1), %d proposte (attese 0)", pe, he, propCount())
+	}
+	onOff(true)
+	if pe, he := snCounts(); pe != 1 || he != 0 || propCount() != 1 {
+		t.Fatalf("da decidere dopo la riattivazione: %v in attesa, %v trattenuti, %d proposte", pe, he, propCount())
+	}
 
 	// --- Change: dei servizi associati, e quelle già note a Regia per numero.
 	chg := map[string]map[string]any{}

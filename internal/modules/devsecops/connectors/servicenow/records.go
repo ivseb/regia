@@ -150,6 +150,12 @@ const selectIncident = `
 	left join spaces sri on sri.tenant_id = ri.tenant_id and sri.id = ri.space_id
 	where true`
 
+// proposable: l'incidente letto può diventare una proposta in «Rischi e incidenti»: non è già un incidente di
+// Regia, non è annullato in ServiceNow e il suo servizio è associato a un'applicazione. Le proposte chiedono in
+// più che l'integrazione sia attiva. Il conteggio «da decidere» dell'integrazione usa la stessa condizione
+// (service.go): prima contava ogni incidente in attesa e annunciava decisioni che in Rischi non c'erano.
+const proposable = `x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null`
+
 func scanIncidents(rows pgx.Rows) ([]Incident, error) {
 	defer rows.Close()
 	out := []Incident{}
@@ -194,10 +200,10 @@ func Incidents(ctx context.Context, tx pgx.Tx, f IncidentFilter) ([]Incident, er
 		add("x.application_element_id = $%d", f.ApplicationID)
 	}
 	if f.Proposals {
-		q += " and x.regia_incident_element_id is null and x.dora_status <> 'excluded' and x.state <> '8' and x.application_element_id is not null and i.active"
+		q += " and " + proposable + " and x.dora_status <> 'excluded' and i.active"
 	}
 	if f.Excluded {
-		q += " and x.regia_incident_element_id is null and x.dora_status = 'excluded' and x.state <> '8' and x.application_element_id is not null and i.active"
+		q += " and " + proposable + " and x.dora_status = 'excluded' and i.active"
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100

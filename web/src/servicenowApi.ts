@@ -38,7 +38,8 @@ export type SNIntegration = {
   has_webhook_secret: boolean;
   webhook_path: string;
   services: { total: number; confirmed: number; suggested: number; ignored: number };
-  records: { incidents: number; pending: number; changes: number };
+  /** pending: gli incidenti che «Rischi e incidenti» propone davvero; held: quelli trattenuti perché l'integrazione è disattivata. */
+  records: { incidents: number; pending: number; held: number; changes: number };
   sync: {
     next_run_at: string | null;
     running: boolean;

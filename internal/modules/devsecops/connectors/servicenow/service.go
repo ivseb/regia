@@ -353,8 +353,12 @@ type Integration struct {
 // RecordCounts sono i numeri degli incidenti e delle change letti.
 type RecordCounts struct {
 	Incidents int `json:"incidents"`
-	Pending   int `json:"pending"` // incidenti in attesa di una decisione
-	Changes   int `json:"changes"`
+	// Pending: gli incidenti in attesa di una decisione che «Rischi e incidenti» propone davvero (records.go,
+	// proposable): zero se l'integrazione è disattivata, perché allora non propone nulla.
+	Pending int `json:"pending"`
+	// Held: quelli che attenderebbero una decisione ma non vengono proposti perché l'integrazione è disattivata.
+	Held    int `json:"held"`
+	Changes int `json:"changes"`
 }
 
 // SyncState è lo stato della sincronizzazione di un'integrazione.
@@ -379,7 +383,8 @@ const selectIntegration = `
 	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
 	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
 	  (select count(*) from servicenow_incidents x where x.integration_id = i.id),
-	  (select count(*) from servicenow_incidents x where x.integration_id = i.id and x.dora_status = 'pending' and x.regia_incident_element_id is null),
+	  (select count(*) from servicenow_incidents x where x.integration_id = i.id and x.dora_status = 'pending' and i.active and ` + proposable + `),
+	  (select count(*) from servicenow_incidents x where x.integration_id = i.id and x.dora_status = 'pending' and not i.active and ` + proposable + `),
 	  (select count(*) from servicenow_changes x where x.integration_id = i.id),
 	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error
 	from integrations i
@@ -391,7 +396,7 @@ func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
 	var cfg, sealed []byte
 	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt,
 		&it.Services.Total, &it.Services.Confirmed, &it.Services.Suggested, &it.Services.Ignored,
-		&it.Records.Incidents, &it.Records.Pending, &it.Records.Changes,
+		&it.Records.Incidents, &it.Records.Pending, &it.Records.Held, &it.Records.Changes,
 		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError)
 	if err != nil {
 		return nil, secrets{}, err

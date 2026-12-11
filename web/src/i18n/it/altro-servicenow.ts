@@ -188,6 +188,10 @@ export default {
     other: "{count} incidenti attendono una decisione in {link}.",
   },
   "altro.servicenow.pendingLink": "Rischi e incidenti",
+  "altro.servicenow.heldNote": {
+    one: "L'integrazione è disattivata: {count} incidente letto non viene proposto in {link} finché non la riattivi.",
+    other: "L'integrazione è disattivata: {count} incidenti letti non vengono proposti in {link} finché non la riattivi.",
+  },
   "altro.servicenow.incidents": "Incidenti",
   "altro.servicenow.noIncidents": "Nessun incidente letto.",
   "altro.servicenow.changes": "Change request",
