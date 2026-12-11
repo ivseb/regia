@@ -167,6 +167,8 @@ export type DecisionView = {
   can_plan?: boolean;
   /** Il rilascio della pipeline con questo servizio, ambiente e versione, se c'è. */
   release_id?: string;
+  /** Chiesta quando la versione girava già in quell'ambiente: non dice niente su come è uscita. */
+  after_install?: boolean;
 };
 
 /** Da dove il pannello ha preso la versione da valutare. */

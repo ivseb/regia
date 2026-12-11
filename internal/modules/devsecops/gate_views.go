@@ -161,6 +161,9 @@ type DecisionView struct {
 	CanPlan       bool `json:"can_plan"`
 	// ReleaseID: il rilascio della pipeline con questo servizio, ambiente e versione, se c'è.
 	ReleaseID string `json:"release_id,omitempty"`
+	// AfterInstall: chiesta quando la versione girava già lì. Non dice niente su come è uscita (decisionAtInstall): vale
+	// la risposta di prima.
+	AfterInstall bool `json:"after_install,omitempty"`
 }
 
 // DecisionFilter limita l'elenco.
@@ -182,7 +185,11 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	q := `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
 		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
 		coalesce((select r.release_id::text from release_arrivals r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), '')
+			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), ''),
+		coalesce(d.created_at > (select max(dl.started_at) + interval '10 minutes' from deployments_live dl
+			join environments en on en.tenant_id = dl.tenant_id and en.id = dl.environment_id
+			where dl.application_element_id = d.application_element_id and lower(en.name) = lower(d.environment)
+			  and lower(dl.version) = lower(d.version) and dl.status = 'succeeded'), false)
 		from gate_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.actor_member_id
 		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where true`
 	args := []any{}
@@ -219,7 +226,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		var r raw
 		var req *string
 		if err := rows.Scan(&r.v.ID, &r.app, &req, &r.v.Service, &r.v.Environment, &r.v.Version, &r.v.Commit, &r.v.Change, &r.v.Result,
-			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID); err != nil {
+			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID, &r.v.AfterInstall); err != nil {
 			rows.Close()
 			return nil, err
 		}

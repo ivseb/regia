@@ -95,6 +95,10 @@ func TestGateDoveSiLavora(t *testing.T) {
 			if viste++; x["can_override"] == true || x["override_by"] != nil {
 				t.Fatalf("override offerto su una versione già installata: %v", x)
 			}
+			// La domanda fatta un'ora dopo l'installazione si riconosce: in cima resta la risposta data prima.
+			if (x["result"] == "fail") != (x["after_install"] == true) {
+				t.Fatalf("risposta data dopo l'installazione: %v", x)
+			}
 		}
 	}
 	if viste != 2 {

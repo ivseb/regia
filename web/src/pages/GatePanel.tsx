@@ -435,7 +435,12 @@ export function groupReleases(items: DecisionView[]): { latest: DecisionView; ol
     groups.push(ng);
     if (k) byRelease.set(k, ng);
   }
-  return groups;
+  // Di una versione già installata vale l'ultima risposta data prima di installarla: quelle chieste dopo restano nella storia.
+  return groups.map((g) => {
+    const all = [g.latest, ...g.older];
+    const i = all.findIndex((d) => !d.after_install);
+    return i > 0 ? { latest: all[i], older: all.filter((_, j) => j !== i) } : g;
+  });
 }
 
 export function ReleaseHistory({ older, refKey, showApp }: { older: DecisionView[]; refKey?: string; showApp: boolean }) {
