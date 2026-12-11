@@ -178,8 +178,9 @@ export function Governance() {
                     {t("lavoro.governance.body.saved", { name: b.name })}
                   </p>
                 )}
-                {savedBody === b.id && editing !== b && <DoveInterviene body={b} />}
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
+                {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre (A9). */}
+                {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
                 {b.bookable && !b.archived && <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
