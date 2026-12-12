@@ -133,7 +133,8 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             {item.project.key} · {item.project.title}
           </Link>
         </Row>
-        <Row label={t("progetti.voci.phase")}>
+        {/* Niente righe vuote: senza valore, la riga c'è solo per chi può compilarla. */}
+        {(canEdit || item.phase || !wp) && <Row label={t("progetti.voci.phase")}>
           {canEdit ? (
             <Select className="field w-full sm:w-72" aria-label={t("progetti.voci.phase")} disabled={busy} value={item.phase_id ?? ""} onChange={(e) => patch({ phase_id: e.target.value })}>
               <option value="">{t("progetti.voci.noPhase")}</option>
@@ -142,7 +143,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           ) : (
             <span>{item.phase ?? t("progetti.voci.noPhase")}</span>
           )}
-        </Row>
+        </Row>}
         {wp && (
           <>
             <Row label={t("progetti.voci.deliveryMode")}>
@@ -160,14 +161,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             <Row label={t("progetti.voci.team")}>
               <Entity kind="team" label={t("progetti.voci.team")} id={item.team_id} name={item.team} canEdit={canEdit} busy={busy} onPick={(v) => patch({ team_id: v })} />
             </Row>
-            <Row label={t("progetti.voci.application")}>
+            {(canEdit || item.application_id) && <Row label={t("progetti.voci.application")}>
               <Entity kind="application" label={t("progetti.voci.application")} id={item.application_id} name={item.application} canEdit={canEdit} busy={busy} onPick={(v) => patch({ application_id: v })} />
-            </Row>
-            <Row label={t("progetti.voci.supplier")}>
+            </Row>}
+            {(canEdit || item.supplier_id) && <Row label={t("progetti.voci.supplier")}>
               <span className="block" data-rimedio="supplier">
                 <Entity kind="supplier" label={t("progetti.voci.supplier")} id={item.supplier_id} name={item.supplier} canEdit={canEdit} busy={busy} onPick={(v) => patch({ supplier_id: v })} />
               </span>
-            </Row>
+            </Row>}
           </>
         )}
         {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
@@ -185,7 +186,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </span>
           </Row>
         )}
-        {wp && (
+        {wp && (canEdit || !!item.weight) && (
           <Row label={t("progetti.voci.weight")} help={t("progetti.voci.weightHelp")}>
             <NumField label={t("progetti.voci.weight")} value={item.weight} disabled={!canEdit || busy} onSave={(n) => patch({ weight: n ?? 0 })} />
           </Row>
