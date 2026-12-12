@@ -12,9 +12,22 @@ export function PartiFerme({ refKey, onPlan }: { refKey: string; onPlan?: () => 
   const q = useQuery({ queryKey: heldKey(refKey), queryFn: () => progettiFermeApi.held(refKey), retry: false, staleTime: 15_000 });
   const d = q.data;
   if (!d || !d.running || d.held === 0) return null;
-  const why = d.status === "pending" ? t("progetti.ferme.pending") : d.status === "rejected" ? t("progetti.ferme.rejected") : t("progetti.ferme.open");
+  // Cancello già in approvazione: non c'è niente da fare, resta una riga discreta (decisione del 12/12/2026).
+  if (d.status === "pending") {
+    return (
+      <p role="status" className="m-0 flex max-w-3xl flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="parti-ferme" data-quiet="true">
+        <span>{t("progetti.ferme.quiet", { count: d.held, phase: d.phase })}</span>
+        {onPlan && (
+          <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={onPlan} data-testid="parti-ferme-piano">
+            {t("progetti.ferme.plan")}
+          </button>
+        )}
+      </p>
+    );
+  }
+  const why = d.status === "rejected" ? t("progetti.ferme.rejected") : t("progetti.ferme.open");
   // Da chiedere (o da chiedere di nuovo) e chi guarda pianifica: il pulsante dice cosa fare. Altrimenti si guarda il piano.
-  const ask = d.can_ask && d.status !== "pending";
+  const ask = d.can_ask;
   return (
     <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2" data-testid="parti-ferme">
       <span className="flex min-w-0 flex-1 basis-60 flex-col">

@@ -44,7 +44,10 @@ test("parti ferme al cancello: quante, per quale fase, e il passo che le sblocca
   await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: await memberId(req, "Marta Ferri") });
   await call(req, "POST", `/api/v1/plan-phases/${phases[0].id}/gate`);
   await page.goto(`/e/${p.key}?scheda=wp`);
-  await expect(ferme).toContainText("Il cancello è in approvazione");
+  // Non c'è più niente da fare: resta una riga discreta, senza il titolo in evidenza.
+  await expect(ferme).toContainText("2 parti aspettano il cancello della fase");
+  await expect(ferme).toContainText("già in approvazione");
+  await expect(ferme).toHaveAttribute("data-quiet", "true");
   await expect(ferme.getByRole("button", { name: "Apri il piano" })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("parti-ferme-1400.png") });
 
