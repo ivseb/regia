@@ -88,6 +88,11 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 // CanRead dice se l'attore vede tariffe e singole voci (e quindi se aprire app.finance).
 func CanRead(a engine.Actor) bool { return a.Has(rbac.FinanceRead) }
 
+// CanGovern dice se l'attore governa il budget: chi gestisce budget e plafond (finance.write) e chi amministra
+// l'organizzazione, che passa sempre. Lo usano gli altri moduli per ciò che decide chi governa il budget (le
+// tranche sbloccate di un progetto).
+func CanGovern(a engine.Actor) bool { return a.Has(rbac.FinanceWrite) || a.Has(rbac.TenantAdmin) }
+
 func requireRead(a engine.Actor) error {
 	if !a.Has(rbac.FinanceRead) {
 		return engine.ErrForbidden

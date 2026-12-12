@@ -92,6 +92,8 @@ type Parts struct {
 	EstimateCents int64  `json:"estimate_cents"`
 	ActualCents   int64  `json:"actual_cents"`
 	ApprovedCents *int64 `json:"approved_cents"`
+	// UnlockedCents: con il budget a tranche (tranche.go), quanto del budget approvato è sbloccato; le quote stanno lì dentro.
+	UnlockedCents *int64 `json:"unlocked_cents,omitempty"`
 	ToAccept      int    `json:"to_accept"`
 	// Started: il progetto è già in esecuzione (o oltre): le parti da accettare non lo fermano più, vanno recuperate.
 	Started bool `json:"started"`
@@ -216,6 +218,9 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		if out.ApprovedCents, err = approvedOfProject(ctx, tx, proj.ID); err != nil {
 			return nil, err
 		}
+		if out.UnlockedCents, err = unlockedFor(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -268,7 +273,8 @@ type PartMoney struct {
 }
 
 // SetPartMoney scrive la stima di costo (chi pianifica la parte) e la quota di budget (chi pianifica il progetto).
-// La somma delle quote non supera il budget approvato, quando un budget approvato c'è.
+// La somma delle quote non supera il budget approvato, quando un budget approvato c'è; con il budget a tranche
+// (tranche.go) non supera nemmeno ciò che è sbloccato.
 func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in PartMoney) (*Parts, error) {
 	el, projectID, err := s.item(ctx, tx, actor, itemRef)
 	if err != nil {
@@ -320,6 +326,9 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if approved != nil && others+*in.BudgetCents > *approved {
 			return nil, engine.InvalidCode("validation.projects.part_over_budget", "budget_cents",
 				"le quote assegnate alle parti superano il budget approvato del progetto")
+		}
+		if err := checkPartInUnlocked(ctx, tx, projectID, el.ID, approved, others, *in.BudgetCents); err != nil {
+			return nil, err
 		}
 	}
 	if _, err := tx.Exec(ctx, `update ext_work_package set

@@ -317,8 +317,10 @@ type Blocked struct {
 // speso e previsione a finire, dai budget del progetto e delle richieste confluite. Solo aggregati,
 // senza voci né tariffe.
 type Budget struct {
-	Currency       string   `json:"currency"`
-	ApprovedCents  *int64   `json:"approved_cents"`
+	Currency      string `json:"currency"`
+	ApprovedCents *int64 `json:"approved_cents"`
+	// UnlockedCents: con il budget a tranche (tranche.go), quanto dell'approvato è sbloccato.
+	UnlockedCents  *int64   `json:"unlocked_cents,omitempty"`
 	PendingCents   *int64   `json:"pending_cents,omitempty"`
 	SpentCents     int64    `json:"spent_cents"`
 	CommittedCents int64    `json:"committed_cents"`
@@ -697,6 +699,11 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if n.BudgetVisible {
 			if n.Budget, err = s.Budget(ctx, tx, actor, p.Project.ID, reqIDs); err != nil {
 				return nil, err
+			}
+			if n.Budget != nil {
+				if n.Budget.UnlockedCents, err = unlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}

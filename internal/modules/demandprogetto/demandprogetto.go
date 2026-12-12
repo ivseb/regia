@@ -127,6 +127,7 @@ func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID, lang string) (
 		func() error { return applyProjectProcess(ctx, tx, d, actor, res) },
 		func() error { return applyDocumentPlan(ctx, tx, d, actor, lang, res) },
 		func() error { return applyFreeze(ctx, tx, adminMemberID, lang, res) },
+		func() error { return applyTranches(ctx, tx, adminMemberID, lang, res) },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {

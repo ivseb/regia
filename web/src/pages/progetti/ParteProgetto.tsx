@@ -9,6 +9,7 @@ import { ErrorNote, SectionTitle, date } from "../../ui";
 import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink } from "./shared";
+import { QuotaError } from "./BudgetSbloccato";
 import { projectKeys, projectsApi, type Part, type Parts, type PlanItem, type PlanItemView } from "../../projectsApi";
 import { roleKeys, ruoliApi } from "../../ruoliApi";
 
@@ -49,6 +50,8 @@ export function PartPanel({ item, milestones, busy, run, show = ["chi", "conti",
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.part(item.id), queryFn: () => projectsApi.part(item.id) });
   const roles = useQuery({ queryKey: roleKeys.of(item.key), queryFn: () => ruoliApi.roles(item.key) });
+  // L'errore della quota (oltre il budget approvato o oltre lo sbloccato) si legge accanto al campo.
+  const [quotaErr, setQuotaErr] = useState<unknown>(null);
   if (q.error) return <ErrorNote error={q.error} />;
   const parts = q.data;
   const part = parts?.parts[0];
@@ -107,13 +110,16 @@ export function PartPanel({ item, milestones, busy, run, show = ["chi", "conti",
               {part.estimate_from_area && <span className="text-[12px] text-muted">{t("progetti.parte.money.fromArea")}</span>}
             </span>
           </Line>
-          <Line label={t("progetti.parte.money.budget")} help={t("progetti.parte.money.budgetHelp")}>
+          <Line label={t("progetti.parte.money.budget")} help={parts.unlocked_cents != null ? t("progetti.tranche.budgetHelp") : t("progetti.parte.money.budgetHelp")}>
             {parts.can_assign ? (
+              <>
               <span className="flex items-center gap-2">
                 <EuroField label={t("progetti.parte.money.budget")} cents={part.budget_cents} disabled={busy}
-                  onSave={(c) => act(() => projectsApi.setPart(item.id, c == null ? { clear: ["budget_cents"] } : { budget_cents: c }))} />
+                  onSave={(c) => { setQuotaErr(null); return act(() => projectsApi.setPart(item.id, c == null ? { clear: ["budget_cents"] } : { budget_cents: c }).catch(setQuotaErr)); }} />
                 <span className="text-muted">{t("progetti.parte.money.unit")}</span>
               </span>
+              <QuotaError error={quotaErr} />
+              </>
             ) : (
               <span className="tabular">{part.budget_cents == null ? t("progetti.parte.money.noBudget") : moneyExact(part.budget_cents, cur)}</span>
             )}
@@ -207,7 +213,9 @@ export function PartsSummary({ refKey }: { refKey: string }) {
       {parts.to_accept > 0 && <p className="m-0 max-w-3xl border-l-[3px] border-accent bg-sel/40 px-3 py-2" role="status">{t(parts.started ? "progetti.parte.sum.toAcceptStarted" : "progetti.parte.sum.toAccept", { count: parts.to_accept })}</p>}
       {parts.can_see_money && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-          {parts.approved_cents != null
+          {parts.approved_cents != null && parts.unlocked_cents != null
+            ? t("progetti.tranche.sumUnlocked", { assigned: moneyExact(parts.budget_cents, cur), unlocked: moneyExact(parts.unlocked_cents, cur), approved: moneyExact(parts.approved_cents, cur) })
+            : parts.approved_cents != null
             ? t("progetti.parte.sum.assigned", { assigned: moneyExact(parts.budget_cents, cur), approved: moneyExact(parts.approved_cents, cur) })
             : t("progetti.parte.sum.assignedNoBudget", { assigned: moneyExact(parts.budget_cents, cur) })}
         </p>

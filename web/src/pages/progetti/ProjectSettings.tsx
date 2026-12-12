@@ -37,7 +37,7 @@ function SettingsForm() {
   const save = useMutation({
     mutationFn: () => projectsApi.saveSettings({
       default_template: s!.default_template, auto_from_request: s!.auto_from_request, programs_enabled: s!.programs_enabled,
-      progress_method: s!.progress_method, tolerance_days: s!.tolerance_days, tolerance_budget_pct: s!.tolerance_budget_pct, roles: s!.roles,
+      progress_method: s!.progress_method, tolerance_days: s!.tolerance_days, tolerance_budget_pct: s!.tolerance_budget_pct, budget_tranches: s!.budget_tranches, roles: s!.roles,
     }),
     onSuccess: (x) => {
       qc.setQueryData(["project-settings"], x);
@@ -88,6 +88,7 @@ function SettingsForm() {
           </label>
         </div>
       </fieldset>
+      <Switch label={t("progetti.tranche.setting.label")} help={t("progetti.tranche.setting.help")} disabled={ro} on={s.budget_tranches} onChange={(v) => setS({ ...s, budget_tranches: v })} />
       <Switch label={t("progetti.voci.settings.programs")} help={t("progetti.voci.settings.programsHelp")} disabled={ro} on={s.programs_enabled} onChange={(v) => setS({ ...s, programs_enabled: v })} />
 
       <div className="flex flex-col gap-2">

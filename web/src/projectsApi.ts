@@ -229,6 +229,8 @@ export type BudgetRef = {
 export type Budget = {
   currency: string;
   approved_cents: number | null;
+  /** Con il budget a tranche: quanto dell'approvato è sbloccato (trancheApi.ts). */
+  unlocked_cents?: number | null;
   pending_cents?: number | null;
   spent_cents: number;
   committed_cents: number;
@@ -402,6 +404,8 @@ export type Parts = {
   estimate_cents: number;
   actual_cents: number;
   approved_cents: number | null;
+  /** Con il budget a tranche: quanto dell'approvato è sbloccato; le quote stanno lì dentro. */
+  unlocked_cents?: number | null;
   to_accept: number;
   started: boolean;
   /** Chi guarda assegna le quote (pianifica il progetto). */
@@ -422,6 +426,8 @@ export type ProjectSettings = {
   /** Oltre queste tolleranze una modifica del piano apre una change request. */
   tolerance_days: number;
   tolerance_budget_pct: number;
+  /** Budget a tranche: il budget approvato di un progetto lo sblocca a mano chi governa il budget. */
+  budget_tranches: boolean;
   roles: ProjectRole[];
   available_roles: { key: string; name: string }[];
   can_edit: boolean;

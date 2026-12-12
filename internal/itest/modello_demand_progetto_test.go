@@ -411,6 +411,11 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if r = admin.do("PUT", part, map[string]any{"budget_cents": 999999999}, http.StatusUnprocessableEntity); r["code"] != "validation.projects.part_over_budget" {
 		t.Fatalf("le quote non superano il budget approvato: %v", r)
 	}
+	// Il modello accende il budget a tranche: la quota sta dentro ciò che chi governa il budget ha sbloccato.
+	if r = admin.do("PUT", part, map[string]any{"budget_cents": 850000}, http.StatusUnprocessableEntity); r["code"] != "validation.projects.part_over_unlocked" {
+		t.Fatalf("senza tranche sbloccate la quota è rifiutata: %v", r)
+	}
+	admin.do("POST", "/api/v1/projects/"+pk+"/tranches", map[string]any{"amount_cents": 900000, "note": "Avvio dei lavori"}, http.StatusCreated)
 	one := obj(list(admin.do("PUT", part, map[string]any{"budget_cents": 850000}, http.StatusOK)["parts"])[0])
 	if one["budget_cents"] != float64(850000) || one["estimate_cost_cents"] != float64(800000) || one["accepted"] != true || one["milestones"] != float64(1) {
 		t.Fatalf("la parte con stima, quota e milestone: %v", one)

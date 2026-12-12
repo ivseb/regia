@@ -439,6 +439,7 @@ function HeadMore({ data }: { data: Overview }) {
                 {b.approved_cents != null ? t("progetti.overview.budgetOf", { approved: euro(b.approved_cents) }) : t("progetti.overview.budgetNoApproved")}
               </span>
               {b.approved_cents != null && b.approved_cents > 0 && <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />}
+              {b.unlocked_cents != null && <span className="tabular text-[12.5px] text-muted">{t("progetti.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}</span>}
               {b.committed_cents > 0 && <span className="tabular text-[12.5px] text-muted">{t("progetti.overview.budgetCommitted", { amount: euro(b.committed_cents) })}</span>}
             </>
           ) : (
@@ -595,6 +596,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
           <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <Stat label={t("progetti.passo5.budget.approved")}>
               <span className="tabular text-[16px] font-semibold">{b.approved_cents != null ? euro(b.approved_cents) : "—"}</span>
+              {b.unlocked_cents != null && <span className="tabular text-[12px] text-muted">{t("progetti.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}</span>}
               {b.pending_cents != null && <span className="tabular text-[12px] text-muted">{t("progetti.passo5.budget.pending", { amount: euro(b.pending_cents) })}</span>}
             </Stat>
             <Stat label={t("progetti.passo5.budget.committed")}>

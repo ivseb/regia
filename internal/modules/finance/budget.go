@@ -951,6 +951,9 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 	return nil
 }
 
+// MoneyText formatta centesimi per i messaggi degli altri moduli, come money.
+func MoneyText(c int64) string { return money(c) }
+
 // money formatta centesimi per i messaggi (1.234,56); senza decimali quando sono zero (1.234).
 func money(c int64) string {
 	neg := c < 0

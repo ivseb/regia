@@ -253,6 +253,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	s.projectFixRoutes(mux)
 	s.projectManageRoutes(mux)
 	s.projectHeldRoutes(mux)
+	s.projectTrancheRoutes(mux) // budget a tranche (progetti_tranche.go)
 	// La richiesta: il suo progetto (o se può diventarlo) e «Crea il progetto».
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/project", inTenant(s.requestProject))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", inTenant(s.projectFromRequest))
