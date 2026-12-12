@@ -28,11 +28,14 @@ test("l'attività registra l'avanzamento con una nota e il work package lo mostr
   await expect(storico).toContainText("40%");
   await expect(storico).toContainText("Piano scritto");
 
-  await page.goto(`/e/${s.wp.key}?scheda=dettagli`);
+  // Il cruscotto della parte: due attività da 2 giorni, una al 40%: il work package è al 20%, dalle attività.
+  await page.goto(`/e/${s.wp.key}`);
+  const numeri = page.getByTestId("parte-numeri");
+  await expect(numeri).toContainText("20%");
+  await expect(numeri).toContainText("dalle attività");
+  // Le attività stanno nel piano della parte.
+  await page.goto(`/e/${s.wp.key}?scheda=piano`);
   await expect(page.getByRole("heading", { name: "Attività", exact: true })).toBeVisible();
-  await expect(page.getByText("dalle attività")).toBeVisible();
-  // Due attività da 2 giorni, una al 40%: il work package è al 20%.
-  await expect(page.getByLabel("Avanzamento", { exact: true })).toContainText("20%");
   await expect(page.getByRole("region", { name: "Attività", exact: true }).getByRole("link", { name: /Piano di prova/ })).toBeVisible();
 });
 
@@ -79,9 +82,15 @@ test("a 375 px la scheda di un'attività e quella del work package non scorrono 
   const s = await setup(req);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  for (const k of [s.a1.key, s.wp.key]) {
-    await page.goto(`/e/${k}?scheda=dettagli`);
+  // L'attività ha la scheda unica; la parte ha le dipendenze nel piano.
+  for (const url of [`/e/${s.a1.key}?scheda=dettagli`, `/e/${s.wp.key}?scheda=piano`]) {
+    await page.goto(url);
     await expect(page.getByRole("heading", { name: "Dipendenze" })).toBeVisible();
+    await reteFerma(page);
+    await expectNoHorizontalScroll(page);
+  }
+  for (const scheda of ["panoramica", "conti", "dettagli"]) {
+    await page.goto(`/e/${s.wp.key}?scheda=${scheda}`);
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }

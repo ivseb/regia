@@ -67,7 +67,8 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
   await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile" });
   await login(page, "admin");
 
-  await page.goto(`/e/${a.key}`);
+  // Le date della parte stanno nel suo piano.
+  await page.goto(`/e/${a.key}?scheda=piano`);
   const dates = page.getByTestId("date-voce");
   await dates.getByLabel("Inizio").fill("2020-01-06");
   await dates.getByLabel("Fine").fill("2020-01-17");
