@@ -26,7 +26,8 @@ import (
 // Avvio di un work package dietro un cancello chiuso (verifica di usabilità): «Avvia» compare già
 // bloccato, con il motivo e il rimedio che porta al piano («Chiedi l'approvazione del cancello»,
 // poi «Apri il piano» mentre è in approvazione); il passaggio forzato è rifiutato; approvato il
-// cancello, si avvia. Le voci della fase con il cancello non sono ferme.
+// cancello, si avvia. Le voci della fase con il cancello non sono ferme. La pagina del progetto dice a chi coordina
+// quante parti aspettano il cancello e di quale fase (GET /projects/{ref}/held-parts).
 func TestCancelloAvvioBloccato(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -99,6 +100,12 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 		return strings.Join(out, "; ")
 	}
 
+	// Le parti ferme al cancello, come le legge la pagina del progetto.
+	held := func(u *user) map[string]any {
+		t.Helper()
+		return u.do("GET", "/api/v1/projects/"+key+"/held-parts", nil, http.StatusOK)
+	}
+
 	// --- Cancello da chiedere: bloccato prima del clic, con il rimedio -------------------------
 	tr, g := startOf(after["key"].(string))
 	if g == nil || g["passed"] != false || g["warning"] == true {
@@ -116,6 +123,11 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	if detail, _ := res["detail"].(string); !strings.Contains(detail, "cancello da approvare") {
 		t.Fatalf("passaggio forzato: %v", res)
 	}
+	// Il progetto lo dice a chi coordina: una parte ferma, per quale fase, e chi pianifica può chiedere il cancello.
+	// Finché il progetto è in pianificazione non è in esecuzione: a fermare le parti è ancora il suo avvio.
+	if h := held(admin); h["held"] != 1.0 || h["accepted"] != 0.0 || h["phase"] != first["name"] || h["status"] != "open" || h["can_ask"] != true || h["running"] != false {
+		t.Fatalf("parti ferme col cancello da chiedere: %v", h)
+	}
 	// Accettare la parte non è avviare il lavoro: l'area la prende in carico anche col cancello da chiedere,
 	// e «Avvia» resta fermo.
 	team := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Area collaudo"}, http.StatusCreated)
@@ -126,6 +138,11 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	}
 	if tr, g := startOf(part["key"].(string)); g == nil || g["passed"] != false {
 		t.Fatalf("dopo l'accettazione «Avvia» deve restare fermo al cancello: %v", tr)
+	}
+	// Due parti ferme, una già accettata dalla sua area; a progetto in esecuzione lo si dice.
+	admin.do("POST", "/api/v1/elements/"+prj["id"].(string)+"/transitions", map[string]any{"to": "In esecuzione"}, http.StatusOK)
+	if h := held(admin); h["held"] != 2.0 || h["accepted"] != 1.0 || h["phase"] != first["name"] || h["status"] != "open" || h["running"] != true {
+		t.Fatalf("parti ferme dopo l'accettazione: %v", h)
 	}
 	// La voce della fase con il cancello non è ferma.
 	if tr, g := startOf(before["key"].(string)); g != nil || len(tr["blocked"].([]any)) != 0 {
@@ -146,6 +163,13 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	if rm, _ := g["remedy"].(map[string]any); rm["target"] != plan || rm["label"] != "Apri il piano" {
 		t.Fatalf("rimedio in approvazione: %v", g)
 	}
+	if h := held(admin); h["held"] != 2.0 || h["status"] != "pending" {
+		t.Fatalf("parti ferme col cancello in approvazione: %v", h)
+	}
+	// Chi vede il progetto senza pianificarlo legge lo stesso conto.
+	if h := held(sponsor); h["held"] != 2.0 || h["phase"] != first["name"] {
+		t.Fatalf("parti ferme viste dallo sponsor: %v", h)
+	}
 
 	// --- Approvato: si avvia ----------------------------------------------------------------
 	for _, it := range sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
@@ -155,6 +179,9 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	}
 	if tr, g := startOf(after["key"].(string)); g != nil || len(tr["blocked"].([]any)) != 0 {
 		t.Fatalf("approvato il cancello, «Avvia» è libero: %v", tr)
+	}
+	if h := held(admin); h["held"] != 0.0 || h["phase"] != "" || h["status"] != "" {
+		t.Fatalf("approvato il cancello non resta ferma nessuna parte: %v", h)
 	}
 	admin.do("POST", "/api/v1/elements/"+after["id"].(string)+"/transitions", map[string]any{"to": "In corso"}, http.StatusOK)
 }

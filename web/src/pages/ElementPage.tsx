@@ -61,6 +61,7 @@ import { fmtDateTime } from "../i18n/format";
 import { useTypeNames, useWorkTypes } from "../typesApi";
 import { FaseChip } from "../faseChip";
 import { FaseProgetto } from "./progetti/FaseProgetto";
+import { PartiFerme } from "./progetti/PartiFerme";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
@@ -590,6 +591,8 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
           </p>
         </div>
       )}
+      {/* Parti ferme a un cancello di fase: chi coordina lo legge qui, col passo che le sblocca. */}
+      {el.type === "project" && <PartiFerme refKey={key} onPlan={active === "piano" ? undefined : () => onTab("piano")} />}
       <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={inAltro} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
