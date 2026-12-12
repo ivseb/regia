@@ -150,7 +150,8 @@ func (s *Service) canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, pr
 	if actor.Has("projects.plan") || actor.Has("tenant.admin") {
 		return true, nil
 	}
-	return engine.HasRole(ctx, tx, projectID, actor.MemberID, []string{"project_manager", "pmo"})
+	// Chi gestisce il piano documentale lo dice la capacità del ruolo, non la sua chiave.
+	return engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapManagesDocuments)
 }
 
 func (s *Service) project(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
