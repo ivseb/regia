@@ -169,7 +169,11 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 		return "", firstErr(err, engine.ErrNoEffect)
 	}
 	var has bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from project_requests where request_id = $1)", el.ID).Scan(&has); err != nil {
+	// Un progetto annullato non conta: la richiesta che rientra in portafoglio ne fa nascere uno nuovo (fromRequest).
+	if err := tx.QueryRow(ctx, `select exists (select 1 from project_requests pr
+		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id
+		left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+		where pr.request_id = $1 and coalesce(o.category, '') <> 'cancelled')`, el.ID).Scan(&has); err != nil {
 		return "", err
 	}
 	if has {

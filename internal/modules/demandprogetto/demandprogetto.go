@@ -42,6 +42,12 @@ const (
 	phasePortfolio = "In portafoglio"
 	phaseRunning   = "In esecuzione"
 	phaseDeferred  = "Rimandata"
+	// phaseCancelled: dove va la richiesta quando il suo progetto viene annullato. Fuori percorso, senza significato:
+	// la decide chi governa la domanda (chiuderla, o rimetterla in portafoglio per un nuovo progetto).
+	phaseCancelled = "Progetto annullato"
+	ruleCancelled  = "dp_progetto_annullato"
+	gateCancelled  = "progetto_annullato"
+	cancelledMsg   = "La richiesta ha ancora un progetto aperto: torna a chi governa la domanda quando il progetto viene annullato"
 	phaseDesign    = "Disegno"
 	phaseBusiness  = "In attesa del business"
 
@@ -426,8 +432,8 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
 		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
 		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
-		follow, period, closes := followProjectGate(w), periodGate(w), closeWithProjectGate(w)
-		return follow || period || closes, nil
+		follow, period, closes, back := followProjectGate(w), periodGate(w), closeWithProjectGate(w), cancelledProjectStep(w)
+		return follow || period || closes || back, nil
 	}
 	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
 		if byMeaning[m] == "" {
@@ -591,7 +597,59 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	followProjectGate(w)
 	periodGate(w)
 	closeWithProjectGate(w)
+	cancelledProjectStep(w)
 	return true, nil
+}
+
+// cancelledProjectStep: annullato il progetto, la richiesta non resta appesa. Torna a chi governa la domanda in una
+// fase fuori percorso, da cui si chiude oppure si rimette in portafoglio: rientrando in portafoglio nasce un progetto
+// nuovo (il progetto annullato resta tra i collegamenti della richiesta). Chi può fare i due passaggi è scritto nel
+// processo: sono gli stessi ruoli che già rimandano la richiesta all'anno dopo, e l'organizzazione li cambia dall'editor.
+func cancelledProjectStep(w *engine.Workflow) bool {
+	changed := false
+	if !slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseCancelled) }) {
+		w.Phases = append(w.Phases, engine.Phase{Name: phaseCancelled, Category: "todo", Color: "#B45309", OffPath: true,
+			Description: "Il progetto della richiesta è stato annullato: chi governa la domanda decide se chiuderla o rimetterla in portafoglio per un nuovo progetto.",
+			Labels:      map[string]string{"en": "Project cancelled"}})
+		changed = true
+	}
+	// I ruoli: quelli del passaggio che rimanda la richiesta, se c'è; altrimenti chi governa la domanda.
+	roles := []string{"demand_manager", "pmo"}
+	for _, t := range w.Transitions {
+		if strings.EqualFold(t.To, phaseDeferred) && len(t.Roles) > 0 {
+			roles = slices.DeleteFunc(slices.Clone(t.Roles), func(r string) bool { return r == "sponsor" })
+			break
+		}
+	}
+	// Il passaggio che porta qui lo fa la regola quando il progetto viene annullato. Resta anche a mano per chi governa
+	// la domanda, ma solo se la richiesta non ha più un progetto aperto: il cancello lo dice.
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateCancelled }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gateCancelled, Name: "Il progetto è annullato",
+			Condition: projects.FactOpenProjects + ": <1", Message: cancelledMsg})
+		changed = true
+	}
+	if !slices.ContainsFunc(w.Transitions, func(t engine.Transition) bool { return strings.EqualFold(t.To, phaseCancelled) }) {
+		w.Transitions = append(w.Transitions, engine.Transition{From: []string{phasePortfolio, phaseRunning}, To: phaseCancelled,
+			Label: "Riporta la richiesta: il progetto è annullato", Roles: slices.Clone(roles), Gates: []string{gateCancelled}})
+		changed = true
+	}
+	for _, to := range []struct{ phase, label string }{{phaseClosed, "Chiudi la richiesta"}, {phasePortfolio, "Rimetti in portafoglio"}} {
+		if slices.ContainsFunc(w.Transitions, func(t engine.Transition) bool {
+			return strings.EqualFold(t.To, to.phase) && hasFrom(&t, phaseCancelled)
+		}) {
+			continue
+		}
+		w.Transitions = append(w.Transitions, engine.Transition{From: []string{phaseCancelled}, To: to.phase, Label: to.label,
+			Roles: slices.Clone(roles), CommentRequired: true})
+		changed = true
+	}
+	if !slices.ContainsFunc(w.Rules, func(r engine.Rule) bool { return r.Key == ruleCancelled }) {
+		w.Rules = append(w.Rules, engine.Rule{Key: ruleCancelled, Name: "Annullato il progetto, la richiesta torna a chi governa la domanda",
+			On:      "linked:enter:categoria:cancelled",
+			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseCancelled}}}})
+		changed = true
+	}
+	return changed
 }
 
 // partsGate: il progetto parte quando ogni area ha preso in carico la sua parte. Il controllo sta sul passaggio dalla

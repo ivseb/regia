@@ -308,7 +308,17 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if existing != nil {
 		el, err := s.eng.Get(ctx, tx, sys, *existing)
-		return el, false, err
+		if err != nil || el.StateCategory != "cancelled" || targetID != "" {
+			return el, false, err
+		}
+		// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
+		// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
+		if _, err := tx.Exec(ctx, "delete from project_requests where request_id = $1 and project_id = $2", req.ID, el.ID); err != nil {
+			return nil, false, err
+		}
+		if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
+			return nil, false, err
+		}
 	}
 	ok, err := requestApproved(ctx, tx, req)
 	if err != nil {
