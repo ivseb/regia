@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { call } from "../api";
+import { projectKeys, projectsApi } from "../projectsApi";
 import { lookup } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
@@ -109,6 +110,8 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
   if (!r) return null;
   // Il budget: chi non apre la finanza lo chiede a chi lo prepara.
   if (r.kind === "budget" && !finance) return <AskBudget elementKey={elementKey} className={className} />;
+  // Il progetto nato dalla richiesta: non c'è niente da compilare qui, si va a vedere a che punto è.
+  if (r.kind === "project") return <OpenProject elementKey={elementKey} className={className} />;
   // Le stime degli impatti: chi deve darle, con il sollecito (l'analisi è la scheda dove spesso si è già).
   if (r.kind === "impacts") return <EstimatesAwaited elementKey={elementKey} />;
   const go = () => {
@@ -130,6 +133,19 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
     <button type="button" className={className ?? "text-[12.5px] font-semibold text-accent underline"} onClick={go}>
       {remedyLabel(r, t)}
     </button>
+  );
+}
+
+/** «Apri il progetto PRJ-3»: il progetto nato dalla richiesta. Senza progetto (o senza diritto di leggerlo) non c'è pulsante. */
+function OpenProject({ elementKey, className }: { elementKey: string; className?: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: projectKeys.ofRequest(elementKey), queryFn: () => projectsApi.ofRequest(elementKey), retry: false });
+  const key = q.data?.project?.key;
+  if (!key) return null;
+  return (
+    <Link to="/e/$key" params={{ key }} className={className ?? "text-[12.5px] font-semibold text-accent underline"} data-testid="rimedio-progetto">
+      {t("rimedio.project", { key })}
+    </Link>
   );
 }
 

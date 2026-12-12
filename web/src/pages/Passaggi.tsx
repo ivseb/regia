@@ -14,7 +14,7 @@ import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
 import type { Passaggio } from "../indietroApi";
 import { RemedyButton, type Remedy } from "./Rimedio";
-import { namesPhase, sentence } from "./blocco";
+import { namesPhase, sentence, waitsOnlyProject } from "./blocco";
 import { useChiRivede, trovaRevisione } from "./LavoroInVista";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
@@ -149,7 +149,8 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     <div className="flex flex-col gap-2">
       {doneNote}
       {shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
-        {(primaryFirst(shown) as Passaggio[]).filter((t) => t !== rev?.close).map((t, i) => {
+        {/* Un passaggio che aspetta solo il progetto della richiesta non ha pulsante: lo fa il progetto; sotto resta il motivo. */}
+        {(primaryFirst(shown) as Passaggio[]).filter((t) => t !== rev?.close && !waitsOnlyProject(t)).map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
           const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato

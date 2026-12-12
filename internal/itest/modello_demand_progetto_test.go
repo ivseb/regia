@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -217,6 +218,15 @@ func TestModelloDemandProgetto(t *testing.T) {
 	// La richiesta in portafoglio non si porta in esecuzione a mano: la porta avanti il progetto quando parte.
 	if r := move(admin, id, "In esecuzione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "insieme al suo progetto") {
 		t.Fatalf("la richiesta va in esecuzione solo col progetto: %v", r)
+	}
+	// Il rimedio non è un campo da compilare: porta al progetto. E «Cosa faccio adesso» dice che si aspetta lui.
+	det2, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["transitions"])
+	if !strings.Contains(string(det2), `"remedy":{"kind":"project"}`) {
+		t.Fatalf("il cancello deve portare al progetto: %s", det2)
+	}
+	pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"])
+	if !strings.Contains(string(pc), `"kind":"wait_project"`) || !strings.Contains(string(pc), `"key":"`+pk+`"`) || strings.Contains(string(pc), "unblock") {
+		t.Fatalf("la richiesta aspetta il progetto %s: %s", pk, pc)
 	}
 	// Dal disegno non si salta all'esecuzione.
 	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)

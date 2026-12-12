@@ -32,6 +32,7 @@ export default {
   "percorso.richiesta.todo.wait_team": { one: "Aspetti {count} impatto: tocca al team {who}.", other: "Aspetti {count} impatti: tocca ai team {who}." },
   "percorso.richiesta.todo.wait_teamAnon": { one: "Aspetti {count} impatto.", other: "Aspetti {count} impatti." },
   "percorso.richiesta.todo.wait_work": { one: "Il lavoro dei team è in corso: manca {count} story.", other: "Il lavoro dei team è in corso: mancano {count} story." },
+  "percorso.richiesta.todo.wait_project": "La richiesta aspetta il progetto {key}, ora in «{detail}»: quando il progetto parte, lei lo segue da sola.",
   "percorso.richiesta.todo.nothing": "Nessuna azione per te: non c'è niente in attesa.",
   "percorso.richiesta.act.decide": "Vai alla decisione",
   "percorso.richiesta.act.compile_review": "Apri il parere",
@@ -44,6 +45,7 @@ export default {
   "percorso.richiesta.act.wait_review": "Apri i pareri",
   "percorso.richiesta.act.wait_team": "Apri il piano",
   "percorso.richiesta.act.wait_work": "Apri il piano",
+  "percorso.richiesta.act.wait_project": "Apri il progetto",
 
   // Chi è coinvolto
   "percorso.richiesta.involved.title": "Chi è coinvolto",

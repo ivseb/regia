@@ -9,6 +9,8 @@ export default {
   "rimedio.tab": "Open {tab}",
   "rimedio.budget": "Open the budget",
   "rimedio.open": "Open",
+  "rimedio.project": "Open project {key}",
+  "rimedio.tabName.piano": "the plan",
   "rimedio.tabName.analisi": "the analysis",
   "rimedio.tabName.valutazioni": "the reviews",
   "rimedio.tabName.requisiti": "the requirements",

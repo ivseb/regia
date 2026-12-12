@@ -167,6 +167,13 @@ function TodoAction({ d, onTab, primary }: { d: PcTodo; onTab: (t: TabKey) => vo
       </Link>
     );
   }
+  if (d.kind === "wait_project" && d.key) {
+    return (
+      <Link to="/e/$key" params={{ key: d.key }} className={`${cls} no-underline`}>
+        {text}
+      </Link>
+    );
+  }
   if (d.kind === "advance" || d.kind === "unblock") {
     return (
       <button

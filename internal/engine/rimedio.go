@@ -21,6 +21,8 @@ import (
 //   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»);
 //   - impacts: le stime attese dai team sugli impatti (chi deve stimare, con «Sollecita»): l'analisi
 //     è la scheda della richiesta dove spesso si è già, rimandarci non diceva a chi tocca;
+//   - project: il progetto nato dalla richiesta («Apri il progetto PRJ-3»): la richiesta lo aspetta, non c'è
+//     niente da compilare su di lei;
 //   - risk_assessment: il modulo «Valuta e tratta» del rischio, nella scheda Dettagli (probabilità e
 //     impatto, trattamento, piano e scadenza non sono campi personalizzati: «Compila il campo» non
 //     portava da nessuna parte).
@@ -33,7 +35,7 @@ type Remedy struct {
 	Label string `json:"label,omitempty"`
 }
 
-var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "impacts": true, "risk_assessment": true, "incident_postmortem": true, "incident_notifications": true}
+var remedyKinds = map[string]bool{"project": true, "field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "impacts": true, "risk_assessment": true, "incident_postmortem": true, "incident_notifications": true}
 
 // remedyFacts: fatti noti e dove si rimedia.
 var remedyFacts = map[string]Remedy{
@@ -51,6 +53,9 @@ var remedyFacts = map[string]Remedy{
 	"obbligatoria":       {Kind: "estimate"},
 	"scadenza_normativa": {Kind: "estimate"},
 	"data_desiderata":    {Kind: "estimate"},
+	// Regole tra richiesta e progetto (modules/projects): dati calcolati, non campi da compilare.
+	"progetti_avviati":  {Kind: "project"},
+	"costo_pianificato": {Kind: "tab", Target: "piano"},
 	// Ciclo del rischio (modules/risk, riskFacts): si rimedia nel modulo «Valuta e tratta».
 	"punteggio_inerente":   {Kind: "risk_assessment"},
 	"punteggio_residuo":    {Kind: "risk_assessment"},
@@ -78,6 +83,9 @@ func (r *Remedy) valid() bool {
 	}
 	return len(r.Label) <= 80 && len(r.Target) <= 200
 }
+
+// GateRemedy è gateRemedy per chi legge un processo da fuori (il percorso della richiesta).
+func GateRemedy(g Gate) *Remedy { return gateRemedy(g) }
 
 // gateRemedy restituisce il rimedio del controllo: quello dichiarato, o quello ricavato.
 func gateRemedy(g Gate) *Remedy {
