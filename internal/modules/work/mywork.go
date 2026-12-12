@@ -49,10 +49,12 @@ func (s *Service) MyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 		left join options po on po.tenant_id = e.tenant_id and po.id::text = e.fields->>'`+FieldPriority+`'
 		where e.assignee_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and (e.resolved_at is null or e.resolved_at > now() - interval '7 days')
-		  -- il documento ancora da scrivere di un progetto chiuso o annullato non è più lavoro di nessuno (torna se si riapre)
+		  -- il documento chiesto da un progetto non è più lavoro di nessuno quando il progetto è chiuso o annullato (torna
+		  -- se si riapre), quando non è più richiesto e quando è già stato accettato
 		  and not exists (select 1 from ext_deliverable d
 		        join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id
-		       where d.tenant_id = e.tenant_id and d.kb_page_id = e.id and d.status = 'pending' and pj.resolved_at is not null)
+		       where d.tenant_id = e.tenant_id and d.kb_page_id = e.id
+		         and (pj.resolved_at is not null or d.status in ('accepted', 'cancelled')))
 		order by case o.category when 'in_progress' then 0 when 'todo' then 1 when 'done' then 2 else 3 end,
 		         o.ordinal nulls last, e.rank collate "C" nulls last, e.updated_at desc
 		limit 1000`, actor.MemberID)

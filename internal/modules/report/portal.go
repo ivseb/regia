@@ -1305,6 +1305,8 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
 		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
 		where d.internal and d.status <> 'cancelled'
+		  -- un progetto chiuso o annullato non chiede più i documenti ancora da scrivere
+		  and not (d.status = 'pending' and pj.resolved_at is not null)
 		  and (d.project_id = $2 or d.project_id in (select pr.project_id from project_requests pr where pr.request_id = $2))
 		  and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))
 		       or exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
