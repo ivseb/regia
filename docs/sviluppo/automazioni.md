@@ -78,7 +78,7 @@ Validazione: `validation.rule.phase_target_unknown` se la fase non esiste; un av
 
 ## Confronto tra due dati
 
-Nelle condizioni (`when` dei passaggi, gate, regole) il termine di confronto può essere un altro dato dello stesso elemento, tra graffe: `stima_max: <= {budget_approvato}` (con `>`, `>=`, `<`, `<=`; `chiave: {altro}` per l'uguaglianza). Numeri, date e testi si confrontano come le costanti; se uno dei due dati manca la clausola è falsa (vera con la negazione). In pubblicazione il dato tra graffe deve esistere tra i dati del tipo: altrimenti errore `validation.rule.ref_unknown`. Il progetto espone `budget_approvato` e `costo_pianificato` (somma delle stime di costo degli impatti delle richieste d'origine).
+Nelle condizioni (`when` dei passaggi, gate, regole) il termine di confronto può essere un altro dato dello stesso elemento, tra graffe: `stima_max: <= {budget_approvato}` (con `>`, `>=`, `<`, `<=`; `chiave: {altro}` per l'uguaglianza). Numeri, date e testi si confrontano come le costanti; se uno dei due dati manca la clausola è falsa (vera con la negazione). In pubblicazione il dato tra graffe deve esistere tra i dati del tipo: altrimenti errore `validation.rule.ref_unknown`. Il progetto espone `budget_approvato` e `costo_pianificato` (somma delle stime di costo degli impatti delle richieste d'origine). La richiesta espone `progetti_avviati`: quanti dei suoi progetti sono in esecuzione, in chiusura o chiusi (`progetti_avviati: >= 1` è il cancello con cui la richiesta va in esecuzione solo insieme al progetto).
 
 ## Garanzie
 

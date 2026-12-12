@@ -306,3 +306,20 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 	}
 	return ps, nil
 }
+
+// MeaningOfElement dice il significato della fase in cui si trova un elemento («esecuzione», «chiusura»…),
+// letto dalla versione del processo che l'elemento segue. Vuoto se la fase non ne ha uno.
+func (s *Service) MeaningOfElement(ctx context.Context, tx pgx.Tx, id string) (string, string, error) {
+	el, err := s.Get(ctx, tx, SystemReader, id)
+	if err != nil {
+		return "", "", err
+	}
+	if el.ProcessVersionID == nil {
+		return "", el.StateCategory, nil
+	}
+	fl, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return "", "", err
+	}
+	return MeaningOf(fl.states, el.State), el.StateCategory, nil
+}

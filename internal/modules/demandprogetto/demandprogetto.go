@@ -51,6 +51,8 @@ const (
 	notes        = "Dal demand al progetto"
 	policyName   = "Approvazione dello stage-gate (verifica del budget)"
 	costGateMsg  = "Il costo pianificato manca o supera il budget approvato della richiesta: stima le parti del progetto, poi riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
+	gateStarted  = "progetto_partito"
+	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
 	requestProc  = "demand_standard"
 	projectProc  = "project_standard"
 	defaultRowBy = "pmo_progetto,project_manager"
@@ -244,7 +246,8 @@ func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
 // Processo della richiesta
 
 // publishNew pubblica la nuova versione del processo se la trasformazione ha cambiato qualcosa.
-func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result, key string, apply func(w *engine.Workflow) (changed bool, err error)) error {
+// marker è la fase che il modello aggiunge al processo: se c'è già, è una riapplicazione.
+func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result, key, marker string, apply func(w *engine.Workflow) (changed bool, err error)) error {
 	pi, err := d.Eng.GetProcess(ctx, tx, actor, key)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
@@ -265,6 +268,10 @@ func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	if err != nil {
 		return err
 	}
+	prev, err := engine.DecodeDefinition(raw)
+	if err != nil {
+		return err
+	}
 	changed, err := apply(w)
 	if err != nil {
 		res.Skipped = append(res.Skipped, key+": "+err.Error())
@@ -279,14 +286,24 @@ func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	if _, err := d.Eng.SaveDraft(ctx, tx, actor, pi.ID, def, notes); err != nil {
 		return fmt.Errorf("processo %s: %w", key, err)
 	}
-	if _, problems, err := d.Eng.Publish(ctx, tx, actor, pi.ID, notes); err != nil {
+	// Prima applicazione: richieste e progetti già avviati restano sul loro percorso. Riapplicazione (il processo ha
+	// già la fase del modello): chi è fermo in una fase di cui cambiano le uscite passa alla versione corretta.
+	in := engine.PublishInput{Notes: notes}
+	if slices.ContainsFunc(prev.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, marker) }) {
+		rule := engine.TransitionRule{Default: engine.ModeStay, Phases: map[string]string{}}
+		for _, name := range engine.ChangedExits(prev, w) {
+			rule.Phases[name] = engine.ModeAuto
+		}
+		in.Transition = &rule
+	}
+	if _, problems, err := d.Eng.PublishWith(ctx, tx, actor, pi.ID, in); err != nil {
 		return fmt.Errorf("processo %s: %w %v", key, err, problems)
 	}
 	return nil
 }
 
 func applyRequestProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	return publishNew(ctx, tx, d, actor, res, requestProc, RequestDefinition)
+	return publishNew(ctx, tx, d, actor, res, requestProc, phasePortfolio, RequestDefinition)
 }
 
 func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
@@ -298,7 +315,7 @@ func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Ac
 	if err != nil {
 		return err
 	}
-	return publishNew(ctx, tx, d, actor, res, projectProc, func(w *engine.Workflow) (bool, error) { return ProjectDefinition(w, types) })
+	return publishNew(ctx, tx, d, actor, res, projectProc, phaseDesign, func(w *engine.Workflow) (bool, error) { return ProjectDefinition(w, types) })
 }
 
 // Condizioni con cui si aprono le valutazioni dei work package, per tipo (fatti del work package); le altre sempre.
@@ -343,7 +360,8 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	}
 	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
 		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
-		return false, nil
+		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
+		return followProjectGate(w), nil
 	}
 	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
 		if byMeaning[m] == "" {
@@ -504,7 +522,29 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:categoria:done",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
 	)
+	followProjectGate(w)
 	return true, nil
+}
+
+// followProjectGate: la richiesta in portafoglio va in esecuzione insieme al suo progetto. Il passaggio a mano
+// resta (chi amministra può farlo d'ufficio), ma il cancello dice che è il progetto a portarla avanti.
+func followProjectGate(w *engine.Workflow) bool {
+	changed := false
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateStarted }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gateStarted, Name: "Il progetto è partito",
+			Condition: projects.FactStartedProjects + ": >= 1", Message: startedMsg})
+		changed = true
+	}
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if t.System || !strings.EqualFold(t.To, phaseRunning) || slices.Contains(t.Gates, gateStarted) ||
+			!slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, phasePortfolio) }) {
+			continue
+		}
+		t.Gates = append(t.Gates, gateStarted)
+		changed = true
+	}
+	return changed
 }
 
 // stripTechnicalReviews toglie dalla richiesta ciò che chiede valutazioni tecniche: sulla richiesta restano il
@@ -575,9 +615,6 @@ func withRule(rules []engine.Rule, add ...engine.Rule) []engine.Rule {
 // ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si
 // pianifica, e l'esecuzione parte solo se il costo pianificato sta nel budget approvato della richiesta.
 func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
-	if slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseDesign) }) {
-		return false, nil
-	}
 	var planning, running string
 	for _, p := range w.Phases {
 		if p.OffPath {
@@ -589,6 +626,28 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 		case engine.MeaningEsecuzione:
 			running = p.Name
 		}
+	}
+	if slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseDesign) }) {
+		// Già applicato: si corregge ciò che la prima stesura del modello lasciava (dal disegno non si salta
+		// all'esecuzione; il messaggio del cancello dice anche quando il costo manca).
+		changed := false
+		for i := range w.Transitions {
+			t := &w.Transitions[i]
+			if running == "" || !strings.EqualFold(t.To, running) || len(t.From) < 2 {
+				continue
+			}
+			if j := slices.IndexFunc(t.From, func(f string) bool { return strings.EqualFold(f, phaseDesign) }); j >= 0 {
+				t.From = slices.Delete(slices.Clone(t.From), j, j+1)
+				changed = true
+			}
+		}
+		for i := range w.Gates {
+			if g := &w.Gates[i]; g.Key == "costo_nel_budget" && g.Message != costGateMsg && strings.HasPrefix(g.Message, "Il costo pianificato supera") {
+				g.Message = costGateMsg
+				changed = true
+			}
+		}
+		return changed, nil
 	}
 	if planning == "" || running == "" {
 		return false, errors.New("il processo non ha le fasi di pianificazione e di esecuzione")

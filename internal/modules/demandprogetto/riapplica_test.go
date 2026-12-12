@@ -1,0 +1,54 @@
+package demandprogetto
+
+import (
+	"slices"
+	"testing"
+
+	"regia/internal/engine"
+)
+
+// Un'organizzazione che ha applicato la prima stesura del modello lo riapplica: dal disegno non si salta più
+// all'esecuzione, il messaggio del cancello è quello nuovo, e una seconda riapplicazione non cambia nulla.
+func TestRiapplicaProgetto(t *testing.T) {
+	w := &engine.Workflow{
+		Initial: phaseDesign,
+		Phases: []engine.Phase{{Name: phaseDesign, Category: "todo"}, {Name: "In pianificazione", Category: "todo"},
+			{Name: "In esecuzione", Category: "in_progress"}},
+		Gates: []engine.Gate{{Key: "costo_nel_budget", Condition: "costo_pianificato: <= {budget_approvato}",
+			Message: "Il costo pianificato supera il budget approvato della richiesta: riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"}},
+		Transitions: []engine.Transition{
+			{From: []string{"In pianificazione", phaseDesign}, To: "In esecuzione", Gates: []string{"costo_nel_budget"}},
+			{From: []string{phaseDesign}, To: "In pianificazione"},
+		},
+	}
+	changed, err := ProjectDefinition(w, nil)
+	if err != nil || !changed {
+		t.Fatalf("la riapplicazione deve correggere: changed=%v err=%v", changed, err)
+	}
+	if slices.Contains(w.Transitions[0].From, phaseDesign) || len(w.Transitions[0].From) != 1 {
+		t.Fatalf("dal disegno non si salta all'esecuzione: %v", w.Transitions[0].From)
+	}
+	if w.Gates[0].Message != costGateMsg {
+		t.Fatalf("messaggio del cancello: %q", w.Gates[0].Message)
+	}
+	if changed, _ := ProjectDefinition(w, nil); changed {
+		t.Fatal("la seconda riapplicazione non deve cambiare nulla")
+	}
+}
+
+// Il cancello «il progetto è partito» si aggiunge una volta sola al passaggio dal portafoglio all'esecuzione.
+func TestRichiestaSegueIlProgetto(t *testing.T) {
+	w := &engine.Workflow{Transitions: []engine.Transition{
+		{From: []string{phasePortfolio}, To: phaseRunning},
+		{From: []string{phasePortfolio}, To: "Sospesa"},
+	}}
+	if !followProjectGate(w) {
+		t.Fatal("il cancello va aggiunto")
+	}
+	if !slices.Contains(w.Transitions[0].Gates, gateStarted) || len(w.Transitions[1].Gates) != 0 || len(w.Gates) != 1 {
+		t.Fatalf("cancello sul solo passaggio all'esecuzione: %+v", w)
+	}
+	if followProjectGate(w) {
+		t.Fatal("la seconda volta non cambia nulla")
+	}
+}

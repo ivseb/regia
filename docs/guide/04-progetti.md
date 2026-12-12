@@ -149,13 +149,13 @@ Un progetto non decide da solo quali documenti gli servono: lo dice il **piano d
 
 ## Il modello «Dal demand al progetto»
 
-Da «Inizia da qui → Modelli» (o con `regia tenant apply-model --slug … --model demand_progetto`) un'organizzazione può scegliere un percorso unico dalla richiesta al progetto. Si applica una volta sola, anche dopo gli altri modelli; le richieste e i progetti già avviati restano sul loro percorso.
+Da «Inizia da qui → Modelli» (o con `regia tenant apply-model --slug … --model demand_progetto`) un'organizzazione può scegliere un percorso unico dalla richiesta al progetto. Si applica anche dopo gli altri modelli; le richieste e i progetti già avviati restano sul loro percorso. Si può riapplicare: chi lo ha applicato in una versione precedente riceve le correzioni, e le richieste e i progetti fermi nelle fasi corrette passano alla versione nuova.
 
 - **La richiesta** va da «Bozza» a «Candidata», poi «In messa a punto» (chi la prende in carico la stima e prepara il budget), «Verifica del budget» (qui decidono lo sponsor e gli organi previsti dalle soglie) e «In portafoglio». Fuori percorso restano «Respinta», «Ritirata», «Rimandata» (all'anno dopo) e «Sospesa». Sulla richiesta stanno solo il bisogno, la stima e le aree toccate: le valutazioni tecniche si fanno sul progetto.
 - **Il progetto nasce da solo** appena la richiesta entra «In portafoglio», e parte da «Disegno». Per passare alla pianificazione serve che sia nominato chi coordina; entrando in pianificazione si aprono le valutazioni dei work package.
 - **Chi nomina chi.** Il PMO di progetto lo nominano i membri degli organi di governo (per esempio il comitato investimenti). Il PM d'area lo nomina il responsabile del team sul work package. L'amministratore può sempre.
 - **Il documento dei requisiti di business (BR)** nasce in bozza con il progetto, già compilato con obiettivi, requisiti, benefici e perimetro della richiesta; lo approva chi coordina. Stato e link stanno in cima a «La richiesta del business» nella Panoramica.
-- **L'avvio contro il budget.** Il progetto va in esecuzione solo se il costo pianificato non supera il budget approvato della richiesta; altrimenti si riduce il perimetro o si chiede una nuova versione del budget. Quando il progetto parte, la richiesta lo segue; quando si chiude, si chiude anche lei. Un progetto nato senza richiesta ne ottiene una in portafoglio al momento dell'avvio.
+- **L'avvio contro il budget.** Il progetto va in esecuzione solo se il costo pianificato non supera il budget approvato della richiesta; altrimenti si riduce il perimetro o si chiede una nuova versione del budget. Quando il progetto parte, la richiesta lo segue; quando si chiude, si chiude anche lei. Per questo la richiesta «In portafoglio» non va in esecuzione a mano: il passaggio chiede che il progetto sia partito (il dato `progetti_avviati`), e solo chi amministra può farlo d'ufficio. Un progetto nato senza richiesta ne ottiene una in portafoglio al momento dell'avvio.
 
 ## Capitolo successivo
 

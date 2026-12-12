@@ -35,6 +35,8 @@ const (
 	ActionRegisterInPortfolio = "register_in_portfolio"
 	// FactPlannedCost: il costo pianificato del progetto, in euro.
 	FactPlannedCost = "costo_pianificato"
+	// FactStartedProjects: quanti progetti nati dalla richiesta sono partiti (in esecuzione, in chiusura o chiusi).
+	FactStartedProjects = "progetti_avviati"
 )
 
 // RetroRequest è la richiesta d'origine che nasce a ritroso da un progetto.
@@ -70,6 +72,10 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 	eng.DescribeFacts(TypeProject, engine.FactInfo{Key: FactPlannedCost,
 		Name: "Costo pianificato del progetto (euro: la somma delle stime di costo degli impatti)", Kind: "number", Example: "50000"})
 
+	eng.Facts(RequestType, s.startedProjectsFact)
+	eng.DescribeFacts(RequestType, engine.FactInfo{Key: FactStartedProjects,
+		Name: "Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)", Kind: "number", Example: "1"})
+
 	if createRequest == nil {
 		return
 	}
@@ -104,6 +110,32 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 	if cents != nil {
 		f.Set(FactPlannedCost, float64(*cents)/100)
 	}
+	return nil
+}
+
+// startedProjectsFact: quanti progetti nati dalla richiesta sono già partiti. Serve al cancello che lascia
+// andare la richiesta in esecuzione solo insieme al suo progetto.
+func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	ids, err := linkedIDs(ctx, tx, `select pr.project_id::text from project_requests pr
+		join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
+		where pr.request_id = $1`, el.ID)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, id := range ids {
+		m, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
+		if errors.Is(err, engine.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
+			n++
+		}
+	}
+	f.Set(FactStartedProjects, float64(n))
 	return nil
 }
 

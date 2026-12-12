@@ -214,6 +214,12 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if s := state(t, admin, pk); s != "Disegno" {
 		t.Fatalf("il progetto nasce in %q", s)
 	}
+	// La richiesta in portafoglio non si porta in esecuzione a mano: la porta avanti il progetto quando parte.
+	if r := move(admin, id, "In esecuzione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "insieme al suo progetto") {
+		t.Fatalf("la richiesta va in esecuzione solo col progetto: %v", r)
+	}
+	// Dal disegno non si salta all'esecuzione.
+	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
 	var brItem map[string]any
 	for _, it := range list(admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"]) {
 		if m := obj(it); m["row_key"] == "requisiti_business" {

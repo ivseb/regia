@@ -921,14 +921,15 @@ function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab
 function Tabs({ tabs, active, onTab, wrap = false }: { tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void; wrap?: boolean }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
-  // Sul telefono la barra scorre: la scheda aperta (per esempio «Approvazioni») deve essere visibile.
+  // Sul telefono la barra scorre: la scheda aperta (per esempio «Approvazioni») deve essere visibile. Da tablet in su
+  // le schede che non stanno nella riga vanno a capo: nessuna resta tagliata o fuori vista.
   useEffect(() => {
     const b = bar.current;
     const on = b?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (b && on) b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2);
   }, [active]);
   return (
-    <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className={wrap ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair" : "relative -mx-4 flex gap-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:px-0"}>
+    <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className={wrap ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair" : "relative -mx-4 flex gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"}>
       {tabs.map((tb) => {
         const on = tb.key === active;
         return (
