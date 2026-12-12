@@ -49,7 +49,6 @@ const (
 	maxAltText      = 500
 )
 
-var planRoles = []string{"project_manager", "pmo"}
 var businessRoles = []string{"requester", "sponsor", "business_owner"}
 
 type Service struct {
@@ -284,7 +283,7 @@ func (s *Service) canReturn(ctx context.Context, tx pgx.Tx, a engine.Actor, proj
 	if engine.ActsAsAdmin(a) || a.Has(projects.PermPlan) {
 		return true, nil
 	}
-	return engine.HasRole(ctx, tx, projectID, a.MemberID, planRoles)
+	return engine.HasRoleWith(ctx, tx, projectID, a.MemberID, engine.CapPlans)
 }
 
 // canClose: chiudere con la restituzione del budget; oltre a chi può riportare, la finanza.

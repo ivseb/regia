@@ -131,6 +131,10 @@ func loadHandover(ctx context.Context, tx pgx.Tx, memberID string) (*Handover, e
 		}
 		return nil, err
 	}
+	caps, err := engine.RoleCapsOf(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	// Ruoli sugli elementi aperti (non chiusi, non eliminati, non bozze).
 	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, et.name, r.key, r.name,
 		(select count(*) from stakeholders x where x.tenant_id = s.tenant_id and x.element_id = s.element_id and x.role_id = s.role_id
@@ -151,7 +155,7 @@ func loadHandover(ctx context.Context, tx pgx.Tx, memberID string) (*Handover, e
 	if _, err := pgx.ForEachRow(rows, []any{&it.ID, &it.Key, &it.Title, &it.Detail, &it.Role, &it.RoleName, &it.Others}, func() error {
 		x := it
 		x.Kind = hoRole
-		x.Single = slices.Contains(singleRoles, x.Role)
+		x.Single = caps[x.Role].Single
 		h.Items = append(h.Items, x)
 		return nil
 	}); err != nil {

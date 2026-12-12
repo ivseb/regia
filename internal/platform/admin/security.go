@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/platform/db"
 )
 
@@ -26,6 +28,14 @@ type StakeholderRole struct {
 	Name      string   `json:"name"`
 	Elements  int      `json:"elements"`
 	Processes []string `json:"processes"`
+	// Capabilities: che cosa il ruolo può fare e chi lo nomina (engine.RoleCaps); vale il predefinito
+	// della chiave finché non è dichiarato niente.
+	Capabilities engine.RoleCaps `json:"capabilities"`
+}
+
+// StakeholderRoleOptions: le scelte per «Chi lo nomina» oltre ai ruoli: i tipi di organo dell'organizzazione.
+type StakeholderRoleOptions struct {
+	BodyKinds []string `json:"body_kinds"`
 }
 
 // ListStakeholderRoles elenca i ruoli sugli oggetti.
@@ -33,7 +43,7 @@ func (s *Service) ListStakeholderRoles(ctx context.Context, tenantID string) ([]
 	out := []StakeholderRole{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select r.id, r.key, r.name,
+			select r.id, r.key, r.name, r.capabilities,
 			  (select count(distinct sh.element_id) from stakeholders sh where sh.role_id = r.id),
 			  coalesce((select jsonb_agg(distinct p.name) from process_definitions p
 			            join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
@@ -46,9 +56,17 @@ func (s *Service) ListStakeholderRoles(ctx context.Context, tenantID string) ([]
 		defer rows.Close()
 		for rows.Next() {
 			var r StakeholderRole
-			var procs []byte
-			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Elements, &procs); err != nil {
+			var procs, caps []byte
+			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &caps, &r.Elements, &procs); err != nil {
 				return err
+			}
+			if c, declared := engine.ParseRoleCaps(caps); declared {
+				r.Capabilities = c
+			} else {
+				r.Capabilities, _ = engine.DefaultCapsOf(r.Key)
+			}
+			if r.Capabilities.AppointedBy == nil {
+				r.Capabilities.AppointedBy = []string{}
 			}
 			_ = json.Unmarshal(procs, &r.Processes)
 			if r.Processes == nil {
@@ -191,5 +209,71 @@ func (s *Service) SetGroupInheritance(ctx context.Context, a Actor, on bool) err
 			}
 		}
 		return a.audit(ctx, tx, "tenant.security.update", "tenant", a.TenantID, map[string]any{"group_inheritance": on, "from": before})
+	})
+}
+
+// StakeholderRoleBodyKinds elenca i tipi di organo (non archiviato) per la scelta di «Chi lo nomina».
+func (s *Service) StakeholderRoleBodyKinds(ctx context.Context, tenantID string) (StakeholderRoleOptions, error) {
+	out := StakeholderRoleOptions{BodyKinds: []string{}}
+	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `select distinct kind from governance_bodies where not archived order by 1`)
+		if err != nil {
+			return err
+		}
+		out.BodyKinds, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	})
+	return out, err
+}
+
+var bodyKindRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
+
+// SetStakeholderRoleCapabilities salva che cosa il ruolo può fare e chi lo nomina. Scrive sempre le cinque
+// caselle esplicite, così un ruolo a cui si toglie tutto non torna ai predefiniti della chiave.
+func (s *Service) SetStakeholderRoleCapabilities(ctx context.Context, a Actor, id string, c engine.RoleCaps) error {
+	if !ValidID(id) {
+		return ErrNotFound
+	}
+	c.AppointBy = strings.TrimSpace(c.AppointBy)
+	if len([]rune(c.AppointBy)) > 80 {
+		return invalid("appoint_by", "la fase è troppo lunga")
+	}
+	seen := map[string]bool{}
+	by := []string{}
+	for _, k := range c.AppointedBy {
+		k = strings.TrimSpace(k)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		switch {
+		case k == "admin" || k == "team_lead":
+		case strings.HasPrefix(k, "body:"):
+			if !bodyKindRe.MatchString(strings.TrimPrefix(k, "body:")) {
+				return invalid("appointed_by", "tipo di organo non valido")
+			}
+		case !stakeholderKeyRe.MatchString(k):
+			return invalid("appointed_by", "chi nomina: indica un ruolo, un organo o il responsabile del team")
+		}
+		by = append(by, k)
+	}
+	c.AppointedBy = by
+	return s.tx(ctx, a, func(tx pgx.Tx) error {
+		var key string
+		if err := tx.QueryRow(ctx, "select key from stakeholder_roles where id = $1", id).Scan(&key); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		for _, k := range by {
+			if k == key {
+				return invalid("appointed_by", "un ruolo non può nominare se stesso")
+			}
+		}
+		if _, err := tx.Exec(ctx, "update stakeholder_roles set capabilities = $2::jsonb where id = $1", id, engine.MarshalRoleCaps(c)); err != nil {
+			return err
+		}
+		return a.audit(ctx, tx, "stakeholder_role.capabilities", "stakeholder_role", id, map[string]any{"key": key, "capabilities": json.RawMessage(engine.MarshalRoleCaps(c))})
 	})
 }

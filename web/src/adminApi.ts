@@ -69,7 +69,18 @@ export type AdminGroup = {
   usage: GroupUsage;
   created_at: string;
 };
-export type StakeholderRole = { id: string; key: string; name: string; elements: number; processes: string[] };
+/** Che cosa un ruolo sugli oggetti può fare e chi lo nomina (engine.RoleCaps). */
+export type RoleCapabilities = {
+  plans?: boolean;
+  single?: boolean;
+  creates_project?: boolean;
+  manages_documents?: boolean;
+  edits_demand?: boolean;
+  /** Chiavi di ruolo, «body:<tipo organo>», «team_lead» o «admin». */
+  appointed_by?: string[];
+  appoint_by?: string;
+};
+export type StakeholderRole = { id: string; key: string; name: string; elements: number; processes: string[]; capabilities: RoleCapabilities };
 export type Security = { mfa_policy: "off" | "admins" | "all"; group_inheritance: boolean; updated_at: string | null; pending_mfa: number };
 export type AccessGrant = {
   role_id: string;
@@ -143,7 +154,8 @@ export const adminApi = {
   addToGroup: (id: string, member_id: string) => call<void>("POST", `/admin/groups/${q(id)}/members`, { member_id }),
   removeFromGroup: (id: string, member: string) => call<void>("DELETE", `/admin/groups/${q(id)}/members/${q(member)}`),
 
-  stakeholderRoles: () => call<{ items: StakeholderRole[] }>("GET", "/admin/stakeholder-roles"),
+  stakeholderRoles: () => call<{ items: StakeholderRole[]; body_kinds: string[] }>("GET", "/admin/stakeholder-roles"),
+  setStakeholderRoleCapabilities: (id: string, c: RoleCapabilities) => call<void>("PUT", `/admin/stakeholder-roles/${q(id)}/capabilities`, c),
   createStakeholderRole: (r: { key: string; name: string }) => call<{ id: string }>("POST", "/admin/stakeholder-roles", r),
   renameStakeholderRole: (id: string, name: string) => call<void>("PATCH", `/admin/stakeholder-roles/${q(id)}`, { name }),
 

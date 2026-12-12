@@ -37,6 +37,9 @@ var roles = []struct{ key, name string }{
 	{"team_lead", "Referente del team"},
 	{RoleSupplierContact, "Contatto del fornitore"},
 	{RoleProgramManager, "Program manager"},
+	// Più PM d'area sullo stesso progetto, ciascuno sul suo work package: lo nomina il referente del team
+	// (capacità appointed_by in engine.DefaultRoleCaps).
+	{RoleAreaPM, "PM d'area"},
 }
 
 // defaultProjectRoles: business owner, PM e sponsor obbligatori ed ereditati dalla richiesta;
@@ -88,8 +91,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	for _, r := range roles {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), $1, $2, $3) on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
+		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb) on conflict do nothing`,
+			db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
 			return err
 		}
 	}

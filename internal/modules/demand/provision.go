@@ -185,7 +185,7 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 	}
 
 	for _, r := range roles {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), $1, $2, $3)`, db.NewID(), r.key, r.name); err != nil {
+		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`, db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
 			return err
 		}
 	}

@@ -80,9 +80,6 @@ var Modes = []string{ModeAgile, ModeWaterfall, ModeSupplier}
 // Templates sono i modelli di progetto.
 var Templates = []string{"agile", "waterfall", "mixed", "contract"}
 
-// planRoles possono modificare il piano e decidere su SAL e deliverable (canPlan, canDecide).
-var planRoles = []string{"project_manager", "pmo"}
-
 //go:embed starter/*.json
 var starters embed.FS
 
@@ -184,7 +181,7 @@ const PermPlan = "projects.plan"
 // canPlan dice chi modifica il piano del progetto (verifica di usabilità, G20). Prima bastava
 // element.write, su qualsiasi progetto; ora serve una di queste:
 //   - il permesso projects.plan (l'ufficio di PMO; chi ha portfolio.admin lo ha per implicazione);
-//   - il ruolo di PM o PMO sul progetto;
+//   - un ruolo che pianifica sul progetto (capacità «plans»: di partenza PM e PMO);
 //   - la delega sul processo del progetto (engine.CanConfigure: process.admin, tenant.admin o il
 //     responsabile del processo);
 //   - compatibilità: element.write insieme a un ruolo qualsiasi sul progetto. Chi pianificava un
@@ -193,7 +190,7 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 	if actor.Has(PermPlan) {
 		return true, nil
 	}
-	if ok, err := engine.HasRole(ctx, tx, projectID, actor.MemberID, planRoles); err != nil || ok {
+	if ok, err := engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans); err != nil || ok {
 		return ok, err
 	}
 	if ok, err := canConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
@@ -215,7 +212,7 @@ func canDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID str
 	if actor.Has(PermPlan) {
 		return true, nil
 	}
-	return engine.HasRole(ctx, tx, projectID, actor.MemberID, planRoles)
+	return engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans)
 }
 
 // canConfigureProcess: l'attore configura il processo del progetto (delega o permesso d'area).
@@ -249,7 +246,7 @@ func canUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 		return true, nil
 	}
 	// Il contatto del fornitore aggiorna il suo work package come il referente del team (§5).
-	owners := []string{"team_lead", RoleSupplierContact}
+	owners := []string{"team_lead", RoleSupplierContact, RoleAreaPM}
 	ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, owners)
 	if err != nil || ok || el.ParentID == nil {
 		return ok, err

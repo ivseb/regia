@@ -215,7 +215,7 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, false, engine.ErrNotFound
 	}
 	if !actor.Has("element.write") {
-		ok, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, []string{"demand_manager", "pmo", "project_manager"})
+		ok, err := engine.HasRoleWith(ctx, tx, req.ID, actor.MemberID, engine.CapCreatesProject)
 		if err != nil || !ok {
 			return nil, false, firstErr(err, engine.ErrForbidden)
 		}

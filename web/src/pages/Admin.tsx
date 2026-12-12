@@ -3,7 +3,7 @@
 // politica di sicurezza. Serve tenant.admin. Le regole stanno nel backend
 // (internal/platform/admin): qui si mostrano le conseguenze prima di agire.
 import { EntitySelect, OptionSelect, Select } from "../select";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -19,6 +19,7 @@ import {
 } from "../adminApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago } from "../ui";
+import { RuoloCapacita } from "./RuoliCapacita";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
@@ -1284,6 +1285,7 @@ function StakeholderTab() {
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [capsOpen, setCapsOpen] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: () => adminApi.createStakeholderRole({ key, name }),
     onSuccess: () => {
@@ -1316,7 +1318,8 @@ function StakeholderTab() {
         </thead>
         <tbody>
           {(list.data?.items ?? []).map((r) => (
-            <tr key={r.id} className="border-b border-hair align-top">
+            <Fragment key={r.id}>
+            <tr className={`${capsOpen === r.id ? "" : "border-b border-hair "}align-top`}>
               <td className="py-2.5 pr-3">
                 {editing?.id === r.id ? (
                   <form
@@ -1335,6 +1338,7 @@ function StakeholderTab() {
                     <span className="font-medium">{r.name}</span>{" "}
                     <button type="button" className="text-[12px] text-muted underline" onClick={() => setEditing({ id: r.id, name: r.name })}>{t("configurazione.admin.rinomina")}</button>
                     <span className="block font-mono text-[11.5px] text-muted">{r.key}</span>
+                    <button type="button" className="block text-[12px] text-muted underline" aria-expanded={capsOpen === r.id} onClick={() => setCapsOpen(capsOpen === r.id ? null : r.id)}>{t("ruoli.apri")}</button>
                     <span className="block text-[12px] text-muted sm:hidden">{r.processes.join(", ")}</span>
                   </>
                 )}
@@ -1342,6 +1346,14 @@ function StakeholderTab() {
               <td className="hidden px-3 py-2.5 text-[12.5px] sm:table-cell">{r.processes.length ? r.processes.join(", ") : <span className="text-muted">{t("configurazione.admin.nessunProcesso")}</span>}</td>
               <td className="py-2.5 pl-3 text-right">{r.elements}</td>
             </tr>
+            {capsOpen === r.id && (
+              <tr className="border-b border-hair">
+                <td colSpan={3} className="pb-4 pt-1">
+                  <RuoloCapacita key={r.id} role={r} roles={list.data?.items ?? []} bodyKinds={list.data?.body_kinds ?? []} />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>

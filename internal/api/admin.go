@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/engine/webhooks"
 	"regia/internal/platform/admin"
@@ -101,6 +102,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/stakeholder-roles", adminOnly(s.adminStakeholderRoles))
 	mux.HandleFunc("POST /api/v1/admin/stakeholder-roles", adminSession(s.adminCreateStakeholderRole))
 	mux.HandleFunc("PATCH /api/v1/admin/stakeholder-roles/{id}", adminSession(s.adminRenameStakeholderRole))
+	mux.HandleFunc("PUT /api/v1/admin/stakeholder-roles/{id}/capabilities", adminSession(s.adminStakeholderRoleCapabilities))
 
 	s.idpRoutes(mux)
 
@@ -467,7 +469,25 @@ func (s *Server) adminStakeholderRoles(w http.ResponseWriter, r *http.Request, p
 		s.adminError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	opts, err := s.adm.admin.StakeholderRoleBodyKinds(r.Context(), p.TenantID)
+	if err != nil {
+		s.adminError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "body_kinds": opts.BodyKinds})
+}
+
+// adminStakeholderRoleCapabilities: che cosa il ruolo può fare e chi lo nomina (engine.RoleCaps).
+func (s *Server) adminStakeholderRoleCapabilities(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in engine.RoleCaps
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := s.adm.admin.SetStakeholderRoleCapabilities(r.Context(), adminActor(r, p), r.PathValue("id"), in); err != nil {
+		s.adminError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) adminCreateStakeholderRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

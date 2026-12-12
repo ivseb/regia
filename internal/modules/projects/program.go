@@ -23,6 +23,10 @@ import (
 // RoleProgramManager: chi governa il programma (progetti.md §5): mette i progetti nel programma.
 const RoleProgramManager = "program_manager"
 
+// RoleAreaPM è il PM d'area: non unico, assegnabile sul work package, nominato dal referente del team. Sul suo
+// work package fa ciò che fa il referente del perimetro (aggiorna avanzamento e date).
+const RoleAreaPM = "area_pm"
+
 // Milestone è una milestone nella roadmap del programma.
 type RoadmapMilestone struct {
 	ID            string  `json:"id"`

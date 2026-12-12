@@ -78,15 +78,12 @@ type ElementRoles struct {
 	Confidential bool `json:"confidential"`
 }
 
-// singleRoles: ruoli con un titolare solo; assegnarli sostituisce chi c'era.
-var singleRoles = []string{"sponsor", "business_owner", "project_manager", projects.RoleProgramManager}
-
 // typeRoles: i ruoli che l'editor propone per tipo, oltre a quelli del processo e ai già assegnati.
 var typeRoles = map[string][]string{
 	projects.RequestType:       {"sponsor", "business_owner", "requester", "demand_manager", "pmo", "project_manager"},
 	projects.TypeProgram:       {projects.RoleProgramManager, "sponsor", "pmo"},
 	projects.TypeProject:       {"pmo"},
-	projects.TypeWorkPackage:   {"team_lead", projects.RoleSupplierContact},
+	projects.TypeWorkPackage:   {"team_lead", projects.RoleSupplierContact, projects.RoleAreaPM},
 	"impact":                   {"team_lead", "technical_analyst", "architect"},
 	"application":              {"architect", "technical_analyst", change.RoleApplicationOwn},
 	change.TypeKey:             {change.RoleChangeManager, change.RoleApplicationOwn, change.RoleOperationsOwn},
@@ -98,6 +95,8 @@ var typeRoles = map[string][]string{
 type rolePerm struct {
 	typeKey                               string
 	admin, write, sponsor, dmPmo, planner bool
+	caps                                  map[string]engine.RoleCaps // le capacità dei ruoli (engine.RoleCapsOf)
+	appointer                             map[string]bool            // per i ruoli con «chi lo nomina»: l'attore è tra i nominatori
 }
 
 func (s *Server) rolePermOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (rolePerm, error) {
@@ -106,7 +105,14 @@ func (s *Server) rolePermOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if p.sponsor, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"sponsor"}); err != nil {
 		return p, err
 	}
-	if p.dmPmo, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"demand_manager", "pmo"}); err != nil {
+	if p.caps, err = engine.RoleCapsOf(ctx, tx); err != nil {
+		return p, err
+	}
+	// «dmPmo»: chi ha sull'elemento un ruolo che modifica la domanda (di partenza demand manager e PMO).
+	if p.dmPmo, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, rolesWithIn(p.caps, engine.CapEditsDemand)); err != nil {
+		return p, err
+	}
+	if p.appointer, err = appointerFlags(ctx, tx, actor, el, p.caps); err != nil {
 		return p, err
 	}
 	if projects.ManagerRole(el.TypeKey) != "" {
@@ -121,6 +127,9 @@ func (p rolePerm) can(role string) bool {
 	switch {
 	case p.admin:
 		return true
+	case len(p.caps[role].AppointedBy) > 0:
+		// Il ruolo dichiara chi lo nomina: solo loro (l'amministratore passa sempre).
+		return p.appointer[role]
 	case role == "sponsor":
 		return !p.sponsor && (p.write || p.dmPmo)
 	case p.write, p.planner:
@@ -217,7 +226,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if !ok {
 			continue
 		}
-		slot := RoleSlot{Key: k, Name: name, Required: required[k], Single: slices.Contains(singleRoles, k),
+		slot := RoleSlot{Key: k, Name: name, Required: required[k], Single: perm.caps[k].Single,
 			CanEdit: perm.can(k), Holders: []RoleHolder{}, PersonOnly: k == manager}
 		for _, h := range holders {
 			if h.Role == k {
@@ -361,7 +370,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 			return nil, err
 		}
 		if !perm.can(role) {
-			return nil, engine.ErrForbidden
+			return nil, notAppointerOr(perm, role)
 		}
 		if err := confHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
 			return nil, err
@@ -371,7 +380,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 			// Il PM (o il program manager) è una persona.
 			return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio: indica una persona")
 		}
-		replace := manager || in.Replace || slices.Contains(singleRoles, role)
+		replace := manager || in.Replace || perm.caps[role].Single
 		reason := ""
 		if replace {
 			// Chi perde il ruolo: i titolari che non sono quello nuovo.
@@ -443,7 +452,7 @@ func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request
 			return nil, err
 		}
 		if !perm.can(role) {
-			return nil, engine.ErrForbidden
+			return nil, notAppointerOr(perm, role)
 		}
 		reason, err := roleReasonOf(in.Reason, true)
 		if err != nil {
