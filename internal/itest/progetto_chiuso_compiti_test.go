@@ -30,6 +30,8 @@ func TestProgettoAnnullatoNonChiedeDocumenti(t *testing.T) {
 				"author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy"},
 			{"key": "note_business", "name": "Note del business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
 				"author_role": "business_owner", "template": "verbale"},
+			{"key": "piano_test", "name": "Piano dei test", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+				"author_role": "project_manager", "template": "verbale"},
 		},
 	}, http.StatusOK)
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Disdetta online", "template": "mixed"}, http.StatusCreated)
@@ -48,6 +50,19 @@ func TestProgettoAnnullatoNonChiedeDocumenti(t *testing.T) {
 			out[m["name"].(string)] = m["status"].(string)
 		}
 		return out
+	}
+	// I documenti da scrivere tra il lavoro di chi li deve scrivere («Da fare», «Il mio lavoro»).
+	work := func() int {
+		n := 0
+		for _, it := range pm.do("GET", "/api/v1/work/me", nil, http.StatusOK)["items"].([]any) {
+			if m := it.(map[string]any); m["type"] == "page" {
+				n++
+			}
+		}
+		return n
+	}
+	if work() != 1 {
+		t.Fatalf("progetto aperto: il documento da scrivere è lavoro del project manager: %d", work())
 	}
 	var key string
 	for _, it := range admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"].([]any) {
@@ -70,10 +85,16 @@ func TestProgettoAnnullatoNonChiedeDocumenti(t *testing.T) {
 		t.Fatalf("progetto annullato: resta solo il documento già scritto: %v", d)
 	}
 	biz.do("GET", base+key, nil, http.StatusOK)
+	if work() != 0 {
+		t.Fatalf("progetto annullato: il documento da scrivere non è più lavoro di nessuno: %d", work())
+	}
 
 	// Riaperto: il documento da scrivere torna.
 	admin.do("POST", "/api/v1/elements/"+pk+"/correct-phase", map[string]any{"to": fase, "reason": "Annullato per errore"}, http.StatusOK)
 	if d := docs(); len(d) != 2 || d["Note del business"] != "pending" {
 		t.Fatalf("progetto riaperto: il documento da scrivere torna: %v", d)
+	}
+	if work() != 1 {
+		t.Fatalf("progetto riaperto: il documento torna tra il lavoro del project manager: %d", work())
 	}
 }
