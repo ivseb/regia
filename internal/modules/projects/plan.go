@@ -140,6 +140,8 @@ type Plan struct {
 	Phases  []Phase `json:"phases"`
 	Items   []Item  `json:"items"`
 	CanEdit bool    `json:"can_edit"`
+	// CanAskChange: chi pianifica il progetto e chi segue una delle sue parti può chiedere una variazione.
+	CanAskChange bool `json:"can_ask_change"`
 	// Method: metodo di avanzamento del tenant (weighted_estimate | equal).
 	Method string `json:"progress_method"`
 	// Baseline in vigore (nil se il piano non ne ha) e tolleranze del progetto.
@@ -209,6 +211,11 @@ func (s *Service) GetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	if p.CanEdit, err = canPlan(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
+	}
+	if p.CanAskChange = p.CanEdit; !p.CanAskChange {
+		if p.CanAskChange, err = followsAPart(ctx, tx, actor, el.ID); err != nil {
+			return nil, err
+		}
 	}
 	if p.CanEditTolerance, err = canEditTolerance(ctx, tx, actor, el.ID); err != nil {
 		return nil, err

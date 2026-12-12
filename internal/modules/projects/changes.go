@@ -372,9 +372,17 @@ func (s *Service) crProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // CreateChangeRequest apre a mano una change request sul piano attuale (serve una baseline).
 func (s *Service) CreateChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ChangeRequestInput) (*ChangeRequest, error) {
-	proj, err := s.planProject(ctx, tx, actor, ref)
+	// La variazione la chiede chi pianifica il progetto o chi segue una delle sue parti; la decide chi approva.
+	proj, err := s.project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
+	}
+	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil {
+		return nil, err
+	} else if !ok {
+		if ok, err := followsAPart(ctx, tx, actor, proj.ID); err != nil || !ok {
+			return nil, firstErr(err, engine.ErrForbidden)
+		}
 	}
 	title := strings.TrimSpace(in.Title)
 	if len(title) > 500 {

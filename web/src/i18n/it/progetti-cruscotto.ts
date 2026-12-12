@@ -30,6 +30,8 @@ export default {
   "progetti.cruscotto.acc.hours": "Ore",
   "progetti.cruscotto.risk.title": "Rischi della parte",
   "progetti.cruscotto.risk.none": "Nessun rischio collegato. Quelli che colleghi qui li vede anche chi coordina, nella panoramica del progetto.",
+  "progetti.cruscotto.change.hint": "La parte è nella baseline del progetto: se servono più tempo o più budget di quanto approvato, chiedi una variazione. La decide chi approva il progetto.",
+  "progetti.cruscotto.change.go": "Chiedi una variazione sul piano del progetto",
   "progetti.cruscotto.mine.title": "Le parti che segui",
   "progetti.cruscotto.mine.help": "Le parti dei progetti aperti affidate a te o al tuo team. Apri una parte per pianificarla e seguirne conti, milestone e rischi.",
   "progetti.cruscotto.mine.toAccept": "Da accettare",

@@ -145,6 +145,7 @@ Il progetto è lo strumento di chi lo coordina e del business: mostra l'insieme.
 - **I rischi della parte.** Chi segue la parte collega i rischi della sua area alla parte; chi coordina li ritrova nella panoramica del progetto insieme a quelli del progetto.
 - **I deliverable della parte.** Su una parte non affidata a un fornitore i deliverable li aggiunge e li consegna chi la segue; li accetta chi coordina il progetto. Con un fornitore restano con contratto e SAL, nei dati della parte.
 - **Milestone interne e baseline.** Le milestone che chi segue la parte fissa dentro la sua parte non cambiano il perimetro del progetto: nate dopo la baseline non aprono una variazione. Una milestone contrattuale sì.
+- **La variazione la chiede anche chi segue una parte.** Se alla parte servono più tempo o più budget di quanto approvato, chi la segue apre la richiesta di variazione dal piano del progetto (il piano della parte porta lì); la decide chi approva il progetto.
 
 ## Il piano documentale del progetto
 

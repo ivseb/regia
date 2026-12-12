@@ -97,7 +97,7 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
       )}
       <ErrorNote error={crs.error} />
 
-      {b && plan.can_edit && !open && (
+      {b && (plan.can_edit || plan.can_ask_change) && !open && (
         asking ? (
           <AskForm busy={busy} onCancel={() => setAsking(false)} onSubmit={(body) => run(() => projectsApi.createChangeRequest(refKey, body)).then((ok) => ok && setAsking(false))} />
         ) : (

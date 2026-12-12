@@ -243,3 +243,19 @@ func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	return out, nil
 }
+
+// followsAPart: l'attore segue almeno una parte aperta del progetto (un ruolo che pianifica la parte).
+func followsAPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+	roles, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
+	if err != nil || len(roles) == 0 {
+		return false, err
+	}
+	var ok bool
+	err = tx.QueryRow(ctx, `select exists (select 1 from ext_work_package w
+		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
+		join stakeholders sh on sh.tenant_id = w.tenant_id and sh.element_id = w.element_id
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3)
+		where w.project_id = $1::uuid and (sh.member_id = $2::uuid or sh.group_id in (select member_groups($2::uuid))))`,
+		projectID, actor.MemberID, roles).Scan(&ok)
+	return ok, err
+}

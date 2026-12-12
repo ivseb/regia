@@ -119,6 +119,12 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           <SectionTitle>{t("progetti.cruscotto.dates.title")}</SectionTitle>
           {!item.start && !item.end && <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.time.noDates")}</p>}
           <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
+          {canEdit && item.in_baseline && (
+            <p className="m-0 mt-2 max-w-3xl text-[12.5px] text-muted" data-testid="parte-variazione">
+              {t("progetti.cruscotto.change.hint")}{" "}
+              <Link to="/e/$key" params={{ key: item.project.key }} search={{ scheda: "piano" }} className="text-accent">{t("progetti.cruscotto.change.go")}</Link>
+            </p>
+          )}
         </section>
       )}
       {on("dati") && <section className="flex flex-col" aria-label={t("progetti.voci.project")}>

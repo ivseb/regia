@@ -145,6 +145,7 @@ The project is the tool of whoever coordinates it and of the business: it shows 
 - **The risks of the part.** Whoever follows the part links the risks of their area to the part; whoever coordinates finds them in the project overview together with the project's own.
 - **The deliverables of the part.** On a part not entrusted to a supplier, deliverables are added and delivered by whoever follows it; whoever coordinates the project accepts them. With a supplier they stay with contract and progress claims, in the data of the part.
 - **Inner milestones and baseline.** The milestones that whoever follows the part sets inside it do not change the scope of the project: born after the baseline they do not open a variation. A contractual milestone does.
+- **Whoever follows a part can ask for a variation too.** If the part needs more time or more budget than approved, whoever follows it opens the change request from the project plan (the plan of the part leads there); whoever approves the project decides.
 
 ## Learn more
 

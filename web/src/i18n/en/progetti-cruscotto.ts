@@ -30,6 +30,8 @@ export default {
   "progetti.cruscotto.acc.hours": "Hours",
   "progetti.cruscotto.risk.title": "Risks of the part",
   "progetti.cruscotto.risk.none": "No risk linked. The ones you link here are also seen by whoever coordinates, in the project overview.",
+  "progetti.cruscotto.change.hint": "The part is in the project baseline: if you need more time or more budget than approved, ask for a variation. Whoever approves the project decides.",
+  "progetti.cruscotto.change.go": "Ask for a variation on the project plan",
   "progetti.cruscotto.mine.title": "The parts you follow",
   "progetti.cruscotto.mine.help": "The parts of open projects entrusted to you or your team. Open a part to plan it and follow its accounts, milestones and risks.",
   "progetti.cruscotto.mine.toAccept": "To be accepted",

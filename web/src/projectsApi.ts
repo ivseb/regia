@@ -157,6 +157,8 @@ export type ProjectPlan = {
   phases: Phase[];
   items: PlanItem[];
   can_edit: boolean;
+  /** Chi pianifica il progetto e chi segue una delle sue parti può chiedere una variazione. */
+  can_ask_change: boolean;
   progress_method: "weighted_estimate" | "equal";
   /** Baseline in vigore (null se non è ancora fissata) e tolleranze del progetto. */
   baseline: BaselineHead | null;

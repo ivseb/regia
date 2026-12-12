@@ -70,6 +70,14 @@ func TestCruscottoDellaParte(t *testing.T) {
 		t.Fatalf("i rischi aperti della parte che seguo: %v", got)
 	}
 
+	// --- La variazione la chiede anche chi segue la parte ------------------------------------------
+	admin.do("POST", "/api/v1/projects/"+pk+"/baselines", map[string]any{"note": "Prima baseline"}, http.StatusCreated)
+	if plan := area.do("GET", "/api/v1/projects/"+pk+"/plan", nil, http.StatusOK); plan["can_edit"] != false || plan["can_ask_change"] != true {
+		t.Fatalf("chi segue una parte non modifica il piano ma può chiedere una variazione: %v %v", plan["can_edit"], plan["can_ask_change"])
+	}
+	altro.do("POST", "/api/v1/projects/"+pk+"/change-requests", map[string]any{"reason": "Non seguo nulla"}, http.StatusForbidden)
+	area.do("POST", "/api/v1/projects/"+pk+"/change-requests", map[string]any{"reason": "Il collaudo con i periti richiede due settimane in più", "proposed_end": "2027-04-09"}, http.StatusCreated)
+
 	// --- I deliverable della parte ------------------------------------------------------------------
 	altro.do("POST", "/api/v1/plan-items/"+wpID+"/deliverables", map[string]any{"title": "Non è mio"}, http.StatusForbidden)
 	v := area.do("POST", "/api/v1/plan-items/"+wpID+"/deliverables", map[string]any{"title": "Manuale del perito", "due": "2027-03-05"}, http.StatusCreated)
