@@ -14,7 +14,9 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await advance(dm.req, id, "Triage", "Valutazione");
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
   await advance(dm.req, id, "Prioritizzazione");
-  const app = async (code: string) => (await call(dm.req, "GET", `/api/v1/architecture/applications?q=${code}`)).items[0].id as string;
+  // Il codice esatto: altre prove creano applicazioni il cui codice comincia allo stesso modo («PAY…»).
+  const app = async (code: string) =>
+    (await call<{ items: { id: string; code: string }[] }>(dm.req, "GET", `/api/v1/architecture/applications?q=${code}`)).items.find((a) => a.code === code)!.id;
   for (const code of ["IAM", "API-CLI", "PAY"]) {
     await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app(code), change_kind: "change", estimate_effort_days: 4 });
   }
