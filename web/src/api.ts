@@ -1695,7 +1695,7 @@ export type ReviewSummary = {
   required_missing: number;
   superseded: boolean;
   created_at: string;
-  role?: "compile" | "team";
+  role?: "compile" | "team" | "dispute";
   /** Valutazione di un progetto: request_* sono il progetto, impact_key il work package. */
   on_project?: boolean;
 };
@@ -1793,10 +1793,26 @@ export type ReviewView = {
   catalog_proposals: { rule_key: string; catalog: string; baselines: string[]; items: string[] }[];
   dossier: Record<string, ReviewDossierEntry>;
   revisit: { at: string; reasons: { key: string; name: string; question: string; element: string; before: unknown; after: unknown; at: string }[] } | null;
+  /** Il disaccordo sull'esito, aperto o deciso (internal/modules/reviews/disaccordo.go). */
+  dispute: {
+    at: string;
+    by: string | null;
+    note: string;
+    open: boolean;
+    who?: string;
+    by_admin?: boolean;
+    decision?: "confirmed" | "changed";
+    decision_note?: string;
+    decided_at?: string | null;
+    decided_by?: string | null;
+    previous_label?: string;
+  } | null;
   outcomes: ReviewOutcome[];
   attachments: { id: string; name: string; size: number }[];
   can: {
     clear_revisit?: boolean;
+    dispute?: boolean;
+    decide_dispute?: boolean;
     answer_all: boolean;
     sections: string[];
     assign: boolean;
@@ -1846,7 +1862,7 @@ export type ReviewTypeInput = Partial<{
 
 /** Conteggio della inbox delle valutazioni per il menu; il resto dell API delle valutazioni è in reviewsApi.ts (caricato con le pagine). */
 export const reviewInbox = (limit?: number) =>
-  call<{ compile: ReviewSummary[]; team: ReviewSummary[]; more: boolean }>("GET", `/reviews/inbox${limit ? `?limit=${limit}` : ""}`);
+  call<{ compile: ReviewSummary[]; team: ReviewSummary[]; dispute?: ReviewSummary[]; more: boolean }>("GET", `/reviews/inbox${limit ? `?limit=${limit}` : ""}`);
 
 // Requisiti (piano, passi 5 e 6): celle da verificare per il numero nel menu; il resto
 // dell'API dei requisiti è in requirementsApi.ts (caricato con le pagine).

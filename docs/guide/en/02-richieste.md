@@ -97,6 +97,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 - The answers suggest a prescription: **Accept**. Outcome: **Favorevole con prescrizioni**. Reason: "Fine, as long as data is encrypted at rest." Then **Record the outcome**.
 - After: the accepted prescription becomes a requirement of the request and the review is closed.
 
+**If whoever asked for the review disagrees with the outcome.** In the concluded review, whoever asked for it finds **I disagree with the outcome**: they write why, and the review goes up to the level above whoever decided, that is the lead of the reviewing team, who finds it under "To do" as **Disagreement to decide**. The lead confirms the outcome or changes it, always with a reason, and reviews the prescriptions if needed. Until the lead decides, the review counts as open and the request does not pass the checks that depend on it. That decision is final: there is no second disagreement on the same review. If the lead decided the outcome in the first place, or the team has no lead, whoever administers the organisation decides. Reminders and the escalation for lateness stay as they are.
+
 **Step 14. The rest is completed (off screen).**
 - The other opinions come in and the teams estimate their work; Sara names the sponsor (Marta Ferri), the cost estimate (35,000-45,000 EUR), the release plan and an approved budget of 45,000 EUR.
 - Why: without an estimate, estimated impacts and the mandatory reviews closed, the request cannot move to "Prioritizzazione"; "What do I do now" lists what is missing.
@@ -140,6 +142,8 @@ Decision, note and author stay in the history. The administrator can decide ex o
 When a project is born from the request, who opened it (and the sponsor, and whoever holds the business owner role) follows it from the portal, without opening the project and without any permission on projects. On the request page the **The project** box tells the project status, the plan phase ("Analysis, 1 of 5"), the progress as a percentage, the next milestone with its date, the traffic light, date and summary of the last published status report, and who coordinates. It is read-only: it shows no amounts (the budget is read on the request), no plan items and none of the other status report sections. Once request and project are over, the box gives way to "What was delivered".
 
 A project that is closed or cancelled asks for nothing more: the documents still to be written leave the portal (those already written stay readable), and its reviews and change requests no longer wait for anyone. If the project is reopened, they come back.
+
+If the project is cancelled, the request is not left hanging: it moves to the **Progetto annullato** phase and goes back to whoever governs demand, who picks one of two transitions, both with a reason. **Chiudi la richiesta**, if the need is gone. **Rimetti in portafoglio**, to start again: a new project is born, and the cancelled one stays among the links of the request. This applies in the "From demand to project" model.
 
 ## You can configure this
 

@@ -630,7 +630,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
                   {r.request_key} {r.request_title} · {t("dafare.review.team", { team: r.team })}
                 </span>
                 <span className="flex flex-wrap gap-1.5">
-                  <Chip>{r.role === "compile" ? t("dafare.review.compile") : t("dafare.review.exam")}</Chip>
+                  <Chip tone={r.role === "dispute" ? "flag" : ""}>{r.role === "dispute" ? t("dafare.review.dispute") : r.role === "compile" ? t("dafare.review.compile") : t("dafare.review.exam")}</Chip>
                   {r.mandatory && <Chip tone="flag">{t("dafare.review.mandatory")}</Chip>}
                   {r.required_missing > 0 && <Chip tone="flag">{t("dafare.review.missing", { count: r.required_missing })}</Chip>}
                   {r.due_on && <Chip tone={r.late_days > 0 ? "danger" : ""}>{t("dafare.review.due", { date: fmtDate(r.due_on) })}</Chip>}
@@ -641,7 +641,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
             }
             actions={
               <Link to="/valutazioni/$key" params={{ key: r.key }} className="btn touch-44 no-underline">
-                {r.role === "compile" ? t("dafare.review.openCompile") : t("dafare.review.openExam")}
+                {r.role === "dispute" ? t("dafare.review.openDispute") : r.role === "compile" ? t("dafare.review.openCompile") : t("dafare.review.openExam")}
               </Link>
             }
           />

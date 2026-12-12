@@ -29,6 +29,7 @@ import { fmtDateTime, fmtTime } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { ProposalBox, SectionAI } from "./ReviewsAI";
 import { Markdown } from "../markdown";
+import { ReviewDispute } from "./ReviewDispute";
 
 // Valutazioni con questionari (piano, passo 4): inbox «Le mie valutazioni», pagina di
 // compilazione ed esame, questionario condiviso con l'anteprima della configurazione.
@@ -99,6 +100,9 @@ export function ReviewInbox() {
         {inbox.isPending && <Loading className="text-muted" />}
         {inbox.data && (
           <>
+            {(inbox.data.dispute?.length ?? 0) > 0 && (
+              <InboxTable title={t("lavoro.disaccordo.coda")} hint={t("lavoro.disaccordo.codaAiuto")} items={inbox.data.dispute ?? []} empty={null} />
+            )}
             <InboxTable
               title={t("lavoro.reviews.toCompile")}
               hint={t("lavoro.reviews.toCompileHint")}
@@ -939,6 +943,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             </>
           )}
           <Decision v={v} reviewKey={reviewKey} onDone={refresh} proposedOutcome={v.can.is_team ? evaluation.proposed_outcome : undefined} />
+          <ReviewDispute v={v} reviewKey={reviewKey} onDone={refresh} />
         </aside>
       </div>
     </>
@@ -1282,15 +1287,21 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
   const [note, setNote] = useState("");
   const decide = useMutation({ mutationFn: () => reviewsApi.decide(reviewKey, outcome, note), onSuccess: (nv) => onDone(nv) });
   if (r.outcome_label) {
+    // Esito cambiato dal livello sopra dopo un disaccordo: motivazione e firma sono le sue; l'esito di prima,
+    // con la sua motivazione, si legge nel riquadro del disaccordo (ReviewDispute.tsx).
+    const d = v.dispute?.decision === "changed" ? v.dispute : null;
+    const note = d ? (d.decision_note ?? "") : r.decision_note;
+    const by = d ? d.decided_by : r.decided_by;
+    const at = d ? d.decided_at : r.decided_at;
     return (
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2" data-testid="esito-deciso">
         <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
         <p className="m-0 text-[17px]">
           <Outcome label={r.outcome_label} polarity={r.outcome_polarity} />
         </p>
-        {r.decision_note && <Markdown text={r.decision_note} />}
+        {note && <Markdown text={note} />}
         <p className="m-0 text-[12.5px] text-muted">
-          {r.decided_by ?? "—"} · {r.decided_at ? fmtDateTime(r.decided_at, { dateStyle: "medium", timeStyle: "short" }) : ""}
+          {by ?? "—"} · {at ? fmtDateTime(at, { dateStyle: "medium", timeStyle: "short" }) : ""}
         </p>
       </section>
     );

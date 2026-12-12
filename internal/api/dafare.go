@@ -352,10 +352,10 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	if err != nil {
 		return nil, err
 	}
-	out.Counts.Reviews = len(rin.Compile) + len(rin.Team)
+	out.Counts.Reviews = len(rin.Compile) + len(rin.Team) + len(rin.Dispute)
 	more = more || rin.More
 	if full {
-		for _, group := range [][]reviews.Summary{rin.Compile, rin.Team} {
+		for _, group := range [][]reviews.Summary{rin.Dispute, rin.Compile, rin.Team} {
 			for _, x := range group {
 				out.Reviews = append(out.Reviews, todoReview{ID: x.ID, Key: x.Key, Title: x.Title, Role: x.Role, TypeName: x.TypeName, Team: x.Team,
 					RequestKey: x.RequestKey, RequestTitle: x.RequestTitle, Application: x.Application, Stage: x.Stage, Mandatory: x.Mandatory,

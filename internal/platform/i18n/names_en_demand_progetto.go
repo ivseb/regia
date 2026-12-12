@@ -14,6 +14,12 @@ func init() {
 		"Chiedi al business di recepire stime e piano":              "Ask the business to acknowledge estimates and plan",
 		"Il business ha recepito stime e piano: avvia l'esecuzione": "The business has acknowledged estimates and plan: start execution",
 		"Torna alla pianificazione":                                 "Back to planning",
+		"Progetto annullato":                                        "Project cancelled",
+		"Chiudi la richiesta":                                       "Close the request",
+		"Rimetti in portafoglio":                                    "Put back in the portfolio",
+		"Il progetto è annullato":                                   "The project is cancelled",
+		"Riporta la richiesta: il progetto è annullato":             "Bring the request back: the project is cancelled",
+		"La richiesta ha ancora un progetto aperto: torna a chi governa la domanda quando il progetto viene annullato": "The request still has an open project: it goes back to whoever governs demand when the project is cancelled",
 	} {
 		if _, ok := namesEn[it]; !ok {
 			namesEn[it] = en

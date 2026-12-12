@@ -99,6 +99,9 @@ type Can struct {
 	TeamWho string `json:"team_who,omitempty"`
 	// ClearRevisit: può togliere il segno «da rivedere» (con una nota).
 	ClearRevisit bool `json:"clear_revisit,omitempty"`
+	// Dispute: può aprire il disaccordo sull'esito. DecideDispute: è il livello sopra che lo decide (disaccordo.go).
+	Dispute       bool `json:"dispute,omitempty"`
+	DecideDispute bool `json:"decide_dispute,omitempty"`
 }
 
 // View è tutto ciò che serve alla pagina della valutazione.
@@ -131,6 +134,8 @@ type View struct {
 	Revisit *Revisit `json:"revisit"`
 	// CatalogProposals: le voci del catalogo accese dalle risposte, che alla conclusione diventano requisiti.
 	CatalogProposals []CatalogProposal `json:"catalog_proposals"`
+	// Dispute: il disaccordo sull'esito, aperto o deciso (nil se non c'è mai stato).
+	Dispute *Dispute `json:"dispute"`
 }
 
 // CatalogProposal è una regola che accende voci di un catalogo di requisiti per riferimento.
@@ -373,6 +378,19 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		}
 		v.Can.ClearRevisit = v.Revisit != nil && (p.team || p.lead || p.owner || p.admin)
 	}
+	if r.Stage == StageConcluded {
+		if v.Dispute, err = s.disputeOf(ctx, tx, r); err != nil {
+			return nil, err
+		}
+		if v.Can.Dispute, err = s.canDispute(ctx, tx, p, r, v.Dispute); err != nil {
+			return nil, err
+		}
+		if v.Dispute != nil && v.Dispute.Open && decidesDispute(p, r) {
+			// Il livello sopra decide e, per farlo, rivede anche le prescrizioni.
+			v.Can.DecideDispute, v.Can.Prescribe = true, true
+			v.Dispute.ByAdmin = p.member != disputeLead(r) && disputeLead(r) != ""
+		}
+	}
 	return v, nil
 }
 
@@ -589,6 +607,8 @@ type Inbox struct {
 	Team    []Summary `json:"team"`
 	// Revisit: valutazioni concluse del suo team che usavano un dato del dossier poi cambiato.
 	Revisit []Summary `json:"revisit"`
+	// Dispute: valutazioni con un disaccordo sull'esito che aspetta la sua decisione (disaccordo.go).
+	Dispute []Summary `json:"dispute"`
 	// More: la coda ha altre voci oltre le prime InboxLimit (le più urgenti).
 	More bool `json:"more"`
 }
@@ -607,7 +627,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*In
 
 // InboxN è Inbox con il numero di voci per coda (0 = InboxLimit).
 func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, limit int) (*Inbox, error) {
-	out := &Inbox{Compile: []Summary{}, Team: []Summary{}, Revisit: []Summary{}}
+	out := &Inbox{Compile: []Summary{}, Team: []Summary{}, Revisit: []Summary{}, Dispute: []Summary{}}
 	if actor.MemberID == "" {
 		return out, nil
 	}
@@ -648,6 +668,17 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 			return nil, err
 		}
 		out.More = out.More || more
+	}
+	// Disaccordi da decidere: quelli dei team di cui l'attore è responsabile, se non ha deciso lui l'esito.
+	out.Dispute, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and `+disputeOpenSQL("x")+subjectOpen+`
+		  and x.decided_by is distinct from $1
+		  and exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id and dt.lead_id = $1)`, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	out.More = out.More || more
+	for i := range out.Dispute {
+		out.Dispute[i].Role = "dispute"
 	}
 	for i := range out.Revisit {
 		out.Revisit[i].Role = "revisit"

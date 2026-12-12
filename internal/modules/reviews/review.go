@@ -1059,6 +1059,14 @@ func (s *Service) teamInExam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, nil, engine.ErrForbidden
 	}
 	if r.Stage != StageExam {
+		// Con un disaccordo aperto il livello sopra, per decidere, rivede anche le prescrizioni (disaccordo.go).
+		d, err := s.disputeOf(ctx, tx, r)
+		if err != nil {
+			return nil, nil, err
+		}
+		if r.Stage == StageConcluded && d != nil && d.Open && decidesDispute(p, r) {
+			return el, r, nil
+		}
 		return nil, nil, engine.InvalidCode("validation.reviews.prescriptions_in_review", "stage", "le prescrizioni e l'esito si decidono durante l'esame del team")
 	}
 	if !p.ownDecide(r) && !p.team {

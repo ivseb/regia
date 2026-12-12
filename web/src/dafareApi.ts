@@ -48,7 +48,7 @@ export type TodoReview = {
   id: string;
   key: string;
   title: string;
-  role: "compile" | "team";
+  role: "compile" | "team" | "dispute";
   type_name: string;
   team: string;
   request_key: string;

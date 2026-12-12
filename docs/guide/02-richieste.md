@@ -97,6 +97,8 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 - Le risposte propongono una prescrizione: **Accetta**. Esito: **Favorevole con prescrizioni**. Motivazione: «Va bene, a patto che i dati siano cifrati a riposo». Poi **Registra l'esito**.
 - Dopo: la prescrizione accettata diventa un requisito della richiesta e la valutazione risulta chiusa.
 
+**Se chi ha chiesto la valutazione non è d'accordo con l'esito.** Nella valutazione conclusa chi l'ha chiesta trova **Non sono d'accordo con l'esito**: scrive il perché e la valutazione sale al livello sopra chi ha deciso, cioè al responsabile del team valutatore, che la trova in «Da fare» come **Disaccordo da decidere**. Il responsabile conferma l'esito o lo cambia, sempre con la motivazione, e se serve rivede le prescrizioni. Finché non decide, la valutazione conta come aperta e la richiesta non passa i controlli che la riguardano. La sua decisione chiude: non c'è un secondo disaccordo sulla stessa valutazione. Se l'esito l'aveva deciso il responsabile stesso, o il team non ne ha uno, decide chi amministra l'organizzazione. Il sollecito e la salita per ritardo restano quelli di sempre.
+
 **Passo 14. Si completa il resto (fuori dal video).**
 - Arrivano gli altri pareri e i team stimano il loro lavoro; Sara indica lo sponsor (Marta Ferri), la stima di costo (35.000-45.000 €), il piano di rilascio e un budget da 45.000 € approvato.
 - Perché: senza stima, impatti stimati e valutazioni obbligatorie chiuse la richiesta non passa a «Prioritizzazione»; «Cosa faccio adesso» elenca ciò che manca.
@@ -140,6 +142,8 @@ Decisione, nota e autore restano nella storia. L'amministratore può decidere d'
 Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi ha il ruolo di responsabile di business) lo segue dal portale, senza aprire il progetto e senza permessi sui progetti. Nella pagina della richiesta il riquadro **Il progetto** dice lo stato del progetto, la fase del piano («Analisi, 1 di 5»), l'avanzamento in percentuale, la prossima milestone con la sua data, il semaforo, la data e la sintesi dell'ultimo status report pubblicato, e chi coordina. È di sola lettura: non mostra importi (il budget si legge sulla richiesta), né le voci del piano, né le altre sezioni dello status report. A richiesta e progetto conclusi il riquadro lascia il posto a «Cosa è stato consegnato».
 
 Un progetto chiuso o annullato non chiede più niente: i documenti ancora da scrivere escono dal portale (quelli già scritti restano leggibili), e le sue valutazioni e le sue change request non aspettano più nessuno. Se il progetto si riapre, tornano.
+
+Se il progetto viene annullato, la richiesta non resta appesa: passa nella fase **Progetto annullato** e torna a chi governa la domanda, che sceglie tra due passaggi, tutti e due con la motivazione. **Chiudi la richiesta**, se il bisogno non c'è più. **Rimetti in portafoglio**, se si riparte: nasce un progetto nuovo, e quello annullato resta tra i collegamenti della richiesta. Vale nel modello «Dal demand al progetto».
 
 ## Si può configurare
 

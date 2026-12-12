@@ -157,7 +157,8 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	negative := strings.Contains(g.Condition, "non_favorevoli")
 	rows, err := tx.Query(ctx, `select element_id::text from ext_review
 		where `+col+` = $1 and stage <> 'cancelled' and superseded_by is null
-		  and ((mandatory and stage <> 'concluded') or ($2 and stage = 'concluded' and outcome_polarity = 'negative'))
+		  and ((mandatory and (stage <> 'concluded' or (dispute_at is not null and dispute_decided_at is null)))
+		       or ($2 and stage = 'concluded' and outcome_polarity = 'negative'))
 		order by (stage = 'concluded'), element_id`, el.ID, negative)
 	if err != nil {
 		return nil, err
@@ -177,6 +178,20 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 			return nil, err
 		}
 		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/valutazioni/" + r.Key}
+		if d, err := s.disputeOf(ctx, tx, r); err != nil {
+			return nil, err
+		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && deref(r.OutcomePolarity) == "negative") {
+			// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
+			a, err := s.disputeActors(ctx, tx, r)
+			if err != nil {
+				return nil, err
+			}
+			it.Who = "disaccordo sull'esito: decide " + a.Who
+			it.Members = a.Members
+			nOpen++
+			out = append(out, it)
+			continue
+		}
 		if r.Stage == StageConcluded {
 			lbl := ""
 			if r.OutcomeLabel != nil {

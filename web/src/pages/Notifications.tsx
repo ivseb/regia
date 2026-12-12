@@ -187,6 +187,12 @@ export function Describe({ n }: { n: Notification }) {
           return R("review.section", { section: str(p.section) });
         case "decided":
           return R("review.decided", { outcome: str(p.outcome) });
+        case "dispute":
+          return R("review.dispute", { outcome: str(p.outcome) });
+        case "dispute_confirmed":
+          return R("review.dispute_confirmed", { outcome: str(p.outcome) });
+        case "dispute_changed":
+          return R("review.dispute_changed", { outcome: str(p.outcome) });
       }
       return R("review.plain");
     case "sla":

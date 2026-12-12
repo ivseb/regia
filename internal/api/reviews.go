@@ -47,6 +47,8 @@ func (s *Server) reviewsHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/reviews/{ref}/decision", inTenant(s.decideReview))
 	mux.HandleFunc("POST /api/v1/reviews/{ref}/dossier/refresh", inTenant(s.refreshReviewDossier))
 	mux.HandleFunc("POST /api/v1/reviews/{ref}/revisit/clear", inTenant(s.clearReviewRevisit))
+	mux.HandleFunc("POST /api/v1/reviews/{ref}/dispute", inTenant(s.openReviewDispute))
+	mux.HandleFunc("POST /api/v1/reviews/{ref}/dispute/decision", inTenant(s.decideReviewDispute))
 	mux.HandleFunc("GET /api/v1/review-config/dossier-fields", inTenant(s.reviewDossierFields))
 }
 
@@ -241,6 +243,30 @@ func (s *Server) clearReviewRevisit(w http.ResponseWriter, r *http.Request, p *a
 	}
 	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
 		return s.reviews.ClearRevisit(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
+	})
+}
+
+// openReviewDispute apre il disaccordo sull'esito: la valutazione sale al livello sopra.
+func (s *Server) openReviewDispute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
+		return s.reviews.OpenDispute(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
+	})
+}
+
+// decideReviewDispute è la decisione del livello sopra: l'esito confermato o cambiato.
+func (s *Server) decideReviewDispute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reviews.DecisionInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
+		return s.reviews.DecideDispute(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in)
 	})
 }
 

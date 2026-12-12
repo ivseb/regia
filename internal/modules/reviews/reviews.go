@@ -369,11 +369,12 @@ func (s *Service) today() time.Time {
 // Fatti per le condizioni
 
 // countsSQL conta le valutazioni attive (non annullate, non sostituite da una nuova) di
-// una richiesta (comprese quelle dei suoi impatti) o di un impatto.
+// una richiesta (comprese quelle dei suoi impatti) o di un impatto. Una valutazione conclusa con un
+// disaccordo sull'esito ancora da decidere conta come aperta (disaccordo.go).
 const countsSQL = `
 	select count(*)::int,
-	       count(*) filter (where r.stage not in ('concluded','cancelled'))::int,
-	       count(*) filter (where r.mandatory and r.stage not in ('concluded','cancelled'))::int,
+	       count(*) filter (where r.stage not in ('concluded','cancelled') or (r.dispute_at is not null and r.dispute_decided_at is null))::int,
+	       count(*) filter (where r.mandatory and (r.stage not in ('concluded','cancelled') or (r.dispute_at is not null and r.dispute_decided_at is null)))::int,
 	       count(*) filter (where r.stage = 'concluded' and r.outcome_polarity = 'negative')::int,
 	       count(*) filter (where r.stage in ('submitted','exam') and r.due_on < $2)::int,
 	       coalesce((select count(*) from review_prescriptions p join ext_review r2 on r2.tenant_id = p.tenant_id and r2.element_id = p.review_id
@@ -427,9 +428,9 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	}
 	var projOpen, projNeg, wpOpen, wpNeg int
 	if err := tx.QueryRow(ctx, `select
-		count(*) filter (where work_package_id is null and mandatory and stage not in ('concluded','cancelled'))::int,
+		count(*) filter (where work_package_id is null and mandatory and (stage not in ('concluded','cancelled') or (dispute_at is not null and dispute_decided_at is null)))::int,
 		count(*) filter (where work_package_id is null and stage = 'concluded' and outcome_polarity = 'negative')::int,
-		count(*) filter (where work_package_id is not null and mandatory and stage not in ('concluded','cancelled'))::int,
+		count(*) filter (where work_package_id is not null and mandatory and (stage not in ('concluded','cancelled') or (dispute_at is not null and dispute_decided_at is null)))::int,
 		count(*) filter (where work_package_id is not null and stage = 'concluded' and outcome_polarity = 'negative')::int
 		from ext_review where project_id = $1 and stage <> 'cancelled' and superseded_by is null`, el.ID).
 		Scan(&projOpen, &projNeg, &wpOpen, &wpNeg); err != nil {

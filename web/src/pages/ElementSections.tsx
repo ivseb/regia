@@ -502,6 +502,11 @@ export function describe(
       if (field === "opened") return h("reviewOpened", { what, team: s(added?.team) }) + (added?.rule ? h("withRule") : "");
       if (field === "decided") return h("reviewDecided", { what, outcome: s(added?.outcome) });
       if (field === "cancelled") return h("reviewCancelled", { what });
+      if (field === "dispute_opened") return h("reviewDisputeOpened", { what, outcome: s(added?.outcome), who: s(added?.who) });
+      if (field === "dispute_decided")
+        return added?.decision === "changed"
+          ? h("reviewDisputeChanged", { what, outcome: s(added?.outcome), previous: s(added?.previous) })
+          : h("reviewDisputeConfirmed", { what, outcome: s(added?.outcome) });
       if (field === "fields_written") return h("reviewFieldsWritten", { what, fields: ((added?.fields as string[] | undefined) ?? []).join(", ") });
       return h("review", { what });
     }
