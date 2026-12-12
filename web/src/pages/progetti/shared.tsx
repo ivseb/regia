@@ -50,7 +50,7 @@ export function ItemLink({ itemKey, title, className = "", noAccess }: { itemKey
   if (itemKey && noAccess) {
     return (
       <span className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`} aria-label={t("letture.link.noAccessAria", { key: itemKey })}>
-        <span className="font-mono text-[11.5px] font-medium text-muted">{itemKey}</span>
+        <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium text-muted">{itemKey}</span>
         {title && <span className="text-fg">{title}</span>}
         <span className="text-[12px] text-muted">· {t("letture.link.noAccess")}</span>
       </span>
@@ -60,7 +60,7 @@ export function ItemLink({ itemKey, title, className = "", noAccess }: { itemKey
   if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("progetti.restricted")}</span>;
   return (
     <Link to="/e/$key" params={{ key: itemKey }} className={`inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0 ${className}`}>
-      <span className="font-mono text-[11.5px] font-medium">{itemKey}</span>
+      <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium">{itemKey}</span>
       {title && <span className="text-fg">{title}</span>}
     </Link>
   );

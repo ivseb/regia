@@ -34,6 +34,8 @@ export function RiskAdd({ refKey }: { refKey: string }) {
       setPick("");
       setOpen(false);
       await qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) });
+      // Collegato a una parte del progetto: si aggiorna il suo cruscotto.
+      await qc.invalidateQueries({ queryKey: ["plan-item-part-board"] });
     },
   });
   return (

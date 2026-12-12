@@ -33,9 +33,12 @@ test("il PM registra un SAL del fornitore, lo accetta e l'avanzamento sale; cons
   await expect(page.getByTestId("sal-form")).toHaveCount(0);
   await sal1.getByRole("button", { name: "Accetta", exact: true }).click();
   await expect(sal1).toHaveAttribute("data-status", "accepted");
-  await expect(page.getByText("dai SAL accettati").first()).toBeVisible();
   const sv = await call<Supplier>(req, "GET", `/api/v1/plan-items/${wp.id}/supplier`);
   expect(sv.progress).toBe(30);
+  // L'avanzamento della parte, sul cruscotto, dice da dove viene.
+  await page.goto(`/e/${wp.key}`);
+  await expect(page.getByText("dai SAL accettati").first()).toBeVisible();
+  await page.goto(`/e/${wp.key}?scheda=dettagli`);
 
   // Secondo SAL inserito e accettato insieme.
   await page.getByTestId("sal-percent").fill("55");

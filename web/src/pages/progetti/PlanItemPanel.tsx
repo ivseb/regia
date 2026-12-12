@@ -16,12 +16,16 @@ import { modeLock } from "./plan-logic";
 import { useClaimName, useConflictText } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 import { PartPanel } from "./ParteProgetto";
+import { PartAccounts, PartHeadline, PartRisks, PartTimeline } from "./ParteCruscotto";
 import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
 const DEP_KINDS: DepKind[] = ["fs", "ss", "ff"];
 
-export function PlanItemPanel({ refKey }: { refKey: string }) {
+/** Le viste del work package (la parte del progetto): il cruscotto, il piano, i conti, i dati. Senza vista: tutto. */
+export type PartView = "parte" | "piano" | "conti" | "dati";
+
+export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartView }) {
   const t = useT();
   const conflictText = useConflictText();
   const qc = useQueryClient();
@@ -71,6 +75,8 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const canPart = canEdit || item.can_plan_part;
   const wp = item.kind === "work_package";
   const lock = wp ? modeLock(item, siblings) : null;
+  // Il work package si legge per viste; attività e milestone restano in una pagina sola.
+  const on = (v: PartView) => !wp || !view || view === v;
 
   // L'epic nasce all'accettazione (regola del processo del work package): prima non si crea a mano.
   const accepted = item.state_category === "in_progress" || item.state_category === "done";
@@ -89,7 +95,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   ].filter(Boolean).join(" ");
   return (
     <div className="flex max-w-[1000px] flex-col gap-8">
-      {wp && aw && (
+      {wp && aw && on("parte") && (
         <p role="status" className="m-0 flex max-w-3xl flex-col gap-1 border-l-[3px] border-accent bg-sel/40 px-3 py-2" data-testid="wp-in-attesa">
           <span className="font-semibold">
             {who && aw.team
@@ -106,7 +112,16 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           </span>
         </p>
       )}
-      <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
+      {wp && view === "parte" && <PartHeadline item={item} milestones={milestones} />}
+      {wp && view === "piano" && <PartTimeline item={item} activities={activities} milestones={milestones} />}
+      {wp && view === "piano" && (
+        <section className="flex flex-col" aria-label={t("progetti.cruscotto.dates.title")}>
+          <SectionTitle>{t("progetti.cruscotto.dates.title")}</SectionTitle>
+          {!item.start && !item.end && <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.time.noDates")}</p>}
+          <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
+        </section>
+      )}
+      {on("dati") && <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
         <Row label={t("progetti.voci.project")}>
           <Link to="/e/$key" params={{ key: item.project.key }} className="text-accent no-underline hover:underline">
             {item.project.key} · {item.project.title}
@@ -149,7 +164,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             </Row>
           </>
         )}
-        {item.kind !== "milestone" && (
+        {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
           <Row label={t("progetti.gestibili.assignee")}>
             <span className="block" data-testid="voce-responsabile">
               <Entity kind="member" label={t("progetti.gestibili.assignee")} id={item.assignee_id} name={item.assignee} canEdit={canEdit} busy={busy} onPick={(v) => patch({ assignee_id: v })} />
@@ -169,7 +184,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             <NumField label={t("progetti.voci.weight")} value={item.weight} disabled={!canEdit || busy} onSave={(n) => patch({ weight: n ?? 0 })} />
           </Row>
         )}
-        {item.kind !== "milestone" && (
+        {item.kind !== "milestone" && !(wp && view) && (
           <Row label={t("progetti.voci.progress")}>
             <span className="flex min-w-0 flex-col gap-1">
               <ProgressBar percent={item.progress} label={t("progetti.voci.progress")} />
@@ -177,11 +192,11 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             </span>
           </Row>
         )}
-        {item.kind !== "milestone" && <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />}
+        {item.kind !== "milestone" && !(wp && view) && <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />}
         {item.kind === "milestone" && <MilestoneRows item={item} busy={busy} onDate={(d) => run(() => projectsApi.schedule(item.id, d, d))} onContractual={(v) => patch({ contractual: v })} />}
-      </section>
+      </section>}
 
-      {wp && (item.conflicts?.length ?? 0) > 0 && (
+      {wp && on("parte") && (item.conflicts?.length ?? 0) > 0 && (
         <section className="flex flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("progetti.fornitori.conflict.itemTitle")} data-testid="wp-conflitti">
           <h3 className="label m-0 text-flag">
             <span aria-hidden="true">▲ </span>
@@ -203,11 +218,13 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
         </section>
       )}
 
-      {wp && <PartPanel item={item} milestones={milestones} busy={busy} run={run} />}
+      {wp && <PartPanel item={item} milestones={milestones} busy={busy} run={run} show={!view ? undefined : view === "parte" ? ["chi"] : view === "conti" ? ["conti"] : view === "piano" ? ["milestone"] : []} />}
+      {wp && view === "conti" && <PartAccounts item={item} />}
 
-      {wp && item.delivery_mode === "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} />}
+      {wp && view === "piano" && item.delivery_mode !== "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} only="deliverables" />}
+      {wp && on("dati") && item.delivery_mode === "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} />}
 
-      {wp && item.delivery_mode === "agile" && (
+      {wp && on("piano") && item.delivery_mode === "agile" && (
         <section className="flex flex-col gap-3" aria-label={t("progetti.voci.epic.title")}>
           <SectionTitle>{t("progetti.voci.epic.title")}</SectionTitle>
           {item.epics.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.epic.none")}</p>}
@@ -238,7 +255,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
         </section>
       )}
 
-      {wp && item.delivery_mode === "waterfall" && (
+      {wp && on("piano") && item.delivery_mode === "waterfall" && (
         <section className="flex flex-col gap-3" aria-label={t("progetti.voci.activities.title")}>
           <SectionTitle>{t("progetti.voci.activities.title")}</SectionTitle>
           {activities.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.activities.none")}</p>}
@@ -254,15 +271,17 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
         </section>
       )}
 
-      {(item.kind === "plan_activity" || (wp && item.epics.length === 0 && activities.length === 0)) && (
+      {on("parte") && (item.kind === "plan_activity" || (wp && item.epics.length === 0 && activities.length === 0)) && (
         // Con un fornitore una sola strada per l'avanzamento: «Dichiara un SAL» nel pannello Fornitore.
         <DeclaredProgress item={item} busy={busy} viaClaims={wp && item.delivery_mode === "supplier" && !!item.supplier_id}
           onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))} />
       )}
 
-      <Dependencies item={item} others={siblings.filter((x) => x.id !== item.id)} busy={busy} onSave={(deps) => run(() => projectsApi.setDeps(item.id, deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag }))))} />
+      {wp && view === "parte" && <PartRisks item={item} />}
 
-      {canEdit && (
+      {on("piano") && <Dependencies item={item} others={siblings.filter((x) => x.id !== item.id)} busy={busy} onSave={(deps) => run(() => projectsApi.setDeps(item.id, deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag }))))} />}
+
+      {canEdit && on("dati") && (
         <section className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4" aria-label={t("progetti.gestibili.remove.title")}>
           <ConfirmStep
             primary={false}

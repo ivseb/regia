@@ -33,21 +33,39 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await expect(chi).toContainText("Chi segue la parte la pianifica");
   await scegli(chi.getByRole("combobox", { name: /^Nomina: PM d'area/ }), { index: 0 });
   await expect(chi.getByText("Nessuno")).toHaveCount(0);
+  // La pagina si apre sul cruscotto: i numeri della parte e i suoi rischi, che chi la segue può collegare.
+  await expect(page.getByTestId("parte-numeri")).toContainText("Avanzamento");
+  await expect(page.getByTestId("parte-rischi").getByRole("button", { name: "Collega un rischio" })).toBeVisible();
 
+  await page.goto(`/e/${wp.key}?scheda=conti`);
   const conti = page.getByTestId("parte-conti");
   const stima = conti.getByRole("spinbutton", { name: "Stima di costo" });
   await stima.fill("12000");
-  await stima.blur();
+  // Il salvataggio parte all'uscita dal campo: si aspetta la risposta prima di cambiare scheda.
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/plan-items/") && r.request().method() !== "GET" && r.ok()), stima.blur()]);
   await expect(conti.getByText("Non ancora assegnata")).toBeVisible();
   await expect(conti.getByRole("spinbutton", { name: "Quota di budget" })).toHaveCount(0);
+  await expect(page.getByTestId("parte-conti-vuoti")).toBeVisible();
 
+  await page.goto(`/e/${wp.key}?scheda=piano`);
   const ms = page.getByTestId("parte-milestone");
   await ms.getByLabel("Nome della milestone").fill("Collaudo dell'area");
   await ms.getByLabel("Data").fill("2027-03-31");
   await ms.getByRole("button", { name: "Aggiungi la milestone" }).click();
   await expect(ms.getByRole("link", { name: /Collaudo dell'area/ })).toBeVisible();
+  // La parte nel tempo mostra la milestone; i deliverable della parte li aggiunge chi la segue.
+  await expect(page.getByTestId("parte-tempo").getByRole("link", { name: /Collaudo dell'area/ })).toBeVisible();
+  await expect(page.getByTestId("parte-deliverable")).toBeVisible();
+  await page.goto(`/e/${wp.key}?scheda=dettagli`);
   await expect(page.getByTestId("voce-elimina")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
+  // In testa a Progetti chi segue la parte la ritrova, con la prossima milestone.
+  await page.goto("/progetti");
+  const mie = page.getByTestId("mie-parti");
+  await expect(mie.getByRole("link", { name: /Area clienti/ }).first()).toBeVisible();
+  await expect(mie).toContainText("Collaudo dell'area");
+  await page.goto(`/e/${wp.key}`);
+  await expect(page.getByTestId("parte-numeri")).toContainText("Prossima milestone: Collaudo dell'area");
   // Nel quadro del progetto chi segue la parte ritrova i conti della sua, senza i totali del progetto.
   await page.goto(`/e/${p.key}?scheda=wp`);
   const sua = page.getByTestId("parti-conti").getByRole("row", { name: /Area clienti/ });
@@ -56,7 +74,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
 
   // Chi coordina assegna la quota sulla parte e la ritrova nel quadro del progetto.
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}`);
+  await page.goto(`/e/${wp.key}?scheda=conti`);
   const quota = page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Quota di budget" });
   await expect(page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Stima di costo" })).toHaveValue("12000");
   await quota.fill("15000");

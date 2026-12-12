@@ -80,13 +80,14 @@ test("work package: dopo «Coinvolgi il team» il PM vede chi deve accettare, e 
   await pm.req.dispose();
 
   await login(page, "dev");
-  await page.goto(`/e/${wp.key}?scheda=dettagli`);
+  await page.goto(`/e/${wp.key}`);
   // Prima dell'accettazione niente «Crea l'epic»: l'epic nasce quando il team accetta.
-  await expect(page.getByRole("button", { name: "Crea l'epic sulla board del team" })).toHaveCount(0);
   await page.getByRole("button", { name: "Coinvolgi il team" }).click();
   const attesa = page.getByTestId("wp-in-attesa");
   await expect(attesa).toContainText(`In attesa che Paolo Riva (team ${teamName}) accetti`);
   await expect(attesa).toContainText("Quando lo accetta nasce l'epic sulla board del team.");
+  // Il piano della parte dice quando nasce l'epic.
+  await page.goto(`/e/${wp.key}?scheda=piano`);
   await expect(page.getByText("L'epic nasce sulla board del team quando il work package è accettato.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea l'epic sulla board del team" })).toHaveCount(0);
 

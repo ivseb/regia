@@ -20,7 +20,8 @@ import { ConfirmStep } from "./ConfirmStep";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
-export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectKey: string }) {
+/** Con only="deliverables" restano i soli deliverable: quelli di una parte non affidata a un fornitore. */
+export function SupplierPanel({ itemId, projectKey, only }: { itemId: string; projectKey: string; only?: "deliverables" }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.supplier(itemId), queryFn: () => projectsApi.supplier(itemId) });
@@ -58,6 +59,16 @@ export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectK
     }
   };
 
+  if (only === "deliverables") {
+    // Niente sezione vuota: senza deliverable la vede solo chi può aggiungerne.
+    if (v.deliverables.length === 0 && !v.can_edit && !v.can_add_deliverable) return null;
+    return (
+      <div className="flex flex-col gap-3" data-testid="parte-deliverable">
+        <Deliverables v={v} busy={busy} run={run} itemId={itemId} projectKey={projectKey} />
+        <ErrorNote error={err} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-label={t("progetti.fornitori.title")} data-testid="fornitore-contratto">
@@ -417,7 +428,7 @@ function Deliverables({ v, busy, run, itemId, projectKey }: { v: SupplierView; b
           ))}
         </ul>
       )}
-      {v.can_edit && <NewDeliverable one={one} itemId={itemId} projectKey={projectKey} busy={busy} run={run} />}
+      {(v.can_edit || v.can_add_deliverable) && <NewDeliverable one={one} itemId={itemId} projectKey={projectKey} busy={busy} run={run} />}
     </section>
   );
 }
@@ -431,7 +442,7 @@ function DeliverableRow({ d, v, busy, run, itemId, projectKey }: { d: Deliverabl
   const canEdit = v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected");
   const canCancel = v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected" || d.status === "delivered");
   const tone = d.status === "accepted" ? "text-ok" : d.status === "rejected" ? "text-danger" : d.status === "delivered" ? "text-flag" : "text-muted"; // i18n-ok: classi CSS
-  const canDeliver = v.can_declare && (d.status === "pending" || d.status === "rejected");
+  const canDeliver = (v.can_declare || v.can_deliver) && (d.status === "pending" || d.status === "rejected");
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-2.5" data-status={d.status}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

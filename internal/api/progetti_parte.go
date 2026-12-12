@@ -14,6 +14,8 @@ import (
 //	GET /api/v1/projects/{ref}/parts     le parti del progetto con le somme
 //	GET /api/v1/plan-items/{id}/part     la parte di un work package
 //	PUT /api/v1/plan-items/{id}/part     stima di costo (chi segue la parte) e quota di budget (chi coordina)
+//	GET /api/v1/plan-items/{id}/part/board   il cruscotto: conti nel tempo, persone, rischi
+//	GET /api/v1/project-parts/mine       le parti che seguo, su tutti i progetti aperti
 
 func (s *Server) projectParts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Parts, error) {
@@ -34,5 +36,17 @@ func (s *Server) setPlanItemPart(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.Parts, error) {
 		return s.proj.SetPartMoney(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) planItemPartBoard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.PartBoard, error) {
+		return s.proj.GetPartBoard(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+func (s *Server) myProjectParts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.MyParts, error) {
+		return s.proj.GetMyParts(r.Context(), tx, actorOf(r, p))
 	})
 }

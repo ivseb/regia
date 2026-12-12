@@ -124,10 +124,10 @@ import { AGENDA_TYPES, PortaAComitato, PrenotazioniElemento, useNumeroPrenotazio
 
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita" | "agenda";
+  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita" | "agenda" | "conti";
 export const TAB_KEYS: TabKey[] = [
   "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita", "agenda",
+  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita", "agenda", "conti",
 ];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
@@ -185,7 +185,10 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
   // Il programma, come il progetto, si apre sulla Panoramica (numeri aggregati e roadmap dei suoi progetti).
   if (ty === "project" || ty === "program") tabs.push({ key: "panoramica", label: t("progetti.tab.overview") });
-  if (PLAN_ITEM_TYPES.includes(ty)) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+  // Il work package è la parte del progetto di chi la segue: si apre sul suo cruscotto, poi piano, conti e dati.
+  if (ty === "work_package")
+    tabs.push({ key: "panoramica", label: t("progetti.cruscotto.tab.part") }, { key: "piano", label: t("progetti.cruscotto.tab.plan") }, { key: "conti", label: t("progetti.cruscotto.tab.money") });
+  if (PLAN_ITEM_TYPES.includes(ty)) tabs.push({ key: "dettagli", label: ty === "work_package" ? t("progetti.cruscotto.tab.data") : t("lavoro.elementpage.tabDetails") });
   tabs.push({ key: "attivita", label: t("lavoro.elementpage.tabActivity") });
   if (ty === "business_request" || d.impact || d.application || ty === "review" || ty === "requirement" || ty === "exception")
     tabs.push({
@@ -997,7 +1000,19 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <ApplicationProjects appKey={key} />
         </Suspense>
       );
+    case "conti":
+      return (
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <PlanItemPanel refKey={key} view="conti" />
+        </Suspense>
+      );
     case "panoramica":
+      if (el.type === "work_package")
+        return (
+          <Suspense fallback={<Loading className="text-muted" />}>
+            <PlanItemPanel refKey={key} view="parte" />
+          </Suspense>
+        );
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           {el.type === "program" ? <ProgramOverview refKey={key} /> : <ProjectOverview refKey={key} onTab={onTab} />}
@@ -1028,7 +1043,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
         <>
           {PLAN_ITEM_TYPES.includes(el.type) && (
             <Suspense fallback={<Loading className="text-muted" />}>
-              <PlanItemPanel refKey={key} />
+              <PlanItemPanel refKey={key} view={el.type === "work_package" ? "dati" : undefined} />
             </Suspense>
           )}
           {detail.demand && <DemandFacts detail={detail} onDone={refresh} />}
@@ -1106,6 +1121,12 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
         </Suspense>
       );
     case "piano":
+      if (el.type === "work_package")
+        return (
+          <Suspense fallback={<Loading className="text-muted" />}>
+            <PlanItemPanel refKey={key} view="piano" />
+          </Suspense>
+        );
       return el.type === "project" ? (
         <Suspense fallback={<Loading className="text-muted" />}>
           <ProjectPlanTab refKey={key} />

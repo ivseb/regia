@@ -136,6 +136,10 @@ type SupplierView struct {
 	CanRevoke bool `json:"can_revoke"`
 	// CanDeclare: dichiarare un SAL e consegnare un deliverable.
 	CanDeclare bool `json:"can_declare"`
+	// Su una parte non affidata a un fornitore i deliverable sono di chi la segue: li aggiunge e li consegna
+	// (CanAddDeliverable, CanDeliver); li accetta chi coordina.
+	CanAddDeliverable bool `json:"can_add_deliverable"`
+	CanDeliver        bool `json:"can_deliver"`
 }
 
 // claimRow è un SAL accettato, per il calcolo dell'avanzamento.
@@ -257,6 +261,19 @@ func supplierRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectI
 	return
 }
 
+// followsOwnPart: l'attore segue la parte (o pianifica il progetto) e la parte non è affidata a un fornitore.
+// Lì i deliverable sono di chi segue la parte: li aggiunge e li consegna.
+func followsOwnPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, wpID string) (bool, error) {
+	var mode string
+	if err := tx.QueryRow(ctx, "select delivery_mode from ext_work_package where element_id = $1", wpID).Scan(&mode); err != nil {
+		return false, err
+	}
+	if mode == ModeSupplier {
+		return false, nil
+	}
+	return canPlanPart(ctx, tx, actor, projectID, wpID)
+}
+
 // Supplier restituisce contratto, SAL e deliverable del work package.
 func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*SupplierView, error) {
 	el, projectID, err := s.supplierWP(ctx, tx, actor, ref)
@@ -271,8 +288,13 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
+	own, err := followsOwnPart(ctx, tx, actor, projectID, el.ID)
+	if err != nil {
+		return nil, err
+	}
 	v := &SupplierView{ItemID: el.ID, Contacts: []Person{}, Claims: []Claim{}, Deliverables: []Deliverable{},
 		CanEdit: plan, CanDecide: decide, CanRevoke: decide || actor.Has("finance.write"), CanDeclare: declare,
+		CanAddDeliverable: plan || own, CanDeliver: declare || own,
 		AmountsVisible: plan || decide || contact || actor.Has("finance.read")}
 	var amount, ownAmount *int64
 	var lc LinkedContract
@@ -841,8 +863,12 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil {
+		return nil, err
+	} else if !ok {
+		if own, err := followsOwnPart(ctx, tx, actor, projectID, el.ID); err != nil || !own {
+			return nil, firstErr(err, engine.ErrForbidden)
+		}
 	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
@@ -933,7 +959,9 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return nil, err
 	}
 	if !declare {
-		return nil, engine.ErrForbidden
+		if own, err := followsOwnPart(ctx, tx, actor, projectID, wpID); err != nil || !own {
+			return nil, firstErr(err, engine.ErrForbidden)
+		}
 	}
 	if len(note) > 2000 {
 		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")

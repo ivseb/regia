@@ -333,6 +333,28 @@ export type ProjectSummary = {
   report?: string;
 };
 
+/** Il cruscotto della parte: conti nel tempo, ore per persona, rischi collegati. */
+export type PartBoard = {
+  months: { period: string; actual_cents: number; committed_cents: number }[];
+  people: { name: string; minutes: number }[];
+  risks: ItemRef[];
+  can_see_money: boolean;
+  can_link_risk: boolean;
+};
+
+/** Una parte che chi guarda segue, su un progetto aperto. */
+export type MyPart = Part & {
+  project: Ref;
+  project_state: string;
+  progress: number;
+  start: string | null;
+  end: string | null;
+  variance_days: number | null;
+  next_milestone: ItemRef | null;
+  open_risks: number;
+};
+export type MyParts = { currency: string; parts: MyPart[] };
+
 export type PlanItemView = PlanItem & {
   project: Ref;
   phase: string | null;
@@ -550,6 +572,9 @@ export type SupplierView = {
   can_revoke: boolean;
   /** Dichiarare un SAL, consegnare un deliverable. */
   can_declare: boolean;
+  /** Parte non affidata a un fornitore: chi la segue aggiunge i deliverable e li consegna. */
+  can_add_deliverable: boolean;
+  can_deliver: boolean;
 };
 
 /** contact_id "" toglie il contatto; clear_amount toglie l'importo del contratto. */
@@ -757,6 +782,8 @@ export const projectsApi = {
   parts: (ref: string) => call<Parts>("GET", `/projects/${q(ref)}/parts`),
   part: (id: string) => call<Parts>("GET", `/plan-items/${q(id)}/part`),
   setPart: (id: string, m: PartMoney) => call<Parts>("PUT", `/plan-items/${q(id)}/part`, m),
+  partBoard: (id: string) => call<PartBoard>("GET", `/plan-items/${q(id)}/part/board`),
+  myParts: () => call<MyParts>("GET", "/project-parts/mine"),
   schedule: (id: string, start: string, end: string, cascade = true) => call<{ changes: Change[] }>("PUT", `/plan-items/${q(id)}/schedule`, { start, end, cascade }),
   setDeps: (id: string, deps: DepInput[]) => call<PlanItemView>("PUT", `/plan-items/${q(id)}/dependencies`, { depends_on: deps }),
   progress: (id: string) => call<{ items: ProgressEntry[] }>("GET", `/plan-items/${q(id)}/progress`),
@@ -879,6 +906,8 @@ export const projectKeys = {
   item: (id: string) => ["plan-item", id] as const,
   parts: (ref: string) => ["project-parts", ref] as const,
   part: (id: string) => ["plan-item-part", id] as const,
+  partBoard: (id: string) => ["plan-item-part-board", id] as const,
+  myParts: ["project-parts-mine"] as const,
   baselines: (ref: string) => ["project-baselines", ref] as const,
   changeRequests: (ref: string) => ["project-change-requests", ref] as const,
   ofRequest: (ref: string) => ["request-project", ref] as const,

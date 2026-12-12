@@ -13,6 +13,7 @@ import { useTypeNames } from "../../typesApi";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalName } from "./shared";
 import { PortfolioMap } from "./PortfolioMap";
+import { MyParts } from "./ParteCruscotto";
 
 function dates(p: ProjectSummary, none: string): string {
   if (p.start && p.end) return `${date(p.start)} – ${date(p.end)}`;
@@ -89,6 +90,7 @@ export function ProjectsPage() {
           <PortfolioMap />
         </div>
       )}
+      {!onPrograms && !onMap && <MyParts />}
       {!onPrograms && !onMap && <div id="prj-panel-progetti" role="tabpanel" aria-labelledby="prj-tab-progetti" className="flex flex-col gap-4 px-4 py-5 md:px-7">
         <label className="flex min-h-[44px] items-center gap-2 text-[12.5px] md:min-h-0">
           <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />

@@ -648,6 +648,13 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
 	}
+	// I rischi del progetto, delle sue richieste e delle sue parti (li collega chi segue la parte).
+	riskScope := append([]string{p.Project.ID}, reqIDs...)
+	for i := range p.Items {
+		if p.Items[i].Kind == TypeWorkPackage {
+			riskScope = append(riskScope, p.Items[i].ID)
+		}
+	}
 	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, ''), v.ref,
 		  (v.id = ($1::uuid[])[1] and coalesce(rel.created_by = $2::uuid, false))
 		from relations rel
@@ -659,7 +666,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
 		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, append([]string{p.Project.ID}, reqIDs...), nullable(actor.MemberID))
+		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, riskScope, nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +746,9 @@ func budgetVariance(base, cur *Budget) *float64 {
 
 // scopeChanges confronta il perimetro del piano con quello della baseline in vigore: work package
 // e milestone nati dopo la baseline, e quelli della baseline annullati o tolti dal piano. Le
-// attività restano fuori: sono il dettaglio di un work package a cascata, che il PM raffina.
+// attività restano fuori: sono il dettaglio di un work package a cascata, che il PM raffina. Per lo
+// stesso motivo restano fuori le milestone interne a una parte (sotto un work package e non
+// contrattuali): le fissa chi segue la parte e non cambiano il perimetro del progetto.
 func scopeChanges(p *Plan) (added, removed []ItemRef) {
 	added, removed = []ItemRef{}, []ItemRef{}
 	if p.Baseline == nil {
@@ -749,7 +758,7 @@ func scopeChanges(p *Plan) (added, removed []ItemRef) {
 	for i := range p.Items {
 		it := &p.Items[i]
 		byID[it.ID] = it
-		if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && !it.InBaseline && it.StateCategory != "cancelled" {
+		if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && !it.InBaseline && it.StateCategory != "cancelled" && !innerMilestone(it) {
 			added = append(added, ref(it))
 		}
 	}
@@ -759,7 +768,7 @@ func scopeChanges(p *Plan) (added, removed []ItemRef) {
 		}
 		it, ok := byID[bi.ID]
 		switch {
-		case ok && it.StateCategory != "cancelled":
+		case ok && (it.StateCategory != "cancelled" || innerMilestone(it)):
 			continue
 		case ok:
 			r := ref(it)
@@ -770,6 +779,11 @@ func scopeChanges(p *Plan) (added, removed []ItemRef) {
 		}
 	}
 	return
+}
+
+// innerMilestone: una milestone interna a una parte, che non è un impegno verso l'esterno.
+func innerMilestone(it *Item) bool {
+	return it.Kind == TypeMilestone && it.ParentID != nil && !it.Contractual
 }
 
 // PlannedPct è l'avanzamento atteso alla data: per ogni work package con date, la parte di finestra

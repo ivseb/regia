@@ -140,6 +140,11 @@ Il progetto è lo strumento di chi lo coordina e del business: mostra l'insieme.
 - **Il quadro delle parti.** Nella scheda dei work package del progetto, «Conti delle parti» mostra per ogni parte chi la segue, se è accettata, stima, quota e consumato, con i totali e le quote assegnate rispetto al budget approvato.
 - **Una parte nasce da pianificare.** Il work package nato da un'area toccata che è solo stimata nasce «Da pianificare»: l'area deve accettarlo. Nasce già avviato solo se sotto quell'area c'è già un'epic del team.
 - **Accettare non è avviare.** L'area accetta la sua parte anche quando il cancello della fase precedente non è ancora approvato: il cancello ferma l'avvio del lavoro, non la presa in carico. Vale per la fase del work package che ha il significato «Accettata» (di partenza «Accettato»), che si dichiara nell'editor del processo.
+- **La pagina della parte è il cruscotto di chi la segue.** Si apre su «La parte»: avanzamento, fine prevista e prossima milestone, consumato sulla quota, rischi aperti; poi chi la segue, lo stato dichiarato e i rischi della parte. «Piano» mostra la parte nel tempo (attività, milestone, oggi), le sue date, le milestone, le attività o l'epic, i deliverable e le dipendenze. «Conti» ha stima, quota, consumato e residuo, il consumato mese per mese e le ore registrate per persona. «Dati» tiene fase, modo di consegna, team, applicazione, fornitore e stima in giorni.
+- **Le parti che segui.** In testa a Progetti, chi segue una o più parti le trova tutte insieme, su tutti i progetti aperti: stato, avanzamento, prossima milestone, quanto resta della quota, rischi aperti.
+- **I rischi della parte.** Chi segue la parte collega i rischi della sua area alla parte; chi coordina li ritrova nella panoramica del progetto insieme a quelli del progetto.
+- **I deliverable della parte.** Su una parte non affidata a un fornitore i deliverable li aggiunge e li consegna chi la segue; li accetta chi coordina il progetto. Con un fornitore restano con contratto e SAL, nei dati della parte.
+- **Milestone interne e baseline.** Le milestone che chi segue la parte fissa dentro la sua parte non cambiano il perimetro del progetto: nate dopo la baseline non aprono una variazione. Una milestone contrattuale sì.
 
 ## Il piano documentale del progetto
 

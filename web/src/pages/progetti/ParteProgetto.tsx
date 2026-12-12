@@ -44,7 +44,7 @@ function Line({ label, help, children }: { label: string; help?: string; childre
 }
 
 /** Nella pagina del work package: chi segue la parte, i suoi conti, le sue milestone. */
-export function PartPanel({ item, milestones, busy, run }: { item: PlanItemView; milestones: PlanItem[]; busy: boolean; run: Run }) {
+export function PartPanel({ item, milestones, busy, run, show = ["chi", "conti", "milestone"] }: { item: PlanItemView; milestones: PlanItem[]; busy: boolean; run: Run; show?: ("chi" | "conti" | "milestone")[] }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.part(item.id), queryFn: () => projectsApi.part(item.id) });
@@ -67,7 +67,7 @@ export function PartPanel({ item, milestones, busy, run }: { item: PlanItemView;
   const left = part.budget_cents == null ? null : part.budget_cents - part.actual_cents - part.committed_cents;
   return (
     <>
-      <section className="flex flex-col" aria-label={t("progetti.parte.who.title")} data-testid="parte-chi">
+      {show.includes("chi") && <section className="flex flex-col" aria-label={t("progetti.parte.who.title")} data-testid="parte-chi">
         <SectionTitle>{t("progetti.parte.who.title")}</SectionTitle>
         <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{part.accepted ? t("progetti.parte.who.can") : t("progetti.parte.who.toAccept")}</p>
         {part.roles.map((r) => {
@@ -85,9 +85,12 @@ export function PartPanel({ item, milestones, busy, run }: { item: PlanItemView;
             </Line>
           );
         })}
-      </section>
+        {part.accepted && part.roles.filter((r) => r.holders.length === 0 && slot(r.key)?.can_edit).map((r) => (
+          <p key={r.key} className="m-0 mt-2 max-w-3xl border-l-[3px] border-accent bg-sel/40 px-3 py-2" role="status" data-testid="parte-da-nominare">{t("progetti.cruscotto.next.appoint", { role: r.name })}</p>
+        ))}
+      </section>}
 
-      {money && (
+      {show.includes("conti") && money && (
         <section className="flex flex-col" aria-label={t("progetti.parte.money.title")} data-testid="parte-conti">
           <SectionTitle>{t("progetti.parte.money.title")}</SectionTitle>
           <Line label={t("progetti.parte.money.estimate")} help={t("progetti.parte.money.estimateHelp")}>
@@ -129,7 +132,7 @@ export function PartPanel({ item, milestones, busy, run }: { item: PlanItemView;
         </section>
       )}
 
-      <section className="flex flex-col gap-2" aria-label={t("progetti.parte.ms.title")} data-testid="parte-milestone">
+      {show.includes("milestone") && <section className="flex flex-col gap-2" aria-label={t("progetti.parte.ms.title")} data-testid="parte-milestone">
         <SectionTitle>{t("progetti.parte.ms.title")}</SectionTitle>
         {milestones.length === 0 && <p className="m-0 max-w-3xl text-muted">{t("progetti.parte.ms.none")}</p>}
         {milestones.length > 0 && (
@@ -146,7 +149,7 @@ export function PartPanel({ item, milestones, busy, run }: { item: PlanItemView;
         {item.can_plan_part && (
           <AddMilestone busy={busy} onAdd={(title, day) => act(() => projectsApi.createItem(item.project.key, { kind: "milestone", parent_id: item.id, title, date: day }))} />
         )}
-      </section>
+      </section>}
     </>
   );
 }
@@ -255,6 +258,14 @@ export function PartsSummary({ refKey }: { refKey: string }) {
             )}
           </li>
         ))}
+        {parts.can_see_money && (
+          <li className="flex flex-col gap-1 py-3">
+            <span className="font-semibold">{t("progetti.parte.sum.total")}</span>
+            <span className="tabular text-[12.5px]">
+              {t("progetti.parte.sum.estimate")} {m(parts.estimate_cents)} · {t("progetti.parte.sum.budget")} {m(parts.budget_cents)} · {t("progetti.parte.sum.actual")} {m(parts.actual_cents)}
+            </span>
+          </li>
+        )}
       </ul>
     </section>
   );

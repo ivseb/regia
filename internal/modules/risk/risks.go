@@ -376,6 +376,8 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 const (
 	projectType = "project"
 	requestType = "business_request"
+	// workPackageType: la parte del progetto; chi la segue vi collega i rischi della sua area.
+	workPackageType = "work_package"
 )
 
 // LinkRisk collega il rischio a un'applicazione, un asset, un fornitore, un progetto o una richiesta (risk_of), oppure a
@@ -405,7 +407,7 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return err
 	}
 	switch t.TypeKey {
-	case AppType, AssetType, ProviderType, projectType, requestType:
+	case AppType, AssetType, ProviderType, projectType, requestType, workPackageType:
 		_, err = relate(ctx, tx, actor, RelRiskOf, riskID, t.ID)
 	case ControlType:
 		if reported {
@@ -420,10 +422,26 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 
 // managesProject: l'elemento è un progetto e l'attore ne è il project manager.
 func managesProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
-	if el.TypeKey != projectType {
-		return false, nil
+	switch el.TypeKey {
+	case projectType:
+		// Chi pianifica il progetto: i ruoli con quella capacità, non un nome fisso.
+		return engine.HasRoleWith(ctx, tx, el.ID, actor.MemberID, engine.CapPlans)
+	case workPackageType:
+		// Chi segue la parte, oppure chi pianifica il suo progetto.
+		if ok, err := engine.HasRoleWith(ctx, tx, el.ID, actor.MemberID, engine.CapPlansPart); err != nil || ok {
+			return ok, err
+		}
+		var projectID string
+		err := tx.QueryRow(ctx, "select project_id::text from ext_work_package where element_id = $1", el.ID).Scan(&projectID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans)
 	}
-	return engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"project_manager"})
+	return false, nil
 }
 
 // CanLinkToProject dice se l'attore può collegare rischi al progetto: chi gestisce i rischi o il suo project manager.
@@ -442,12 +460,22 @@ func managesAnyProject(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 	if actor.MemberID == "" {
 		return false, nil
 	}
+	plans, err := engine.RolesWith(ctx, tx, engine.CapPlans)
+	if err != nil {
+		return false, err
+	}
+	part, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
+	if err != nil {
+		return false, err
+	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+	err = tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
-		where sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))`, actor.MemberID, projectType).Scan(&ok)
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+		where ((t.key = $2 and r.key = any($4)) or (t.key = $3 and r.key = any($5)))
+		  and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid))))`,
+		actor.MemberID, projectType, workPackageType, plans, part).Scan(&ok)
 	return ok, err
 }
 

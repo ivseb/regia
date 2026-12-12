@@ -140,6 +140,11 @@ The project is the tool of whoever coordinates it and of the business: it shows 
 - **The overview of the parts.** On the work packages tab of the project, “Accounts of the parts” shows for each part who follows it, whether it is accepted, estimate, share and spent, with totals and the shares assigned against the approved budget.
 - **A part is born to be planned.** A work package born from an area that is only estimated is born “To be planned”: the area must accept it. It is born already started only if a team epic already exists under that area.
 - **Accepting is not starting.** The area accepts its part even when the gate of the previous phase is not approved yet: the gate stops the start of the work, not the taking in charge. This applies to the work package phase with the meaning “Accepted” (by default “Accettato”), declared in the process editor.
+- **The page of the part is the dashboard of whoever follows it.** It opens on “The part”: progress, expected end and next milestone, spent against the share, open risks; then who follows it, the declared status and the risks of the part. “Plan” shows the part over time (activities, milestones, today), its dates, milestones, activities or epic, deliverables and dependencies. “Accounts” has estimate, share, spent and left, spending month by month and the hours logged per person. “Data” keeps phase, delivery mode, team, application, supplier and estimate in days.
+- **The parts you follow.** At the top of Projects, whoever follows one or more parts finds them all together, across all open projects: status, progress, next milestone, how much of the share is left, open risks.
+- **The risks of the part.** Whoever follows the part links the risks of their area to the part; whoever coordinates finds them in the project overview together with the project's own.
+- **The deliverables of the part.** On a part not entrusted to a supplier, deliverables are added and delivered by whoever follows it; whoever coordinates the project accepts them. With a supplier they stay with contract and progress claims, in the data of the part.
+- **Inner milestones and baseline.** The milestones that whoever follows the part sets inside it do not change the scope of the project: born after the baseline they do not open a variation. A contractual milestone does.
 
 ## Learn more
 

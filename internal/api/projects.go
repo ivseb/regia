@@ -176,6 +176,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+b+"/{ref}/parts", inTenant(s.projectParts))
 	mux.HandleFunc("GET "+it+"/{id}/part", inTenant(s.planItemPart))
 	mux.HandleFunc("PUT "+it+"/{id}/part", inTenant(s.setPlanItemPart))
+	mux.HandleFunc("GET "+it+"/{id}/part/board", inTenant(s.planItemPartBoard))
+	mux.HandleFunc("GET /api/v1/project-parts/mine", inTenant(s.myProjectParts))
 	mux.HandleFunc("GET "+it+"/{id}/progress", inTenant(s.planItemProgress))
 	mux.HandleFunc("POST "+it+"/{id}/progress", inTenant(s.recordPlanProgress))
 	mux.HandleFunc("POST "+it+"/{id}/epic", inTenant(s.planItemEpic))
