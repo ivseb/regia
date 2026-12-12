@@ -43,6 +43,9 @@ type Service struct {
 	// richiesta. BudgetVisible dice se chi legge vede il budget del progetto.
 	ProjectSnapshot      func(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error)
 	ProjectBudgetVisible func(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error)
+	// PortalProject: l'avanzamento del progetto nato da una richiesta, per il portale (portal_progetto.go). Lo dà il
+	// modulo dei progetti, collegato dal server: la vista da mostrare e l'id del progetto ("" se non c'è).
+	PortalProject func(ctx context.Context, tx pgx.Tx, requestID string) (view any, projectID string, err error)
 	// Catalogo delle misure degli indicatori (measures.go): si arricchisce con RegisterMeasure.
 	measures *measureCatalog
 }

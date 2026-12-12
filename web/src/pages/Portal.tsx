@@ -19,6 +19,7 @@ import { DraftFiles } from "./PortalAllegati";
 import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
+import { PortalProgetto } from "./PortalProgetto";
 import { DocumentiDaScrivere } from "./PortalDocumenti";
 import { CorrectionBox, DocsToDo, FromRegia, OpenQuestions, QuestionHistory, ReturnReply } from "./PortalChiarimenti";
 
@@ -1124,6 +1125,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               />
             )}
           </section>
+          <PortalProgetto r={r} />
           <DocsToDo asks={r.asks} />
           <QuestionHistory items={r.clarifications} />
           {r.description && (

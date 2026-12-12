@@ -42,6 +42,14 @@ func (s *Server) projectsInit() {
 	if s.report != nil {
 		s.report.ProjectSnapshot = s.projectStatusSnapshot
 		s.report.ProjectBudgetVisible = s.proj.BudgetVisibleTo
+		// Il portale mostra a chi segue la richiesta l'avanzamento del progetto che ne è nato.
+		s.report.PortalProject = func(ctx context.Context, tx pgx.Tx, requestID string) (any, string, error) {
+			pp, err := s.proj.PortalProgress(ctx, tx, requestID)
+			if err != nil || pp == nil {
+				return nil, "", err
+			}
+			return pp, pp.ID, nil
+		}
 	}
 }
 

@@ -9,20 +9,12 @@ import { projectsApi, type Phase } from "../../projectsApi";
 import { ConfirmButton } from "../adminUi";
 import { ErrorNote, date } from "../../ui";
 import { useT } from "../../i18n/react";
+import { currentPhase } from "./faseCorrente";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
-/** La fase corrente del piano: la prima non ancora chiusa. Chiusa è la fase con il cancello approvato, o senza
- * cancello e finita al 100%; anche una fase prima di un cancello approvato è alle spalle. */
-export function currentPhase(phases: Phase[]): Phase | null {
-  const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
-  let lastApproved = -1;
-  sorted.forEach((p, i) => {
-    if (p.gate_enabled && p.gate_status === "approved") lastApproved = i;
-  });
-  const open = sorted.find((p, i) => i > lastApproved && !(!p.gate_enabled && p.progress >= 100));
-  return open ?? null;
-}
+// La fase corrente del piano sta in faseCorrente.ts: la usa anche il portale, che non carica questa pagina.
+export { currentPhase };
 
 /** Il cancello che ferma «Chiedi l'approvazione» di una fase: l'ultimo cancello acceso e non approvato tra quelle prima,
  * cioè quello della fase che la precede nella catena («Deployment» dopo «Test e accettazione», non dopo «Sviluppo»; N6). */

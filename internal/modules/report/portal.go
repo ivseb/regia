@@ -604,6 +604,8 @@ type PortalRequest struct {
 	Outcome *Outcome `json:"outcome,omitempty"`
 	// Delivered: cosa è stato consegnato (progetto, rilascio e data in produzione), per una richiesta conclusa.
 	Delivered *Delivered `json:"delivered,omitempty"`
+	// Project: il progetto nato dalla richiesta e il suo avanzamento (portal_progetto.go); assente se non c'è.
+	Project *PortalProject `json:"project,omitempty"`
 	// ContinuesIn: un'altra richiesta del richiedente la riprende («riproposta come DEM-19»).
 	ContinuesIn *KeyTitle `json:"continues_in,omitempty"`
 	NextStep    string    `json:"next_step"`
@@ -844,6 +846,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if out.ContinuesIn, err = continuesIn(ctx, tx, actor, el, out.Outcome); err != nil {
 				return nil, err
 			}
+		}
+	}
+	// Il progetto nato dalla richiesta: chi la segue dal portale ne vede l'avanzamento senza aprirlo.
+	if el.TypeKey == requestType {
+		if out.Project, err = s.portalProject(ctx, tx, el.ID); err != nil {
+			return nil, err
 		}
 	}
 	for i, name := range main {

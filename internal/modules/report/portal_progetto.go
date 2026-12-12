@@ -1,0 +1,54 @@
+package report
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Il progetto nel dettaglio della richiesta del portale (giro demand → progetto).
+//
+// Il referente di business non apre il progetto: della sua richiesta vedeva le fasi e, a cose fatte, chiave e
+// titolo del progetto. Qui il portale gli dice a che punto è il progetto: lo stato, la fase del piano,
+// l'avanzamento e la prossima milestone (dal modulo dei progetti, che il server collega in
+// Service.PortalProject) e l'ultimo status report pubblicato (data e semaforo). Niente importi: il budget lo
+// vede già sulla richiesta. Il testo del report non passa: lo scrive chi coordina per lo sponsor e può
+// contenere importi e nomi.
+
+// PortalProject è il progetto nato dalla richiesta, visto dal portale.
+type PortalProject struct {
+	// Progress: stato, fasi del piano, avanzamento, prossima milestone e chi coordina (projects.PortalProgress).
+	Progress any `json:"progress"`
+	// Report: l'ultimo status report pubblicato del progetto; assente se non ce n'è uno.
+	Report *PortalReport `json:"report,omitempty"`
+}
+
+// PortalReport è l'ultimo status report pubblicato: il periodo che chiude, quando è stato inviato e il semaforo.
+type PortalReport struct {
+	PeriodEnd   string     `json:"period_end"`
+	SubmittedAt *time.Time `json:"submitted_at"`
+	Overall     string     `json:"overall"` // green | amber | red
+}
+
+// portalProject compone il riquadro «il progetto»; nil se la richiesta non ha un progetto o il modulo non c'è.
+func (s *Service) portalProject(ctx context.Context, tx pgx.Tx, requestID string) (*PortalProject, error) {
+	if s.PortalProject == nil {
+		return nil, nil
+	}
+	view, projectID, err := s.PortalProject(ctx, tx, requestID)
+	if err != nil || projectID == "" {
+		return nil, err
+	}
+	out := &PortalProject{Progress: view}
+	r, err := scanReport(tx.QueryRow(ctx, selectReport+` where r.element_id = $1 and r.status = 'submitted' order by r.period_end desc limit 1`, projectID))
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return nil, err
+	default:
+		out.Report = &PortalReport{PeriodEnd: r.PeriodEnd, SubmittedAt: r.SubmittedAt, Overall: r.Overall}
+	}
+	return out, nil
+}

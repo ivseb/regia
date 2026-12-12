@@ -135,6 +135,10 @@ Il business (chi ha aperto la richiesta, lo sponsor, chi ha il ruolo di responsa
 
 Decisione, nota e autore restano nella storia. L'amministratore può decidere d'ufficio, con la motivazione. Per le organizzazioni che già esistono la fase di ritorno non c'è: chi amministra la sceglie nelle impostazioni del portale («Quando il progetto dice così non si può»); finché non è scelta, l'azione lo dice chiaramente.
 
+### 6. Seguire il progetto dal portale
+
+Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi ha il ruolo di responsabile di business) lo segue dal portale, senza aprire il progetto e senza permessi sui progetti. Nella pagina della richiesta il riquadro **Il progetto** dice lo stato del progetto, la fase del piano («Analisi, 1 di 5»), l'avanzamento in percentuale, la prossima milestone con la sua data, il semaforo e la data dell'ultimo status report pubblicato, e chi coordina. È di sola lettura: non mostra importi (il budget si legge sulla richiesta), né le voci del piano, né il testo dello status report. A richiesta e progetto conclusi il riquadro lascia il posto a «Cosa è stato consegnato».
+
 ## Si può configurare
 
 Quello che hai visto è il processo **di questo esempio**: in Regia ogni organizzazione lo adatta, senza programmare. Che cosa si può cambiare, e dove:
