@@ -109,7 +109,8 @@ function PlanForm() {
   const roleList = (roles.data?.available_roles ?? []).map((r, _i, all) =>
     all.filter((x) => x.name === r.name).length > 1 ? { ...r, name: `${r.name} (${r.key})` } : r,
   );
-  const roleName = (k: string) => roleList.find((r) => r.key === k)?.name ?? k;
+  // Un ruolo può avere ripieghi («pmo_progetto,project_manager»: vale il primo che ha un titolare): si legge in fila.
+  const roleName = (k: string) => k.split(",").map((x) => roleList.find((r) => r.key === x.trim())?.name ?? x.trim()).join(" → ");
   const groupNames = (groups.data?.items ?? []).map((g) => g.name).sort((a, b) => a.localeCompare(b));
   const factNames = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
   const groupSelect = (i: number, field: "author_group" | "approver_group", label: string) => {
@@ -139,6 +140,7 @@ function PlanForm() {
       <span className="label">{label}</span>
       <Select className="field" disabled={ro} value={pkg.rows[i][field]} onChange={(e) => setRow(i, { [field]: e.target.value } as Partial<PlanRow>)}>
         <option value="">{t("pianodoc.row.none")}</option>
+        {pkg.rows[i][field].includes(",") && <option value={pkg.rows[i][field]}>{roleName(pkg.rows[i][field])}</option>}
         {roleList.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
       </Select>
     </label>
