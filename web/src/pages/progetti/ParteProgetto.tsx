@@ -207,6 +207,8 @@ export function PartsSummary({ refKey }: { refKey: string }) {
   const sees = (p: Part) => parts.can_see_money || p.can_plan;
   // La priorità per il business viene dall'ordine delle aree toccate: la colonna c'è se almeno una parte ne ha una.
   const prio = parts.parts.some((p) => p.priority != null);
+  // Con una priorità le parti si leggono in quell'ordine (quelle senza in coda, nell'ordine del piano).
+  const rows = prio ? parts.parts.map((p, i) => ({ p, i })).sort((x, y) => (x.p.priority ?? Infinity) - (y.p.priority ?? Infinity) || x.i - y.i).map((x) => x.p) : parts.parts;
   const cell = "border-b border-hair px-2 py-2 align-top";
   const head = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
   return (
@@ -236,7 +238,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
             </tr>
           </thead>
           <tbody>
-            {parts.parts.map((p) => (
+            {rows.map((p) => (
               <tr key={p.id}>
                 {prio && <td className={`${cell} tabular`} data-testid="parte-priorita">{p.priority ?? "—"}</td>}
                 <td className={`${cell} min-w-[180px]`}><ItemLink itemKey={p.key} title={p.title} /></td>
@@ -259,7 +261,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
         </table>
       </div>
       <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.parte.sum.title")}>
-        {parts.parts.map((p) => (
+        {rows.map((p) => (
           <li key={p.id} className="flex flex-col gap-1 border-b border-hair py-3">
             <ItemLink itemKey={p.key} title={p.title} />
             <span className="text-[12.5px] text-muted">{whoFollows(p, t)} · {t("progetti.parte.sum.accepted")}: {p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</span>

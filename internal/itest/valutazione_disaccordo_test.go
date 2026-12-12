@@ -166,6 +166,13 @@ func TestValutazioneDisaccordo(t *testing.T) {
 	if inQueue(capo, k2) {
 		t.Fatal("il responsabile non decide sul disaccordo che riguarda il suo esito")
 	}
+	// Chi amministra lo trova tra le cose da decidere (e non trova quello che spettava al responsabile, già deciso).
+	if !inQueue(admin, k2) || inQueue(admin, k) {
+		t.Fatal("il disaccordo senza un livello sopra deve stare nella coda di chi amministra, e solo quello")
+	}
+	if n := jsonString(admin.do("GET", "/api/v1/notifications", nil, http.StatusOK)); !strings.Contains(n, k2) {
+		t.Fatalf("chi amministra va avvisato del disaccordo da decidere: %.400s", n)
+	}
 	capo.do("POST", "/api/v1/reviews/"+k2+"/dispute/decision", map[string]any{"outcome": "no", "note": "Confermo"}, http.StatusForbidden)
 	v = admin.do("POST", "/api/v1/reviews/"+k2+"/dispute/decision", map[string]any{"outcome": "no", "note": "L'esito regge"}, http.StatusOK)
 	if dis = obj(v["dispute"]); dis["decision"] != "confirmed" || dis["open"] != false || obj(v["review"])["outcome"] != "no" {

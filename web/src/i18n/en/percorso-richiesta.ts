@@ -33,6 +33,8 @@ export default {
   "percorso.richiesta.todo.wait_work": { one: "The teams' work is under way: {count} story to go.", other: "The teams' work is under way: {count} stories to go." },
   "percorso.richiesta.todo.wait_project": "The request waits for project {key}, now in “{detail}”: it moves on together with it, by itself.",
   "percorso.richiesta.todo.nothing": "Nothing for you to do: nothing is waiting.",
+  "percorso.richiesta.todo.project_cancelled": "The project of this request was cancelled: you decide what to do with it, with the steps at the top of the page.",
+  "percorso.richiesta.todo.project_cancelled_wait": "The project of this request was cancelled: whoever governs demand decides what to do with it.",
   "percorso.richiesta.act.decide": "Go to the decision",
   "percorso.richiesta.act.compile_review": "Open the review",
   "percorso.richiesta.act.exam_review": "Open the review",

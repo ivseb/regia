@@ -883,7 +883,7 @@ export const projectsApi = {
   saveSettings: (s: Partial<Omit<ProjectSettings, "available_roles" | "can_edit">>) => call<ProjectSettings>("PUT", "/projects/settings", s),
 
   /** Il progetto della richiesta (null se non c'è) e se la richiesta è approvata. */
-  ofRequest: (ref: string) => call<{ project: Ref | null; approved: boolean }>("GET", `/demand/requests/${q(ref)}/project`),
+  ofRequest: (ref: string) => call<{ project: Ref | null; approved: boolean; cancelled?: boolean }>("GET", `/demand/requests/${q(ref)}/project`),
   /** «Crea il progetto»: la richiesta approvata diventa il progetto (o restituisce quello che ha già). */
   fromRequest: (ref: string) => call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`),
 };

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 )
@@ -388,6 +389,18 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 						}
 					}
 				}
+			}
+		}
+	}
+	// Progetto annullato: la richiesta è ferma fuori percorso e aspetta la scelta di chi governa la domanda (la
+	// stessa voce di «Da fare», dafare_progetto_annullato.go). I passaggi da lì non sono «in avanti»: senza questa
+	// riga la pagina direbbe che non c'è niente da fare.
+	if cur.OffPath && !out.Closed {
+		if c, perr := engine.ParseCondition(projects.FactOpenProjects + ": <1 " + projects.FactCancelledProjects + ": >0"); perr == nil && facts != nil && c.Eval(facts) {
+			if len(avail) > 0 {
+				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled", Mine: true, Key: el.Key})
+			} else {
+				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled_wait", Key: el.Key})
 			}
 		}
 	}

@@ -447,7 +447,10 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   // I passaggi in uscita (sospendere, annullare, respingere) stanno in «Altro»: in vista resta il passo avanti. Negli altri
   // tipi solo se qualcosa resta in vista: un incidente chiuso con il solo «Riapri» lo tiene come pulsante.
   const moves = detail.transitions as Passaggio[];
-  const inAltro = el.type === "project" || el.type === "business_request" || moves.some((x) => !vaInAltro(x));
+  // Anche nelle richieste e nei progetti, da una fase fuori percorso ancora aperta («Progetto annullato»: chiudi o
+  // rimetti in portafoglio): se nessun passaggio resta in vista, quelli che ci sono sono il modo di uscirne.
+  const parked = !!detail.phases?.find((p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled");
+  const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || moves.some((x) => !vaInAltro(x));
   const quietMoves = (inAltro ? moves.filter(vaInAltro) : []).map((x) => ({
     to: x.to,
     label: x.label,

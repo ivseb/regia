@@ -55,7 +55,17 @@ func disputeLead(r *reviewRow) string {
 func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (actors, error) {
 	lead := disputeLead(r)
 	if lead == "" {
-		return actors{Who: "chi amministra l'organizzazione"}, nil
+		// Sopra il responsabile non c'è un altro livello: decide chi amministra l'organizzazione, che va avvisato.
+		rows, err := tx.Query(ctx, `select m.id::text from members m
+			where m.status = 'active' and m.member_type = 'standard'
+			  and exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+				where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
+				  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`)
+		if err != nil {
+			return actors{}, err
+		}
+		admins, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		return actors{Who: "chi amministra l'organizzazione", Members: admins}, err
 	}
 	var name string
 	if err := tx.QueryRow(ctx, "select display_name from members where id = $1", lead).Scan(&name); err != nil && err != pgx.ErrNoRows {

@@ -463,7 +463,12 @@ func (s *Server) attachRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ref, approved, err := s.proj.ProjectOfRequest(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"project": ref, "approved": approved}, err
+		if err != nil || ref == nil {
+			return map[string]any{"project": ref, "approved": approved, "cancelled": false}, err
+		}
+		// Annullato: la richiesta non lo presenta più come il progetto che la porta avanti.
+		_, cat, err := s.eng.MeaningOfElement(r.Context(), tx, ref.ID)
+		return map[string]any{"project": ref, "approved": approved, "cancelled": cat == "cancelled"}, err
 	})
 }
 

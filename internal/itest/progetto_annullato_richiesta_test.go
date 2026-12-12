@@ -72,6 +72,13 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 		t.Fatalf("chi non ha un ruolo sulla richiesta non la trova tra le sue cose da fare: %s", got)
 	}
 	// I due passaggi sono di chi governa la domanda, con la motivazione.
+	// La pagina della richiesta dice la stessa cosa: tocca a chi può decidere, e il progetto si presenta come annullato.
+	if got := jsonString(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); !strings.Contains(got, `"project_cancelled"`) {
+		t.Fatalf("«Cosa faccio adesso» deve dire a chi governa la domanda di decidere: %s", got)
+	}
+	if rp := admin.do("GET", "/api/v1/demand/requests/"+key+"/project", nil, http.StatusOK); rp["cancelled"] != true {
+		t.Fatalf("il progetto della richiesta deve risultare annullato: %v", rp)
+	}
 	move(estraneo, id, "Chiusa", "non mi serve", http.StatusForbidden)
 	move(admin, id, "In portafoglio", "", http.StatusUnprocessableEntity)
 

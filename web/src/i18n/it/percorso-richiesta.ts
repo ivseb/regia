@@ -34,6 +34,8 @@ export default {
   "percorso.richiesta.todo.wait_work": { one: "Il lavoro dei team è in corso: manca {count} story.", other: "Il lavoro dei team è in corso: mancano {count} story." },
   "percorso.richiesta.todo.wait_project": "La richiesta aspetta il progetto {key}, ora in «{detail}»: va avanti insieme a lui, da sola.",
   "percorso.richiesta.todo.nothing": "Nessuna azione per te: non c'è niente in attesa.",
+  "percorso.richiesta.todo.project_cancelled": "Il progetto di questa richiesta è stato annullato: decidi tu che cosa farne, con i passaggi in cima alla pagina.",
+  "percorso.richiesta.todo.project_cancelled_wait": "Il progetto di questa richiesta è stato annullato: chi governa la domanda decide che cosa farne.",
   "percorso.richiesta.act.decide": "Vai alla decisione",
   "percorso.richiesta.act.compile_review": "Apri il parere",
   "percorso.richiesta.act.exam_review": "Apri il parere",

@@ -669,10 +669,13 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		}
 		out.More = out.More || more
 	}
-	// Disaccordi da decidere: quelli dei team di cui l'attore è responsabile, se non ha deciso lui l'esito.
+	// Disaccordi da decidere: quelli dei team di cui l'attore è responsabile, se non ha deciso lui l'esito; a chi
+	// amministra l'organizzazione quelli senza un livello sopra (l'esito l'ha dato il responsabile, o il team non ne ha uno).
 	out.Dispute, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and `+disputeOpenSQL("x")+subjectOpen+`
-		  and x.decided_by is distinct from $1
-		  and exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id and dt.lead_id = $1)`, actor.MemberID)
+		  and ((x.decided_by is distinct from $1
+		        and exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id and dt.lead_id = $1))
+		    or ($2 and not exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id
+		        and dt.lead_id is not null and dt.lead_id is distinct from x.decided_by)))`, actor.MemberID, engine.ActsAsAdmin(actor))
 	if err != nil {
 		return nil, err
 	}

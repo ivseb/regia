@@ -70,6 +70,15 @@ export function RequestProjectBorn({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey), retry: false });
   const project = q.data?.project;
   if (!project) return null;
+  // Annullato: non è più il progetto che porta avanti la richiesta. Una riga lo dice, senza il pulsante in evidenza.
+  if (q.data?.cancelled) {
+    return (
+      <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="progetto-annullato">
+        {t("ondata.annullato.born", { key: project.key })}{" "}
+        <Link to="/e/$key" params={{ key: project.key }}>{t("ondata.compiti.c.request.openProject")}</Link>
+      </p>
+    );
+  }
   return (
     <section
       aria-label={t("ondata.compiti.c.request.born", { key: project.key })}

@@ -108,7 +108,7 @@ func checkPartInUnlocked(ctx context.Context, tx pgx.Tx, projectID, wpID string,
 	m := finance.MoneyText
 	return engine.InvalidParams(CodePartOverUnlocked, "budget_cents", map[string]any{
 		"total": m(others + quota), "unlocked": m(unlocked), "approved": m(*approved), "room": m(max(unlocked-others, 0))},
-		"con questa quota le parti arrivano a %s, ma del budget approvato (%s) sono sbloccati %s: restano %s da assegnare. Per andare oltre chiedi a chi governa il budget di sbloccare un'altra tranche",
+		"con questa quota le parti arrivano a %s, ma del budget approvato (%s) sono sbloccati %s: questa parte può avere al massimo %s. Per andare oltre chiedi a chi governa il budget di sbloccare un'altra tranche",
 		m(others+quota), m(*approved), m(unlocked), m(max(unlocked-others, 0)))
 }
 
