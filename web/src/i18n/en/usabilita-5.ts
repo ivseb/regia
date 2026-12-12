@@ -113,6 +113,7 @@ export default {
   "usabilita.c5.audit.tipo.capability": "Capability",
   "usabilita.c5.audit.tipo.review": "Review",
   "usabilita.c5.audit.campo.reason": "Reason",
+  "usabilita.c5.audit.campo.impersonated_by": "Viewed as by",
   "usabilita.c5.audit.campo.note": "Note",
   "usabilita.c5.audit.campo.comment": "Comment",
   "usabilita.c5.audit.campo.key": "Key",

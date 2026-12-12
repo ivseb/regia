@@ -324,3 +324,10 @@
   .nav-icona .nav-conta { position: absolute; top: -1px; right: -5px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 14px; }
   .volo-pannello { z-index: 60; display: flex; min-width: 232px; flex-direction: column; overflow-y: auto; border: 1px solid var(--rule); background: var(--bg); box-shadow: 4px 4px 0 color-mix(in srgb, var(--fg) 12%, transparent); }
 }
+
+/* Simulazione di un utente (pages/SimulaUtente.tsx): la barra è fissa in basso; la pagina lascia lo
+   spazio, così l'ultima riga e i comandi in fondo non restano coperti. */
+html[data-simula] body { padding-bottom: 64px; }
+@media (max-width: 767px) {
+  html[data-simula] body { padding-bottom: 120px; }
+}

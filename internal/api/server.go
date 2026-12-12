@@ -355,7 +355,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	mux.HandleFunc("POST /api/v1/auth/logout", session(s.logout))
 	mux.HandleFunc("GET /api/v1/me", authed(s.me))
-	mux.HandleFunc("POST /api/v1/me/tenant", session(s.switchTenant))
+	mux.HandleFunc("POST /api/v1/me/tenant", personal(s.switchTenant))
 	s.orgDaFareRoutes(mux)
 	s.orgDoveRoutes(mux)
 	mux.HandleFunc("GET /api/v1/audit", can(rbac.AuditRead, s.auditPage))
@@ -366,8 +366,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/auth/oidc/callback", s.oidcCallback)
 	mux.HandleFunc("GET /api/v1/me/account", authed(s.account))
 	mux.HandleFunc("GET /api/v1/me/tokens", sessionTenant(s.listTokens))
-	mux.HandleFunc("POST /api/v1/me/tokens", sessionTenant(s.createToken))
-	mux.HandleFunc("DELETE /api/v1/me/tokens/{id}", sessionTenant(s.revokeToken))
+	mux.HandleFunc("POST /api/v1/me/tokens", personalTenant(s.createToken))
+	mux.HandleFunc("DELETE /api/v1/me/tokens/{id}", personalTenant(s.revokeToken))
 	// Aspetto: tema e font per utente e default del tenant (appearance.go).
 	s.appearanceRoutes(mux)
 	s.languageRoutes(mux)
@@ -608,6 +608,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/members", inTenant(s.listMembers))
 	// Persone e accessi, verifica dell'audit, MFA, link monouso e webhook (admin.go).
 	s.adminRoutes(mux)
+	s.simulaRoutes(mux) // simulare un utente (simula.go)
 	// Organizzazioni dall'interfaccia, solo per il superamministratore (platform.go).
 	s.platformRoutes(mux)
 	// Viste salvate delle liste, preferiti e vista predefinita (views.go).
@@ -759,6 +760,8 @@ type me struct {
 	Appearance *effectiveAppearance `json:"appearance,omitempty"`
 	// Language è la lingua effettiva dell'interfaccia (membro, tenant, Accept-Language).
 	Language *languageView `json:"language,omitempty"`
+	// ImpersonatedBy: chi amministra sta simulando questa persona (simula.go); assente altrimenti.
+	ImpersonatedBy *impersonatorView `json:"impersonated_by,omitempty"`
 }
 
 type activeTenant struct {
@@ -790,6 +793,9 @@ func meView(p *auth.Principal) me {
 	}
 	if p.TenantID != "" {
 		out.Active = &activeTenant{TenantID: p.TenantID, MemberID: p.MemberID, MemberType: p.MemberType, Permissions: p.Permissions}
+	}
+	if i := p.Impersonator; i != nil {
+		out.ImpersonatedBy = &impersonatorView{MemberID: i.MemberID, DisplayName: i.DisplayName, Email: i.Email}
 	}
 	return out
 }

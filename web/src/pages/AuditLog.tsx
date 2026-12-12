@@ -224,7 +224,15 @@ function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem
         )}
         {restorable && <span className="mt-1 block"><RipristinaValori seq={it.seq} /></span>}
       </span>
-      <span className="text-[12.5px] sm:text-right">{actor ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}</span>
+      <span className="text-[12.5px] sm:text-right">
+        {actor ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}
+        {/* Azione fatta da chi amministra mentre simulava la persona (simula.ts): si legge subito chi c'era davvero. */}
+        {typeof it.payload?.impersonated_by === "string" && (
+          <span className="block text-muted" data-testid="audit-simulata-da">
+            {t("simula.audit.by", { name: entities[it.payload.impersonated_by]?.name ?? t("configurazione.audit.membroNonPiuPresente") })}
+          </span>
+        )}
+      </span>
     </li>
   );
 }

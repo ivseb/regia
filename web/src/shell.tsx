@@ -27,6 +27,7 @@ import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { startVisita, useVisita } from "./visita";
 import { useCriticalityLabels } from "./criticita";
+import { canSimula, openSimula, useSimulaOpen } from "./simula";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
@@ -38,6 +39,9 @@ const UfficioDialog = lazy(() => import("./pages/UfficioDialog").then((m) => ({ 
 const AssistantPanel = lazy(() => import("./pages/Assistente").then((m) => ({ default: m.AssistantPanel })));
 // Visita guidata «La storia di una richiesta» (pages/VisitaGuidata.tsx): si carica quando si avvia.
 const VisitaGuidata = lazy(() => import("./pages/VisitaGuidata").then((m) => ({ default: m.VisitaGuidata })));
+// Simulare un utente (simula.ts, pages/SimulaUtente.tsx): la finestra di scelta e la barra in basso; si
+// caricano solo per chi sta simulando o apre la scelta.
+const SimulaLayer = lazy(() => import("./pages/SimulaUtente").then((m) => ({ default: m.SimulaLayer })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
 // Portale del fornitore (pages/fornitori/Portale.tsx): un guscio suo, che non chiama le API interne.
@@ -61,19 +65,36 @@ export function Root() {
   }
   if (me.error instanceof ApiError && me.error.status === 401) return <Suspense fallback={null}><Login /></Suspense>;
   if (me.error) return <div className="p-8"><ErrorNote error={me.error} /></div>;
+  return (
+    <>
+      <Guscio me={me.data!} />
+      <Simula me={me.data!} />
+    </>
+  );
+}
+
+/** Il guscio giusto per la persona: interno, portale del richiedente o portale del fornitore. */
+function Guscio({ me }: { me: Me }) {
   // Portale del richiedente (piano, passo 14): i membri «requester» non vedono i menu interni.
-  if (me.data!.active_tenant?.member_type === "requester") return <PortalShell me={me.data!}><Outlet /></PortalShell>;
+  if (me.active_tenant?.member_type === "requester") return <PortalShell me={me}><Outlet /></PortalShell>;
   // Persone dei fornitori delegati: solo il loro portale (/fornitore), con le API che il server lascia passare.
-  if (me.data!.active_tenant?.member_type === "supplier") {
+  if (me.active_tenant?.member_type === "supplier") {
     return (
       <Suspense fallback={null}>
-        <SupplierShell me={me.data!}>
+        <SupplierShell me={me}>
           <Outlet />
         </SupplierShell>
       </Suspense>
     );
   }
-  return <Shell me={me.data!}><Outlet /></Shell>;
+  return <Shell me={me}><Outlet /></Shell>;
+}
+
+/** Simulazione di un utente: sopra qualunque guscio, perché chi amministra può simulare anche un richiedente o un fornitore. */
+function Simula({ me }: { me: Me }) {
+  const open = useSimulaOpen();
+  if (!me.impersonated_by && !open) return null;
+  return <Suspense fallback={null}><SimulaLayer me={me} /></Suspense>;
 }
 
 function Shell({ me, children }: { me: Me; children: ReactNode }) {
@@ -347,6 +368,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
               {t("visita.start")}
             </button>
           )}
+          <SimulaVoce me={me} onOpen={() => setMenuOpen(false)} />
           <ThemeSwitch />
           <button type="button" className="hidden items-center gap-2 text-left text-[12.5px] text-muted underline hover:text-fg md:flex" data-testid="menu-solo-icone" onClick={() => setIcone(true)}>
             <FrecciaMenu verso="sinistra" />
@@ -398,7 +420,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           data-crea-flottante
           data-nascosto={fabVia || undefined}
           tabIndex={fabVia ? -1 : undefined}
-          className="crea-flottante btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
+          className={`crea-flottante btn btn-primary fixed right-4 z-40 md:hidden ${me.impersonated_by ? "bottom-32" : "bottom-[max(1rem,env(safe-area-inset-bottom))]"}`}
           aria-haspopup="dialog"
           onClick={() => openCreate()}
         >
@@ -446,7 +468,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <VisitaGuidata me={me} step={visita.step} />
         </Suspense>
       )}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-20 z-[80] flex justify-center md:bottom-6">
+      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-4 z-[80] flex justify-center ${me.impersonated_by ? "bottom-44 md:bottom-20" : "bottom-20 md:bottom-6"}`}>
         {notice && (
           <span key={notice} className="avviso-entra pointer-events-auto flex items-center gap-2.5 bg-fg px-3.5 py-2.5 text-[13px] font-semibold text-bg shadow-[5px_5px_0_var(--m-devsecops)]">
             <span className="size-2.5 shrink-0 bg-m-devsecops" aria-hidden="true" />
@@ -798,6 +820,7 @@ function MenuIcone(p: MenuIconeProps) {
                 {t("visita.start")}
               </button>
             )}
+            <SimulaVoce me={me} />
             {p.mostraTutto && (
               <button type="button" className="self-start text-left text-[12.5px] text-muted underline hover:text-fg" data-testid="menu-mostra-tutto" onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}>
                 {p.mostraTutto.on ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
@@ -815,6 +838,34 @@ function MenuIcone(p: MenuIconeProps) {
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * «Simula un utente» in fondo al menu (simula.ts): solo per chi amministra l'organizzazione. Durante la
+ * simulazione non c'è: si cambia persona e si torna se stessi dalla barra in basso.
+ */
+function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
+  const t = useT();
+  if (!canSimula(me) || me.impersonated_by) return null;
+  return (
+    <button
+      type="button"
+      className="flex min-h-11 items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg md:min-h-0"
+      aria-haspopup="dialog"
+      data-testid="simula-apri"
+      onClick={() => {
+        onOpen?.();
+        openSimula();
+      }}
+    >
+      <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <circle cx="7" cy="7" r="3" />
+        <path d="M1.5 17c.5-3 2.7-4.5 5.5-4.5s5 1.5 5.5 4.5" />
+        <path d="M13 5.5h5.5m-2-2 2 2-2 2M18.5 11H13m2 2-2-2 2-2" />
+      </svg>
+      {t("simula.open")}
+    </button>
   );
 }
 

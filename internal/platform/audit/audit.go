@@ -61,6 +61,16 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 		p["oauth_grant"] = id
 		payload = p
 	}
+	if id := Impersonator(ctx); id != "" {
+		// Richiesta fatta da un amministratore che simula la persona (auth/simula.go): l'evento
+		// resta a nome della persona simulata e dice chi c'era davvero (l'id del membro).
+		p := make(map[string]any, len(payload)+1)
+		for k, v := range payload {
+			p[k] = v
+		}
+		p["impersonated_by"] = id
+		payload = p
+	}
 	_, err := tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
 		e.Action, e.EntityType, nullable(e.EntityID), payload, nullable(e.ActorAccountID), nullable(e.ActorMemberID), ip)
 	return err
@@ -97,6 +107,21 @@ type oauthKey struct{}
 // ogni evento scritto in quel contesto riporta l'id del consenso nel payload.
 func WithOAuthGrant(ctx context.Context, grantID string) context.Context {
 	return context.WithValue(ctx, oauthKey{}, grantID)
+}
+
+type impersonatorKey struct{}
+
+// WithImpersonator segna il contesto di una richiesta fatta simulando un'altra persona: ogni
+// evento scritto in quel contesto riporta nel payload il membro che simulava. Con "" lo toglie
+// (l'avvio e la fine della simulazione sono già a nome di chi amministra).
+func WithImpersonator(ctx context.Context, memberID string) context.Context {
+	return context.WithValue(ctx, impersonatorKey{}, memberID)
+}
+
+// Impersonator è il membro che sta simulando la persona della richiesta, vuoto altrimenti.
+func Impersonator(ctx context.Context) string {
+	id, _ := ctx.Value(impersonatorKey{}).(string)
+	return id
 }
 
 // OAuthGrant è l'id del consenso OAuth della richiesta, vuoto altrimenti.

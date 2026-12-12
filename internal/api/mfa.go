@@ -22,10 +22,10 @@ func (s *Server) mfaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/mfa/setup/confirm", s.mfaChallengeConfirm)
 
 	mux.HandleFunc("GET /api/v1/me/mfa", session(s.mfaStatus))
-	mux.HandleFunc("POST /api/v1/me/mfa/setup", session(s.mfaBegin))
-	mux.HandleFunc("POST /api/v1/me/mfa/enable", session(s.mfaEnable))
-	mux.HandleFunc("POST /api/v1/me/mfa/disable", session(s.mfaDisable))
-	mux.HandleFunc("POST /api/v1/me/mfa/recovery-codes", session(s.mfaRecoveryCodes))
+	mux.HandleFunc("POST /api/v1/me/mfa/setup", personal(s.mfaBegin))
+	mux.HandleFunc("POST /api/v1/me/mfa/enable", personal(s.mfaEnable))
+	mux.HandleFunc("POST /api/v1/me/mfa/disable", personal(s.mfaDisable))
+	mux.HandleFunc("POST /api/v1/me/mfa/recovery-codes", personal(s.mfaRecoveryCodes))
 
 	mux.HandleFunc("GET /api/v1/auth/invitations/{token}", s.invitationInfo)
 	mux.HandleFunc("POST /api/v1/auth/invitations/{token}/accept", s.acceptInvitation)

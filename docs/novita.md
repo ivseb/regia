@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 12 dicembre 2026: simulare un utente
+
+**Entra nei panni di un'altra persona.** Chi amministra l'organizzazione sceglie **Simula un utente** in fondo al menu, legge chi è la persona per Regia (profili, ruoli, gruppi, team, organi) ed entra come lei: vede il suo menu e fa quello che può fare lei. Una barra in basso dice nei panni di chi sei, fa cambiare persona e fa tornare se stessi. Il registro di audit segna sempre chi c'era davvero. Utile nelle demo: «come sicurezza vediamo questo, come project manager quest'altro». → [Simulare un utente](simula-utente.md)
+
 ## 10 dicembre 2026: modello di avvio «SDLC regolato»
 
 **Un processo regolato già pronto.** Nel primo avvio c'è un modello nuovo, **SDLC regolato**, per le organizzazioni che devono dimostrare di seguire un processo di sviluppo controllato. In un passo prepara:

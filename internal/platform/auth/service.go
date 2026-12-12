@@ -97,6 +97,9 @@ type Principal struct {
 	OAuthAudience string
 	// MFA: la sessione è passata dal secondo fattore TOTP.
 	MFA bool
+	// Impersonator: chi c'è davvero dietro la sessione, quando un amministratore sta simulando
+	// questa persona (simula.go). Nil per una sessione normale e per i token.
+	Impersonator *Impersonator
 }
 
 func (p *Principal) Can(perm string) bool { return p.TenantID != "" && rbac.Has(p.Permissions, perm) }
@@ -202,13 +205,14 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 	}
 	h := sha256.Sum256([]byte(token))
 	p := &Principal{}
-	var active *string
+	var active, simulated *string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
-			`select s.id, a.id, a.email, a.display_name, a.is_platform_admin, s.active_tenant_id, s.auth_method, s.mfa
+			`select s.id, a.id, a.email, a.display_name, a.is_platform_admin, s.active_tenant_id, s.auth_method, s.mfa,
+			        s.impersonated_account_id
 			 from sessions s join accounts a on a.id = s.account_id
 			 where s.token_hash = $1 and s.expires_at > now()`, h[:]).
-			Scan(&p.SessionID, &p.AccountID, &p.Email, &p.DisplayName, &p.IsPlatformAdmin, &active, &p.AuthMethod, &p.MFA)
+			Scan(&p.SessionID, &p.AccountID, &p.Email, &p.DisplayName, &p.IsPlatformAdmin, &active, &p.AuthMethod, &p.MFA, &simulated)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNoSession
 		}
@@ -235,6 +239,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 			}
 			break
 		}
+	}
+	if simulated != nil {
+		// Un amministratore sta simulando un'altra persona (simula.go): la richiesta è la sua.
+		return s.impersonated(ctx, p, *simulated)
 	}
 	return p, nil
 }
@@ -333,6 +341,9 @@ func (s *Service) ReloadTenants(ctx context.Context, p *Principal) error {
 
 // SwitchTenant cambia il tenant attivo della sessione, dopo aver verificato l'appartenenza.
 func (s *Service) SwitchTenant(ctx context.Context, p *Principal, tenantID string) error {
+	if p.Impersonator != nil {
+		return ErrImpersonating
+	}
 	var target *Membership
 	for i := range p.Tenants {
 		if p.Tenants[i].TenantID == tenantID {
@@ -363,7 +374,12 @@ func (s *Service) Logout(ctx context.Context, p *Principal) error {
 		if _, err := tx.Exec(ctx, "delete from sessions where id = $1", p.SessionID); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "auth.logout", EntityType: "account", EntityID: p.AccountID, ActorAccountID: p.AccountID})
+		// Durante una simulazione esce chi è entrato davvero: la sessione è la sua.
+		account := p.AccountID
+		if p.Impersonator != nil {
+			account = p.Impersonator.AccountID
+		}
+		return audit.Append(ctx, tx, audit.Event{Action: "auth.logout", EntityType: "account", EntityID: account, ActorAccountID: account})
 	})
 }
 

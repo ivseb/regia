@@ -48,11 +48,21 @@ const WHERE: Record<string, { count: "decisions" | "risks" | "tests" | "checks" 
   knowledge: { count: "checks", title: "dafare.s.sec.checks" },
 };
 
+/** Il nome di un profilo («Project manager»), per chi lo mostra altrove (la scelta di «Simula un utente»). */
+export function profileNameKey(profile: string): Key | null {
+  return PROFILES[profile]?.name ?? null;
+}
+
 const BODY_NAME: Record<BodyRole["role"], Key> = {
   chair: "ondata.compiti.ruolo.committee.chair",
   secretary: "ondata.compiti.ruolo.committee.secretary",
   member: "ondata.compiti.ruolo.committee.member",
 };
+/** Il nome del profilo di chi siede in un organo («Presidente di «{body}»»), per chi lo mostra altrove. */
+export function bodyNameKey(role: BodyRole["role"]): Key {
+  return BODY_NAME[role] ?? BODY_NAME.member;
+}
+
 const BODY_NEXT: Record<BodyRole["role"], Key> = {
   chair: "ondata.compiti.ruolo.committee.next.chair",
   secretary: "ondata.compiti.ruolo.committee.next.secretary",

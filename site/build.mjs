@@ -93,7 +93,7 @@ const { docs, assets: docAssets } = loadDocs();
 // nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
 const GUIDE_GROUPS = [
   ["start", ["come-funziona", "novita", "operativo", "import"]],
-  ["access", ["identita-aziendale", "revisione-accessi", "responsabili-configurazione", "quattro-occhi", "amministratore-ufficio", "registro-modifiche", "riservatezza"]],
+  ["access", ["identita-aziendale", "revisione-accessi", "responsabili-configurazione", "quattro-occhi", "amministratore-ufficio", "simula-utente", "registro-modifiche", "riservatezza"]],
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["approvazioni", "valutazioni", "automazioni", "azioni-pronte", "torna-versione", "avvisi-organizzazione", "calendario-aziendale"]],
   ["devsecops", ["devsecops", "rilasci", "test-management", "vulnerabilita", "prepara-vulnerabilita", "integrazione-pipeline", "integrazione-renovate", "devsecops-api"]],
@@ -114,6 +114,7 @@ const GUIDE_BLURB = {
   "responsabili-configurazione": "Chi configura cosa: responsabili per area e per oggetto, permessi dei requisiti e di DevSecOps.",
   "quattro-occhi": "Modifiche sensibili che un secondo responsabile approva prima che entrino in vigore.",
   "amministratore-ufficio": "Chi amministra può fare tutto, d'ufficio: con la motivazione, l'avviso e l'audit.",
+  "simula-utente": "Chi amministra entra nei panni di un'altra persona per mostrare che cosa vede e che cosa può fare.",
   "registro-modifiche": "Chi ha cambiato cosa nella configurazione, in frasi, e le ultime modifiche di ogni pagina.",
   riservatezza: "Richieste riservate: chi le vede e dove restano nascoste.",
   ai: "Fornitori, livelli, budget, assistente e funzioni dell'AI.",

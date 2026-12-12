@@ -98,7 +98,10 @@ func supplierAllowed(method, path string) bool {
 // tipo di membro dell'organizzazione attiva, che vale anche per token e accessi OAuth.
 func (s *Server) withPerimeter(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p := principal(r.Context()); p != nil && p.MemberType == "supplier" && !supplierAllowed(r.Method, r.URL.Path) {
+		// Chi amministra e sta simulando una persona del fornitore (simula.go) deve poter cambiare
+		// persona e tornare se stesso: quelle chiamate sono sue, non del fornitore.
+		if p := principal(r.Context()); p != nil && p.MemberType == "supplier" && !supplierAllowed(r.Method, r.URL.Path) &&
+			!(p.Impersonator != nil && strings.HasPrefix(r.URL.Path, "/api/v1/admin/impersonation")) {
 			writeProblem(w, r, http.StatusNotFound, "perimeter.outside", "non disponibile per le persone dei fornitori")
 			return
 		}

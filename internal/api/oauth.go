@@ -64,10 +64,10 @@ func (s *Server) oauthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("OPTIONS /oauth/", oauthPreflight)
 	// Pagina del consenso: con la sessione web (sotto /api/v1/auth: niente eventi in diretta).
 	mux.HandleFunc("GET /api/v1/auth/oauth/requests/{id}", session(s.oauthRequestView))
-	mux.HandleFunc("POST /api/v1/auth/oauth/requests/{id}", session(s.oauthDecide))
+	mux.HandleFunc("POST /api/v1/auth/oauth/requests/{id}", personal(s.oauthDecide))
 	// App collegate della persona (nel profilo, accanto ai token personali).
 	mux.HandleFunc("GET /api/v1/me/oauth-grants", sessionTenant(s.oauthMyGrants))
-	mux.HandleFunc("DELETE /api/v1/me/oauth-grants/{id}", sessionTenant(s.oauthRevokeMyGrant))
+	mux.HandleFunc("DELETE /api/v1/me/oauth-grants/{id}", personalTenant(s.oauthRevokeMyGrant))
 	// Organizzazione: interruttore e app collegate di tutti (chi amministra).
 	mux.HandleFunc("GET /api/v1/ai/mcp-oauth", adminOnly(s.oauthTenantView))
 	mux.HandleFunc("PUT /api/v1/ai/mcp-oauth", adminSession(s.oauthTenantSet))

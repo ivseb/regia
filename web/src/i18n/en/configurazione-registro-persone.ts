@@ -38,6 +38,8 @@ export default {
   "configurazione.audit.action.auth.login": "Signed in",
   "configurazione.audit.action.auth.login_failed": "Sign-in failed",
   "configurazione.audit.action.auth.logout": "Signed out",
+  "configurazione.audit.action.auth.impersonation.start": "Started viewing as a user",
+  "configurazione.audit.action.auth.impersonation.stop": "Stopped viewing as a user",
   "configurazione.audit.action.auth.account_provision": "Account created",
   "configurazione.audit.action.auth.identity_link": "Identity linked to an account",
   "configurazione.audit.action.auth.password_reset": "Password reset",

@@ -40,6 +40,8 @@ export default {
   "configurazione.audit.action.auth.login": "Accesso effettuato",
   "configurazione.audit.action.auth.login_failed": "Accesso non riuscito",
   "configurazione.audit.action.auth.logout": "Uscita effettuata",
+  "configurazione.audit.action.auth.impersonation.start": "Simulazione di un utente avviata",
+  "configurazione.audit.action.auth.impersonation.stop": "Simulazione di un utente conclusa",
   "configurazione.audit.action.auth.account_provision": "Account creato",
   "configurazione.audit.action.auth.identity_link": "Identità collegata a un account",
   "configurazione.audit.action.auth.password_reset": "Password reimpostata",

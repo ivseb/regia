@@ -27,6 +27,7 @@ import { ResponsabiliTab } from "./ResponsabiliConfig";
 import { ChiFaCosaTab } from "./ChiFaCosa";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
 import { SostitutiSection } from "./Sostituti";
+import { openSimula } from "../simula";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -656,6 +657,15 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       )}
 
       {x.member_type !== "requester" && <SostitutiSection memberId={x.id} memberName={x.display_name} />}
+
+      {/* Simulare un utente (simula.ts): si apre la scelta già su questa persona, con chi è per Regia. */}
+      {x.status === "active" && x.has_account && !self && (
+        <div>
+          <button type="button" className="btn py-1.5" aria-haspopup="dialog" data-testid="simula-da-persona" onClick={() => openSimula(x.id)}>
+            {t("simula.admin.enter")}
+          </button>
+        </div>
+      )}
 
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("configurazione.admin.stato")}</SectionTitle>

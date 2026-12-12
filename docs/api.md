@@ -101,6 +101,7 @@ Così un token rubato non crea amministratori né collegamenti nuovi.
 | `403` | `auth.forbidden` | manca il permesso (`params.perm` dice quale) |
 | `403` | `auth.token_read_only` | token di sola lettura su una richiesta che modifica |
 | `403` | `auth.session_required` | operazione che si fa solo dall'interfaccia |
+| `403` | `auth.impersonating` | operazione sull'identità chiesta mentre chi amministra [simula un utente](simula-utente.md) |
 | `409` | | conflitto; per il gate di rilascio vuol dire «bloccato» |
 | `413` | `request.too_large` | invio troppo grande (32 MB, 64 MB decompressi) |
 | `422` | `validation…` | dati non validi: `field` dice quale |

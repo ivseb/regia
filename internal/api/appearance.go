@@ -122,9 +122,17 @@ func (s *Server) tenantDefault(ctx context.Context, p *auth.Principal) (tenantAp
 	return t, err
 }
 
+// appearanceAccount è l'account di cui si legge e si salva l'aspetto: quello di chi è entrato.
+// Chi simula un'altra persona (simula.go) tiene il suo tema e il suo font, e non cambia quelli
+// dell'altra, che valgono in tutte le sue organizzazioni.
+func appearanceAccount(p *auth.Principal) string {
+	account, _ := p.Real()
+	return account
+}
+
 // appearanceFor è l'aspetto effettivo dell'utente nel tenant attivo, per /me.
 func (s *Server) appearanceFor(ctx context.Context, p *auth.Principal) (*effectiveAppearance, error) {
-	u, err := s.userAppearance(ctx, p.AccountID)
+	u, err := s.userAppearance(ctx, appearanceAccount(p))
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +152,7 @@ type preferencesView struct {
 }
 
 func (s *Server) preferencesView(ctx context.Context, p *auth.Principal) (preferencesView, error) {
-	u, err := s.userAppearance(ctx, p.AccountID)
+	u, err := s.userAppearance(ctx, appearanceAccount(p))
 	if err != nil {
 		return preferencesView{}, err
 	}
@@ -191,7 +199,7 @@ func (s *Server) setPreferences(w http.ResponseWriter, r *http.Request, p *auth.
 	err := s.db.Global(r.Context(), func(tx pgx.Tx) error {
 		_, err := tx.Exec(r.Context(),
 			"update accounts set preferences = jsonb_set(preferences, '{appearance}', $2::jsonb), updated_at = now() where id = $1",
-			p.AccountID, stored)
+			appearanceAccount(p), stored)
 		return err
 	})
 	if err != nil {

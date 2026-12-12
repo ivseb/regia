@@ -157,6 +157,10 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 			p, err := s.auth.Authenticate(r.Context(), c.Value)
 			if err == nil {
 				ctx := context.WithValue(r.Context(), keyPrincipal, p)
+				if p.Impersonator != nil {
+					// Simulazione di un utente (simula.go): l'audit dice chi c'era davvero.
+					ctx = audit.WithImpersonator(ctx, p.Impersonator.MemberID)
+				}
 				r = r.WithContext(db.WithViewer(ctx, p.MemberID))
 			} else if err != auth.ErrNoSession {
 				s.log.Error("autenticazione", "errore", err, "request_id", requestID(r.Context()))
