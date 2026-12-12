@@ -406,6 +406,10 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		if ev.System || ev.Overridden || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
 			return nil
 		}
+		// Accettare la parte non è avviare il lavoro (cancello_avvio.go).
+		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccettata {
+			return nil
+		}
 		return checkGate(ctx, tx, el)
 	}
 	return nil

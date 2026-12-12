@@ -25,6 +25,8 @@ const (
 	// Progetto.
 	MeaningPianificazione = "pianificazione"
 	MeaningChiusura       = "chiusura"
+	// Parte del progetto (work package): chi la realizza l'ha accettata, il lavoro non è ancora partito.
+	MeaningAccettata = "accettata"
 )
 
 // Meanings è il vocabolario ammesso, nell'ordine in cui lo si presenta.
@@ -32,6 +34,7 @@ var Meanings = []string{
 	MeaningBozza, MeaningInviata, MeaningPresaInCarico, MeaningValutazione, MeaningPriorita,
 	MeaningApprovazione, MeaningApprovata, MeaningEsecuzione,
 	MeaningPianificazione, MeaningChiusura,
+	MeaningAccettata,
 }
 
 // IsMeaning dice se il significato sta nel vocabolario (la stringa vuota, cioè «non dichiarato», no).
@@ -57,6 +60,7 @@ var meaningFromName = map[string]string{
 	"in esecuzione":     MeaningEsecuzione,
 	"in pianificazione": MeaningPianificazione,
 	"in chiusura":       MeaningChiusura,
+	"accettato":         MeaningAccettata,
 }
 
 // ResolveMeaning dà il significato effettivo di una fase: quello dichiarato se c'è, altrimenti quello
@@ -124,12 +128,13 @@ type MeaningInfo struct {
 var meaningsByType = map[string][]string{
 	"business_request": {MeaningBozza, MeaningInviata, MeaningPresaInCarico, MeaningValutazione, MeaningPriorita,
 		MeaningApprovazione, MeaningApprovata, MeaningEsecuzione},
-	"project": {MeaningPianificazione, MeaningEsecuzione, MeaningChiusura},
+	"project":      {MeaningPianificazione, MeaningEsecuzione, MeaningChiusura},
+	"work_package": {MeaningAccettata},
 }
 
 // meaningDefaultNames: i nomi di fase dei processi di partenza, nell'ordine in cui si presentano.
 var meaningDefaultNames = []string{"Bozza", "Inviata", "Triage", "Valutazione", "Stima di massima", "Prioritizzazione",
-	"Approvazione", "Pianificazione", "In esecuzione", "In pianificazione", "In chiusura"}
+	"Approvazione", "Pianificazione", "In esecuzione", "In pianificazione", "In chiusura", "Accettato"}
 
 // MeaningsFor elenca i significati che le fasi di quel tipo possono dichiarare (vuoto se il tipo non ne usa).
 func MeaningsFor(typeKey string) []MeaningInfo {

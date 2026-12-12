@@ -139,6 +139,7 @@ Il progetto è lo strumento di chi lo coordina e del business: mostra l'insieme.
 - **Le milestone della parte** stanno nella pagina del work package e compaiono tra le milestone del progetto.
 - **Il quadro delle parti.** Nella scheda dei work package del progetto, «Conti delle parti» mostra per ogni parte chi la segue, se è accettata, stima, quota e consumato, con i totali e le quote assegnate rispetto al budget approvato.
 - **Una parte nasce da pianificare.** Il work package nato da un'area toccata che è solo stimata nasce «Da pianificare»: l'area deve accettarlo. Nasce già avviato solo se sotto quell'area c'è già un'epic del team.
+- **Accettare non è avviare.** L'area accetta la sua parte anche quando il cancello della fase precedente non è ancora approvato: il cancello ferma l'avvio del lavoro, non la presa in carico. Vale per la fase del work package che ha il significato «Accettata» (di partenza «Accettato»), che si dichiara nell'editor del processo.
 
 ## Il piano documentale del progetto
 

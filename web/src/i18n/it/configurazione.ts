@@ -930,6 +930,8 @@ export default {
   "configurazione.significato.pianificazione.aiuto": "Il progetto si prepara: piano, persone e budget.",
   "configurazione.significato.chiusura": "In chiusura",
   "configurazione.significato.chiusura.aiuto": "Il progetto ha consegnato e si chiude: bilancio, lezioni, passaggio all'esercizio.",
+  "configurazione.significato.accettata": "Accettata",
+  "configurazione.significato.accettata.aiuto": "Chi realizza la parte l'ha accettata, ma il lavoro non è ancora partito: si può accettare anche prima che il cancello della fase precedente sia approvato.",
   "configurazione.processEditor.categoria": "Categoria",
   "configurazione.processEditor.diceSeLElemento": "Dice se l'elemento è da iniziare, in corso o concluso (per liste, filtri e stage-gate).",
   "configurazione.processEditor.coloreEDescrizione": "colore e descrizione",

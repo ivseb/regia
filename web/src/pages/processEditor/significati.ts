@@ -12,6 +12,7 @@ export const MEANING_NAME: Record<string, Key> = {
   esecuzione: "configurazione.significato.esecuzione",
   pianificazione: "configurazione.significato.pianificazione",
   chiusura: "configurazione.significato.chiusura",
+  accettata: "configurazione.significato.accettata",
 };
 
 export const MEANING_HELP: Record<string, Key> = {
@@ -25,4 +26,5 @@ export const MEANING_HELP: Record<string, Key> = {
   esecuzione: "configurazione.significato.esecuzione.aiuto",
   pianificazione: "configurazione.significato.pianificazione.aiuto",
   chiusura: "configurazione.significato.chiusura.aiuto",
+  accettata: "configurazione.significato.accettata.aiuto",
 };

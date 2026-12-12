@@ -929,6 +929,8 @@ export default {
   "configurazione.significato.pianificazione.aiuto": "The project is being prepared: plan, people and budget.",
   "configurazione.significato.chiusura": "Closing",
   "configurazione.significato.chiusura.aiuto": "The project has delivered and is closing: review, lessons, handover to operations.",
+  "configurazione.significato.accettata": "Accepted",
+  "configurazione.significato.accettata.aiuto": "Whoever delivers the part has accepted it, but work has not started yet: it can be accepted even before the gate of the previous phase is approved.",
   "configurazione.processEditor.categoria": "Category",
   "configurazione.processEditor.diceSeLElemento": "Says whether the item is yet to start, in progress, or finished (for lists, filters, and stage-gates).",
   "configurazione.processEditor.coloreEDescrizione": "color and description",

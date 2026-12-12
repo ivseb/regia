@@ -139,6 +139,7 @@ The project is the tool of whoever coordinates it and of the business: it shows 
 - **The milestones of the part** are on the work package page and appear among the milestones of the project.
 - **The overview of the parts.** On the work packages tab of the project, “Accounts of the parts” shows for each part who follows it, whether it is accepted, estimate, share and spent, with totals and the shares assigned against the approved budget.
 - **A part is born to be planned.** A work package born from an area that is only estimated is born “To be planned”: the area must accept it. It is born already started only if a team epic already exists under that area.
+- **Accepting is not starting.** The area accepts its part even when the gate of the previous phase is not approved yet: the gate stops the start of the work, not the taking in charge. This applies to the work package phase with the meaning “Accepted” (by default “Accettato”), declared in the process editor.
 
 ## Learn more
 

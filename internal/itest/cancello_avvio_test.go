@@ -116,6 +116,17 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	if detail, _ := res["detail"].(string); !strings.Contains(detail, "cancello da approvare") {
 		t.Fatalf("passaggio forzato: %v", res)
 	}
+	// Accettare la parte non è avviare il lavoro: l'area la prende in carico anche col cancello da chiedere,
+	// e «Avvia» resta fermo.
+	team := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Area collaudo"}, http.StatusCreated)
+	part := admin.do("POST", "/api/v1/projects/"+key+"/items", map[string]any{"kind": "work_package", "title": "Collaudo",
+		"delivery_mode": "waterfall", "phase_id": second["id"], "team_id": team["id"]}, http.StatusCreated)
+	for _, to := range []string{"Proposto", "Accettato"} {
+		admin.do("POST", "/api/v1/elements/"+part["id"].(string)+"/transitions", map[string]any{"to": to, "comment": "La parte si accetta prima del cancello."}, http.StatusOK)
+	}
+	if tr, g := startOf(part["key"].(string)); g == nil || g["passed"] != false {
+		t.Fatalf("dopo l'accettazione «Avvia» deve restare fermo al cancello: %v", tr)
+	}
 	// La voce della fase con il cancello non è ferma.
 	if tr, g := startOf(before["key"].(string)); g != nil || len(tr["blocked"].([]any)) != 0 {
 		t.Fatalf("la voce della fase del cancello non deve essere bloccata: %v", tr)
