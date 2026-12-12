@@ -209,6 +209,9 @@ type ProcessMeta struct {
 	Webhooks  []string     `json:"webhooks"`
 	Spaces    []NamedKey   `json:"spaces"`
 	Templates []string     `json:"templates"`
+	// Meanings: che cosa può essere una fase di questo tipo per il programma (significato.go); vuoto se il
+	// tipo non ne usa.
+	Meanings []MeaningInfo `json:"meanings"`
 }
 
 // MetaField è un campo del tipo per l'editor delle automazioni.
@@ -235,6 +238,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, err
 	}
 	m := &ProcessMeta{Type: NamedKey{t.Key, t.Name}, Module: t.Module, Checks: s.GuardNames(), Actions: localizeActions(ctx, s.ActionSchemas())}
+	m.Meanings = MeaningsFor(t.Key)
 	collect := func(q string, args ...any) ([]NamedKey, error) {
 		rows, err := tx.Query(ctx, q, args...)
 		if err != nil {

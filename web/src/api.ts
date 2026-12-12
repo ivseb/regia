@@ -96,7 +96,8 @@ export type DemandColumn = {
   days_in_state: number;
 };
 
-export type State = { id: string; name: string; category: string; color?: string; off_path?: boolean; labels?: Record<string, string> };
+/** meaning: che cos'è la fase per il programma (bozza, approvata…), già risolto dal server. */
+export type State = { id: string; name: string; category: string; color?: string; off_path?: boolean; meaning?: string; labels?: Record<string, string> };
 export type ProcessRef = { id: string; key: string; name: string; version_id: string; version: number };
 export type TypeInfo = { key: string; name: string; states: State[]; process?: ProcessRef };
 
@@ -392,7 +393,7 @@ export type NewRequest = {
 };
 
 // Configurazione dei processi (sdlc.md): definizione versionata di fasi, passaggi, gate e regole.
-export type Phase = { name: string; category: string; color?: string; description?: string; off_path?: boolean; labels?: Record<string, string> };
+export type Phase = { name: string; category: string; color?: string; description?: string; off_path?: boolean; meaning?: string; labels?: Record<string, string> };
 export type ProcessTransition = {
   from: string[];
   to: string;
@@ -1935,6 +1936,8 @@ export type ProcessMeta = {
   spaces?: NamedKey[];
   /** Segnaposto fissi dei modelli di testo ({{titolo}}, {{chiave}}…). */
   templates?: string[];
+  /** Che cosa può essere una fase di questo tipo per il programma; names = nomi di fase da cui si ricava se nessuna lo dichiara. */
+  meanings?: { key: string; names: string[] }[];
 };
 export type MetaField = { key: string; name: string; kind: string; multi?: boolean };
 export type DateSourceInfo = { key: string; name: string; source: "base" | "campo" | "modulo" };

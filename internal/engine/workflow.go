@@ -241,6 +241,14 @@ func phaseStates(w *Workflow, options []State) []State {
 	if len(w.Phases) == 0 {
 		return resolveStates(options)
 	}
+	// Un significato dichiarato da una fase non si ricava più dal nome di un'altra: se «In portafoglio» si
+	// dichiara «approvata», una fase rimasta col nome «Pianificazione» non lo è.
+	declared := map[string]bool{}
+	for _, p := range w.Phases {
+		if m := strings.TrimSpace(p.Meaning); m != "" && !p.OffPath {
+			declared[m] = true
+		}
+	}
 	out := make([]State, 0, len(w.Phases))
 	for _, p := range w.Phases {
 		if o, ok := findState(options, p.Name); ok {
@@ -248,7 +256,11 @@ func phaseStates(w *Workflow, options []State) []State {
 			if len(p.Labels) > 0 {
 				labels = p.Labels
 			}
-			out = append(out, State{ID: o.ID, Name: o.Name, Category: p.Category, Color: p.Color, OffPath: p.OffPath, Meaning: ResolveMeaning(p.Meaning, o.Name), Labels: labels})
+			m := ResolveMeaning(p.Meaning, o.Name)
+			if strings.TrimSpace(p.Meaning) == "" && declared[m] {
+				m = ""
+			}
+			out = append(out, State{ID: o.ID, Name: o.Name, Category: p.Category, Color: p.Color, OffPath: p.OffPath, Meaning: m, Labels: labels})
 		}
 	}
 	return out

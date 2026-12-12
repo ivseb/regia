@@ -92,3 +92,35 @@ func problemAt(ps []Problem, path string) bool {
 	}
 	return false
 }
+
+// Il significato dichiarato da una fase non si ricava più dal nome di un'altra.
+func TestSignificatoDichiaratoToglieIlRipiego(t *testing.T) {
+	w := &Workflow{Phases: []Phase{
+		{Name: "In portafoglio", Category: "in_progress", Meaning: MeaningApprovata},
+		{Name: "Pianificazione", Category: "in_progress"},
+		{Name: "In esecuzione", Category: "in_progress"},
+	}}
+	options := []State{{ID: "1", Name: "In portafoglio"}, {ID: "2", Name: "Pianificazione"}, {ID: "3", Name: "In esecuzione"}}
+	states := phaseStates(w, options)
+	if st, ok := StateByMeaning(states, MeaningApprovata); !ok || st.ID != "1" {
+		t.Fatalf("approvata: %v %v", st, ok)
+	}
+	if states[1].Meaning != "" {
+		t.Fatalf("«Pianificazione» non deve più valere per nome: %q", states[1].Meaning)
+	}
+	if states[2].Meaning != MeaningEsecuzione {
+		t.Fatalf("«In esecuzione» resta per nome: %q", states[2].Meaning)
+	}
+}
+
+func TestSignificatiPerTipo(t *testing.T) {
+	if got := MeaningsFor("business_request"); len(got) != 8 || got[3].Key != MeaningValutazione || len(got[3].Names) != 2 {
+		t.Fatalf("richiesta: %v", got)
+	}
+	if got := MeaningsFor("project"); len(got) != 3 {
+		t.Fatalf("progetto: %v", got)
+	}
+	if got := MeaningsFor("story"); len(got) != 0 {
+		t.Fatalf("altri tipi: %v", got)
+	}
+}

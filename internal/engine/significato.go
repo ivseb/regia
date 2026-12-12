@@ -112,3 +112,37 @@ func PhaseNameByMeaning(ctx context.Context, tx pgx.Tx, typeKey, meaning, fallba
 	}
 	return fallback
 }
+
+// MeaningInfo è un significato che una fase del tipo può dichiarare, con i nomi di fase da cui si ricava
+// quando nessuna fase lo dichiara (per l'editor del processo).
+type MeaningInfo struct {
+	Key   string   `json:"key"`
+	Names []string `json:"names"`
+}
+
+// meaningsByType: quali significati hanno un effetto, per tipo di elemento. Gli altri tipi non ne hanno.
+var meaningsByType = map[string][]string{
+	"business_request": {MeaningBozza, MeaningInviata, MeaningPresaInCarico, MeaningValutazione, MeaningPriorita,
+		MeaningApprovazione, MeaningApprovata, MeaningEsecuzione},
+	"project": {MeaningPianificazione, MeaningEsecuzione, MeaningChiusura},
+}
+
+// meaningDefaultNames: i nomi di fase dei processi di partenza, nell'ordine in cui si presentano.
+var meaningDefaultNames = []string{"Bozza", "Inviata", "Triage", "Valutazione", "Stima di massima", "Prioritizzazione",
+	"Approvazione", "Pianificazione", "In esecuzione", "In pianificazione", "In chiusura"}
+
+// MeaningsFor elenca i significati che le fasi di quel tipo possono dichiarare (vuoto se il tipo non ne usa).
+func MeaningsFor(typeKey string) []MeaningInfo {
+	keys := meaningsByType[typeKey]
+	out := make([]MeaningInfo, 0, len(keys))
+	for _, k := range keys {
+		info := MeaningInfo{Key: k, Names: []string{}}
+		for _, n := range meaningDefaultNames {
+			if meaningFromName[strings.ToLower(n)] == k {
+				info.Names = append(info.Names, n)
+			}
+		}
+		out = append(out, info)
+	}
+	return out
+}

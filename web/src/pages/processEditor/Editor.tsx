@@ -17,6 +17,7 @@ import {
 import { ErrorNote, SectionTitle } from "../../ui";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
+import { MEANING_HELP, MEANING_NAME } from "./significati";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { haDaSaltareSalvataggio } from "../../casa/ripristino";
 import { AddStep } from "./AddStep";
@@ -404,6 +405,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       <PhasePanel
         key={`p-${def.phases[selPhase].name}`}
         def={def}
+        meanings={m.meanings ?? []}
         index={selPhase}
         problems={grouped.byPhaseName.get(def.phases[selPhase].name) ?? []}
         change={change}
@@ -789,9 +791,12 @@ function PhasePanel({
   onSelect,
   onAddTransition,
   moving,
+  meanings,
 }: {
   def: Definition;
   index: number;
+  /** Che cosa può essere una fase di questo tipo (vuoto: il tipo non ne usa). */
+  meanings: NonNullable<ProcessMeta["meanings"]>;
   problems: Problem[];
   change: Change;
   onRename: (from: string, to: string) => void;
@@ -826,6 +831,13 @@ function PhasePanel({
       if (ph) fn(ph);
     }, `p${p.name}.${key}`);
   const isInitial = eq(def.initial, p.name);
+  // Significato: quello dichiarato, altrimenti quello che il nome porta con sé (se nessun'altra fase lo dichiara).
+  const takenBy = new Set(def.phases.filter((x) => x !== p && !x.off_path && x.meaning).map((x) => x.meaning as string));
+  const byName = meanings.find((x) => x.names.some((n) => eq(n, p.name)))?.key;
+  const fromName = byName && !takenBy.has(byName) ? byName : undefined;
+  const effective = p.meaning || fromName;
+  const meaningName = (k: string) => (MEANING_NAME[k] ? t(MEANING_NAME[k]) : k);
+  const meaningHint = effective && MEANING_HELP[effective] ? t(MEANING_HELP[effective]) : t("configurazione.significato.aiuto");
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
@@ -857,6 +869,27 @@ function PhasePanel({
           ))}
         </Select>
       </Field>
+      {meanings.length > 0 && !p.off_path && (
+        <Field label={t("configurazione.significato.label")} hint={meaningHint}>
+          <Select
+            className="field"
+            value={p.meaning ?? ""}
+            onChange={(e) =>
+              set((ph) => {
+                if (e.target.value) ph.meaning = e.target.value;
+                else delete ph.meaning;
+              }, "meaning")
+            }
+          >
+            <option value="">{fromName ? t("configurazione.significato.dalNome", { name: meaningName(fromName) }) : t("configurazione.significato.nessuno")}</option>
+            {meanings.map((x) => (
+              <option key={x.key} value={x.key} disabled={x.key !== p.meaning && takenBy.has(x.key)}>
+                {meaningName(x.key)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       </Collapse>
       <Collapse title={t("configurazione.common.aspetto")} summary={t("configurazione.processEditor.coloreEDescrizione")}>
       <div className="flex flex-col gap-1">
