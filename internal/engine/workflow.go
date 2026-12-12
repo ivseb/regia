@@ -36,6 +36,8 @@ type Phase struct {
 	Description string `json:"description,omitempty"`
 	// OffPath: fuori dal percorso principale (sospensioni, esiti negativi); non è un segmento dello stage-gate.
 	OffPath bool `json:"off_path,omitempty"`
+	// Meaning: significato della fase (vocabolario in significato.go). Vuoto = non dichiarato: si ricava dal nome.
+	Meaning string `json:"meaning,omitempty"`
 	// Labels: nome della fase per lingua (lingua → nome). Solo etichetta di visualizzazione: il codice, le
 	// condizioni e i processi citano sempre Name.
 	Labels map[string]string `json:"labels,omitempty"`
@@ -167,6 +169,8 @@ type State struct {
 	Category string `json:"category"` // todo | in_progress | done | cancelled
 	Color    string `json:"color,omitempty"`
 	OffPath  bool   `json:"off_path,omitempty"`
+	// Meaning: significato della fase, sempre già risolto (dichiarato oppure ricavato dal nome).
+	Meaning string `json:"meaning,omitempty"`
 	// Labels: nome per lingua (solo visualizzazione).
 	Labels map[string]string `json:"labels,omitempty"`
 }
@@ -235,7 +239,7 @@ func (t Transition) startsFrom(from State) bool {
 // Una fase senza opzione (non dovrebbe succedere: la pubblicazione le crea) viene saltata.
 func phaseStates(w *Workflow, options []State) []State {
 	if len(w.Phases) == 0 {
-		return options
+		return resolveStates(options)
 	}
 	out := make([]State, 0, len(w.Phases))
 	for _, p := range w.Phases {
@@ -244,7 +248,7 @@ func phaseStates(w *Workflow, options []State) []State {
 			if len(p.Labels) > 0 {
 				labels = p.Labels
 			}
-			out = append(out, State{ID: o.ID, Name: o.Name, Category: p.Category, Color: p.Color, OffPath: p.OffPath, Labels: labels})
+			out = append(out, State{ID: o.ID, Name: o.Name, Category: p.Category, Color: p.Color, OffPath: p.OffPath, Meaning: ResolveMeaning(p.Meaning, o.Name), Labels: labels})
 		}
 	}
 	return out

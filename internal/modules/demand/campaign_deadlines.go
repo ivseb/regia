@@ -45,10 +45,12 @@ type DeadlineInput struct {
 }
 
 // incomplete dice se la richiesta è incompleta per la fase.
-func incomplete(phaseKey string, r campRequest) bool {
+// states sono gli stati del processo delle richieste: «incompleta» è la richiesta ancora nella fase con
+// significato «bozza».
+func incomplete(phaseKey string, r campRequest, states []engine.State) bool {
 	switch phaseKey {
 	case PhaseCollect:
-		return r.State == "Bozza"
+		return engine.MeaningOf(states, r.State) == engine.MeaningBozza
 	case PhaseEstimate:
 		return r.EstimateHigh == nil
 	}
@@ -106,6 +108,10 @@ func (c *Campaigns) deadlines(ctx context.Context, tx pgx.Tx, x *Campaign, reqs 
 			lab[k] = v
 		}
 	}
+	var states []engine.State
+	if t, err := engine.LoadType(ctx, tx, TypeKey); err == nil {
+		states = t.States
+	}
 	td, _ := time.Parse("2006-01-02", today)
 	for i := range out {
 		d := &out[i]
@@ -116,7 +122,7 @@ func (c *Campaigns) deadlines(ctx context.Context, tx pgx.Tx, x *Campaign, reqs 
 			d.SubgroupLabel = lab[*d.Subgroup]
 		}
 		for _, r := range reqs {
-			if inScope(*d, r) && incomplete(d.PhaseKey, r) {
+			if inScope(*d, r) && incomplete(d.PhaseKey, r, states) {
 				d.Incomplete++
 			}
 		}

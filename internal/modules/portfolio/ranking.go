@@ -29,18 +29,20 @@ type Settings struct {
 	UpdatedBy      *string    `json:"updated_by"`
 }
 
-func defaultSettings() Settings {
-	return Settings{MandatoryFirst: true, EstimateBasis: "high", ExcludedPhases: []string{"Bozza"}, RankRoles: []string{"pmo"}}
+// defaultSettings: la graduatoria esclude per impostazione predefinita la fase con significato «bozza».
+func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
+	return Settings{MandatoryFirst: true, EstimateBasis: "high", RankRoles: []string{"pmo"},
+		ExcludedPhases: []string{engine.PhaseNameByMeaning(ctx, tx, "business_request", engine.MeaningBozza, "Bozza")}}
 }
 
 // GetSettings legge le impostazioni (i default se il tenant non le ha ancora salvate).
 func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
-	st := defaultSettings()
+	st := defaultSettings(ctx, tx)
 	err := tx.QueryRow(ctx, `select p.mandatory_first, p.budget_cents, p.estimate_basis, p.excluded_phases, p.rank_roles, p.updated_at, m.display_name
 		from portfolio_settings p left join members m on m.tenant_id = p.tenant_id and m.id = p.updated_by`).
 		Scan(&st.MandatoryFirst, &st.BudgetCents, &st.EstimateBasis, &st.ExcludedPhases, &st.RankRoles, &st.UpdatedAt, &st.UpdatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return defaultSettings(), nil
+		return defaultSettings(ctx, tx), nil
 	}
 	return st, err
 }

@@ -18,8 +18,14 @@ func (s *Service) takeOnTriage(ctx context.Context, tx pgx.Tx, ev engine.Transit
 		return nil
 	}
 	label := strings.EqualFold(strings.TrimSpace(ev.Transition.Label), "Prendi in carico")
-	if !label && !(strings.EqualFold(ev.From, "Inviata") && strings.EqualFold(ev.To, "Triage")) {
-		return nil
+	if !label {
+		t, err := engine.LoadType(ctx, tx, ev.Element.TypeKey)
+		if err != nil {
+			return err
+		}
+		if !engine.IsTakeStep(ev.From, ev.To, t.States) {
+			return nil
+		}
 	}
 	var has bool
 	if err := tx.QueryRow(ctx, `select assignee_id is not null from elements where id = $1`, ev.Element.ID).Scan(&has); err != nil || has {

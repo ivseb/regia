@@ -35,11 +35,28 @@ type AdvanceStep struct {
 }
 
 // isTake: il passaggio con cui si prende in carico la richiesta inviata.
-func isTake(t Transition) bool {
+// Riconosciuto dall'etichetta «Prendi in carico» o dal passaggio da una fase «inviata» a una «presa in carico»
+// (per significato; i nomi di oggi valgono come ripiego).
+func isTake(t Transition, states []State) bool {
 	if strings.EqualFold(strings.TrimSpace(t.Label), "Prendi in carico") {
 		return true
 	}
-	return strings.EqualFold(t.To, "Triage") && len(t.From) == 1 && strings.EqualFold(t.From[0], "Inviata")
+	if len(t.From) != 1 {
+		return false
+	}
+	return IsTakeStep(t.From[0], t.To, states)
+}
+
+// IsTakeStep dice se il passaggio da una fase all'altra è la presa in carico: da «inviata» a «presa in carico».
+func IsTakeStep(from, to string, states []State) bool {
+	mf, mt := MeaningOf(states, from), MeaningOf(states, to)
+	if mf == "" {
+		mf = ResolveMeaning("", from)
+	}
+	if mt == "" {
+		mt = ResolveMeaning("", to)
+	}
+	return mf == MeaningInviata && mt == MeaningPresaInCarico
 }
 
 // advancePhases: fase (in minuscolo) → tipo di mossa.
@@ -67,7 +84,7 @@ func advancePhases(w *Workflow, states []State) map[string]string {
 				set(f, AdvanceApproval)
 			}
 		}
-		if isTake(t) {
+		if isTake(t, states) {
 			for _, f := range t.From {
 				set(f, AdvanceTake)
 			}
@@ -152,7 +169,7 @@ func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		st := AdvanceStep{TransitionView: v}
 		for _, t := range fl.w.Transitions {
 			if !t.System && strings.EqualFold(t.To, v.To) && t.startsFrom(from) {
-				st.Roles, st.Approval, st.Take = t.Roles, t.Approval != "", isTake(t)
+				st.Roles, st.Approval, st.Take = t.Roles, t.Approval != "", isTake(t, fl.states)
 				break
 			}
 		}

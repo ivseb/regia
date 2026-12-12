@@ -316,15 +316,13 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 			}
 		}
 		variation.EstimateBefore = before
-		phases, err := s.requestPhases(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
 		target := ""
-		for _, p := range phases {
-			if strings.EqualFold(p, "Approvazione") {
-				target = p
+		if t, err := engine.LoadType(ctx, tx, RequestType); err != nil {
+			if !errors.Is(err, engine.ErrNotFound) {
+				return nil, err
 			}
+		} else if st, ok := engine.StateByMeaning(t.States, engine.MeaningApprovazione); ok {
+			target = st.Name
 		}
 		if target == "" {
 			return nil, engine.InvalidCode("validation.ritorno.approval_phase_missing", "phase", "il processo della richiesta non ha la fase «Approvazione»")

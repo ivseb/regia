@@ -70,6 +70,7 @@ func Validate(w *Workflow) []Problem {
 		errf("phases", "serve almeno una fase")
 	}
 	phases := map[string]Phase{}
+	meaningSeen := map[string]string{} // significato → fase sul percorso principale
 	for i, p := range w.Phases {
 		path := fmt.Sprintf("phases[%d]", i)
 		name := strings.TrimSpace(p.Name)
@@ -93,6 +94,18 @@ func Validate(w *Workflow) []Problem {
 		}
 		if msg := labelProblem(p.Labels, 80); msg != "" {
 			errf(path+".labels", "%s", msg)
+		}
+		if m := strings.TrimSpace(p.Meaning); m != "" {
+			switch {
+			case !IsMeaning(m):
+				errf(path+".meaning", "significato %q non ammesso (%s)", m, strings.Join(Meanings, ", "))
+			case !p.OffPath:
+				if prev, dup := meaningSeen[m]; dup {
+					errf(path+".meaning", "il significato %q è già della fase %q: sul percorso principale ne basta una", m, prev)
+				} else {
+					meaningSeen[m] = name
+				}
+			}
 		}
 	}
 	hasPhase := func(n string) bool { _, ok := phases[strings.ToLower(n)]; return ok }

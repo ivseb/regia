@@ -114,10 +114,11 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	}
 	for _, d := range LockableOf(t.Key) {
 		until := locks[d.Key]
-		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: until, Default: d.Default,
+		def := d.DefaultUntil(t.States)
+		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: until, Default: def,
 			Requester: d.Requester, Problem: problem(until)})
-		if out.Mode == LockModeProposed && d.Default != "" && mainPathIndex(t.States, d.Default) >= 0 {
-			out.Proposal = append(out.Proposal, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: d.Default, Default: d.Default, Requester: d.Requester})
+		if out.Mode == LockModeProposed && def != "" && mainPathIndex(t.States, def) >= 0 {
+			out.Proposal = append(out.Proposal, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: def, Default: def, Requester: d.Requester})
 		}
 	}
 	if !can {

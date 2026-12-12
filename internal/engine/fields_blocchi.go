@@ -37,9 +37,23 @@ type LockableData struct {
 	Name string `json:"name"`
 	// Default: la fase fino a cui il dato si modifica nel processo di partenza ("" = nessun blocco consigliato).
 	Default string `json:"default,omitempty"`
+	// DefaultMeaning: se c'è, il blocco consigliato è la fase con questo significato (significato.go) e
+	// Default resta il ripiego quando il processo non ne ha una.
+	DefaultMeaning string `json:"default_meaning,omitempty"`
 	// Requester: il blocco riguarda solo chi ha aperto l'elemento e lo modifica senza element.write
 	// («dopo l'invio il richiedente non modifica più, tranne quando la richiesta gli viene rimandata»).
 	Requester bool `json:"requester,omitempty"`
+}
+
+// DefaultUntil è la fase del blocco consigliato nel processo con quelle fasi: quella col significato
+// indicato se c'è, altrimenti il nome di ripiego.
+func (d LockableData) DefaultUntil(states []State) string {
+	if d.DefaultMeaning != "" {
+		if st, ok := StateByMeaning(states, d.DefaultMeaning); ok {
+			return st.Name
+		}
+	}
+	return d.Default
 }
 
 // RequesterLockKey è il dato «modifiche di chi ha aperto l'elemento».
@@ -105,9 +119,17 @@ func dataLocks(ctx context.Context, tx pgx.Tx, typeID, typeKey string) (map[stri
 	}
 	out := map[string]string{}
 	if mode == LockModeDefault {
+		var states []State
 		for _, d := range LockableOf(typeKey) {
-			if d.Default != "" {
-				out[d.Key] = d.Default
+			if d.DefaultMeaning != "" && states == nil {
+				t, err := loadTypeByID(ctx, tx, typeID)
+				if err != nil {
+					return nil, err
+				}
+				states = t.States
+			}
+			if u := d.DefaultUntil(states); u != "" {
+				out[d.Key] = u
 			}
 		}
 		return out, nil

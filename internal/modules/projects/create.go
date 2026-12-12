@@ -176,13 +176,17 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 	if ok {
 		return true, nil
 	}
-	target := "Pianificazione"
-	if approveState != nil && *approveState != "" {
-		target = *approveState
-	}
 	t, err := engine.LoadType(ctx, tx, req.TypeKey)
 	if err != nil {
 		return false, err
+	}
+	// La fase dell'esito «approvato» della politica; senza, quella col significato «approvata».
+	target := "Pianificazione"
+	if st, found := engine.StateByMeaning(t.States, engine.MeaningApprovata); found {
+		target = st.Name
+	}
+	if approveState != nil && *approveState != "" {
+		target = *approveState
 	}
 	at, cur := -1, -1
 	for i, st := range t.States {

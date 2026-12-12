@@ -141,14 +141,17 @@ type Settings struct {
 	CanEdit      bool        `json:"can_edit"`
 }
 
-func defaultSettings() Settings {
-	return Settings{Frequency: "biweekly", ReminderDays: 2, Phases: []string{"Pianificazione", "In esecuzione"},
+// defaultSettings: il report si fa nelle fasi con significato «approvata» ed «esecuzione» della richiesta.
+func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
+	return Settings{Frequency: "biweekly", ReminderDays: 2, Phases: []string{
+		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningApprovata, "Pianificazione"),
+		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningEsecuzione, "In esecuzione")},
 		Regulatory: []Indicator{{"DORA", "DORA"}, {"NIS2", "NIS2"}}}
 }
 
 // GetSettings legge le impostazioni del tenant (quelle di default se mancano).
 func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
-	st := defaultSettings()
+	st := defaultSettings(ctx, tx)
 	var reg []byte
 	var at time.Time
 	err := tx.QueryRow(ctx, `select frequency, reminder_days, phases, regulatory, updated_at from report_settings`).
