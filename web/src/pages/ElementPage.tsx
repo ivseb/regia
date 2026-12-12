@@ -873,7 +873,8 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
 /**
  * Le schede dell'elemento. Il progetto le raggruppa per domanda (P7): «Avanzamento · Piano · Storia». Tutto sta in una
  * riga sola: il gruppo aperto mostra le sue schede subito dopo il suo nome, gli altri sono un nome da cliccare.
- * Gli altri tipi hanno la riga unica di sempre.
+ * Gli altri tipi hanno la riga unica di sempre. Come lì, sul telefono la riga scorre e da tablet in su ciò che non ci
+ * sta va a capo (le schede del gruppo aperto una per una, non in blocco): nessuna scheda resta tagliata.
  */
 function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
   const t = useT();
@@ -888,7 +889,7 @@ function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab
   const open = gruppoDi(groups, active) ?? groups[0];
   const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
   return (
-    <nav ref={bar} aria-label={t("progetti.gruppi.aria")} data-testid="schede-gruppi" className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:px-0">
+    <nav ref={bar} aria-label={t("progetti.gruppi.aria")} data-testid="schede-gruppi" className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0">
       {groups.map((g) => {
         const on = g.key === open.key;
         // Un conto sul gruppo chiuso: le approvazioni (la decisione in attesa si vede anche da qui).
@@ -906,7 +907,7 @@ function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab
               {on ? <span aria-hidden="true">:</span> : !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
             </button>
             {on && (
-              <div role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="flex shrink-0 gap-5">
+              <div role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="flex shrink-0 gap-5 md:contents">
                 {g.tabs.map((tb) => {
                   const sel = tb.key === active;
                   return (
