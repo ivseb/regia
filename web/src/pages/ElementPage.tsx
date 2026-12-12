@@ -11,6 +11,7 @@ import { aiApi } from "../aiApi";
 import { fieldsApi, type AddLinkType, type LinkedElement } from "../fieldsApi";
 import { CLICK_TO_EDIT, CustomFields, EditLink, ReadOnlyProvider, readOnlyReason, useCanEditData, useReadOnlyReason, useSaveField } from "../fields";
 import { hasDataElsewhere } from "./CampiAltrove";
+import { CosaSiChiede, senzaCosaSiChiede } from "./CosaSiChiede";
 import { Markdown } from "../markdown";
 import { EntitySelect, Select } from "../select";
 import type { Key } from "../i18n/core";
@@ -315,7 +316,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           aria-label={t("lavoro.elementpage.sidebarLabel")}
           className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
         >
-          <Sidebar detail={d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
+          <Sidebar detail={req && active === "sintesi" ? senzaCosaSiChiede(d) : d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
         </aside>
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
           {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
@@ -323,7 +324,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {req && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
           {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
-          {req && active === "sintesi" && !decideHere && <Description detail={d} clamp />}
+          {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
           {(req || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni" || (req && active !== "sintesi")} />}
           {(d.element.type === "epic" || d.element.type === "work_package") && (
             <Suspense fallback={null}>
@@ -350,7 +351,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
             <TabBody detail={d} tab={active} onTab={onTab} />
           </div>
-          {active === "sintesi" && (!req || decideHere) && <Description detail={d} />}
+          {active === "sintesi" && (!req || decideHere) && (req ? <CosaSiChiede detail={d} /> : <Description detail={d} />)}
         </div>
       </div>
     </article>

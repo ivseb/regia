@@ -20,6 +20,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
+import { RichiestaDelBusiness } from "../CosaSiChiede";
 import { RisksList, useCanManageRisks } from "./RischiProgetto";
 import { RitornoRichiesta } from "./RitornoRichiesta";
 import { CRProposal } from "./ProjectBaseline";
@@ -75,6 +76,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
       <RitornoRichiesta refKey={refKey} part="attesa" />
+      {/* Da quale richiesta nasce il progetto: cosa si chiede, con obiettivi e requisiti. */}
+      <RichiestaDelBusiness requests={q.data.project.requests} />
       {empty ? (
         <EmptyState
           title={t("progetti.overview.emptyTitle")}
