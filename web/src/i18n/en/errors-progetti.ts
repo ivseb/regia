@@ -17,6 +17,8 @@ export default {
   "errors.validation.projects.request_not_approved": "The request is not approved yet: it becomes a project after approval.",
   "errors.validation.projects.template": "Project template not allowed: agile, waterfall, mixed, or contract.",
   "errors.validation.projects.weight": "The weight must be greater than zero.",
+  "errors.validation.projects.part_amount": "The amount cannot be negative.",
+  "errors.validation.projects.part_over_budget": "The shares assigned to the parts exceed the approved budget of the project. Reduce this share or another one, or ask for a new version of the budget.",
   "errors.validation.projects.xdep_same": "The milestone belongs to this project: use the plan dependencies.",
   "errors.validation.projects.xdep_item": "The item does not belong to this project.",
   "errors.validation.projects.xdep_need": "Give the date it is needed by or the dependent item.",

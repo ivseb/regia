@@ -128,6 +128,18 @@ The process in the video is **the one of this example**. In Regia the organisati
 - Once "Proposto", a work package can be accepted only by the team lead named on the work package itself.
 - The project stays "In pianificazione" until the PM presses **Avvia l'esecuzione**: before that, the budget is not spent.
 
+## The part of the project: the tool of whoever follows it
+
+The project is the tool of whoever coordinates it and of the business: it shows the whole. The work package is the **part** entrusted to an area, and it is the tool of whoever follows it.
+
+- **Who follows the part.** On the work package page, “Who follows this part” lists the roles that follow it and who holds them. By default they are the team lead and the area PM, whom the team lead appoints from there. Which roles follow a part is up to the organization: it is the capability “Can plan its own part of the project” in Configuration → People and access → Roles on objects.
+- **What whoever follows the part does.** Adds activities and milestones inside the part, changes their dates and dependencies, writes the estimate in days and the cost estimate. They do not rename the part, move it to another phase or team, delete it or touch the other parts: that stays with whoever coordinates the project.
+- **The accounts of the part.** The cost estimate is written by whoever follows the part; until then the one made on the request for that area applies. The budget share is assigned by whoever coordinates, and the sum of the shares does not exceed the approved budget. “Spent” adds up the costs and hours recorded on the work of the part; “Left” is the share minus spent and committed.
+- **The planned cost of the project** is the sum of the cost estimates of its parts.
+- **The milestones of the part** are on the work package page and appear among the milestones of the project.
+- **The overview of the parts.** On the work packages tab of the project, “Accounts of the parts” shows for each part who follows it, whether it is accepted, estimate, share and spent, with totals and the shares assigned against the approved budget.
+- **A part is born to be planned.** A work package born from an area that is only estimated is born “To be planned”: the area must accept it. It is born already started only if a team epic already exists under that area.
+
 ## Learn more
 
 - [How Regia works](../../come-funziona.md) (in Italian): the path from request to production.
@@ -144,6 +156,7 @@ From “Start here → Models” (or `regia tenant apply-model --slug … --mode
 - **Who appoints whom.** The project PMO is appointed by members of the governance bodies (for instance the investment committee). The area PM is appointed by the team lead on the work package. The administrator always can.
 - **The business requirements document (BR)** is born as a draft with the project, already filled in with the request's objectives, requirements, benefits and scope; the coordinator approves it. Its status and link sit at the top of “The business request” in the overview.
 - **Starting against the budget.** The project goes into execution only if the planned cost does not exceed the request's approved budget; otherwise reduce the scope or ask for a new budget version. When the project starts the request follows it; when it closes, so does the request. This is why a request “In portfolio” is not moved to execution by hand: the step asks that the project has started (the `progetti_avviati` fact), and only an administrator can force it. Everyone else is told that the request waits for the project, with an “Open project” link.
+- **Starting with the areas.** The project goes into execution only when every area has accepted its part (for conditions: `parti_da_accettare`). While one is missing, the transition says to involve the teams that are missing. An organization that does not want this check removes it in the process editor.
 - **Closing.** Closing follows the project too: when the project is closed the request moves to “Closed” by itself. While one of its projects is open the request cannot be closed by hand and says it waits for the project (for conditions: `progetti_aperti`). While being refined, the portfolio score is optional and the request does not wait for the teams' estimates: each area estimates its part in the project.
 - **What stays on the request.** The need (“What is asked”), the data with estimate and budget, the areas touched (applications and teams), the budget approvals, the project's status report and the attachments. Team reviews, requirements, plan and release gate do not show on the request: the requirements of the originating requests are in the project's “Requirements” tab, the rest in the plan and on the applications. A project born without a request gets one in the portfolio when it starts.
 - **The rough estimate over time.** While the request is being refined, its data say from which quarter to which quarter the work is expected (“Rough estimate over time”): without it the budget review cannot be requested. The period shows in “What is asked” and in the summary, the roadmap shows it right away and the project that is born inherits it as its starting window; from there the project plan refines it. For process conditions the facts are `inizio_previsto` and `fine_prevista`.

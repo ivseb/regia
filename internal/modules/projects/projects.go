@@ -247,6 +247,12 @@ func canUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 	}
 	// Il contatto del fornitore aggiorna il suo work package come il referente del team (§5).
 	owners := []string{"team_lead", RoleSupplierContact, RoleAreaPM}
+	// Più i ruoli che l'organizzazione ha dichiarato capaci di pianificare la parte.
+	if part, err := engine.RolesWith(ctx, tx, engine.CapPlansPart); err != nil {
+		return false, err
+	} else {
+		owners = append(owners, part...)
+	}
 	ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, owners)
 	if err != nil || ok || el.ParentID == nil {
 		return ok, err

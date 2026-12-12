@@ -8,6 +8,8 @@ export default {
   "ruoli.aiuto.testo": "Tick what this role can do on the objects where it is assigned. The name of the role does not matter: the boxes do. The starting boxes do what these roles have always done.",
   "ruoli.cap.plans": "Can plan the project",
   "ruoli.cap.plans.aiuto": "Edits the plan and decides on progress and deliveries of the projects where it holds the role.",
+  "ruoli.cap.plans_part": "Can plan its own part of the project",
+  "ruoli.cap.plans_part.aiuto": "On the work package where it holds the role, adds activities and milestones and writes the cost estimate. The rest of the project stays with whoever coordinates it.",
   "ruoli.cap.single": "Only one per object",
   "ruoli.cap.single.aiuto": "Each object has a single holder of the role: assigning it to someone else replaces the previous one, and you must say why.",
   "ruoli.cap.creates_project": "Can create the project from the request",

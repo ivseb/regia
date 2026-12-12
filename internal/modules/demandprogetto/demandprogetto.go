@@ -54,6 +54,8 @@ const (
 	gateStarted  = "progetto_partito"
 	gatePeriod   = "stima_nel_tempo"
 	gateClosed   = "progetto_chiuso"
+	gateParts    = "parti_accettate"
+	partsMsg     = "Ogni area deve aver accettato la sua parte del progetto: nella scheda dei work package coinvolgi i team che mancano e aspetta che accettino"
 	closedMsg    = "La richiesta si chiude insieme al suo progetto: chiudi il progetto e la richiesta lo segue da sola"
 	phaseClosed  = "Chiusa"
 	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
@@ -540,6 +542,27 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	return true, nil
 }
 
+// partsGate: il progetto parte quando ogni area ha preso in carico la sua parte. Il controllo sta sul passaggio dalla
+// pianificazione all'esecuzione; un'organizzazione che non lo vuole lo toglie dall'editor del processo.
+func partsGate(w *engine.Workflow, planning, running string) bool {
+	changed := false
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateParts }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gateParts, Name: "Ogni area ha accettato la sua parte",
+			Condition: projects.FactPartsToAccept + ": <1", Message: partsMsg})
+		changed = true
+	}
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if t.System || !strings.EqualFold(t.To, running) || slices.Contains(t.Gates, gateParts) ||
+			!slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, planning) }) {
+			continue
+		}
+		t.Gates = append(t.Gates, gateParts)
+		changed = true
+	}
+	return changed
+}
+
 // closeWithProjectGate: anche la chiusura segue il progetto. Il passaggio a mano resta (chi amministra può farlo
 // d'ufficio), ma finché un progetto della richiesta è aperto il cancello dice che si chiude con lui.
 func closeWithProjectGate(w *engine.Workflow) bool {
@@ -706,6 +729,9 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 				changed = true
 			}
 		}
+		if partsGate(w, planning, running) {
+			changed = true
+		}
 		return changed, nil
 	}
 	if planning == "" || running == "" {
@@ -732,6 +758,7 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 			t.From = append(t.From, phaseDesign)
 		}
 	}
+	partsGate(w, planning, running)
 	w.Transitions = append(w.Transitions, engine.Transition{From: []string{phaseDesign}, To: planning, Label: "Passa alla pianificazione", Gates: []string{"coordinatore"}})
 	// Le valutazioni stanno sul progetto e sui suoi work package, non sulla richiesta: entrando in pianificazione
 	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package.

@@ -22,10 +22,11 @@ const (
 	CapCreatesProject   = "creates_project"   // crea il progetto dalla richiesta
 	CapManagesDocuments = "manages_documents" // gestisce il piano documentale
 	CapEditsDemand      = "edits_demand"      // modifica i dati della domanda
+	CapPlansPart        = "plans_part"        // pianifica la sua parte del progetto (il work package su cui ha il ruolo)
 )
 
 // Caps elenca le capacità booleane, nell'ordine in cui l'interfaccia le mostra.
-var Caps = []string{CapPlans, CapSingle, CapCreatesProject, CapManagesDocuments, CapEditsDemand}
+var Caps = []string{CapPlans, CapPlansPart, CapSingle, CapCreatesProject, CapManagesDocuments, CapEditsDemand}
 
 // RoleCaps è ciò che un ruolo dichiara di poter fare. Tutto è facoltativo.
 type RoleCaps struct {
@@ -34,6 +35,7 @@ type RoleCaps struct {
 	CreatesProject   bool `json:"creates_project,omitempty"`
 	ManagesDocuments bool `json:"manages_documents,omitempty"`
 	EditsDemand      bool `json:"edits_demand,omitempty"`
+	PlansPart        bool `json:"plans_part,omitempty"`
 	// AppointedBy: chi può assegnare il ruolo su un elemento. Voci: la chiave di un ruolo,
 	// «body:<tipo organo>», «team_lead» (il responsabile del team dell'elemento) o «admin».
 	// Vuoto: vale la regola di sempre (chi può modificare i ruoli dell'elemento).
@@ -56,6 +58,8 @@ func (c RoleCaps) Has(capability string) bool {
 		return c.ManagesDocuments
 	case CapEditsDemand:
 		return c.EditsDemand
+	case CapPlansPart:
+		return c.PlansPart
 	}
 	return false
 }
@@ -72,7 +76,9 @@ var DefaultRoleCaps = map[string]RoleCaps{
 	"program_manager": {Single: true},
 	// Il PM d'area: più persone sullo stesso progetto, ciascuna sul suo work package; lo nomina il
 	// referente del team del work package.
-	"area_pm": {AppointedBy: []string{"team_lead"}},
+	"area_pm": {PlansPart: true, AppointedBy: []string{"team_lead"}},
+	// Il referente del team pianifica la parte affidata al suo team, anche senza nominare un PM d'area.
+	"team_lead": {PlansPart: true},
 }
 
 // DefaultCapsOf restituisce le capacità predefinite di una chiave e se la chiave è tra quelle note.
@@ -103,7 +109,7 @@ func ParseRoleCaps(raw []byte) (RoleCaps, bool) {
 	return c, true
 }
 
-// MarshalRoleCaps scrive il JSON da salvare: sempre le cinque caselle esplicite (anche false), così un ruolo
+// MarshalRoleCaps scrive il JSON da salvare: sempre le caselle esplicite (anche false), così un ruolo
 // a cui l'amministratore ha tolto tutto non torna ai predefiniti.
 func MarshalRoleCaps(c RoleCaps) []byte {
 	by := c.AppointedBy
@@ -112,7 +118,7 @@ func MarshalRoleCaps(c RoleCaps) []byte {
 	}
 	b, _ := json.Marshal(map[string]any{
 		CapPlans: c.Plans, CapSingle: c.Single, CapCreatesProject: c.CreatesProject,
-		CapManagesDocuments: c.ManagesDocuments, CapEditsDemand: c.EditsDemand,
+		CapManagesDocuments: c.ManagesDocuments, CapEditsDemand: c.EditsDemand, CapPlansPart: c.PlansPart,
 		"appointed_by": by, "appoint_by": c.AppointBy,
 	})
 	return b

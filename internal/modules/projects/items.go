@@ -52,7 +52,12 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, p.ID); err != nil || !ok {
+	// Attività e milestone dentro una parte le aggiunge anche chi segue quella parte.
+	part := ""
+	if (in.Kind == TypeActivity || in.Kind == TypeMilestone) && in.ParentID != "" {
+		part = resolveID(ctx, tx, in.ParentID)
+	}
+	if ok, err := canPlanPart(ctx, tx, actor, p.ID, part); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	el, err := s.createItem(ctx, tx, actor, p.ID, in)
@@ -332,7 +337,7 @@ func (s *Service) SetDependencies(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	if err := s.replaceDeps(ctx, tx, actor, projectID, el.ID, deps); err != nil {
@@ -380,7 +385,7 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
 		// Il responsabile della voce corregge solo la stima.
 		if ok2, err2 := canUpdateItem(ctx, tx, actor, projectID, el); err2 != nil || !ok2 || in.Title != nil || in.PhaseID != nil || in.Mode != nil ||
 			in.TeamID != nil || in.ApplicationID != nil || in.SupplierID != nil || in.AssigneeID != nil || in.Weight != nil {
@@ -508,7 +513,7 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
 	// Un work package con SAL dichiarati o deliverable già consegnati non sparisce: fanno prova. Lo si annulla.
@@ -738,6 +743,8 @@ type ItemView struct {
 	Phase     *string `json:"phase"`
 	CanEdit   bool    `json:"can_edit"`
 	CanUpdate bool    `json:"can_update"` // avanzamento e date del proprio perimetro
+	// CanPlanPart: chi guarda pianifica dentro la parte (attività, milestone, stima) senza pianificare il progetto.
+	CanPlanPart bool `json:"can_plan_part"`
 	// Awaiting: il work package aspetta che il responsabile lo accetti (attesa_accettazione.go).
 	Awaiting *Awaiting `json:"awaiting,omitempty"`
 	// OwnEpics: gli id delle epic che hanno il work package come genitore: sono quelle che si possono staccare.
@@ -776,7 +783,11 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 			out.Phase = &name
 		}
 	}
-	if out.CanEdit, err = canPlan(ctx, tx, actor, projectID); err != nil {
+	// Sul work package modifica tutto chi pianifica il progetto; attività e milestone anche chi segue la parte.
+	if out.CanEdit, err = canPlanItem(ctx, tx, actor, projectID, el); err != nil {
+		return nil, err
+	}
+	if out.CanPlanPart, err = canPlanPart(ctx, tx, actor, projectID, partOf(el)); err != nil {
 		return nil, err
 	}
 	if out.CanUpdate, err = canUpdateItem(ctx, tx, actor, projectID, el); err != nil {

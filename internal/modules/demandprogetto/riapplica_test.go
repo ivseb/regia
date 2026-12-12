@@ -88,3 +88,21 @@ func TestRichiestaSiChiudeColProgetto(t *testing.T) {
 		t.Fatal("riapplicando non cambia più niente")
 	}
 }
+
+// Il progetto parte quando ogni area ha accettato la sua parte: il controllo sta sul passaggio all'esecuzione.
+func TestProgettoParteConLeParti(t *testing.T) {
+	w := &engine.Workflow{Transitions: []engine.Transition{
+		{From: []string{"In pianificazione"}, To: "In esecuzione", Gates: []string{"costo_nel_budget"}},
+		{From: []string{"Disegno"}, To: "In pianificazione"},
+		{From: []string{"In pianificazione"}, To: "In esecuzione", System: true},
+	}}
+	if !partsGate(w, "In pianificazione", "In esecuzione") {
+		t.Fatal("la prima volta il controllo si aggiunge")
+	}
+	if !slices.Contains(w.Transitions[0].Gates, gateParts) || len(w.Transitions[1].Gates) != 0 || len(w.Transitions[2].Gates) != 0 {
+		t.Fatalf("il controllo sta solo sul passaggio a mano verso l'esecuzione: %+v", w.Transitions)
+	}
+	if partsGate(w, "In pianificazione", "In esecuzione") {
+		t.Fatal("riapplicando non cambia più niente")
+	}
+}

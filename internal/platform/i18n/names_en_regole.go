@@ -17,9 +17,10 @@ func init() {
 		"Sul progetto nato senza richiesta: crea la richiesta d'origine (titolo e descrizione del progetto, stessa unità e stesso sponsor se ci sono), " +
 			"la collega al progetto e la lascia nella fase iniziale. Se il progetto ha già una richiesta, non fa nulla.": "On a project born without a request: creates the origin request (the project's title and description, same unit and same sponsor if any), " +
 			"links it to the project and leaves it in the initial phase. If the project already has a request, it does nothing.",
-		"Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)":         "Projects of the request already started (in progress, closing or closed)",
-		"Progetti della richiesta ancora aperti (né chiusi né annullati)":                    "Projects of the request still open (neither closed nor cancelled)",
-		"Costo pianificato del progetto (euro: la somma delle stime di costo degli impatti)": "Planned cost of the project (euro: the sum of the impacts' cost estimates)",
+		"Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)":           "Projects of the request already started (in progress, closing or closed)",
+		"Progetti della richiesta ancora aperti (né chiusi né annullati)":                      "Projects of the request still open (neither closed nor cancelled)",
+		"Costo pianificato del progetto (euro: la somma delle stime di costo delle sue parti)": "Planned cost of the project (euro: the sum of the cost estimates of its parts)",
+		"Parti del progetto che la loro area non ha ancora accettato":                          "Parts of the project not yet accepted by their area",
 	} {
 		if _, ok := namesEn[it]; !ok {
 			namesEn[it] = en

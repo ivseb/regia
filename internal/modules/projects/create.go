@@ -415,7 +415,9 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		return err
 	}
 	rows, err := tx.Query(ctx, `select x.element_id::text, e.title, ap.title, x.application_id::text, x.team_id::text,
-		x.estimate_effort_days::float8, e.start_at, e.due_at, coalesce(o.category, '')
+		x.estimate_effort_days::float8, e.start_at, e.due_at, coalesce(o.category, ''),
+		exists (select 1 from elements c join element_types ct on ct.tenant_id = c.tenant_id and ct.id = c.type_id and ct.key = 'epic'
+		         where c.tenant_id = e.tenant_id and c.parent_id = e.id and c.deleted_at is null)
 		from ext_impact x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -431,10 +433,11 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		effort                *float64
 		start, end            *time.Time
 		cat                   string
+		hasWork               bool
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (imp, error) {
 		var i imp
-		err := r.Scan(&i.id, &i.title, &i.app, &i.appID, &i.team, &i.effort, &i.start, &i.end, &i.cat)
+		err := r.Scan(&i.id, &i.title, &i.app, &i.appID, &i.team, &i.effort, &i.start, &i.end, &i.cat, &i.hasWork)
 		return i, err
 	})
 	if err != nil {
@@ -454,8 +457,12 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 				return err
 			}
 		}
-		// Lo stato segue quello dell'impatto: avviato, chiuso o annullato.
+		// Lo stato segue quello dell'impatto: avviato, chiuso o annullato. Un impatto in analisi o stimato non è
+		// lavoro avviato: finché sotto non c'è un'epic del team, la parte nasce da pianificare e l'area la accetta.
 		target := map[string]string{"in_progress": "In corso", "done": "Completato", "cancelled": "Annullato"}[i.cat]
+		if i.cat == "in_progress" && !i.hasWork {
+			target = ""
+		}
 		if target != "" {
 			if err := forceState(ctx, tx, wp.ID, TypeWorkPackage, target); err != nil {
 				return err

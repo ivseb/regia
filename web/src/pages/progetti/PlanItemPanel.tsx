@@ -15,6 +15,7 @@ import { SupplierPanel } from "./SupplierPanel";
 import { modeLock } from "./plan-logic";
 import { useClaimName, useConflictText } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
+import { PartPanel } from "./ParteProgetto";
 import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
@@ -65,6 +66,9 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const phases = plan.data?.phases ?? [];
   const canEdit = item.can_edit;
   const activities = siblings.filter((x) => x.kind === "plan_activity" && x.parent_id === item.id);
+  const milestones = siblings.filter((x) => x.kind === "milestone" && x.parent_id === item.id);
+  // Chi segue la parte la pianifica (attività, milestone, stima) anche senza pianificare il progetto.
+  const canPart = canEdit || item.can_plan_part;
   const wp = item.kind === "work_package";
   const lock = wp ? modeLock(item, siblings) : null;
 
@@ -155,7 +159,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
         {item.kind !== "milestone" && (
           <Row label={t("progetti.voci.estimate")}>
             <span className="flex items-center gap-2">
-              <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canEdit || busy} onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })} />
+              <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canPart || busy} onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })} />
               <span className="text-muted">{t("progetti.voci.estimateUnit")}</span>
             </span>
           </Row>
@@ -198,6 +202,8 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           </ul>
         </section>
       )}
+
+      {wp && <PartPanel item={item} milestones={milestones} busy={busy} run={run} />}
 
       {wp && item.delivery_mode === "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} />}
 
@@ -244,7 +250,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
               </li>
             ))}
           </ul>
-          {canEdit && <AddActivity busy={busy} onAdd={(title) => run(() => projectsApi.createItem(item.project.key, { kind: "plan_activity", parent_id: item.id, title }))} />}
+          {canPart && <AddActivity busy={busy} onAdd={(title) => run(() => projectsApi.createItem(item.project.key, { kind: "plan_activity", parent_id: item.id, title }))} />}
         </section>
       )}
 
@@ -278,7 +284,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           />
         </section>
       )}
-      {!canEdit && !item.can_update && <p className="m-0 text-[12px] text-muted">{t("progetti.voci.readOnly")}</p>}
+      {!canPart && !item.can_update && <p className="m-0 text-[12px] text-muted">{t("progetti.voci.readOnly")}</p>}
       <ErrorNote error={err} />
     </div>
   );

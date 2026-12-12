@@ -17,6 +17,8 @@ export default {
   "errors.validation.projects.request_not_approved": "La richiesta non è ancora approvata: diventa un progetto dopo l'approvazione.",
   "errors.validation.projects.template": "Modello di progetto non ammesso: agile, a cascata, misto o commessa.",
   "errors.validation.projects.weight": "Il peso deve essere maggiore di zero.",
+  "errors.validation.projects.part_amount": "L'importo non può essere negativo.",
+  "errors.validation.projects.part_over_budget": "Le quote assegnate alle parti superano il budget approvato del progetto. Riduci questa quota o un'altra, oppure chiedi una nuova versione del budget.",
   "errors.validation.projects.xdep_same": "La milestone è di questo progetto: usa le dipendenze del piano.",
   "errors.validation.projects.xdep_item": "La voce non è di questo progetto.",
   "errors.validation.projects.xdep_need": "Indica la data che serve oppure la voce che dipende.",

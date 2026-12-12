@@ -6,7 +6,7 @@ import { adminApi, type RoleCapabilities, type StakeholderRole } from "../adminA
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 
-const CAPS = ["plans", "single", "creates_project", "manages_documents", "edits_demand"] as const;
+const CAPS = ["plans", "plans_part", "single", "creates_project", "manages_documents", "edits_demand"] as const;
 
 /** Il «?»: apre e chiude una frase semplice sotto il titolo. */
 function Aiuto({ label, children }: { label: string; children: string }) {

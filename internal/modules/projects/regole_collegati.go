@@ -72,7 +72,11 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 
 	eng.Facts(TypeProject, s.plannedCostFact)
 	eng.DescribeFacts(TypeProject, engine.FactInfo{Key: FactPlannedCost,
-		Name: "Costo pianificato del progetto (euro: la somma delle stime di costo degli impatti)", Kind: "number", Example: "50000"})
+		Name: "Costo pianificato del progetto (euro: la somma delle stime di costo delle sue parti)", Kind: "number", Example: "50000"})
+
+	eng.Facts(TypeProject, s.partsToAcceptFact)
+	eng.DescribeFacts(TypeProject, engine.FactInfo{Key: FactPartsToAccept,
+		Name: "Parti del progetto che la loro area non ha ancora accettato", Kind: "number", Example: "0"})
 
 	eng.Facts(RequestType, s.startedProjectsFact)
 	eng.DescribeFacts(RequestType, engine.FactInfo{Key: FactStartedProjects,
@@ -103,11 +107,22 @@ func linkedIDs(ctx context.Context, tx pgx.Tx, q, id string) ([]string, error) {
 // d'origine, in euro. Senza stime il fatto manca: «costo_pianificato: assente».
 func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	var cents *int64
-	if err := tx.QueryRow(ctx, `select sum(x.estimate_cost_cents) from ext_impact x
+	// Ogni parte conta con la stima scritta da chi la segue; se manca, con quella dell'area toccata da cui nasce.
+	// Le aree toccate che non sono ancora una parte del progetto contano con la loro stima.
+	if err := tx.QueryRow(ctx, `select sum(c) from (
+		select coalesce(w.estimate_cost_cents, x.estimate_cost_cents) c from ext_work_package w
+		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = w.impact_id
+		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'
+		union all
+		select x.estimate_cost_cents from ext_impact x
 		join project_requests pr on pr.tenant_id = x.tenant_id and pr.request_id = x.request_id and pr.project_id = $1
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where coalesce(o.category, '') <> 'cancelled'`, el.ID).Scan(&cents); err != nil {
+		where coalesce(o.category, '') <> 'cancelled' and not exists (select 1 from ext_work_package w
+			join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null
+			where w.project_id = $1 and w.impact_id = x.element_id)) s`, el.ID).Scan(&cents); err != nil {
 		return err
 	}
 	if cents != nil {

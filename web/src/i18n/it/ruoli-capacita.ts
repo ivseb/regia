@@ -8,6 +8,8 @@ export default {
   "ruoli.aiuto.testo": "Spunta ciò che questo ruolo può fare sugli oggetti dove è assegnato. Il nome del ruolo non conta: contano le caselle. Le caselle di partenza fanno ciò che questi ruoli facevano da sempre.",
   "ruoli.cap.plans": "Può pianificare il progetto",
   "ruoli.cap.plans.aiuto": "Modifica il piano e decide su avanzamenti e consegne dei progetti dove ha il ruolo.",
+  "ruoli.cap.plans_part": "Può pianificare la sua parte del progetto",
+  "ruoli.cap.plans_part.aiuto": "Sul work package dove ha il ruolo aggiunge attività e milestone e scrive la stima di costo. Il resto del progetto resta a chi lo coordina.",
   "ruoli.cap.single": "Ne basta uno per oggetto",
   "ruoli.cap.single.aiuto": "Su ogni oggetto il ruolo ha un solo titolare: assegnarlo a un'altra persona sostituisce chi c'era, e serve dire perché.",
   "ruoli.cap.creates_project": "Può creare il progetto dalla richiesta",

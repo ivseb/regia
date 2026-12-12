@@ -339,6 +339,8 @@ export type PlanItemView = PlanItem & {
   can_edit: boolean;
   /** Il responsabile della voce aggiorna avanzamento e date del suo perimetro. */
   can_update: boolean;
+  /** Chi guarda pianifica dentro la parte (attività, milestone, stima) anche senza pianificare il progetto. */
+  can_plan_part: boolean;
   /** Id delle epic che hanno il work package come genitore: sono quelle che si staccano a mano. */
   own_epics: string[];
   /** Il work package aspetta che il responsabile lo accetti: chi (nomi) e di quale team. */
@@ -346,6 +348,42 @@ export type PlanItemView = PlanItem & {
 };
 
 export type Change = { id: string; key: string; start: string; end: string; cause: "moved" | "cascade" | "auto" };
+
+/** Un ruolo che segue la parte del progetto, con chi lo ha. */
+export type PartRole = { key: string; name: string; holders: string[] };
+/** La parte del progetto (work package) vista da chi ne tiene i conti (modules/projects/parte.go). */
+export type Part = {
+  id: string;
+  key: string;
+  title: string;
+  state: string;
+  state_category: string;
+  team: string | null;
+  accepted: boolean;
+  roles: PartRole[];
+  /** Stima di costo: quella scritta sulla parte; se manca, quella dell'area toccata da cui nasce. */
+  estimate_cost_cents: number | null;
+  estimate_from_area: boolean;
+  budget_cents: number | null;
+  actual_cents: number;
+  committed_cents: number;
+  milestones: number;
+  can_plan: boolean;
+};
+export type Parts = {
+  project: Ref;
+  currency: string;
+  parts: Part[];
+  budget_cents: number;
+  estimate_cents: number;
+  actual_cents: number;
+  approved_cents: number | null;
+  to_accept: number;
+  /** Chi guarda assegna le quote (pianifica il progetto). */
+  can_assign: boolean;
+  can_see_money: boolean;
+};
+export type PartMoney = { estimate_cost_cents?: number; budget_cents?: number; clear?: ("estimate_cost_cents" | "budget_cents")[] };
 
 export type ProgressEntry = { id: string; date: string; percent: number; note: string; member: string | null; created_at: string };
 
@@ -714,6 +752,10 @@ export const projectsApi = {
   item: (id: string) => call<PlanItemView>("GET", `/plan-items/${q(id)}`).then((it) => ({ ...it, ...veilItem(it) })),
   updateItem: (id: string, p: ItemPatch) => call<PlanItemView>("PATCH", `/plan-items/${q(id)}`, p),
   deleteItem: (id: string) => call<void>("DELETE", `/plan-items/${q(id)}`),
+  /** Le parti del progetto con stime, quote e consumato. */
+  parts: (ref: string) => call<Parts>("GET", `/projects/${q(ref)}/parts`),
+  part: (id: string) => call<Parts>("GET", `/plan-items/${q(id)}/part`),
+  setPart: (id: string, m: PartMoney) => call<Parts>("PUT", `/plan-items/${q(id)}/part`, m),
   schedule: (id: string, start: string, end: string, cascade = true) => call<{ changes: Change[] }>("PUT", `/plan-items/${q(id)}/schedule`, { start, end, cascade }),
   setDeps: (id: string, deps: DepInput[]) => call<PlanItemView>("PUT", `/plan-items/${q(id)}/dependencies`, { depends_on: deps }),
   progress: (id: string) => call<{ items: ProgressEntry[] }>("GET", `/plan-items/${q(id)}/progress`),
@@ -834,6 +876,8 @@ export const projectKeys = {
   plan: (ref: string) => ["project-plan", ref] as const,
   overview: (ref: string) => ["project-overview", ref] as const,
   item: (id: string) => ["plan-item", id] as const,
+  parts: (ref: string) => ["project-parts", ref] as const,
+  part: (id: string) => ["plan-item-part", id] as const,
   baselines: (ref: string) => ["project-baselines", ref] as const,
   changeRequests: (ref: string) => ["project-change-requests", ref] as const,
   ofRequest: (ref: string) => ["request-project", ref] as const,

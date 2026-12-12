@@ -56,9 +56,10 @@ var remedyFacts = map[string]Remedy{
 	"inizio_previsto":    {Kind: "estimate"},
 	"fine_prevista":      {Kind: "estimate"},
 	// Regole tra richiesta e progetto (modules/projects): dati calcolati, non campi da compilare.
-	"progetti_avviati":  {Kind: "project"},
-	"progetti_aperti":   {Kind: "project"},
-	"costo_pianificato": {Kind: "tab", Target: "piano"},
+	"progetti_avviati":   {Kind: "project"},
+	"progetti_aperti":    {Kind: "project"},
+	"costo_pianificato":  {Kind: "tab", Target: "piano"},
+	"parti_da_accettare": {Kind: "tab", Target: "wp"},
 	// Ciclo del rischio (modules/risk, riskFacts): si rimedia nel modulo «Valuta e tratta».
 	"punteggio_inerente":   {Kind: "risk_assessment"},
 	"punteggio_residuo":    {Kind: "risk_assessment"},

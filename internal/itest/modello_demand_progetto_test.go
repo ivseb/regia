@@ -360,6 +360,50 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if _, err := d.Owner.Exec(ctx, `update ext_impact set estimate_cost_cents = 900000 where tenant_id = $1 and element_id::text = $2`, e.tenID, imID); err != nil {
 		t.Fatal(err)
 	}
+	// --- La parte del progetto è lo strumento di chi la segue -----------------------------------------
+	// Il costo sta nel budget, ma l'area non ha ancora accettato la sua parte: il progetto non parte.
+	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	if !strings.Contains(r["detail"].(string), "accettato la sua parte") {
+		t.Fatalf("il progetto parte solo quando ogni area ha accettato la sua parte: %v", r)
+	}
+	// Chi coordina coinvolge il team, il responsabile del team accetta.
+	wpID := admin.do("GET", "/api/v1/elements/"+wpKey, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
+	move(admin, wpID, "Proposto", http.StatusOK)
+	move(lead, wpID, "Accettato", http.StatusOK)
+	// Il PM d'area (nominato sopra dal responsabile del team) pianifica dentro la sua parte, e solo lì.
+	items, part := "/api/v1/projects/"+pk+"/items", "/api/v1/plan-items/"+wpKey+"/part"
+	ms := estraneo.do("POST", items, map[string]any{"kind": "milestone", "parent_id": wpKey, "title": "Collaudo dell'area", "date": "2027-03-31"}, http.StatusCreated)
+	estraneo.do("PATCH", "/api/v1/plan-items/"+ms["key"].(string), map[string]any{"title": "Collaudo dell'area concluso"}, http.StatusOK)
+	estraneo.do("POST", items, map[string]any{"kind": "milestone", "title": "Del progetto", "date": "2027-04-30"}, http.StatusForbidden)
+	estraneo.do("POST", items, map[string]any{"kind": "work_package", "title": "Un'altra parte"}, http.StatusForbidden)
+	estraneo.do("PATCH", "/api/v1/plan-items/"+wpKey, map[string]any{"title": "Rinominata da chi la segue"}, http.StatusForbidden)
+	membro.do("POST", items, map[string]any{"kind": "milestone", "parent_id": wpKey, "title": "Di un estraneo", "date": "2027-03-31"}, http.StatusForbidden)
+	// La stima di costo la scrive chi segue la parte; la quota di budget la assegna chi coordina, dentro il budget approvato.
+	estraneo.do("PUT", part, map[string]any{"estimate_cost_cents": 2000000}, http.StatusOK)
+	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	if !strings.Contains(r["detail"].(string), "supera il budget approvato della richiesta") {
+		t.Fatalf("il costo pianificato è la stima scritta sulla parte: %v", r)
+	}
+	estraneo.do("PUT", part, map[string]any{"estimate_cost_cents": 800000}, http.StatusOK)
+	estraneo.do("PUT", part, map[string]any{"budget_cents": 800000}, http.StatusForbidden)
+	if r = admin.do("PUT", part, map[string]any{"budget_cents": 999999999}, http.StatusUnprocessableEntity); r["code"] != "validation.projects.part_over_budget" {
+		t.Fatalf("le quote non superano il budget approvato: %v", r)
+	}
+	one := obj(list(admin.do("PUT", part, map[string]any{"budget_cents": 850000}, http.StatusOK)["parts"])[0])
+	if one["budget_cents"] != float64(850000) || one["estimate_cost_cents"] != float64(800000) || one["accepted"] != true || one["milestones"] != float64(1) {
+		t.Fatalf("la parte con stima, quota e milestone: %v", one)
+	}
+	if rs, _ := json.Marshal(one["roles"]); !strings.Contains(string(rs), `"key":"area_pm"`) || !strings.Contains(string(rs), `"holders":["`) {
+		t.Fatalf("la parte dice chi la segue: %s", rs)
+	}
+	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["to_accept"] != float64(0) || all["budget_cents"] != float64(850000) {
+		t.Fatalf("il quadro delle parti del progetto: %v", all)
+	}
+	// Con l'accettazione della parte si aprono le valutazioni del work package: non sono ciò che questo giro prova.
+	if _, err := d.Owner.Exec(ctx, `update ext_review set stage = 'cancelled' where tenant_id = $1 and (project_id::text = $2
+		or work_package_id in (select element_id from ext_work_package where project_id::text = $2))`, e.tenID, pid); err != nil {
+		t.Fatal(err)
+	}
 	move(admin, pid, "In esecuzione", http.StatusOK)
 	if s := state(t, admin, key); s != "In esecuzione" {
 		t.Fatalf("la richiesta deve seguire il progetto: %s", s)

@@ -8,6 +8,7 @@ import { EmptyState } from "../../emptyState";
 import { Select } from "../../select";
 import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
+import { PartsSummary } from "./ParteProgetto";
 import { ConflictChip, ItemLink, PendingChip, ProgressBar, useConflictText } from "./shared";
 
 function usePlan(refKey: string) {
@@ -150,6 +151,7 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
   return (
     <div className="flex flex-col gap-4">
       <WorkPackagesHow />
+      <PartsSummary refKey={refKey} />
       <div className="flex max-w-xs flex-col gap-1">
         <label className="label text-muted" htmlFor="wp-mode">
           {t("progetti.tables.filterMode")}
