@@ -108,7 +108,9 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     await expect(riq.getByRole("heading", { name: "La richiesta del business", level: 3 })).toBeVisible();
     await expect(riq.getByRole("link", { name: new RegExp(titolo) })).toBeVisible();
     await expect(riq).toContainText("Fase:");
-    await expect(riq.getByRole("heading", { name: "Contesto" })).toBeVisible();
+    // La descrizione è la stessa del progetto nato dalla richiesta: sta in testa alla scheda e nel riquadro non si ripete.
+    await expect(riq.getByRole("heading", { name: "Contesto" })).toHaveCount(0);
+    await expect(page.getByText("tre cartelle").first()).toBeVisible();
     await expect(riq).toContainText("per tutti gli uffici");
     await expect(riq.getByRole("button", { name: /Modifica|Aggiungi/ })).toHaveCount(0);
     await foto(page, "progetto");

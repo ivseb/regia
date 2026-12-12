@@ -32,11 +32,13 @@ type Heading = "h4" | "h5";
 type Section = { id: string; title: string; text: string; can: boolean; missing: boolean; field?: FieldView };
 type Fact = { id: string; label: string; value: string };
 
-function useModel(detail: ElementDetail, editable: boolean) {
+/** skipBody: testo già mostrato altrove nella pagina (la descrizione del progetto nato dalla richiesta): non si ripete. */
+function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
   const t = useT();
   const mayEdit = useCanEditData(detail);
   const can = editable && mayEdit;
-  const body = detail.element.body_text ?? "";
+  const own = detail.element.body_text ?? "";
+  const body = skipBody.trim() && own.trim() === skipBody.trim() ? "" : own;
   const sections: Section[] = [
     { id: "descrizione", title: t("cosa.description"), text: body.trim() ? body : "", can, missing: false },
     ...fieldsInBox(detail).map((f) => {
@@ -180,7 +182,7 @@ export function CosaSiChiede({ detail }: { detail: ElementDetail }) {
 
 type Req = { id: string; key: string; title: string; state: string; restricted?: boolean };
 
-function RichiestaLetta({ r }: { r: Req }) {
+function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
   const t = useT();
   // Stessa chiave della scheda della richiesta: se è già stata aperta non si rilegge. Senza diritto di lettura (403, 404)
   // restano il titolo e la fase, senza errore.
@@ -200,13 +202,13 @@ function RichiestaLetta({ r }: { r: Req }) {
         )}
         {!r.restricted && <span className="text-[12.5px] text-muted">{t("cosa.project.phase", { phase: r.state })}</span>}
       </div>
-      {q.data && <LettaCorpo detail={q.data} />}
+      {q.data && <LettaCorpo detail={q.data} skipBody={skipBody} />}
     </li>
   );
 }
 
-function LettaCorpo({ detail }: { detail: ElementDetail }) {
-  const model = useModel(detail, false);
+function LettaCorpo({ detail, skipBody }: { detail: ElementDetail; skipBody: string }) {
+  const model = useModel(detail, false, skipBody);
   if (model.sections.length === 0 && model.facts.length === 0) return null;
   return <Documento detail={detail} model={model} clamp heading="h5" />;
 }
@@ -231,14 +233,17 @@ function RigaBR({ projectKey }: { projectKey: string }) {
 /** Panoramica del progetto: «La richiesta del business», una voce per ogni richiesta da cui nasce. Senza richieste, niente. */
 export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]; projectKey?: string }) {
   const t = useT();
+  // La descrizione del progetto nato dalla richiesta è la stessa della richiesta: sta già in testa alla scheda.
+  const prj = useQuery({ queryKey: ["element", projectKey], queryFn: () => api.element(projectKey ?? ""), enabled: !!projectKey && requests.length > 0, retry: false });
   if (requests.length === 0) return null;
+  const skipBody = prj.data?.element.body_text ?? "";
   return (
     <section className="flex max-w-3xl flex-col gap-2" aria-label={t("cosa.project.title")} data-testid="richiesta-del-business-riquadro">
       <SectionTitle>{t("cosa.project.title")}</SectionTitle>
       {projectKey && <RigaBR projectKey={projectKey} />}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {requests.map((r) => (
-          <RichiestaLetta key={r.id} r={r} />
+          <RichiestaLetta key={r.id} r={r} skipBody={skipBody} />
         ))}
       </ul>
     </section>

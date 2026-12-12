@@ -50,7 +50,7 @@ const (
 	templateKey  = "br_requisiti_business"
 	notes        = "Dal demand al progetto"
 	policyName   = "Approvazione dello stage-gate (verifica del budget)"
-	costGateMsg  = "Il costo pianificato supera il budget approvato della richiesta: riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
+	costGateMsg  = "Il costo pianificato manca o supera il budget approvato della richiesta: stima le parti del progetto, poi riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
 	requestProc  = "demand_standard"
 	projectProc  = "project_standard"
 	defaultRowBy = "pmo_progetto,project_manager"
@@ -610,7 +610,7 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 			t.Gates = append(t.Gates, "costo_nel_budget")
 		}
 		// Sospendere o annullare vale anche dal disegno.
-		if t.To != planning && !t.System && slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, planning) }) && !slices.Contains(t.From, phaseDesign) {
+		if t.To != planning && !strings.EqualFold(t.To, running) && !t.System && slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, planning) }) && !slices.Contains(t.From, phaseDesign) {
 			t.From = append(t.From, phaseDesign)
 		}
 	}
