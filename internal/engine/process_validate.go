@@ -419,7 +419,11 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 			}
 		}
 	}
-	return ps, nil
+	more, err := s.validateLinked(ctx, tx, w, typeID)
+	if err != nil {
+		return nil, err
+	}
+	return append(ps, more...), nil
 }
 
 // Guards elenca i controlli registrati dai moduli (per l'editor dei gate).

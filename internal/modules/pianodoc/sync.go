@@ -271,6 +271,9 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 		}
 		vars["progetto."+k] = strings.Join(parts, ", ")
 	}
+	if err := s.requestVars(ctx, tx, proj.ID, vars); err != nil {
+		return err
+	}
 	pv, err := s.kb.CreatePlanPage(ctx, tx, act, knowledgeInput(space, fmt.Sprintf("%s · %s: %s", proj.Key, proj.Title, r.Name), r.Template, vars, proj.ID))
 	if err != nil {
 		return err

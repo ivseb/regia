@@ -1,17 +1,49 @@
 // Frasi delle regole «Quando… allora…» (docs/sviluppo/regole-frase.md): funzioni pure, senza
 // React, provate con `pnpm test`. L'editor (RuleSentence.tsx) le usa per l'elenco e per i menu.
 // Gli eventi sono quelli del motore (internal/engine/automation.go): create, enter:<fase>,
-// exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>.
+// exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>,
+// linked:enter:<fase | significato:<chiave> | categoria:<categoria>> (un elemento collegato entra in una fase).
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";
-import type { tr } from "../../i18n/core.ts";
-import { describeCondition, splitOn } from "./model.ts";
+import type { Key, tr } from "../../i18n/core.ts";
+import { CATEGORIES, describeCondition, splitOn } from "./model.ts";
+import { MEANING_NAME } from "./significati.ts";
 
 type T = typeof tr;
 
 /** Azioni offerte a frase, nell'ordine del menu. Le altre azioni di una regola restano modificabili a campi. */
-export const SENTENCE_ACTIONS = ["open_review", "apply_baseline", "assign_role", "set_field", "set_phase", "notify", "add_comment", "create_linked", "webhook"] as const;
+export const SENTENCE_ACTIONS = [
+  "open_review",
+  "apply_baseline",
+  "assign_role",
+  "set_field",
+  "set_phase",
+  "notify",
+  "add_comment",
+  "create_linked",
+  "webhook",
+  "create_project",
+  "set_linked_phase",
+  "register_in_portfolio",
+] as const;
 export type SentenceAction = (typeof SENTENCE_ACTIONS)[number];
 export const isSentence = (kind: string): kind is SentenceAction => (SENTENCE_ACTIONS as readonly string[]).includes(kind);
+
+/** Elementi che hanno un elemento collegato (la richiesta e il suo progetto): per loro valgono l'evento «linked:» e le azioni sul collegato. */
+export const LINKED_TYPES = ["business_request", "project"] as const;
+/** Le azioni che hanno senso solo su certi tipi di elemento: le altre valgono per tutti. */
+const ACTION_TYPES: Partial<Record<SentenceAction, readonly string[]>> = {
+  create_project: ["business_request"],
+  register_in_portfolio: ["project"],
+  set_linked_phase: LINKED_TYPES,
+};
+/** Dice se l'azione si offre nel processo di quel tipo di elemento. */
+export const actionFits = (kind: string, typeKey: string | undefined): boolean => {
+  const only = ACTION_TYPES[kind as SentenceAction];
+  return !only || !typeKey || only.includes(typeKey);
+};
+/** Il nome dell'azione nel menu. */
+export const actionTypeKey = (kind: string): Key => (isNewKind(kind) ? (`regole.tipo.${kind}` as Key) : (`configurazione.regole.tipo.${kind}` as Key));
+const isNewKind = (kind: string) => kind === "create_project" || kind === "set_linked_phase" || kind === "register_in_portfolio";
 
 export type RuleRefs = {
   reviewTypes: { key: string; name: string; scope: string }[];
@@ -46,6 +78,8 @@ export type RuleEvent =
   | { kind: "at"; date: string; offset: number }
   /** weekday 0 = ogni giorno, 1-7 = lunedì…domenica. */
   | { kind: "every"; weekday: number }
+  /** Un elemento collegato entra in una fase: per nome, per significato o per categoria. */
+  | { kind: "linked"; mode: "phase" | "meaning" | "category"; value: string }
   | { kind: "unknown"; raw: string };
 
 /** Scarto massimo, in giorni, di un evento «at:» (come nel motore). */
@@ -80,6 +114,13 @@ export function parseEvent(on: string): RuleEvent {
       if (KEY_RE.test(date) && Number.isInteger(n) && Math.abs(n) <= MAX_OFFSET_DAYS) return { kind, date, offset: n };
       break;
     }
+    case "linked": {
+      const v = rest.startsWith("enter:") ? rest.slice(6).trim() : "";
+      if (!v) break;
+      if (v.startsWith("significato:")) return { kind, mode: "meaning", value: v.slice(12) };
+      if (v.startsWith("categoria:")) return { kind, mode: "category", value: v.slice(10) };
+      return { kind, mode: "phase", value: v };
+    }
     case "every": {
       if (rest === "day") return { kind, weekday: 0 };
       const m = /^week:([1-7])$/.exec(rest);
@@ -106,6 +147,8 @@ export function formatEvent(ev: RuleEvent): string {
       return `at:${ev.date}:${ev.offset}`;
     case "every":
       return ev.weekday ? `every:week:${ev.weekday}` : "every:day";
+    case "linked":
+      return `linked:enter:${ev.mode === "meaning" ? "significato:" : ev.mode === "category" ? "categoria:" : ""}${ev.value}`;
   }
   return ev.raw;
 }
@@ -143,6 +186,19 @@ function dateName(t: T, key: string, names: Names): string {
 
 const nameOf = (list: NamedKey[] | undefined, key: string | undefined, none: string) => (key ? (list?.find((x) => x.key === key)?.name ?? key) : none);
 
+/** Il nome di ciò che l'evento «linked:» aspetta: il significato o la categoria in parole, la fase com'è scritta. */
+export function linkedValueName(t: T, ev: Extract<RuleEvent, { kind: "linked" }>): string {
+  if (ev.mode === "meaning") return MEANING_NAME[ev.value] ? t(MEANING_NAME[ev.value]) : ev.value;
+  if (ev.mode === "category") return CATEGORIES.find((c) => c.key === ev.value)?.name ?? ev.value;
+  return ev.value;
+}
+
+/** Il nome di una fase indicata per significato («significato:esecuzione»), o la fase com'è scritta. */
+export function phaseRefName(t: T, ref: string): string {
+  const m = ref.startsWith("significato:") ? ref.slice(12) : "";
+  return m && MEANING_NAME[m] ? t(MEANING_NAME[m]) : ref;
+}
+
 /** L'evento in parole: «si crea», «entra nella fase «X»», «mancano 30 giorni a «Scadenza»», «ogni lunedì». */
 export function eventPhrase(t: T, on: string, names: Names = {}): string {
   const ev = parseEvent(on);
@@ -167,6 +223,8 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
     }
     case "every":
       return ev.weekday ? t("configurazione.regole.evento.everyWeek", { day: t(WEEKDAYS[ev.weekday - 1]) }) : t("configurazione.regole.evento.everyDay");
+    case "linked":
+      return t(`regole.evento.collegato.${ev.mode}`, { value: linkedValueName(t, ev) });
   }
   return ev.raw.trim() || t("configurazione.regole.chi.nessuno");
 }
@@ -255,6 +313,12 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     }
     case "webhook":
       return t("configurazione.regole.azione.webhook", { name: p.webhook || none });
+    case "create_project":
+      return t("regole.azione.create_project");
+    case "register_in_portfolio":
+      return t("regole.azione.register_in_portfolio");
+    case "set_linked_phase":
+      return t(p.phase?.startsWith("significato:") ? "regole.azione.set_linked_phaseSignificato" : "regole.azione.set_linked_phase", { phase: p.phase ? phaseRefName(t, p.phase) : none });
     case "set_phase": {
       const phase = p.phase || none;
       return p.comment?.trim() ? t("configurazione.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) }) : t("configurazione.regole.azione.set_phase", { phase });

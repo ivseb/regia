@@ -116,6 +116,8 @@ type Hooks struct {
 	ApplicationChanged []ApplicationChangedFunc
 	// VariantChanged: reazioni dei moduli allo spostamento su un'altra variante di processo (variante.go).
 	VariantChanged []VariantChangedFunc
+	// Linked: come si trovano gli elementi collegati a quelli di un tipo (collegati.go).
+	Linked map[string][]LinkedFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione
@@ -168,7 +170,7 @@ type Service struct {
 }
 
 func New() *Service {
-	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}}}
+	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}, Linked: map[string][]LinkedFunc{}}}
 	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variante.go).
 	s.OnFieldsChanged(s.variantOnChange)
 	return s

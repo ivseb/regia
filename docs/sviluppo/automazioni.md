@@ -14,6 +14,9 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 | `at:<data>:<±giorni>` | N giorni prima (negativo) o dopo (positivo) una data dell'elemento; `0` = il giorno stesso |
 | `every:day` | ogni giorno |
 | `every:week:<1-7>` | ogni settimana, nel giorno indicato (1 = lunedì … 7 = domenica) |
+| `linked:enter:<fase>` / `linked:enter:significato:<chiave>` / `linked:enter:categoria:<categoria>` | un elemento collegato (la richiesta di un progetto, i progetti di una richiesta, via `project_requests`) entra in una fase, per nome, per significato o per categoria |
+
+**Elementi collegati.** I moduli registrano chi è collegato con `Service.LinkedElements(tipo, fn)`; oggi il modulo progetti lo fa per richiesta e progetto. Le regole `linked:` scattano subito dopo le `enter:` del passaggio, sull'elemento collegato, e rispettano il limite di catena. Un passaggio nato da una regola `linked:` non fa scattare altre regole `linked:` (nessun ciclo). Le regole `projectMoved` e `requestMoved` scritte nel codice restano com'erano: se il processo non usa le regole nuove non cambia nulla.
 
 **Cambio di campo.**
 - Scatta solo se il valore salvato cambia davvero: riscrivere lo stesso valore non fa scattare nulla.
@@ -37,6 +40,9 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 | `add_comment` | `params.text` (modello) | commento sull'elemento: l'autore è chi ha causato l'evento, oppure nessuno («Automazione») |
 | `create_linked` | `params.type`, `params.title` (modello), `params.relation`, `params.direction` = `out` (predefinito) \| `in`, `params.space` (vuoto = lo spazio dell'elemento) | crea un elemento collegato con la relazione; l'elemento nuovo avvia il suo processo |
 | `webhook` | `params.webhook` (nome di un webhook configurato) | manda l'evento `automation.rule` solo a quel webhook |
+| `create_project` | nessuno | sulla richiesta: crea il progetto come la creazione a mano (`fromRequest`); nulla se ne ha già uno o se non è approvata |
+| `set_linked_phase` | `params.phase` (nome o `significato:<chiave>`), `params.comment` (modello, facoltativo) | porta gli elementi collegati nella fase; chi non può fare il passaggio si salta, annotato nella storia come «non applicata: …» |
+| `register_in_portfolio` | nessuno | sul progetto senza richiesta: crea la richiesta d'origine (titolo e descrizione del progetto, stessa unità e sponsor se ci sono), la collega e la lascia nella fase iniziale; nulla se il progetto ha già una richiesta |
 | `set_phase` | `params.phase` (nome della fase), `params.comment` (modello, facoltativo) | porta l'elemento nella fase con un passaggio ammesso (`actSetPhase`) |
 
 **Set_phase** («Cambia fase») chiama `Service.Transition` con `TransitionOpts{Rule: true}`:
@@ -69,6 +75,10 @@ Validazione: `validation.rule.phase_target_unknown` se la fase non esiste; un av
 - sono segnaposto e basta, senza logica: uno sconosciuto diventa vuoto.
 
 **«Aggiungi requisito»** non è un'azione a sé. Lo coprono `apply_baseline` (anche una baseline di un solo requisito) e `create_linked`.
+
+## Confronto tra due dati
+
+Nelle condizioni (`when` dei passaggi, gate, regole) il termine di confronto può essere un altro dato dello stesso elemento, tra graffe: `stima_max: <= {budget_approvato}` (con `>`, `>=`, `<`, `<=`; `chiave: {altro}` per l'uguaglianza). Numeri, date e testi si confrontano come le costanti; se uno dei due dati manca la clausola è falsa (vera con la negazione). In pubblicazione il dato tra graffe deve esistere tra i dati del tipo: altrimenti errore `validation.rule.ref_unknown`. Il progetto espone `budget_approvato` e `costo_pianificato` (somma delle stime di costo degli impatti delle richieste d'origine).
 
 ## Garanzie
 

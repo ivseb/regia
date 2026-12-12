@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
@@ -27,6 +28,8 @@ func (s *Server) projectsInit() {
 		return
 	}
 	s.proj = projects.Register(s.eng, s.approvals)
+	// Regole tra richiesta e progetto: eventi «linked:», create_project, register_in_portfolio, costo_pianificato.
+	s.proj.RegisterLinkedRules(s.retroRequest())
 	s.proj.Budget = s.projectBudget
 	s.proj.Epic = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef string) (*engine.Element, error) {
 		return s.work.CreateEpicFor(ctx, tx, actor, wpRef)
@@ -39,6 +42,21 @@ func (s *Server) projectsInit() {
 	if s.report != nil {
 		s.report.ProjectSnapshot = s.projectStatusSnapshot
 		s.report.ProjectBudgetVisible = s.proj.BudgetVisibleTo
+	}
+}
+
+// retroRequest dà ai progetti il modo di creare la richiesta d'origine di un progetto nato senza (azione
+// register_in_portfolio); nil se il modulo della domanda non c'è.
+func (s *Server) retroRequest() projects.RetroRequestFunc {
+	if s.demand == nil {
+		return nil
+	}
+	return func(ctx context.Context, tx pgx.Tx, actor engine.Actor, in projects.RetroRequest) (*engine.Element, error) {
+		req := demand.NewRequest{Title: in.Title, Description: in.Description, SponsorID: in.SponsorID}
+		if in.UnitID != "" {
+			req.RequestingUnitID = &in.UnitID
+		}
+		return s.demand.Create(ctx, tx, actor, req)
 	}
 }
 

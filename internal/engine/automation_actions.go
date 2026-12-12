@@ -28,7 +28,7 @@ const (
 	ActionSetPhase     = "set_phase"
 )
 
-var automationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true, ActionSetPhase: true}
+var automationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true, ActionSetPhase: true, ActionSetLinkedPhase: true}
 
 // automationSchemas descrivono le azioni all'editor (che le mostra con i suoi testi tradotti).
 var automationSchemas = []ActionSchema{
@@ -64,6 +64,7 @@ var automationSchemas = []ActionSchema{
 			{Key: "phase", Name: "Fase di arrivo", Kind: "text", Required: true},
 			{Key: "comment", Name: "Motivazione (modello)", Kind: "text", Help: "Serve se il passaggio chiede una motivazione."},
 		}},
+	linkedPhaseSchema,
 }
 
 // SystemReader legge ogni elemento del tenant (escluse le bozze personali): lo usano il
@@ -95,6 +96,8 @@ func (s *Service) runAutomation(ctx context.Context, tx pgx.Tx, actor Actor, el 
 		return s.actWebhook(ctx, tx, actor, el, a, f, run)
 	case ActionSetPhase:
 		return s.actSetPhase(ctx, tx, actor, el, a, f, run)
+	case ActionSetLinkedPhase:
+		return s.actSetLinkedPhase(ctx, tx, actor, el, a, f, run)
 	}
 	return "azione " + a.Kind + " non disponibile", nil
 }
@@ -481,6 +484,8 @@ func (s *Service) checkAutomation(ctx context.Context, tx pgx.Tx, typeID string,
 				out = append(out, fmt.Sprintf("spazio %q inesistente", sp))
 			}
 		}
+	case ActionSetLinkedPhase:
+		out = append(out, checkLinkedPhase(a)...)
 	case ActionWebhook:
 		var ok bool
 		if err := tx.QueryRow(ctx, "select exists (select 1 from webhooks where lower(name) = lower($1))", a.Params["webhook"]).Scan(&ok); err != nil {

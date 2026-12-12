@@ -19,6 +19,13 @@ import (
 // Clausole separate da spazi: tutte vere (e). "oppure" / "or" separa alternative.
 // Più valori separati da virgola: almeno uno vero. "-" o "non" davanti nega la clausola.
 // Valori speciali: presente / assente, sì / no, >N, >=N, <N, <=N (numeri o date AAAA-MM-GG).
+//
+// Il valore di un confronto può essere un altro fatto dell'elemento, scritto tra graffe:
+//
+//	stima_max: <= {budget_approvato}    costo: > {budget_approvato}    fine: >= {inizio}
+//
+// vale per >, >=, <, <= e per l'uguaglianza. Se manca uno dei due fatti la clausola è falsa (e
+// vera con la negazione, come per le costanti).
 
 // Facts sono i fatti di un elemento: chiave → valori (testo, numero, booleano).
 // Una chiave assente o senza valori vale "assente".
@@ -78,6 +85,7 @@ type clause struct {
 type matcher struct {
 	op    string // eq | present | absent | gt | ge | lt | le | bool
 	raw   string
+	ref   string // confronto con un altro fatto: la sua chiave (op = eq | gt | ge | lt | le)
 	num   float64
 	isNum bool
 	b     bool
@@ -250,8 +258,29 @@ var absentWords = map[string]bool{"assente": true, "absent": true, "vuoto": true
 var trueWords = map[string]bool{"sì": true, "si": true, "yes": true, "true": true, "vero": true}
 var falseWords = map[string]bool{"no": true, "false": true, "falso": true}
 
+// parseRef riconosce «{fatto}»: la chiave del fatto, in minuscolo.
+func parseRef(s string) (string, bool, error) {
+	if !strings.HasPrefix(s, "{") && !(strings.HasSuffix(s, "}") && !strings.ContainsAny(s[:1], "<>")) {
+		return "", false, nil
+	}
+	if len(s) < 3 || !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
+		return "", true, fmt.Errorf("%q: il fatto va scritto tra graffe, es. {budget_approvato}", s)
+	}
+	k := strings.ToLower(strings.TrimSpace(s[1 : len(s)-1]))
+	if !validKey(k) {
+		return "", true, fmt.Errorf("nome di fatto %q non valido tra le graffe", k)
+	}
+	return k, true, nil
+}
+
 func parseMatcher(s string) (matcher, error) {
 	ls := strings.ToLower(s)
+	if k, isRef, err := parseRef(s); isRef {
+		if err != nil {
+			return matcher{}, err
+		}
+		return matcher{op: "eq", raw: s, ref: k}, nil
+	}
 	switch {
 	case presentWords[ls]:
 		return matcher{op: "present"}, nil
@@ -269,6 +298,13 @@ func parseMatcher(s string) (matcher, error) {
 				return matcher{}, fmt.Errorf("manca il valore dopo %q", op.p)
 			}
 			m := matcher{op: op.op, raw: v}
+			if k, isRef, err := parseRef(v); isRef {
+				if err != nil {
+					return matcher{}, err
+				}
+				m.ref = k
+				return m, nil
+			}
 			if n, ok := parseNumber(v); ok {
 				m.num, m.isNum = n, true
 			} else if _, err := time.Parse(time.DateOnly, v); err != nil {
@@ -334,6 +370,29 @@ func (c Condition) Keys() []string {
 				seen[cl.key] = true
 				out = append(out, cl.key)
 			}
+			for _, m := range cl.values {
+				if m.ref != "" && !seen[m.ref] {
+					seen[m.ref] = true
+					out = append(out, m.ref)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Refs elenca i fatti citati come termine di confronto («{fatto}»), senza ripetizioni.
+func (c Condition) Refs() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, alt := range c.alts {
+		for _, cl := range alt {
+			for _, m := range cl.values {
+				if m.ref != "" && !seen[m.ref] {
+					seen[m.ref] = true
+					out = append(out, m.ref)
+				}
+			}
 		}
 	}
 	return out
@@ -342,6 +401,12 @@ func (c Condition) Keys() []string {
 func (cl clause) eval(f Facts) bool {
 	vals := f[cl.key]
 	for _, m := range cl.values {
+		if m.ref != "" {
+			if m.matchRef(vals, f[m.ref]) {
+				return true
+			}
+			continue
+		}
 		if m.match(vals) {
 			return true
 		}
@@ -413,6 +478,54 @@ func compareStr(a, b, op string) bool {
 		return a < b
 	case "le":
 		return a <= b
+	}
+	return false
+}
+
+// matchRef confronta i valori di un fatto con quelli di un altro: basta una coppia che soddisfi
+// l'operatore. Se uno dei due manca, non c'è nulla da confrontare e il confronto è falso.
+func (m matcher) matchRef(vals, other []any) bool {
+	for _, v := range vals {
+		for _, r := range other {
+			if compareFacts(v, r, m.op) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func factNumber(v any) (float64, bool) {
+	switch x := v.(type) {
+	case float64:
+		return x, true
+	case string:
+		return parseNumber(x)
+	}
+	return 0, false
+}
+
+func compareFacts(a, b any, op string) bool {
+	if ab, ok := a.(bool); ok {
+		bb, ok := b.(bool)
+		return ok && op == "eq" && ab == bb
+	}
+	if na, ok := factNumber(a); ok {
+		if nb, ok := factNumber(b); ok {
+			return compareNum(na, nb, op)
+		}
+	}
+	sa, ok1 := a.(string)
+	sb, ok2 := b.(string)
+	if !ok1 || !ok2 {
+		return false
+	}
+	if op == "eq" {
+		return strings.EqualFold(sa, sb)
+	}
+	if len(sa) >= 10 && len(sb) >= 10 {
+		// Date AAAA-MM-GG: l'ordine lessicografico è quello cronologico.
+		return compareStr(sa[:10], sb[:10], op)
 	}
 	return false
 }

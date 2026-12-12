@@ -32,6 +32,28 @@ func (cl clause) phrase(names map[string]string) string {
 	}
 	vals := make([]string, 0, len(cl.values))
 	for _, m := range cl.values {
+		if m.ref != "" {
+			other := names[m.ref]
+			if other == "" {
+				other = strings.ReplaceAll(m.ref, "_", " ")
+			}
+			if i := strings.Index(other, " ("); i > 0 {
+				other = other[:i]
+			}
+			switch m.op {
+			case "gt":
+				vals = append(vals, "più di "+other)
+			case "ge":
+				vals = append(vals, "almeno "+other)
+			case "lt":
+				vals = append(vals, "meno di "+other)
+			case "le":
+				vals = append(vals, "al massimo "+other)
+			default:
+				vals = append(vals, other)
+			}
+			continue
+		}
 		switch m.op {
 		case "present":
 			vals = append(vals, "presente")

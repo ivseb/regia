@@ -10,10 +10,16 @@ import { reviewsApi } from "../../reviewsApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "./ConditionBuilder";
+import { CATEGORIES } from "./model";
+import { MEANING_NAME } from "./significati";
+import { Spiega } from "./Spiega";
 import {
+  LINKED_TYPES,
   MAX_OFFSET_DAYS,
   SENTENCE_ACTIONS,
   WEEKDAYS,
+  actionFits,
+  actionTypeKey,
   changeFacts,
   eventPhrase,
   fieldName,
@@ -94,11 +100,12 @@ export function RuleSentence({
   const t = useT();
   const eventId = useId();
   const names = { ...metaNames(meta), reviewTypes: refs.reviewTypes };
-  const kinds = SENTENCE_ACTIONS.filter((k) => meta.actions.some((s) => s.kind === k));
+  const kinds = SENTENCE_ACTIONS.filter((k) => meta.actions.some((s) => s.kind === k) && actionFits(k, meta.type?.key));
+  const hasLinked = (LINKED_TYPES as readonly string[]).includes(meta.type?.key ?? "");
   const ev = parseEvent(rule.on);
   // Il menu dell'evento sceglie il genere; i dettagli (campo, giorni, data, giorno della settimana) stanno accanto.
-  const choice = ev.kind === "change" ? "change" : ev.kind === "review" ? "review" : ev.kind === "at" ? "at" : ev.kind === "every" ? (ev.weekday ? "every:week" : "every:day") : rule.on;
-  const known = ev.kind === "create" || ev.kind === "change" || ev.kind === "review" || ev.kind === "at" || ev.kind === "every" || def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
+  const choice = ev.kind === "change" ? "change" : ev.kind === "review" ? "review" : ev.kind === "at" ? "at" : ev.kind === "every" ? (ev.weekday ? "every:week" : "every:day") : ev.kind === "linked" ? "linked" : rule.on;
+  const known = ev.kind === "create" || ev.kind === "linked" || ev.kind === "change" || ev.kind === "review" || ev.kind === "at" || ev.kind === "every" || def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
   const setOn = (on: string) => setRule((x) => (x.on = on), "on");
   const choose = (v: string) => {
     if (v === choice) return;
@@ -106,6 +113,7 @@ export function RuleSentence({
     else if (v === "review") setOn(formatEvent({ kind: "review", review: "*" }));
     else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "scadenza", offset: -7 }));
     else if (v === "every:week") setOn("every:week:1");
+    else if (v === "linked") setOn(formatEvent({ kind: "linked", mode: "meaning", value: "esecuzione" }));
     else setOn(v);
   };
   const facts = ev.kind === "change" ? [...meta.facts, ...changeFacts(t, rule.on, meta.facts, names)] : meta.facts;
@@ -131,6 +139,11 @@ export function RuleSentence({
               </option>
             ))}
           </optgroup>
+          {(hasLinked || ev.kind === "linked") && (
+            <optgroup label={t("regole.evento.gruppo")}>
+              <option value="linked">{t("regole.evento.scelta")}</option>
+            </optgroup>
+          )}
           <optgroup label={t("configurazione.regole.evento.gruppoTempo")}>
             <option value="at">{t("configurazione.regole.evento.sceltaAt")}</option>
             <option value="every:day">{t("configurazione.regole.evento.sceltaEveryDay")}</option>
@@ -184,7 +197,7 @@ export function RuleSentence({
           <option value="">{t("configurazione.regole.aggiungiAzione")}</option>
           {kinds.map((k) => (
             <option key={k} value={k}>
-              {t(`configurazione.regole.tipo.${k}`)}
+              {t(actionTypeKey(k))}
             </option>
           ))}
         </Select>
@@ -226,6 +239,7 @@ function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessM
     );
   }
   if (ev.kind === "at") return <AtDetails ev={ev} meta={meta} setOn={setOn} />;
+  if (ev.kind === "linked") return <LinkedDetails ev={ev} setOn={setOn} />;
   if (ev.kind === "every" && ev.weekday)
     return (
       <div className="flex flex-wrap items-center gap-2">
@@ -245,6 +259,43 @@ function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessM
       </div>
     );
   return null;
+}
+
+/** «Un elemento collegato entra in [una fase con un significato | una fase per nome | una fase di una categoria]». */
+function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" }>; setOn: (on: string) => void }) {
+  const t = useT();
+  const set = (mode: "phase" | "meaning" | "category", value: string) => setOn(formatEvent({ kind: "linked", mode, value }));
+  const first = { meaning: "esecuzione", category: "done", phase: "" } as const;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select aria-label={t("regole.evento.modo")} className="field w-auto" value={ev.mode} onChange={(e) => set(e.target.value as typeof ev.mode, first[e.target.value as typeof ev.mode])}>
+        <option value="meaning">{t("regole.modo.significato")}</option>
+        <option value="phase">{t("regole.modo.nome")}</option>
+        <option value="category">{t("regole.modo.categoria")}</option>
+      </Select>
+      {ev.mode === "meaning" && (
+        <Select aria-label={t("regole.modo.significato")} className="field w-auto min-w-0" value={ev.value} onChange={(e) => set("meaning", e.target.value)}>
+          {!MEANING_NAME[ev.value] && <option value={ev.value}>{ev.value}</option>}
+          {Object.entries(MEANING_NAME).map(([k, name]) => (
+            <option key={k} value={k}>
+              {t(name)}
+            </option>
+          ))}
+        </Select>
+      )}
+      {ev.mode === "category" && (
+        <Select aria-label={t("regole.modo.categoria")} className="field w-auto min-w-0" value={ev.value} onChange={(e) => set("category", e.target.value)}>
+          {CATEGORIES.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      {ev.mode === "phase" && <input aria-label={t("regole.evento.nomeFase")} className="field w-48 min-w-0" placeholder={t("regole.evento.nomeFaseEsempio")} value={ev.value} onChange={(e) => set("phase", e.target.value)} />}
+      <Spiega>{t("regole.evento.aiuto")}</Spiega>
+    </div>
+  );
 }
 
 /** «[N] [giorni prima di | giorni dopo | il giorno stesso di] [data]». */
@@ -491,6 +542,8 @@ function SentenceActionRow({
 }) {
   const t = useT();
   const kind = action.kind as SentenceAction;
+  // «Cambia fase agli elementi collegati»: la fase si indica per significato o per nome; la scelta resta anche col nome ancora vuoto.
+  const [linkedByName, setLinkedByName] = useState(() => !!action.params?.phase && !action.params.phase.startsWith("significato:"));
   const withKey = (k: string, v: unknown) => {
     const n: Record<string, unknown> = { ...action };
     if (v === "" || v === undefined || v === false) delete n[k];
@@ -532,7 +585,7 @@ function SentenceActionRow({
         >
           {kinds.map((k) => (
             <option key={k} value={k}>
-              {t(`configurazione.regole.tipo.${k}`)}
+              {t(actionTypeKey(k))}
             </option>
           ))}
         </Select>
@@ -689,6 +742,53 @@ function SentenceActionRow({
             ))}
           </Select>
           <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.faseArrivoHint")}</p>
+          <TemplateField label={t("configurazione.regole.motivazione")} value={p.comment ?? ""} onChange={(v) => setParams({ comment: v })} {...templ} />
+        </>
+      )}
+
+      {kind === "create_project" && (
+        <div className="flex items-start gap-1">
+          <span className="min-w-0 pt-3 text-[13px]">{t("regole.azione.create_projectTesto")}</span>
+          <Spiega>{t("regole.azione.create_projectAiuto")}</Spiega>
+        </div>
+      )}
+
+      {kind === "register_in_portfolio" && (
+        <div className="flex items-start gap-1">
+          <span className="min-w-0 pt-3 text-[13px]">{t("regole.azione.register_in_portfolioTesto")}</span>
+          <Spiega>{t("regole.azione.register_in_portfolioAiuto")}</Spiega>
+        </div>
+      )}
+
+      {kind === "set_linked_phase" && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label={t("regole.azione.faseCollegatiModo")}
+              className="field w-auto"
+              value={linkedByName ? "phase" : "meaning"}
+              onChange={(e) => {
+                setLinkedByName(e.target.value === "phase");
+                setParams({ phase: e.target.value === "meaning" ? "significato:esecuzione" : "" });
+              }}
+            >
+              <option value="meaning">{t("regole.modo.significato")}</option>
+              <option value="phase">{t("regole.modo.nome")}</option>
+            </Select>
+            {!linkedByName ? (
+              <Select aria-label={t("regole.modo.significato")} className="field w-auto min-w-0" value={p.phase?.slice(12) ?? ""} onChange={(e) => setParams({ phase: `significato:${e.target.value}` })}>
+                {!p.phase && <option value="">{t("configurazione.regole.scegli")}</option>}
+                {Object.entries(MEANING_NAME).map(([k, name]) => (
+                  <option key={k} value={k}>
+                    {t(name)}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <input aria-label={t("regole.azione.faseCollegatiNome")} className="field w-48 min-w-0" placeholder={t("regole.evento.nomeFaseEsempio")} value={p.phase ?? ""} onChange={(e) => setParams({ phase: e.target.value })} />
+            )}
+            <Spiega>{t("regole.azione.set_linked_phaseAiuto")}</Spiega>
+          </div>
           <TemplateField label={t("configurazione.regole.motivazione")} value={p.comment ?? ""} onChange={(v) => setParams({ comment: v })} {...templ} />
         </>
       )}

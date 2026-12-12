@@ -3,7 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type FactInfo } from "../../api";
 import { ErrorNote } from "../../ui";
-import { OPS, conditionError, defaultOp, humanFact, type CondRow, type Op } from "./model";
+import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
+import { Spiega } from "./Spiega";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/gruppi";
 import { casaApi, useDebounced, useTypeFacts, type CondCount } from "../../casaApi";
 import { useT } from "../../i18n/react";
@@ -281,6 +282,10 @@ function Row({
   if (!ops.includes(row.op)) ops.push(row.op);
   const need = OPS.find((o) => o.op === row.op)?.values ?? 0;
   const suggestions = [...new Set([...(fact?.values ?? []), ...(extra ?? [])])];
+  // Un confronto può essere con un altro dato dello stesso genere (stima massima ≤ budget approvato).
+  const compare = row.op === "gt" || row.op === "ge" || row.op === "lt" || row.op === "le";
+  const other = compare ? refOf(row.values[0] ?? "") : null;
+  const candidates = facts.filter((f) => f.key !== row.fact && f.kind === fact?.kind && (advanced || !f.advanced));
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-1.5">
@@ -319,7 +324,30 @@ function Row({
             </option>
           ))}
         </Select>
-        {need === 1 && (
+        {need === 1 && compare && (
+          <Select
+            aria-label={t("regole.cond.confronta")}
+            className="field w-auto py-1.5"
+            value={other !== null ? "fact" : "value"}
+            onChange={(e) => onChange({ values: e.target.value === "fact" ? [refText(candidates[0]?.key ?? "")] : [] })}
+          >
+            <option value="value">{t("regole.cond.unValore")}</option>
+            <option value="fact" disabled={candidates.length === 0 && other === null}>
+              {t("regole.cond.unAltroDato")}
+            </option>
+          </Select>
+        )}
+        {need === 1 && other !== null && (
+          <Select aria-label={t("regole.cond.altroDato")} className="field min-w-0 flex-1 py-1.5" value={other} onChange={(e) => onChange({ values: [refText(e.target.value)] })}>
+            {!candidates.some((f) => f.key === other) && <option value={other}>{facts.find((f) => f.key === other)?.name ?? humanFact(other)}</option>}
+            {candidates.map((f) => (
+              <option key={f.key} value={f.key}>
+                {advanced && f.name !== f.key ? `${f.name} · ${f.key}` : f.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {need === 1 && other === null && (
           <input
             aria-label={t("configurazione.conditionBuilder.valore")}
             className="field w-40 py-1.5 font-mono text-[12.5px]"
@@ -330,6 +358,7 @@ function Row({
             onChange={(e) => onChange({ values: [e.target.value] })}
           />
         )}
+        {need === 1 && compare && <Spiega>{t("regole.cond.aiuto")}</Spiega>}
         {need === "n" && <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />}
       </div>
       {fact?.example && <span className="text-[11.5px] text-muted">{t("configurazione.conditionBuilder.example", { example: fact.example })}</span>}

@@ -467,7 +467,7 @@ func (s *Service) runAction(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			return "", err
 		}
 		return "", nil
-	case ActionSetField, ActionNotify, ActionComment, ActionCreateLinked, ActionWebhook, ActionSetPhase:
+	case ActionSetField, ActionNotify, ActionComment, ActionCreateLinked, ActionWebhook, ActionSetPhase, ActionSetLinkedPhase:
 		return s.runAutomation(ctx, tx, actor, el, a)
 	default:
 		if d, ok := s.hooks.Actions[a.Kind]; ok {

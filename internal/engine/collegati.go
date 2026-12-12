@@ -1,0 +1,308 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Elementi collegati nelle regole dei processi. Due tipi di elemento che i moduli tengono
+// collegati (per ora la richiesta e il suo progetto, tabella project_requests) possono avere nel
+// processo regole che reagiscono a ciò che succede all'altro:
+//
+//	linked:enter:<fase>                      un elemento collegato entra nella fase (per nome)
+//	linked:enter:significato:<chiave>        ... in una fase con quel significato (esecuzione, chiusura…)
+//	linked:enter:categoria:<categoria>       ... in una fase di quella categoria (done, cancelled…)
+//
+// e un'azione, set_linked_phase, che porta gli elementi collegati in una fase. Il motore non sa
+// quali tipi sono collegati né come: lo dicono i moduli con LinkedElements.
+//
+// Nessun ciclo: una regola scattata da un evento «linked:» non fa scattare a sua volta altri
+// eventi «linked:» (nemmeno attraverso i passaggi che le sue azioni provocano), e il limite di
+// profondità della catena delle regole (automation.go) vale come per ogni altra regola.
+
+// LinkedFunc dà gli id degli elementi collegati a un elemento.
+type LinkedFunc func(ctx context.Context, tx pgx.Tx, el *Element) ([]string, error)
+
+// LinkedElements registra come un modulo trova gli elementi collegati a quelli di un tipo.
+func (s *Service) LinkedElements(typeKey string, fn LinkedFunc) {
+	s.hooks.Linked[typeKey] = append(s.hooks.Linked[typeKey], fn)
+}
+
+// HasLinked dice se per quel tipo è registrato un modo di trovare gli elementi collegati.
+func (s *Service) HasLinked(typeKey string) bool { return len(s.hooks.Linked[typeKey]) > 0 }
+
+type fromLinkedKey struct{}
+
+// fromLinked dice se il contesto è quello di una regola scattata da un evento «linked:».
+func fromLinked(ctx context.Context) bool {
+	v, _ := ctx.Value(fromLinkedKey{}).(bool)
+	return v
+}
+
+// linkedIDs raccoglie gli id degli elementi collegati, senza ripetizioni.
+func (s *Service) linkedIDs(ctx context.Context, tx pgx.Tx, el *Element) ([]string, error) {
+	var out []string
+	for _, fn := range s.hooks.Linked[el.TypeKey] {
+		ids, err := fn(ctx, tx, el)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			if id != el.ID && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out, nil
+}
+
+// matches dice se l'ingresso nella fase è quello descritto dall'evento «linked:enter:».
+func (e RuleEvent) matchesPhase(to State) bool {
+	switch {
+	case e.Meaning != "":
+		return to.Meaning == e.Meaning
+	case e.Category != "":
+		return to.Category == e.Category
+	}
+	return strings.EqualFold(e.Phase, to.Name)
+}
+
+// runLinkedRules esegue, sugli elementi collegati a el, le regole «linked:enter:…» che
+// descrivono l'ingresso di el nella fase to. Si chiama dopo le regole di entrata di el.
+func (s *Service) runLinkedRules(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, to State) error {
+	if fromLinked(ctx) || !rulesAllowed(ctx) || len(s.hooks.Linked[el.TypeKey]) == 0 {
+		return nil
+	}
+	ids, err := s.linkedIDs(ctx, tx, el)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	lctx := context.WithValue(ctx, fromLinkedKey{}, true)
+	for _, id := range ids {
+		other, err := s.Get(ctx, tx, SystemReader, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if other.ProcessVersionID == nil {
+			continue
+		}
+		fl, err := s.flowOf(ctx, tx, other)
+		if err != nil {
+			return err
+		}
+		var events []string
+		for _, r := range fl.w.Rules {
+			ev, err := ParseRuleEvent(r.On)
+			if err != nil || ev.Kind != "linked" || !ev.matchesPhase(to) || slices.Contains(events, r.On) {
+				continue
+			}
+			events = append(events, r.On)
+		}
+		for _, ev := range events {
+			if err := s.runRulesWith(lctx, tx, actor, other, fl.w, ev, nil, &RuleRun{Event: ev}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// --- Azione: porta gli elementi collegati in una fase ---
+
+// ActionSetLinkedPhase porta gli elementi collegati in una fase.
+const ActionSetLinkedPhase = "set_linked_phase"
+
+var linkedPhaseSchema = ActionSchema{Kind: ActionSetLinkedPhase, Name: "Cambia fase agli elementi collegati",
+	Description: "Porta gli elementi collegati (il progetto di una richiesta, la richiesta d'origine di un progetto) in una fase, indicata per nome " +
+		"o per significato (significato:esecuzione). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.",
+	Fields: []ActionField{
+		{Key: "phase", Name: "Fase di arrivo (nome, o significato:<chiave>)", Kind: "text", Required: true},
+		{Key: "comment", Name: "Motivazione (modello)", Kind: "text", Help: "Serve se il passaggio chiede una motivazione."},
+	}}
+
+// linkedTarget sceglie la fase di arrivo nel processo dell'elemento collegato: per nome oppure
+// per significato (significato:<chiave>, la prima fase del percorso con quel significato).
+func linkedTarget(states []State, want string) (State, bool) {
+	if m, ok := strings.CutPrefix(want, "significato:"); ok {
+		return StateByMeaning(states, strings.TrimSpace(m))
+	}
+	return findState(states, want)
+}
+
+func (s *Service) actSetLinkedPhase(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
+	want := strings.TrimSpace(a.Params["phase"])
+	ids, err := s.linkedIDs(ctx, tx, el)
+	if err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", ErrNoEffect
+	}
+	comment := strings.TrimSpace(Render(a.Params["comment"], el, f, run))
+	if r := []rune(comment); len(r) > 2000 {
+		comment = string(r[:2000])
+	}
+	var moved, skipped []string
+	for _, id := range ids {
+		other, err := s.Get(ctx, tx, SystemReader, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		fl, err := s.flowOf(ctx, tx, other)
+		if err != nil {
+			return "", err
+		}
+		target, ok := linkedTarget(fl.states, want)
+		if !ok {
+			skipped = append(skipped, s.skipLinked(ctx, tx, actor, other, run, fmt.Sprintf("il suo processo non ha la fase %q", want)))
+			continue
+		}
+		if strings.EqualFold(other.State, target.Name) {
+			continue
+		}
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return "", err
+		}
+		_, err = s.Transition(ctx, sp, actor, other.ID, target.Name, comment, TransitionOpts{Rule: true})
+		if err == nil {
+			if err := sp.Commit(ctx); err != nil {
+				return "", err
+			}
+			moved = append(moved, other.Key+": "+other.State+" → "+target.Name)
+			continue
+		}
+		_ = sp.Rollback(ctx)
+		msg, ok := userError(err)
+		if !ok {
+			return "", err
+		}
+		skipped = append(skipped, s.skipLinked(ctx, tx, actor, other, run, msg))
+	}
+	switch {
+	case len(moved) == 0 && len(skipped) == 0:
+		return "", ErrNoEffect
+	case len(moved) == 0:
+		return notAppliedPrefix + strings.Join(skipped, "; "), nil
+	}
+	return strings.Join(append(moved, skipped...), "; "), nil
+}
+
+// skipLinked annota nella cronologia dell'elemento collegato che la regola non ha potuto
+// portarlo avanti, e dà la nota per la cronologia di chi ha la regola.
+func (s *Service) skipLinked(ctx context.Context, tx pgx.Tx, actor Actor, other *Element, run *RuleRun, why string) string {
+	note := other.Key + " saltato: " + why
+	if run != nil {
+		p := run.payload()
+		p["action"], p["note"] = ActionSetLinkedPhase, notAppliedPrefix+why
+		_ = addActivity(ctx, tx, other.ID, actor.MemberID, "rule", run.Rule.Key, p, nil)
+	}
+	return note
+}
+
+// checkLinkedPhase controlla il parametro «phase» di set_linked_phase alla pubblicazione: il
+// significato deve essere del vocabolario; il nome di una fase del collegato non si può
+// verificare qui (è un altro processo) e la regola lo salta se non c'è.
+func checkLinkedPhase(a Action) []string {
+	want := strings.TrimSpace(a.Params["phase"])
+	if m, ok := strings.CutPrefix(want, "significato:"); ok && !IsMeaning(strings.TrimSpace(m)) {
+		return []string{fmt.Sprintf("significato %q non ammesso (%s)", m, strings.Join(Meanings, ", "))}
+	}
+	return nil
+}
+
+// --- Validazione alla pubblicazione ---
+
+// validateLinked controlla ciò che dipende dai dati del tenant: i fatti citati tra graffe nelle
+// condizioni (confronto tra due dati) devono esistere tra i fatti del tipo, e gli eventi e le
+// azioni sugli elementi collegati hanno senso solo per i tipi che ne hanno.
+func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
+	ps := []Problem{}
+	if typeID == "" {
+		return ps, nil
+	}
+	type src struct{ path, cond string }
+	var conds []src
+	for i, t := range w.Transitions {
+		conds = append(conds, src{fmt.Sprintf("transitions[%d].when", i), t.When})
+	}
+	for i, g := range w.Gates {
+		conds = append(conds, src{fmt.Sprintf("gates[%d].condition", i), g.Condition})
+	}
+	usesLinked := false
+	for i, r := range w.Rules {
+		conds = append(conds, src{fmt.Sprintf("rules[%d].when", i), r.When})
+		if ev, err := ParseRuleEvent(r.On); err == nil && ev.Kind == "linked" {
+			usesLinked = true
+		}
+		for j, a := range r.Actions {
+			conds = append(conds, src{fmt.Sprintf("rules[%d].actions[%d].when", i, j), a.When})
+			if a.Kind == ActionSetLinkedPhase {
+				usesLinked = true
+			}
+		}
+	}
+	type use struct{ path, key string }
+	var refs []use
+	for _, c := range conds {
+		if c.cond == "" {
+			continue
+		}
+		parsed, err := ParseCondition(c.cond)
+		if err != nil {
+			continue // già segnalata da Validate
+		}
+		for _, k := range parsed.Refs() {
+			refs = append(refs, use{c.path, k})
+		}
+	}
+	if len(refs) == 0 && !usesLinked {
+		return ps, nil
+	}
+	t, err := loadTypeByID(ctx, tx, typeID)
+	if err != nil {
+		return nil, err
+	}
+	if usesLinked && !s.HasLinked(t.Key) {
+		ps = append(ps, Problem{Level: "warning", Path: "rules",
+			Msg: fmt.Sprintf("il tipo %q non ha elementi collegati: le regole sugli elementi collegati non scatteranno", t.Key)})
+	}
+	if len(refs) == 0 {
+		return ps, nil
+	}
+	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	if err != nil {
+		return nil, err
+	}
+	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
+	if err != nil {
+		return nil, err
+	}
+	facts, _, err := s.availableFactsIt(ctx, tx, SystemReader, t, roles)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, f := range facts {
+		known[strings.ToLower(f.Key)] = true
+	}
+	for _, r := range refs {
+		if !known[r.key] {
+			ps = append(ps, Problem{Level: "error", Path: r.path,
+				Msg:  fmt.Sprintf("il dato {%s} usato nel confronto non esiste tra i dati del tipo %q", r.key, t.Key),
+				Code: "validation.rule.ref_unknown"})
+		}
+	}
+	return ps, nil
+}

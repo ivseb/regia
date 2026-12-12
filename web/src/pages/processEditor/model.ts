@@ -8,7 +8,7 @@ import { tr, type Key } from "../../i18n/core.ts";
 // ---------------------------------------------------------------------------
 // Linguaggio di condizioni (lo stesso di internal/engine/condition.go)
 
-type Matcher = { op: "eq" | "present" | "absent" | "bool" | "gt" | "ge" | "lt" | "le"; raw: string; b?: boolean };
+type Matcher = { op: "eq" | "present" | "absent" | "bool" | "gt" | "ge" | "lt" | "le"; raw: string; b?: boolean; ref?: string };
 type Clause = { key: string; negate: boolean; values: Matcher[] };
 
 const PRESENT = new Set(["presente", "present", "*", "esiste", "exists", "valorizzato"]);
@@ -28,10 +28,24 @@ export function parseNumber(s: string): number | null {
   return Number(ls) * mult;
 }
 
+/** Un altro dato come termine di confronto: «{budget_approvato}» → la chiave del dato (in minuscolo); null se non lo è. */
+export function refOf(v: string): string | null {
+  const m = /^\{([\p{L}\p{N}_.]+)\}$/u.exec(v.trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** Il termine di confronto «un altro dato», scritto come lo vuole il motore. */
+export const refText = (key: string) => `{${key}}`;
+
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 function parseMatcher(s: string): Matcher {
   const ls = s.toLowerCase();
+  if (s.startsWith("{") || (s.endsWith("}") && !/^[<>]/.test(s))) {
+    const k = refOf(s);
+    if (!k) throw new Error(tr("regole.cond.badRef", { value: s }));
+    return { op: "eq", raw: s, ref: k };
+  }
   if (PRESENT.has(ls)) return { op: "present", raw: s };
   if (ABSENT.has(ls)) return { op: "absent", raw: s };
   if (TRUE.has(ls)) return { op: "bool", raw: s, b: true };
@@ -40,6 +54,11 @@ function parseMatcher(s: string): Matcher {
     if (s.startsWith(p)) {
       const v = s.slice(p.length).trim();
       if (!v) throw new Error(tr("configurazione.processEditor.cond.missingAfter", { op: p }));
+      if (v.startsWith("{") || v.endsWith("}")) {
+        const k = refOf(v);
+        if (!k) throw new Error(tr("regole.cond.badRef", { value: v }));
+        return { op, raw: v, ref: k };
+      }
       if (parseNumber(v) === null && !isDate(v)) throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
       return { op, raw: v };
     }
@@ -773,12 +792,14 @@ export function describeCondition(src: string | undefined | null, names?: Record
   if (alts.length === 0) return text;
   const clause = (c: Clause) => {
     const name = names?.[c.key] ?? humanFact(c.key);
+    // Un valore può essere un altro dato, scritto tra graffe: in parole è il suo nome.
+    const shown = (m: Matcher) => (m.ref ? (names?.[m.ref] ?? humanFact(m.ref)).replace(/ \(.*$/, "") : m.raw);
     const [m] = c.values;
     if (c.values.length === 1 && m.op === "present") return tr(c.negate ? "configurazione.processEditor.describe.absent" : "configurazione.processEditor.describe.present", { name });
     if (c.values.length === 1 && m.op === "absent") return tr(c.negate ? "configurazione.processEditor.describe.present" : "configurazione.processEditor.describe.absent", { name });
     if (c.values.length === 1 && m.op === "bool") return tr(`configurazione.processEditor.describe.${m.b ? "yes" : "no"}${c.negate ? "Not" : ""}` as Key, { name });
-    if (c.values.length === 1 && (m.op === "gt" || m.op === "ge" || m.op === "lt" || m.op === "le")) return tr(`configurazione.processEditor.describe.${m.op}${c.negate ? "Not" : ""}` as Key, { name, value: m.raw });
-    return tr(c.negate ? "configurazione.processEditor.describe.isNot" : "configurazione.processEditor.describe.is", { name, values: c.values.map((v) => v.raw).join(", ") });
+    if (c.values.length === 1 && (m.op === "gt" || m.op === "ge" || m.op === "lt" || m.op === "le")) return tr(`configurazione.processEditor.describe.${m.op}${c.negate ? "Not" : ""}` as Key, { name, value: shown(m) });
+    return tr(c.negate ? "configurazione.processEditor.describe.isNot" : "configurazione.processEditor.describe.is", { name, values: c.values.map(shown).join(", ") });
   };
   return alts.map((a) => a.map(clause).join(tr("configurazione.processEditor.describe.and"))).join(tr("configurazione.processEditor.describe.or"));
 }
