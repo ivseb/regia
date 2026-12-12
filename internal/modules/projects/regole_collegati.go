@@ -37,6 +37,8 @@ const (
 	FactPlannedCost = "costo_pianificato"
 	// FactStartedProjects: quanti progetti nati dalla richiesta sono partiti (in esecuzione, in chiusura o chiusi).
 	FactStartedProjects = "progetti_avviati"
+	// FactOpenProjects: quanti progetti nati dalla richiesta non sono né chiusi né annullati.
+	FactOpenProjects = "progetti_aperti"
 )
 
 // RetroRequest è la richiesta d'origine che nasce a ritroso da un progetto.
@@ -74,7 +76,8 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 
 	eng.Facts(RequestType, s.startedProjectsFact)
 	eng.DescribeFacts(RequestType, engine.FactInfo{Key: FactStartedProjects,
-		Name: "Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)", Kind: "number", Example: "1"})
+		Name: "Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: FactOpenProjects, Name: "Progetti della richiesta ancora aperti (né chiusi né annullati)", Kind: "number", Example: "0"})
 
 	if createRequest == nil {
 		return
@@ -113,8 +116,8 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 	return nil
 }
 
-// startedProjectsFact: quanti progetti nati dalla richiesta sono già partiti. Serve al cancello che lascia
-// andare la richiesta in esecuzione solo insieme al suo progetto.
+// startedProjectsFact: quanti progetti nati dalla richiesta sono già partiti, e quanti sono ancora aperti. Servono
+// ai cancelli che lasciano andare la richiesta in esecuzione, e poi chiuderla, solo insieme al suo progetto.
 func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	ids, err := linkedIDs(ctx, tx, `select pr.project_id::text from project_requests pr
 		join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
@@ -122,7 +125,7 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 	if err != nil {
 		return err
 	}
-	n := 0
+	n, open := 0, 0
 	for _, id := range ids {
 		m, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -134,8 +137,12 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 		if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
 			n++
 		}
+		if cat != "done" && cat != "cancelled" {
+			open++
+		}
 	}
 	f.Set(FactStartedProjects, float64(n))
+	f.Set(FactOpenProjects, float64(open))
 	return nil
 }
 

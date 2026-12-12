@@ -31,7 +31,7 @@ export default {
   "percorso.richiesta.todo.wait_team": { one: "You are waiting for {count} impact: up to team {who}.", other: "You are waiting for {count} impacts: up to teams {who}." },
   "percorso.richiesta.todo.wait_teamAnon": { one: "You are waiting for {count} impact.", other: "You are waiting for {count} impacts." },
   "percorso.richiesta.todo.wait_work": { one: "The teams' work is under way: {count} story to go.", other: "The teams' work is under way: {count} stories to go." },
-  "percorso.richiesta.todo.wait_project": "The request waits for project {key}, now in “{detail}”: when the project starts, the request follows by itself.",
+  "percorso.richiesta.todo.wait_project": "The request waits for project {key}, now in “{detail}”: it moves on together with it, by itself.",
   "percorso.richiesta.todo.nothing": "Nothing for you to do: nothing is waiting.",
   "percorso.richiesta.act.decide": "Go to the decision",
   "percorso.richiesta.act.compile_review": "Open the review",

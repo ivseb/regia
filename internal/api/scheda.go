@@ -307,17 +307,12 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 	if out.Score == nil && dv.Score != nil {
 		out.Score = &sumScore{Value: dv.Score}
 	}
-	// Quando è il progetto a portare avanti la richiesta (projectLed), dopo l'approvazione la richiesta non ha più
-	// niente da completare: il punteggio serviva a decidere, i requisiti si accettano e si verificano sul progetto.
+	// Quando è il progetto a portare avanti la richiesta (projectLed) il punteggio di portafoglio è facoltativo: non
+	// è una cosa che manca, a meno che un controllo del processo lo chieda (e allora lo dice il passaggio bloccato).
+	// I requisiti si accettano e si verificano sul progetto.
 	led := s.projectLed(ctx, tx, el)
-	decided := false
-	if led {
-		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil {
-			decided = m == engine.MeaningApprovata || m == engine.MeaningEsecuzione
-		}
-	}
 	if out.Score == nil || out.Score.Value == nil {
-		if !closed && !decided {
+		if !closed && !led {
 			out.Missing = append(out.Missing, SummaryAction{Kind: "score", Tab: "dettagli"})
 		}
 	}

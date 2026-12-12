@@ -396,12 +396,16 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 		}
 		out.Todo = append(out.Todo, t)
 	}
+	// Quando è il progetto a portare avanti la richiesta, le aree toccate le stimano i team nel progetto (sono i
+	// suoi work package): la richiesta non aspetta i team, e non ha un piano suo da aprire.
+	if s.projectLed(ctx, tx, el) {
+		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "wait_team" })
+	}
 	// Il passaggio in avanti aspetta solo il progetto nato dalla richiesta: non c'è niente da sbloccare qui.
 	if wp, err := s.waitsProject(ctx, tx, el, def, states, cur); err != nil {
 		return nil, err
 	} else if wp != nil {
-		// Anche le stime dei team sulle aree toccate si seguono sul progetto (sono i suoi work package).
-		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" || t.Kind == "wait_team" })
+		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" })
 		out.Todo = append(out.Todo, *wp)
 	}
 	return out, nil
@@ -605,13 +609,15 @@ func (s *Server) nameTriggers(ctx context.Context, tx pgx.Tx, ts []pcTrigger) {
 	}
 }
 
-// waitsProject: se ogni passaggio in avanti dalla fase attuale chiede soltanto che il progetto della richiesta sia
-// partito (rimedio «project»), e il progetto c'è e non è ancora partito, la voce dice che si aspetta lui.
+// waitsProject: se ogni passaggio in avanti dalla fase attuale ha un cancello non superato che dipende dal progetto
+// della richiesta (rimedio «project»: che sia partito, o che sia chiuso), la voce dice che si aspetta lui.
 func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element, def *engine.Workflow, states []engine.State, cur engine.State) (*pcTodo, error) {
 	if def == nil {
 		return nil, nil
 	}
 	found := false
+	var facts engine.Facts
+	var err error
 	for _, tr := range def.Transitions {
 		if tr.System || !startsFromState(tr, cur) || !forwardTo(states, cur, tr.To) {
 			continue
@@ -623,7 +629,14 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 				continue
 			}
 			if r := engine.GateRemedy(def.Gates[i]); r != nil && r.Kind == "project" {
-				waits = true
+				if facts == nil {
+					if facts, err = s.eng.ElementFacts(ctx, tx, el); err != nil {
+						return nil, err
+					}
+				}
+				if c, perr := engine.ParseCondition(def.Gates[i].Condition); perr == nil && !c.Eval(facts) {
+					waits = true
+				}
 			}
 		}
 		if !waits {
@@ -650,12 +663,9 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 		if err != nil {
 			continue // progetto non leggibile: resta la voce di prima
 		}
-		m, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
-		if err != nil {
-			continue
-		}
-		if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
-			return nil, nil
+		_, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
+		if err != nil || cat == "done" || cat == "cancelled" {
+			continue // chiuso o annullato: non è lui che si aspetta
 		}
 		if first == nil {
 			first = p

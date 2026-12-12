@@ -32,7 +32,7 @@ export default {
   "percorso.richiesta.todo.wait_team": { one: "Aspetti {count} impatto: tocca al team {who}.", other: "Aspetti {count} impatti: tocca ai team {who}." },
   "percorso.richiesta.todo.wait_teamAnon": { one: "Aspetti {count} impatto.", other: "Aspetti {count} impatti." },
   "percorso.richiesta.todo.wait_work": { one: "Il lavoro dei team è in corso: manca {count} story.", other: "Il lavoro dei team è in corso: mancano {count} story." },
-  "percorso.richiesta.todo.wait_project": "La richiesta aspetta il progetto {key}, ora in «{detail}»: quando il progetto parte, lei lo segue da sola.",
+  "percorso.richiesta.todo.wait_project": "La richiesta aspetta il progetto {key}, ora in «{detail}»: va avanti insieme a lui, da sola.",
   "percorso.richiesta.todo.nothing": "Nessuna azione per te: non c'è niente in attesa.",
   "percorso.richiesta.act.decide": "Vai alla decisione",
   "percorso.richiesta.act.compile_review": "Apri il parere",

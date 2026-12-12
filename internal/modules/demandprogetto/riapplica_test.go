@@ -70,3 +70,21 @@ func TestStimaNelTempoPrimaDelBudget(t *testing.T) {
 		t.Fatal("riapplicando non cambia più niente")
 	}
 }
+
+// Anche la chiusura segue il progetto: il controllo sta sul passaggio a mano dall'esecuzione alla chiusura.
+func TestRichiestaSiChiudeColProgetto(t *testing.T) {
+	w := &engine.Workflow{Transitions: []engine.Transition{
+		{From: []string{phaseRunning}, To: phaseClosed, Label: "Chiudi"},
+		{From: []string{phaseRunning}, To: phaseClosed, System: true},
+		{From: []string{phasePortfolio}, To: phaseRunning},
+	}}
+	if !closeWithProjectGate(w) {
+		t.Fatal("la prima volta il controllo si aggiunge")
+	}
+	if !slices.Contains(w.Transitions[0].Gates, gateClosed) || len(w.Transitions[1].Gates) != 0 || len(w.Transitions[2].Gates) != 0 || len(w.Gates) != 1 {
+		t.Fatalf("il controllo sta solo sul passaggio a mano verso la chiusura: %+v", w.Transitions)
+	}
+	if closeWithProjectGate(w) {
+		t.Fatal("riapplicando non cambia più niente")
+	}
+}

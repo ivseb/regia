@@ -190,6 +190,14 @@ func TestModelloDemandProgetto(t *testing.T) {
 	// Stima: un impatto stimato sull'applicazione, dentro al budget.
 	im := admin.do("POST", "/api/v1/demand/requests/"+key+"/impacts", map[string]any{"application_id": appID, "change_kind": "change"}, http.StatusCreated)
 	imID := im["id"].(string)
+	// Nella messa a punto la richiesta non aspetta i team (le aree stimano nel progetto) e il punteggio di
+	// portafoglio, facoltativo, non è tra le cose che mancano.
+	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); strings.Contains(string(pc), "wait_team") {
+		t.Fatalf("in messa a punto la richiesta non aspetta i team: %s", pc)
+	}
+	if ms, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["missing"]); strings.Contains(string(ms), `"kind":"score"`) {
+		t.Fatalf("il punteggio di portafoglio è facoltativo: %s", ms)
+	}
 	move(admin, imID, "In analisi", http.StatusOK)
 	admin.do("PATCH", "/api/v1/impacts/"+imID, map[string]any{"estimate_effort_days": 12, "estimate_cost_cents": 500_000}, http.StatusOK)
 	move(admin, imID, "Stimato", http.StatusOK)
@@ -355,6 +363,13 @@ func TestModelloDemandProgetto(t *testing.T) {
 	move(admin, pid, "In esecuzione", http.StatusOK)
 	if s := state(t, admin, key); s != "In esecuzione" {
 		t.Fatalf("la richiesta deve seguire il progetto: %s", s)
+	}
+	// Anche la chiusura segue il progetto: a mano non si chiude finché il progetto è aperto, e la pagina dice che si aspetta lui.
+	if r := move(admin, id, "Chiusa", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "si chiude insieme al suo progetto") {
+		t.Fatalf("la richiesta si chiude solo col progetto: %v", r)
+	}
+	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); !strings.Contains(string(pc), `"kind":"wait_project"`) || strings.Contains(string(pc), `"kind":"advance"`) {
+		t.Fatalf("in esecuzione la richiesta aspetta il progetto, non invita a chiuderla: %s", pc)
 	}
 	go2 := func(ref string, to ...string) {
 		t.Helper()

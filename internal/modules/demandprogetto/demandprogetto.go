@@ -53,6 +53,9 @@ const (
 	costGateMsg  = "Il costo pianificato manca o supera il budget approvato della richiesta: stima le parti del progetto, poi riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
 	gateStarted  = "progetto_partito"
 	gatePeriod   = "stima_nel_tempo"
+	gateClosed   = "progetto_chiuso"
+	closedMsg    = "La richiesta si chiude insieme al suo progetto: chiudi il progetto e la richiesta lo segue da sola"
+	phaseClosed  = "Chiusa"
 	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
 	requestProc  = "demand_standard"
 	projectProc  = "project_standard"
@@ -369,8 +372,8 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
 		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
 		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
-		follow, period := followProjectGate(w), periodGate(w)
-		return follow || period, nil
+		follow, period, closes := followProjectGate(w), periodGate(w), closeWithProjectGate(w)
+		return follow || period || closes, nil
 	}
 	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
 		if byMeaning[m] == "" {
@@ -533,7 +536,29 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	)
 	followProjectGate(w)
 	periodGate(w)
+	closeWithProjectGate(w)
 	return true, nil
+}
+
+// closeWithProjectGate: anche la chiusura segue il progetto. Il passaggio a mano resta (chi amministra può farlo
+// d'ufficio), ma finché un progetto della richiesta è aperto il cancello dice che si chiude con lui.
+func closeWithProjectGate(w *engine.Workflow) bool {
+	changed := false
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateClosed }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gateClosed, Name: "Il progetto è chiuso",
+			Condition: projects.FactOpenProjects + ": <1", Message: closedMsg})
+		changed = true
+	}
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if t.System || !strings.EqualFold(t.To, phaseClosed) || slices.Contains(t.Gates, gateClosed) ||
+			!slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, phaseRunning) }) {
+			continue
+		}
+		t.Gates = append(t.Gates, gateClosed)
+		changed = true
+	}
+	return changed
 }
 
 // periodMsg: cosa manca e dove si scrive.
