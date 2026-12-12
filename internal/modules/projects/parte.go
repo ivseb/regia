@@ -93,6 +93,8 @@ type Parts struct {
 	ActualCents   int64  `json:"actual_cents"`
 	ApprovedCents *int64 `json:"approved_cents"`
 	ToAccept      int    `json:"to_accept"`
+	// Started: il progetto è già in esecuzione (o oltre): le parti da accettare non lo fermano più, vanno recuperate.
+	Started bool `json:"started"`
 	// CanAssign: chi guarda assegna le quote (pianifica il progetto). CanSeeMoney: vede gli importi.
 	CanAssign   bool `json:"can_assign"`
 	CanSeeMoney bool `json:"can_see_money"`
@@ -134,6 +136,11 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 	out := &Parts{Project: Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}, Currency: st.BaseCurrency, Parts: []Part{}}
 	if out.CanAssign, err = canPlan(ctx, tx, actor, proj.ID); err != nil {
 		return nil, err
+	}
+	if m, cat, err := s.eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
+		return nil, err
+	} else if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
+		out.Started = true
 	}
 	rows, err := tx.Query(ctx, `
 		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), t.name,

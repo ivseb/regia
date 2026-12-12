@@ -39,5 +39,6 @@ export default {
   "progetti.parte.sum.assigned": "Shares assigned: {assigned} out of {approved} of approved budget.",
   "progetti.parte.sum.assignedNoBudget": "Shares assigned: {assigned}. The project has no approved budget yet.",
   "progetti.parte.sum.toAccept": "Parts still to be accepted: {count}. The project starts when every area has accepted its own.",
+  "progetti.parte.sum.toAcceptStarted": "Parts still to be accepted: {count}. The project has already started: involve the missing areas, their work does not begin until they accept.",
   "progetti.parte.sum.teamOnly": "{team} (nobody appointed)",
 } satisfies Translation<typeof it>;

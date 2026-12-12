@@ -48,6 +48,11 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await expect(ms.getByRole("link", { name: /Collaudo dell'area/ })).toBeVisible();
   await expect(page.getByTestId("voce-elimina")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
+  // Nel quadro del progetto chi segue la parte ritrova i conti della sua, senza i totali del progetto.
+  await page.goto(`/e/${p.key}?scheda=wp`);
+  const sua = page.getByTestId("parti-conti").getByRole("row", { name: /Area clienti/ });
+  await expect(sua).toContainText("12.000");
+  await expect(page.getByTestId("parti-conti").getByRole("row", { name: /Totale/ })).toHaveCount(0);
 
   // Chi coordina assegna la quota sulla parte e la ritrova nel quadro del progetto.
   await login(page, "admin");

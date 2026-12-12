@@ -396,7 +396,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if rs, _ := json.Marshal(one["roles"]); !strings.Contains(string(rs), `"key":"area_pm"`) || !strings.Contains(string(rs), `"holders":["`) {
 		t.Fatalf("la parte dice chi la segue: %s", rs)
 	}
-	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["to_accept"] != float64(0) || all["budget_cents"] != float64(850000) {
+	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["to_accept"] != float64(0) || all["budget_cents"] != float64(850000) || all["started"] != false {
 		t.Fatalf("il quadro delle parti del progetto: %v", all)
 	}
 	// Con l'accettazione della parte si aprono le valutazioni del work package: non sono ciò che questo giro prova.
@@ -405,6 +405,9 @@ func TestModelloDemandProgetto(t *testing.T) {
 		t.Fatal(err)
 	}
 	move(admin, pid, "In esecuzione", http.StatusOK)
+	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["started"] != true {
+		t.Fatalf("il quadro delle parti dice che il progetto è partito: %v", all)
+	}
 	if s := state(t, admin, key); s != "In esecuzione" {
 		t.Fatalf("la richiesta deve seguire il progetto: %s", s)
 	}

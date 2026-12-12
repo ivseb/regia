@@ -193,12 +193,15 @@ export function PartsSummary({ refKey }: { refKey: string }) {
   if (!parts || parts.parts.length === 0) return null;
   const cur = parts.currency;
   const m = (c: number | null) => (c == null ? "—" : moneyExact(c, cur));
+  // Gli importi di una parte li vede anche chi la segue: le colonne ci sono se ne vede almeno una.
+  const cols = parts.can_see_money || parts.parts.some((p) => p.can_plan);
+  const sees = (p: Part) => parts.can_see_money || p.can_plan;
   const cell = "border-b border-hair px-2 py-2 align-top";
   const head = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
   return (
     <section className="flex flex-col gap-2" aria-label={t("progetti.parte.sum.title")} data-testid="parti-conti">
       <SectionTitle>{t("progetti.parte.sum.title")}</SectionTitle>
-      {parts.to_accept > 0 && <p className="m-0 max-w-3xl border-l-[3px] border-accent bg-sel/40 px-3 py-2" role="status">{t("progetti.parte.sum.toAccept", { count: parts.to_accept })}</p>}
+      {parts.to_accept > 0 && <p className="m-0 max-w-3xl border-l-[3px] border-accent bg-sel/40 px-3 py-2" role="status">{t(parts.started ? "progetti.parte.sum.toAcceptStarted" : "progetti.parte.sum.toAccept", { count: parts.to_accept })}</p>}
       {parts.can_see_money && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
           {parts.approved_cents != null
@@ -213,9 +216,9 @@ export function PartsSummary({ refKey }: { refKey: string }) {
               <th className={head}>{t("progetti.parte.sum.part")}</th>
               <th className={head}>{t("progetti.parte.sum.who")}</th>
               <th className={head}>{t("progetti.parte.sum.accepted")}</th>
-              {parts.can_see_money && <th className={`${head} text-right`}>{t("progetti.parte.sum.estimate")}</th>}
-              {parts.can_see_money && <th className={`${head} text-right`}>{t("progetti.parte.sum.budget")}</th>}
-              {parts.can_see_money && <th className={`${head} text-right`}>{t("progetti.parte.sum.actual")}</th>}
+              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.estimate")}</th>}
+              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.budget")}</th>}
+              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.actual")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -224,9 +227,9 @@ export function PartsSummary({ refKey }: { refKey: string }) {
                 <td className={`${cell} min-w-[180px]`}><ItemLink itemKey={p.key} title={p.title} /></td>
                 <td className={cell}>{whoFollows(p, t)}</td>
                 <td className={cell}>{p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</td>
-                {parts.can_see_money && <td className={`${cell} tabular text-right`}>{m(p.estimate_cost_cents)}</td>}
-                {parts.can_see_money && <td className={`${cell} tabular text-right`}>{m(p.budget_cents)}</td>}
-                {parts.can_see_money && <td className={`${cell} tabular text-right`}>{m(p.actual_cents)}</td>}
+                {cols && <td className={`${cell} tabular text-right`}>{m(p.estimate_cost_cents)}</td>}
+                {cols && <td className={`${cell} tabular text-right`}>{m(p.budget_cents)}</td>}
+                {cols && <td className={`${cell} tabular text-right`}>{sees(p) ? m(p.actual_cents) : "—"}</td>}
               </tr>
             ))}
             {parts.can_see_money && (
@@ -245,7 +248,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
           <li key={p.id} className="flex flex-col gap-1 border-b border-hair py-3">
             <ItemLink itemKey={p.key} title={p.title} />
             <span className="text-[12.5px] text-muted">{whoFollows(p, t)} · {t("progetti.parte.sum.accepted")}: {p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</span>
-            {parts.can_see_money && (
+            {sees(p) && (
               <span className="tabular text-[12.5px]">
                 {t("progetti.parte.sum.estimate")} {m(p.estimate_cost_cents)} · {t("progetti.parte.sum.budget")} {m(p.budget_cents)} · {t("progetti.parte.sum.actual")} {m(p.actual_cents)}
               </span>

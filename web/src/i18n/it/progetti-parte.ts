@@ -38,5 +38,6 @@ export default {
   "progetti.parte.sum.assigned": "Quote assegnate: {assigned} su {approved} di budget approvato.",
   "progetti.parte.sum.assignedNoBudget": "Quote assegnate: {assigned}. Il progetto non ha ancora un budget approvato.",
   "progetti.parte.sum.toAccept": "Parti ancora da accettare: {count}. Il progetto parte quando ogni area ha accettato la sua.",
+  "progetti.parte.sum.toAcceptStarted": "Parti ancora da accettare: {count}. Il progetto è già partito: coinvolgi le aree che mancano, finché non accettano il loro lavoro non comincia.",
   "progetti.parte.sum.teamOnly": "{team} (nessuno nominato)",
 } satisfies Source;

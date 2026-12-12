@@ -379,6 +379,7 @@ export type Parts = {
   actual_cents: number;
   approved_cents: number | null;
   to_accept: number;
+  started: boolean;
   /** Chi guarda assegna le quote (pianifica il progetto). */
   can_assign: boolean;
   can_see_money: boolean;
