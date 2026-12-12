@@ -121,6 +121,26 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 **Step 19. A closing sentence.**
 - The video ends by saying that phases, fields and approvers are this organisation's own and are changed in Configuration: the next section covers it.
 
+### 5. When the project says "this cannot be done"
+
+If whoever leads the project realises the request cannot be delivered as it was conceived, they should neither force it nor close it on their own: from the project page they choose **Take it back to the request**. They write why it cannot be done, the constraints and, if there are any, the alternatives (with cost and days, both optional). The button also appears next to a negative review, which suggests it by itself, but it works without reviews too.
+
+The request moves to the return phase ("To be re-decided" in new organizations) with a system transition that stays in the history, and the project manager is notified when the business decides. The project stays as it is.
+
+The business (who opened the request, the sponsor, whoever holds the business owner role) decides from the portal among three ways:
+
+- **Go on with an alternative**: the request goes back where it was and the project continues.
+- **Ask for a variation**: more budget or more time; the request goes back to Approval with the variation.
+- **Close**: the project is cancelled, the request is closed and the uncommitted budget is returned (see the budget chapter). The note is mandatory.
+
+Decision, note and author stay in the history. The administrator can decide ex officio, with a reason. Organizations that already exist do not have the return phase: the administrator picks it in the portal settings ("When the project says this cannot be done"); until it is picked, the action says so plainly.
+
+### 6. Following the project from the portal
+
+When a project is born from the request, who opened it (and the sponsor, and whoever holds the business owner role) follows it from the portal, without opening the project and without any permission on projects. On the request page the **The project** box tells the project status, the plan phase ("Analysis, 1 of 5"), the progress as a percentage, the next milestone with its date, the traffic light and date of the last published status report, and who coordinates. It is read-only: it shows no amounts (the budget is read on the request), no plan items and no status report text. Once request and project are over, the box gives way to "What was delivered".
+
+A project that is closed or cancelled asks for nothing more: the documents still to be written leave the portal (those already written stay readable), and its reviews and change requests no longer wait for anyone. If the project is reopened, they come back.
+
 ## You can configure this
 
 What you saw is the process **of this example**: in Regia every organisation adapts it, without programming. What can be changed, and where:

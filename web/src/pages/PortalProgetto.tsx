@@ -10,6 +10,17 @@ import { currentPhase } from "./progetti/faseCorrente";
 
 const closed = (category: string) => category === "done" || category === "cancelled";
 
+/** Chi coordina, una voce per persona o gruppo: chi ha più ruoli li ha tutti accanto al nome, senza ripeterlo. */
+function coordinators(list: { name: string; role: string }[]): { name: string; roles: string }[] {
+  const by = new Map<string, string[]>();
+  for (const c of list) {
+    const roles = by.get(c.name) ?? [];
+    if (c.role !== c.name && !roles.includes(c.role)) roles.push(c.role);
+    by.set(c.name, roles);
+  }
+  return [...by].map(([name, roles]) => ({ name, roles: roles.join(", ") }));
+}
+
 export function PortalProgetto({ r }: { r: PortalRequest }) {
   const t = useT();
   const phaseName = usePortalPhase();
@@ -77,7 +88,7 @@ export function PortalProgetto({ r }: { r: PortalRequest }) {
           <div className={row}>
             <dt className="text-muted">{t("portale.progetto.who")}</dt>
             <dd className="m-0 break-words">{/* Un gruppo che si chiama come il suo ruolo si dice una volta sola. */}
-              {p.coordinators.map((c) => (c.name === c.role ? c.name : t("portale.progetto.whoRole", { name: c.name, role: c.role }))).join(", ")}</dd>
+              {coordinators(p.coordinators).map((c) => (c.roles ? t("portale.progetto.whoRole", { name: c.name, role: c.roles }) : c.name)).join(", ")}</dd>
           </div>
         )}
       </dl>

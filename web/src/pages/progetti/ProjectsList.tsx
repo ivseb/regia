@@ -36,8 +36,8 @@ export function ProjectsPage() {
   const onPrograms = withPrograms && tab === "programmi";
   const onMap = tab === "semafori";
   const tabKeys = withPrograms ? (["progetti", "programmi", "semafori"] as const) : (["progetti", "semafori"] as const);
-  // Con «anche i chiusi» l'elenco include i progetti completati o annullati.
-  const [closed, setClosed] = useState(true);
+  // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
+  const [closed, setClosed] = useState(false);
   const q = useQuery({ queryKey: [...projectKeys.list, closed], queryFn: () => projectsApi.list(closed) });
   const none = t("progetti.list.noDates");
   const items = q.data?.items ?? [];

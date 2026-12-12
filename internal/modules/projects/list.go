@@ -92,6 +92,10 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 				}
 			}
 		}
+		// Chiuso o annullato: il semaforo, i ritardi e i cancelli in attesa non dicono più niente.
+		if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+			sm.Signal, sm.Late, sm.GatesWaiting, sm.GateWaitingDays = "none", 0, 0, 0
+		}
 		_ = tx.QueryRow(ctx, `select m.display_name from stakeholders sh
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id

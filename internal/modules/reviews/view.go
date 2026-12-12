@@ -618,7 +618,7 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	var more bool
 	var err error
 	// Da compilare: questionari avviati o con una sezione assegnata (l'indice delle code è nella migrazione 0043).
-	out.Compile, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('compile','clarification')
+	out.Compile, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('compile','clarification')`+subjectOpen+`
 		  and (exists (select 1 from questionnaire_assignments qa where qa.review_id = x.element_id and qa.member_id = $1)
 		       or exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		                  where sh.element_id = x.element_id and ro.key = 'review_owner'
@@ -638,7 +638,7 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		return nil, err
 	}
 	if len(teams) > 0 {
-		out.Team, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('submitted','exam','clarification') and x.team_id = any($1::uuid[])`, teams)
+		out.Team, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('submitted','exam','clarification') and x.team_id = any($1::uuid[])`+subjectOpen, teams)
 		if err != nil {
 			return nil, err
 		}
@@ -660,6 +660,11 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	}
 	return out, nil
 }
+
+// subjectOpen: una valutazione aspetta qualcuno finché la richiesta o il progetto che la chiede è aperto. Chiusi o
+// annullati (resolved_at pieno) non chiedono più niente; se si riaprono, la valutazione torna in coda.
+const subjectOpen = ` and not exists (select 1 from elements su where su.tenant_id = x.tenant_id
+		and su.id = coalesce(x.request_id, x.project_id) and su.resolved_at is not null)`
 
 // inboxQueue legge una coda: prima gli id delle più urgenti (solo ext_review, ordinata come
 // l'indice delle code), poi il dettaglio con i join per quelle sole. Per scadenza, poi per

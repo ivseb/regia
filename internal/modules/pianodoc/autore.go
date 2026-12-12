@@ -97,7 +97,9 @@ func (s *Service) AuthoredDocs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !engine.IsUUID(actor.MemberID) {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, authorSelect+authorOf+`
+	// Un progetto chiuso o annullato non chiede più documenti: quelli ancora da scrivere escono dall'elenco (se il
+	// progetto si riapre tornano), quelli già scritti restano leggibili.
+	rows, err := tx.Query(ctx, authorSelect+authorOf+` and not (d.status = 'pending' and pj.resolved_at is not null)
 		order by case d.status when 'pending' then 0 when 'delivered' then 1 else 2 end, pj.number, ph.ordinal nulls last, de.number`, actor.MemberID)
 	if err != nil {
 		return nil, err

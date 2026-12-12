@@ -266,6 +266,24 @@ func TestProjectBaselines(t *testing.T) {
 		t.Fatalf("change request visibile a chi non la legge: %v", it)
 	}
 
+	// La variazione in attesa di un progetto annullato non è più una decisione da prendere.
+	admin.do("POST", "/api/v1/projects/"+pk+"/change-requests", map[string]any{"title": "Ultimo canale", "reason": "Aggiunta del chiosco"}, http.StatusCreated)
+	waits := func() bool {
+		for _, it := range sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
+			if it.(map[string]any)["element_key"] == pk {
+				return true
+			}
+		}
+		return false
+	}
+	if !waits() {
+		t.Fatal("la change request di un progetto aperto aspetta lo sponsor")
+	}
+	admin.do("POST", "/api/v1/elements/"+pj["id"].(string)+"/transitions", map[string]any{"to": "Annullato", "comment": "Non serve più"}, http.StatusOK)
+	if waits() {
+		t.Fatal("la change request di un progetto annullato aspetta ancora lo sponsor")
+	}
+
 	// L'immutabilità non blocca le cancellazioni a cascata (copia dell'ambiente di prova,
 	// cancellazione del tenant): via gli elementi, via le baseline.
 	if err := run(func(tx pgx.Tx) error {

@@ -1145,6 +1145,8 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
 		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.element_id is null)
+		  -- la variazione di un progetto chiuso o annullato non ha più oggetto: torna se il progetto si riapre
+		  and not (rq.subject = 'change_request' and e.resolved_at is not null)
 		order by rq.requested_at
 		limit 500`, actor.MemberID, AdminDecides(actor))
 	if err != nil {
