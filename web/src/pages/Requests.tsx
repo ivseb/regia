@@ -27,7 +27,6 @@ import { Markdown } from "../markdown";
 /** Le richieste: barra della query, filtri visuali, viste salvate, lista o tabella con
  *  raggruppamento (views/ElementList.tsx, piano passo 16) e anteprima a destra. */
 /** La fase in cui la richiesta aspetta di essere presa in carico (processo standard del demand). */
-const SUBMITTED = "Inviata"; // i18n-ok: nome della fase nel processo, non un testo
 
 export function Requests() {
   const t = useT();
@@ -43,6 +42,10 @@ export function Requests() {
   const canWrite = !!me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "element.write");
   // Portale dei richiedenti: per vedere ciò che vedono loro (stesse regole della voce che stava nel menu).
   const canPortal = !!me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "element.write" || p === "portal.submit") && pathVisible(me.data, "/portale");
+  // «Inviata» e «presa in carico» le dichiara il processo (significato della fase), non il nome.
+  const submittedPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "inviata")?.name;
+  const takenPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "presa_in_carico")?.name;
+  const isSubmitted = (el: Element) => !!submittedPhase && el.state === submittedPhase;
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
   // Selezione multipla (ondata 2): le richieste scelte si prendono in carico, si assegnano, cambiano fase insieme.
@@ -53,8 +56,8 @@ export function Requests() {
   // (il server assegna con il passaggio); altrove «Seguo io» assegna soltanto, senza cambiare fase.
   const take = useMutation({
     mutationFn: async (el: Element) => {
-      if (el.state === SUBMITTED) {
-        await api.transition(el.id, "Triage");
+      if (isSubmitted(el) && takenPhase) {
+        await api.transition(el.id, takenPhase);
         return "took";
       }
       await workApi.assign(el.key, meId);
@@ -163,10 +166,10 @@ export function Requests() {
                       <button
                         className="btn btn-quiet py-0.5 text-[12.5px]"
                         disabled={take.isPending}
-                        title={el.state === SUBMITTED ? t("ruoli.takeOnTitle") : t("ruoli.followTitle")}
+                        title={isSubmitted(el) ? t("ruoli.takeOnTitle") : t("ruoli.followTitle")}
                         onClick={() => { setTaken(""); take.mutate(el); }}
                       >
-                        {el.state === SUBMITTED ? t("ruoli.takeOn") : t("ruoli.follow")}
+                        {isSubmitted(el) ? t("ruoli.takeOn") : t("ruoli.follow")}
                       </button>
                     ) : (
                       <span className="text-muted">{t("dafare.req.noOwner")}</span>

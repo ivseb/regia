@@ -157,9 +157,10 @@ type Tab = { key: TabKey; label: string; count?: number };
  * La richiesta ha già raggiunto la fase indicata del percorso principale? Vero anche se il processo non ha
  * quella fase o se la richiesta è fuori percorso (sospesa, respinta): lì non si nasconde nulla.
  */
-function reached(d: ElementDetail, phase: string): boolean {
+/** La richiesta ha raggiunto la fase con quel significato (bozza, valutazione, approvata…: lo dichiara il processo). */
+function reached(d: ElementDetail, meaning: string): boolean {
   const path = mainPath(d.phases);
-  const target = path.findIndex((p) => p.name === phase);
+  const target = path.findIndex((p) => p.meaning === meaning);
   const at = path.findIndex((p) => p.name === d.element.state);
   return target < 0 || at < 0 || at >= target;
 }
@@ -172,7 +173,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   const ty = d.element.type;
   const tabs: Tab[] = [];
   const req = ty === "business_request";
-  const show = (k: TabKey, phase: string) => !req || k === only || reached(d, phase);
+  const show = (k: TabKey, meaning: string) => !req || k === only || reached(d, meaning);
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
   if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("scheda.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
@@ -200,15 +201,15 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
-  if ((ty === "business_request" && show("requisiti", "Valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("piano", "Pianificazione")) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
+  if ((ty === "business_request" && show("requisiti", "valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if ((ty === "business_request" && show("piano", "approvata")) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "Pianificazione"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni (P14), anche se non c'è un'approvazione.
