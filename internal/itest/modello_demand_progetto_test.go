@@ -1,0 +1,366 @@
+package itest
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/api"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/architecture"
+	"regia/internal/modules/demand"
+	"regia/internal/modules/demandprogetto"
+	"regia/internal/modules/regolato"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/tenant"
+)
+
+// dpEnv è un'organizzazione nuova con il modello «Dal demand al progetto» già applicato e qualche persona.
+type dpEnv struct {
+	t     *testing.T
+	slug  string
+	tenID string
+	srv   *httptest.Server
+	users map[string]*user
+}
+
+func newDpEnv(t *testing.T, prefix string, before ...string) *dpEnv {
+	d := needDB(t)
+	ctx := context.Background()
+	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
+	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Dal demand al progetto", AdminEmail: "admin@" + slug + ".test",
+		AdminPassword: testPassword, Provision: api.Provisioners()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range append(before, demandprogetto.ModelKey) {
+		if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, adminID string) error {
+			_, err := api.ApplyModelFull(ctx, tx, adminID, key)
+			return err
+		}); err != nil {
+			t.Fatalf("modello %s: %v", key, err)
+		}
+	}
+	names := []string{"sponsor", "membro", "estraneo", "lead", "pmo"}
+	for _, n := range names {
+		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: n + "@" + slug + ".test", Name: strings.ToUpper(n[:1]) + n[1:],
+			Password: testPassword, Roles: []string{"editor"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	srv := httptest.NewServer(api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
+	}).Handler())
+	t.Cleanup(srv.Close)
+	e := &dpEnv{t: t, slug: slug, tenID: ten.TenantID, srv: srv, users: map[string]*user{}}
+	for _, n := range append([]string{"admin"}, names...) {
+		e.users[n] = login(t, srv.URL, n+"@"+slug+".test", testPassword)
+	}
+	return e
+}
+
+func phaseNames(def map[string]any) []string {
+	var out []string
+	for _, p := range def["phases"].([]any) {
+		out = append(out, p.(map[string]any)["name"].(string))
+	}
+	return out
+}
+
+// Il giro del modello «Dal demand al progetto», dalla richiesta in bozza al progetto in esecuzione.
+func TestModelloDemandProgetto(t *testing.T) {
+	e := newDpEnv(t, "dpr")
+	d := needDB(t)
+	ctx := context.Background()
+	admin, sponsor, membro, estraneo, lead, pmo := e.users["admin"], e.users["sponsor"], e.users["membro"], e.users["estraneo"], e.users["lead"], e.users["pmo"]
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	count := func(q string, args ...any) int {
+		t.Helper()
+		var n int
+		if err := d.Owner.QueryRow(ctx, q, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// Riapplicato non fa niente di nuovo: ogni voce è già presente, nessun processo lasciato indietro.
+	var again *api.ModelResult
+	if err := tenant.Apply(ctx, d, e.slug, func(tx pgx.Tx, adminID string) error {
+		var err error
+		again, err = api.ApplyModelFull(ctx, tx, adminID, demandprogetto.ModelKey)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range again.DemandProgetto.Items {
+		if it.New {
+			t.Errorf("la seconda applicazione ha creato di nuovo %s %s", it.Kind, it.Key)
+		}
+	}
+	if len(again.DemandProgetto.Skipped) > 0 {
+		t.Errorf("la seconda applicazione ha lasciato indietro %v", again.DemandProgetto.Skipped)
+	}
+
+	// --- I processi hanno il percorso nuovo ------------------------------------------------------
+	reqDef := obj(admin.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)["current"])
+	want := []string{"Bozza", "Candidata", "In messa a punto", "Verifica del budget", "In portafoglio", "In esecuzione", "Chiusa"}
+	if got := phaseNames(reqDef); !slices.Equal(got[:len(want)], want) {
+		t.Fatalf("fasi della richiesta: %v", got)
+	}
+	for _, off := range []string{"Respinta", "Ritirata", "Rimandata", "Sospesa"} {
+		if !slices.Contains(phaseNames(reqDef), off) {
+			t.Errorf("manca la fase fuori percorso %s", off)
+		}
+	}
+	prjDef := obj(admin.do("GET", "/api/v1/processes/project_standard", nil, http.StatusOK)["current"])
+	if got := phaseNames(prjDef); got[0] != "Disegno" || got[1] != "In pianificazione" || prjDef["initial"] != "Disegno" {
+		t.Fatalf("fasi del progetto: %v (iniziale %v)", got, prjDef["initial"])
+	}
+
+	// --- I ruoli ---------------------------------------------------------------------------------
+	caps := map[string]map[string]any{}
+	for _, r := range list(admin.do("GET", "/api/v1/admin/stakeholder-roles", nil, http.StatusOK)["items"]) {
+		caps[obj(r)["key"].(string)] = obj(obj(r)["capabilities"])
+	}
+	if c := caps["pmo_progetto"]; c == nil || c["plans"] != true || c["single"] != true || c["manages_documents"] != true || !slices.Contains(list(c["appointed_by"]), any("body:investment_committee")) {
+		t.Fatalf("ruolo del PMO di progetto: %v", c)
+	}
+	if c := caps["area_pm"]; c == nil || c["single"] == true || !slices.Contains(list(c["appointed_by"]), any("team_lead")) {
+		t.Fatalf("ruolo del PM d'area: %v", c)
+	}
+
+	// Un membro dell'organo di governo c'è; l'estraneo no.
+	if _, err := d.Owner.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id)
+		select b.tenant_id, b.id, $2 from governance_bodies b where b.tenant_id = $1 and b.kind = 'investment_committee'`, e.tenID, membro.member); err != nil {
+		t.Fatal(err)
+	}
+	// Un team con il suo responsabile e un'applicazione: dall'impatto nascerà il work package.
+	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": lead.member}, http.StatusCreated)
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice,nome,team,criticita\nCRM,CRM clienti,Web,alta\n"}, http.StatusOK)
+	var appID string
+	for _, a := range list(admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"]) {
+		appID = obj(a)["id"].(string)
+	}
+
+	// --- La richiesta in Bozza, con i quattro campi ------------------------------------------------
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Filiali", "kind": "business_unit"}, http.StatusCreated)
+	const goals = "Ridurre a due giorni il tempo di apertura di un conto"
+	br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Apertura conto online", "description": "I clienti aprono il conto solo in filiale.",
+		"sponsor_id": sponsor.member, "requesting_unit_id": unit["id"], "estimate_high_cents": 500_000,
+		"fields": map[string]any{"obiettivi": "- " + goals, "requisiti_business": "- Identificazione a distanza", "benefici_attesi": "Meno code in filiale",
+			"perimetro_vincoli": "Solo persone fisiche"}}, http.StatusCreated)
+	id, key := br["id"].(string), br["key"].(string)
+	if br["state"] != "Bozza" {
+		t.Fatalf("stato iniziale: %v", br["state"])
+	}
+	move := func(u *user, ref, to string, status int) map[string]any {
+		t.Helper()
+		return u.do("POST", "/api/v1/elements/"+ref+"/transitions", map[string]any{"to": to}, status)
+	}
+	// Candidata → presa in carico (l'etichetta «Prendi in carico» resta riconosciuta).
+	move(admin, id, "Candidata", http.StatusOK)
+	det := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	took := false
+	for _, tr := range list(det["transitions"]) {
+		if m := obj(tr); m["to"] == "In messa a punto" && m["label"] == "Prendi in carico" {
+			took = true
+		}
+	}
+	if !took {
+		t.Fatalf("il passaggio Candidata → In messa a punto deve chiamarsi «Prendi in carico»: %v", det["transitions"])
+	}
+	move(admin, id, "In messa a punto", http.StatusOK)
+
+	// Stima: un impatto stimato sull'applicazione, dentro al budget.
+	im := admin.do("POST", "/api/v1/demand/requests/"+key+"/impacts", map[string]any{"application_id": appID, "change_kind": "change"}, http.StatusCreated)
+	imID := im["id"].(string)
+	move(admin, imID, "In analisi", http.StatusOK)
+	admin.do("PATCH", "/api/v1/impacts/"+imID, map[string]any{"estimate_effort_days": 12, "estimate_cost_cents": 500_000}, http.StatusOK)
+	move(admin, imID, "Stimato", http.StatusOK)
+
+	// Alla verifica del budget serve il budget approvato; poi si apre l'approvazione.
+	budgetApprovato(t, id)
+	move(admin, id, "Verifica del budget", http.StatusOK)
+	inbox := sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)
+	if len(inbox) != 1 {
+		t.Fatalf("l'approvazione della verifica del budget è dello sponsor: %v", inbox)
+	}
+	sponsor.do("POST", "/api/v1/approvals/steps/"+obj(inbox[0])["step_id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	if s := state(t, admin, key); s != "In portafoglio" {
+		t.Fatalf("stato dopo l'approvazione: %s", s)
+	}
+
+	// --- Il progetto nasce da solo in «Disegno», con il BR in bozza ---------------------------------
+	got := admin.do("GET", "/api/v1/demand/requests/"+key+"/project", nil, http.StatusOK)
+	pr := obj(got["project"])
+	if pr == nil {
+		t.Fatalf("la regola d'ingresso in portafoglio non ha fatto nascere il progetto: %v", got)
+	}
+	pk, pid := pr["key"].(string), pr["id"].(string)
+	if s := state(t, admin, pk); s != "Disegno" {
+		t.Fatalf("il progetto nasce in %q", s)
+	}
+	var brItem map[string]any
+	for _, it := range list(admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"]) {
+		if m := obj(it); m["row_key"] == "requisiti_business" {
+			brItem = m
+		}
+	}
+	if brItem == nil || brItem["status"] != "pending" || brItem["page_key"] == "" || brItem["page_key"] == nil {
+		t.Fatalf("il BR deve nascere in bozza con la sua pagina: %v", brItem)
+	}
+	page := admin.do("GET", "/api/v1/kb/pages/"+brItem["page_key"].(string), nil, http.StatusOK)["page"].(map[string]any)["body"].(string)
+	for _, w := range []string{goals, "Identificazione a distanza", "Meno code in filiale", "Solo persone fisiche", "I clienti aprono il conto solo in filiale.",
+		"## Dati personali e intelligenza artificiale", "## Criteri di accettazione"} {
+		if !strings.Contains(page, w) {
+			t.Errorf("il BR deve contenere %q, ha: %s", w, page)
+		}
+	}
+	if strings.Contains(page, "{{") {
+		t.Errorf("segnaposto rimasti nel BR: %s", page)
+	}
+
+	// --- Le valutazioni stanno sul progetto e sui work package, non sulla richiesta ---------------------
+	if n := count(`select count(*) from ext_review where request_id::text = $1 and project_id is null and work_package_id is null`, id); n != 0 {
+		t.Fatalf("sulla richiesta non si aprono valutazioni: %d", n)
+	}
+	for _, g := range list(reqDef["gates"]) {
+		if k := obj(g)["key"]; k == "analisi_tecnica" || strings.Contains(obj(g)["condition"].(string), "valutazioni_") {
+			t.Errorf("la richiesta non deve avere cancelli di valutazioni tecniche: %v", g)
+		}
+	}
+
+	// --- Chi nomina chi ----------------------------------------------------------------------------
+	base := "/api/v1/elements/" + pk + "/stakeholders/pmo_progetto"
+	r := estraneo.do("PUT", base, map[string]any{"member_id": pmo.member}, http.StatusUnprocessableEntity)
+	if r["code"] != "validation.stakeholders.not_appointer" {
+		t.Fatalf("un estraneo non nomina il PMO di progetto: %v", r)
+	}
+	// Prima della nomina il cancello d'avvio della pianificazione blocca.
+	if r := move(admin, pid, "In pianificazione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "chi coordina") {
+		t.Fatalf("il cancello deve chiedere chi coordina: %v", r)
+	}
+	membro.do("PUT", base, map[string]any{"member_id": pmo.member}, http.StatusOK)
+	if n := count(`select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id::text = $1 and r.key = 'pmo_progetto' and sh.member_id::text = $2`, pid, pmo.member); n != 1 {
+		t.Fatalf("il PMO di progetto nominato dal membro dell'organo: %d", n)
+	}
+	// Il PM d'area lo nomina chi ha la responsabilità del team del work package, non un estraneo.
+	var wpKey string
+	if err := d.Owner.QueryRow(ctx, `select e.ref from ext_work_package w join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id
+		where w.project_id::text = $1 limit 1`, pid).Scan(&wpKey); err != nil {
+		t.Fatalf("il work package nato dall'impatto: %v", err)
+	}
+	wpBase := "/api/v1/elements/" + wpKey + "/stakeholders/area_pm"
+	r = estraneo.do("PUT", wpBase, map[string]any{"member_id": estraneo.member}, http.StatusUnprocessableEntity)
+	if r["code"] != "validation.stakeholders.not_appointer" {
+		t.Fatalf("un estraneo non nomina il PM d'area: %v", r)
+	}
+	lead.do("PUT", wpBase, map[string]any{"member_id": estraneo.member}, http.StatusOK)
+
+	// --- Il cancello d'avvio: il costo pianificato deve stare nel budget approvato ------------------
+	move(admin, pid, "In pianificazione", http.StatusOK)
+	// Le valutazioni previste (sicurezza, architettura, privacy) si aprono sui work package del progetto quando
+	// il progetto entra in pianificazione, per le regole che il modello porta nel processo del progetto.
+	onProject := `select count(*) from ext_review where project_id::text = $1
+		or work_package_id in (select element_id from ext_work_package where project_id::text = $1)`
+	if n := count(onProject, pid); n == 0 {
+		t.Fatalf("le valutazioni previste devono aprirsi sui work package del progetto")
+	}
+	if n := count(`select count(*) from ext_review where request_id::text = $1 and project_id is null and work_package_id is null`, id); n != 0 {
+		t.Fatalf("sulla richiesta non si aprono valutazioni: %d", n)
+	}
+	// Il cancello delle valutazioni non è ciò che questo giro prova: si chiudono per arrivare al cancello del costo.
+	if _, err := d.Owner.Exec(ctx, `update ext_review set stage = 'cancelled' where tenant_id = $1 and (project_id::text = $2
+		or work_package_id in (select element_id from ext_work_package where project_id::text = $2))`, e.tenID, pid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, `update ext_impact set estimate_cost_cents = 2000000 where tenant_id = $1 and element_id::text = $2`, e.tenID, imID); err != nil {
+		t.Fatal(err)
+	}
+	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	if !strings.Contains(r["detail"].(string), "supera il budget approvato della richiesta") {
+		t.Fatalf("il cancello deve bloccare con il suo messaggio: %v", r)
+	}
+	if s := state(t, admin, pk); s != "In pianificazione" {
+		t.Fatalf("stato del progetto bloccato: %s", s)
+	}
+	if _, err := d.Owner.Exec(ctx, `update ext_impact set estimate_cost_cents = 900000 where tenant_id = $1 and element_id::text = $2`, e.tenID, imID); err != nil {
+		t.Fatal(err)
+	}
+	move(admin, pid, "In esecuzione", http.StatusOK)
+	if s := state(t, admin, key); s != "In esecuzione" {
+		t.Fatalf("la richiesta deve seguire il progetto: %s", s)
+	}
+	go2 := func(ref string, to ...string) {
+		t.Helper()
+		for _, s := range to {
+			move(admin, ref, s, http.StatusOK)
+		}
+	}
+	go2(pid, "In chiusura", "Chiuso")
+	if s := state(t, admin, key); s != "Chiusa" {
+		t.Fatalf("la richiesta deve chiudersi con il progetto: %s", s)
+	}
+
+	// --- Un progetto nato senza richiesta ne ottiene una all'avvio -----------------------------------
+	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Home lab", "template": "agile", "body_text": "Il laboratorio di casa"}, http.StatusCreated)
+	hk, hid := pj["key"].(string), pj["id"].(string)
+	if s := state(t, admin, hk); s != "Disegno" {
+		t.Fatalf("un progetto da zero parte dal disegno: %s", s)
+	}
+	admin.do("PUT", "/api/v1/elements/"+hk+"/stakeholders/project_manager", map[string]any{"member_id": pmo.member, "reason": "prova"}, http.StatusOK)
+	if n := count(`select count(*) from project_requests where project_id::text = $1`, hid); n != 0 {
+		t.Fatalf("il progetto da zero non ha richieste: %d", n)
+	}
+	go2(hid, "In pianificazione", "In esecuzione")
+	var rtitle, rstate string
+	if err := d.Owner.QueryRow(ctx, `select r.title, coalesce(o.name, '') from project_requests pr
+		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id
+		left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
+		where pr.project_id::text = $1`, hid).Scan(&rtitle, &rstate); err != nil {
+		t.Fatalf("all'avvio il progetto deve avere la sua richiesta in portafoglio: %v", err)
+	}
+	if rtitle != "Home lab" || rstate != "Bozza" {
+		t.Fatalf("richiesta nata a ritroso: %q in %q", rtitle, rstate)
+	}
+}
+
+// Il modello si applica anche dopo gli altri: il processo della richiesta alleggerito dal modello snello e il
+// piano documentale del modello regolato si adattano, senza cambiare le richieste già avviate.
+func TestModelloDemandProgettoDopoIlRegolato(t *testing.T) {
+	e := newDpEnv(t, "dpg", regolato.ModelKey)
+	admin := e.users["admin"]
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	reqDef := obj(admin.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)["current"])
+	if got := phaseNames(reqDef); !slices.Contains(got, "Verifica del budget") || !slices.Contains(got, "In portafoglio") || slices.Contains(got, "Stima di massima") {
+		t.Fatalf("fasi della richiesta dopo il regolato: %v", got)
+	}
+	plan := admin.do("GET", "/api/v1/projects/document-plan", nil, http.StatusOK)
+	found := false
+	for _, r := range plan["rows"].([]any) {
+		if m := obj(r); m["key"] == "requisiti_business" {
+			found = true
+			if m["approver_role"] != "pmo_progetto,project_manager" || m["template"] == "" {
+				t.Fatalf("la riga dei requisiti di business dopo il regolato: %v", m)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("manca la riga dei requisiti di business: %v", plan["rows"])
+	}
+}

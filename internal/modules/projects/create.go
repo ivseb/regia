@@ -166,11 +166,11 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 		return false, nil
 	}
 	var ok bool
-	var approveState *string
+	var approveStates []string
 	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_requests where element_id = $1 and subject = 'stage_gate'
 			and status in ('approved', 'approved_with_conditions')),
-		(select p.rules->'outcomes'->>'approve' from approval_policies p where p.type_id = $2 and p.active
-		   and p.rules->'outcomes'->>'approve' is not null order by p.stage limit 1)`, req.ID, req.TypeID).Scan(&ok, &approveState); err != nil {
+		coalesce((select array_agg(p.rules->'outcomes'->>'approve' order by p.stage) from approval_policies p where p.type_id = $2 and p.active
+		   and p.rules->'outcomes'->>'approve' is not null), '{}')`, req.ID, req.TypeID).Scan(&ok, &approveStates); err != nil {
 		return false, err
 	}
 	if ok {
@@ -180,13 +180,18 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 	if err != nil {
 		return false, err
 	}
-	// La fase dell'esito «approvato» della politica; senza, quella col significato «approvata».
+	// La fase dell'esito «approvato» della politica; senza, quella col significato «approvata». Più politiche
+	// (quella di un processo vecchio e quella del nuovo) hanno esiti diversi: vale il primo che è una fase del
+	// processo corrente del tipo.
 	target := "Pianificazione"
 	if st, found := engine.StateByMeaning(t.States, engine.MeaningApprovata); found {
 		target = st.Name
 	}
-	if approveState != nil && *approveState != "" {
-		target = *approveState
+	for _, a := range approveStates {
+		if a != "" && slices.ContainsFunc(t.States, func(st engine.State) bool { return strings.EqualFold(st.Name, a) }) {
+			target = a
+			break
+		}
 	}
 	at, cur := -1, -1
 	for i, st := range t.States {

@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/demandprogetto"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/grc"
@@ -64,6 +65,11 @@ type avvioModel struct {
 	// Regolato: modello «SDLC regolato» (regolato.Apply): parte dal modello snello e porta campi, requisiti,
 	// questionari, processi, piano documentale e il resto del processo regolato con contenuti d'esempio.
 	Regolato bool
+	// DemandProgetto: modello «Dal demand al progetto» (demandprogetto.Apply): nuove versioni dei processi della
+	// richiesta e del progetto, un ruolo, i campi «cosa si chiede», la politica di approvazione della verifica del
+	// budget e il documento dei requisiti di business. Include la parte del modello snello (Lean: le valutazioni stanno
+	// sul progetto e sui work package, non sulla richiesta). Si applica a qualsiasi organizzazione, una volta sola.
+	DemandProgetto bool
 	// BookableBodies: chiavi degli organi (di Bodies) con l'agenda prenotabile.
 	BookableBodies []string
 }
@@ -97,6 +103,9 @@ var avvioCatalogo = []avvioModel{
 			{"comitato_rischi", "risk_committee", "Comitato rischi", "Risk committee"},
 		},
 		BookableBodies: []string{"design_authority"}},
+	// Dal demand al progetto (docs/guide/04-progetti.md): la richiesta entra in portafoglio dopo la verifica del
+	// budget, da lì nasce il progetto, che parte dal disegno e si avvia solo dentro il budget approvato.
+	{Key: demandprogetto.ModelKey, Available: true, Lean: true, DemandProgetto: true, ModulesOn: []string{"demand", "work", "knowledge"}},
 	{Key: "software_house"},
 	{Key: "pmi"},
 	{Key: "pa"},
@@ -210,19 +219,25 @@ func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 // runModel porta nel tenant ciò che il modello prevede. Serve sia all'applicazione sia all'anteprima
 // (che lo esegue in un punto di salvataggio e lo annulla).
 func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) (*ModelResult, error) {
-	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor, s.regolatoDeps())
+	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor, s.regolatoDeps(), s.demandProgettoDeps())
 }
 
 // ModelResult dice cosa hanno fatto le parti del modello che lo dicono: il modello snello e quello regolato.
 type ModelResult struct {
-	Lean     *reviews.LeanResult
-	Regolato *regolato.Result
+	Lean           *reviews.LeanResult
+	Regolato       *regolato.Result
+	DemandProgetto *demandprogetto.Result
 }
 
 // regolatoDeps sono i servizi che il modello «SDLC regolato» chiama.
 func (s *Server) regolatoDeps() regolato.Deps {
 	return regolato.Deps{Eng: s.eng, Reviews: s.reviews, Req: s.req, Proj: s.proj, Pdoc: s.pdoc,
 		Approvals: s.approvals, Dso: s.dso, Tm: s.tm, Sec: s.sec, Cab: s.cab, Gov: s.gov}
+}
+
+// demandProgettoDeps sono i servizi che il modello «Dal demand al progetto» chiama.
+func (s *Server) demandProgettoDeps() demandprogetto.Deps {
+	return demandprogetto.Deps{Eng: s.eng, Pdoc: s.pdoc, Proj: s.proj}
 }
 
 // cliServer è un server senza rete né database, con i soli servizi dei moduli sullo stesso motore: serve a
@@ -278,7 +293,7 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 	if err != nil {
 		return nil, err
 	}
-	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, srv.regolatoDeps())
+	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, srv.regolatoDeps(), srv.demandProgettoDeps())
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +327,7 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 
 type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
 
-func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regolato.Deps) (*ModelResult, error) {
+func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regolato.Deps, dp demandprogetto.Deps) (*ModelResult, error) {
 	for _, prov := range avvioProvisioners() {
 		if err := prov(ctx, tx, memberID); err != nil {
 			return nil, err
@@ -328,11 +343,15 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvi
 	// Il modello regolato va dopo la creazione degli organi (le politiche «Chi approva» li citano) e prima
 	// della traduzione dei nomi.
 	between := func() error {
-		if !m.Regolato {
-			return nil
-		}
 		var err error
-		out.Regolato, err = regolato.Apply(ctx, tx, reg, memberID)
+		if m.Regolato {
+			if out.Regolato, err = regolato.Apply(ctx, tx, reg, memberID); err != nil {
+				return err
+			}
+		}
+		if m.DemandProgetto {
+			out.DemandProgetto, err = demandprogetto.Apply(ctx, tx, dp, memberID, lang)
+		}
 		return err
 	}
 	if err := runModelRest(ctx, tx, memberID, m, lang, importStarter, actor, between); err != nil {
@@ -537,6 +556,9 @@ func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if out.Regolato != nil {
 		items = append(items, regolatoItems(out.Regolato)...)
 	}
+	if out.DemandProgetto != nil {
+		items = append(items, demandProgettoItems(out.DemandProgetto)...)
+	}
 	return items, nil
 }
 
@@ -550,6 +572,19 @@ func regolatoItems(r *regolato.Result) []avvioItem {
 			st = "new"
 		}
 		out = append(out, avvioItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st, Detail: it.Detail})
+	}
+	return out
+}
+
+// demandProgettoItems: le voci del modello «Dal demand al progetto».
+func demandProgettoItems(r *demandprogetto.Result) []avvioItem {
+	out := make([]avvioItem, 0, len(r.Items))
+	for _, it := range r.Items {
+		st := "present"
+		if it.New {
+			st = "new"
+		}
+		out = append(out, avvioItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st})
 	}
 	return out
 }

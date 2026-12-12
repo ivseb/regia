@@ -26,7 +26,7 @@ func cmdTenant(ctx context.Context, args []string) error {
 		return cmdTenantApplyModel(ctx, args[1:])
 	}
 	if len(args) == 0 || args[0] != "create" {
-		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme | regia tenant apply-model --slug acme --model demand_snello")
+		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme | regia tenant apply-model --slug acme --model demand_snello|demand_progetto")
 	}
 	fs := flag.NewFlagSet("tenant create", flag.ContinueOnError)
 	slug := fs.String("slug", "", "identificativo del tenant (minuscole, cifre, trattini)")
@@ -160,14 +160,30 @@ func cmdTenantApplyModel(ctx context.Context, args []string) error {
 		return err
 	}
 	defer rt.close()
-	var lean *reviews.LeanResult
+	var res *api.ModelResult
 	if err := tenant.Apply(ctx, rt.db, *slug, func(tx pgx.Tx, adminID string) error {
-		lean, err = api.ApplyModel(ctx, tx, adminID, *model)
+		res, err = api.ApplyModelFull(ctx, tx, adminID, *model)
 		return err
 	}); err != nil {
 		return err
 	}
 	fmt.Printf("Modello %s applicato al tenant %s\n", *model, *slug)
+	var lean *reviews.LeanResult
+	if res != nil {
+		lean = res.Lean
+		if dp := res.DemandProgetto; dp != nil {
+			for _, it := range dp.Items {
+				state := "già presente"
+				if it.New {
+					state = "nuovo"
+				}
+				fmt.Printf("  %s (%s): %s\n", it.Name, it.Kind, state)
+			}
+			if len(dp.Skipped) > 0 {
+				fmt.Printf("  lasciati com'erano (bozza aperta o processo diverso dal previsto): %s\n", strings.Join(dp.Skipped, "; "))
+			}
+		}
+	}
 	if lean != nil {
 		fmt.Printf("  tipi di valutazione nuovi: %s\n", listOrDash(lean.Types))
 		fmt.Printf("  nuove versioni dei processi: %s\n", listOrDash(lean.Processes))

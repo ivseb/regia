@@ -135,6 +135,16 @@ The process in the video is **the one of this example**. In Regia the organisati
 - [Involving the teams](../../sviluppo/coinvolgi-team.md) (in Italian)
 - [Approvals](../../approvazioni.md) (in Italian)
 
+## The “From demand to project” model
+
+From “Start here → Models” (or `regia tenant apply-model --slug … --model demand_progetto`) an organisation can pick a single path from request to project. It is applied once, even after the other models; requests and projects already started keep their path.
+
+- **The request** goes from “Draft” to “Candidate”, then “Being refined” (whoever takes it on estimates it and prepares the budget), “Budget review” (the sponsor and the bodies required by the thresholds decide here) and “In portfolio”. “Rejected”, “Withdrawn”, “Postponed” (to next year) and “On hold” stay off the path. The request only holds the need, the estimate and the areas touched: technical reviews are done on the project.
+- **The project is born by itself** as soon as the request is “In portfolio”, and starts in “Design”. Moving to planning needs someone appointed to coordinate; entering planning opens the work package reviews.
+- **Who appoints whom.** The project PMO is appointed by members of the governance bodies (for instance the investment committee). The area PM is appointed by the team lead on the work package. The administrator always can.
+- **The business requirements document (BR)** is born as a draft with the project, already filled in with the request's objectives, requirements, benefits and scope; the coordinator approves it. Its status and link sit at the top of “The business request” in the overview.
+- **Starting against the budget.** The project goes into execution only if the planned cost does not exceed the request's approved budget; otherwise reduce the scope or ask for a new budget version. When the project starts the request follows it; when it closes, so does the request. A project born without a request gets one in the portfolio when it starts.
+
 ## Next chapter
 
 [Chapter 5: Team work](05-lavoro-dei-team.md)

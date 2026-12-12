@@ -21,7 +21,7 @@ import { approverKey, modeText, stepNames, thresholdLabel, type Fmt } from "./ch
 const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
 
 /** Il nome di un modello d'avvio (stessi testi di «Inizia da qui»). */
-const modelName = (key: string) => lookup(`configurazione.avvio.modello.${key}.nome`) ?? key;
+const modelName = (key: string) => lookup(key === "demand_progetto" ? "giro.modello.demand_progetto.nome" : `configurazione.avvio.modello.${key}.nome`) ?? key;
 
 export function ConfigProgetto() {
   const t = useT();

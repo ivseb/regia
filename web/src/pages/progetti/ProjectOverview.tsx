@@ -77,7 +77,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
       <RitornoRichiesta refKey={refKey} part="attesa" />
       {/* Da quale richiesta nasce il progetto: cosa si chiede, con obiettivi e requisiti. */}
-      <RichiestaDelBusiness requests={q.data.project.requests} />
+      <RichiestaDelBusiness requests={q.data.project.requests} projectKey={refKey} />
       {empty ? (
         <EmptyState
           title={t("progetti.overview.emptyTitle")}

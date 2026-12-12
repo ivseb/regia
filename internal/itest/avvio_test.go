@@ -91,9 +91,10 @@ func TestAvvioModelloERipristino(t *testing.T) {
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
 	ms := list(adm.do("GET", "/api/v1/avvio/modelli", nil, http.StatusOK)["items"])
-	// Il terzo è «Demand snello, valutazioni nel progetto» (valutazioni_progetto_test.go), il quarto «SDLC regolato» (sdlc_regolato_test.go).
-	if len(ms) != 8 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
-		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "sdlc_regolato" || obj(ms[3])["available"] != true || obj(ms[4])["available"] != false {
+	// Il terzo è «Demand snello, valutazioni nel progetto» (valutazioni_progetto_test.go), il quarto «SDLC regolato» (sdlc_regolato_test.go), il quinto «Dal demand al progetto» (modello_demand_progetto_test.go).
+	if len(ms) != 9 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
+		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "sdlc_regolato" || obj(ms[3])["available"] != true ||
+		obj(ms[4])["key"] != "demand_progetto" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
 		t.Fatalf("modelli: %v", ms)
 	}
 	adm.do("GET", "/api/v1/avvio/modelli/software_house", nil, http.StatusUnprocessableEntity)

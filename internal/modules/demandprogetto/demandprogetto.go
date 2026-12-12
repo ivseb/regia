@@ -1,0 +1,788 @@
+// Package demandprogetto porta in un'organizzazione il modello di avvio «Dal demand al progetto»: la richiesta
+// diventa candidata, si mette a punto, passa dalla verifica del budget ed entra in portafoglio; da lì nasce da
+// sola il progetto, che parte da un disegno, chiede che sia nominato chi lo coordina e parte in esecuzione solo
+// se il costo pianificato sta nel budget approvato. Il documento dei requisiti di business (BR) nasce con il
+// progetto, già compilato con i dati della richiesta.
+//
+// È tutta configurazione: nuove versioni dei processi della richiesta e del progetto, un ruolo, quattro campi,
+// una politica di approvazione, un modello di pagina e una riga del piano documentale. Il codice dei moduli non
+// conosce i nomi delle fasi né dei ruoli che il modello usa: li riconosce dal significato e dalle capacità.
+// Ogni passo è idempotente («crea se manca, non tocca ciò che c'è»); le richieste e i progetti già avviati
+// restano sulla versione del processo con cui sono partiti.
+package demandprogetto
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/demand"
+	"regia/internal/modules/pianodoc"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/reviews"
+	"regia/internal/platform/db"
+)
+
+// ModelKey è la chiave del modello di avvio.
+const ModelKey = "demand_progetto"
+
+// Nomi che il modello dà alle fasi, ai ruoli e agli oggetti che porta. Sono dati del modello, non del codice dei moduli.
+const (
+	phaseDraft     = "Bozza"
+	phaseCandidate = "Candidata"
+	phaseTuning    = "In messa a punto"
+	phaseBudget    = "Verifica del budget"
+	phasePortfolio = "In portafoglio"
+	phaseRunning   = "In esecuzione"
+	phaseDeferred  = "Rimandata"
+	phaseDesign    = "Disegno"
+
+	roleProjectPMO = "pmo_progetto"
+	roleAreaPM     = "area_pm"
+
+	planRowKey   = "requisiti_business"
+	templateKey  = "br_requisiti_business"
+	notes        = "Dal demand al progetto"
+	policyName   = "Approvazione dello stage-gate (verifica del budget)"
+	costGateMsg  = "Il costo pianificato supera il budget approvato della richiesta: riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
+	requestProc  = "demand_standard"
+	projectProc  = "project_standard"
+	defaultRowBy = "pmo_progetto,project_manager"
+)
+
+// Deps sono i servizi che il modello chiama.
+type Deps struct {
+	Eng  *engine.Service
+	Pdoc *pianodoc.Service
+	Proj *projects.Service
+}
+
+// Item è una voce dell'anteprima: ciò che il modello ha creato (New) o ha trovato già presente.
+type Item struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	New  bool   `json:"new"`
+}
+
+// Result dice cosa ha fatto il modello. Skipped: processi lasciati com'erano (hanno una bozza aperta, o non sono
+// fatti come il modello si aspetta), con il motivo.
+type Result struct {
+	Items   []Item   `json:"items"`
+	Skipped []string `json:"skipped,omitempty"`
+}
+
+func (r *Result) add(kind, key, name string, isNew bool) {
+	r.Items = append(r.Items, Item{Kind: kind, Key: key, Name: name, New: isNew})
+}
+
+// pick sceglie il testo nella lingua dell'organizzazione.
+func pick(lang, it, en string) string {
+	if lang == "en" {
+		return en
+	}
+	return it
+}
+
+// Apply porta il modello nell'organizzazione. Va eseguito dopo le Provision dei moduli.
+func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID, lang string) (*Result, error) {
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
+	res := &Result{}
+	steps := []func() error{
+		func() error { return applyRoles(ctx, tx, lang, res) },
+		func() error { return applyFields(ctx, tx, res) },
+		func() error { return applyBudgetPolicy(ctx, tx, res) },
+		func() error { return applyRequestProcess(ctx, tx, d, actor, res) },
+		func() error { return applyProjectProcess(ctx, tx, d, actor, res) },
+		func() error { return applyDocumentPlan(ctx, tx, d, actor, lang, res) },
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func exists(ctx context.Context, tx pgx.Tx, sql string, args ...any) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, sql, args...).Scan(&ok)
+	return ok, err
+}
+
+// ---------------------------------------------------------------------
+// Ruoli
+
+func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error {
+	// PMO di progetto: coordina il progetto (nei progetti piccoli fa anche il PM); lo nominano gli organi di governo.
+	rows, err := tx.Query(ctx, `select distinct kind from governance_bodies where not archived and kind <> 'other' order by kind`)
+	if err != nil {
+		return err
+	}
+	kinds, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(kinds, "investment_committee") {
+		kinds = append(kinds, "investment_committee")
+		slices.Sort(kinds)
+	}
+	by := make([]string, 0, len(kinds))
+	for _, k := range kinds {
+		by = append(by, "body:"+k)
+	}
+	pmoName := pick(lang, "PMO di progetto", "Project PMO")
+	ok, err := exists(ctx, tx, `select exists (select 1 from stakeholder_roles where key = $1)`, roleProjectPMO)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		caps := engine.MarshalRoleCaps(engine.RoleCaps{Plans: true, Single: true, ManagesDocuments: true, AppointedBy: by})
+		if _, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`,
+			db.NewID(), roleProjectPMO, pmoName, caps); err != nil {
+			return err
+		}
+	}
+	res.add("setting", roleProjectPMO, pick(lang, "Ruolo: ", "Role: ")+pmoName, !ok)
+	// È tra i ruoli che l'editor propone sul progetto, dopo quelli che ci sono già.
+	if _, err := tx.Exec(ctx, `insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
+		select app_tenant(), id, false, false, coalesce((select max(ordinal) + 1 from project_roles), 0) from stakeholder_roles where key = $1
+		on conflict do nothing`, roleProjectPMO); err != nil {
+		return err
+	}
+	// PM d'area: più persone sullo stesso progetto, ciascuna sul suo work package; lo nomina il referente del team.
+	areaName := pick(lang, "PM d'area", "Area PM")
+	ok, err = exists(ctx, tx, `select exists (select 1 from stakeholder_roles where key = $1)`, roleAreaPM)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		if _, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`,
+			db.NewID(), roleAreaPM, areaName, engine.DefaultCapsJSON(roleAreaPM)); err != nil {
+			return err
+		}
+	}
+	res.add("setting", roleAreaPM, pick(lang, "Ruolo: ", "Role: ")+areaName, !ok)
+	return nil
+}
+
+// ---------------------------------------------------------------------
+// Campi «cosa si chiede»
+
+func applyFields(ctx context.Context, tx pgx.Tx, res *Result) error {
+	var typeID string
+	if err := tx.QueryRow(ctx, `select id::text from element_types where key = $1`, demand.TypeKey).Scan(&typeID); err != nil {
+		return fmt.Errorf("tipo della richiesta: %w", err)
+	}
+	for _, f := range demand.AskFields() {
+		var fieldID string
+		err := tx.QueryRow(ctx, `select id::text from field_defs where key = $1`, f.Key).Scan(&fieldID)
+		isNew := errors.Is(err, pgx.ErrNoRows)
+		if err != nil && !isNew {
+			return err
+		}
+		if isNew {
+			fieldID = db.NewID()
+			if _, err := tx.Exec(ctx, `insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), $1, $2, $3, 'text', $4, '{"markdown": true}'::jsonb)`,
+				fieldID, f.Key, f.Name, f.Help); err != nil {
+				return err
+			}
+		} else if _, err := tx.Exec(ctx, `update field_defs set settings = settings || '{"markdown": true}'::jsonb where id = $1 and coalesce(settings->>'markdown', '') <> 'true'`, fieldID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, ordinal)
+			select app_tenant(), $1, $2, $3, coalesce((select max(ordinal) + 1 from type_fields where type_id = $2), 0)
+			where not exists (select 1 from type_fields where type_id = $2 and field_id = $3 and space_id is null)`, db.NewID(), typeID, fieldID); err != nil {
+			return err
+		}
+		res.add("field", f.Key, f.Name, isNew)
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------
+// Chi approva alla verifica del budget
+
+// applyBudgetPolicy: la politica di approvazione si sceglie per nome di fase. La fase nuova ha la sua politica,
+// gemella di quella della fase di approvazione di oggi (stesse soglie e stessi approvatori) con gli esiti sulle
+// fasi del nuovo percorso. La politica di prima resta com'è: serve alle richieste già avviate.
+func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
+	ok, err := exists(ctx, tx, `select exists (select 1 from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
+		where t.key = $1 and lower(p.stage) = lower($2))`, demand.TypeKey, phaseBudget)
+	if err != nil {
+		return err
+	}
+	res.add("approval_policy", "verifica_budget", policyName, !ok)
+	if ok {
+		return nil
+	}
+	outcomes := fmt.Sprintf(`{"approve": %q, "reject": "Respinta", "defer": %q}`, phasePortfolio, phaseTuning)
+	// La gemella di quella attiva della fase di approvazione corrente; se manca, la politica di partenza: lo sponsor decide.
+	tag, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules, active)
+		select p.tenant_id, gen_random_uuid(), $3, p.type_id, $4, jsonb_set(p.rules, '{outcomes}', $5::jsonb), true
+		from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
+		where t.key = $1 and p.stage = $2 and p.active order by p.name limit 1`, demand.TypeKey, demand.ApprovalStage, policyName, phaseBudget, outcomes)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() > 0 {
+		return nil
+	}
+	rules := fmt.Sprintf(`{"outcomes": %s, "rules": [{"when": {}, "steps": [{"approvers": [{"role": "sponsor"}]}]}]}`, outcomes)
+	_, err = tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
+		select app_tenant(), $3, $4, id, $5, $1::jsonb from element_types where key = $2`, rules, demand.TypeKey, db.NewID(), policyName, phaseBudget)
+	return err
+}
+
+// ---------------------------------------------------------------------
+// Processo della richiesta
+
+// publishNew pubblica la nuova versione del processo se la trasformazione ha cambiato qualcosa.
+func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result, key string, apply func(w *engine.Workflow) (changed bool, err error)) error {
+	pi, err := d.Eng.GetProcess(ctx, tx, actor, key)
+	if errors.Is(err, engine.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if pi.Draft != nil {
+		res.Skipped = append(res.Skipped, key)
+		res.add("version", key, pi.Name, false)
+		return nil
+	}
+	if pi.Current == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(pi.Current)
+	w, err := engine.DecodeDefinition(raw)
+	if err != nil {
+		return err
+	}
+	changed, err := apply(w)
+	if err != nil {
+		res.Skipped = append(res.Skipped, key+": "+err.Error())
+		res.add("version", key, pi.Name, false)
+		return nil
+	}
+	res.add("version", key, pi.Name, changed)
+	if !changed {
+		return nil
+	}
+	def, _ := json.Marshal(w)
+	if _, err := d.Eng.SaveDraft(ctx, tx, actor, pi.ID, def, notes); err != nil {
+		return fmt.Errorf("processo %s: %w", key, err)
+	}
+	if _, problems, err := d.Eng.Publish(ctx, tx, actor, pi.ID, notes); err != nil {
+		return fmt.Errorf("processo %s: %w %v", key, err, problems)
+	}
+	return nil
+}
+
+func applyRequestProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
+	return publishNew(ctx, tx, d, actor, res, requestProc, RequestDefinition)
+}
+
+func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
+	rows, err := tx.Query(ctx, `select key from review_types where scope = 'work_package' and not archived`)
+	if err != nil {
+		return err
+	}
+	types, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	return publishNew(ctx, tx, d, actor, res, projectProc, func(w *engine.Workflow) (bool, error) { return ProjectDefinition(w, types) })
+}
+
+// Condizioni con cui si aprono le valutazioni dei work package, per tipo (fatti del work package); le altre sempre.
+var wpReviewWhen = map[string]string{
+	"security_review_wp": "criticita: alta, critica",
+	"dpia_applicazione":  "classificazione_dati: personali, particolari",
+}
+
+// phaseStyle: il percorso principale della richiesta nel nuovo modello.
+type phaseStyle struct {
+	name, en, desc, color, category, meaning string
+}
+
+var requestPath = []phaseStyle{
+	{phaseDraft, "Draft", "La richiesta si prepara: chi la apre può ancora modificarla.", "#6B7280", "todo", engine.MeaningBozza},
+	{phaseCandidate, "Candidate", "La richiesta è stata inviata e aspetta chi la prenda in carico.", "#6B7280", "todo", engine.MeaningInviata},
+	{phaseTuning, "Being refined", "Chi la segue la mette a punto con il richiedente: stima di massima, budget richiesto, sponsor.", "#0B6E8E", "in_progress", engine.MeaningValutazione},
+	{phaseBudget, "Budget review", "Lo sponsor e gli organi previsti dalle soglie verificano il budget e decidono se la richiesta entra in portafoglio.", "#9A5200", "in_progress", engine.MeaningApprovazione},
+	{phasePortfolio, "In portfolio", "Approvata e in portafoglio: da qui nasce il progetto.", "#0B7A5E", "in_progress", engine.MeaningApprovata},
+	{phaseRunning, "In progress", "Il progetto è partito: la richiesta lo segue.", "#3A7A1C", "in_progress", engine.MeaningEsecuzione},
+}
+
+// RequestDefinition porta il processo della richiesta sul percorso «Bozza → Candidata → In messa a punto →
+// Verifica del budget → In portafoglio → In esecuzione → Chiusa», con «Respinta», «Ritirata», «Rimandata» e
+// «Sospesa» fuori percorso. Parte dal processo corrente: ruoli dei passaggi, cancelli e regole che hanno ancora
+// senso restano, con i nomi delle fasi adattati; le fasi si riconoscono dal significato, non dal nome. Dice se
+// ha cambiato qualcosa (un processo già nel nuovo percorso non cambia).
+func RequestDefinition(w *engine.Workflow) (bool, error) {
+	// Le fasi del percorso principale per significato; senza quelle essenziali il processo non è riconoscibile.
+	byMeaning := map[string]string{}
+	oldClosed := ""
+	for _, p := range w.Phases {
+		if p.OffPath {
+			continue
+		}
+		if m := engine.ResolveMeaning(p.Meaning, p.Name); m != "" && byMeaning[m] == "" {
+			byMeaning[m] = p.Name
+		}
+		if p.Category == "done" {
+			oldClosed = p.Name
+		}
+	}
+	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
+		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
+		return false, nil
+	}
+	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
+		if byMeaning[m] == "" {
+			return false, fmt.Errorf("il processo non ha una fase con significato «%s»", m)
+		}
+	}
+	if oldClosed == "" {
+		return false, errors.New("il processo non ha una fase di chiusura (categoria «done»)")
+	}
+	// Vecchio nome → nuovo nome. Triage, Valutazione e Prioritizzazione diventano una fase sola.
+	rename := map[string]string{
+		byMeaning[engine.MeaningBozza]:        phaseDraft,
+		byMeaning[engine.MeaningInviata]:      phaseCandidate,
+		byMeaning[engine.MeaningValutazione]:  phaseTuning,
+		byMeaning[engine.MeaningApprovazione]: phaseBudget,
+		byMeaning[engine.MeaningApprovata]:    phasePortfolio,
+		byMeaning[engine.MeaningEsecuzione]:   phaseRunning,
+		oldClosed:                             "Chiusa",
+	}
+	for _, m := range []string{engine.MeaningPresaInCarico, engine.MeaningPriorita} {
+		if n := byMeaning[m]; n != "" {
+			rename[n] = phaseTuning
+		}
+	}
+	old := map[string]engine.Phase{}
+	for _, p := range w.Phases {
+		old[p.Name] = p
+	}
+	// Fasi del percorso principale senza significato né rinomina (aggiunte dall'organizzazione): il modello non
+	// sa dove metterle. Si lasciano fuori dal nuovo percorso e i loro passaggi cadono.
+	dropped := map[string]bool{}
+	for _, p := range w.Phases {
+		if _, ok := rename[p.Name]; !ok && !p.OffPath {
+			dropped[p.Name] = true
+		}
+	}
+
+	phases := make([]engine.Phase, 0, len(w.Phases)+1)
+	for _, st := range requestPath {
+		p := engine.Phase{Name: st.name, Category: st.category, Color: st.color, Description: st.desc, Meaning: st.meaning,
+			Labels: map[string]string{"en": st.en}}
+		if st.name == phaseDraft {
+			p.Description = old[byMeaning[engine.MeaningBozza]].Description
+			if p.Description == "" {
+				p.Description = st.desc
+			}
+		}
+		phases = append(phases, p)
+	}
+	closed := old[oldClosed]
+	closed.Name = "Chiusa"
+	closed.Meaning = ""
+	if closed.Labels == nil {
+		closed.Labels = map[string]string{"en": "Closed"}
+	}
+	phases = append(phases, closed)
+	hasDeferred := false
+	for _, p := range w.Phases {
+		if !p.OffPath {
+			continue
+		}
+		hasDeferred = hasDeferred || strings.EqualFold(p.Name, phaseDeferred)
+		phases = append(phases, p)
+	}
+	if !hasDeferred {
+		phases = append(phases, engine.Phase{Name: phaseDeferred, Category: "todo", Color: "#B45309", OffPath: true,
+			Description: "Rimandata all'anno dopo: la richiesta resta, ma non entra nel portafoglio di quest'anno.",
+			Labels:      map[string]string{"en": "Postponed"}})
+	}
+
+	mapName := func(n string) (string, bool) {
+		if n == "*" {
+			return n, true
+		}
+		if dropped[n] {
+			return "", false
+		}
+		if to, ok := rename[n]; ok {
+			return to, true
+		}
+		return n, true
+	}
+	var trs []engine.Transition
+	var merged []string // cancelli dei passaggi che, con le fasi unite, non portano più da nessuna parte
+	for _, t := range w.Transitions {
+		to, ok := mapName(t.To)
+		if !ok {
+			continue
+		}
+		var from []string
+		for _, f := range t.From {
+			if nf, ok := mapName(f); ok && !slices.Contains(from, nf) {
+				from = append(from, nf)
+			}
+		}
+		if len(from) == 0 {
+			continue
+		}
+		t.To = to
+		if i := slices.Index(from, to); i >= 0 && to != "*" {
+			// Il passaggio tra due fasi unite («Avvia la valutazione», «Passa alla prioritizzazione»): non c'è più,
+			// i suoi cancelli passano al passaggio che chiede la verifica del budget.
+			from = slices.Delete(slices.Clone(from), i, i+1)
+			if len(from) == 0 {
+				for _, g := range t.Gates {
+					if !slices.Contains(merged, g) {
+						merged = append(merged, g)
+					}
+				}
+				continue
+			}
+		}
+		t.From = from
+		if t.To == phaseBudget && t.Label == "Chiedi l'approvazione" {
+			t.Label = "Chiedi la verifica del budget"
+		}
+		trs = append(trs, t)
+	}
+	// Il passaggio che chiede la verifica del budget si fa dalla messa a punto, con i cancelli che già c'erano.
+	for i := range trs {
+		t := &trs[i]
+		if t.To != phaseBudget || t.Approval == "" || t.System {
+			continue
+		}
+		t.From = []string{phaseTuning}
+		t.Gates = mergeGates(w.Gates, merged, t.Gates)
+	}
+	// Rimandata all'anno dopo, e il ritorno alla messa a punto.
+	hasPostpone := false
+	for _, t := range trs {
+		hasPostpone = hasPostpone || strings.EqualFold(t.To, phaseDeferred)
+	}
+	if !hasPostpone {
+		trs = append(trs,
+			engine.Transition{From: []string{phaseCandidate, phaseTuning, phasePortfolio}, To: phaseDeferred, Label: "Rimanda all'anno dopo",
+				Roles: []string{"demand_manager", "pmo", "sponsor"}, CommentRequired: true},
+			engine.Transition{From: []string{phaseDeferred}, To: phaseTuning, Label: "Rimetti a punto", Roles: []string{"demand_manager", "pmo"}})
+	}
+	w.Phases, w.Transitions = phases, trs
+	w.Initial = phaseDraft
+	stripTechnicalReviews(w)
+
+	// Regole: gli eventi di fase seguono i nuovi nomi; le regole che citano una fase caduta cadono.
+	var rules []engine.Rule
+	for _, r := range w.Rules {
+		on, keep := renameEvent(r.On, rename, dropped)
+		if !keep {
+			continue
+		}
+		r.On = on
+		rules = append(rules, r)
+	}
+	w.Rules = withRule(rules,
+		engine.Rule{Key: "dp_crea_progetto", Name: "Dall'ingresso in portafoglio nasce il progetto", On: "enter:" + phasePortfolio,
+			Actions: []engine.Action{{Kind: projects.ActionCreateProject}}},
+		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:significato:" + engine.MeaningEsecuzione,
+			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseRunning}}}},
+		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:categoria:done",
+			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
+	)
+	return true, nil
+}
+
+// stripTechnicalReviews toglie dalla richiesta ciò che chiede valutazioni tecniche: sulla richiesta restano il
+// bisogno, la stima manageriale e i macroimpatti; le valutazioni stanno sul progetto e sui suoi work package. Il
+// modello snello lo fa già per le organizzazioni che lo hanno applicato; qui vale per tutte.
+func stripTechnicalReviews(w *engine.Workflow) {
+	var gone []string
+	w.Gates = slices.DeleteFunc(w.Gates, func(g engine.Gate) bool {
+		if g.Key == "analisi_tecnica" || strings.Contains(g.Condition, "valutazioni_") || strings.Contains(g.Condition, "impatti_da_stimare") {
+			gone = append(gone, g.Key)
+			return true
+		}
+		return false
+	})
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		t.Gates = slices.DeleteFunc(t.Gates, func(k string) bool { return slices.Contains(gone, k) })
+		if len(t.Gates) == 0 {
+			t.Gates = nil
+		}
+	}
+	w.Rules = slices.DeleteFunc(w.Rules, func(r engine.Rule) bool {
+		return slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == reviews.ActionOpen })
+	})
+}
+
+// renameEvent riscrive un evento di fase («enter:Triage») con il nuovo nome; keep è falso se la fase è caduta.
+func renameEvent(on string, rename map[string]string, dropped map[string]bool) (string, bool) {
+	for _, ev := range []string{"enter:", "exit:"} {
+		if n, ok := strings.CutPrefix(on, ev); ok {
+			if dropped[n] {
+				return on, false
+			}
+			if to, ok := rename[n]; ok {
+				return ev + to, true
+			}
+		}
+	}
+	return on, true
+}
+
+// mergeGates: i cancelli del passaggio, con quelli dei passaggi che sono caduti; solo quelli che esistono, senza ripetizioni.
+func mergeGates(gates []engine.Gate, lists ...[]string) []string {
+	var out []string
+	for _, l := range lists {
+		for _, k := range l {
+			if slices.ContainsFunc(gates, func(g engine.Gate) bool { return g.Key == k }) && !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+	}
+	return out
+}
+
+// withRule aggiunge le regole che non ci sono già (per chiave).
+func withRule(rules []engine.Rule, add ...engine.Rule) []engine.Rule {
+	for _, r := range add {
+		if !slices.ContainsFunc(rules, func(x engine.Rule) bool { return x.Key == r.Key }) {
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+// ---------------------------------------------------------------------
+// Processo del progetto
+
+// ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si
+// pianifica, e l'esecuzione parte solo se il costo pianificato sta nel budget approvato della richiesta.
+func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
+	if slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseDesign) }) {
+		return false, nil
+	}
+	var planning, running string
+	for _, p := range w.Phases {
+		if p.OffPath {
+			continue
+		}
+		switch engine.ResolveMeaning(p.Meaning, p.Name) {
+		case engine.MeaningPianificazione:
+			planning = p.Name
+		case engine.MeaningEsecuzione:
+			running = p.Name
+		}
+	}
+	if planning == "" || running == "" {
+		return false, errors.New("il processo non ha le fasi di pianificazione e di esecuzione")
+	}
+	w.Phases = append([]engine.Phase{{Name: phaseDesign, Category: "todo", Color: "#6B7280",
+		Description: "Il progetto prende forma: si nomina chi lo coordina, si completa il documento dei requisiti di business e si imposta il disegno.",
+		Labels:      map[string]string{"en": "Design"}}}, w.Phases...)
+	w.Initial = phaseDesign
+	w.Gates = append(w.Gates,
+		engine.Gate{Key: "coordinatore", Name: "Chi coordina è nominato",
+			Condition: "ruolo." + roleProjectPMO + ": presente oppure ruolo.project_manager: presente",
+			Message:   "serve nominare chi coordina il progetto (il PMO di progetto o il project manager) prima di passare alla pianificazione"},
+		engine.Gate{Key: "costo_nel_budget", Name: "Il costo pianificato sta nel budget approvato",
+			Condition: "costo_pianificato: <= {budget_approvato} oppure budget_stato: assente",
+			Message:   costGateMsg})
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, planning) }) && strings.EqualFold(t.To, running) {
+			t.Gates = append(t.Gates, "costo_nel_budget")
+		}
+		// Sospendere o annullare vale anche dal disegno.
+		if t.To != planning && !t.System && slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, planning) }) && !slices.Contains(t.From, phaseDesign) {
+			t.From = append(t.From, phaseDesign)
+		}
+	}
+	w.Transitions = append(w.Transitions, engine.Transition{From: []string{phaseDesign}, To: planning, Label: "Passa alla pianificazione", Gates: []string{"coordinatore"}})
+	// Le valutazioni stanno sul progetto e sui suoi work package, non sulla richiesta: entrando in pianificazione
+	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package.
+	for _, k := range wpReviews {
+		w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_valuta_" + k, Name: "Entrando in pianificazione si apre la valutazione dei work package: " + k, On: "enter:" + planning,
+			Actions: []engine.Action{{Kind: reviews.ActionOpen, Ref: k, When: wpReviewWhen[k]}}})
+	}
+	w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_registra_in_portafoglio", Name: "Il progetto senza richiesta entra nel portafoglio", On: "enter:" + running,
+		Actions: []engine.Action{{Kind: projects.ActionRegisterInPortfolio}}})
+	return true, nil
+}
+
+// ---------------------------------------------------------------------
+// Documento dei requisiti di business (BR)
+
+// brTemplate è il modello di pagina del BR, con i segnaposto della richiesta d'origine.
+func brTemplate(lang string) (name, body string) {
+	if lang == "en" {
+		return "Business requirements (BR)", `> [!NOTA] This page starts from the request and is completed in the project: what is written here is what the project is asked to deliver.
+
+## Context and need
+{{richiesta.descrizione}}
+
+## Objectives
+{{richiesta.obiettivi}}
+
+## Business requirements
+{{richiesta.requisiti_business}}
+
+## Expected benefits
+{{richiesta.benefici_attesi}}
+
+## Scope and constraints
+{{richiesta.perimetro_vincoli}}
+
+## Estimate and requested budget
+Highest estimate (euro): {{richiesta.stima_max}}
+
+Approved budget (euro): {{richiesta.budget_approvato}}
+
+## Personal data and artificial intelligence
+To be completed: does the project process personal data? Does it use artificial intelligence? Say which and why.
+
+## Impact on the areas
+To be completed: which applications, teams and areas are affected, and how.
+
+## Acceptance criteria
+To be completed: how the business will recognise that the requirements are met.
+`
+	}
+	return "Requisiti di business (BR)", `> [!NOTA] Questa pagina parte dalla richiesta e si completa nel progetto: ciò che è scritto qui è ciò che al progetto si chiede di consegnare.
+
+## Contesto e bisogno
+{{richiesta.descrizione}}
+
+## Obiettivi
+{{richiesta.obiettivi}}
+
+## Requisiti di business
+{{richiesta.requisiti_business}}
+
+## Benefici attesi
+{{richiesta.benefici_attesi}}
+
+## Perimetro e vincoli
+{{richiesta.perimetro_vincoli}}
+
+## Stima e budget richiesto
+Stima massima (euro): {{richiesta.stima_max}}
+
+Budget approvato (euro): {{richiesta.budget_approvato}}
+
+## Dati personali e intelligenza artificiale
+Da compilare: il progetto tratta dati personali? Usa l'intelligenza artificiale? Dire quali e perché.
+
+## Impatti sulle aree
+Da compilare: quali applicazioni, team e aree ne sono toccati, e come.
+
+## Criteri di accettazione
+Da compilare: come il business riconoscerà che i requisiti sono soddisfatti.
+`
+}
+
+func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, lang string, res *Result) error {
+	if d.Pdoc == nil {
+		return nil
+	}
+	tplName, body := brTemplate(lang)
+	// Il modello di pagina, comune a tutti gli spazi. Un modello con lo stesso nome già c'è: non si tocca, a meno
+	// che sia vuoto.
+	var tplBody *string
+	err := tx.QueryRow(ctx, `select body from kb_templates where key = $1 and space_id is null`, templateKey).Scan(&tplBody)
+	tplNew := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !tplNew {
+		return err
+	}
+	if tplNew {
+		if _, err := tx.Exec(ctx, `insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, ordinal)
+			values (app_tenant(), $1, null, $2, $3, $4, $5, false, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id is null))`,
+			db.NewID(), templateKey, tplName, pick(lang, "Il documento dei requisiti di business: parte dai dati della richiesta e si completa nel progetto.",
+				"The business requirements document: it starts from the request data and is completed in the project."), body); err != nil {
+			return err
+		}
+	}
+	res.add("setting", templateKey, pick(lang, "Modello di pagina: ", "Page template: ")+tplName, tplNew)
+
+	created, err := d.Pdoc.EnsureSpace(ctx, tx, actor, "PROG", pick(lang, "Documenti dei progetti", "Project documents"))
+	if err != nil {
+		return fmt.Errorf("spazio dei documenti: %w", err)
+	}
+	if created {
+		res.add("space", "PROG", pick(lang, "Documenti dei progetti", "Project documents"), true)
+	}
+	cur, err := d.Pdoc.Config(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	rows := cur.Rows
+	idx := slices.IndexFunc(rows, func(r pianodoc.Row) bool { return r.Key == planRowKey })
+	changed := false
+	switch {
+	case idx < 0:
+		phase, err := firstPlanPhase(ctx, tx, d, actor)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, pianodoc.Row{Key: planRowKey, Name: tplName, Phase: phase, AuthorRole: "business_owner", ApproverRole: defaultRowBy,
+			Template: templateKey, Source: notes})
+		changed = true
+	default:
+		// La riga c'è già (modello regolato): resta com'è, salvo il modello di pagina se è vuoto e chi approva.
+		r := &rows[idx]
+		if r.Template == "" {
+			r.Template, changed = templateKey, true
+		}
+		if r.ApproverRole != defaultRowBy {
+			r.ApproverRole, changed = defaultRowBy, true
+		}
+	}
+	res.add("document_plan", planRowKey, tplName, idx < 0)
+	if !changed {
+		return nil
+	}
+	if _, err := d.Pdoc.Save(ctx, tx, actor, pianodoc.Package{Rows: rows}); err != nil {
+		return fmt.Errorf("piano documentale: %w", err)
+	}
+	return nil
+}
+
+// firstPlanPhase è il nome della prima fase del modello di piano predefinito dei progetti ("" se non si trova).
+func firstPlanPhase(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor) (string, error) {
+	if d.Proj == nil {
+		return "", nil
+	}
+	var def string
+	if err := tx.QueryRow(ctx, `select default_template from project_settings limit 1`).Scan(&def); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", err
+	}
+	tpls, err := d.Proj.PlanTemplates(ctx, tx, actor)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range tpls {
+		if t.Key == def && len(t.Phases) > 0 {
+			return t.Phases[0].Name, nil
+		}
+	}
+	return "", nil
+}

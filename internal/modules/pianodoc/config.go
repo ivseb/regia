@@ -224,16 +224,16 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 				"la condizione della riga «%s» non è valida: %v", r.Key, err)
 		}
 	}
-	for _, role := range []string{r.AuthorRole, r.ReviewerRole, r.ApproverRole} {
-		if role == "" {
-			continue
-		}
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholder_roles where key = $1)`, role).Scan(&ok); err != nil {
-			return err
-		}
-		if !ok {
-			return engine.InvalidParams("validation.pianodoc.role", "rows", map[string]any{"key": r.Key, "role": role}, "la riga «%s» cita il ruolo «%s», che non esiste", r.Key, role)
+	for _, list := range []string{r.AuthorRole, r.ReviewerRole, r.ApproverRole} {
+		// Un elenco separato da virgola è un ripiego tra ruoli (roleHolders): ognuno deve esistere.
+		for _, role := range splitRoles(list) {
+			var ok bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholder_roles where key = $1)`, role).Scan(&ok); err != nil {
+				return err
+			}
+			if !ok {
+				return engine.InvalidParams("validation.pianodoc.role", "rows", map[string]any{"key": r.Key, "role": role}, "la riga «%s» cita il ruolo «%s», che non esiste", r.Key, role)
+			}
 		}
 	}
 	for _, g := range []string{r.AuthorGroup, r.ApproverGroup} {

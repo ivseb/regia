@@ -1,5 +1,6 @@
 // Primo avvio guidato (replica/usabilita.md, proposta 7B): passi calcolati dal sistema, modelli per tipo
 // di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/avvio.go.
+import type { Key } from "./i18n/core";
 import { call, type Definition } from "./api";
 
 export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "codice" | "richiesta";
@@ -9,7 +10,7 @@ export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; sta
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string; role_gaps: number };
 
-export type ModelKey = "banca_assicurazione" | "demand_snello" | "sdlc_regolato" | "persona_sola" | "software_house" | "pmi" | "pa" | "consulente";
+export type ModelKey = "banca_assicurazione" | "demand_snello" | "sdlc_regolato" | "demand_progetto" | "persona_sola" | "software_house" | "pmi" | "pa" | "consulente";
 /** Parametri facoltativi di un modello (oggi solo «persona_sola»): chiave della board e nome del team. */
 export type ModelParams = { board_key?: string; team_name?: string };
 function paramsQuery(p?: ModelParams): string {
@@ -104,4 +105,9 @@ export const avvioApi = {
   verify: (key: string) => call<Applied>("POST", `/avvio/applicato/cataloghi/${encodeURIComponent(key)}/verifica`),
 };
 
-export const MODEL_KEYS: ModelKey[] = ["banca_assicurazione", "demand_snello", "sdlc_regolato", "persona_sola", "software_house", "pmi", "pa", "consulente"];
+export const MODEL_KEYS: ModelKey[] = ["banca_assicurazione", "demand_snello", "sdlc_regolato", "demand_progetto", "persona_sola", "software_house", "pmi", "pa", "consulente"];
+
+/** Chiave del testo di un modello (nome, testo, cambia, somma): i modelli nuovi hanno i loro testi nell'area «giro». */
+export function modelKey(k: string, part: string): Key {
+  return (k === "demand_progetto" ? `giro.modello.${k}.${part}` : `configurazione.avvio.modello.${k}.${part}`) as Key;
+}

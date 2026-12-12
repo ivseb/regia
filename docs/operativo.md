@@ -164,7 +164,7 @@ Un modello di partenza si può applicare anche a un'organizzazione che lavora gi
 regia tenant apply-model --data ./data --slug acme --model demand_snello
 ```
 
-- `--model` è la chiave del modello: `demand_snello` («Demand snello, valutazioni nel progetto») o `banca_assicurazione`. Il modello «persona sola» ha i suoi passi e si applica solo da «Inizia da qui».
+- `--model` è la chiave del modello: `demand_snello` («Demand snello, valutazioni nel progetto»), `demand_progetto` («Dal demand al progetto», vedi la guida dei progetti) o `banca_assicurazione`. Il modello «persona sola» ha i suoi passi e si applica solo da «Inizia da qui».
 - Non cancella niente. Crea ciò che manca (per `demand_snello` i quattro tipi di valutazione sul progetto e sui work package) e pubblica **nuove versioni** dei processi coinvolti: processo delle richieste, del progetto e del work package. I tipi di valutazione sulla richiesta restano.
 - Le richieste e i work package già avviati restano sulla versione con cui sono partiti. Le nuove partono dalla versione nuova.
 - Un processo con una bozza aperta non si tocca: il comando lo elenca fra quelli «lasciati com'erano». Pubblica o scarta la bozza e rilancia.

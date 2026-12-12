@@ -6,6 +6,7 @@
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { reviewsApi } from "../reviewsApi";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type AddLinkType, type LinkedElement } from "../fieldsApi";
@@ -169,7 +170,7 @@ function reached(d: ElementDetail, meaning: string): boolean {
  * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
  * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
  */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0): Tab[] {
+function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0, noReviews = false): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
   const req = ty === "business_request";
@@ -198,10 +199,12 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "security_test") tabs.push({ key: "dettagli", label: t("sicurezza.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
-  if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+  // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
+  const reviewsHere = !(req && noReviews && only !== "valutazioni");
+  if ((ty === "business_request" && reviewsHere) || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
-  if ((ty === "business_request" && show("requisiti", "valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
   if ((ty === "business_request" && show("piano", "approvata")) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
@@ -258,6 +261,10 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   // Il vecchio indirizzo ?scheda=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
   const tab: TabKey | undefined = tabParam === "agenda" ? "approvazioni" : tabParam;
   const nBookings = useNumeroPrenotazioni(refKey);
+  // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
+  const isRequest = d?.element.type === "business_request";
+  const reviewsOn = useQuery({ queryKey: ["reviews", "element", refKey], queryFn: () => reviewsApi.forElement(refKey), enabled: isRequest, retry: false });
+  const noReviews = isRequest && !!reviewsOn.data && reviewsOn.data.types.length === 0 && reviewsOn.data.items.length === 0;
   const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
   // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
   const [askedBrief, setAskedBrief] = useState(false);
@@ -275,7 +282,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings);
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews);
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.

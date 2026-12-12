@@ -199,6 +199,17 @@ func roleHolders(ctx context.Context, tx pgx.Tx, projectID, role string) (holder
 	if role == "" {
 		return h, nil
 	}
+	// Più ruoli separati da virgola sono un ripiego: vale il primo che sul progetto ha almeno un titolare
+	// («pmo_progetto,project_manager»: chi coordina, e se nessuno è nominato il project manager).
+	if parts := splitRoles(role); len(parts) > 1 {
+		for _, r := range parts {
+			got, err := roleHolders(ctx, tx, projectID, r)
+			if err != nil || !got.empty() {
+				return got, err
+			}
+		}
+		return h, nil
+	}
 	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
 		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
@@ -220,6 +231,17 @@ func roleHolders(ctx context.Context, tx pgx.Tx, projectID, role string) (holder
 		}
 	}
 	return h, rows.Err()
+}
+
+// splitRoles separa l'elenco di ruoli di ripiego di una riga del piano («a,b»), senza voci vuote.
+func splitRoles(role string) []string {
+	var out []string
+	for _, r := range strings.Split(role, ",") {
+		if r = strings.TrimSpace(r); r != "" {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func groupID(ctx context.Context, tx pgx.Tx, name string) (string, error) {

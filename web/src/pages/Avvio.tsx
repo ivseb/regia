@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
-import { avvioApi, MODEL_KEYS, type ModelParams, type Percorso, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type IssueCode, type ItemKind, type ModelKey, type StepKey, type TappaKey } from "../avvioApi";
+import { avvioApi, modelKey, MODEL_KEYS, type ModelParams, type Percorso, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type IssueCode, type ItemKind, type ModelKey, type StepKey, type TappaKey } from "../avvioApi";
 import { diffList, type Change } from "../casa/differenze";
 import type { Definition } from "../api";
 import { PageHeader, useMe } from "../shell";
@@ -209,7 +209,7 @@ function StepZero({ model }: { model: string }) {
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <span className="font-semibold">{t("configurazione.avvio.zero.title")}</span>
         <span className="text-[13px] text-muted">
-          {model ? t("configurazione.avvio.zero.fatto", { name: t(`configurazione.avvio.modello.${model}.nome` as Key) }) : t("configurazione.avvio.zero.text")}
+          {model ? t("configurazione.avvio.zero.fatto", { name: t(modelKey(model, "nome")) }) : t("configurazione.avvio.zero.text")}
         </span>
       </div>
       <Link to="/configurazione/avvio" search={{ tab: model ? "applicato" : "modelli" }} className="btn no-underline">
@@ -324,11 +324,11 @@ function Models() {
             <li key={k} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-hair py-3" data-testid={`modello-${k}`}>
               <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                 <span className="font-semibold">
-                  {t(`configurazione.avvio.modello.${k}.nome` as Key)}
+                  {t(modelKey(k, "nome"))}
                   {!available && <span className="ml-2 border border-rule px-1.5 font-mono text-[11.5px] font-normal text-muted">{t("configurazione.avvio.inArrivo")}</span>}
                   {row?.applied && <span className="ml-2 border border-ok px-1.5 font-mono text-[11.5px] font-normal text-ok">{t("configurazione.avvio.applicato")}</span>}
                 </span>
-                <span className="text-[13px] text-muted">{t(`configurazione.avvio.modello.${k}.testo` as Key)}</span>
+                <span className="text-[13px] text-muted">{t(modelKey(k, "testo"))}</span>
               </div>
               {available && (
                 <button
@@ -407,7 +407,7 @@ function ModelSummary({ k }: { k: ModelKey }) {
       {(["cambia", "somma"] as const).map((r) => (
         <div key={r} className="flex flex-wrap gap-x-2">
           <dt className="font-semibold">{t(`configurazione.avvio.riga.${r}` as Key)}</dt>
-          <dd className="m-0 min-w-0 flex-1 basis-64 text-muted">{t(`configurazione.avvio.modello.${k}.${r}` as Key)}</dd>
+          <dd className="m-0 min-w-0 flex-1 basis-64 text-muted">{t(modelKey(k, r))}</dd>
         </div>
       ))}
       <div className="flex flex-wrap gap-x-2">
@@ -433,8 +433,8 @@ function ApplyBar(props: {
   const t = useT();
   if (props.confirming) {
     return (
-      <div ref={props.confirmRef} role="group" aria-label={t("configurazione.avvio.conferma.titolo", { name: t(`configurazione.avvio.modello.${props.k}.nome` as Key) })} className="flex flex-col gap-2 border border-rule p-3" data-testid="modello-conferma-riquadro">
-        <p className="m-0 font-semibold">{t("configurazione.avvio.conferma.titolo", { name: t(`configurazione.avvio.modello.${props.k}.nome` as Key) })}</p>
+      <div ref={props.confirmRef} role="group" aria-label={t("configurazione.avvio.conferma.titolo", { name: t(modelKey(props.k, "nome")) })} className="flex flex-col gap-2 border border-rule p-3" data-testid="modello-conferma-riquadro">
+        <p className="m-0 font-semibold">{t("configurazione.avvio.conferma.titolo", { name: t(modelKey(props.k, "nome")) })}</p>
         <p className="m-0 text-[13px] text-muted">{t("configurazione.avvio.conferma.testo", { new: props.data.new, present: props.data.present })}</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={props.pending} onClick={props.onConfirm} data-testid="modello-conferma">
@@ -572,7 +572,7 @@ function AppliedTab() {
         {a.models.length === 0 && <p className="m-0 text-muted">{t("configurazione.avvio.applicato.nessunModello")}</p>}
         {a.models.map((m) => (
           <div key={m.key} className="border-b border-hair py-2">
-            <span className="font-semibold">{t(`configurazione.avvio.modello.${m.key}.nome` as Key)}</span>
+            <span className="font-semibold">{t(modelKey(m.key, "nome"))}</span>
             <span className="text-muted"> — {m.applied_by ? t("configurazione.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by }) : t("configurazione.avvio.applicato.ilSistema", { date: date(m.applied_at) })}</span>
           </div>
         ))}
@@ -586,7 +586,7 @@ function AppliedTab() {
               <span className="min-w-0 flex-1 basis-56">
                 <span className="font-semibold">{p.name}</span>
                 <span className="text-[12.5px] text-muted"> · {p.type_name} · {t("configurazione.avvio.versione", { n: p.version })}</span>
-                {p.model && (MODEL_KEYS as string[]).includes(p.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${p.model}.nome` as Key) })}</span>}
+                {p.model && (MODEL_KEYS as string[]).includes(p.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(modelKey(p.model, "nome")) })}</span>}
               </span>
               <span className={`font-mono text-[11.5px] ${p.state === "modified" ? "font-semibold text-danger" : "text-muted"}`}>
                 {t(`configurazione.avvio.processo.${p.state}` as Key)}
@@ -610,7 +610,7 @@ function AppliedTab() {
           <div key={c.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2.5" data-testid={`catalogo-${c.key}`} data-unverified={c.unverified ? "true" : "false"}>
             <span className="min-w-0 flex-1 basis-56">
               <span className="font-semibold">{c.name}</span>
-              {c.model && (MODEL_KEYS as string[]).includes(c.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${c.model}.nome` as Key) })}</span>}
+              {c.model && (MODEL_KEYS as string[]).includes(c.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(modelKey(c.model, "nome")) })}</span>}
             </span>
             {c.unverified ? (
               <>
@@ -634,7 +634,7 @@ function AppliedTab() {
         {a.bodies.map((b) => (
           <div key={b.key} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-2">
             <span className="min-w-0 flex-1 basis-48">{b.name}</span>
-            <span className="text-[12.5px] text-muted">{t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${b.model}.nome` as Key) })}</span>
+            <span className="text-[12.5px] text-muted">{t("configurazione.avvio.portatoDal", { name: t(modelKey(b.model, "nome")) })}</span>
           </div>
         ))}
       </section>

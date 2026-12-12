@@ -9,6 +9,7 @@ import { api, type ElementDetail } from "../api";
 import type { FieldView } from "../fieldsApi";
 import { isEmpty, useCanEditData, useSaveField } from "../fields";
 import { PageMarkdown } from "../kbMarkdown";
+import { pianodocApi } from "../pianodocApi";
 import { useT } from "../i18n/react";
 import { ErrorNote, SectionTitle, date, euroRange } from "../ui";
 import { driverName } from "./ElementSections";
@@ -210,13 +211,31 @@ function LettaCorpo({ detail }: { detail: ElementDetail }) {
   return <Documento detail={detail} model={model} clamp heading="h5" />;
 }
 
+/** Il documento dei requisiti di business (BR) del progetto, se il piano documentale lo prevede: stato e link alla pagina. */
+function RigaBR({ projectKey }: { projectKey: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["pianodoc", "project", projectKey], queryFn: () => pianodocApi.forProject(projectKey), retry: false });
+  // Il documento si riconosce dalla chiave della riga del piano, non dal nome.
+  const br = q.data?.items.find((x) => x.row_key === "requisiti_business" && x.status !== "cancelled" && !!x.page_key);
+  if (!br) return null;
+  const stato = br.status === "accepted" ? t("giro.br.approvato") : br.status === "delivered" ? t("giro.br.revisione") : t("giro.br.bozza");
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair pb-3 text-[13px]" data-testid="riga-br">
+      <h4 className="m-0 text-[15px] font-bold">{t("giro.br.titolo")}</h4>
+      <span className="font-mono text-[12px]" data-testid="riga-br-stato">{stato}</span>
+      <Link to="/documenti/$key" params={{ key: br.page_key! }} className="text-accent underline">{t("giro.br.apri")}</Link>
+    </div>
+  );
+}
+
 /** Panoramica del progetto: «La richiesta del business», una voce per ogni richiesta da cui nasce. Senza richieste, niente. */
-export function RichiestaDelBusiness({ requests }: { requests: Req[] }) {
+export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]; projectKey?: string }) {
   const t = useT();
   if (requests.length === 0) return null;
   return (
     <section className="flex max-w-3xl flex-col gap-2" aria-label={t("cosa.project.title")} data-testid="richiesta-del-business-riquadro">
       <SectionTitle>{t("cosa.project.title")}</SectionTitle>
+      {projectKey && <RigaBR projectKey={projectKey} />}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {requests.map((r) => (
           <RichiestaLetta key={r.id} r={r} />
