@@ -99,6 +99,7 @@ export default {
   "scheda.req.riskOver": "over the threshold",
   "scheda.req.impacts": { one: "{count} application affected", other: "{count} applications affected" },
   "scheda.req.impactsOpen": "Technical analysis",
+  "scheda.req.areas": "Areas touched",
 
   // Application 360
   "scheda.app.label": "Application summary",

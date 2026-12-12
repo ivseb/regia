@@ -4,7 +4,7 @@
 
 /** «Dove siamo» (Avanzamento), «cosa si fa e quando» (Piano), «cosa è successo» (Storia). */
 export const GRUPPI_PROGETTO: { key: "avanzamento" | "piano" | "storia"; tabs: string[] }[] = [
-  { key: "avanzamento", tabs: ["panoramica", "valutazioni", "approvazioni", "documenti", "tracciabilita"] },
+  { key: "avanzamento", tabs: ["panoramica", "valutazioni", "requisiti", "approvazioni", "documenti", "tracciabilita"] },
   { key: "piano", tabs: ["piano", "wp", "milestone"] },
   { key: "storia", tabs: ["attivita", "stato", "allegati"] },
 ];

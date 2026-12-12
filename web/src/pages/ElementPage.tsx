@@ -7,6 +7,7 @@ import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type Re
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
+import { projectKeys, projectsApi } from "../projectsApi";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type AddLinkType, type LinkedElement } from "../fieldsApi";
@@ -80,6 +81,7 @@ const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ def
 
 // Requisiti, verifica e deroghe (piano, passi 5 e 6): si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
+const ProjectRequirements = lazy(() => import("./progetti/RequisitiProgetto"));
 const TestSicurezzaBody = lazy(() => import("./sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaBody })));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
@@ -170,11 +172,14 @@ function reached(d: ElementDetail, meaning: string): boolean {
  * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
  * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
  */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0, noReviews = false): Tab[] {
+function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0, noReviews = false, projectRequests = false): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
   const req = ty === "business_request";
-  const show = (k: TabKey, meaning: string) => !req || k === only || reached(d, meaning);
+  // Quando è il progetto a portare avanti la richiesta (project_led), requisiti, impatti nel tempo e gate di rilascio
+  // stanno sul progetto: sulla richiesta la scheda c'è solo se un indirizzo la chiede.
+  const led = req && !!d.project_led;
+  const show = (k: TabKey, meaning: string, onProject = false) => !req || k === only || (reached(d, meaning) && !(onProject && led));
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
   if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("scheda.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
@@ -198,21 +203,23 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
   if (ty === "security_test") tabs.push({ key: "dettagli", label: t("sicurezza.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
-  if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
+  if (ty === "business_request") tabs.push({ key: "analisi", label: led ? t("lavoro.elementpage.tabAreas") : t("lavoro.elementpage.tabAnalysis") });
   // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
   const reviewsHere = !(req && noReviews && only !== "valutazioni");
   if ((ty === "business_request" && reviewsHere) || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
-  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("piano", "approvata")) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
+  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione", true)) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  // I requisiti delle richieste d'origine si seguono sul progetto.
+  if (ty === "project" && projectRequests) tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if ((ty === "business_request" && show("piano", "approvata", true)) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni (P14), anche se non c'è un'approvazione.
@@ -264,7 +271,12 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
   const reviewsOn = useQuery({ queryKey: ["reviews", "element", refKey], queryFn: () => reviewsApi.forElement(refKey), enabled: isRequest, retry: false });
-  const noReviews = isRequest && !!reviewsOn.data && reviewsOn.data.types.length === 0 && reviewsOn.data.items.length === 0;
+  // Lo stesso se è il progetto a portare avanti la richiesta e sulla richiesta non ne è stata aperta nessuna.
+  const noReviews = isRequest && !!reviewsOn.data && reviewsOn.data.items.length === 0 && (reviewsOn.data.types.length === 0 || !!d?.project_led);
+  // Il progetto mostra i requisiti delle richieste da cui è nato (stessa lettura della Panoramica).
+  const isProject = d?.element.type === "project";
+  const prjHead = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey), enabled: isProject, retry: false });
+  const projectRequests = isProject && (prjHead.data?.project.requests ?? []).some((r) => !r.restricted);
   const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
   // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
   const [askedBrief, setAskedBrief] = useState(false);
@@ -282,7 +294,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews);
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews, projectRequests);
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
@@ -1082,7 +1094,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "requisiti":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          <RequirementsSection refKey={key} isImpact={el.type === "impact"} />
+          {el.type === "project" ? <ProjectRequirements refKey={key} /> : <RequirementsSection refKey={key} isImpact={el.type === "impact"} />}
         </Suspense>
       );
     case "analisi":

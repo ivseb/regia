@@ -342,6 +342,7 @@ export default {
   "lavoro.elementpage.tabCompliance": "Conformità",
   "lavoro.elementpage.tabEvidence": "Evidenza",
   "lavoro.elementpage.tabAnalysis": "Analisi",
+  "lavoro.elementpage.tabAreas": "Aree toccate",
   "lavoro.elementpage.tabReviews": "Valutazioni dei team",
   "lavoro.elementpage.tabRequirements": "Requisiti",
   "lavoro.elementpage.tabPlan": "Piano",

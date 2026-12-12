@@ -180,6 +180,8 @@ export type ElementDetail = {
   /** Passaggi riservati a un ruolo che non hai: con «override» li forzi, gli altri dicono a chi spettano. */
   reserved_transitions?: TransitionView[];
   demand?: DemandView;
+  /** Il processo della richiesta fa nascere il progetto da solo: valutazioni, requisiti, piano e gate stanno sul progetto. */
+  project_led?: boolean;
   approvals: ApprovalRequest[];
   phases: State[];
   process: ProcessRef | null;

@@ -2,8 +2,10 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -12,6 +14,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -145,8 +148,23 @@ type elementDetail struct {
 	CustomFields []engine.FieldView `json:"custom_fields"`
 	// Confidential: riservatezza della richiesta e chi la vede (riservatezza.go).
 	Confidential *engine.Confidentiality `json:"confidential"`
+	// ProjectLed: il processo della richiesta fa nascere il progetto da solo (regola create_project). Valutazioni,
+	// requisiti, piano e gate di rilascio stanno allora sul progetto: la richiesta non ne mostra le schede.
+	ProjectLed bool `json:"project_led,omitempty"`
 	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/chiavi.go).
 	PreviousKeys []string `json:"previous_keys,omitempty"`
+}
+
+// projectLed: il processo che la richiesta segue fa nascere il progetto da solo (una regola con l'azione
+// create_project). Da lì in poi valutazioni, requisiti, piano e gate di rilascio si seguono sul progetto.
+func (s *Server) projectLed(ctx context.Context, tx pgx.Tx, el *engine.Element) bool {
+	if el.TypeKey != projects.RequestType {
+		return false
+	}
+	wf := s.loadPcWorkflow(ctx, tx, el)
+	return wf != nil && slices.ContainsFunc(wf.Rules, func(r engine.Rule) bool {
+		return slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == projects.ActionCreateProject })
+	})
 }
 
 func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -189,6 +207,7 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if out.CustomFields, err = s.eng.FieldViews(ctx, tx, el); err != nil {
 			return err
 		}
+		out.ProjectLed = s.projectLed(ctx, tx, el)
 		if engine.ActsAsAdmin(actor) { // i campi bloccati per fase restano modificabili d'ufficio
 			for i := range out.CustomFields {
 				if l := out.CustomFields[i].Locked; l != nil {

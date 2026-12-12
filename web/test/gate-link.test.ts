@@ -49,8 +49,11 @@ test("ogni scheda chiesta dai link del gate esiste per quel tipo di elemento", (
   assert.deepEqual(bad, [], `schede chieste dal gate ma assenti da tabsFor: ${bad.join(", ")}`);
 });
 
-test("il change ha la scheda del gate (R2) e il progetto non ha né gate né requisiti", () => {
+// Il progetto mostra i requisiti delle richieste da cui è nato (quando è lui a portarle avanti la richiesta non li
+// mostra più); il gate di rilascio resta su applicazione e change.
+test("il change ha la scheda del gate (R2) e il progetto ha i requisiti ma non il gate", () => {
   const rows = pageTabs();
   assert.ok(rows.some((r) => r.tab === "gate" && r.types.includes("change")));
-  assert.ok(!rows.some((r) => (r.tab === "gate" || r.tab === "requisiti") && r.types.includes("project")));
+  assert.ok(!rows.some((r) => r.tab === "gate" && r.types.includes("project")));
+  assert.ok(rows.some((r) => r.tab === "requisiti" && r.types.includes("project")));
 });

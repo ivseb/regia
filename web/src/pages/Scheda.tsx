@@ -369,7 +369,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
         )}
 
         {s.impacts > 0 && (
-          <Block title={t("scheda.req.impactsOpen")}>
+          <Block title={detail.project_led ? t("scheda.req.areas") : t("scheda.req.impactsOpen")}>
             <p className="m-0 flex flex-wrap items-center gap-x-4">
               <span>{t("scheda.req.impacts", { count: s.impacts })}</span>
               <button type="button" className="text-accent underline" onClick={() => onTab("analisi")}>{t("scheda.open")}</button>

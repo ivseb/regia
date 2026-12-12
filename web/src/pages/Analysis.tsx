@@ -66,7 +66,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           )
         }
       >
-        {t("lavoro.analysis.title")}
+        {detail.project_led ? t("lavoro.elementpage.tabAreas") : t("lavoro.analysis.title")}
       </SectionTitle>
       {a.impacts.length > 0 && (
         <Link

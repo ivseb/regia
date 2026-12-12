@@ -228,6 +228,17 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if !strings.Contains(string(pc), `"kind":"wait_project"`) || !strings.Contains(string(pc), `"key":"`+pk+`"`) || strings.Contains(string(pc), "unblock") {
 		t.Fatalf("la richiesta aspetta il progetto %s: %s", pk, pc)
 	}
+	if strings.Contains(string(pc), "wait_team") {
+		t.Fatalf("le stime dei team si seguono sul progetto, non sulla richiesta: %s", pc)
+	}
+	// La richiesta dice che è il progetto a portarla avanti: l'interfaccia toglie le schede che stanno sul progetto.
+	if led, _ := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["project_led"].(bool); !led {
+		t.Fatal("la richiesta del modello deve risultare portata avanti dal progetto (project_led)")
+	}
+	sm := admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)
+	if sm["requirements"] != nil {
+		t.Fatalf("i requisiti stanno sul progetto, non nella sintesi della richiesta: %v", sm["requirements"])
+	}
 	// Dal disegno non si salta all'esecuzione.
 	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
 	var brItem map[string]any

@@ -400,7 +400,8 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 	if wp, err := s.waitsProject(ctx, tx, el, def, states, cur); err != nil {
 		return nil, err
 	} else if wp != nil {
-		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" })
+		// Anche le stime dei team sulle aree toccate si seguono sul progetto (sono i suoi work package).
+		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" || t.Kind == "wait_team" })
 		out.Todo = append(out.Todo, *wp)
 	}
 	return out, nil

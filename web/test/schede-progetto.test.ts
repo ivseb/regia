@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GRUPPI_PROGETTO, gruppoDi, raggruppa } from "../src/pages/schedeGruppi.ts";
 
-const TUTTE = ["panoramica", "attivita", "valutazioni", "piano", "wp", "milestone", "stato", "approvazioni", "documenti", "tracciabilita", "allegati"];
+const TUTTE = ["panoramica", "attivita", "valutazioni", "requisiti", "piano", "wp", "milestone", "stato", "approvazioni", "documenti", "tracciabilita", "allegati"];
 const tabs = TUTTE.map((key) => ({ key }));
 
 test("ogni scheda del progetto sta in un solo gruppo", () => {

@@ -100,6 +100,7 @@ export default {
   "scheda.req.riskOver": "oltre la soglia",
   "scheda.req.impacts": { one: "{count} applicazione toccata", other: "{count} applicazioni toccate" },
   "scheda.req.impactsOpen": "Analisi tecnica",
+  "scheda.req.areas": "Aree toccate",
 
   // Applicazione 360
   "scheda.app.label": "Sintesi dell'applicazione",
