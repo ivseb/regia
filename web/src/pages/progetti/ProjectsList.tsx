@@ -20,6 +20,11 @@ function dates(p: ProjectSummary, none: string): string {
   return p.end || p.start ? date(p.end ?? p.start) : none;
 }
 
+/** Chiuso o annullato: semaforo, ritardi e cancelli in attesa non dicono più niente. */
+function ended(p: ProjectSummary): boolean {
+  return p.state_category === "done" || p.state_category === "cancelled";
+}
+
 const th = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
 const td = "border-b border-hair px-2 py-2 align-top";
 
@@ -134,7 +139,7 @@ export function ProjectsPage() {
                       </div>
                     </td>
                     <td className={td}>
-                      <SignalName value={p.signal} />
+                      {ended(p) ? <span className="text-muted">{t("progetti.common.none")}</span> : <SignalName value={p.signal} />}
                       <GatesWaiting p={p} />
                     </td>
                     <td className={`${td} min-w-[120px]`}>
@@ -167,7 +172,7 @@ export function ProjectsPage() {
                 <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <ItemLink itemKey={p.key} />
-                    <SignalName value={p.signal} className="text-[12.5px]" />
+                    {!ended(p) && <SignalName value={p.signal} className="text-[12.5px]" />}
                   </div>
                   <GatesWaiting p={p} />
                   <TitleLink itemKey={p.key} title={p.title} />
