@@ -205,6 +205,8 @@ export function PartsSummary({ refKey }: { refKey: string }) {
   // Gli importi di una parte li vede anche chi la segue: le colonne ci sono se ne vede almeno una.
   const cols = parts.can_see_money || parts.parts.some((p) => p.can_plan);
   const sees = (p: Part) => parts.can_see_money || p.can_plan;
+  // La priorità per il business viene dall'ordine delle aree toccate: la colonna c'è se almeno una parte ne ha una.
+  const prio = parts.parts.some((p) => p.priority != null);
   const cell = "border-b border-hair px-2 py-2 align-top";
   const head = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
   return (
@@ -224,6 +226,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
         <table className="w-full border-collapse text-[13px]" aria-label={t("progetti.parte.sum.title")}>
           <thead>
             <tr>
+              {prio && <th className={head}>{t("progetti.priorita.col")}</th>}
               <th className={head}>{t("progetti.parte.sum.part")}</th>
               <th className={head}>{t("progetti.parte.sum.who")}</th>
               <th className={head}>{t("progetti.parte.sum.accepted")}</th>
@@ -235,6 +238,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
           <tbody>
             {parts.parts.map((p) => (
               <tr key={p.id}>
+                {prio && <td className={`${cell} tabular`} data-testid="parte-priorita">{p.priority ?? "—"}</td>}
                 <td className={`${cell} min-w-[180px]`}><ItemLink itemKey={p.key} title={p.title} /></td>
                 <td className={cell}>{whoFollows(p, t)}</td>
                 <td className={cell}>{p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</td>
@@ -245,7 +249,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
             ))}
             {parts.can_see_money && (
               <tr>
-                <td className={`${cell} font-semibold`} colSpan={3}>{t("progetti.parte.sum.total")}</td>
+                <td className={`${cell} font-semibold`} colSpan={prio ? 4 : 3}>{t("progetti.parte.sum.total")}</td>
                 <td className={`${cell} tabular text-right font-semibold`}>{m(parts.estimate_cents)}</td>
                 <td className={`${cell} tabular text-right font-semibold`}>{m(parts.budget_cents)}</td>
                 <td className={`${cell} tabular text-right font-semibold`}>{m(parts.actual_cents)}</td>
@@ -259,6 +263,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
           <li key={p.id} className="flex flex-col gap-1 border-b border-hair py-3">
             <ItemLink itemKey={p.key} title={p.title} />
             <span className="text-[12.5px] text-muted">{whoFollows(p, t)} · {t("progetti.parte.sum.accepted")}: {p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</span>
+            {p.priority != null && <span className="text-[12.5px] text-muted" data-testid="parte-priorita">{t("progetti.priorita.inline", { n: p.priority })}</span>}
             {sees(p) && (
               <span className="tabular text-[12.5px]">
                 {t("progetti.parte.sum.estimate")} {m(p.estimate_cost_cents)} · {t("progetti.parte.sum.budget")} {m(p.budget_cents)} · {t("progetti.parte.sum.actual")} {m(p.actual_cents)}

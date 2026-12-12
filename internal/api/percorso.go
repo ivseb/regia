@@ -332,7 +332,8 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id`
 	if el.TypeKey == "business_request" {
-		impactSQL += ` where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+		// Nell'ordine di priorità delle aree, se è stato dato (architecture/impacts_ordine.go).
+		impactSQL += ` where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by impact_priority(x.element_id) nulls last, e.number`
 	} else {
 		impactSQL += ` where x.element_id = $1`
 	}

@@ -237,6 +237,19 @@ func (s *Server) createImpact(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// reorderImpacts scrive l'ordine di priorità delle aree toccate della richiesta (architecture/impacts_ordine.go).
+func (s *Server) reorderImpacts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*architecture.Analysis, error) {
+		return s.arch.ReorderImpacts(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.IDs)
+	})
+}
+
 func (s *Server) updateImpact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.ImpactInput
 	if !decodeJSON(w, r, &in) {

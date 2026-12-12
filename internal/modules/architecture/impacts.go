@@ -34,6 +34,9 @@ type Impact struct {
 	EffortDays     *float64 `json:"estimate_effort_days"`
 	CostCents      *int64   `json:"estimate_cost_cents"`
 	DependsOn      []string `json:"depends_on"`
+	// Priority: il posto dell'area nell'ordine di priorità della richiesta (1 = la prima); vuoto = senza ordine
+	// (impacts_ordine.go).
+	Priority *int `json:"priority"`
 	// EffortNeeded: solo nella scheda dell'impatto, se la stima in giornate non si può svuotare perché il processo
 	// la chiede per una fase già raggiunta (engine/svuota.go).
 	EffortNeeded *engine.ClearNeed `json:"estimate_needed,omitempty"`
@@ -48,7 +51,8 @@ const selectImpact = `
 	                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
 	                 join elements d on d.tenant_id = rel.tenant_id and d.id = rel.target_id and d.deleted_at is null and (d.confidential_root_id is null or conf_viewer_ok(d.confidential_root_id))
 	                 join spaces ds on ds.tenant_id = d.tenant_id and ds.id = d.space_id
-	                 where rel.source_id = e.id), '{}')
+	                 where rel.source_id = e.id), '{}'),
+	       impact_priority(e.id)
 	from ext_impact x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -65,7 +69,7 @@ func scanImpacts(rows pgx.Rows) ([]Impact, error) {
 		var i Impact
 		err := r.Scan(&i.ID, &i.Key, &i.Title, &i.State, &i.StateCategory, &i.RequestID, &i.RequestKey, &i.RequestTitle,
 			&i.ApplicationID, &i.ApplicationKey, &i.Application, &i.Criticality, &i.CriticalFunc,
-			&i.TeamID, &i.Team, &i.ChangeKind, &i.TechnicalNote, &i.EffortDays, &i.CostCents, &i.DependsOn)
+			&i.TeamID, &i.Team, &i.ChangeKind, &i.TechnicalNote, &i.EffortDays, &i.CostCents, &i.DependsOn, &i.Priority)
 		return i, err
 	})
 }
@@ -176,7 +180,8 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if out.Proposed, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ProposedApp]); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, selectImpact+` where x.request_id = $1 order by e.number`, el.ID)
+	// In ordine di priorità: prima le aree che hanno un posto, poi le altre com'erano (impacts_ordine.go).
+	rows, err = tx.Query(ctx, selectImpact+` where x.request_id = $1 order by impact_priority(e.id) nulls last, e.number`, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -331,9 +336,14 @@ func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.TechnicalNote != nil {
 		note = *in.TechnicalNote
 	}
+	// Se la richiesta ha già un ordine di priorità, la nuova area prende l'ultimo posto (impacts_ordine.go).
+	last, err := nextPriority(ctx, tx, req.ID)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `insert into ext_impact (tenant_id, element_id, request_id, application_id, team_id, change_kind,
-		technical_note, estimate_effort_days, estimate_cost_cents) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-		el.ID, req.ID, app.ID, nullable(deref(teamID)), kind, note, in.EffortDays, in.CostCents); err != nil {
+		technical_note, estimate_effort_days, estimate_cost_cents, priority_order) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		el.ID, req.ID, app.ID, nullable(deref(teamID)), kind, note, in.EffortDays, in.CostCents, last); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}

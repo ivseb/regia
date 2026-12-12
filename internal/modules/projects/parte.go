@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -80,6 +81,10 @@ type Part struct {
 	CommittedCents    int64  `json:"committed_cents"`
 	Milestones        int    `json:"milestones"`
 	CanPlan           bool   `json:"can_plan"`
+	// Priority: il posto, nell'ordine di priorità della richiesta, dell'area toccata da cui la parte nasce
+	// (1 = la prima). Si legge dal legame con l'area, non si copia; vuoto = l'area non ha un ordine, o la parte
+	// non nasce da un'area.
+	Priority *int `json:"priority"`
 }
 
 // Parts è il quadro delle parti del progetto.
@@ -155,7 +160,8 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		                 where r.element_id in (select f.id from finance_family(e.id) f)
 		                    or (w.impact_id is not null and r.element_id in (select f.id from finance_family(w.impact_id) f))), 0)::bigint,
 		       (select count(*) from elements m join element_types mt on mt.tenant_id = m.tenant_id and mt.id = m.type_id and mt.key = $3
-		         where m.parent_id = e.id and m.deleted_at is null)::int
+		         where m.parent_id = e.id and m.deleted_at is null)::int,
+		       impact_priority(w.impact_id)
 		from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -170,7 +176,7 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 	for rows.Next() {
 		var p Part
 		if err := rows.Scan(&p.ID, &p.Key, &p.Title, &p.State, &p.StateCategory, &p.Team, &p.EstimateCostCents, &p.EstimateFromArea,
-			&p.BudgetCents, &p.ActualCents, &p.CommittedCents, &p.Milestones); err != nil {
+			&p.BudgetCents, &p.ActualCents, &p.CommittedCents, &p.Milestones, &p.Priority); err != nil {
 			return nil, err
 		}
 		p.Accepted, p.Roles = accepted(p.StateCategory), []PartRole{}
@@ -223,6 +229,17 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		}
 	}
 	return out, nil
+}
+
+// businessPriority: la priorità per il business di una voce di piano. Ce l'ha il work package nato da un'area
+// toccata che ha un posto nell'ordine della richiesta; per tutto il resto è vuota.
+func businessPriority(ctx context.Context, tx pgx.Tx, itemID string) (*int, error) {
+	var p *int
+	err := tx.QueryRow(ctx, "select impact_priority(w.impact_id) from ext_work_package w where w.element_id = $1", itemID).Scan(&p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return p, err
 }
 
 // partRoles: i ruoli che seguono la parte e chi li ha, nell'ordine dei ruoli dell'organizzazione.

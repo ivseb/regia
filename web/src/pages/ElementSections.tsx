@@ -445,6 +445,8 @@ export function describe(
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })
         : h("processStart", { process: s(added?.process), version: s(added?.version) });
     case "impact":
+      // Le aree toccate messe in ordine di priorità (architecture/impacts_ordine.go).
+      if (field === "reordered") return t("richieste.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
       return h("impact", { impact: s(added?.impact), application: s(added?.application) });
     case "relation": {
       const other = extra?.other;

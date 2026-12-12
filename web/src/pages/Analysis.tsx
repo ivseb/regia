@@ -10,6 +10,7 @@ import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
 import { BloccoErrore, NeedNote } from "./Blocchi";
 import { Markdown } from "../markdown";
+import { useAreeOrdine } from "./AreeOrdine";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -48,6 +49,8 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       refresh();
     },
   });
+  // L'ordine di priorità delle aree: lo dà chi può modificarle, e in portafoglio è fermo come loro (AreeOrdine.tsx).
+  const ordine = useAreeOrdine(key, an.data?.impacts ?? [], !!an.data?.can_edit && !detail.frozen);
   if (!an.data) return <ErrorNote error={an.error} />;
   // In portafoglio il perimetro è fermo (lo dice la testata): le aree toccate si leggono, la stima di ognuna resta sulla sua scheda.
   const frozen = !!detail.frozen;
@@ -142,12 +145,15 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         </div>
       )}
 
+      {ordine.note}
+      {ordine.live}
       {a.impacts.length > 0 && (
         // Su un telefono la tabella scorre dentro il suo riquadro, non la pagina.
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[12.5px]">
             <thead>
               <tr className="label h-8 text-left">
+                {ordine.column && <th scope="col" className="border-b border-rule pr-2">{t("richieste.ordine.col")}</th>}
                 <th scope="col" className="border-b border-rule pr-2">{t("lavoro.analysis.colImpact")}</th>
                 <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colApplication")}</th>
                 <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colTeam")}</th>
@@ -158,6 +164,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             <tbody>
               {a.impacts.map((i) => (
                 <tr key={i.id} className={`border-b border-hair ${i.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
+                  {ordine.column && ordine.cell(i)}
                   <td className="py-1.5 pr-2 font-mono text-[12px]">
                     <Link to="/e/$key" params={{ key: i.key }} className="text-accent no-underline hover:underline">
                       {i.key}
@@ -214,7 +221,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             <button type="button" className="btn" onClick={() => setAdding(false)}>{t("lavoro.analysis.cancel")}</button>
           </form>
         ))}
-      <ErrorNote error={cite.error ?? uncite.error ?? createImpact.error} />
+      <ErrorNote error={cite.error ?? uncite.error ?? createImpact.error ?? ordine.error} />
     </section>
   );
 }
@@ -261,6 +268,8 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
     [t("lavoro.analysis.estimate"), impact.estimate_effort_days != null ? t("lavoro.analysis.personDays", { n: impact.estimate_effort_days }) : "—"],
     [t("lavoro.analysis.dependsOn"), impact.depends_on.join(", ") || "—"],
   ];
+  // Il posto nell'ordine di priorità della richiesta: si legge qui, si cambia nella scheda delle aree della richiesta.
+  if (impact.priority != null) rows.splice(2, 0, [t("richieste.ordine.col"), <span className="tabular" data-testid="area-priorita-scheda">{impact.priority}</span>]);
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle aside={!editing && <button className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>{t("lavoro.analysis.update")}</button>}>

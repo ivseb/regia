@@ -186,6 +186,12 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </span>
           </Row>
         )}
+        {/* Viene dall'ordine delle aree toccate della richiesta: qui si legge, senza valore la riga non c'è. */}
+        {wp && item.business_priority != null && (
+          <Row label={t("progetti.priorita.business")} help={t("progetti.priorita.businessHelp")}>
+            <span className="tabular" data-testid="voce-priorita">{item.business_priority}</span>
+          </Row>
+        )}
         {wp && (canEdit || !!item.weight) && (
           <Row label={t("progetti.voci.weight")} help={t("progetti.voci.weightHelp")}>
             <NumField label={t("progetti.voci.weight")} value={item.weight} disabled={!canEdit || busy} onSave={(n) => patch({ weight: n ?? 0 })} />

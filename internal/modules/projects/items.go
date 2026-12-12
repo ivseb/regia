@@ -749,6 +749,8 @@ type ItemView struct {
 	Awaiting *Awaiting `json:"awaiting,omitempty"`
 	// OwnEpics: gli id delle epic che hanno il work package come genitore: sono quelle che si possono staccare.
 	OwnEpics []string `json:"own_epics"`
+	// BusinessPriority: la priorità per il business del work package, letta dall'area toccata da cui nasce (parte.go).
+	BusinessPriority *int `json:"business_priority"`
 }
 
 // ItemView restituisce la voce di piano (ErrNotFound se l'elemento non è una voce di piano).
@@ -798,6 +800,11 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	if out.OwnEpics, err = ownEpics(ctx, tx, el.ID, out.Epics); err != nil {
 		return nil, err
+	}
+	if el.TypeKey == TypeWorkPackage {
+		if out.BusinessPriority, err = businessPriority(ctx, tx, el.ID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

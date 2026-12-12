@@ -283,6 +283,8 @@ export type Impact = {
   estimate_effort_days: number | null;
   estimate_cost_cents: number | null;
   depends_on: string[];
+  /** Posto nell'ordine di priorità della richiesta (1 = la prima); null = senza ordine. */
+  priority: number | null;
   /** Solo nella scheda dell'impatto: la stima in giornate non si può svuotare (il processo la chiede già). */
   estimate_needed?: import("./blocchiApi").ClearNeed;
 };
@@ -585,6 +587,8 @@ export const api = {
   unciteAsset: (ref: string, assetId: string) => call<void>("DELETE", `/demand/requests/${q(ref)}/assets/${assetId}`),
   createImpact: (ref: string, i: ImpactInput) => call<Impact>("POST", `/demand/requests/${q(ref)}/impacts`, i),
   updateImpact: (id: string, i: ImpactInput) => call<Impact>("PATCH", `/impacts/${id}`, i),
+  /** Ordine di priorità delle aree toccate: gli id nell'ordine voluto; torna l'analisi aggiornata. */
+  reorderImpacts: (ref: string, ids: string[]) => call<Analysis>("PUT", `/demand/requests/${q(ref)}/impacts/order`, { ids }),
 
   plan: (ref: string) => call<Plan>("GET", `/demand/requests/${q(ref)}/plan`),
   autoPlan: (ref: string, replan: boolean) => call<{ changes: PlanChange[] }>("POST", `/demand/requests/${q(ref)}/plan/auto`, { replan }),

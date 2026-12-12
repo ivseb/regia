@@ -369,6 +369,8 @@ export type PlanItemView = PlanItem & {
   can_plan_part: boolean;
   /** Id delle epic che hanno il work package come genitore: sono quelle che si staccano a mano. */
   own_epics: string[];
+  /** Work package: priorità per il business, dal posto dell'area toccata da cui nasce; null = nessuna. */
+  business_priority: number | null;
   /** Il work package aspetta che il responsabile lo accetti: chi (nomi) e di quale team. */
   awaiting?: { who: string[]; team: string | null } | null;
 };
@@ -395,6 +397,8 @@ export type Part = {
   committed_cents: number;
   milestones: number;
   can_plan: boolean;
+  /** Posto, nell'ordine di priorità della richiesta, dell'area toccata da cui la parte nasce; null = nessuno. */
+  priority: number | null;
 };
 export type Parts = {
   project: Ref;

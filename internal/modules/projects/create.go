@@ -414,6 +414,8 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // impactsToWorkPackages: ogni impatto della richiesta diventa un work package agile del
 // progetto, con applicazione, team, stima, date e dipendenze; l'impatto resta (ext_impact) e
 // il work package lo cita, così l'epic del team (figlio dell'impatto) ne porta l'avanzamento.
+// Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_ordine.go): prima quelle che hanno
+// un posto, poi le altre. La priorità non si copia: la parte la legge dall'area (parte.go).
 func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string) error {
 	var phaseID *string
 	buildNames, err := buildPhaseNamesOf(ctx, tx, projectID)
@@ -433,7 +435,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1 and not exists (select 1 from ext_work_package w where w.impact_id = x.element_id)
-		order by e.number`, requestID)
+		order by impact_priority(x.element_id) nulls last, e.number`, requestID)
 	if err != nil {
 		return err
 	}

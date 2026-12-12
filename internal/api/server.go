@@ -483,6 +483,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/assets", inTenant(s.citeAsset))
 	mux.HandleFunc("DELETE /api/v1/demand/requests/{ref}/assets/{asset}", inTenant(s.unciteAsset))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/impacts", inTenant(s.createImpact))
+	mux.HandleFunc("PUT /api/v1/demand/requests/{ref}/impacts/order", inTenant(s.reorderImpacts))
 	mux.HandleFunc("PATCH /api/v1/impacts/{id}", inTenant(s.updateImpact))
 
 	mux.HandleFunc("GET /api/v1/events", inTenant(s.streamEvents))
