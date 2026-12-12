@@ -50,6 +50,8 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	if p1["key"] == nil {
 		t.Fatalf("dall'ingresso in portafoglio nasce il progetto: %v", p1)
 	}
+	// Finché il progetto è aperto il passaggio a mano non esiste.
+	move(admin, id, "Progetto annullato", "ci provo", http.StatusUnprocessableEntity)
 	move(admin, p1["id"].(string), "Annullato", "Il fornitore si è ritirato", http.StatusOK)
 	if s := state(t, admin, key); s != "Progetto annullato" {
 		t.Fatalf("annullato il progetto la richiesta torna a chi governa la domanda: %s", s)

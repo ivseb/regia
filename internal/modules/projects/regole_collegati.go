@@ -39,6 +39,8 @@ const (
 	FactStartedProjects = "progetti_avviati"
 	// FactOpenProjects: quanti progetti nati dalla richiesta non sono né chiusi né annullati.
 	FactOpenProjects = "progetti_aperti"
+	// FactCancelledProjects: quanti progetti nati dalla richiesta sono stati annullati.
+	FactCancelledProjects = "progetti_annullati"
 )
 
 // RetroRequest è la richiesta d'origine che nasce a ritroso da un progetto.
@@ -81,7 +83,8 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 	eng.Facts(RequestType, s.startedProjectsFact)
 	eng.DescribeFacts(RequestType, engine.FactInfo{Key: FactStartedProjects,
 		Name: "Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)", Kind: "number", Example: "1"},
-		engine.FactInfo{Key: FactOpenProjects, Name: "Progetti della richiesta ancora aperti (né chiusi né annullati)", Kind: "number", Example: "0"})
+		engine.FactInfo{Key: FactOpenProjects, Name: "Progetti della richiesta ancora aperti (né chiusi né annullati)", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: FactCancelledProjects, Name: "Progetti della richiesta annullati", Kind: "number", Example: "0"})
 
 	if createRequest == nil {
 		return
@@ -140,7 +143,7 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 	if err != nil {
 		return err
 	}
-	n, open := 0, 0
+	n, open, cancelled := 0, 0, 0
 	for _, id := range ids {
 		m, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -155,9 +158,13 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 		if cat != "done" && cat != "cancelled" {
 			open++
 		}
+		if cat == "cancelled" {
+			cancelled++
+		}
 	}
 	f.Set(FactStartedProjects, float64(n))
 	f.Set(FactOpenProjects, float64(open))
+	f.Set(FactCancelledProjects, float64(cancelled))
 	return nil
 }
 

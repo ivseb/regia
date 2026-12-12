@@ -46,8 +46,6 @@ const (
 	// la decide chi governa la domanda (chiuderla, o rimetterla in portafoglio per un nuovo progetto).
 	phaseCancelled = "Progetto annullato"
 	ruleCancelled  = "dp_progetto_annullato"
-	gateCancelled  = "progetto_annullato"
-	cancelledMsg   = "La richiesta ha ancora un progetto aperto: torna a chi governa la domanda quando il progetto viene annullato"
 	phaseDesign    = "Disegno"
 	phaseBusiness  = "In attesa del business"
 
@@ -621,16 +619,20 @@ func cancelledProjectStep(w *engine.Workflow) bool {
 			break
 		}
 	}
-	// Il passaggio che porta qui lo fa la regola quando il progetto viene annullato. Resta anche a mano per chi governa
-	// la domanda, ma solo se la richiesta non ha più un progetto aperto: il cancello lo dice.
-	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateCancelled }) {
-		w.Gates = append(w.Gates, engine.Gate{Key: gateCancelled, Name: "Il progetto è annullato",
-			Condition: projects.FactOpenProjects + ": <1", Message: cancelledMsg})
-		changed = true
-	}
+	// Il passaggio che porta qui lo fa la regola quando il progetto viene annullato. Esiste anche a mano, per chi
+	// governa la domanda, solo finché la richiesta ha un progetto annullato e nessuno aperto (la condizione lo
+	// nasconde negli altri casi): serve alle richieste rimaste ferme prima che la regola ci fosse. Parte dal
+	// portafoglio, dall'esecuzione e dalle fasi aperte fuori percorso in cui una richiesta può essere stata messa da parte.
 	if !slices.ContainsFunc(w.Transitions, func(t engine.Transition) bool { return strings.EqualFold(t.To, phaseCancelled) }) {
-		w.Transitions = append(w.Transitions, engine.Transition{From: []string{phasePortfolio, phaseRunning}, To: phaseCancelled,
-			Label: "Riporta la richiesta: il progetto è annullato", Roles: slices.Clone(roles), Gates: []string{gateCancelled}})
+		from := []string{phasePortfolio, phaseRunning}
+		for _, p := range w.Phases {
+			if p.OffPath && p.Category != "done" && p.Category != "cancelled" && !strings.EqualFold(p.Name, phaseCancelled) {
+				from = append(from, p.Name)
+			}
+		}
+		w.Transitions = append(w.Transitions, engine.Transition{From: from, To: phaseCancelled,
+			Label: "Riporta la richiesta: il progetto è annullato", Roles: slices.Clone(roles),
+			When: projects.FactOpenProjects + ": <1 " + projects.FactCancelledProjects + ": >0"})
 		changed = true
 	}
 	for _, to := range []struct{ phase, label string }{{phaseClosed, "Chiudi la richiesta"}, {phasePortfolio, "Rimetti in portafoglio"}} {
