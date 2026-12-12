@@ -172,7 +172,7 @@ export function ProjectsPage() {
                 <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <ItemLink itemKey={p.key} />
-                    {!ended(p) && <SignalName value={p.signal} className="text-[12.5px]" />}
+                    {ended(p) ? <span className="text-[12.5px] text-muted">{p.state}</span> : <SignalName value={p.signal} className="text-[12.5px]" />}
                   </div>
                   <GatesWaiting p={p} />
                   <TitleLink itemKey={p.key} title={p.title} />
