@@ -67,6 +67,13 @@ const urgencyHelp = "Alta: serve entro il trimestre o c'è una scadenza esterna.
 // benefitsHelp è l'aiuto del campo "Benefici attesi" (si vede nel form e nel dettaglio).
 const benefitsHelp = "Risparmi, ricavi, riduzione del rischio: meglio se misurabili."
 
+// Aiuti dei campi che dicono «cosa si chiede» (testo impaginato in Markdown, nel form e nella scheda).
+const (
+	goalsHelp        = "Che cosa deve cambiare e per chi: uno o più obiettivi, meglio se verificabili."
+	requirementsHelp = "Che cosa deve saper fare la soluzione, dal punto di vista del business: un requisito per riga."
+	scopeHelp        = "Che cosa è dentro e che cosa è fuori, vincoli, scadenze e dipendenze note."
+)
+
 // Provision configura il modulo in un tenant. È idempotente: se il tipo esiste già non fa nulla.
 // adminMemberID entra nei gruppi Demand management e PMO e nel comitato, così il tenant
 // è utilizzabile subito; l'amministratore li ridistribuisce poi alle persone giuste.
@@ -141,18 +148,27 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 			return err
 		}
 	}
+	// I testi lunghi sono Markdown: la scheda li impagina nel riquadro «Cosa si chiede», insieme alla descrizione.
 	fields := []struct {
 		key, name, dataType string
 		optionSet           *string
 		help                string
+		markdown            bool
 	}{
-		{"urgenza", "Urgenza", "enum", &urgency, urgencyHelp},
-		{"benefici_attesi", "Benefici attesi", "text", nil, benefitsHelp},
+		{"urgenza", "Urgenza", "enum", &urgency, urgencyHelp, false},
+		{"obiettivi", "Obiettivi", "text", nil, goalsHelp, true},
+		{"requisiti_business", "Requisiti di business", "text", nil, requirementsHelp, true},
+		{"benefici_attesi", "Benefici attesi", "text", nil, benefitsHelp, true},
+		{"perimetro_vincoli", "Perimetro e vincoli", "text", nil, scopeHelp, true},
 	}
 	for i, f := range fields {
 		fid := db.NewID()
-		if err := exec(`insert into field_defs (tenant_id, id, key, name, data_type, option_set_id, help) values (app_tenant(), $1, $2, $3, $4, $5, $6)`,
-			fid, f.key, f.name, f.dataType, f.optionSet, f.help); err != nil {
+		settings := "{}"
+		if f.markdown {
+			settings = `{"markdown": true}`
+		}
+		if err := exec(`insert into field_defs (tenant_id, id, key, name, data_type, option_set_id, help, settings) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7::jsonb)`,
+			fid, f.key, f.name, f.dataType, f.optionSet, f.help, settings); err != nil {
 			return err
 		}
 		if err := exec(`insert into type_fields (tenant_id, id, type_id, field_id, ordinal) values (app_tenant(), $1, $2, $3, $4)`, db.NewID(), typeID, fid, i); err != nil {
