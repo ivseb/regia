@@ -141,7 +141,12 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 				return nil, err
 			}
 			reqs, err := s.todoRequests(ctx, tx, actor)
-			return append(append(asks, closes...), reqs...), err
+			if err != nil {
+				return nil, err
+			}
+			// E quelle tornate a chi governa la domanda perché il progetto è stato annullato (dafare_progetto_annullato.go).
+			back, err := s.todoCancelledProject(ctx, tx, actor, reqs)
+			return append(append(append(asks, closes...), back...), reqs...), err
 		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) {
 			// Prima gli aggiornamenti dello status report chiesti al PM (dafare_aggiornamento.go).

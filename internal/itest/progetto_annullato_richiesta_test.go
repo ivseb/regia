@@ -2,6 +2,7 @@ package itest
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -57,6 +58,17 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	if det := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK); det["frozen"] == true {
 		t.Fatal("la richiesta col progetto annullato non è ferma")
 	}
+	// Chi governa la domanda la trova in «Da fare», con il progetto annullato; chi non c'entra no.
+	todo := func(u *user) string {
+		t.Helper()
+		return jsonString(u.do("GET", "/api/v1/todo", nil, http.StatusOK)["requests"])
+	}
+	if got := todo(admin); !strings.Contains(got, `"project_cancelled"`) || !strings.Contains(got, key) || !strings.Contains(got, p1["key"].(string)) {
+		t.Fatalf("la richiesta col progetto annullato è tra le cose da fare di chi governa la domanda: %s", got)
+	}
+	if got := todo(estraneo); strings.Contains(got, `"project_cancelled"`) {
+		t.Fatalf("chi non ha un ruolo sulla richiesta non la trova tra le sue cose da fare: %s", got)
+	}
 	// I due passaggi sono di chi governa la domanda, con la motivazione.
 	move(estraneo, id, "Chiusa", "non mi serve", http.StatusForbidden)
 	move(admin, id, "In portafoglio", "", http.StatusUnprocessableEntity)
@@ -84,6 +96,9 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 		t.Fatalf("anche il secondo annullamento riporta la richiesta: %s", s)
 	}
 	move(admin, id, "Chiusa", "Il bisogno non c'è più", http.StatusOK)
+	if got := todo(admin); strings.Contains(got, `"project_cancelled"`) {
+		t.Fatalf("chiusa la richiesta la voce esce da «Da fare»: %s", got)
+	}
 	if s := state(t, admin, key); s != "Chiusa" {
 		t.Fatalf("la richiesta chiusa da chi governa la domanda: %s", s)
 	}

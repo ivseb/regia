@@ -297,6 +297,7 @@ function Context({ it, primo = false }: { it: TodoItem; /** Non segue altro test
       break;
     case "project_setup":
     case "project_follow":
+    case "project_cancelled":
       if (it.context) parts.push(t("ondata.compiti.setup.context", { key: it.context_key ?? "", title: it.context }));
       break;
     case "risk_assess":
@@ -461,6 +462,9 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           <Secondaria>{open("ondata.compiti.setup.openRequest", true)}</Secondaria>
         </div>
       );
+    case "project_cancelled":
+      // Il progetto è annullato: la richiesta si chiude o si rimette in portafoglio dalla sua scheda.
+      return open("ondata.compiti.cancelled.decide");
     case "update_asked":
       return open("ondata.compiti.update.write");
     case "close_asked":

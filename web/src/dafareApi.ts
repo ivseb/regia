@@ -220,6 +220,7 @@ export type TodoItemKind =
   // richieste dell'auditor seguite in sola lettura.
   | "project_setup"
   | "project_follow"
+  | "project_cancelled"
   | "risk_assess"
   | "risk_treat"
   | "risk_treatment_late"
