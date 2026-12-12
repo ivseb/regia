@@ -134,6 +134,10 @@ export type DemandView = {
   /** Periodo di budget di competenza (budget.md §6). */
   budget_period_id?: string | null;
   budget_period?: string | null;
+  /** Stima di massima nel tempo, per trimestre («2027-Q1»); period_from_plan: la calcola il piano degli impatti. */
+  period_from?: string | null;
+  period_to?: string | null;
+  period_from_plan?: boolean;
 };
 
 export type Step = {

@@ -17,6 +17,7 @@ export default {
   "cosa.f.unit": "Unità richiedente",
   "cosa.f.driver": "Motivazione",
   "cosa.f.desired": "Data desiderata",
+  "cosa.f.period": "Periodo previsto",
   "cosa.f.deadline": "Scadenza normativa",
   "cosa.f.estimate": "Stima",
   "cosa.project.title": "La richiesta del business",

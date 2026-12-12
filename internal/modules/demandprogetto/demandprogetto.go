@@ -52,6 +52,7 @@ const (
 	policyName   = "Approvazione dello stage-gate (verifica del budget)"
 	costGateMsg  = "Il costo pianificato manca o supera il budget approvato della richiesta: stima le parti del progetto, poi riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
 	gateStarted  = "progetto_partito"
+	gatePeriod   = "stima_nel_tempo"
 	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
 	requestProc  = "demand_standard"
 	projectProc  = "project_standard"
@@ -290,7 +291,14 @@ func publishNew(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	// già la fase del modello): chi è fermo in una fase di cui cambiano le uscite passa alla versione corretta.
 	in := engine.PublishInput{Notes: notes}
 	if slices.ContainsFunc(prev.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, marker) }) {
+		// Riapplicando, le fasi sono le stesse: chi è ancora in corsa passa alla versione corretta, così un
+		// controllo aggiunto dopo vale anche per chi non è ancora arrivato a quella fase. Chi ha finito resta.
 		rule := engine.TransitionRule{Default: engine.ModeStay, Phases: map[string]string{}}
+		for _, p := range prev.Phases {
+			if p.Category != "done" && p.Category != "cancelled" {
+				rule.Phases[p.Name] = engine.ModeAuto
+			}
+		}
 		for _, name := range engine.ChangedExits(prev, w) {
 			rule.Phases[name] = engine.ModeAuto
 		}
@@ -361,7 +369,8 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
 		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
 		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
-		return followProjectGate(w), nil
+		follow, period := followProjectGate(w), periodGate(w)
+		return follow || period, nil
 	}
 	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
 		if byMeaning[m] == "" {
@@ -523,7 +532,32 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
 	)
 	followProjectGate(w)
+	periodGate(w)
 	return true, nil
+}
+
+// periodMsg: cosa manca e dove si scrive.
+const periodMsg = "Manca la stima di massima nel tempo: indica nei dati della richiesta da quale a quale trimestre ci si aspetta il lavoro"
+
+// periodGate: prima della verifica del budget la richiesta dice anche quando. Il progetto che nasce eredita quel
+// periodo come finestra di partenza, e la roadmap lo mostra da subito.
+func periodGate(w *engine.Workflow) bool {
+	changed := false
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gatePeriod }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gatePeriod, Name: "La stima di massima nel tempo c'è",
+			Condition: demand.FactPeriodStart + ": presente", Message: periodMsg})
+		changed = true
+	}
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if t.System || !strings.EqualFold(t.To, phaseBudget) || slices.Contains(t.Gates, gatePeriod) ||
+			!slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, phaseTuning) }) {
+			continue
+		}
+		t.Gates = append(t.Gates, gatePeriod)
+		changed = true
+	}
+	return changed
 }
 
 // followProjectGate: la richiesta in portafoglio va in esecuzione insieme al suo progetto. Il passaggio a mano

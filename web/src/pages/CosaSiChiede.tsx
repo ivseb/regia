@@ -12,6 +12,7 @@ import { PageMarkdown } from "../kbMarkdown";
 import { pianodocApi } from "../pianodocApi";
 import { useT } from "../i18n/react";
 import { ErrorNote, SectionTitle, date, euroRange } from "../ui";
+import { periodLabel } from "./trimestri";
 import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, type RemedyEvent } from "./Rimedio";
 
@@ -55,6 +56,7 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     ["unit", t("cosa.f.unit"), d?.requesting_unit ?? ""],
     ["driver", t("cosa.f.driver"), d?.driver ? driverName(d.driver) : ""],
     ["desired", t("cosa.f.desired"), d?.desired_date ? date(d.desired_date) : ""],
+    ["period", t("cosa.f.period"), periodLabel(d?.period_from, d?.period_to, t)],
     ["deadline", t("cosa.f.deadline"), d?.regulatory_deadline ? date(d.regulatory_deadline) : ""],
     ["estimate", t("cosa.f.estimate"), d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : ""],
   ];

@@ -76,6 +76,7 @@ func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	add(str(d.RequestingUnitID, cur.unit), "unita")
 	add(d.EstimateEffortDays != nil && (cur.days == nil || *d.EstimateEffortDays != *cur.days), "giornate")
 	add(str(d.DesiredDate, cur.desired), "data_desiderata")
+	add(d.periodChanges(el), lockPeriod)
 	add(d.Currency != nil && *d.Currency != cur.currency, "valuta")
 	return s.eng.CheckDataLocks(ctx, tx, el, keys...)
 }

@@ -75,6 +75,7 @@ export default {
   "scheda.req.deadlineMandatory": "mandatory by {date}",
   "scheda.req.deadlineDesired": "wanted by {date}",
   "scheda.req.deadlineNone": "none",
+  "scheda.req.period": "expected {period}",
   "scheda.req.stageDays": { zero: "In this stage since today", one: "In this stage for {count} day", other: "In this stage for {count} days" },
   "scheda.req.reviews": "Open reviews",
   "scheda.req.reviewsNone": "No open reviews.",

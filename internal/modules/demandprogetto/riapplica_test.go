@@ -52,3 +52,21 @@ func TestRichiestaSegueIlProgetto(t *testing.T) {
 		t.Fatal("la seconda volta non cambia nulla")
 	}
 }
+
+// Il controllo della stima nel tempo sta sul passaggio che chiede la verifica del budget, e riapplicando non si ripete.
+func TestStimaNelTempoPrimaDelBudget(t *testing.T) {
+	w := &engine.Workflow{Transitions: []engine.Transition{
+		{From: []string{phaseTuning}, To: phaseBudget, Label: "Chiedi la verifica del budget"},
+		{From: []string{phaseTuning}, To: phaseBudget, System: true},
+		{From: []string{phaseCandidate}, To: phaseTuning},
+	}}
+	if !periodGate(w) {
+		t.Fatal("la prima volta il controllo si aggiunge")
+	}
+	if !slices.Contains(w.Transitions[0].Gates, gatePeriod) || len(w.Transitions[1].Gates) != 0 || len(w.Transitions[2].Gates) != 0 || len(w.Gates) != 1 {
+		t.Fatalf("il controllo sta solo sul passaggio a mano verso la verifica del budget: %+v", w.Transitions)
+	}
+	if periodGate(w) {
+		t.Fatal("riapplicando non cambia più niente")
+	}
+}

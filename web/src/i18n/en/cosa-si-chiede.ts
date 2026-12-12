@@ -16,6 +16,7 @@ export default {
   "cosa.f.unit": "Requesting unit",
   "cosa.f.driver": "Reason",
   "cosa.f.desired": "Desired date",
+  "cosa.f.period": "Expected period",
   "cosa.f.deadline": "Regulatory deadline",
   "cosa.f.estimate": "Estimate",
   "cosa.project.title": "The business request",

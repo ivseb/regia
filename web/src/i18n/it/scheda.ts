@@ -76,6 +76,7 @@ export default {
   "scheda.req.deadlineMandatory": "obbligo entro il {date}",
   "scheda.req.deadlineDesired": "desiderata {date}",
   "scheda.req.deadlineNone": "nessuna",
+  "scheda.req.period": "previsto {period}",
   "scheda.req.stageDays": { zero: "In questa fase da oggi", one: "In questa fase da {count} giorno", other: "In questa fase da {count} giorni" },
   "scheda.req.reviews": "Valutazioni aperte",
   "scheda.req.reviewsNone": "Nessuna valutazione aperta.",

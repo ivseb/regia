@@ -14,6 +14,7 @@ import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
 import type { ClearNeed, FieldLock } from "../blocchiApi";
 import { BloccoErrore, LockNote, Lucchetto, NeedNote, PropostaBlocchiElemento } from "./Blocchi";
+import { periodLabel, quarterLabel, quarterOptions } from "./trimestri";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
 
@@ -27,6 +28,9 @@ type DemandPatch = {
   estimate_low_cents?: number;
   estimate_high_cents?: number;
   estimate_effort_days?: number;
+  /** Stima di massima nel tempo: i due trimestri insieme; "" su entrambi la toglie. */
+  period_from?: string;
+  period_to?: string;
   reason?: string;
   clear?: ("estimate_low_cents" | "estimate_high_cents" | "estimate_effort_days")[];
 };
@@ -46,15 +50,17 @@ export function approvedAmount(detail: ElementDetail): number | null {
   return null;
 }
 
-type Form = { unit: string; driver: string; mandatory: boolean; deadline: string; desired: string; low: string; high: string; days: string; reason: string };
+type Form = { unit: string; driver: string; mandatory: boolean; deadline: string; desired: string; from: string; to: string; low: string; high: string; days: string; reason: string };
 type Bozza = Form & { editing: boolean };
-const EMPTY: Form = { unit: "", driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" };
+const EMPTY: Form = { unit: "", driver: "", mandatory: false, deadline: "", desired: "", from: "", to: "", low: "", high: "", days: "", reason: "" };
 const fromDemand = (d: NonNullable<ElementDetail["demand"]>): Form => ({
   unit: d.requesting_unit_id ?? "",
   driver: d.driver ?? "",
   mandatory: d.is_mandatory,
   deadline: day(d.regulatory_deadline),
   desired: day(d.desired_date),
+  from: d.period_from ?? "",
+  to: d.period_to ?? "",
   low: centsToK(d.estimate_low_cents),
   high: centsToK(d.estimate_high_cents),
   days: d.estimate_effort_days != null ? String(d.estimate_effort_days) : "",
@@ -112,6 +118,10 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       if (f.mandatory !== d?.is_mandatory) p.is_mandatory = f.mandatory;
       if (f.deadline !== day(d?.regulatory_deadline)) p.regulatory_deadline = f.deadline;
       if (f.desired !== day(d?.desired_date)) p.desired_date = f.desired;
+      if (f.from !== (d?.period_from ?? "") || f.to !== (d?.period_to ?? "")) {
+        p.period_from = f.from;
+        p.period_to = f.to;
+      }
       const low = kToCents(f.low), high = kToCents(f.high);
       if (low !== undefined && low !== d?.estimate_low_cents) p.estimate_low_cents = low;
       if (high !== undefined && high !== d?.estimate_high_cents) p.estimate_high_cents = high;
@@ -154,10 +164,12 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     [t("datiDomanda.mandatory"), d.is_mandatory ? t("datiDomanda.yes") : t("datiDomanda.no"), lk("obbligatoria")],
     [t("datiDomanda.deadline"), date(d.regulatory_deadline), lk("scadenza_normativa")],
     [t("lavoro.elementsections.desiredDate"), date(d.desired_date), lk("data_desiderata")],
+    [t("datiDomanda.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("periodo")],
     [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents), lk("stima_min", "stima_max")],
     [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—", lk("giornate")],
   ];
   if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved), undefined]);
+  const quarters = quarterOptions(new Date(), [d.period_from, d.period_to]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
   // lucchetto e fino a quando si modifica (dopo l'approvazione sono quasi tutti bloccati).
@@ -190,6 +202,25 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     },
     { id: "deadline", lock: locks.scadenza_normativa, label: t("datiDomanda.deadline"), control: <input className="field" type="date" value={f.deadline} disabled={!!locks.scadenza_normativa} onChange={set("deadline")} /> },
     { id: "desired", lock: locks.data_desiderata, label: t("lavoro.elementsections.desiredDate"), control: <input className="field" type="date" value={f.desired} disabled={!!locks.data_desiderata} onChange={set("desired")} /> },
+    // Stima di massima nel tempo: da quale a quale trimestre. Scelto l'inizio, la fine non resta prima.
+    {
+      id: "from", lock: locks.periodo, label: t("datiDomanda.periodFrom"),
+      control: (
+        <Select className="field" value={f.from} disabled={!!locks.periodo || !!d.period_from_plan} onChange={(e) => setF({ ...f, from: e.target.value, to: !e.target.value ? "" : !f.to || f.to < e.target.value ? e.target.value : f.to })}>
+          <option value="">—</option>
+          {quarters.map((q) => <option key={q} value={q}>{quarterLabel(q, t)}</option>)}
+        </Select>
+      ),
+    },
+    {
+      id: "to", lock: locks.periodo, label: t("datiDomanda.periodTo"),
+      control: (
+        <Select className="field" value={f.to} disabled={!!locks.periodo || !!d.period_from_plan} onChange={(e) => setF({ ...f, to: e.target.value, from: !e.target.value ? "" : !f.from || f.from > e.target.value ? e.target.value : f.from })}>
+          <option value="">—</option>
+          {quarters.map((q) => <option key={q} value={q}>{quarterLabel(q, t)}</option>)}
+        </Select>
+      ),
+    },
     {
       id: "mandatory", lock: locks.obbligatoria, wide: true, inline: true, label: t("datiDomanda.mandatoryLong"),
       control: <input type="checkbox" checked={f.mandatory} disabled={!!locks.obbligatoria} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />,
@@ -202,9 +233,18 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const locked = items.filter((x) => x.lock);
   // Minimo, massimo e giorni sono la stima dei costi: nel modulo stanno insieme, sotto il loro titolo (C36).
   const STIMA = ["low", "high", "days"];
+  // Dal trimestre e al trimestre sono la stima nel tempo: insieme anche loro, col loro titolo.
+  const PERIODO = ["from", "to"];
   const fields = (list: Item[]) => (
     <>
-      {list.filter((x) => !STIMA.includes(x.id)).map(field)}
+      {list.filter((x) => !STIMA.includes(x.id) && !PERIODO.includes(x.id)).map(field)}
+      {list.some((x) => PERIODO.includes(x.id)) && (
+        <fieldset className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3" data-testid="stima-nel-tempo">
+          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("datiDomanda.periodTitle")}</legend>
+          {list.filter((x) => PERIODO.includes(x.id)).map(field)}
+          {d.period_from_plan && <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.periodFromPlan")}</p>}
+        </fieldset>
+      )}
       {list.some((x) => STIMA.includes(x.id)) && (
         <fieldset className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3" data-testid="stima-dei-costi">
           <legend className="label float-left mb-1 w-full sm:col-span-3">{t("scheda.req.estimate")}</legend>

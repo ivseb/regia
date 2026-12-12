@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
 import { schedaApi, type App360, type App360Node, type RequestSummary, type SummaryAction, type SumRisk } from "../schedaApi";
 import { Criticality, ErrorNote, Loading, SectionTitle, ago, date, euro, euroRange } from "../ui";
+import { periodLabel } from "./trimestri";
 import { dataText } from "./DatiApplicazione";
 import { lookup, tr } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -263,6 +264,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           >
             {d?.regulatory_deadline && <span className="text-flag">{t("scheda.req.deadlineMandatory", { date: date(d.regulatory_deadline) })}</span>}
             {d?.desired_date && d.regulatory_deadline && <span>{t("scheda.req.deadlineDesired", { date: date(d.desired_date) })}</span>}
+            {d?.period_from && d.period_to && <span data-testid="sintesi-periodo">{t("scheda.req.period", { period: periodLabel(d.period_from, d.period_to, t) })}</span>}
           </Stat>
         </dl>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-0 text-[12.5px]">

@@ -53,6 +53,8 @@ var remedyFacts = map[string]Remedy{
 	"obbligatoria":       {Kind: "estimate"},
 	"scadenza_normativa": {Kind: "estimate"},
 	"data_desiderata":    {Kind: "estimate"},
+	"inizio_previsto":    {Kind: "estimate"},
+	"fine_prevista":      {Kind: "estimate"},
 	// Regole tra richiesta e progetto (modules/projects): dati calcolati, non campi da compilare.
 	"progetti_avviati":  {Kind: "project"},
 	"costo_pianificato": {Kind: "tab", Target: "piano"},

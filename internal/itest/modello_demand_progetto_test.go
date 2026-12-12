@@ -3,6 +3,7 @@ package itest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -195,6 +196,24 @@ func TestModelloDemandProgetto(t *testing.T) {
 
 	// Alla verifica del budget serve il budget approvato; poi si apre l'approvazione.
 	budgetApprovato(t, id)
+	// Prima serve anche la stima di massima nel tempo: da quale a quale trimestre. Il rimedio apre i dati della richiesta.
+	if r := move(admin, id, "Verifica del budget", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "stima di massima nel tempo") {
+		t.Fatalf("senza il periodo previsto la verifica del budget non si chiede: %v", r)
+	}
+	if trs, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["transitions"]); !strings.Contains(string(trs), `"remedy":{"kind":"estimate"}`) {
+		t.Fatalf("il rimedio della stima nel tempo apre i dati della richiesta: %s", trs)
+	}
+	period := func(from, to string, status int) map[string]any {
+		t.Helper()
+		return admin.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"period_from": from, "period_to": to}, status)
+	}
+	if r := period("2027-Q3", "2027-Q1", http.StatusUnprocessableEntity); r["code"] != "validation.demand.period_range" {
+		t.Fatalf("la fine non può venire prima dell'inizio: %v", r)
+	}
+	period("2027-Q1", "2027-Q3", http.StatusNoContent)
+	if d := obj(admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"]); d["period_from"] != "2027-Q1" || d["period_to"] != "2027-Q3" {
+		t.Fatalf("il periodo previsto si rilegge per trimestre: %v", d)
+	}
 	move(admin, id, "Verifica del budget", http.StatusOK)
 	inbox := sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)
 	if len(inbox) != 1 {
@@ -214,6 +233,10 @@ func TestModelloDemandProgetto(t *testing.T) {
 	pk, pid := pr["key"].(string), pr["id"].(string)
 	if s := state(t, admin, pk); s != "Disegno" {
 		t.Fatalf("il progetto nasce in %q", s)
+	}
+	// Il progetto eredita il periodo previsto della richiesta come finestra di partenza.
+	if pe := obj(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["element"]); !strings.HasPrefix(fmt.Sprint(pe["start_at"]), "2027-01-01") || !strings.HasPrefix(fmt.Sprint(pe["due_at"]), "2027-09-30") {
+		t.Fatalf("il progetto parte dal periodo previsto della richiesta: %v → %v", pe["start_at"], pe["due_at"])
 	}
 	// La richiesta in portafoglio non si porta in esecuzione a mano: la porta avanti il progetto quando parte.
 	if r := move(admin, id, "In esecuzione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "insieme al suo progetto") {

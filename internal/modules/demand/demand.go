@@ -62,6 +62,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "obbligatoria", Name: "Obbligo normativo", Kind: "bool"},
 		engine.FactInfo{Key: "scadenza_normativa", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
 		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata di go-live", Kind: "date"},
+		engine.FactInfo{Key: FactPeriodStart, Name: "Inizio previsto (stima di massima)", Kind: "date", Example: "2027-01-01"},
+		engine.FactInfo{Key: FactPeriodEnd, Name: "Fine prevista (stima di massima)", Kind: "date", Example: "2027-09-30"},
 		engine.FactInfo{Key: "valuta", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
 		engine.FactInfo{Key: "punteggio", Name: "Punteggio della scorecard", Kind: "number"},
 	)
@@ -79,6 +81,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.LockableData{Key: "unita", Name: "Unità richiedente", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
 		engine.LockableData{Key: "giornate", Name: "Giornate stimate"},
 		engine.LockableData{Key: "data_desiderata", Name: "Data desiderata di go-live"},
+		engine.LockableData{Key: lockPeriod, Name: "Periodo previsto"},
 		engine.LockableData{Key: "valuta", Name: "Valuta"},
 	)
 	ap.Facts(TypeKey, func(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Facts, error) {
@@ -150,6 +153,8 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	f.Set("obbligatoria", mandatory)
 	f.Set("scadenza_normativa", deadline)
 	f.Set("data_desiderata", desired)
+	f.Set(FactPeriodStart, el.StartAt)
+	f.Set(FactPeriodEnd, el.DueAt)
 	f.Set("valuta", currency)
 	f.Set("punteggio", score)
 	return nil
@@ -168,6 +173,10 @@ type Data struct {
 	Currency           *string  `json:"currency,omitempty"`
 	// BudgetPeriodID è il periodo di budget di competenza; "" lo toglie.
 	BudgetPeriodID *string `json:"budget_period_id,omitempty"`
+	// PeriodFrom e PeriodTo: stima di massima nel tempo, da quale a quale trimestre (2027-Q1); si danno
+	// insieme, "" su entrambi la toglie (periodo.go).
+	PeriodFrom *string `json:"period_from,omitempty"`
+	PeriodTo   *string `json:"period_to,omitempty"`
 	// Reason: perché cambiano i dati. Obbligatoria quando cambia l'obbligo normativo, e quando cambia
 	// la stima di una richiesta già approvata (verifica di usabilità, G5 e G7; dati_modifica.go).
 	// Driver, scadenza normativa e data desiderata "" si svuotano.
@@ -212,6 +221,9 @@ func (d Data) validate() error {
 			}
 		}
 	}
+	if err := d.validatePeriod(); err != nil {
+		return err
+	}
 	for _, name := range d.Clear {
 		if _, ok := clearable[name]; !ok {
 			return engine.InvalidValue("clear", "si svuotano solo le stime (estimate_low_cents, estimate_high_cents, estimate_effort_days)")
@@ -252,6 +264,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		return nil, err
 	}
 	if err := s.writeData(ctx, tx, el.ID, in.Data); err != nil {
+		return nil, err
+	}
+	if err := s.writePeriod(ctx, tx, actor, el, in.Data); err != nil {
 		return nil, err
 	}
 	set := func(role, member, group string) error {
@@ -313,6 +328,9 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.writeData(ctx, tx, el.ID, d); err != nil {
 		return err
 	}
+	if err := s.writePeriod(ctx, tx, actor, el, d); err != nil {
+		return err
+	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "demand", d, nil); err != nil {
 		return err
 	}
@@ -370,6 +388,11 @@ type View struct {
 	Score              *float64   `json:"score"`
 	BudgetPeriodID     *string    `json:"budget_period_id"`
 	BudgetPeriod       *string    `json:"budget_period"`
+	// PeriodFrom e PeriodTo: la stima di massima nel tempo, per trimestre (2027-Q1). PeriodFromPlan: gli impatti
+	// hanno già le loro date, quindi il periodo lo calcola il piano e qui si legge soltanto (periodo.go).
+	PeriodFrom     *string `json:"period_from"`
+	PeriodTo       *string `json:"period_to"`
+	PeriodFromPlan bool    `json:"period_from_plan,omitempty"`
 	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (stima_max, driver…), con il
 	// motivo e la fase in cui riportarla (engine/fields_blocchi.go).
 	Locks map[string]engine.FieldLock `json:"locks"`
@@ -401,6 +424,10 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 		return v, nil // bozza personale: nessun blocco
 	}
 	if err != nil {
+		return nil, err
+	}
+	v.PeriodFrom, v.PeriodTo = periodOf(el)
+	if v.PeriodFromPlan, err = plannedByImpacts(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
 	all, err := s.eng.ElementLocks(ctx, tx, el)
