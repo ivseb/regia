@@ -19,6 +19,7 @@ func init() {
 			"links it to the project and leaves it in the initial phase. If the project already has a request, it does nothing.",
 		"Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)":           "Projects of the request already started (in progress, closing or closed)",
 		"Progetti della richiesta ancora aperti (né chiusi né annullati)":                      "Projects of the request still open (neither closed nor cancelled)",
+		"Progetti della richiesta annullati":                                                   "Cancelled projects of the request",
 		"Costo pianificato del progetto (euro: la somma delle stime di costo delle sue parti)": "Planned cost of the project (euro: the sum of the cost estimates of its parts)",
 		"Parti del progetto che la loro area non ha ancora accettato":                          "Parts of the project not yet accepted by their area",
 	} {
