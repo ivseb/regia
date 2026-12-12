@@ -186,6 +186,8 @@ export type ElementDetail = {
   demand?: DemandView;
   /** Il processo della richiesta fa nascere il progetto da solo: valutazioni, requisiti, piano e gate stanno sul progetto. */
   project_led?: boolean;
+  /** La richiesta è in portafoglio e da lì si cambia solo il budget (scelta dell'organizzazione): niente comandi di modifica del contenuto. */
+  frozen?: boolean;
   approvals: ApprovalRequest[];
   phases: State[];
   process: ProcessRef | null;

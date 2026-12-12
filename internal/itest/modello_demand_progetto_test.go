@@ -270,6 +270,10 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if sm["requirements"] != nil {
 		t.Fatalf("i requisiti stanno sul progetto, non nella sintesi della richiesta: %v", sm["requirements"])
 	}
+	// L'unica cosa che ferma il passaggio successivo è l'attesa del progetto: la sintesi non la elenca tra i blocchi.
+	if ms, _ := json.Marshal(sm["missing"]); strings.Contains(string(ms), `"kind":"blocked"`) {
+		t.Fatalf("in portafoglio la sintesi non mette l'attesa del progetto tra i blocchi: %s", ms)
+	}
 	// Dal disegno non si salta all'esecuzione.
 	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
 	var brItem map[string]any
@@ -330,6 +334,20 @@ func TestModelloDemandProgetto(t *testing.T) {
 	}
 	lead.do("PUT", wpBase, map[string]any{"member_id": estraneo.member}, http.StatusOK)
 
+	// --- La dimensione del progetto si indica prima di lasciare il disegno --------------------------
+	if r := move(admin, pid, "In pianificazione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "dimensione del progetto") {
+		t.Fatalf("il cancello deve chiedere la dimensione del progetto: %v", r)
+	}
+	if trs, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["transitions"]); !strings.Contains(string(trs), `"remedy":{"kind":"field","target":"dimensione_progetto"}`) {
+		t.Fatalf("il cancello della dimensione deve portare al campo: %s", trs)
+	}
+	size := func(ref string) {
+		t.Helper()
+		v := obj(admin.do("GET", "/api/v1/elements/"+ref, nil, http.StatusOK)["element"])
+		admin.do("PATCH", "/api/v1/elements/"+v["id"].(string), map[string]any{"version": v["version"], "fields": map[string]any{"dimensione_progetto": "Media"}}, http.StatusOK)
+	}
+	size(pk)
+
 	// --- Il cancello d'avvio: il costo pianificato deve stare nel budget approvato ------------------
 	move(admin, pid, "In pianificazione", http.StatusOK)
 	// Le valutazioni previste (sicurezza, architettura, privacy) si aprono sui work package del progetto quando
@@ -350,7 +368,11 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if _, err := d.Owner.Exec(ctx, `update ext_impact set estimate_cost_cents = 2000000 where tenant_id = $1 and element_id::text = $2`, e.tenID, imID); err != nil {
 		t.Fatal(err)
 	}
-	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	// Dalla pianificazione non si salta all'esecuzione: prima il business recepisce stime e piano, e i controlli
+	// dell'avvio stanno sul passaggio che glielo chiede.
+	const waitBusiness = "In attesa del business"
+	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	r = move(admin, pid, waitBusiness, http.StatusUnprocessableEntity)
 	if !strings.Contains(r["detail"].(string), "supera il budget approvato della richiesta") {
 		t.Fatalf("il cancello deve bloccare con il suo messaggio: %v", r)
 	}
@@ -362,7 +384,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	}
 	// --- La parte del progetto è lo strumento di chi la segue -----------------------------------------
 	// Il costo sta nel budget, ma l'area non ha ancora accettato la sua parte: il progetto non parte.
-	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	r = move(admin, pid, waitBusiness, http.StatusUnprocessableEntity)
 	if !strings.Contains(r["detail"].(string), "accettato la sua parte") {
 		t.Fatalf("il progetto parte solo quando ogni area ha accettato la sua parte: %v", r)
 	}
@@ -380,7 +402,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	membro.do("POST", items, map[string]any{"kind": "milestone", "parent_id": wpKey, "title": "Di un estraneo", "date": "2027-03-31"}, http.StatusForbidden)
 	// La stima di costo la scrive chi segue la parte; la quota di budget la assegna chi coordina, dentro il budget approvato.
 	estraneo.do("PUT", part, map[string]any{"estimate_cost_cents": 2000000}, http.StatusOK)
-	r = move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
+	r = move(admin, pid, waitBusiness, http.StatusUnprocessableEntity)
 	if !strings.Contains(r["detail"].(string), "supera il budget approvato della richiesta") {
 		t.Fatalf("il costo pianificato è la stima scritta sulla parte: %v", r)
 	}
@@ -404,7 +426,22 @@ func TestModelloDemandProgetto(t *testing.T) {
 		or work_package_id in (select element_id from ext_work_package where project_id::text = $2))`, e.tenID, pid); err != nil {
 		t.Fatal(err)
 	}
-	move(admin, pid, "In esecuzione", http.StatusOK)
+	// --- Il business recepisce stime e piano prima che il progetto parta ------------------------------
+	// Senza un referente di business il passaggio dice cosa manca e porta a Persone e ruoli.
+	if r = move(admin, pid, waitBusiness, http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "referente di business") {
+		t.Fatalf("senza referente di business il passaggio deve dirlo: %v", r)
+	}
+	if trs, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["transitions"]); !strings.Contains(string(trs), `"remedy":{"kind":"roles"`) {
+		t.Fatalf("il cancello del referente di business deve portare ai ruoli: %s", trs)
+	}
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/business_owner", map[string]any{"member_id": sponsor.member, "reason": "prova"}, http.StatusOK)
+	move(pmo, pid, waitBusiness, http.StatusOK)
+	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["started"] != false {
+		t.Fatalf("in attesa del business il progetto non è ancora partito: %v", all)
+	}
+	// L'avvio spetta a chi rappresenta il business: chi coordina non lo fa al suo posto.
+	move(pmo, pid, "In esecuzione", http.StatusForbidden)
+	move(sponsor, pid, "In esecuzione", http.StatusOK)
 	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["started"] != true {
 		t.Fatalf("il quadro delle parti dice che il progetto è partito: %v", all)
 	}
@@ -417,6 +454,9 @@ func TestModelloDemandProgetto(t *testing.T) {
 	}
 	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); !strings.Contains(string(pc), `"kind":"wait_project"`) || strings.Contains(string(pc), `"kind":"advance"`) {
 		t.Fatalf("in esecuzione la richiesta aspetta il progetto, non invita a chiuderla: %s", pc)
+	}
+	if ms, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["missing"]); strings.Contains(string(ms), `"kind":"blocked"`) {
+		t.Fatalf("in esecuzione la sintesi non mette la chiusura del progetto tra i blocchi: %s", ms)
 	}
 	go2 := func(ref string, to ...string) {
 		t.Helper()
@@ -439,7 +479,9 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if n := count(`select count(*) from project_requests where project_id::text = $1`, hid); n != 0 {
 		t.Fatalf("il progetto da zero non ha richieste: %d", n)
 	}
-	go2(hid, "In pianificazione", "In esecuzione")
+	size(hk)
+	admin.do("PUT", "/api/v1/elements/"+hk+"/stakeholders/business_owner", map[string]any{"member_id": sponsor.member, "reason": "prova"}, http.StatusOK)
+	go2(hid, "In pianificazione", waitBusiness, "In esecuzione")
 	var rtitle, rstate string
 	if err := d.Owner.QueryRow(ctx, `select r.title, coalesce(o.name, '') from project_requests pr
 		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id

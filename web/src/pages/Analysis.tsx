@@ -49,7 +49,9 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
     },
   });
   if (!an.data) return <ErrorNote error={an.error} />;
-  const a = an.data;
+  // In portafoglio il perimetro è fermo (lo dice la testata): le aree toccate si leggono, la stima di ognuna resta sulla sua scheda.
+  const frozen = !!detail.frozen;
+  const a = frozen ? { ...an.data, can_edit: false } : an.data;
   const cited = new Set(a.assets.map((x) => x.id));
   const impacted = new Set(a.impacts.map((x) => x.application_id));
   const totalDays = a.impacts.reduce((n, i) => n + (i.state_category === "cancelled" ? 0 : i.estimate_effort_days ?? 0), 0);
@@ -90,12 +92,14 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         {a.assets.map((x) => (
           <span key={x.id} className="inline-flex items-center gap-1.5 border border-rule px-2 py-0.5 text-[12.5px]">
             {x.name}
-            <button aria-label={t("lavoro.analysis.remove", { name: x.name })} className="text-muted hover:text-danger" onClick={() => uncite.mutate(x.id)}>
-              ×
-            </button>
+            {!frozen && (
+              <button aria-label={t("lavoro.analysis.remove", { name: x.name })} className="text-muted hover:text-danger" onClick={() => uncite.mutate(x.id)}>
+                ×
+              </button>
+            )}
           </span>
         ))}
-        {!citing ? (
+        {frozen ? null : !citing ? (
           <button className="text-[12px] text-accent underline" onClick={() => setCiting(true)}>
             {t("lavoro.analysis.cite")}
           </button>

@@ -647,9 +647,19 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if !found {
 		return nil, nil
 	}
+	first, err := s.openProjectOf(ctx, tx, el.ID)
+	if err != nil || first == nil {
+		return nil, err
+	}
+	return &pcTodo{Kind: "wait_project", Key: first.Key, Detail: first.State, Link: "/e/" + first.Key}, nil
+}
+
+// openProjectOf: il primo progetto nato dalla richiesta che non è né chiuso né annullato (nil se non c'è): è lui
+// che la richiesta aspetta.
+func (s *Server) openProjectOf(ctx context.Context, tx pgx.Tx, requestID string) (*engine.Element, error) {
 	rows, err := tx.Query(ctx, `select pr.project_id::text from project_requests pr
 		join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
-		where pr.request_id = $1 order by pr.created_at`, el.ID)
+		where pr.request_id = $1 order by pr.created_at`, requestID)
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +667,6 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err != nil {
 		return nil, err
 	}
-	var first *engine.Element
 	for _, id := range ids {
 		p, err := s.eng.Get(ctx, tx, engine.SystemReader, id)
 		if err != nil {
@@ -667,14 +676,9 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 		if err != nil || cat == "done" || cat == "cancelled" {
 			continue // chiuso o annullato: non è lui che si aspetta
 		}
-		if first == nil {
-			first = p
-		}
+		return p, nil
 	}
-	if first == nil {
-		return nil, nil
-	}
-	return &pcTodo{Kind: "wait_project", Key: first.Key, Detail: first.State, Link: "/e/" + first.Key}, nil
+	return nil, nil
 }
 
 // buildTodo: cosa tocca a chi guarda, e se non tocca a lui, chi si aspetta. Prima ciò che è suo.

@@ -193,6 +193,9 @@ func (s *Service) CiteAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if ok, err := s.canCite(ctx, tx, actor, el); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
+	if err := s.eng.CheckContent(ctx, tx, actor, el); err != nil {
+		return err // il perimetro della richiesta è fermo (engine/contenuto_fermo.go)
+	}
 	if ok, err := isType(ctx, tx, assetID, AssetType); err != nil || !ok {
 		return firstErr(err, engine.NotFound("asset_id", "asset", "asset logico inesistente"))
 	}
@@ -207,6 +210,9 @@ func (s *Service) UnciteAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if ok, err := s.canCite(ctx, tx, actor, el); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
+	}
+	if err := s.eng.CheckContent(ctx, tx, actor, el); err != nil {
+		return err
 	}
 	return unrelate(ctx, tx, actor, []string{RelConcerns}, el.ID, assetID)
 }
@@ -259,7 +265,32 @@ func (s *Service) CreateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if ok, err := s.canAnalyse(ctx, tx, actor, req); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
+	// Le aree toccate sono il perimetro della richiesta: quando il suo contenuto è fermo non se ne aggiungono
+	// (engine/contenuto_fermo.go). La stima di quelle che ci sono resta libera: serve al progetto.
+	if err := s.eng.CheckContent(ctx, tx, actor, req); err != nil {
+		return nil, err
+	}
 	return s.createImpact(ctx, tx, actor, req, in)
+}
+
+// impactWithdrawn: annullare a mano un'area toccata è toglierla dal perimetro della richiesta, e non si fa quando il
+// contenuto della richiesta è fermo. I passaggi del motore e delle regole non passano da qui; chi amministra sì, d'ufficio.
+func (s *Service) impactWithdrawn(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+	el := ev.Element
+	if ev.System || el.TypeKey != ImpactType || el.StateCategory != "cancelled" || el.ParentID == nil {
+		return nil
+	}
+	if _, byRule := engine.RunOf(ctx); byRule {
+		return nil
+	}
+	req, err := s.eng.Get(ctx, tx, engine.SystemReader, *el.ParentID)
+	if errors.Is(err, engine.ErrNotFound) || (err == nil && req.TypeKey != RequestType) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.eng.CheckContent(ctx, tx, ev.Actor, req)
 }
 
 // createImpact è la creazione vera e propria, senza il controllo dei permessi: la usano

@@ -25,6 +25,7 @@ import (
 	"regia/internal/modules/demand"
 	"regia/internal/modules/pianodoc"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/regolato"
 	"regia/internal/modules/reviews"
 	"regia/internal/platform/db"
 )
@@ -42,9 +43,12 @@ const (
 	phaseRunning   = "In esecuzione"
 	phaseDeferred  = "Rimandata"
 	phaseDesign    = "Disegno"
+	phaseBusiness  = "In attesa del business"
 
 	roleProjectPMO = "pmo_progetto"
 	roleAreaPM     = "area_pm"
+
+	settingFreeze = "richiesta_ferma_in_portafoglio"
 
 	planRowKey   = "requisiti_business"
 	templateKey  = "br_requisiti_business"
@@ -55,6 +59,14 @@ const (
 	gatePeriod   = "stima_nel_tempo"
 	gateClosed   = "progetto_chiuso"
 	gateParts    = "parti_accettate"
+	gateSize     = "dimensione_indicata"
+	sizeMsg      = "Manca la dimensione del progetto: chi coordina la indica nei campi del progetto prima di passare alla pianificazione"
+	sizeHelp     = "Grande, media o piccola: la indica chi coordina il progetto prima di passare alla pianificazione."
+	gateBusiness = "referente_business"
+	businessMsg  = "Serve nominare il referente di business del progetto: è lui a recepire stime e piano prima che il progetto parta"
+	// roleBusiness: il ruolo che rappresenta il business sul progetto. È un dato del modello (sta nella definizione del
+	// processo, e l'organizzazione lo cambia dall'editor), non un nome nel codice dei moduli.
+	roleBusiness = "business_owner"
 	partsMsg     = "Ogni area deve aver accettato la sua parte del progetto: nella scheda dei work package coinvolgi i team che mancano e aspetta che accettino"
 	closedMsg    = "La richiesta si chiude insieme al suo progetto: chiudi il progetto e la richiesta lo segue da sola"
 	phaseClosed  = "Chiusa"
@@ -105,10 +117,12 @@ func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID, lang string) (
 	steps := []func() error{
 		func() error { return applyRoles(ctx, tx, lang, res) },
 		func() error { return applyFields(ctx, tx, res) },
+		func() error { return applySizeField(ctx, tx, d, actor, res) },
 		func() error { return applyBudgetPolicy(ctx, tx, res) },
 		func() error { return applyRequestProcess(ctx, tx, d, actor, res) },
 		func() error { return applyProjectProcess(ctx, tx, d, actor, res) },
 		func() error { return applyDocumentPlan(ctx, tx, d, actor, lang, res) },
+		func() error { return applyFreeze(ctx, tx, adminMemberID, lang, res) },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -122,6 +136,21 @@ func exists(ctx context.Context, tx pgx.Tx, sql string, args ...any) (bool, erro
 	var ok bool
 	err := tx.QueryRow(ctx, sql, args...).Scan(&ok)
 	return ok, err
+}
+
+// ---------------------------------------------------------------------
+// La richiesta in portafoglio
+
+// applyFreeze accende la scelta «dopo l'ingresso in portafoglio la richiesta non si modifica più, tranne il budget»
+// (demand/congelata.go) se l'organizzazione non l'ha mai impostata: chi l'ha spenta dopo non se la ritrova accesa
+// riapplicando il modello.
+func applyFreeze(ctx context.Context, tx pgx.Tx, adminMemberID, lang string, res *Result) error {
+	isNew, err := demand.EnsureFreeze(ctx, tx, adminMemberID)
+	if err != nil {
+		return err
+	}
+	res.add("setting", settingFreeze, pick(lang, "In portafoglio la richiesta si cambia solo nel budget", "In the portfolio only the request's budget can change"), isNew)
+	return nil
 }
 
 // ---------------------------------------------------------------------
@@ -210,6 +239,29 @@ func applyFields(ctx context.Context, tx pgx.Tx, res *Result) error {
 			return err
 		}
 		res.add("field", f.Key, f.Name, isNew)
+	}
+	return nil
+}
+
+// applySizeField garantisce sul progetto il campo «Dimensione del progetto», con la chiave e i valori del processo
+// regolato (così le due strade parlano la stessa lingua). Se l'organizzazione lo ha già, non lo tocca.
+func applySizeField(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
+	fb, err := regolato.SizeField()
+	if err != nil {
+		return err
+	}
+	f := &fb.Fields[0]
+	ok, err := exists(ctx, tx, `select exists (select 1 from field_defs where key = $1)`, f.Key)
+	if err != nil {
+		return err
+	}
+	res.add("field", f.Key, f.Name, !ok)
+	if ok {
+		return nil
+	}
+	f.Help = sizeHelp // qui non c'è il questionario di dimensione: la indica chi coordina
+	if _, err := d.Eng.ImportFields(ctx, tx, actor, fb); err != nil {
+		return fmt.Errorf("campo %s: %w", f.Key, err)
 	}
 	return nil
 }
@@ -563,6 +615,80 @@ func partsGate(w *engine.Workflow, planning, running string) bool {
 	return changed
 }
 
+// hasFrom dice se il passaggio parte dalla fase (senza distinguere maiuscole e minuscole).
+func hasFrom(t *engine.Transition, phase string) bool {
+	return slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, phase) })
+}
+
+// sizeGate: chi coordina indica la dimensione del progetto prima di lasciare il disegno. Il controllo sta sul
+// passaggio dal disegno alla pianificazione e porta al campo. Si aggiunge una volta sola: se il processo lo ha già,
+// resta come l'organizzazione lo ha lasciato (chi non lo vuole lo stacca dal passaggio nell'editor del processo).
+func sizeGate(w *engine.Workflow, planning string) bool {
+	if planning == "" || slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateSize }) {
+		return false
+	}
+	w.Gates = append(w.Gates, engine.Gate{Key: gateSize, Name: "La dimensione del progetto è indicata",
+		Condition: regolato.SizeFieldKey + ": presente", Message: sizeMsg})
+	for i := range w.Transitions {
+		if t := &w.Transitions[i]; !t.System && strings.EqualFold(t.To, planning) && hasFrom(t, phaseDesign) {
+			t.Gates = append(t.Gates, gateSize)
+		}
+	}
+	return true
+}
+
+// businessStep: prima che il progetto parta il business recepisce stime e piano. Tra la pianificazione e
+// l'esecuzione c'è una fase di attesa: chi coordina ci porta il progetto quando stime e piano sono pronti (con i
+// controlli che prima stavano sull'avvio), e l'avvio spetta a chi rappresenta il business sul progetto. Se quel
+// ruolo non è assegnato il passaggio lo dice, e porta a Persone e ruoli. Si aggiunge una volta sola: se la fase c'è
+// già resta come l'organizzazione l'ha lasciata. Senza un passaggio a mano dalla pianificazione all'esecuzione
+// (processi con altre fasi in mezzo) non fa nulla.
+func businessStep(w *engine.Workflow, planning, running string) bool {
+	if planning == "" || running == "" || slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseBusiness) }) {
+		return false
+	}
+	at := slices.IndexFunc(w.Transitions, func(t engine.Transition) bool {
+		return !t.System && strings.EqualFold(t.To, running) && hasFrom(&t, planning)
+	})
+	pos := slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, planning) })
+	if at < 0 || pos < 0 {
+		return false
+	}
+	start := w.Transitions[at] // l'avvio di oggi: etichetta, conferma e controlli passano al passaggio di chi rappresenta il business
+	w.Phases = slices.Insert(w.Phases, pos+1, engine.Phase{Name: phaseBusiness, Category: "todo", Color: w.Phases[pos].Color,
+		Description: "Stime e piano sono pronti: chi rappresenta il business sul progetto li recepisce, e con questo il progetto parte.",
+		Labels:      map[string]string{"en": "Waiting for the business"}})
+	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateBusiness }) {
+		w.Gates = append(w.Gates, engine.Gate{Key: gateBusiness, Name: "Il referente di business è nominato",
+			Condition: "ruolo." + roleBusiness + ": presente", Message: businessMsg})
+	}
+	ask := engine.Transition{From: []string{planning}, To: phaseBusiness, Label: "Chiedi al business di recepire stime e piano",
+		Gates: append(slices.Clone(start.Gates), gateBusiness)}
+	if len(start.From) == 1 {
+		w.Transitions[at] = ask
+	} else {
+		// L'avvio partiva anche da altre fasi (una ripresa, per esempio): da quelle resta com'è.
+		w.Transitions[at].From = slices.DeleteFunc(slices.Clone(start.From), func(f string) bool { return strings.EqualFold(f, planning) })
+		w.Transitions = append(w.Transitions, ask)
+	}
+	// Sospendere o annullare vale anche da qui, come dalla pianificazione.
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if !t.System && !t.Back && hasFrom(t, planning) && !hasFrom(t, phaseBusiness) && !strings.EqualFold(t.To, phaseBusiness) && !strings.EqualFold(t.To, running) {
+			t.From = append(slices.Clone(t.From), phaseBusiness)
+		}
+	}
+	confirm := start.Confirm
+	if confirm == "" {
+		confirm = engine.ConfirmStart
+	}
+	w.Transitions = append(w.Transitions,
+		engine.Transition{From: []string{phaseBusiness}, To: running, Label: "Il business ha recepito stime e piano: avvia l'esecuzione",
+			Roles: []string{roleBusiness}, Gates: slices.Clone(start.Gates), Confirm: confirm, CommentRequired: start.CommentRequired},
+		engine.Transition{From: []string{phaseBusiness}, To: planning, Label: "Torna alla pianificazione"})
+	return true
+}
+
 // closeWithProjectGate: anche la chiusura segue il progetto. Il passaggio a mano resta (chi amministra può farlo
 // d'ufficio), ma finché un progetto della richiesta è aperto il cancello dice che si chiude con lui.
 func closeWithProjectGate(w *engine.Workflow) bool {
@@ -732,6 +858,12 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 		if partsGate(w, planning, running) {
 			changed = true
 		}
+		if sizeGate(w, planning) {
+			changed = true
+		}
+		if businessStep(w, planning, running) {
+			changed = true
+		}
 		return changed, nil
 	}
 	if planning == "" || running == "" {
@@ -760,6 +892,8 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 	}
 	partsGate(w, planning, running)
 	w.Transitions = append(w.Transitions, engine.Transition{From: []string{phaseDesign}, To: planning, Label: "Passa alla pianificazione", Gates: []string{"coordinatore"}})
+	sizeGate(w, planning)
+	businessStep(w, planning, running)
 	// Le valutazioni stanno sul progetto e sui suoi work package, non sulla richiesta: entrando in pianificazione
 	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package.
 	for _, k := range wpReviews {

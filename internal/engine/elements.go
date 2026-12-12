@@ -299,9 +299,18 @@ type UpdateInput struct {
 }
 
 // CheckEditable dice se un elemento si può modificare a mano: non se è chiuso (fatto o annullato: prima lo si
-// riapre) e, per una richiesta di approvazione, non finché c'è un'approvazione in attesa (prima la si ritira).
+// riapre), per una richiesta di approvazione non finché c'è un'approvazione in attesa (prima la si ritira), e non
+// se il suo modulo ne ha fermato il contenuto (contenuto_fermo.go).
 // Commenti, allegati, osservatori e ruoli non passano da qui.
 func (s *Service) CheckEditable(ctx context.Context, tx pgx.Tx, el *Element) error {
+	if err := s.checkOpen(ctx, tx, el); err != nil {
+		return err
+	}
+	return s.ContentLocked(ctx, tx, el)
+}
+
+// checkOpen: l'elemento non è chiuso né in approvazione.
+func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, el *Element) error {
 	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return InvalidParams("validation.element.closed", "state", map[string]any{"key": el.Key},
 			"%s è chiuso: per modificarlo riaprilo", el.Key)
@@ -331,9 +340,13 @@ func (s *Service) CheckEditableByID(ctx context.Context, tx pgx.Tx, actor Actor,
 // checkEditableFor è CheckEditable per una persona: chi amministra l'organizzazione modifica d'ufficio anche
 // un elemento chiuso o una richiesta in approvazione (ufficio.go); la storia lo segna una volta.
 func (s *Service) checkEditableFor(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) error {
-	err := s.CheckEditable(ctx, tx, el)
+	err := s.checkOpen(ctx, tx, el)
 	var ve *ValidationError
-	if err == nil || !ActsAsAdmin(actor) || !errors.As(err, &ve) {
+	if err == nil {
+		// Aperto: resta il contenuto fermo dal suo modulo, che chi amministra cambia d'ufficio allo stesso modo.
+		return s.CheckContent(ctx, tx, actor, el)
+	}
+	if !ActsAsAdmin(actor) || !errors.As(err, &ve) {
 		return err
 	}
 	return RecordByAdmin(ctx, tx, actor, ByAdmin{Action: "element.edit_locked", ElementID: el.ID, Once: true,

@@ -167,6 +167,8 @@ type Service struct {
 	// events: reazioni dei moduli agli eventi di altri moduli (eventi.go).
 	events map[string][]func(ctx context.Context, tx pgx.Tx, id string) error
 	editor editorRegistry // descrizioni per l'editor dei processi (process_editor.go)
+	// contentLocks: quando il contenuto di un elemento non si cambia più a mano, per tipo (contenuto_fermo.go).
+	contentLocks map[string][]ContentLockFunc
 }
 
 func New() *Service {

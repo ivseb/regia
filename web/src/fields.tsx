@@ -424,13 +424,15 @@ function useWritePermission(detail: ElementDetail): boolean {
   return detail.element.reporter_id === me?.member_id && detail.element.state_category === "todo";
 }
 
-/** Perché la scheda è in sola lettura: chiusa, oppure una richiesta con l'approvazione in attesa (si ritira prima). */
-export type ReadOnlyReason = "closed" | "approval";
+/** Perché la scheda è in sola lettura: chiusa, una richiesta con l'approvazione in attesa (si ritira prima), oppure
+ *  una richiesta in portafoglio di cui si cambia solo il budget (scelta dell'organizzazione). */
+export type ReadOnlyReason = "closed" | "approval" | "frozen";
 
 /** Il motivo, senza guardare i permessi della persona (serve ai pannelli e al server-side dell'interfaccia). */
 export function readOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
   if (isClosedElement(detail)) return "closed";
   if (detail.element.type === "business_request" && detail.approvals.some((r) => r.status === "pending")) return "approval";
+  if (detail.frozen) return "frozen";
   return null;
 }
 

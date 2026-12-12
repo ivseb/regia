@@ -36,6 +36,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(ImpactType, s.impactFacts)
 	eng.Facts(AppType, s.appFacts)
 	eng.Action(ActionCreateImpact, s.actionCreateImpact, s.checkCreateImpact)
+	eng.OnTransition(s.impactWithdrawn) // un'area toccata non si annulla a mano quando la richiesta è ferma (impacts.go)
 	registerImpactAction(eng)
 	registerQueryFields(eng) // team:, applicazione:, asset:, richiesta: (query.go)
 	describeFacts(eng)

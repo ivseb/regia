@@ -89,7 +89,8 @@ export type RitornoView = { return: RitornoRecord | null; can_decide: boolean; b
 export type RitornoClosePreview = { project_open: boolean; requests: RitornoRequestRef[]; waiting: boolean; by_admin: boolean; budget: RestituzionePreview };
 export type RitornoCloseResult = { project_phase: string; requests: RitornoRequestRef[]; budget?: RestituzionePreview & { batch_id: string } };
 
-export type DemandSettings = { return_phase: string; effective_phase: string; configured: boolean; phases: string[] };
+/** freeze_after_portfolio: da quando la richiesta è in portafoglio si cambia solo il budget (RichiestaFerma.tsx). */
+export type DemandSettings = { return_phase: string; effective_phase: string; configured: boolean; phases: string[]; freeze_after_portfolio: boolean };
 
 export const ritornoKeys = {
   project: (ref: string) => ["ritorno-progetto", ref] as const,
@@ -107,5 +108,6 @@ export const ritornoApi = {
   decide: (ref: string, b: RitornoDecide) => call<{ return: RitornoRecord }>("POST", `/portal/requests/${q(ref)}/return/decide`, b),
   settings: () => call<DemandSettings>("GET", "/demand/settings"),
   saveSettings: (return_phase: string) => call<DemandSettings>("PUT", "/demand/settings", { return_phase }),
+  saveFreeze: (freeze_after_portfolio: boolean) => call<DemandSettings>("PUT", "/demand/settings", { freeze_after_portfolio }),
   commonFacts: (types: string[]) => call<{ facts: import("./api").FactInfo[] }>("GET", `/conditions/common-facts?types=${q(types.join(","))}`),
 };

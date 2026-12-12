@@ -1,11 +1,13 @@
-// Impostazione del demand: la fase in cui la richiesta torna al business quando il progetto dice «così non si
-// può». Senza una scelta vale «Da ridecidere» se il processo della richiesta la ha (organizzazioni nuove).
+// Impostazioni del demand: la fase in cui la richiesta torna al business quando il progetto dice «così non si
+// può» (senza una scelta vale «Da ridecidere» se il processo della richiesta la ha, organizzazioni nuove) e,
+// sopra, la richiesta ferma dopo l'ingresso in portafoglio (RichiestaFerma.tsx).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../select";
 import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { ritornoApi, ritornoKeys } from "../ritornoApi";
+import { RichiestaFerma } from "./RichiestaFerma";
 
 export function RitornoImpostazione() {
   const t = useT();
@@ -24,6 +26,8 @@ export function RitornoImpostazione() {
   const d = q.data;
   const current = value ?? d.return_phase;
   return (
+    <>
+    <RichiestaFerma settings={d} />
     <section className="flex max-w-2xl flex-col gap-2" aria-label={t("ritorno.settings.title")} data-testid="ritorno-impostazione">
       <SectionTitle>{t("ritorno.settings.title")}</SectionTitle>
       <p className="m-0 text-[13.5px] text-muted">{t("ritorno.settings.intro")}</p>
@@ -45,5 +49,6 @@ export function RitornoImpostazione() {
         {t("ritorno.settings.save")}
       </button>
     </section>
+    </>
   );
 }

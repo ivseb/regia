@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/demand"
 	"regia/internal/modules/ritorno"
 	"regia/internal/platform/auth"
 )
@@ -12,7 +14,8 @@ import (
 // Ritorno alla richiesta («non fattibile così») e chiusura con restituzione del budget non impegnato:
 //
 //	GET  /api/v1/demand/settings                         fase di ritorno del demand
-//	PUT  /api/v1/demand/settings                         {"return_phase": "Da ridecidere"} (vuota = di partenza)
+//	PUT  /api/v1/demand/settings                         {"return_phase": "Da ridecidere"} (vuota = di partenza),
+//	                                                     {"freeze_after_portfolio": true} (in portafoglio si cambia solo il budget)
 //	GET  /api/v1/projects/{ref}/return                   stato nel progetto: ritorno aperto, storia, proposte dalle valutazioni
 //	POST /api/v1/projects/{ref}/return                   riporta alla richiesta
 //	GET  /api/v1/projects/{ref}/close-preview            anteprima della restituzione del budget
@@ -32,21 +35,56 @@ func (s *Server) ritornoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/return/decide", inTenant(s.decideReturn))
 }
 
+// demandSettingsOut: le impostazioni del demand. FreezeAfterPortfolio: da quando la richiesta è in portafoglio si
+// cambia solo il budget (demand/congelata.go).
+type demandSettingsOut struct {
+	*ritorno.Settings
+	FreezeAfterPortfolio bool `json:"freeze_after_portfolio"`
+}
+
+func (s *Server) demandSettingsOf(ctx context.Context, tx pgx.Tx) (*demandSettingsOut, error) {
+	st, err := s.rit.GetSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := &demandSettingsOut{Settings: st}
+	out.FreezeAfterPortfolio, _, err = demand.FreezeSetting(ctx, tx)
+	return out, err
+}
+
 func (s *Server) demandSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*ritorno.Settings, error) {
-		return s.rit.GetSettings(r.Context(), tx)
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*demandSettingsOut, error) {
+		return s.demandSettingsOf(r.Context(), tx)
 	})
 }
 
+// saveDemandSettings salva ciò che il corpo indica: la fase di ritorno, la richiesta ferma in portafoglio, o entrambe.
 func (s *Server) saveDemandSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
-		ReturnPhase string `json:"return_phase"`
+		ReturnPhase          *string `json:"return_phase"`
+		FreezeAfterPortfolio *bool   `json:"freeze_after_portfolio"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*ritorno.Settings, error) {
-		return s.rit.PutSettings(r.Context(), tx, actorOf(r, p), in.ReturnPhase)
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demandSettingsOut, error) {
+		ctx, actor := r.Context(), actorOf(r, p)
+		// Senza nessuna delle due voci vale il comportamento di prima: la fase di ritorno torna a quella di partenza.
+		if in.ReturnPhase != nil || in.FreezeAfterPortfolio == nil {
+			phase := ""
+			if in.ReturnPhase != nil {
+				phase = *in.ReturnPhase
+			}
+			if _, err := s.rit.PutSettings(ctx, tx, actor, phase); err != nil {
+				return nil, err
+			}
+		}
+		if in.FreezeAfterPortfolio != nil {
+			if err := demand.SetFreeze(ctx, tx, actor, *in.FreezeAfterPortfolio); err != nil {
+				return nil, err
+			}
+		}
+		return s.demandSettingsOf(ctx, tx)
 	})
 }
 

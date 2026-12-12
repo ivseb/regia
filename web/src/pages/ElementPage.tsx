@@ -535,6 +535,11 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
           {t("accordatura2.a.inApproval")}
         </p>
       )}
+      {readOnly === "frozen" && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="in-portafoglio-ferma">
+          {t("richieste.ferma.line")}
+        </p>
+      )}
       {detail.element.confidential && <ConfidentialLabel />}
       {!haFasi && obbligo}
       {/* Nella vista breve la decisione è in «Cosa tocca a te». */}

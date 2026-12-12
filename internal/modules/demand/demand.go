@@ -45,6 +45,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		return nil
 	})
 	eng.Facts(TypeKey, s.facts)
+	// In portafoglio si cambia solo il budget, se l'organizzazione ha scelto così (congelata.go).
+	eng.ContentLock(TypeKey, s.contentLock)
 	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
 	// La data desiderata di go-live per le automazioni a tempo (at:data_desiderata:-30), al posto del

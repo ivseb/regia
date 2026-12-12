@@ -414,6 +414,13 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 			if !t.Forward {
 				continue
 			}
+			// Il passaggio aspetta solo il progetto nato dalla richiesta: non è una cosa che manca qui, e «Cosa
+			// faccio adesso» lo dice già («aspetta il progetto», percorso.go). Con altri blocchi restano tutti.
+			if waits, err := s.onlyWaitsProject(ctx, tx, el, t); err != nil {
+				return nil, err
+			} else if waits {
+				break
+			}
 			for _, g := range t.Gates {
 				if g.Passed {
 					continue
@@ -438,6 +445,26 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 		}
 	}
 	return out, nil
+}
+
+// onlyWaitsProject: i controlli non superati del passaggio dipendono tutti dal progetto della richiesta (rimedio
+// «project»: che sia partito, o che sia chiuso) e quel progetto c'è ed è aperto.
+func (s *Server) onlyWaitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element, t engine.TransitionView) (bool, error) {
+	failing := 0
+	for _, g := range t.Gates {
+		if g.Passed {
+			continue
+		}
+		if g.Remedy == nil || g.Remedy.Kind != "project" {
+			return false, nil
+		}
+		failing++
+	}
+	if failing == 0 {
+		return false, nil
+	}
+	p, err := s.openProjectOf(ctx, tx, el.ID)
+	return p != nil, err
 }
 
 // namesPhase: il motivo di un blocco cita la fase d'arrivo tra le virgolette basse («Triage»).

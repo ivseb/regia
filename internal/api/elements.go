@@ -151,6 +151,10 @@ type elementDetail struct {
 	// ProjectLed: il processo della richiesta fa nascere il progetto da solo (regola create_project). Valutazioni,
 	// requisiti, piano e gate di rilascio stanno allora sul progetto: la richiesta non ne mostra le schede.
 	ProjectLed bool `json:"project_led,omitempty"`
+	// Frozen: la richiesta è in portafoglio e l'organizzazione ha scelto che da lì si cambi solo il budget
+	// (demand/congelata.go): la pagina toglie i comandi di modifica del contenuto e lo dice. Falso per chi amministra,
+	// che modifica d'ufficio.
+	Frozen bool `json:"frozen,omitempty"`
 	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/chiavi.go).
 	PreviousKeys []string `json:"previous_keys,omitempty"`
 }
@@ -241,6 +245,11 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if el.TypeKey == demand.TypeKey {
 			if out.Demand, err = s.demand.View(ctx, tx, el.ID); err != nil {
 				return err
+			}
+			if !engine.ActsAsAdmin(actor) {
+				if out.Frozen, err = s.demand.Frozen(ctx, tx, el); err != nil {
+					return err
+				}
 			}
 			if out.Demand != nil && engine.ActsAsAdmin(actor) {
 				for k, l := range out.Demand.Locks {
@@ -379,12 +388,17 @@ func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		// Chiusa o in approvazione la richiesta non si modifica (ritirare l'approvazione, riaprire).
-		if err := s.eng.CheckEditableByID(r.Context(), tx, actorOf(r, p), r.PathValue("id")); err != nil {
+	ctx := r.Context()
+	if in.OnlyBudget() {
+		// In portafoglio il contenuto è fermo, ma il budget si cambia ancora (demand/congelata.go).
+		ctx = demand.BudgetOnly(ctx)
+	}
+	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		// Chiusa, in approvazione o ferma in portafoglio la richiesta non si modifica (ritirare l'approvazione, riaprire).
+		if err := s.eng.CheckEditableByID(ctx, tx, actorOf(r, p), r.PathValue("id")); err != nil {
 			return err
 		}
-		return s.demand.UpdateData(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+		return s.demand.UpdateData(ctx, tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 	if err != nil {
 		s.engineError(w, r, err)
