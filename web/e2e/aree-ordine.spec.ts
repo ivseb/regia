@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
-test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede il posto, le parti del progetto lo portano", async ({ page, playwright, baseURL }) => {
+test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede il posto, le parti del progetto lo portano", async ({ page, playwright, baseURL }, testInfo) => {
   test.setTimeout(150_000);
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(ric.req, uniq("Ordine delle aree"));
@@ -30,6 +30,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   const righe = tabella.locator("tbody tr");
   await expect(righe).toContainText([IAM, API, PAY]);
   const salvato = () => page.waitForResponse((r) => r.url().includes("/impacts/order") && r.ok());
+  await page.screenshot({ path: testInfo.outputPath("aree-senza-ordine-1400.png"), fullPage: true });
 
   // --- Da tastiera: sposta giù la prima; il salvataggio è immediato e il fuoco resta sul pulsante ----
   const giuIam = page.getByRole("button", { name: `Sposta giù: ${IAM}` });
@@ -49,6 +50,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   // L'ordine è salvato: riaprendo la scheda è lo stesso.
   await page.reload();
   await expect(righe).toContainText([API, PAY, IAM]);
+  await page.screenshot({ path: testInfo.outputPath("aree-ordine-1400.png"), fullPage: true });
 
   // --- Sul telefono: bersagli da 44 px e nessuno scorrimento orizzontale della pagina ----------------
   await page.setViewportSize({ width: 375, height: 812 });
@@ -62,6 +64,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await Promise.all([salvato(), su.click()]);
   await expect(righe).toContainText([PAY, API, IAM]);
   await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("aree-ordine-375.png"), fullPage: true });
   await page.setViewportSize({ width: 1400, height: 900 });
 
   // --- Chi legge soltanto vede il posto di ogni area, senza pulsanti ---------------------------------
@@ -99,6 +102,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await expect(conti.getByRole("columnheader", { name: "Priorità" })).toBeVisible();
   await expect(conti.getByTestId("parte-priorita")).toHaveText(["1", "2", "3"]);
   await expect(conti.locator("tbody tr").first()).toContainText(PAY);
+  await page.screenshot({ path: testInfo.outputPath("parti-priorita-1400.png"), fullPage: true });
   // Nella scheda dei dati della parte: «Priorità per il business».
   const prima = parts.parts[0];
   await page.goto(`/e/${prima.key}?scheda=dettagli`);
@@ -109,4 +113,5 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await page.goto(`/e/${pk}?scheda=wp`);
   await expect(quadro.getByRole("list").getByTestId("parte-priorita").first()).toHaveText("Priorità 1");
   await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("parti-priorita-375.png"), fullPage: true });
 });
