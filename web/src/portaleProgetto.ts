@@ -18,6 +18,6 @@ export type PortalProject = {
     next_milestone?: { title: string; date: string | null };
     coordinators: { role: string; name: string }[];
   };
-  /** L'ultimo status report pubblicato: periodo che chiude e semaforo. */
-  report?: { period_end: string; submitted_at: string | null; overall: RAG };
+  /** L'ultimo status report pubblicato: periodo che chiude, semaforo e sintesi di chi coordina (markdown). */
+  report?: { period_end: string; submitted_at: string | null; overall: RAG; summary?: string };
 };

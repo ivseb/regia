@@ -36,7 +36,7 @@ test("richiesta col suo progetto: chi ha chiesto ne legge l'avanzamento dal port
   const pk = project!.key;
   await call(admin.req, "POST", `/api/v1/projects/${pk}/items`, { kind: "milestone", title: "Collaudo con i fornitori", date: "2031-03-31" });
   const sr = await call<{ id: string; version: number; sections: Record<string, unknown> }>(admin.req, "POST", `/api/v1/projects/${pk}/status-reports`, {});
-  await call(admin.req, "PATCH", `/api/v1/project-reports/${sr.id}`, { version: sr.version, sections: { ...sr.sections, summary: "Riservato a chi governa il progetto." }, overall: "amber" });
+  await call(admin.req, "PATCH", `/api/v1/project-reports/${sr.id}`, { version: sr.version, sections: { ...sr.sections, summary: "Il collaudo slitta di **due settimane**.", risks: "Riservato a chi governa il progetto." }, overall: "amber" });
   await call(admin.req, "POST", `/api/v1/project-reports/${sr.id}/submit`);
   const over = await call<{ numbers: { progress: number }; project: { state: string } }>(admin.req, "GET", `/api/v1/projects/${pk}/overview`);
   await admin.req.dispose();
@@ -52,7 +52,8 @@ test("richiesta col suo progetto: chi ha chiesto ne legge l'avanzamento dal port
   await expect(box.getByTestId("portale-progetto-milestone")).toContainText("Collaudo con i fornitori, 31/03/2031");
   await expect(box.getByTestId("portale-progetto-report")).toContainText("Giallo, al ");
   await expect(box).toContainText("Chi coordina");
-  // Niente importi e niente testo del report: quelli restano a chi governa il progetto.
+  // Del report passa la sintesi di chi coordina; importi e altre sezioni restano a chi governa il progetto.
+  await expect(box.getByTestId("portale-progetto-sintesi")).toContainText("Il collaudo slitta di due settimane.");
   await expect(box).not.toContainText("€");
   await expect(box).not.toContainText("Riservato a chi governa il progetto.");
   await page.screenshot({ path: test.info().outputPath("portale-progetto-1400.png"), fullPage: true });

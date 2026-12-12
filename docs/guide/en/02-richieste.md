@@ -137,7 +137,7 @@ Decision, note and author stay in the history. The administrator can decide ex o
 
 ### 6. Following the project from the portal
 
-When a project is born from the request, who opened it (and the sponsor, and whoever holds the business owner role) follows it from the portal, without opening the project and without any permission on projects. On the request page the **The project** box tells the project status, the plan phase ("Analysis, 1 of 5"), the progress as a percentage, the next milestone with its date, the traffic light and date of the last published status report, and who coordinates. It is read-only: it shows no amounts (the budget is read on the request), no plan items and no status report text. Once request and project are over, the box gives way to "What was delivered".
+When a project is born from the request, who opened it (and the sponsor, and whoever holds the business owner role) follows it from the portal, without opening the project and without any permission on projects. On the request page the **The project** box tells the project status, the plan phase ("Analysis, 1 of 5"), the progress as a percentage, the next milestone with its date, the traffic light, date and summary of the last published status report, and who coordinates. It is read-only: it shows no amounts (the budget is read on the request), no plan items and none of the other status report sections. Once request and project are over, the box gives way to "What was delivered".
 
 A project that is closed or cancelled asks for nothing more: the documents still to be written leave the portal (those already written stay readable), and its reviews and change requests no longer wait for anyone. If the project is reopened, they come back.
 

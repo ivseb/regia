@@ -3,6 +3,7 @@ package report
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,11 +26,13 @@ type PortalProject struct {
 	Report *PortalReport `json:"report,omitempty"`
 }
 
-// PortalReport è l'ultimo status report pubblicato: il periodo che chiude, quando è stato inviato e il semaforo.
+// PortalReport è l'ultimo status report pubblicato: il periodo che chiude, quando è stato inviato, il semaforo e la
+// sintesi scritta da chi coordina (markdown). Le altre sezioni, i semafori di dettaglio e i numeri restano nel progetto.
 type PortalReport struct {
 	PeriodEnd   string     `json:"period_end"`
 	SubmittedAt *time.Time `json:"submitted_at"`
 	Overall     string     `json:"overall"` // green | amber | red
+	Summary     string     `json:"summary,omitempty"`
 }
 
 // portalProject compone il riquadro «il progetto»; nil se la richiesta non ha un progetto o il modulo non c'è.
@@ -48,7 +51,7 @@ func (s *Service) portalProject(ctx context.Context, tx pgx.Tx, requestID string
 	case err != nil:
 		return nil, err
 	default:
-		out.Report = &PortalReport{PeriodEnd: r.PeriodEnd, SubmittedAt: r.SubmittedAt, Overall: r.Overall}
+		out.Report = &PortalReport{PeriodEnd: r.PeriodEnd, SubmittedAt: r.SubmittedAt, Overall: r.Overall, Summary: strings.TrimSpace(r.Sections.Summary)}
 	}
 	return out, nil
 }

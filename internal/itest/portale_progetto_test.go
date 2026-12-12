@@ -124,10 +124,11 @@ func TestPortaleProgettoAvanzamento(t *testing.T) {
 		t.Fatalf("senza status report pubblicato non se ne parla: %v", pr["report"])
 	}
 
-	// Lo status report: in bozza non si vede; pubblicato, ne passano la data e il semaforo, non il testo.
+	// Lo status report: in bozza non si vede; pubblicato, ne passano la data, il semaforo e la sintesi di chi coordina.
 	sr := admin.do("POST", "/api/v1/projects/"+pk+"/status-reports", map[string]any{}, http.StatusCreated)
 	sec := obj(sr["sections"])
-	sec["summary"] = "Il fornitore chiede 12.000 euro in più."
+	sec["summary"] = "Il collaudo slitta di due settimane."
+	sec["risks"] = "Il fornitore chiede 12.000 euro in più."
 	sr = admin.do("PATCH", "/api/v1/project-reports/"+sr["id"].(string), map[string]any{"version": sr["version"], "sections": sec, "overall": "amber"}, http.StatusOK)
 	if _, ok := obj(portal()["project"])["report"]; ok {
 		t.Fatal("uno status report in bozza non deve arrivare al portale")
@@ -135,10 +136,10 @@ func TestPortaleProgettoAvanzamento(t *testing.T) {
 	sr = admin.do("POST", "/api/v1/project-reports/"+sr["id"].(string)+"/submit", nil, http.StatusOK)
 	pr = obj(portal()["project"])
 	rep := obj(pr["report"])
-	if rep["overall"] != "amber" || rep["period_end"] != sr["period_end"] || rep["submitted_at"] == nil {
+	if rep["overall"] != "amber" || rep["period_end"] != sr["period_end"] || rep["submitted_at"] == nil || rep["summary"] != "Il collaudo slitta di due settimane." {
 		t.Fatalf("ultimo status report nel portale: %v", pr["report"])
 	}
-	// Niente importi, niente testo del report, niente voci del piano.
+	// Niente importi, niente altre sezioni del report, niente voci del piano.
 	raw, err := json.Marshal(pr)
 	if err != nil {
 		t.Fatal(err)

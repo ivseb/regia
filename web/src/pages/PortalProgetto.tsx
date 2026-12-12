@@ -6,6 +6,7 @@ import { SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import { usePortalPhase } from "./PortalForm";
 import { RagMark } from "./StatusReports";
+import { Markdown } from "../markdown";
 import { currentPhase } from "./progetti/faseCorrente";
 
 const closed = (category: string) => category === "done" || category === "cancelled";
@@ -81,6 +82,11 @@ export function PortalProgetto({ r }: { r: PortalRequest }) {
             <dd className="m-0 flex flex-wrap items-center gap-x-1.5" data-testid="portale-progetto-report">
               <RagMark value={rep.overall} />
               <span>{t("portale.progetto.reportAt", { rag: RAG_LABEL[rep.overall], date: date(rep.period_end) })}</span>
+              {rep.summary && (
+                <div className="basis-full break-words text-[13px]" data-testid="portale-progetto-sintesi">
+                  <Markdown text={rep.summary} />
+                </div>
+              )}
             </dd>
           </div>
         )}

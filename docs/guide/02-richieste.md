@@ -137,7 +137,7 @@ Decisione, nota e autore restano nella storia. L'amministratore può decidere d'
 
 ### 6. Seguire il progetto dal portale
 
-Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi ha il ruolo di responsabile di business) lo segue dal portale, senza aprire il progetto e senza permessi sui progetti. Nella pagina della richiesta il riquadro **Il progetto** dice lo stato del progetto, la fase del piano («Analisi, 1 di 5»), l'avanzamento in percentuale, la prossima milestone con la sua data, il semaforo e la data dell'ultimo status report pubblicato, e chi coordina. È di sola lettura: non mostra importi (il budget si legge sulla richiesta), né le voci del piano, né il testo dello status report. A richiesta e progetto conclusi il riquadro lascia il posto a «Cosa è stato consegnato».
+Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi ha il ruolo di responsabile di business) lo segue dal portale, senza aprire il progetto e senza permessi sui progetti. Nella pagina della richiesta il riquadro **Il progetto** dice lo stato del progetto, la fase del piano («Analisi, 1 di 5»), l'avanzamento in percentuale, la prossima milestone con la sua data, il semaforo, la data e la sintesi dell'ultimo status report pubblicato, e chi coordina. È di sola lettura: non mostra importi (il budget si legge sulla richiesta), né le voci del piano, né le altre sezioni dello status report. A richiesta e progetto conclusi il riquadro lascia il posto a «Cosa è stato consegnato».
 
 Un progetto chiuso o annullato non chiede più niente: i documenti ancora da scrivere escono dal portale (quelli già scritti restano leggibili), e le sue valutazioni e le sue change request non aspettano più nessuno. Se il progetto si riapre, tornano.
 
