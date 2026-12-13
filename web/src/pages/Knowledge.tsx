@@ -1455,7 +1455,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
         ) : undefined
       }
     >
-      <article className="flex max-w-[880px] min-w-0 flex-col gap-5 px-4 py-6 md:px-8 xl:max-w-[1240px]" aria-label={title}>
+      <article className="flex max-w-[880px] min-w-0 flex-col gap-3 px-4 py-4 md:px-5 xl:max-w-[1240px] xl:gap-5 xl:px-8 xl:py-6" aria-label={title}>
         <header className="flex flex-col gap-2">
           <nav aria-label={t("knowledge.main.page.path")} className="flex flex-wrap items-center gap-x-1 font-mono text-[11.5px] text-muted">
             {project && (
@@ -1479,9 +1479,9 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
               {favorite ? t("knowledge.desk.starred") : t("knowledge.desk.star")}
             </button>
           </nav>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 xl:gap-3">
             {/* Il titolo ha tutta la riga (a capo solo tra le parole, righe bilanciate); i pulsanti stanno sotto. */}
-            <h1 className="m-0 w-full min-w-0 text-[25px] md:text-[30px] leading-[1.12] font-bold tracking-[-0.025em] [text-wrap:balance] [overflow-wrap:anywhere] [hyphens:manual]">{title}</h1>
+            <h1 className="m-0 w-full min-w-0 text-[25px] md:text-[26px] xl:text-[30px] leading-[1.12] font-bold tracking-[-0.025em] [text-wrap:balance] [overflow-wrap:anywhere] [hyphens:manual]">{title}</h1>
             <PageActions d={d} history={history} onSearch={onSearch} onDialog={setDialog} onPrint={() => setPrinting(true)} />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
@@ -1731,11 +1731,15 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
       </div>
       {/* K2: chi firma e perché, sempre in vista: i nomi, la regola che li decide e (a chi può) il collegamento. */}
       <div className="flex flex-col gap-1 text-[13px]" data-testid="chi-firma-e-perche">
-        <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-y-1">
-          <dt className="text-muted">{t("knowledge.main.panel.reviewers")}</dt>
-          <dd className="m-0">{d.reviewers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
-          <dt className="text-muted">{t("knowledge.main.panel.firmano")}</dt>
-          <dd className="m-0 font-semibold">{d.approvers.map((r) => r.name).join(", ") || <span className="font-normal text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
+        <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1">
+          <div className="flex min-w-0 gap-2">
+            <dt className="text-muted">{t("knowledge.main.panel.reviewers")}</dt>
+            <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{d.reviewers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
+          </div>
+          <div className="flex min-w-0 gap-2">
+            <dt className="text-muted">{t("knowledge.main.panel.firmano")}</dt>
+            <dd className="m-0 min-w-0 font-semibold [overflow-wrap:anywhere]">{d.approvers.map((r) => r.name).join(", ") || <span className="font-normal text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
+          </div>
         </dl>
         <ChiFirmaDaDove pageKey={p.key} />
         <ComeSiFirma />
@@ -2231,9 +2235,9 @@ function ComeSiFirma() {
   if (!r) return null;
   const frase = r.mode === "any" ? t("knowledge.control.firma.uno") : r.mode === "all" ? t("knowledge.control.firma.tutti") : t("knowledge.control.firma.misto");
   return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" data-testid="controllo-come-si-firma">
-      <span className="font-semibold">{frase}</span>
-      <span className="text-muted">{t("knowledge.control.firma.regola")}</span>
+    <p className="m-0 text-[12.5px]" data-testid="controllo-come-si-firma">
+      <span className="font-semibold">{frase}</span>{" "}
+      <span className="text-muted">{t("knowledge.control.firma.regola")}</span>{" "}
       {r.canEdit && (
         <Link to="/configurazione/chi-approva" hash={`chi-approva-${r.id}`} className="touch-44 inline-flex items-center text-accent underline md:min-h-0" data-testid="controllo-cambia-chi-approva">
           {t("knowledge.control.firma.cambia")}
