@@ -15,6 +15,10 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({page}) 
   await expect(dialog.getByLabel("Numero di change",{exact:true})).toHaveValue(change);
   await expect(dialog.getByText(app.name,{exact:true}).first()).toBeVisible();
 
+  await page.goto("/test/cicli?stato=all&app=" + app.key + "&versione=" + version + "&change=" + change + "&tipo=accettazione");
+  await page.getByRole("button", { name: "Nuovo ciclo", exact: true }).click();
+  await expect(dialog.getByText(app.name, { exact: true }).first()).toBeVisible();
+
   const c = await call(page.request,"POST","/api/v1/testing/cases", {
     space:"WEB", title:uniq("Profilo"), steps:[{action:"Apri {{canale}}",expected:"Profilo {{ruolo}}"}],
   });

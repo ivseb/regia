@@ -2,6 +2,7 @@
 // chiusi o importati da ALM, con i numeri. «Nuovo ciclo» chiede applicazione, versione, ambiente e
 // numero di change, gli stessi dati con cui certificazione e gate trovano i test.
 import { useState } from "react";
+import { api } from "../../api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
@@ -39,11 +40,20 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const today = new Date();
   const day = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
   const context = !!search.app && !!search.versione;
+  // Dal pannello rilasci arriva una chiave (ARC-…), dal gate un id.
+  // Il selettore lavora con id e deve riconoscere entrambi anche senza cicli precedenti.
+  const source = useQuery({
+    queryKey: ["element", search.app],
+    queryFn: () => api.element(search.app!),
+    enabled: context && !!search.app && !/^[0-9a-f]{8}-/i.test(search.app),
+    retry: false,
+  });
+  const app = source.data?.element.type === "application" ? source.data.element : undefined;
   const rank = (c: CycleBrief) => !context ? 0 : c.version.toLowerCase() !== search.versione!.toLowerCase() ? 2 : search.change && c.change_number !== search.change ? 1 : 0;
   const cycles = [...(list.data?.items ?? [])].sort((a,b) => rank(a)-rank(b));
   const pending = cycles.filter(c => c.status === "open" && (!c.kind || !c.change_number || (c.ends_on && c.ends_on < day) || (c.kind === "accettazione" && c.acceptance_status !== "signed")));
   const initial: CycleInput | undefined = context ? {
-    application: search.app, change_number: search.change, version: search.versione,
+    application: app?.id ?? search.app, change_number: search.change, version: search.versione,
     kind: CYCLE_KINDS.find(k => k === search.tipo) ?? "",
   } : undefined;
   const issues = cycles.filter((c) => c.counts.failed > 0 || c.counts.blocked > 0);
@@ -64,7 +74,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
       <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
         <TestNav active="cicli" />
         {context ? <section className="flex flex-col gap-2 rounded border border-rule bg-sel/30 p-4" data-testid="release-test-scope">
-          <strong>{t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>
+          <strong>{app?.title ?? search.app} · {t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>
           <span>{t("testing.qa.scope")}</span>
           <div className="flex flex-wrap gap-4">
             {search.change && <Link to="/change/$numero/certificazione" params={{numero:search.change}}>{t("testing.qa.cert")}</Link>}
@@ -149,7 +159,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
           </section>
         )}
       </div>
-      {creating && <CycleDialog initial={initial} onClose={() => setCreating(false)} />}
+      {creating && <CycleDialog initial={initial} sourceKey={search.app} sourceApp={app} onClose={() => setCreating(false)} />}
     </div>
   );
 }
@@ -197,7 +207,10 @@ export function StartButton({ itemId, resume, small = true }: { itemId: string; 
 }
 
 /** Nuovo ciclo o modifica di quello esistente. */
-export function CycleDialog({ cycle, initial, onClose }: { initial?: CycleInput; cycle?: import("../../testingApi").CycleView; onClose: () => void }) {
+export function CycleDialog({ cycle, initial, sourceKey, sourceApp, onClose }: {
+  sourceKey?: string;
+  sourceApp?: { id: string; title: string };
+  initial?: CycleInput; cycle?: import("../../testingApi").CycleView; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -214,6 +227,7 @@ export function CycleDialog({ cycle, initial, onClose }: { initial?: CycleInput;
     project: cycle?.project?.id ?? "",
     ...initial,
   });
+  const application = f.application === sourceKey && sourceApp ? sourceApp.id : f.application;
   const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
   // Il numero di change che Regia non conosce (G30): un refuso stacca i test da certificazione e gate.
   // Dopo il salvataggio il dialogo resta aperto con l'avviso, finché non si corregge o si conferma.
@@ -225,7 +239,10 @@ export function CycleDialog({ cycle, initial, onClose }: { initial?: CycleInput;
     if (!cycle) void nav({ to: "/test/cicli/$id", params: { id } });
   };
   const m = useInvioUnico({
-    mutationFn: () => (cycle || unknown ? testingApi.updateCycle(cycle?.id ?? unknown!.id, f) : testingApi.createCycle(f)),
+    mutationFn: () => {
+      const input = { ...f, application };
+      return cycle || unknown ? testingApi.updateCycle(cycle?.id ?? unknown!.id, input) : testingApi.createCycle(input);
+    },
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["testing"] });
       if ((c as Known).change_known === false) setUnknown({ id: c.id, number: c.change_number });
@@ -255,8 +272,9 @@ export function CycleDialog({ cycle, initial, onClose }: { initial?: CycleInput;
             kind="application"
             className="field"
             noneLabel={t("testing.case.noApplication")}
-            hints={cycle?.application ? { [cycle.application.id]: cycle.application.title } : undefined}
-            value={f.application ?? ""}
+            hints={cycle?.application ? { [cycle.application.id]: cycle.application.title } :
+              sourceApp ? { [sourceApp.id]: sourceApp.title } : sourceKey ? { [sourceKey]: sourceKey } : undefined}
+            value={application ?? ""}
             onChange={(v) => set("application", v)}
           />
         </label>
