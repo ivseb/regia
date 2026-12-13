@@ -139,8 +139,26 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	if tr, g := startOf(part["key"].(string)); g == nil || g["passed"] != false {
 		t.Fatalf("dopo l'accettazione «Avvia» deve restare fermo al cancello: %v", tr)
 	}
+	waiting := func() bool {
+		n := admin.do("GET", "/api/v1/projects/"+key+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)
+		for _, reason := range n["reasons"].([]any) {
+			if reason == "waiting_gate" {
+				if n["signal"] == "green" {
+					t.Fatal("il semaforo non segnala parti accettate ma ferme")
+				}
+				return true
+			}
+		}
+		return false
+	}
+	if waiting() {
+		t.Fatal("nessun allarme per le normali fasi di pianificazione")
+	}
 	// Due parti ferme, una già accettata dalla sua area; a progetto in esecuzione lo si dice.
 	admin.do("POST", "/api/v1/elements/"+prj["id"].(string)+"/transitions", map[string]any{"to": "In esecuzione"}, http.StatusOK)
+	if !waiting() {
+		t.Fatal("manca il motivo per le parti in attesa")
+	}
 	if h := held(admin); h["held"] != 2.0 || h["accepted"] != 1.0 || h["phase"] != first["name"] || h["status"] != "open" || h["running"] != true {
 		t.Fatalf("parti ferme dopo l'accettazione: %v", h)
 	}
@@ -179,6 +197,9 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	}
 	if tr, g := startOf(after["key"].(string)); g != nil || len(tr["blocked"].([]any)) != 0 {
 		t.Fatalf("approvato il cancello, «Avvia» è libero: %v", tr)
+	}
+	if waiting() {
+		t.Fatal("il segnale deve rientrare dopo l’approvazione")
 	}
 	if h := held(admin); h["held"] != 0.0 || h["phase"] != "" || h["status"] != "" {
 		t.Fatalf("approvato il cancello non resta ferma nessuna parte: %v", h)

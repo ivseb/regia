@@ -2,6 +2,16 @@
 import type { Source } from "../types";
 
 export default {
+  "progetti.overview.reason.waiting_gate": "Parti già accettate attendono l’approvazione di una fase per iniziare",
+  "progetti.list.gateHeld": "Avvio in attesa di approvazione",
+  "progetti.list.coord": "PM e coordinamento",
+  "progetti.list.coordOnly": "PM da nominare · {who}",
+  "progetti.list.filter": "Cerca per chiave, titolo o responsabile",
+  "progetti.list.attention": "Solo gialli e rossi",
+  "progetti.list.count": "{shown} di {n} progetti caricati",
+  "progetti.list.max": "La ricerca riguarda i 200 progetti più recenti.",
+  "progetti.list.archive": "Programmi disattivati. Puoi consultare lo storico.",
+  "progetti.list.reset": "Azzera filtri",
   "progetti.common.none": "—",
   "progetti.common.signal.green": "Verde",
   "progetti.common.signal.amber": "Giallo",

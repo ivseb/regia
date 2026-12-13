@@ -159,7 +159,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           // non si promuove un'alternativa.
           const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override && !quietForward;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
-          const quiet = t.forward === false && !exits;
+          const quiet = (t.forward === false && !exits) || forced || !!t.override;
           const isReview = !!rev && t === rev.review && !blocked && !forced;
           const own = lineOf(t);
           const line = own && !shared.includes(own.text) ? own.text : null;

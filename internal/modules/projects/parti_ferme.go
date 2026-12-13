@@ -36,58 +36,61 @@ func (s *Service) HeldParts(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	out := &HeldParts{Running: el.StateCategory == "in_progress"}
-	// Le parti non ancora avviate: né concluse né annullate, e non in corso. La parte accettata dall'area è presa in
-	// carico ma non avviata (cancello_avvio.go), anche dove la sua fase conta tra quelle in corso.
-	rows, err := tx.Query(ctx, `select w.element_id::text, coalesce(o.category, '') from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where w.project_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by e.number`, el.ID)
+	out, err := s.gateHold(ctx, tx, el.ID, el.StateCategory)
 	if err != nil {
 		return nil, err
-	}
-	type part struct{ id, category string }
-	parts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (part, error) {
-		var p part
-		err := r.Scan(&p.id, &p.category)
-		return p, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range parts {
-		meaning, _, err := s.eng.MeaningOfElement(ctx, tx, p.id)
-		if err != nil {
-			return nil, err
-		}
-		accepted := meaning == engine.MeaningAccettata
-		if p.category == "in_progress" && !accepted {
-			continue
-		}
-		g, err := closedGateOf(ctx, tx, p.id)
-		if err != nil {
-			return nil, err
-		}
-		if g == nil {
-			continue
-		}
-		// Il cancello che ferma è il primo non approvato del piano: lo stesso per tutte le parti che vengono dopo.
-		if out.Held == 0 {
-			out.Phase, out.Status = g.Phase, g.Status
-			if out.Status != "pending" && out.Status != "rejected" {
-				out.Status = "open"
-			}
-		}
-		out.Held++
-		if accepted {
-			out.Accepted++
-		}
 	}
 	if out.Held > 0 {
 		if out.CanAsk, err = canPlan(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// gateHold usa la prima fase con approvazione ancora mancante, come closedGateOf.
+// Le parti della stessa versione e nello stesso stato condividono il significato:
+// una sola lettura per gruppo anche quando il piano contiene centinaia di parti.
+func (s *Service) gateHold(ctx context.Context, tx pgx.Tx, projectID, category string) (*HeldParts, error) {
+	out := &HeldParts{Running: category == "in_progress"}
+	rows, err := tx.Query(ctx, `with first_gate as (
+		select tenant_id, project_id, ordinal, name, gate_status from plan_phases
+		where project_id=$1 and gate_enabled and gate_status <> 'approved' order by ordinal limit 1
+	)
+	select min(e.id::text),coalesce(o.category,''),g.name,g.gate_status,count(*)
+	from first_gate g
+	join plan_phases ph on ph.tenant_id=g.tenant_id and ph.project_id=g.project_id and ph.ordinal>g.ordinal
+	join ext_work_package w on w.tenant_id=ph.tenant_id and w.phase_id=ph.id and w.project_id=ph.project_id
+	join elements e on e.tenant_id=w.tenant_id and e.id=w.element_id and e.deleted_at is null
+		and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+	left join options o on o.tenant_id=e.tenant_id and o.id=e.state_id
+	where coalesce(o.category,'') not in ('done','cancelled')
+	group by e.process_version_id,e.state_id,o.category,g.name,g.gate_status`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	type group struct {
+		ID, Category, Phase, Status string
+		Count                       int
+	}
+	groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[group])
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range groups {
+		meaning, _, err := s.eng.MeaningOfElement(ctx, tx, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		if meaning == engine.MeaningAccettata {
+			out.Accepted += g.Count
+		} else if g.Category == "in_progress" {
+			continue
+		}
+		out.Held += g.Count
+		out.Phase, out.Status = g.Phase, g.Status
+		if out.Status != "pending" && out.Status != "rejected" {
+			out.Status = "open"
 		}
 	}
 	return out, nil

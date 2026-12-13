@@ -252,6 +252,7 @@ export type Reason =
   | "budget_overrun"
   | "work_package_late"
   | "blocked"
+  | "waiting_gate"
   | "conflicts"
   | "scope_changed"
   | "missing_roles"
@@ -315,6 +316,8 @@ export type Numbers = {
 export type Overview = { numbers: Numbers; project: ProjectHead; phases: Phase[]; can_edit: boolean; can_link_risks: boolean };
 
 export type ProjectSummary = {
+  coordinators?: string;
+  gate_held?: boolean;
   id: string;
   key: string;
   title: string;

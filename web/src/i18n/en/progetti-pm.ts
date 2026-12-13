@@ -2,6 +2,16 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-pm";
 
 export default {
+  "progetti.overview.reason.waiting_gate": "Accepted work packages are waiting for phase approval to start",
+  "progetti.list.gateHeld": "Start awaiting approval",
+  "progetti.list.coord": "PM and coordination",
+  "progetti.list.coordOnly": "PM unassigned · {who}",
+  "progetti.list.filter": "Search by key, title or coordinator",
+  "progetti.list.attention": "Amber and red only",
+  "progetti.list.count": "{shown} of {n} loaded projects",
+  "progetti.list.max": "Search covers the 200 most recent projects.",
+  "progetti.list.archive": "Programs are disabled. History is still available.",
+  "progetti.list.reset": "Reset filters",
   "progetti.common.none": "—",
   "progetti.common.signal.green": "Green",
   "progetti.common.signal.amber": "Amber",

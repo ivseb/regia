@@ -31,21 +31,27 @@ const td = "border-b border-hair px-2 py-2 align-top";
 export function ProjectsPage() {
   const t = useT();
   const tn = useTypeNames();
-  // I programmi sono facoltativi: le schede compaiono se sono accesi nella configurazione o se ne esiste uno.
+  // Quando il modulo è spento, lo storico resta raggiungibile con «Anche i chiusi».
+  const [closed, setClosed] = useState(false);
+  const [term, setTerm] = useState("");
+  const [attention, setAttention] = useState(false);
   // Passo 6: la scheda «Semafori» (mappa del portafoglio) c'è sempre.
   // «Stato dei progetti» dalla graduatoria apre /progetti#semafori.
   const [tab, setTab] = useState<"progetti" | "programmi" | "semafori">(() => (window.location.hash === "#semafori" ? "semafori" : "progetti"));
   const settings = useQuery({ queryKey: ["project-settings-default"], queryFn: () => projectsApi.settings(), retry: false });
   const programs = useQuery({ queryKey: [...projectKeys.programs, true], queryFn: () => projectsApi.programs(true), retry: false });
-  const withPrograms = !!settings.data?.programs_enabled || (programs.data?.items.length ?? 0) > 0;
+  const withPrograms = !!settings.data?.programs_enabled || !!programs.data?.items.some((p) => closed || !["cancelled", "done"].includes(p.state_category));
   const onPrograms = withPrograms && tab === "programmi";
   const onMap = tab === "semafori";
   const tabKeys = withPrograms ? (["progetti", "programmi", "semafori"] as const) : (["progetti", "semafori"] as const);
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
-  const [closed, setClosed] = useState(false);
   const q = useQuery({ queryKey: [...projectKeys.list, closed], queryFn: () => projectsApi.list(closed) });
   const none = t("progetti.list.noDates");
-  const items = q.data?.items ?? [];
+  const all = q.data?.items ?? [];
+  const needle = term.trim().toLowerCase();
+  const items = all.filter((p) => (!attention || ["amber", "red"].includes(p.signal)) &&
+    (!needle || [p.key, p.title, p.project_manager, p.coordinators, p.state].join(" ").toLowerCase().includes(needle)));
+  const lead = (p: ProjectSummary) => p.project_manager ?? (p.coordinators ? t("progetti.list.coordOnly", { who: p.coordinators }) : t("progetti.list.noPm"));
   // Le colonne vuote per tutti i progetti non si mostrano (verifica di usabilità, P13): sul telefono resta la riga.
   const anyDates = items.some((p) => p.start || p.end);
   const anyNext = items.some((p) => p.next_milestone);
@@ -89,7 +95,8 @@ export function ProjectsPage() {
           ))}
         </div>
       )}
-      {onPrograms && <ProgramsTab canWrite={canWrite} items={programs.data?.items ?? []} loaded={!!programs.data} error={programs.error} />}
+      {onPrograms && settings.data?.programs_enabled === false && <p className="mx-4 text-muted md:mx-7">{t("progetti.list.archive")}</p>}
+      {onPrograms && <ProgramsTab canWrite={canWrite && settings.data?.programs_enabled !== false} items={programs.data?.items ?? []} loaded={!!programs.data} error={programs.error} />}
       {onMap && (
         <div id="prj-panel-semafori" role="tabpanel" aria-labelledby="prj-tab-semafori" className="flex flex-col gap-4 px-4 py-5 md:px-7">
           <PortfolioMap />
@@ -97,13 +104,24 @@ export function ProjectsPage() {
       )}
       {!onPrograms && !onMap && <MyParts />}
       {!onPrograms && !onMap && <div id="prj-panel-progetti" role="tabpanel" aria-labelledby="prj-tab-progetti" className="flex flex-col gap-4 px-4 py-5 md:px-7">
-        <label className="flex min-h-[44px] items-center gap-2 text-[12.5px] md:min-h-0">
-          <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
-          {t("progetti.list.includeClosed")}
-        </label>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+          <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
+            aria-label={t("progetti.list.filter")} placeholder={t("progetti.list.filter")} className="field w-full min-w-0 sm:w-80" />
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
+            {t("progetti.list.attention")}
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
+            {t("progetti.list.includeClosed")}
+          </label>
+          {q.data && <span className="tabular text-muted" role="status">{t("progetti.list.count", { shown: items.length, n: all.length })}</span>}
+          {(term || attention) && <button className="text-accent underline" onClick={() => { setTerm(""); setAttention(false); }}>{t("progetti.list.reset")}</button>}
+        </div>
+        {all.length === 200 && <p className="m-0 text-muted">{t("progetti.list.max")}</p>}
         {q.error && <ErrorNote error={q.error} />}
         {!q.data && !q.error && <Loading className="m-0 text-muted" />}
-        {q.data && items.length === 0 && (
+        {q.data && all.length === 0 && (
           <EmptyState
             title={t("progetti.list.emptyTitle")}
             text={t("progetti.list.emptyText")}
@@ -122,7 +140,7 @@ export function ProjectsPage() {
                   <th className={th}>{t("progetti.list.project")}</th>
                   <th className={th} title={t("progetti.list.signalHint")}>{t("progetti.list.signal")}</th>
                   <th className={th}>{t("progetti.list.progress")}</th>
-                  <th className={th}>{t("progetti.list.pm")}</th>
+                  <th className={th}>{t("progetti.list.coord")}</th>
                   {anyDates && <th className={th}>{t("progetti.list.dates")}</th>}
                   {anyNext && <th className={th}>{t("progetti.list.next")}</th>}
                   <th className={th}>{t("progetti.list.late")}</th>
@@ -148,7 +166,7 @@ export function ProjectsPage() {
                         <span className="tabular w-9 shrink-0 text-right">{Math.round(p.progress)}%</span>
                       </div>
                     </td>
-                    <td className={td}>{p.project_manager ?? <span className="text-muted">{t("progetti.list.noPm")}</span>}</td>
+                    <td className={td}>{lead(p)}</td>
                     {anyDates && <td className={`${td} tabular whitespace-nowrap`}>{dates(p, none)}</td>}
                     {anyNext && (
                       <td className={td}>
@@ -181,7 +199,7 @@ export function ProjectsPage() {
                     <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
                   </div>
                   <span className="text-[12.5px] text-muted">
-                    {p.project_manager ?? t("progetti.list.noPm")} · <span className="tabular">{dates(p, none)}</span>
+                    {lead(p)} · <span className="tabular">{dates(p, none)}</span>
                   </span>
                   <span className="text-[12.5px]">
                     {anyNext && <>{t("progetti.list.next")}: {p.next_milestone ? `${p.next_milestone.title}, ${date(p.next_milestone.date)}` : t("progetti.list.noMilestone")}</>}
@@ -465,6 +483,7 @@ function GatesWaiting({ p }: { p: ProjectSummary }) {
   const says = p.report && ["green", "amber", "red"].includes(p.signal) && p.report !== p.signal ? (p.report as RAG) : null;
   return (
     <>
+      {p.gate_held && !p.gates_waiting && <div className="text-[12px] text-flag">{t("progetti.list.gateHeld")}</div>}
       {!!p.gates_waiting && (
         <div className="text-[12px] text-flag" data-testid="cancelli-in-attesa">
           {d > 0 ? t("progetti.list.gatesWaiting", { count: p.gates_waiting, days: d }) : t("progetti.list.gatesWaitingToday", { count: p.gates_waiting })}

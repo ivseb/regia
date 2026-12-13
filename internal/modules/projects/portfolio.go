@@ -61,7 +61,7 @@ func signalsOf(n *Numbers, p *Plan) Signals {
 		sg.Schedule = "none"
 	case hasAny(n.Reasons, "milestone_late", "past_target", "over_tolerance"):
 		sg.Schedule = "red"
-	case hasAny(n.Reasons, "work_package_late", "blocked", "external_late"):
+	case hasAny(n.Reasons, "work_package_late", "blocked", "external_late", "waiting_gate"):
 		sg.Schedule = "amber"
 	}
 	switch b := n.Budget; {

@@ -623,6 +623,26 @@ func (s *Service) Numbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {
 	n := computeNumbers(p, today())
+	// Il semplice fatto che una fase debba essere approvata è normale.
+	// Segnaliamo solo parti già accettate, in un progetto avviato.
+	if p.Project.StateCategory == "in_progress" {
+		for _, phase := range p.Phases {
+			if !phase.GateEnabled || phase.GateStatus == "approved" {
+				continue
+			}
+			hold, err := s.gateHold(ctx, tx, p.Project.ID, p.Project.StateCategory)
+			if err != nil {
+				return nil, err
+			}
+			if hold.Accepted > 0 {
+				n.Reasons = append(n.Reasons, "waiting_gate")
+				if n.Signal == "green" {
+					n.Signal = "amber"
+				}
+			}
+			break
+		}
+	}
 	rows, err := tx.Query(ctx, `select r.key, r.name from project_roles pr
 		join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
 		where pr.required and not exists (select 1 from stakeholders sh where sh.element_id = $1 and sh.role_id = pr.role_id)

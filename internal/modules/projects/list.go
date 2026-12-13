@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,8 @@ import (
 
 // Summary è un progetto nell'elenco, con i numeri principali (gli stessi della Panoramica).
 type Summary struct {
+	GateHeld      bool     `json:"gate_held,omitempty"`
+	Coordinators  string   `json:"coordinators,omitempty"`
 	ID            string   `json:"id"`
 	Key           string   `json:"key"`
 	Title         string   `json:"title"`
@@ -53,6 +56,10 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 	if err != nil {
 		return nil, err
 	}
+	roles, err := engine.RolesWith(ctx, tx, engine.CapPlans)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Summary, 0, len(ids))
 	rd := s.reader(actor)
 	for _, id := range ids {
@@ -79,7 +86,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 			}
 		}
 		sm := Summary{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory,
-			Template: p.Project.Template, Requests: len(p.Project.Requests), Progress: n.Progress, Signal: n.Signal,
+			Template: p.Project.Template, Requests: len(p.Project.Requests), Progress: n.Progress, Signal: n.Signal, GateHeld: slices.Contains(n.Reasons, "waiting_gate"),
 			Start: n.Start, End: n.End, WorkPackages: n.WorkPackages, NextMilestone: n.NextMilestone, Late: len(n.Late)}
 		if sm.Start == nil {
 			sm.Start, sm.End = p.Project.Start, p.Project.End
@@ -96,10 +103,17 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 		if el.StateCategory == "done" || el.StateCategory == "cancelled" {
 			sm.Signal, sm.Late, sm.GatesWaiting, sm.GateWaitingDays = "none", 0, 0, 0
 		}
-		_ = tx.QueryRow(ctx, `select m.display_name from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-			where sh.element_id = $1 order by sh.created_at limit 1`, el.ID).Scan(&sm.PM)
+		// Si distingue il ruolo formale di PM dagli altri ruoli abilitati a pianificare.
+		if err := tx.QueryRow(ctx, `select
+			string_agg(coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key='project_manager'),
+			coalesce(string_agg(r.name || ' · ' || coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key<>'project_manager'),'')
+			from stakeholders sh
+			join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
+			left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
+			left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
+			where sh.element_id=$1 and (r.key='project_manager' or r.key=any($2::text[]))`, el.ID, roles).Scan(&sm.PM, &sm.Coordinators); err != nil {
+			return nil, err
+		}
 		_ = tx.QueryRow(ctx, `select overall from status_reports where element_id = $1 and status = 'submitted' order by period_end desc limit 1`, el.ID).Scan(&sm.Report)
 		out = append(out, sm)
 	}
