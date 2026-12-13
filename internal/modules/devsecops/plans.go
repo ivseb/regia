@@ -48,27 +48,30 @@ func grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
 
 // PlanView è un rilascio pianificato.
 type PlanView struct {
-	ID             string     `json:"id"`
-	Version        string     `json:"version"`
-	ApplicationID  *string    `json:"application_id"`
-	ApplicationKey *string    `json:"application_key"`
-	Application    *string    `json:"application"`
-	SpaceKey       *string    `json:"space_key"`
-	Space          *string    `json:"space"`
-	Service        *string    `json:"service"`
-	Environment    string     `json:"environment"`
-	Production     bool       `json:"production"`
-	Change         *ChangeRef `json:"change"`
-	PlannedFor     *string    `json:"planned_for"` // AAAA-MM-GG
-	Note           string     `json:"note"`
-	Status         string     `json:"status"` // planned | released | cancelled
-	ReleaseID      *string    `json:"release_id"`
-	AttachedAt     *time.Time `json:"attached_at"`
-	CreatedBy      *string    `json:"created_by"`
-	CreatedAt      time.Time  `json:"created_at"`
-	CancelledBy    *string    `json:"cancelled_by"`
-	CancelledAt    *time.Time `json:"cancelled_at"`
-	CancelReason   *string    `json:"cancel_reason"`
+	spaceIDForScope string
+	FrozenAt        *time.Time `json:"frozen_at,omitempty"`
+	DisplayName     string     `json:"display_name,omitempty"`
+	ID              string     `json:"id"`
+	Version         string     `json:"version"`
+	ApplicationID   *string    `json:"application_id"`
+	ApplicationKey  *string    `json:"application_key"`
+	Application     *string    `json:"application"`
+	SpaceKey        *string    `json:"space_key"`
+	Space           *string    `json:"space"`
+	Service         *string    `json:"service"`
+	Environment     string     `json:"environment"`
+	Production      bool       `json:"production"`
+	Change          *ChangeRef `json:"change"`
+	PlannedFor      *string    `json:"planned_for"` // AAAA-MM-GG
+	Note            string     `json:"note"`
+	Status          string     `json:"status"` // planned | released | cancelled
+	ReleaseID       *string    `json:"release_id"`
+	AttachedAt      *time.Time `json:"attached_at"`
+	CreatedBy       *string    `json:"created_by"`
+	CreatedAt       time.Time  `json:"created_at"`
+	CancelledBy     *string    `json:"cancelled_by"`
+	CancelledAt     *time.Time `json:"cancelled_at"`
+	CancelReason    *string    `json:"cancel_reason"`
 	// Finestra: quando esce, dal change o dal piano; nil se non si sa. WindowStart e WindowEnd: quella scritta sul piano.
 	Finestra    *RelFinestra `json:"finestra"`
 	WindowStart *time.Time   `json:"window_start"`
@@ -88,7 +91,7 @@ type PlanAsset struct {
 const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref, ap.title, sp.key, sp.name, sv.name,
 		coalesce(p.environment, ''), coalesce(en.is_production, false), to_char(p.planned_for, 'YYYY-MM-DD'), p.note, p.status,
 		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text,
-		ar.id::text, coalesce(ae.ref, ''), coalesce(ae.title, ''), p.service_id::text, p.window_start, p.window_end
+		ar.id::text, coalesce(ae.ref, ''), coalesce(ae.title, ''), p.service_id::text, p.window_start, p.window_end, p.scope_frozen_at,p.display_name,coalesce(p.space_id::text,'')
 	from release_plans p
 	left join asset_releases ar on ar.tenant_id = p.tenant_id and ar.id = p.asset_release_id
 	left join elements ae on ae.tenant_id = ar.tenant_id and ae.id = ar.asset_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
@@ -112,7 +115,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		var a PlanAsset
 		err := r.Scan(&p.ID, &p.Version, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.SpaceKey, &p.Space, &p.Service,
 			&p.Environment, &p.Production, &p.PlannedFor, &p.Note, &p.Status, &p.ReleaseID, &p.AttachedAt, &p.CreatedBy, &p.CreatedAt,
-			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID, &p.WindowStart, &p.WindowEnd)
+			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID, &p.WindowStart, &p.WindowEnd, &p.FrozenAt, &p.DisplayName, &p.spaceIDForScope)
 		if asset != nil && a.Key != "" {
 			a.ID = *asset
 			p.Asset = &a
@@ -799,17 +802,19 @@ func cancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason s
 
 // ManualLink dice chi ha collegato a mano l'elemento al rilascio, quando e perché.
 type ManualLink struct {
-	ID     string    `json:"id"`
-	By     *string   `json:"by"`
-	At     time.Time `json:"at"`
-	Reason string    `json:"reason"`
+	Planned  bool      `json:"planned"`
+	Baseline bool      `json:"baseline"`
+	ID       string    `json:"id"`
+	By       *string   `json:"by"`
+	At       time.Time `json:"at"`
+	Reason   string    `json:"reason"`
 }
 
 // manualItems: gli elementi collegati a mano (non tolti) al rilascio della pipeline (e al suo
 // piano) o al rilascio pianificato.
 func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]ReleaseItem, error) {
 	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-			mi.id::text, m.display_name, mi.added_at, mi.reason
+			mi.id::text, m.display_name, mi.added_at, mi.reason, mi.plan_id is not null, mi.baseline
 		from release_manual_items mi
 		join elements e on e.tenant_id = mi.tenant_id and e.id = mi.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -826,7 +831,7 @@ func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]Re
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseItem, error) {
 		var it ReleaseItem
 		var m ManualLink
-		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Type, &it.TypeName, &it.State, &it.StateCategory, &m.ID, &m.By, &m.At, &m.Reason)
+		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Type, &it.TypeName, &it.State, &it.StateCategory, &m.ID, &m.By, &m.At, &m.Reason, &m.Planned, &m.Baseline)
 		m.At = m.At.UTC()
 		it.Manual = &m
 		it.Group = noteGroup(it.Type)
@@ -867,6 +872,9 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if el.Key == "" {
 		return nil, engine.NotFound("element", "element", "elemento inesistente: %s", in.Element)
+	}
+	if _, err := tx.Exec(ctx, `select id from release_plans where id=$1 for update`, target); err != nil {
+		return nil, err
 	}
 	releaseID, planID, err := itemTarget(ctx, tx, target)
 	if err != nil {
@@ -936,6 +944,9 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	if _, err := tx.Exec(ctx, `select id from release_plans where id=(select plan_id from release_manual_items where id=$1) for update`, id); err != nil {
+		return nil, err
 	}
 	var rel, plan *string
 	var elID string

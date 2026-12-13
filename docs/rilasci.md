@@ -9,6 +9,15 @@ Funziona con i commit che citano la chiave dell'elemento (per esempio `HL-12 cor
 
 Serve al release manager, a chi governa le change, ai product owner e all'auditor.
 
+## Dalla pianificazione alla consegna
+
+1. In **Rilasci → Pianificazione** apri un piano o crealo con la versione che invierà la pipeline. Nel dettaglio puoi assegnare un nome leggibile senza cambiare la versione tecnica. Un change può coordinare più rilasci.
+2. Scegli **Rilascio previsto** creando il lavoro oppure dalla scheda di un elemento. Da backlog e board apri la stessa voce per filtrare le schede caricate, selezionarne più di una o trascinarle su un piano aperto. Il trascinamento verso un piano aggiunge un collegamento. Per spostare gli elementi filtra per il piano di origine e scegli la destinazione. Ogni operazione tratta fino a 100 elementi insieme.
+3. Il responsabile può consolidare il perimetro e rinviare gli incompleti. Il consolidamento conserva il riferimento iniziale. Per variare il piano consolidato servono il ruolo di gestione e un motivo. La scheda conserva gli elementi rimossi e le relative motivazioni.
+4. Verifica nella scheda della versione il lavoro terminato, l'inclusione dichiarata, gli esiti di test disponibili e gli ambienti con l'installazione corrente. I test contati verificano direttamente l'elemento e appartengono alla medesima applicazione e versione. L'assenza di prove non indica successo.
+
+Il messaggio di rilascio `regia.devsecops/v1` accetta la proprietà opzionale `"included_keys": ["WEB-23", "WEB-41"]` con al massimo 500 chiavi. Inviarla solo quando la distinta è completa. Una lista vuota indica che nessun elemento è dichiarato incluso. Senza questa proprietà, i commit nell'intervallo sono indizi da verificare. Per consegne manuali il responsabile può attestare un'inclusione indicando il riscontro. L'attestazione resta legata all'impronta di quella dichiarazione di rilascio.
+
 ## Chi crea un rilascio e da dove
 - **Dalla pipeline:** la pipeline di rilascio dichiara il deploy con un token del ruolo «Pipeline» ([guida](devsecops-api.md)). Il rilascio compare da solo, con gli elementi citati nei commit.
 - **Dalla pagina Rilasci:** chi ha il ruolo **Release manager** pianifica il rilascio prima che arrivi. Indica la versione (o un nome), l'applicazione o lo spazio del team, il change o la richiesta, l'ambiente (di solito la produzione) e la data prevista. Con la sola richiesta, il numero del change è la chiave della richiesta.
@@ -114,7 +123,7 @@ Si apre dalla pagina Rilasci e certificazioni o dal blocco «Codice» di un elem
 - **Gruppi:** novità (story, epic, richieste, requisiti…), correzioni (bug, incidenti, vulnerabilità…) e altro.
 
 ## Note di rilascio
-Dalla pagina del rilascio, **Note di rilascio** prepara un testo in Markdown con gli elementi divisi per gruppo, nella tua lingua. Si copia o si scarica in `.md`.
+Dalla pagina del rilascio, **Note di rilascio** prepara un testo in Markdown con gli elementi divisi per gruppo, nella tua lingua. Si copia o si scarica in `.md`. Per i piani è un'anteprima. Per i rilasci dichiarati le note contengono solo le inclusioni esplicite o confermate a mano e indicano il numero degli elementi esclusi. La certificazione conserva anche il lavoro previsto e le correlazioni, con il loro stato di verifica.
 
 Con l'AI accesa e la funzione Bozze attiva, **Riscrivi per il business** propone una versione per chi non è tecnico. È una proposta: la copi, la scarichi o la scarti, e non si salva da sola. L'AI legge solo gli elementi che puoi vedere tu.
 

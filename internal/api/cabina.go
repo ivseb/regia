@@ -41,7 +41,10 @@ type cabinaRow struct {
 }
 
 type cabinaOut struct {
-	Ranking *portfolio.Ranking `json:"ranking"`
+	Dependencies map[string][]string `json:"dependencies"`
+	ReleaseDates map[string]string   `json:"release_dates"`
+	Actual       map[string]string   `json:"actual"`
+	Ranking      *portfolio.Ranking  `json:"ranking"`
 	// BudgetOrigin: allocation | fiscal_year | plafond (proposto, non ancora collegato) | simulation | manual | none.
 	BudgetOrigin string                            `json:"budget_origin"`
 	Plafond      *cabinaPlafond                    `json:"plafond"`
@@ -180,6 +183,43 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			if it.Score == nil {
 				row.Risk = append(row.Risk, "no_score")
 			}
+		}
+		// Il perimetro è lo stesso insieme di richieste leggibili restituito dalla graduatoria.
+		out.Dependencies = map[string][]string{}
+		out.ReleaseDates = map[string]string{}
+		out.Actual = map[string]string{}
+		deps, err := tx.Query(ctx, `select distinct coalesce(x.request_id,r.source_id)::text,coalesce(y.request_id,r.target_id)::text
+ from relations r join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id and rt.key='depends_on'
+ left join ext_impact x on x.tenant_id=r.tenant_id and x.element_id=r.source_id
+ left join ext_impact y on y.tenant_id=r.tenant_id and y.element_id=r.target_id
+ join elements a on a.tenant_id=r.tenant_id and a.id=r.source_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
+ join elements b on b.tenant_id=r.tenant_id and b.id=r.target_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
+ where coalesce(x.request_id,r.source_id)=any($1::uuid[]) and coalesce(y.request_id,r.target_id)=any($1::uuid[])`, ids)
+		if err != nil {
+			return nil, err
+		}
+		var src, dst string
+		if _, err = pgx.ForEachRow(deps, []any{&src, &dst}, func() error {
+			if src != dst {
+				out.Dependencies[src] = append(out.Dependencies[src], dst)
+			}
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		dates, err := tx.Query(ctx, `select c.request_element_id::text,min(p.planned_for)::text from changes c join release_plans p on p.change_id=c.id and p.tenant_id=c.tenant_id where c.request_element_id=any($1::uuid[]) and p.status='planned' and p.planned_for is not null group by 1`, ids)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = pgx.ForEachRow(dates, []any{&src, &dst}, func() error { out.ReleaseDates[src] = dst; return nil }); err != nil {
+			return nil, err
+		}
+		actual, err := tx.Query(ctx, `select request_id::text,first_day::text from first_production where request_id=any($1::uuid[])`, ids)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = pgx.ForEachRow(actual, []any{&src, &dst}, func() error { out.Actual[src] = dst; return nil }); err != nil {
+			return nil, err
 		}
 		if out.Scenarios, err = s.portfolio.Scenarios(ctx, tx); err != nil {
 			return nil, err

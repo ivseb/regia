@@ -1,3 +1,4 @@
+import { PlanField } from "./Scope";
 // Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /richieste/CHIAVE), valida
 // per tutti i tipi. Desktop: intestazione con titolo modificabile, fase e passaggi; colonna
 // principale con descrizione e schede; colonna laterale stretta con fase, campi, persone,
@@ -46,6 +47,7 @@ import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
 import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./LavoroGestibile";
 import { roleKeys, ruoliApi } from "../ruoliApi";
+import { Benefici } from "./Benefici";
 import { CriteriInVista, RegistraOre } from "./LavoroInVista";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
 import { PeopleRoles } from "./PeopleRoles";
@@ -359,6 +361,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
           <RegistraOre detail={d} />
           {active !== "sintesi" && !req && !project && <Description detail={d} />}
+          {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
           <CriteriInVista detail={d} />
           {/* Nella richiesta, fuori dalla Sintesi, l'assistente sta in fondo: prima ciò che la scheda mostra. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
@@ -1435,6 +1438,7 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   const workFirst = workTypes.isWork(el.type);
   return (
     <>
+      {workFirst && <PlanField key={el.key} item={el.key}/>}
       {workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
       {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
       {el.type === "test_case" ? (

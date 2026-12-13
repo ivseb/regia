@@ -208,6 +208,11 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if actor.MemberID == "" {
 		return nil, nil
 	}
+	// Prima si cercano i ruoli dell'attore. Senza incarichi si evita la scansione delle richieste.
+	var involved bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where member_id=$1 or group_id in (select member_groups($1)))`, actor.MemberID).Scan(&involved); err != nil || !involved {
+		return nil, err
+	}
 	// Le fasi da far avanzare dipendono dalla versione del processo: si leggono una volta per versione.
 	rows, err := tx.Query(ctx, `select distinct e.type_id::text, coalesce(e.process_version_id::text, '')
 		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'

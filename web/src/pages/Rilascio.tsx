@@ -1,3 +1,4 @@
+import { ItemProof, ScopeSummary } from "./Scope";
 // Pagina di un rilascio (/rilasci/$id): gli elementi che contiene, cioè i commit dello stesso
 // servizio fra il rilascio precedente nello stesso ambiente e questo, e le note di rilascio
 // generate, raggruppate in novità, correzioni e altro. Le note si copiano o si scaricano in
@@ -168,6 +169,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
     mutationFn: () => rilasciApi.cancelPlan(p.id, reason.trim()),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({queryKey:["scope"]});
       void qc.invalidateQueries({ queryKey: ["releases"] });
       setCancelling(false);
     },
@@ -295,16 +297,18 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   if (d.plan && d.plan.status !== "released") {
     return (
       <>
-        <NextStepBox d={d} id={id} />
-        <GateBox d={d} />
-        <PlanBody d={d} id={id} />
+        <ScopeSummary d={d}/>
         <Items d={d} id={id} />
+        <NextStepBox d={d} id={id} />
+        <PlanBody d={d} id={id} />
+        <GateBox d={d} />
         <Notes d={d} />
       </>
     );
   }
   return (
     <>
+      <ScopeSummary d={d}/>
       <RegistrazioneAnnullata d={d} />
       {d.arrived?.some(a => !a.current && a.replaced_by) && <section className="flex flex-col gap-1 border-l-4 border-flag bg-sel/30 p-3" data-testid="versione-sostituita">
         <strong>{t("testing.qa.now")}</strong>
@@ -467,7 +471,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
           {t("ondata.rilasci.elementi.senza_ruolo", { nomi: grantorNames(d.grantors, t("ondata.rilasci.ruolo.amministratore")) })}
         </p>
       )}
-      {d.items.length === 0 && <p className="m-0 max-w-2xl text-muted">{t("rilasci.nessun_elemento")}</p>}
+      {d.items.length === 0 && <p className="m-0 max-w-2xl text-muted">{t(d.plan?.status==="planned"?"rilasci.scope.empty":"rilasci.nessun_elemento")}</p>}
       {GROUPS.map((g) => {
         const items = d.items.filter((i) => i.group === g);
         if (items.length === 0) return null;
@@ -475,7 +479,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
           <div key={g} className="flex flex-col gap-1">
             <h3 className="label m-0">{t(`rilasci.gruppo.${g}`)}</h3>
             <ul className="m-0 flex list-none flex-col p-0">
-              {items.map((i) => <ItemRow key={i.id} i={i} id={id} canManage={!!d.can_manage} />)}
+              {items.map((i) => <ItemRow key={i.id} d={d} i={i} id={id} canManage={!!d.can_manage} />)}
             </ul>
           </div>
         );
@@ -492,10 +496,12 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
   const [element, setElement] = useState("");
   const [reason, setReason] = useState("");
   const [done, setDone] = useState("");
+  const optional=d.plan?.status==="planned"&&!d.plan.frozen_at;
   const add = useMutation({
-    mutationFn: () => rilasciApi.addItem(d.plan && d.plan.status === "planned" ? d.plan.id : d.release.id, element, reason.trim()),
+    mutationFn: () => rilasciApi.addItem(d.plan && d.plan.status === "planned" ? d.plan.id : d.release.id, element, reason.trim() || (optional?t("rilasci.scope.plan"):"")),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({queryKey:["scope"]});
       void qc.invalidateQueries({ queryKey: ["releases"] });
       void qc.invalidateQueries({ queryKey: ["certification"] });
       const added = res.items.find((i) => i.id === element);
@@ -512,7 +518,7 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
         add.mutate();
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{t("ondata.rilasci.elementi.aiuto")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t(optional?"rilasci.scope.empty":"ondata.rilasci.elementi.aiuto")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-[260px] flex-[2_1_260px] flex-col gap-1">
           <span className="label">{t("ondata.rilasci.elementi.elemento")}</span>
@@ -520,9 +526,9 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
         </label>
         <label className="flex min-w-[220px] flex-[2_1_220px] flex-col gap-1">
           <span className="label">{t("ondata.rilasci.elementi.motivo")}</span>
-          <input className="field" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ondata.rilasci.elementi.motivo_esempio")} />
+          <input className="field" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(optional?"rilasci.scope.optional":"ondata.rilasci.elementi.motivo_esempio")} />
         </label>
-        <button className="btn btn-primary" disabled={!element || !reason.trim() || add.isPending} data-testid="conferma-aggiungi">
+        <button className="btn btn-primary" disabled={!element || (!optional && !reason.trim()) || add.isPending} data-testid="conferma-aggiungi">
           {t("ondata.rilasci.elementi.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>{t("ondata.rilasci.elementi.chiudi")}</button>
@@ -533,7 +539,7 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
   );
 }
 
-function ItemRow({ i, id, canManage }: { i: ReleaseItem; id: string; canManage: boolean }) {
+function ItemRow({ i, id, canManage, d }: { d:ReleaseDetail; i: ReleaseItem; id: string; canManage: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [removing, setRemoving] = useState(false);
@@ -542,6 +548,7 @@ function ItemRow({ i, id, canManage }: { i: ReleaseItem; id: string; canManage: 
     mutationFn: () => rilasciApi.removeItem(i.manual!.id, reason.trim()),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({queryKey:["scope"]});
       void qc.invalidateQueries({ queryKey: ["releases"] });
       void qc.invalidateQueries({ queryKey: ["certification"] });
     },
@@ -589,6 +596,7 @@ function ItemRow({ i, id, canManage }: { i: ReleaseItem; id: string; canManage: 
         {i.type_name}
         {i.state ? ` · ${i.state}` : ""}
       </span>
+      <ItemProof i={i} d={d}/>
     </li>
   );
 }

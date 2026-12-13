@@ -4,6 +4,13 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.audit.action.portfolio.value.plan": "Obiettivo di beneficio definito",
+  "configurazione.audit.action.portfolio.value.measure": "Risultato dell’investimento registrato",
+  "configurazione.audit.action.portfolio.value.decide": "Decisione sui benefici registrata",
+  "configurazione.audit.action.devsecops.release_plan.freeze": "Perimetro del rilascio consolidato",
+  "configurazione.audit.action.devsecops.release_plan.name": "Nome del rilascio aggiornato",
+  "configurazione.audit.action.devsecops.release_item.confirm": "Inclusione nel rilascio confermata",
+
   "configurazione.audit.action.devsecops.asset_release.create": "Rilascio di un asset pianificato",
   "configurazione.audit.action.devsecops.asset_release.update": "Rilascio di un asset modificato",
   "configurazione.audit.action.devsecops.asset_release.cancel": "Rilascio di un asset annullato",

@@ -235,6 +235,69 @@ func TestRilasciPianificati(t *testing.T) {
 	// --- Il release manager collega il change a una richiesta senza esserne il demand manager.
 	rm.do("PATCH", "/api/v1/devsecops/changes/CHG0099", map[string]any{"request": reqKey}, http.StatusOK)
 
+	// La selezione è atomica, il consolidamento richiede una motivazione per le variazioni.
+	const scope = "/api/v1/devsecops/scope"
+	next := func(version string) string {
+		d := rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": version, "application": "WEB-AR"}, 201)
+		return obj(d["plan"])["id"].(string)
+	}
+	one, two := next("4.0"), next("4.1")
+	rm.do("POST", scope, map[string]any{"action": "assign", "keys": []string{s1, "WEB-987654"}, "plan": one}, 404)
+	if x := rm.do("GET", scope, nil, 200); strings.Contains(jsonString(x), s1) {
+		t.Fatal(x)
+	}
+	rm.do("POST", scope, map[string]any{"action": "assign", "keys": []string{s1, s2}, "plan": one}, 200)
+	reader.do("POST", scope, map[string]any{"action": "freeze", "plan": one}, 403)
+	rm.do("POST", scope, map[string]any{"action": "freeze", "plan": one}, 200)
+	move := map[string]any{"action": "move", "keys": []string{s1}, "plan": two, "from": one}
+	rm.do("POST", scope, move, 422)
+	move["reason"] = "In attesa di collaudo"
+	rm.do("POST", scope, move, 200)
+	if x := rm.do("GET", scope, nil, 200); len(list(x["plans"])) != 2 || !strings.Contains(jsonString(x), s1) || !strings.Contains(jsonString(x), s2) {
+		t.Fatal(x)
+	}
+	rm.do("POST", scope, map[string]any{"action": "confirm", "keys": []string{s1}, "plan": relID, "reason": "Verbale di consegna"}, 200)
+	if x := rm.do("GET", "/api/v1/devsecops/releases/"+relID, nil, 200); !strings.Contains(jsonString(x["items"]), "attested") {
+		t.Fatal(x["items"])
+	}
+
+	// Una lista esplicita distingue le mancanze dal caso di una pipeline senza distinta.
+	manifest := bearerDo(t, hs.URL, tok, "POST", "/api/v1/devsecops/releases", map[string]any{
+		"format": "regia.devsecops/v1", "service": map[string]any{"name": "portale", "application": "WEB-AR"},
+		"environment": "prod", "version": "4.0", "included_keys": []string{s1}, "at": time.Now().UTC().Format(time.RFC3339)}, http.StatusAccepted)
+	delivered := obj(manifest["result"])["id"].(string)
+	published := rm.do("GET", "/api/v1/devsecops/releases/"+delivered, nil, 200)
+	proofs := map[string]any{}
+	for _, v := range list(published["items"]) {
+		item := obj(v)
+		proofs[item["key"].(string)] = item["proof"]
+	}
+	if proofs[s1] != "manifest" || proofs[s2] != "absent" {
+		t.Fatal(proofs)
+	}
+	// Risultati dell'investimento, soglie temporali e decisioni non sovrascrivibili.
+	path := "/api/v1/elements/" + reqKey + "/outcome"
+	admin.do("GET", path, nil, 200)
+	goal := map[string]any{"action": "plan", "metric": "Durata istruttoria", "baseline": 8, "target": 2, "unit": "giorni", "owner": admin.member, "source": "Registro"}
+	reader.do("POST", path, goal, 403)
+	admin.do("POST", path, goal, 200)
+	obs := map[string]any{"action": "measure", "actual": 3.5, "checkpoint": 30, "revision": 1, "evidence": "Campione di 80 pratiche"}
+	admin.do("POST", path, obs, 422)
+	goal["start"] = time.Now().UTC().AddDate(0, 0, -91).Format(time.DateOnly)
+	goal["revision"] = 1
+	admin.do("POST", path, goal, 200)
+	if x := admin.do("GET", "/api/v1/portfolio/checkpoints", nil, 200); !strings.Contains(jsonString(x), reqKey) {
+		t.Fatal(x)
+	}
+	obs["revision"] = 2
+	admin.do("POST", path, obs, 200)
+	admin.do("POST", path, obs, 422)
+	goal["revision"] = 2
+	admin.do("POST", path, goal, 422)
+	decision := map[string]any{"action": "decide", "checkpoint": 30, "decision": "Confermare il percorso"}
+	admin.do("POST", path, decision, 200)
+	admin.do("POST", path, decision, 422)
+
 	// --- Isolamento.
 	adminB.do("GET", "/api/v1/devsecops/releases/"+planID, nil, http.StatusNotFound)
 	if l := adminB.do("GET", "/api/v1/devsecops/releases", nil, http.StatusOK); len(list(l["items"])) != 0 {

@@ -276,6 +276,7 @@ function PhasesPanel({ d }: { d: Dash }) {
   const t = useT();
   const main = d.phases.filter((p) => !p.off_path);
   const off = d.phases.filter((p) => p.off_path);
+  const slowest=d.phases.filter(p=>p.p90!=null&&p.stays>=3).sort((a,b)=>b.p90!-a.p90!)[0];
   const max = Math.max(1, ...d.phases.map((p) => p.count));
   const row = (p: Dash["phases"][number], i?: number, idx = -1) => (
     <tr key={p.name} className="border-b border-hair">
@@ -312,6 +313,10 @@ function PhasesPanel({ d }: { d: Dash }) {
           </tbody>
         </table>
       </div>
+      <details className="my-2 rounded-md border border-hair px-3 py-2 text-sm"><summary className="cursor-pointer font-semibold text-accent">{slowest?`${t("dafare.focus.bottleneck")} · ${slowest.name} · ${days(slowest.p90,t)}`:t("dafare.focus.repeat")+" · "+t("dafare.focus.slow")}</summary>
+       <p className="text-muted">{t("dafare.focus.help")}</p>
+       <div className="overflow-auto"><table className="w-full text-right tabular"><thead><tr><th className="text-left">{t("lavoro.dashboard.phase")}</th><th>{t("dafare.focus.median")}</th><th>P90</th><th>{t("dafare.focus.repeat")}</th></tr></thead>
+       <tbody>{d.phases.filter(p=>p.stays).map(p=><tr key={p.name} className="border-t border-hair"><td className="py-2 text-left">{p.name} · {p.stays}</td><td>{days(p.median,t)}</td><td>{days(p.p90,t)}</td><td>{p.reentries}</td></tr>)}</tbody></table></div></details>
       <Note>{t("lavoro.dashboard.phaseNote")}</Note>
     </Section>
   );

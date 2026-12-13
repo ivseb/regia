@@ -1,3 +1,4 @@
+import { PlanBar, usePlanFilter, PlanSelect } from "./Scope";
 // Board del team (piano, passo 18; ricognizione S05-S06). Colonne = fasi del processo con il
 // limite WIP (evidenziato quando è superato), swimlane per assegnatario, epic o priorità,
 // card nell'ordine manuale. Trascinando una card si cambia fase (secondo il processo: se un
@@ -85,7 +86,8 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   // Selezione multipla per i comandi in blocco (Maiusc, Ctrl/Cmd o la casella; sul telefono «Seleziona»).
-  const order = useMemo(() => (board.data?.cards ?? []).map((c) => c.id), [board.data?.cards]);
+  const planView = usePlanFilter();
+  const order = useMemo(() => (board.data?.cards ?? []).filter(c => planView.accepts(c.key)).map((c) => c.id), [board.data?.cards, planView.accepts]);
   const selection = useSelection(order);
   const [selectMode, setSelectMode] = useState(false);
   useEffect(() => {
@@ -101,13 +103,14 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const cells = useMemo(() => {
     const m = new Map<string, Card[]>();
     for (const c of b?.cards ?? []) {
+      if(!planView.accepts(c.key))continue;
       const k = cellKey(swimlane === "none" ? "" : (c.lane ?? ""), c.col);
       let list = m.get(k);
       if (!list) m.set(k, (list = []));
       list.push(c);
     }
     return m;
-  }, [b?.cards, swimlane]);
+  }, [b?.cards, swimlane,planView.accepts]);
   // Card caricate per colonna e totali: con la board paginata i totali sono quelli esatti del server.
   const loaded = useMemo(() => {
     const n = new Array(b?.columns.length ?? 0).fill(0) as number[];
@@ -115,6 +118,12 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     return n;
   }, [b?.cards, b?.columns.length]);
   const counts = useMemo(() => (b?.paged ? b.columns.map((c) => c.count) : loaded), [b?.paged, b?.columns, loaded]);
+  const visibleCounts = useMemo(() => {
+    if (!planView.filter) return counts;
+    const visible = counts.map(() => 0);
+    for (const card of b?.cards ?? []) if (planView.accepts(card.key)) visible[card.col]++;
+    return visible;
+  }, [planView.filter, planView.accepts, counts, b?.cards]);
   const hasTags = useMemo(() => (b?.cards ?? []).some((c) => !!c.tags?.length), [b?.cards]);
   const row = ROW + (hasTags ? TAG_H : 0);
   const [loadingCol, setLoadingCol] = useState<number | null>(null);
@@ -219,7 +228,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   if (!current) return <NoSpaces />;
 
   const lanes = swimlane === "none" || !b ? [{ key: "", name: "" }] : b.lanes;
-  const canDrag = !!b?.can_work && !narrow;
+  const canDrag = !!b?.can_work && !narrow && !planView.filter;
   return (
     <div className="flex h-[calc(100dvh-49px)] min-h-0 flex-col md:h-dvh">
       <PageHeader
@@ -290,11 +299,12 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         </Link>
         {b && (
           <span className="ml-auto pb-1.5 font-mono text-[11.5px] text-muted tabular">
-            {t("lavoro.board.items", { count: b.paged ? counts.reduce((s, n) => s + n, 0) : b.cards.length })}{b.hidden ? ` · ${t("lavoro.board.hidden", { count: b.hidden })}` : ""}
+            {t("lavoro.board.items", { count: visibleCounts.reduce((s, n) => s + n, 0) })}{b.hidden ? ` · ${t("lavoro.board.hidden", { count: b.hidden })}` : ""}
             {b.truncated ? t("lavoro.board.tooMany") : ""}
           </span>
         )}
       </div>
+      {b&&<PlanBar view={planView} selected={b.cards.filter(c=>selection.sel.has(c.id)&&planView.accepts(c.key)).map(c=>c.key)} clear={selection.clear} editable={b.can_work}/>}
       <QueryBar
         value={draft}
         onChange={setDraft}
@@ -315,7 +325,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         </div>
       )}
       {b && (
-        <BoardGrid b={b} lanes={lanes} cells={cells} counts={counts} loaded={loaded} row={row} loadingCol={loadingCol} onMore={loadMore} onTag={pickTag} swimlane={swimlane} narrow={narrow} canDrag={canDrag} onMove={doMove} onMenu={setMenu}
+        <BoardGrid b={b} lanes={lanes} cells={cells} counts={visibleCounts} loaded={loaded} row={row} loadingCol={loadingCol} onMore={loadMore} onTag={pickTag} swimlane={swimlane} narrow={narrow} canDrag={canDrag} onMove={doMove} onMenu={setMenu}
           sel={selection.sel} selectMode={selectMode} canSelect={b.can_work} onSelect={selection.toggle} />
       )}
       {b?.can_work && <BulkBar ids={[...selection.sel]} space={current} onClear={selection.clear} />}
@@ -466,7 +476,8 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
 
   const startDrag = useCallback((c: Card, e: DragEvent) => {
     dragged.current = c;
-    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("application/x-regia-key", c.key);
+      e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", c.key);
   }, []);
   const endDrag = useCallback(() => {
@@ -486,7 +497,7 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
     [onMove],
   );
 
-  const remaining = (i: number) => (b.paged ? Math.max(0, (counts[i] ?? 0) - (loaded[i] ?? 0)) : 0);
+  const remaining = (i: number) => (b.paged ? Math.max(0, (b.columns[i]?.count ?? 0) - (loaded[i] ?? 0)) : 0);
   const header = (
     <div className="flex gap-3" style={{ minWidth: "min-content" }}>
       {b.columns.map((col, i) => {
@@ -1053,12 +1064,14 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
   const target = sprint ?? b.sprint?.key;
   const [inSprint, setInSprint] = useState(!!target);
   // Dal backlog il dialogo ha il selettore dello sprint (ondata 2): si sceglie dove nasce l'elemento.
+  const [plan,setPlan]=useState("");
   const [sprintPick, setSprintPick] = useState(sprint ?? "");
   // Valori accettati dall'assistente alla creazione (seguito dell'ondata 3 dell'AI).
   const [custom, setCustom] = useState<Record<string, unknown>>({});
   const create = useMutation({
     mutationFn: () =>
       workApi.createItem(spaceKey, {
+        release_plan:plan||undefined,
         type,
         title,
         parent: parent || undefined,
@@ -1073,6 +1086,7 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
       }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: ["work"] });
+      if(plan)void qc.invalidateQueries({queryKey:["scope"]});
       onCreated(el.key);
       onClose();
     },
@@ -1149,6 +1163,7 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
             {t("lavoro.board.inSprint", { key: target })}
           </label>
         )}
+        <PlanSelect value={plan} set={setPlan} creation/>
         <ErrorNote error={create.error} />
         <button className="btn btn-primary self-start" disabled={create.isPending}>
           {t("lavoro.board.create")}

@@ -202,7 +202,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
 }
 
 /** Il collegamento alla pagina giusta per la voce. */
-function Target({ it, className, children }: { it: TodoItem; className: string; children: ReactNode }) {
+export function Target({ it, className, children }: { it: TodoItem; className: string; children: ReactNode }) {
   switch (it.kind) {
     case "claim":
     case "deliverable":

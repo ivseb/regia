@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PlanOverview } from "../Scope";
 // DevSecOps, «Rilasci e certificazioni» (/rilasci): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/relboard.go). Approvato e installato sono due
 // momenti. Sotto: il lavoro non ancora rilasciato e le certificazioni firmate. L'elenco di tutti i rilasci,
@@ -261,6 +263,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
 }
 
 export function RilasciPannello({ aperto }: { aperto?: string }) {
+  const [planning,show]=useState(false);
   const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
   const d = q.data;
   // Che cosa dice il gate di produzione di ogni versione (una sola chiamata per tutto il pannello).
@@ -287,6 +290,12 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
         )
       }
     >
+      <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-hair pb-3">
+        <button className="btn aria-pressed:bg-sel aria-pressed:border-accent" aria-pressed={planning} onClick={()=>show(true)}>{tr("rilasci.scope.plan")}</button>
+        <button className="btn aria-pressed:bg-sel aria-pressed:border-accent" aria-pressed={!planning} onClick={()=>show(false)}>{tr("rilasci.scope.active")}</button>
+        <Link className="btn no-underline" to="/rilasci" search={{elenco:true,stato:"production"}}>{tr("rilasci.scope.history")}</Link>
+      </div>
+      {planning?<PlanOverview/>:<>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
       {d && (
@@ -377,6 +386,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
           </p>
         </>
       )}
+    </>}
     </Pannello>
   );
 }

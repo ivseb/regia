@@ -177,7 +177,7 @@ export type ReportSettings = {
 
 // Cruscotto
 export type Num = { count: number; query: string };
-export type PhaseStat = Num & { name: string; category: string; off_path: boolean; avg_days: number | null; stays: number; wait_days: number | null };
+export type PhaseStat = Num & { name: string; category: string; off_path: boolean; avg_days: number | null; median:number|null;p90:number|null; reentries:number; stays: number; wait_days: number | null };
 export type Slice = Num & { key: string; label: string };
 export type Dashboard = {
   as_of: string;

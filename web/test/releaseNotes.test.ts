@@ -8,7 +8,7 @@ import { notesFileName, releaseName, releaseNotesMarkdown } from "../src/release
 import type { ReleaseDetail, ReleaseItem } from "../src/rilasciApi.ts";
 
 const item = (key: string, title: string, group: ReleaseItem["group"]): ReleaseItem => ({
-  id: key, key, title, type: "story", type_name: "Story", state: "Fatto", state_category: "done", group, commits: 1, continues: false,
+  id: key, key, title, type: "story", type_name: "Story", state: "Fatto", state_category: "done", group, commits: 1, proof:"manifest", continues: false,
 });
 
 const detail = (items: ReleaseItem[], change = true): ReleaseDetail =>
@@ -47,4 +47,10 @@ test("il nome di un rilascio non ripete l'applicazione", () => {
   assert.equal(releaseName("App mobile clienti", "App mobile 3.2.0"), "App mobile 3.2.0");
   assert.equal(releaseName("App mobile clienti", "Rilascio di dicembre"), "App mobile clienti, Rilascio di dicembre");
   assert.equal(releaseName("", "3.2.0"), "3.2.0");
+});
+test("una correlazione temporale o un piano non prova la consegna", () => {
+  const d=detail([item("WEB-1","Dichiarata","new"), {...item("WEB-2","Candidata","new"),proof:"commit"}, {...item("WEB-3","Assente","new"),proof:"absent"}, {...item("WEB-4","Confermata","new"),proof:"attested"}])
+  const text=releaseNotesMarkdown(d,t,day)
+  assert.ok(text.includes("WEB-1") && text.includes("WEB-4"))
+  assert.doesNotMatch(text,/WEB-2|WEB-3/)
 });

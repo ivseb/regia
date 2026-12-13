@@ -159,5 +159,14 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   }
   const handle = (await page.getByRole("slider", { name: "Linea di taglio" }).boundingBox())!;
   expect(handle.height).toBeGreaterThanOrEqual(43.5);
+  // La simulazione non sposta la linea di taglio né riscrive il piano.
+  const simulation = page.getByTestId("simulazione-team");
+  await simulation.locator("summary").first().click();
+  const saved = uniq("Rinvio di due settimane");
+  await simulation.getByRole("spinbutton").fill("2");
+  await simulation.getByRole("textbox", { name: "Salva la simulazione" }).fill(saved);
+  await simulation.getByRole("button", { name: "Salva la simulazione" }).click();
+  await expect(simulation.locator("summary").filter({ hasText: saved })).toBeVisible();
+  await expectNoHorizontalScroll(page);
   await admin.dispose();
 });

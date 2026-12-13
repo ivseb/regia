@@ -25,11 +25,13 @@ export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string)
   if (r.manual) lines.push("", t("rilasci.pianificato.note_a_mano", { nome: r.manual.by ?? "—", quando: day(r.manual.at), motivo: r.manual.reason.replace(/\s+/g, " ").trim() }));
   if (r.change) lines.push("", t("rilasci.note.change", { change: r.change.number }));
   for (const g of NOTE_GROUPS) {
-    const items = d.items.filter((i) => i.group === g);
+    const items = d.items.filter((i) => i.group === g && (planned || i.proof === "manifest" || i.proof === "attested"));
     if (items.length === 0) continue;
     lines.push("", `## ${t(`rilasci.gruppo.${g}`)}`, "");
     for (const i of items) lines.push(`- ${i.title.replace(/\s+/g, " ").trim()} (${i.key})`);
   }
+  const omitted = planned ? 0 : d.items.filter(i=>i.proof!=="manifest" && i.proof!=="attested").length;
+  if (omitted) lines.push("", t("rilasci.scope.omitted",{n:omitted}));
   if (d.items.length === 0) lines.push("", t("rilasci.note.vuote"));
   return lines.join("\n") + "\n";
 }

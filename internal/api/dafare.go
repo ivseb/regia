@@ -883,11 +883,26 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 // teamImpacts: gli impatti di cui l'attore è referente del team (sull'impatto, del team o membro del team)
 // e che aspettano una stima o una decisione del team. Con full anche passaggi disponibili e capacità.
 func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, full bool) ([]todoImpact, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, coalesce(o.name, ''), r.ref, r.title, ap.title,
-		       x.change_kind, x.team_id::text, t.name, x.estimate_effort_days::float8,
+	// Se il membro non ha impatti, evitiamo di pianificare i join sul catalogo e
+	// sulle richieste. La verifica riguarda sia i referenti che i gruppi e i team.
+	const impactRoles = `from ext_impact x
+        left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+        where (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+		               where sh.element_id = x.element_id and sh.tenant_id=x.tenant_id and ro.key in ('team_lead', 'technical_analyst')
+		                 and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		       or t.lead_id = $1
+		       or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $1))`
+	var involved bool
+	if err := tx.QueryRow(ctx, `select exists(select 1 `+impactRoles+`)`, actor.MemberID).Scan(&involved); err != nil || !involved {
+		return []todoImpact{}, err
+	}
+	rows, err := tx.Query(ctx, `with mine as materialized (
+        select x.tenant_id,x.element_id,x.application_id,x.request_id,x.change_kind,x.team_id,x.estimate_effort_days,t.name team_name `+impactRoles+`
+    )
+    select e.id::text, e.ref, e.title, coalesce(o.name, ''), r.ref, r.title, ap.title,
+		       x.change_kind, x.team_id::text, x.team_name, x.estimate_effort_days::float8,
 		       to_char(e.start_at, 'YYYY-MM-DD'), to_char(e.due_at, 'YYYY-MM-DD')
-		from ext_impact x
+		from mine x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -895,15 +910,10 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
 		join options ro on ro.tenant_id = r.tenant_id and ro.id = r.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+
 		where o.name = any($2)
 		  -- N14: la valutazione d'impatto di una richiesta conclusa o respinta non è più una cosa da fare.
 		  and r.resolved_at is null and ro.category not in ('done', 'cancelled')
-		  and (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		               where sh.element_id = e.id and ro.key in ('team_lead', 'technical_analyst')
-		                 and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		       or t.lead_id = $1
-		       or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $1))
 		order by e.due_at nulls last, e.created_at
 		limit 100`, actor.MemberID, preAcceptance)
 	if err != nil {

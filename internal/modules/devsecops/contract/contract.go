@@ -75,6 +75,8 @@ type VulnSummary struct {
 // Release è il registro di un rilascio: in un ambiente, se Environment c'è, altrimenti una versione
 // pubblicata di cui non si sa dove gira.
 type Release struct {
+	// Facoltativo. Elenco completo delle chiavi dichiarate nella versione, anche se vuoto.
+	IncludedKeys  *[]string     `json:"included_keys,omitempty"`
 	Service       Service       `json:"service"`
 	Version       string        `json:"version"`
 	Commit        string        `json:"commit,omitempty"`

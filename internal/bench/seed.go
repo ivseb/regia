@@ -75,6 +75,7 @@ type ids struct {
 
 // SeedOptions descrive il tenant di prova.
 type SeedOptions struct {
+	Profiles int // Account sintetici per prove con sessioni distinte.
 	Members  int // membri totali, incluso il titolare del tenant. Zero mantiene il dataset storico.
 	Slug     string
 	Elements int    // elementi totali del tenant: il 40% business request, il resto dei moduli
@@ -129,7 +130,18 @@ func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error 
 			return fmt.Errorf("servono almeno 300 persone aggiuntive, il tenant ha già %d membri", current)
 		}
 	}
-	if err := seedPeople(ctx, d, x, people); err != nil {
+	if o.Profiles < 0 || o.Profiles > people-30 {
+		return fmt.Errorf("account di prova non compatibili con il numero di membri")
+	}
+	for i := 0; i < o.Profiles; i++ {
+		role := profileRole(i)
+		id, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: o.Slug, Email: fmt.Sprintf("bench%03d@%s.test", i, o.Slug), Name: fmt.Sprintf("Prova %s %03d", role, i), Password: o.Password, Roles: []string{role}})
+		if err != nil {
+			return err
+		}
+		x.members = append(x.members, id)
+	}
+	if err := seedPeople(ctx, d, x, people-o.Profiles); err != nil {
 		return err
 	}
 	log.Info("organico del benchmark", "membri", current+people, "persone_generate", people)

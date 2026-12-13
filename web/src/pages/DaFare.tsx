@@ -30,6 +30,8 @@ import {
 } from "../dafareApi";
 import { Describe } from "./Notifications";
 import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
+import { ScadenzeBenefici } from "./Benefici";
+import { Focus } from "./Priorita";
 import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./DaFareSezioni";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
@@ -91,6 +93,8 @@ export function DaFare() {
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo (L14). */}
             {todayItems.length > 0 && <Today items={todayItems} loading={false} />}
+            <Focus data={data} work={todayItems} />
+            <ScadenzeBenefici />
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
             <DaFareCondizioni items={data.conditions ?? []} />

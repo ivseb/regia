@@ -1,3 +1,4 @@
+import {PlanSelect} from "./pages/Scope";
 // Tastiera e creazione globale (replica/usabilita.md, proposta 10): il pannello «?» con l'elenco
 // delle scorciatoie, il dialogo «+ Crea» (un solo punto per creare qualunque tipo permesso, con i
 // campi essenziali) e le azioni sull'elemento aperto (assegna a me, segui, copia il link,
@@ -181,6 +182,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
       : current === "test_case"
         ? testSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
         : [];
+  const [plan,setPlan]=useState("");
   const withSpace = isWork || current === "document" || current === "test_case";
   // La segnalazione di un rischio ha il suo modulo (descrizione, categoria, valutazione): si apre quello.
   const report = current === "risk_report";
@@ -220,7 +222,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
         }
       }
       if (!isWorkKind(current)) throw new Error("kind");
-      const el: Element = await workApi.createItem(spaceKey, { type: current!, title: name });
+      const el: Element = await workApi.createItem(spaceKey, { type: current!, title: name, release_plan:plan||undefined });
       return { key: el.key };
     },
     onSuccess: (r) => {
@@ -302,6 +304,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
               />
             </label>
           )}
+          {isWork&&<PlanSelect value={plan} set={setPlan} creation/>}
           <ErrorNote error={create.error} />
           <div className={`flex items-center gap-2 ${report ? "hidden" : ""}`}>
             <button className="btn btn-primary" disabled={!canSubmit || create.isPending}>

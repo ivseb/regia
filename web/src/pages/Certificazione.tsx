@@ -482,6 +482,7 @@ function ItemsSection({ c }: { c: Certification }) {
                 <Link to="/e/$key" params={{ key: i.key }} className="font-mono tabular">{i.key}</Link>
                 <span className="min-w-0 break-words">
                   {i.title} <span className="text-[0.9em] text-muted">· {i.type_name || i.type} · {i.state}</span>
+                  {(i.proof || i.manual?.planned) && <strong className="ml-1 text-[0.9em]"> · {t(`rilasci.scope.${i.proof || "planned"}`)}</strong>}
                   {i.manual && <span className="text-[0.9em] text-muted"> · {t("ondata.rilasci.cert.a_mano", { nome: i.manual.by ?? "—" })}</span>}
                 </span>
               </li>

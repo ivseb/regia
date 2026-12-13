@@ -19,7 +19,13 @@ import (
 )
 
 // LoadOptions descrive una misura di carico.
+func profileRole(i int) string {
+	return []string{"editor", "viewer", "portfolio_manager", "architect"}[i%4]
+}
+
 type LoadOptions struct {
+	Profiles    int
+	Pause       time.Duration
 	BaseURL     string
 	Email       string
 	Password    string
@@ -356,6 +362,19 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 		total += s.weight
 	}
 
+	sessions := make([]*client, 0)
+	if o.Profiles < 0 || o.Profiles > o.Concurrency || o.Pause < 0 {
+		return nil, fmt.Errorf("numero di profili o pausa non validi")
+	}
+	for i := 0; i < o.Profiles; i++ {
+		j, _ := cookiejar.New(nil)
+		cc := &client{base: o.BaseURL, http: &http.Client{Jar: j, Transport: tr, Timeout: 30 * time.Second}}
+		_, err := cc.call("POST", "/api/v1/auth/login", map[string]string{"email": fmt.Sprintf("bench%03d@%s", i, strings.TrimPrefix(o.Email, "admin@")), "password": o.Password})
+		if err != nil {
+			return nil, fmt.Errorf("profilo sintetico %d: %w", i, err)
+		}
+		sessions = append(sessions, cc)
+	}
 	var mu sync.Mutex
 	lat := map[string][]time.Duration{}
 	errs := map[string]int{}
@@ -427,8 +446,19 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 		wg.Add(1)
 		go func(seed uint64) {
 			defer wg.Done()
+			worker := c
+			if len(sessions) > 0 {
+				worker = sessions[int(seed)%len(sessions)]
+			}
+
 			r := rand.New(rand.NewPCG(seed, 7))
 			for time.Now().Before(deadline) && ctx.Err() == nil {
+				if o.Pause > 0 {
+					time.Sleep(o.Pause)
+					if time.Now().After(deadline) || ctx.Err() != nil {
+						break
+					}
+				}
 				pick := r.IntN(total)
 				var s scenario
 				for _, s = range scs {
@@ -444,7 +474,7 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 					for p := 0; p < 10 && err == nil; p++ {
 						t0 := time.Now()
 						var res map[string]any
-						res, err = c.call("GET", path, nil)
+						res, err = worker.call("GET", path, nil)
 						d = time.Since(t0)
 						if err == nil {
 							next, _ := res["next"].(string)
@@ -458,7 +488,7 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 					continue
 				}
 				t0 := time.Now()
-				err := s.run(c, r)
+				err := s.run(worker, r)
 				record(s.name, time.Since(t0), err)
 			}
 		}(uint64(w + 1))

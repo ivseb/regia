@@ -264,6 +264,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
         change: change.trim() || undefined, request: request || undefined, planned_for: day || undefined,
         window_start: localToIso(winStart), window_end: localToIso(winEnd) }),
     onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ["scope"] });
       void qc.invalidateQueries({ queryKey: ["releases"] });
       void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
     },

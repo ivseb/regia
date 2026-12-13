@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -153,12 +154,22 @@ func (s *Server) workMove(w http.ResponseWriter, r *http.Request, p *auth.Princi
 }
 
 func (s *Server) workCreateItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in work.ItemInput
+	var in struct {
+		work.ItemInput
+		Plan string `json:"release_plan"`
+	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*engine.Element, error) {
-		return s.work.CreateItem(r.Context(), tx, actorOf(r, p), r.PathValue("key"), in)
+		el, err := s.work.CreateItem(r.Context(), tx, actorOf(r, p), r.PathValue("key"), in.ItemInput)
+		if err == nil && in.Plan != "" {
+			if s.dso == nil {
+				return nil, engine.ErrNotFound
+			}
+			err = s.dso.SetScope(r.Context(), tx, actorOf(r, p), devsecops.ScopeInput{Action: "assign", Plan: in.Plan, Keys: []string{el.Key}})
+		}
+		return el, err
 	})
 }
 

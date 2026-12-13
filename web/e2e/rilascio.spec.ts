@@ -72,7 +72,7 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: uniq("CI"), expires_in_days: 1, scopes: ["devsecops.write"] });
     const r = await page.request.fetch("/api/v1/devsecops/releases", {
       method: "POST", headers: { Authorization: `Bearer ${tok.token}` },
-      data: { format: "regia.devsecops/v1", service: { name: c.commits[0].service }, environment: "prod", version, change_number: change,
+      data: { format: "regia.devsecops/v1", service: { name: c.commits[0].service }, environment: "prod", version, change_number: change, included_keys: [key],
         at: new Date(Date.now() - 3600e3).toISOString() },
     });
     expect(r.ok(), await r.text()).toBeTruthy();

@@ -20,6 +20,7 @@ import { moduleOn } from "../modules";
 import { RoadmapChart } from "./Roadmap";
 import { ZoomSwitch, type Zoom } from "./timeline";
 import { CabinaSeduta } from "./CabinaSeduta";
+import {SimulaPortafoglio} from "./SimulaPortafoglio";
 import { autoCut, evalCut, isApproved, occupants, suggestMove, whyHere, type CutEval, type TeamStat } from "./cabina-calc";
 import { PortfolioTabs } from "./portafoglio-ui";
 import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../pulizia";
@@ -173,6 +174,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
           }}
         />
       )}
+      <SimulaPortafoglio cab={cab} items={items} ev={ev} budget={budget}/>
       <RankList cab={cab} items={items} ev={ev} cut={cut} mandatoryFirst={mandatoryFirst} onCut={setManualCut} onTeam={setTeam} onMove={openMove} />
       <p className="m-0 text-[12.5px] text-muted">
         {t(mandatoryFirst ? "budget.rank.order.mandatory" : "budget.rank.order.plain", { basis: t(`budget.rank.basis.${cab.ranking.settings.estimate_basis}`) })}

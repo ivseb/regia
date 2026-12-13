@@ -604,6 +604,18 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if at.IsZero() {
 		at = s.now()
 	}
+	if r.IncludedKeys != nil {
+		if len(*r.IncludedKeys) > 500 {
+			return nil, engine.Invalid("included_keys", "massimo 500 elementi")
+		}
+		for i, k := range *r.IncludedKeys {
+			k = strings.ToUpper(strings.TrimSpace(k))
+			if k == "" || len(k) > 80 {
+				return nil, engine.Invalid("included_keys", "chiave non valida")
+			}
+			(*r.IncludedKeys)[i] = k
+		}
+	}
 	r.Version, r.Checks, r.At, r.CVEsAtRelease = version, checks, at.UTC(), normSummary(r.CVEsAtRelease)
 	r.Environment = normEnv(r.Environment)
 	r.Service = contract.Service{Name: ref.Name}
@@ -686,6 +698,9 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 			where id = $19 and service_id = $1`, append(args, existing, nullable(actor.MemberID))...)
 	}
 	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.Exec(ctx, `update releases set included_keys=$2 where id=$1`, existing, r.IncludedKeys); err != nil {
 		return nil, err
 	}
 	rc.ID, rc.Changed = existing, true

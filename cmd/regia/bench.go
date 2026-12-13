@@ -28,6 +28,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		slug := fs.String("tenant", "bench", "tenant di prova")
 		n := fs.Int("elements", 1_000_000, "elementi totali del tenant (40% business request, il resto dei moduli)")
 		onlyReq := fs.Bool("only-requests", false, "solo business request, come le prime misure (niente moduli)")
+		profiles := fs.Int("profiles", 0, "account sintetici aggiunti tra i membri")
 		members := fs.Int("members", 0, "membri totali, amministratore incluso (0 aggiunge le consuete 300 persone)")
 		batch := fs.Int("batch", 50_000, "elementi per lotto di COPY (meno su macchine cariche: ogni COPY ha 15 s)")
 		cfg, err := config.Load(fs, args[1:])
@@ -41,7 +42,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		}
 		defer rt.close()
 		t0 := time.Now()
-		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Slug: *slug, Elements: *n, Members: *members, Password: pw, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
+		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Profiles: *profiles, Slug: *slug, Elements: *n, Members: *members, Password: pw, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
 			return err
 		}
 		fmt.Printf("Caricati %d elementi in %s\n", *n, time.Since(t0).Round(time.Second))
@@ -52,6 +53,8 @@ func cmdBench(ctx context.Context, args []string) error {
 		slug := fs.String("tenant", "bench", "tenant di prova")
 		n := fs.Int("elements", 1_000_000, "elementi del tenant")
 		dur := fs.Duration("duration", 60*time.Second, "durata")
+		profiles := fs.Int("profiles", 0, "sessioni con ruoli alternati, preparate da seed --profiles")
+		pause := fs.Duration("pause", 0, "tempo di lettura tra due operazioni")
 		conc := fs.Int("concurrency", 8, "richieste in parallelo")
 		pid := fs.Int("pid", 0, "pid del server, per misurarne la memoria")
 		onlyReq := fs.Bool("only-requests", false, "tenant con sole business request (niente scenari dei moduli)")
@@ -59,7 +62,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
-		rep, err := bench.Load(ctx, bench.LoadOptions{BaseURL: *base, Email: "admin@" + *slug + ".test", Password: pw,
+		rep, err := bench.Load(ctx, bench.LoadOptions{Profiles: *profiles, Pause: *pause, BaseURL: *base, Email: "admin@" + *slug + ".test", Password: pw,
 			Duration: *dur, Concurrency: *conc, Elements: *n, PID: *pid, OnlyRequests: *onlyReq, Only: splitList(*only)})
 		if err != nil {
 			return err

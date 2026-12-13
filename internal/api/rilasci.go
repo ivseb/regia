@@ -17,6 +17,27 @@ import (
 // con le parole chiave, sezioni della certificazione) e la certificazione del rilascio.
 
 func (s *Server) releaseRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/devsecops/scope", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+			if s.dso == nil {
+				return nil, engine.ErrNotFound
+			}
+			return s.dso.ScopeBoard(r.Context(), tx, actorOf(r, p))
+		})
+	}))
+	mux.HandleFunc("POST /api/v1/devsecops/scope", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		var in devsecops.ScopeInput
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+			if s.dso == nil {
+				return nil, engine.ErrNotFound
+			}
+			err := s.dso.SetScope(r.Context(), tx, actorOf(r, p), in)
+			return map[string]bool{"ok": err == nil}, err
+		})
+	}))
 	mux.HandleFunc("GET /api/v1/devsecops/releases/{id}", inTenant(s.dsoRelease))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/production", inTenant(s.dsoElementProduction))
 	mux.HandleFunc("GET /api/v1/devsecops/release-settings", inTenant(s.dsoReleaseSettings))

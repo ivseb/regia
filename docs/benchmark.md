@@ -2,6 +2,10 @@
 
 Data: 2026-11-24 · Macchina: Apple M3, 8 core, 16 GB · Postgres 16 (Homebrew; il pacchetto usa la 18) · Strumento: `regia bench`
 
+## Prova con più profili
+
+In un ambiente locale isolato, `bench seed --members 2000 --profiles 24 --elements 100000` prepara 2.000 membri, inclusi gli account per il carico. Usa la stessa password di prova in seed e load. Dopo l'avvio del server del benchmark, `bench load --profiles 24 --concurrency 24 --pause 900ms --duration 45s --elements 100000` distribuisce le sessioni fra ruoli diversi. Indica URL, tenant e PID del processo come nella prova di base. La pausa simula la lettura tra due operazioni. Ripeti con 4, 12 e 24 sessioni misurando anche il primo accesso, i percentili a regime, il consumo del processo e gli errori. Riporta il sottoinsieme di operazioni usato con `--only`. Questa prova non misura 2.000 accessi contemporanei.
+
 ## I dati
 - Un tenant con **1.000.000 business request** distribuite su tre anni e sugli stati dello stage-gate.
 - Per ogni richiesta: dati della domanda, 4 stakeholder, valore dei campi, 2 voci di storia.

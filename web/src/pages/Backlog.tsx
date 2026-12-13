@@ -1,3 +1,4 @@
+import { PlanBar, usePlanFilter } from "./Scope";
 // Backlog e sprint (piano, passo 18; ricognizione S06): sprint aperti in cima, backlog sotto,
 // tutto nell'ordine manuale. Si trascina per riordinare e per pianificare uno sprint (sul
 // telefono si usa «Sposta in»). Avvio e chiusura sono passaggi del processo dello sprint:
@@ -63,12 +64,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [drop, setDrop] = useState<Drop>(null);
   const d = data.data;
 
+  const planView=usePlanFilter();
   const lists = useMemo(() => {
     const m = new Map<string, BacklogItem[]>([[BACKLOG, []]]);
     for (const s of d?.sprints ?? []) m.set(s.id, []);
-    for (const it of d?.items ?? []) m.get(it.sprint || BACKLOG)?.push(it);
+    for (const it of d?.items ?? []) if(planView.accepts(it.key))m.get(it.sprint || BACKLOG)?.push(it);
     return m;
-  }, [d]);
+  }, [d,planView.accepts]);
 
   // Selezione multipla per i comandi in blocco, nell'ordine in cui le liste sono a schermo.
   const order = useMemo(() => [...(d?.sprints ?? []).flatMap((s) => lists.get(s.id) ?? []), ...(lists.get(BACKLOG) ?? [])].map((i) => i.id), [d?.sprints, lists]);
@@ -142,10 +144,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     sel: selection.sel,
     onSelect: selection.toggle,
     canSelect: !!d?.can_work,
-    canDrag: !!d?.can_work && !narrow,
+    canDrag: !!d?.can_work && !narrow && !planView.filter,
     onTag: (name: string) => onSearch({ spazio: current, q: withLabel(search.q ?? "", name) }),
     onStart: (it: BacklogItem, e: DragEvent) => {
       dragged.current = it;
+      e.dataTransfer.setData("application/x-regia-key", it.key);
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", it.key);
     },
@@ -197,6 +200,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
           </span>
         )}
       </div>
+      {d&&<PlanBar view={planView} selected={d.items.filter(i=>selection.sel.has(i.id)&&planView.accepts(i.key)).map(i=>i.key)} clear={selection.clear} editable={d.can_work}/>}
       <QueryBar
         value={draft}
         onChange={setDraft}

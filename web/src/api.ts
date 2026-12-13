@@ -915,8 +915,10 @@ export type Ranking = {
 export type CabinaRow = { sponsor: string; unit: string; risk: ("late" | "unplanned" | "no_estimate" | "no_score")[]; efforts: { team_id: string; days: number; weeks: number[] }[] };
 export type CabinaPlafond = { id: string; name: string; envelope_cents: number; allocated_cents: number; residual_cents: number; linked: boolean; basis: "envelope" | "residual" };
 export type CabinaTeam = { id: string; name: string; capacity: number[]; base: number[] };
-export type PortfolioScenario = { id: string; name: string; cut: number; budget_cents: number | null; item_keys: string[]; created_by: string | null; created_at: string };
+export type SavedSimulation={request:string;offset:number;overload:number;before:number;outside:number;conflicts:number;affected:number;dates:Record<string,string>};
+export type PortfolioScenario = { simulation?:SavedSimulation; id: string; name: string; cut: number; budget_cents: number | null; item_keys: string[]; created_by: string | null; created_at: string };
 export type Cabina = {
+ dependencies?:Record<string,string[]>;release_dates?:Record<string,string>;actual?:Record<string,string>;
   ranking: Ranking;
   budget_origin: "allocation" | "fiscal_year" | "plafond" | "simulation" | "manual" | "none";
   plafond: CabinaPlafond | null;
@@ -1155,7 +1157,7 @@ export const portfolioApi = {
   rankingFor: (unit?: string, period?: string) => call<Ranking>("GET", `/portfolio/ranking?${qs({ unit, period })}`),
   cabina: (unit?: string, period?: string, budgetCents?: number | null) =>
     call<Cabina>("GET", `/portfolio/cabina?${qs({ unit, period, budget_cents: budgetCents != null ? String(budgetCents) : undefined })}`),
-  saveScenario: (s: { name: string; cut: number; budget_cents: number | null; item_keys: string[] }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
+  saveScenario: (s: { simulation?:SavedSimulation;name: string; cut: number; budget_cents: number | null; item_keys: string[] }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
   deleteScenario: (id: string) => call<void>("DELETE", `/portfolio/scenarios/${q(id)}`),
   sedutaPackage: (id: string) => call<SedutaPackage>("GET", `/portfolio/sedute/${q(id)}/pacchetto`),
   generateVerbale: (id: string, space?: string) => call<VerbaleResult>("POST", `/portfolio/sedute/${q(id)}/verbale`, { space: space ?? "" }),

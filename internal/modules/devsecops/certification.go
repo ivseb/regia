@@ -273,7 +273,9 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	for _, r := range d.Releases {
 		prodOnly = prodOnly || r.Production
 	}
-	seen := map[string]bool{}
+	// Un elemento può comparire su più componenti dello stesso change.
+	// Una prova esplicita prevale sulla semplice correlazione con i commit.
+	seen := map[string]int{}
 	for _, r := range d.Releases {
 		if prodOnly && !r.Production {
 			continue
@@ -287,9 +289,11 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 				d.Hidden++
 				continue
 			}
-			if !seen[it.ID] {
-				seen[it.ID] = true
+			if idx, exists := seen[it.ID]; !exists {
+				seen[it.ID] = len(d.Items)
 				d.Items = append(d.Items, it)
+			} else if prev := d.Items[idx].Proof; it.Proof == "manifest" || (it.Proof == "attested" && prev != "manifest") {
+				d.Items[idx] = it
 			}
 		}
 	}
@@ -308,8 +312,8 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 				d.Hidden++
 				continue
 			}
-			if !seen[it.ID] {
-				seen[it.ID] = true
+			if _, exists := seen[it.ID]; !exists {
+				seen[it.ID] = len(d.Items)
 				d.Items = append(d.Items, it)
 			}
 		}

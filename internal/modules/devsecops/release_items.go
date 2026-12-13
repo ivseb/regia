@@ -40,6 +40,11 @@ func noteGroup(typeKey string) string {
 
 // ReleaseItem è un elemento contenuto in un rilascio.
 type ReleaseItem struct {
+	Proof         string `json:"proof,omitempty"`
+	Evidence      string `json:"evidence,omitempty"`
+	Tests         int    `json:"tests,omitempty"`
+	Passed        int    `json:"passed,omitempty"`
+	Failed        int    `json:"failed,omitempty"`
 	ID            string `json:"id"`
 	Key           string `json:"key"`
 	Title         string `json:"title"`
@@ -65,9 +70,10 @@ type ReleaseWindow struct {
 
 // ReleaseDetail è la risposta di GET /api/v1/devsecops/releases/{id}.
 type ReleaseDetail struct {
-	Release ReleaseView   `json:"release"`
-	Window  ReleaseWindow `json:"window"`
-	Items   []ReleaseItem `json:"items"`
+	Removed []ScopeRemoval `json:"removed,omitempty"`
+	Release ReleaseView    `json:"release"`
+	Window  ReleaseWindow  `json:"window"`
+	Items   []ReleaseItem  `json:"items"`
 	// Hidden: elementi del rilascio che chi guarda non può leggere (solo il numero).
 	Hidden int `json:"hidden"`
 	// Commits: commit legati a un elemento nella finestra (anche quelli degli elementi nascosti).
@@ -125,7 +131,11 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		plan = &plans[0]
 		if plan.ReleaseID == nil {
-			return s.planDetail(ctx, tx, actor, plan)
+			out, err := s.planDetail(ctx, tx, actor, plan)
+			if err != nil {
+				return nil, err
+			}
+			return out, s.scopeContext(ctx, tx, actor, out)
 		}
 		if rels, err = loadReleases(ctx, tx, "r.id = $1", *plan.ReleaseID); err != nil {
 			return nil, err
@@ -165,6 +175,9 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 			continue
 		}
 		out.Items = append(out.Items, it)
+	}
+	if err := s.scopeContext(ctx, tx, actor, out); err != nil {
+		return nil, err
 	}
 	if err := releaseSecurity(ctx, tx, out); err != nil {
 		return nil, err
@@ -389,6 +402,10 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !found {
 			items = append(items, m)
 		}
+	}
+	items, err = withInclusion(ctx, tx, releaseID, items)
+	if err != nil {
+		return nil, w, 0, err
 	}
 	if items, err = s.hideUnreadable(ctx, tx, actor, items); err != nil {
 		return nil, w, 0, err

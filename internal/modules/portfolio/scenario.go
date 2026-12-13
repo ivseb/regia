@@ -16,29 +16,42 @@ import (
 
 // Scenario è una linea di taglio della graduatoria con un nome (migrazione 0059): quante richieste
 // stanno sopra la linea e con quale budget. Si confronta con un altro nella cabina di portafoglio.
+type Simulation struct {
+	Request   string            `json:"request"`
+	Offset    int               `json:"offset"`
+	Overload  float64           `json:"overload"`
+	Before    float64           `json:"before"`
+	Outside   float64           `json:"outside"`
+	Affected  int               `json:"affected"`
+	Conflicts int               `json:"conflicts"`
+	Dates     map[string]string `json:"dates"`
+}
+
 type Scenario struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Cut         int       `json:"cut"`
-	BudgetCents *int64    `json:"budget_cents"`
-	ItemKeys    []string  `json:"item_keys"`
-	CreatedBy   *string   `json:"created_by"`
-	CreatedAt   time.Time `json:"created_at"`
+	Simulation  *Simulation `json:"simulation,omitempty"`
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Cut         int         `json:"cut"`
+	BudgetCents *int64      `json:"budget_cents"`
+	ItemKeys    []string    `json:"item_keys"`
+	CreatedBy   *string     `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
 }
 
 // ScenarioInput è lo scenario da salvare.
 type ScenarioInput struct {
-	Name        string   `json:"name"`
-	Cut         int      `json:"cut"`
-	BudgetCents *int64   `json:"budget_cents"`
-	ItemKeys    []string `json:"item_keys"`
+	Simulation  *Simulation `json:"simulation,omitempty"`
+	Name        string      `json:"name"`
+	Cut         int         `json:"cut"`
+	BudgetCents *int64      `json:"budget_cents"`
+	ItemKeys    []string    `json:"item_keys"`
 }
 
 const maxScenarios = 20
 
 // Scenarios elenca gli scenari salvati, i più recenti per ultimi.
 func (s *Service) Scenarios(ctx context.Context, tx pgx.Tx) ([]Scenario, error) {
-	rows, err := tx.Query(ctx, `select p.id::text, p.name, p.cut, p.budget_cents, p.item_keys, m.display_name, p.created_at
+	rows, err := tx.Query(ctx, `select p.simulation,p.id::text, p.name, p.cut, p.budget_cents, p.item_keys, m.display_name, p.created_at
 		from portfolio_scenarios p left join members m on m.tenant_id = p.tenant_id and m.id = p.created_by
 		order by p.created_at, p.id`)
 	if err != nil {
@@ -69,6 +82,16 @@ func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.BudgetCents != nil && *in.BudgetCents < 0 {
 		return nil, engine.InvalidCode("validation.not_negative", "budget_cents", "il budget non può essere negativo")
 	}
+	if v := in.Simulation; v != nil {
+		if len(v.Request) > 80 || v.Offset < -52 || v.Offset > 52 || len(v.Dates) > rankLimit || v.Outside < 0 || v.Before < 0 || v.Overload < 0 {
+			return nil, engine.Invalid("simulation", "parametri dello scenario non validi")
+		}
+		for key, day := range v.Dates {
+			if _, err := time.Parse(time.DateOnly, day); err != nil || len(key) > 80 {
+				return nil, engine.Invalid("simulation", "data prevista non valida")
+			}
+		}
+	}
 	if in.ItemKeys == nil {
 		in.ItemKeys = []string{}
 	}
@@ -81,11 +104,11 @@ func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.InvalidParams("validation.portfolio.scenario_limit", "name", map[string]any{"max": maxScenarios}, "al massimo %d scenari: eliminane uno", maxScenarios)
 	}
 	var kept string
-	err := tx.QueryRow(ctx, `insert into portfolio_scenarios (tenant_id, id, name, cut, budget_cents, item_keys, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)
+	err := tx.QueryRow(ctx, `insert into portfolio_scenarios (tenant_id, id, name, cut, budget_cents, item_keys, created_by,simulation)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6,$7)
 		on conflict (tenant_id, lower(name)) do update set name = excluded.name, cut = excluded.cut, budget_cents = excluded.budget_cents,
-			item_keys = excluded.item_keys, created_by = excluded.created_by, created_at = now()
-		returning id::text`, db.NewID(), in.Name, in.Cut, in.BudgetCents, in.ItemKeys, nullable(actor.MemberID)).Scan(&kept)
+			simulation=excluded.simulation,item_keys = excluded.item_keys, created_by = excluded.created_by, created_at = now()
+		returning id::text`, db.NewID(), in.Name, in.Cut, in.BudgetCents, in.ItemKeys, nullable(actor.MemberID), in.Simulation).Scan(&kept)
 	if err != nil {
 		return nil, err
 	}

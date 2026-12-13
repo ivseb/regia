@@ -43,8 +43,11 @@ type PhaseStat struct {
 	Count    int    `json:"count"`
 	Query    string `json:"query"`
 	// AvgDays: tempo medio di attraversamento (permanenze concluse); Stays quante.
-	AvgDays *float64 `json:"avg_days"`
-	Stays   int      `json:"stays"`
+	AvgDays   *float64 `json:"avg_days"`
+	Median    *float64 `json:"median"`
+	P90       *float64 `json:"p90"`
+	Reentries int      `json:"reentries"`
+	Stays     int      `json:"stays"`
 	// WaitDays: da quanto, in media, le richieste ora nella fase vi si trovano.
 	WaitDays *float64 `json:"wait_days"`
 }
@@ -434,8 +437,9 @@ func (s *Service) phases(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE st
 		return err
 	}
 	type acc struct {
-		count, stays int
-		avg, wait    *float64
+		count, stays           int
+		avg, wait, median, p90 *float64
+		reentries              int
 	}
 	by := map[string]*acc{}
 	get := func(name string) *acc {
@@ -478,17 +482,27 @@ func (s *Service) phases(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE st
 			from activities a join req on req.id = a.element_id
 			where a.kind = 'state'
 		)
-		select mv.phase, count(*), avg(extract(epoch from (mv.at - coalesce(mv.prev, req.created_at))) / 86400)
+		select mv.phase, count(*), avg(extract(epoch from (mv.at - coalesce(mv.prev, req.created_at))) / 86400),
+ percentile_cont(0.5) within group(order by extract(epoch from (mv.at-coalesce(mv.prev,req.created_at)))/86400),
+ percentile_cont(0.9) within group(order by extract(epoch from (mv.at-coalesce(mv.prev,req.created_at)))/86400),
+ count(*)-count(distinct mv.element_id)
 		from mv join req on req.id = mv.element_id
 		where mv.phase is not null
 		group by mv.phase`, args...)
 	if err != nil {
 		return err
 	}
-	var avg *float64
-	if _, err := pgx.ForEachRow(rows, []any{&name, &n, &avg}, func() error {
+	var avg, md, slow *float64
+	var reentries int
+	if _, err := pgx.ForEachRow(rows, []any{&name, &n, &avg, &md, &slow, &reentries}, func() error {
 		a := get(name)
 		a.stays = n
+		a.reentries = reentries
+		if md != nil && slow != nil {
+			mid, high := round1(*md), round1(*slow)
+			a.median = &mid
+			a.p90 = &high
+		}
 		if avg != nil {
 			v := round1(*avg)
 			a.avg = &v
@@ -501,7 +515,7 @@ func (s *Service) phases(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE st
 	for _, st := range t.States {
 		a := get(st.Name)
 		d.Phases = append(d.Phases, PhaseStat{Name: st.Name, Category: st.Category, OffPath: st.OffPath, Count: a.count,
-			Query: q("fase: " + quote(st.Name)), AvgDays: a.avg, Stays: a.stays, WaitDays: a.wait})
+			Query: q("fase: " + quote(st.Name)), AvgDays: a.avg, Stays: a.stays, WaitDays: a.wait, Median: a.median, P90: a.p90, Reentries: a.reentries})
 	}
 	return nil
 }

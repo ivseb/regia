@@ -8,6 +8,11 @@ import type { ManualDecl, Release, VulnSummary } from "./devsecopsApi";
 export type NoteGroup = "new" | "fix" | "other";
 
 export type ReleaseItem = {
+  proof?: "manifest" | "attested" | "commit" | "unknown" | "absent";
+  evidence?: string;
+  tests?: number;
+  passed?: number;
+  failed?: number;
   id: string;
   key: string;
   title: string;
@@ -23,10 +28,10 @@ export type ReleaseItem = {
   manual?: ManualLink;
 };
 
-export type ManualLink = { id: string; by: string | null; at: string; reason: string };
+export type ManualLink = { planned?: boolean; baseline?: boolean; id: string; by: string | null; at: string; reason: string };
 
 /** Rilascio pianificato dal release manager (devsecops/plans.go). */
-export type ReleasePlan = {
+export type ReleasePlan = { frozen_at?: string; display_name?: string;
   id: string;
   version: string;
   application_id: string | null;
@@ -158,7 +163,7 @@ export type AssetReleaseInput = {
   reason?: string;
 };
 
-export type ReleaseDetail = {
+export type ReleaseDetail = { removed?: {key:string;reason:string;baseline:boolean;at:string}[];
   release: Release;
   /** Quando esce: dal change o dal piano (L26). */
   finestra?: Finestra | null;

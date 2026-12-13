@@ -218,7 +218,7 @@ export type MyItem = {
   tags?: Tag[];
 };
 
-export type ItemInput = { type: string; title: string; parent?: string; assignee_id?: string; sprint?: string; fields?: Record<string, unknown>; top?: boolean };
+export type ItemInput = { release_plan?: string; type: string; title: string; parent?: string; assignee_id?: string; sprint?: string; fields?: Record<string, unknown>; top?: boolean };
 export type SprintInput = { title?: string; goal?: string; start?: string; end?: string };
 
 const sp = (key: string) => `/work/spaces/${q(key)}`;
