@@ -2,6 +2,11 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-ondata-compiti-b";
 
 export default {
+  "configurazione.audit.action.responsibilities.rules": "Responsibility rules updated",
+  "configurazione.audit.action.responsibilities.review": "Administrative action reviewed",
+  "configurazione.audit.action.responsibilities.tom": "Program and stream roles prepared",
+  "configurazione.audit.action.devsecops.release_plan.duty": "Release window duties updated",
+
   "configurazione.audit.action.portfolio.value.plan": "Benefit target set",
   "configurazione.audit.action.portfolio.value.measure": "Investment outcome recorded",
   "configurazione.audit.action.portfolio.value.decide": "Decision on benefits recorded",

@@ -90,7 +90,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "titolo", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
 	if ap != nil {
 		ap.SeparateRequester(ApprovalSubject)
-		// K9: su un documento non c'è «Persone e ruoli»; revisore e approvatore si scelgono in «Documento controllato».
+		approval.RegisterPreparers(ApprovalSubject, `select v.author_id from page_versions v
+ where v.tenant_id=rq.tenant_id and v.element_id=rq.element_id and v.version=rq.controlled_version`)
 		approval.RegisterRoleHomes(TypePage, map[string]string{RoleReviewer: "control", RoleApprover: "control"})
 	}
 	eng.QueryField(engine.QueryField{

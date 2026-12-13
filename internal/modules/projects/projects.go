@@ -35,6 +35,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/platform/rbac"
 )
 
 const (
@@ -195,6 +196,9 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 	}
 	if ok, err := canConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
 		return ok, err
+	}
+	if rules, err := rbac.Governance(ctx, tx); err != nil || rules.Mandates {
+		return false, err
 	}
 	if !actor.Has("element.write") || !engine.IsUUID(actor.MemberID) {
 		return false, nil

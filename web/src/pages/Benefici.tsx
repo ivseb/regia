@@ -8,6 +8,8 @@ import { EntitySelect } from "../select";
 import { tr as t } from "../i18n/core";
 
 type Check = {
+  approval_id?: string | null;
+  mine?: boolean;
   day: number;
   due: string | null;
   ready: boolean | null;
@@ -31,6 +33,8 @@ type Plan = {
   steps: Check[];
 };
 type Outcome = {
+  formal: boolean;
+  office: boolean;
   plan: Plan | null;
   production: string | null;
   created: string;
@@ -68,7 +72,8 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
   const responsible =
     owner ||
     v?.owner ||
-    detail.stakeholders.find((s) => s.role === "sponsor")?.member_id ||
+    detail.stakeholders.find((s) => s.role === "data_owner")?.member_id ||
+    detail.stakeholders.find((s) => s.role === "business_owner")?.member_id ||
     me;
   const lead = x?.production
     ? Math.floor(
@@ -126,7 +131,12 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
             {v.steps.map((c) => {
               const due =
                 c.ready && c.actual === null && (v.owner === me || x?.admin);
-              const decide = c.actual !== null && !c.decision && x?.can_decide;
+              const decide =
+                c.actual !== null &&
+                !c.decision &&
+                !c.approval_id &&
+                (!c.mine || x?.office) &&
+                x?.can_decide;
               const goal =
                 c.actual !== null &&
                 (v.target - v.baseline) * (c.actual - v.target) >= 0;
@@ -153,7 +163,18 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
                         </p>
                       ) : (
                         <p className="my-1 text-muted">
-                          {t("dafare.value.awaitDecision")}
+                          {c.approval_id ? (
+                            <Link
+                              to="/approvazioni"
+                              className="text-accent underline"
+                            >
+                              {t("progetti.governance.approval")}
+                            </Link>
+                          ) : c.mine && !x?.office ? (
+                            t("progetti.governance.measured")
+                          ) : (
+                            t("dafare.value.awaitDecision")
+                          )}
                         </p>
                       )}
                     </>
@@ -259,6 +280,9 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
           )}
           <label className={field}>
             {t("dafare.value.owner")}
+            <span className="text-xs text-muted">
+              {t("progetti.governance.author")}
+            </span>
             <EntitySelect kind="member" value={responsible} onChange={pick} />
           </label>
           <label className={field}>

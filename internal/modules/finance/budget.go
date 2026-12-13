@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -981,4 +982,25 @@ func money(c int64) string {
 // commitCheckWithLines è commitCheck per una versione già caricata.
 func (s *Service) commitCheckWithLines(ctx context.Context, tx pgx.Tx, b *Budget) error {
 	return s.commitCheck(ctx, tx, b.ID, *b.AllocationID)
+}
+
+func (s *Service) PreviewTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, in TransferInput) (*approval.Route, error) {
+	if e := requireWrite(a); e != nil {
+		return nil, e
+	}
+	if in.AmountCents <= 0 || s.ap == nil {
+		return nil, engine.Invalid("amount", "Importo non valido")
+	}
+	var id string
+	if err := tx.QueryRow(ctx, `select b.element_id from budget_lines l join budgets b on b.tenant_id=l.tenant_id and b.id=l.budget_id where l.id::text=$1`, in.FromLineID).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.ErrNotFound
+		}
+		return nil, err
+	}
+	el, e := s.eng.Get(ctx, tx, a, id)
+	if e != nil {
+		return nil, e
+	}
+	return s.ap.Preview(ctx, tx, a, el, PolicyTransfer, in.AmountCents)
 }

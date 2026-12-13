@@ -524,7 +524,8 @@ func memberPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	return rbac.Expand(append(perms, extra...)), nil
+	rules, err := rbac.Governance(ctx, tx)
+	return rules.Permissions(append(perms, extra...)), err
 }
 
 func hasWrite(perms []string) bool {

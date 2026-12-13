@@ -163,7 +163,12 @@ export type AssetReleaseInput = {
   reason?: string;
 };
 
-export type ReleaseDetail = { removed?: {key:string;reason:string;baseline:boolean;at:string}[];
+export type ReleaseDetail = {
+  office?: boolean;
+  change_managers?: string[];
+  operations?: string[];
+  duties?: {duty: string; member: string; name: string; active: boolean; backup: string; substitute: string; available: boolean}[];
+  removed?: {key:string;reason:string;baseline:boolean;at:string}[];
   release: Release;
   /** Quando esce: dal change o dal piano (L26). */
   finestra?: Finestra | null;

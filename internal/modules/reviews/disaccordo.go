@@ -76,7 +76,7 @@ func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (a
 
 // decidesDispute: l'attore è il livello sopra (o amministra l'organizzazione).
 func decidesDispute(p *perms, r *reviewRow) bool {
-	return p.admin || (p.member != "" && p.member == disputeLead(r))
+	return p.admin || (!(p.independent && p.conflict) && p.member != "" && p.member == disputeLead(r))
 }
 
 // disputeOf legge il disaccordo della valutazione (nil se non c'è).

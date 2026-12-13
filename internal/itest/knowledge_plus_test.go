@@ -162,6 +162,8 @@ func TestKnowledgePlus(t *testing.T) {
 	adminB.do("POST", "/api/v1/kb/threads/"+thID+"/resolve", nil, http.StatusNotFound)
 
 	// --- Documento controllato e conferma di lettura -----------------------------------------
+	adminA.do("POST", "/api/v1/admin/responsibilities", map[string]any{"action": "rules", "note": "Documenti con firme indipendenti", "rules": map[string]bool{"controlled_docs": true}}, 200)
+	autore.do("PUT", "/api/v1/kb/pages/"+key+"/control", map[string]any{"controlled": true, "reviewers": []string{revisore.member}, "approvers": []string{revisore.member}}, 422)
 	ctl := autore.do("PUT", "/api/v1/kb/pages/"+key+"/control", map[string]any{"controlled": true, "review_months": 12,
 		"reviewers": []string{revisore.member}, "approvers": []string{approvatore.member}}, http.StatusOK)
 	// Nel pubblico può esserci chi legge lo spazio: Sola (viewer) sì, ma l'amministratore del

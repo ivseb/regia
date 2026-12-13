@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/work"
 )
@@ -57,14 +58,20 @@ type Ref struct {
 
 // Phase è una fase del piano, con le date dell'inviluppo delle sue voci.
 type Phase struct {
-	ID            string  `json:"id"`
-	Name          string  `json:"name"`
-	Ordinal       int     `json:"ordinal"`
-	GateEnabled   bool    `json:"gate_enabled"`
-	GateStatus    string  `json:"gate_status"` // open | pending | approved | rejected
-	GateRequestID *string `json:"gate_request_id"`
+	Route           *approval.Route `json:"route,omitempty"`
+	Waiver          string          `json:"waiver,omitempty"`
+	StructureLocked bool            `json:"structure_locked,omitempty"`
+	NoMandate       bool            `json:"no_mandate,omitempty"`
+	Frozen          bool            `json:"frozen,omitempty"`
+	Administrative  bool            `json:"administrative,omitempty"`
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	Ordinal         int             `json:"ordinal"`
+	GateEnabled     bool            `json:"gate_enabled"`
+	GateStatus      string          `json:"gate_status"` // open | pending | approved | rejected
+	GateRequestID   *string         `json:"gate_request_id"`
 	// Chi decide il cancello: gli approvatori in attesa (in approvazione); chi ha deciso, quando e con
-	// quale commento (approvato o respinto); lo sponsor del progetto (da chiedere).
+	// quale commento (approvato o respinto); l’iter effettivo (da chiedere).
 	GateDeciders  []string   `json:"gate_deciders"`
 	GateDecidedBy *string    `json:"gate_decided_by,omitempty"`
 	GateDecidedAt *time.Time `json:"gate_decided_at,omitempty"`
@@ -203,7 +210,7 @@ func (s *Service) GetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	if err := s.openGateBody(ctx, tx, el, p.Phases); err != nil {
+	if err := s.openGateBody(ctx, tx, actor, el, p); err != nil {
 		return nil, err
 	}
 	if err := s.limitPlan(ctx, tx, actor, p, nil); err != nil {
@@ -360,14 +367,14 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	if h.Deadline != nil {
 		h.Target, h.TargetKind = h.Deadline, "project"
 	}
-	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model
+	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model,waiver
 		from plan_phases where project_id = $1 order by ordinal, created_at`, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	if p.Phases, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Phase, error) {
 		var ph Phase
-		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel)
+		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel, &ph.Waiver)
 		return ph, err
 	}); err != nil {
 		return nil, err

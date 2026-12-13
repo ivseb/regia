@@ -114,6 +114,7 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
       )}
       {!edit && <p className="m-0 text-[12.5px] text-muted">{t("continuita.biaSection.readOnly")}</p>}
       {/* Chi approva, per chi non può: la BIA non resta ferma senza che si sappia a chi chiedere. */}
+      {view.can.conflict && view.state_category === "in_progress" && <p className="text-sm text-flag">{t("progetti.governance.bia")}</p>}
       {!view.can.approve && view.state_category !== "done" && <ChiPuoFarlo perm="continuity.approve" what={t("chifacosa.what.biaApprove")} />}
 
       {/* Griglia: sul telefono scorre dentro il suo riquadro, non la pagina. */}

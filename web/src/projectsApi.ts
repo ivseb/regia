@@ -73,6 +73,12 @@ export type Phase = {
   gate_comment?: string;
   /** Da chiedere (o respinto): lo sponsor del progetto, che di norma decide. */
   gate_sponsors?: string[];
+  structure_locked?: boolean;
+  frozen?: boolean;
+  no_mandate?: boolean;
+  administrative?: boolean;
+  waiver?: string;
+  route?: DecisionRoute;
   /** Cancello previsto dal modello del piano: per spegnerlo serve una motivazione. */
   gate_from_model?: boolean;
   /** In approvazione: da quando aspetta, l'organo che decide con i suoi membri e la prossima seduta in cui il progetto è all'ordine del giorno. */
@@ -818,6 +824,7 @@ export const projectsApi = {
   updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number; reason?: string }) => call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
   deletePhase: (id: string) => call<void>("DELETE", `/plan-phases/${q(id)}`),
   /** Chiede l'approvazione del cancello della fase (motore delle approvazioni). */
+  requestWaiver: (id: string, reason: string) => call<Phase>("POST", `/plan-phases/${q(id)}/waiver`, {reason}),
   requestGate: (id: string) => call<Phase>("POST", `/plan-phases/${q(id)}/gate`),
 
   baselines: (ref: string) => call<{ items: Baseline[] }>("GET", `/projects/${q(ref)}/baselines`),
@@ -934,4 +941,21 @@ export const projectKeys = {
   candidates: (ref: string) => ["project-dep-candidates", ref] as const,
   contracts: (id: string) => ["plan-item-contracts", id] as const,
   incoming: (space: string, weeks: number) => ["projects-incoming", space, weeks] as const,
+};
+
+export type DecisionRoute = {
+  limit?: number;
+  gap: boolean;
+  entries: {
+    step: number;
+    role?: string;
+    kind: "role" | "member" | "group" | "body";
+    label: string;
+    mode: string;
+    names: string[];
+    substitutes: string[];
+    excluded: number;
+    quorum?: number;
+    gap: boolean;
+  }[];
 };

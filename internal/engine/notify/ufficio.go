@@ -14,6 +14,7 @@ const KindByAdmin = "by_admin"
 func init() {
 	Kinds = append(Kinds, KindByAdmin)
 	i18n.Register(map[string]i18n.Msg{
+		"notify.by_admin.review_needed": {It: "Intervento amministrativo da riesaminare in Persone e accessi, Ruoli.", En: "Review an administrative action under People and access, Roles."},
 		"notify.by_admin.plain": {It: "{actor} ha agito d'ufficio, da amministratore, su {key}, al posto di chi doveva farlo — {in_place_of}",
 			En: "{actor} acted, as administrator, on {key} in place of whoever had to do it — {in_place_of}"},
 		"notify.by_admin": {It: "{actor} ha agito d'ufficio, da amministratore, su {key}, al posto di chi doveva farlo — {in_place_of}: «{reason}»",

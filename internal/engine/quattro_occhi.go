@@ -165,7 +165,11 @@ func memberActor(ctx context.Context, tx pgx.Tx, memberID string) (Actor, error)
 		select unnest(r.permissions) p from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		where ra.space_id is null and (ra.member_id = $1::uuid or ra.group_id in (select member_groups($1::uuid)))) x`, memberID).Scan(&perms)
-	return Actor{MemberID: memberID, Permissions: rbac.Expand(perms)}, err
+	if err != nil {
+		return Actor{}, err
+	}
+	rules, err := rbac.Governance(ctx, tx)
+	return Actor{MemberID: memberID, Permissions: rules.Permissions(perms)}, err
 }
 
 // approvers elenca i membri che possono approvare la proposta: chi configura lo stesso oggetto,
@@ -358,13 +362,25 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		return &Submission{Applied: true, Value: v}, err
 	}
 	if actor.Has(permTenantAdminKey) {
+		if ActsAsAdmin(actor) {
+			rules, e := rbac.Governance(ctx, tx)
+			if e != nil {
+				return nil, e
+			}
+			if rules.ConfigReason && ByAdminReasonOf(ctx) == "" {
+				return nil, ErrByAdminReason("")
+			}
+			if e = QueueAdminReview(ctx, tx, actor, "config.change.skipped · "+kind+" · "+key, "", ByAdminReasonOf(ctx)); e != nil {
+				return nil, e
+			}
+		}
 		v, err := h.Apply(ctx, tx, actor, key, raw)
 		if err != nil {
 			return nil, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"sensitive_kind": kind, "area": h.Area, "kind": h.ObjectKind, "key": key, "four_eyes": "skipped"}}); err != nil {
+			Payload: map[string]any{"sensitive_kind": kind, "area": h.Area, "kind": h.ObjectKind, "key": key, "four_eyes": "skipped", "reason": ByAdminReasonOf(ctx)}}); err != nil {
 			return nil, err
 		}
 		return &Submission{Applied: true, Value: v}, nil

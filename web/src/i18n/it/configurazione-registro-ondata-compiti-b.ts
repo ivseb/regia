@@ -4,6 +4,11 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.audit.action.responsibilities.rules": "Regole delle responsabilità aggiornate",
+  "configurazione.audit.action.responsibilities.review": "Intervento amministrativo riesaminato",
+  "configurazione.audit.action.responsibilities.tom": "Incarichi per programma e stream predisposti",
+  "configurazione.audit.action.devsecops.release_plan.duty": "Responsabilità della finestra di rilascio aggiornata",
+
   "configurazione.audit.action.portfolio.value.plan": "Obiettivo di beneficio definito",
   "configurazione.audit.action.portfolio.value.measure": "Risultato dell’investimento registrato",
   "configurazione.audit.action.portfolio.value.decide": "Decisione sui benefici registrata",

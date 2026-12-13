@@ -81,6 +81,7 @@ type Attachment struct {
 
 // Can dice cosa può fare l'attore.
 type Can struct {
+	Conflict    bool     `json:"conflict,omitempty"`
 	AnswerAll   bool     `json:"answer_all"` // tutte le sezioni
 	Sections    []string `json:"sections"`   // sezioni assegnate a lui (se non tutte)
 	Assign      bool     `json:"assign"`
@@ -295,7 +296,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	if err != nil {
 		return nil, err
 	}
-	v.Can = Can{IsTeam: p.team || p.lead, IsOwner: p.owner, Sections: []string{}}
+	v.Can = Can{Conflict: p.independent && p.conflict && (p.team || p.lead), IsTeam: p.team || p.lead, IsOwner: p.owner, Sections: []string{}}
 	switch r.Stage {
 	case StageCompile, StageClarification:
 		v.Can.AnswerAll = p.owner || p.team

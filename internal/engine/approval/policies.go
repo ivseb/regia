@@ -832,6 +832,9 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := snapshot(ctx, tx, actor.MemberID, "id = $1", id); err != nil {
 		return nil, err
 	}
+	if err := publicationCoverage(ctx, tx, actor, next); err != nil {
+		return nil, err
+	}
 	raw, _ := json.Marshal(next)
 	if _, err := tx.Exec(ctx, `update approval_policies set rules = $2 where id = $1`, id, raw); err != nil {
 		return nil, err
@@ -876,6 +879,9 @@ func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	id := db.NewID()
+	if err := publicationCoverage(ctx, tx, actor, next); err != nil {
+		return nil, err
+	}
 	raw, _ := json.Marshal(next)
 	if _, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, stage, rules, updated_at, updated_by)
 		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, id, name, stage, raw, nullable(actor.MemberID)); err != nil {

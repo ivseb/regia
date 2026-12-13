@@ -53,6 +53,9 @@ func (s *Service) CreatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	if err = protectStructure(ctx, tx, actor, p.ID, "", in.Ordinal, false); err != nil {
+		return nil, err
+	}
 	name, err := phaseName(in.Name)
 	if err != nil {
 		return nil, err
@@ -108,6 +111,9 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	if err = protectStructure(ctx, tx, actor, p.ID, phaseID, in.Ordinal, false); err != nil {
+		return nil, err
+	}
 	var name *string
 	if in.Name != nil {
 		v, err := phaseName(in.Name)
@@ -155,7 +161,8 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	if _, err := tx.Exec(ctx, `update plan_phases set name = coalesce($2, name), gate_enabled = coalesce($3, gate_enabled),
-		gate_request_id = case when $3 = false and gate_status = 'pending' then null else gate_request_id end,
+		waiver = case when $3 = false and gate_status = 'pending' then '' else waiver end,
+ gate_request_id = case when $3 = false and gate_status = 'pending' then null else gate_request_id end,
 		gate_status = case when $3 = false and gate_status = 'pending' then 'open' else gate_status end
 		where id::text = $1`, phaseID, name, in.GateEnabled); err != nil {
 		return nil, err
@@ -186,6 +193,9 @@ func cancelGate(ctx context.Context, tx pgx.Tx, reqID string) error {
 func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) error {
 	p, err := s.phaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
+		return err
+	}
+	if err = protectStructure(ctx, tx, actor, p.ID, phaseID, nil, true); err != nil {
 		return err
 	}
 	var status string
@@ -219,9 +229,24 @@ func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // RequestGate chiede l'approvazione del cancello della fase nel motore delle approvazioni
 // (politica «Cancello di fase» del tipo project; senza politica decide lo sponsor del progetto).
 func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) (*Phase, error) {
+	return s.requestPhase(ctx, tx, actor, phaseID, "")
+}
+
+func (s *Service) RequestWaiver(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID, reason string) (*Phase, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" || len([]rune(reason)) > 500 {
+		return nil, engine.Invalid("reason", "Indica motivo e impatto della deroga, entro 500 caratteri")
+	}
+	return s.requestPhase(ctx, tx, actor, phaseID, reason)
+}
+
+func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID, waiver string) (*Phase, error) {
 	p, err := s.phaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
 		return nil, err
+	}
+	if ok, e := phaseMandate(ctx, tx, actor, p.ID); e != nil || !ok {
+		return nil, firstErr(e, engine.ErrForbidden)
 	}
 	if s.ap == nil {
 		return nil, engine.InvalidCode("validation.projects.no_approvals", "gate", "il motore delle approvazioni non è disponibile")
@@ -230,6 +255,16 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	var enabled bool
 	if err := tx.QueryRow(ctx, "select name, gate_status, gate_enabled from plan_phases where id::text = $1 for update", phaseID).Scan(&name, &status, &enabled); err != nil {
 		return nil, err
+	}
+	if !engine.ActsAsAdmin(actor) {
+		var earlier bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from plan_phases cur join plan_phases prev on prev.tenant_id=cur.tenant_id and prev.project_id=cur.project_id
+ where cur.id::text=$1 and prev.ordinal<cur.ordinal and prev.gate_enabled and prev.gate_status<>'approved')`, phaseID).Scan(&earlier); err != nil {
+			return nil, err
+		}
+		if earlier {
+			return nil, engine.Invalid("phase", "Completa il cancello precedente prima di richiedere questa decisione")
+		}
 	}
 	if !enabled {
 		return nil, engine.InvalidCode("validation.projects.gate_off", "gate", "la fase non ha un cancello di approvazione")
@@ -266,6 +301,9 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	label := GatePolicyStage + ": " + name
+	if waiver != "" {
+		label = "Deroga · " + name + " — " + waiver
+	}
 	reqID, err := s.ap.OpenSubject(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, 0)
 	if err != nil {
 		return nil, err
@@ -273,7 +311,7 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if reqID == "" {
 		return nil, engine.InvalidCode("validation.projects.gate_no_policy", "gate", "nessuna politica di approvazione per i cancelli di fase: configurala in Approvazioni")
 	}
-	if _, err := tx.Exec(ctx, "update plan_phases set gate_status = 'pending', gate_request_id = $2 where id::text = $1", phaseID, reqID); err != nil {
+	if _, err := tx.Exec(ctx, "update plan_phases set gate_status = 'pending', gate_request_id = $2,waiver=$3 where id::text = $1", phaseID, reqID, waiver); err != nil {
 		return nil, err
 	}
 	return s.phase(ctx, tx, p, phaseID)
@@ -299,10 +337,9 @@ func (s *Service) gateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 // gateDetails completa le fasi con chi decide il cancello: in approvazione, gli assegnatari del passo
-// attivo; deciso, chi ha deciso e con quale commento; da chiedere, lo sponsor del progetto (la politica
-// «Cancello di fase» di partenza fa decidere lui).
+// attivo; deciso, chi ha deciso e con quale commento; da chiedere, il percorso viene risolto da openGateBody.
 func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phase) error {
-	var sponsors []string
+
 	for i := range phases {
 		ph := &phases[i]
 		ph.GateDeciders = []string{}
@@ -351,21 +388,7 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 				continue
 			}
 		}
-		if sponsors == nil {
-			rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from stakeholders sh
-				join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
-				left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-				left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-				where sh.element_id = $1 order by 1`, projectID)
-			if err != nil {
-				return err
-			}
-			if sponsors, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-				return err
-			}
-			sponsors = slices.DeleteFunc(sponsors, func(n string) bool { return n == "" })
-		}
-		ph.GateSponsors = sponsors
+
 	}
 	return nil
 }
@@ -373,14 +396,38 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 // openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta
 // (L3). Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
 // (projectFacts), che a loro volta leggono il piano.
-func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, el *engine.Element, phases []Phase) error {
+func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
+	phases := p.Phases
+	mandate, e := phaseMandate(ctx, tx, actor, el.ID)
+	if e != nil {
+		return e
+	}
+	for i := range phases {
+		ph := &phases[i]
+		ph.Administrative = engine.ActsAsAdmin(actor)
+		ph.NoMandate = !mandate
+		ph.Frozen = !ph.Administrative && (p.Baseline != nil || !mandate)
+		ph.StructureLocked = ph.Frozen || (!ph.Administrative && (ph.GateFromModel || ph.GateStatus == "pending" || ph.GateStatus == "approved"))
+	}
 	ask := func(ph Phase) bool { return ph.GateEnabled && (ph.GateStatus == "open" || ph.GateStatus == "rejected") }
 	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
 		return nil
 	}
-	id, body, err := s.ap.FirstBody(ctx, tx, el, GatePolicyStage)
-	if err != nil || id == "" {
+	path, err := s.ap.Preview(ctx, tx, actor, el, GatePolicyStage, 0)
+	if err != nil || path == nil || len(path.Entries) == 0 {
 		return err
+	}
+	first := path.Entries[0]
+	for i := range phases {
+		if ask(phases[i]) {
+			phases[i].Route = path
+			// Compatibilità con i client precedenti. Sono sempre i destinatari del primo passo.
+			phases[i].GateSponsors = append(slices.Clone(first.Names), first.Substitutes...)
+		}
+	}
+	id, body := first.BodyID, first.Label
+	if id == "" {
+		return nil
 	}
 	members, err := bodyMembers(ctx, tx, id)
 	if err != nil {
@@ -434,6 +481,50 @@ func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) er
 		where mt.body_id::text = $1 and mi.element_id::text = $2 and mt.status = 'planned' and mt.scheduled_at >= now()`, bodyID, projectID).Scan(&ph.GateMeetingAt)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
+	}
+	return nil
+}
+
+// Un incarico consultivo non autorizza modifiche alla struttura.
+func phaseMandate(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (bool, error) {
+	if engine.ActsAsAdmin(a) {
+		return true, nil
+	}
+	if ok, err := canDecide(ctx, tx, a, id); ok || err != nil {
+		return ok, err
+	}
+	return canConfigureProcess(ctx, tx, a, id)
+}
+
+// Il blocco vale anche quando inserire, eliminare o spostare una fase locale
+// rinumererebbe una fase vincolata.
+func protectStructure(ctx context.Context, tx pgx.Tx, a engine.Actor, id, phase string, to *int, remove bool) error {
+	if _, err := tx.Exec(ctx, "select id from elements where id=$1 for update", id); err != nil {
+		return err
+	}
+	if engine.ActsAsAdmin(a) {
+		return nil
+	}
+	if ok, err := phaseMandate(ctx, tx, a, id); err != nil || !ok {
+		return firstErr(err, engine.ErrForbidden)
+	}
+	var locked bool
+	err := tx.QueryRow(ctx, `with positions as (
+ select coalesce((select ordinal from plan_phases where id::text=$2),2147483647) start_at
+ )
+ select exists(select 1 from plan_baselines where project_id=$1)
+ or exists(select 1 from plan_phases pp,positions where project_id=$1
+ and (gate_from_model or gate_status in ('pending','approved'))
+ and ordinal between least(start_at,coalesce($3::int,start_at))
+ and greatest(start_at,case when $4 then 2147483647 else coalesce($3::int,start_at) end))
+ or ($4 and (exists(select 1 from ext_deliverable where plan_phase_id::text=$2)
+ or exists(select 1 from ext_work_package where phase_id::text=$2)
+ or exists(select 1 from ext_milestone where phase_id::text=$2)))`, id, phase, to, remove).Scan(&locked)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return engine.Invalid("phase", "Fase protetta dal modello, dalla baseline, da una decisione o dal lavoro collegato. Richiedi una variazione del piano.")
 	}
 	return nil
 }

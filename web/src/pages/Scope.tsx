@@ -1,3 +1,4 @@
+import { EntitySelect } from "../select";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,10 @@ type Plan = {
   done: number;
 };
 type Edit = {
-  action: "assign" | "remove" | "move" | "name" | "confirm" | "freeze";
+  action: "assign" | "remove" | "move" | "name" | "confirm" | "freeze" | "duty";
+  member?: string;
+  duty?: string;
+  backup?: string;
   plan: string;
   keys?: string[];
   from?: string;
@@ -582,6 +586,13 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
           ))}
         </details>
       )}
+      {p && (
+        <ReleaseHandoff
+          d={d}
+          plan={p.id}
+          editable={!!planned && !!d.can_manage}
+        />
+      )}
       {!planned && (
         <span className="text-muted">{t("rilasci.scope.hint")}</span>
       )}
@@ -617,6 +628,11 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
           )}
         </span>
       )}
+      {i.proof === "absent" && (
+        <span className="text-xs text-flag">
+          {t("progetti.governance.manifest")}
+        </span>
+      )}
       {i.proof && (
         <strong className={ok ? "text-ok" : "text-flag"}>
           {t(`rilasci.scope.${i.proof}`)}
@@ -631,7 +647,11 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
       {ok && <b>{places || t("rilasci.scope.noenv")}</b>}
       {d.can_manage &&
         !d.release.voided &&
-        ((planned && i.manual) || (!planned && i.proof && !ok)) && (
+        ((planned && i.manual) ||
+          (!planned &&
+            i.proof &&
+            !ok &&
+            (i.proof !== "absent" || d.office))) && (
           <button
             className="touch-44 text-accent underline"
             onClick={() => set(!edit)}
@@ -674,6 +694,129 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
           </button>
           <ErrorNote error={m.error} />
         </div>
+      )}
+    </div>
+  );
+}
+
+function ReleaseHandoff({
+  d,
+  plan,
+  editable,
+}: {
+  d: ReleaseDetail;
+  plan: string;
+  editable: boolean;
+}) {
+  const duties = d.duties ?? [];
+  const people = duties.flatMap((x) => [x.member, x.backup]).filter(Boolean);
+  const overlap = new Set(people).size !== people.length;
+  return (
+    <details className="border-t border-hair pt-3">
+      <summary className="cursor-pointer">
+        <strong>{t("progetti.governance.window")}</strong> ·{" "}
+        {t("progetti.governance.count", {
+          n: duties.filter((x) => x.active || x.available).length,
+        })}
+        {overlap && (
+          <span className="ml-2 text-flag">
+            {t("progetti.governance.distinct")}
+          </span>
+        )}
+      </summary>
+      <p className="my-2 text-muted">{t("progetti.governance.advice")}</p>
+      {d.change_managers?.length || d.operations?.length ? (
+        <p>
+          {t("progetti.governance.source")} · {t("progetti.governance.changeManager")}{" "}
+          {d.change_managers?.join(", ") || "—"} ·{" "}
+          {t("progetti.governance.oper")} {d.operations?.join(", ") || "—"}
+        </p>
+      ) : null}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(["authorizer", "owner", "executor", "acceptance"] as const).map(
+          (role) => {
+            const item = duties.find((x) => x.duty === role);
+            return (
+              <ReleaseAssignment
+                key={plan + role + item?.member + item?.backup}
+                plan={plan}
+                role={role}
+                item={item}
+                editable={editable}
+              />
+            );
+          },
+        )}
+      </div>
+    </details>
+  );
+}
+
+function ReleaseAssignment({
+  plan,
+  role,
+  item,
+  editable,
+}: {
+  plan: string;
+  role: "owner" | "executor" | "acceptance" | "authorizer";
+  item?: NonNullable<ReleaseDetail["duties"]>[number];
+  editable: boolean;
+}) {
+  const [member, pick] = useState(item?.member ?? "");
+  const [backup, replace] = useState(item?.backup ?? "");
+  const save = useEdit();
+  const label = t(`progetti.governance.${role}`);
+  return (
+    <div className="grid min-w-0 content-start gap-1 rounded-md border border-hair p-3">
+      <strong>{label}</strong>
+      <span>
+        {item?.active ? item.name : t("progetti.governance.unset")} ·{" "}
+        {item?.available ? item.substitute : t("progetti.governance.noBackup")}
+      </span>
+      {editable && (
+        <details>
+          <summary className="cursor-pointer text-accent">
+            {t("progetti.governance.record")}
+          </summary>
+          <div className="mt-2 grid gap-2">
+            <EntitySelect
+              kind="member"
+              aria-label={label}
+              value={member}
+              onChange={(v) => pick(v as string)}
+            />
+            <span>{t("progetti.governance.backup")}</span>
+            <EntitySelect
+              kind="member"
+              aria-label={label + " · " + t("progetti.governance.backup")}
+              value={backup}
+              onChange={(v) => replace(v as string)}
+            />
+            <button
+              type="button"
+              className="btn"
+              disabled={
+                save.isPending ||
+                (!!backup && (!member || member === backup)) ||
+                (member === (item?.member ?? "") &&
+                  backup === (item?.backup ?? ""))
+              }
+              onClick={() =>
+                save.mutate({
+                  action: "duty",
+                  plan,
+                  duty: role,
+                  member,
+                  backup,
+                })
+              }
+            >
+              {t("progetti.governance.record")}
+            </button>
+            <ErrorNote error={save.error} />
+          </div>
+        </details>
       )}
     </div>
   );

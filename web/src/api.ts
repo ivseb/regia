@@ -143,6 +143,7 @@ export type DemandView = {
 };
 
 export type Step = {
+  eligible?: string[] | null;
   id: string;
   ordinal: number;
   approver: string;
@@ -1827,6 +1828,7 @@ export type ReviewView = {
     assign: boolean;
     prescribe: boolean;
     decide: boolean;
+    conflict?: boolean;
     is_team: boolean;
     is_owner: boolean;
     read_only_reason?: string;

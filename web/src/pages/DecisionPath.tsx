@@ -1,0 +1,46 @@
+import type { DecisionRoute } from "../projectsApi";
+import { useT } from "../i18n/react";
+
+export function DecisionPath({ route }: { route?: DecisionRoute }) {
+  const t = useT();
+  if (!route?.entries.length)
+    return (
+      <span className="text-muted">{t("progetti.governance.missing")}</span>
+    );
+  return (
+    <span className="grid gap-1 text-[13px] [overflow-wrap:anywhere]">
+      {route.entries.map((d, i) => (
+        <span key={i} className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-muted">
+            {d.step} · {t(`progetti.governance.${d.kind}`)}
+          </span>
+          <strong>{d.label}</strong>
+          {d.kind !== "member" && d.names.join(", ")}
+          {d.quorum && (
+            <span>{t("progetti.governance.quorum", { n: d.quorum })}</span>
+          )}
+          {d.kind === "role" && d.names.length > 1 && (
+            <span className="text-muted">
+              {d.mode === "any"
+                ? t("progetti.governance.either")
+                : t("progetti.governance.all")}
+            </span>
+          )}
+          {d.substitutes.length > 0 && (
+            <span>
+              {t("progetti.governance.sub")} · {d.substitutes.join(", ")}
+            </span>
+          )}
+          {d.excluded > 0 && (
+            <span className="text-muted">
+              {t("progetti.governance.excluded")}
+            </span>
+          )}
+        </span>
+      ))}
+      {route.gap && (
+        <span className="text-flag">{t("progetti.governance.blocked")}</span>
+      )}
+    </span>
+  );
+}

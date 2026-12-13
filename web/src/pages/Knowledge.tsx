@@ -1733,6 +1733,7 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
       <div className="flex flex-col gap-1 text-[13px]" data-testid="chi-firma-e-perche">
         <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1">
           <div className="flex min-w-0 gap-2">
+            {d.reviewers.some((r) => d.approvers.some((s) => s.id === r.id)) && <dd className="col-span-full m-0 text-flag">{t("progetti.governance.docs")}</dd>}
             <dt className="text-muted">{t("knowledge.main.panel.reviewers")}</dt>
             <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{d.reviewers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
           </div>
@@ -2184,6 +2185,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {picker(t("knowledge.main.panel.reviewers"), reviewers, setReviewers)}
               {picker(t("knowledge.main.panel.approvers"), approvers, setApprovers)}
+              {reviewers.some((id) => approvers.includes(id)) && <p role="status" className="text-sm text-flag">{t("progetti.governance.docs")}</p>}
             </div>
             <ComeSiFirma />
           </>

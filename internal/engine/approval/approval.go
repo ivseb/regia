@@ -224,19 +224,8 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent
 // L'esito arriva alla reazione registrata con OnClose per il soggetto.
 func (s *Service) OpenSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element,
 	subject, policyStage, label string, amountCents int64) (string, error) {
-	policyID, p, err := policyFor(ctx, tx, policyStage, el.TypeID)
-	if err != nil || p == nil {
-		return "", err
-	}
-	facts := Facts{}
-	if fn, ok := s.facts[el.TypeKey]; ok {
-		if facts, err = fn(ctx, tx, el); err != nil {
-			return "", err
-		}
-	}
-	facts.AmountCents = &amountCents
-	rule, ok, err := s.match(ctx, tx, el, p.Rules, facts)
-	if err != nil {
+	policyID, rule, ok, err := s.selectSubject(ctx, tx, el, policyStage, amountCents)
+	if err != nil || policyID == "" {
 		return "", err
 	}
 	if !ok {
@@ -261,6 +250,9 @@ func (s *Service) OpenSubjectRule(ctx context.Context, tx pgx.Tx, actor engine.A
 	subject, label string, amountCents int64, rule Rule) (string, error) {
 	if len(rule.Steps) == 0 {
 		return "", engine.InvalidParams("validation.approval.no_approver", "approval", map[string]any{"label": label}, "nessun approvatore per %q", label)
+	}
+	if subject == "value_review" {
+		return s.create(ctx, tx, actor, el, "", label, subject, nil, rule)
 	}
 	return s.create(ctx, tx, actor, el, "", label, subject, &amountCents, rule)
 }
@@ -304,11 +296,41 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 // nasce approvata, nessuno viene avvisato e restituisce closed; altrimenti prosegue con i passi rimasti.
 func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule, tg Together) (reqID string, closed bool, err error) {
+	var version *int
+	if subject == "kb_document" {
+		var strict bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from responsibility_rules where rules->>'controlled_docs'='true')`).Scan(&strict); err != nil {
+			return "", false, err
+		}
+		if strict {
+			if e := tx.QueryRow(ctx, "select version from kb_pages where element_id=$1", el.ID).Scan(&version); e != nil {
+				return "", false, e
+			}
+			var review, sign bool
+			for _, step := range rule.Steps {
+				for _, a := range step.Approvers {
+					review = review || a.Role == "doc_reviewer"
+					sign = sign || a.Role == "doc_approver"
+				}
+			}
+			if !review {
+				rule.Steps = append([]Step{{Approvers: []Approver{{Role: "doc_reviewer"}}}}, rule.Steps...)
+			}
+			if !sign {
+				rule.Steps = append(rule.Steps, Step{Approvers: []Approver{{Role: "doc_approver"}}})
+			}
+		}
+	}
+	if tg.Note == "" {
+		if e := checkCoverage(ctx, tx, actor, el, rule); e != nil {
+			return "", false, e
+		}
+	}
 	reqID = db.NewID()
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
-	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version, title)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3), $8)`,
-		reqID, nullable(el.ID), nullable(policyID), stage, subject, amount, nullable(actor.MemberID), looseTitle(el)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version, title, controlled_version)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3), $8,$9)`,
+		reqID, nullable(el.ID), nullable(policyID), stage, subject, amount, nullable(actor.MemberID), looseTitle(el), version); err != nil {
 		return "", false, err
 	}
 	for i, st := range rule.Steps {
@@ -369,6 +391,11 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role), groupID, stepMode(st)); err != nil {
 				return "", false, err
 			}
+		}
+	}
+	if version != nil && !engine.ActsAsAdmin(actor) {
+		if e := checkDocumentSignatures(ctx, tx, reqID); e != nil {
+			return "", false, e
 		}
 	}
 	var covered, remaining []string
@@ -541,6 +568,11 @@ const excludedBase = `
 	select rq.requested_by, 'requested' from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 	where st.id = $1 and rq.requested_by is not null
+ union all
+ select sg.member_id, 'decided' from approval_steps st
+ join approval_steps o on o.tenant_id=st.tenant_id and o.request_id=st.request_id and o.id<>st.id
+ join approval_step_signatures sg on sg.tenant_id=o.tenant_id and sg.step_id=o.id
+ where st.id=$1 and o.meeting_id is null and o.decision<>'skipped'
 	union all
 	select o.decided_by, 'decided' from approval_steps st
 	join approval_steps o on o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
@@ -912,6 +944,7 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 
 // StepView è un passo di approvazione da mostrare.
 type StepView struct {
+	Eligible   []string   `json:"eligible"`
 	ID         string     `json:"id"`
 	Ordinal    int        `json:"ordinal"`
 	Approver   string     `json:"approver"` // descrizione: "Ruolo: sponsor", nome del membro o dell'organo
@@ -1044,6 +1077,12 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, wher
 				}
 			}
 			for j := range steps {
+				if steps[j].Decision == "pending" && elementID != "" {
+					steps[j].Eligible, err = pendingSigners(ctx, tx, steps[j].ID)
+					if err != nil {
+						return nil, err
+					}
+				}
 				if steps[j].Decision == "pending" && steps[j].Ordinal == active {
 					ok, from, why, err := mayDecideWhy(ctx, tx, steps[j].ID, actor.MemberID)
 					if err != nil {

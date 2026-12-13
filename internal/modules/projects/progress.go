@@ -602,7 +602,7 @@ func (s *Service) Numbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.openGateBody(ctx, tx, el, p.Phases); err != nil {
+	if err := s.openGateBody(ctx, tx, actor, el, p); err != nil {
 		return nil, nil, err
 	}
 	if err := s.limitPlan(ctx, tx, actor, p, nil); err != nil {

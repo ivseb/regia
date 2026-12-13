@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"regia/internal/engine/approval"
 	"strings"
 	"time"
 
@@ -31,7 +33,7 @@ type outcomeInput struct {
 	Decision   string   `json:"decision"`
 }
 
-const sponsorSQL = `exists(select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key='sponsor' and sh.member_id=$1)`
+const sponsorSQL = `exists(select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key='sponsor' and (sh.member_id=$1 or sh.group_id in (select member_groups($1::uuid))))`
 
 func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
@@ -63,19 +65,23 @@ func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		if err != nil {
 			return nil, err
 		}
-		admin := a.Has(rbac.PortfolioAdmin)
+		admin := a.Has(rbac.PortfolioAdmin) || engine.ActsAsAdmin(a)
+		rules, e := rbac.Governance(ctx, tx)
+		if e != nil {
+			return nil, e
+		}
 		if write {
-			if err = saveOutcome(ctx, tx, a, el.ID, in, admin, sponsor, production); err != nil {
+			if err = s.saveOutcome(ctx, tx, a, el, in, admin, sponsor, production, rules.Benefits); err != nil {
 				return nil, err
 			}
 		}
 		var plan []byte
 		err = tx.QueryRow(ctx, `select (select jsonb_build_object('metric',v.metric,'unit',v.unit,'owner',v.owner_id,'owner_name',m.display_name,'baseline',v.baseline,'target',v.target,'source',v.source,'start',coalesce(v.start_on,$2::date),'origin',v.origin,'revision',v.revision,
  'steps',(select jsonb_agg(jsonb_build_object('day',c.n,'due',coalesce(v.start_on,$2::date)+c.n,'ready',coalesce(v.start_on,$2::date)+c.n<=current_date,
- 'actual',o.actual,'evidence',o.evidence,'decision',o.decision,'author',u.display_name,'created',o.created_at,'decider',d.display_name,'decided',o.decided_at) order by c.n)
+ 'approval_id',o.approval_id,'mine',o.author_id=$3,'actual',o.actual,'evidence',o.evidence,'decision',o.decision,'author',u.display_name,'created',o.created_at,'decider',d.display_name,'decided',o.decided_at) order by c.n)
  from (values(30),(60),(90)) c(n) left join value_observations o on o.tenant_id=v.tenant_id and o.request_id=v.request_id and o.checkpoint=c.n
  left join members u on u.tenant_id=v.tenant_id and u.id=o.author_id left join members d on d.tenant_id=v.tenant_id and d.id=o.decided_by))
- from value_plans v join members m on m.tenant_id=v.tenant_id and m.id=v.owner_id where request_id=$1)`, el.ID, production).Scan(&plan)
+ from value_plans v join members m on m.tenant_id=v.tenant_id and m.id=v.owner_id where request_id=$1)`, el.ID, production, a.MemberID).Scan(&plan)
 		if err != nil {
 			return nil, err
 		}
@@ -85,11 +91,12 @@ func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Princip
 				return nil, err
 			}
 		}
-		return map[string]any{"plan": obj, "production": production, "created": el.CreatedAt, "can_plan": admin || sponsor, "can_decide": sponsor || a.Has("*"), "admin": admin}, nil
+		return map[string]any{"plan": obj, "production": production, "created": el.CreatedAt, "can_plan": admin || sponsor, "formal": rules.Benefits, "office": engine.ActsAsAdmin(a), "can_decide": sponsor || engine.ActsAsAdmin(a), "admin": admin}, nil
 	})
 }
 
-func saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in outcomeInput, admin, sponsor bool, prod *string) error {
+func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engine.Element, in outcomeInput, admin, sponsor bool, prod *string, formal bool) error {
+	id := el.ID
 	for _, v := range []string{in.Metric, in.Unit, in.Source, in.Evidence, in.Decision} {
 		if len([]rune(v)) > 500 {
 			return engine.Invalid("value", "massimo 500 caratteri per campo")
@@ -141,12 +148,49 @@ func saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in o
 		if _, err = tx.Exec(ctx, `update value_plans set start_on=coalesce(start_on,$2::date) where request_id=$1`, id, prod); err != nil {
 			return err
 		}
+		if formal {
+			if s.approvals == nil {
+				return engine.Invalid("approval", "Motore di approvazione non disponibile")
+			}
+			ids, _, err := engine.RoleHolders(ctx, tx, id, []string{"sponsor"})
+			if err != nil {
+				return err
+			}
+			if len(ids) > 0 {
+				rule := approval.Rule{Steps: []approval.Step{{Mode: approval.ModeAny, Approvers: []approval.Approver{{Role: "sponsor"}}}}}
+				req, e := s.approvals.OpenSubjectRule(ctx, tx, a, el, "value_review", fmt.Sprintf("Verifica del beneficio · %d giorni", in.Checkpoint), 0, rule)
+				if e != nil {
+					return e
+				}
+				if _, e = tx.Exec(ctx, "update value_observations set approval_id=$3 where request_id=$1 and checkpoint=$2", id, in.Checkpoint, req); e != nil {
+					return e
+				}
+			} else if !engine.ActsAsAdmin(a) {
+				return engine.Invalid("sponsor", "Serve uno sponsor attivo per la verifica del beneficio")
+			}
+		}
 	case "decide":
-		if !sponsor && !a.Has("*") {
+		if !sponsor && !engine.ActsAsAdmin(a) {
 			return engine.ErrForbidden
 		}
 		if strings.TrimSpace(in.Decision) == "" {
 			return engine.Required("decision", "indica la decisione")
+		}
+		var personal, managed bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from value_observations where request_id=$1 and checkpoint=$2 and author_id=$3),
+ exists(select 1 from value_observations where request_id=$1 and checkpoint=$2 and approval_id is not null)`, id, in.Checkpoint, a.MemberID).Scan(&personal, &managed); err != nil {
+			return err
+		}
+		if managed {
+			return engine.Invalid("approval", "Completa la verifica in Approvazioni")
+		}
+		if personal || !sponsor {
+			if !engine.ActsAsAdmin(a) {
+				return engine.ErrForbidden
+			}
+			if e := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "portfolio.value.decide", ElementID: id, NeedReason: true, Reason: in.Decision}); e != nil {
+				return e
+			}
 		}
 		tag, err := tx.Exec(ctx, `update value_observations set decision=$3,decided_by=$4,decided_at=now() where request_id=$1 and checkpoint=$2 and decided_at is null`, id, in.Checkpoint, in.Decision, a.MemberID)
 		if err != nil {
@@ -205,4 +249,14 @@ func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		return map[string]any{"items": out}, nil
 	})
+}
+
+func closeValue(ctx context.Context, tx pgx.Tx, a engine.Actor, req, outcome, comment string) error {
+	var id string
+	var day int
+	err := tx.QueryRow(ctx, `update value_observations set decision=$2,decided_by=$3,decided_at=now() where approval_id=$1 and decided_at is null returning request_id::text,checkpoint`, req, strings.TrimSpace(outcome+" "+comment), a.MemberID).Scan(&id, &day)
+	if err != nil {
+		return err
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "portfolio.value.decide", EntityType: "element", EntityID: id, ActorMemberID: a.MemberID, ActorAccountID: a.AccountID, IP: a.IP, Payload: map[string]any{"checkpoint": day, "request_id": req, "outcome": outcome}})
 }

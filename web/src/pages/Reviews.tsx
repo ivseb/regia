@@ -959,6 +959,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               })}
             </ul>
           </nav>
+          {v.can.conflict && <p role="status" className="text-sm text-flag">{t("progetti.governance.conflict")}</p>}
           {v.can.is_team && evaluation.scored && <ScoreBox ev={evaluation} def={v.template} outcomes={v.outcomes} />}
           {r.stage === "compile" || r.stage === "clarification" ? (
             <>

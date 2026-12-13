@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
@@ -20,6 +21,7 @@ import (
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
 
@@ -247,6 +249,17 @@ func TestRilasciPianificati(t *testing.T) {
 		t.Fatal(x)
 	}
 	rm.do("POST", scope, map[string]any{"action": "assign", "keys": []string{s1, s2}, "plan": one}, 200)
+	duty := map[string]any{"action": "duty", "plan": one, "duty": "executor", "member": rm.member, "backup": reader.member}
+	reader.do("POST", scope, duty, 403)
+	rm.do("POST", scope, duty, 200)
+	duty["duty"] = "acceptance"
+	rm.do("POST", scope, duty, 422)
+	duty["member"] = admin.member
+	duty["backup"] = ""
+	rm.do("POST", scope, duty, 200)
+	if x := rm.do("GET", "/api/v1/devsecops/releases/"+one, nil, 200); len(list(x["duties"])) != 2 {
+		t.Fatal(x)
+	}
 	reader.do("POST", scope, map[string]any{"action": "freeze", "plan": one}, 403)
 	rm.do("POST", scope, map[string]any{"action": "freeze", "plan": one}, 200)
 	move := map[string]any{"action": "move", "keys": []string{s1}, "plan": two, "from": one}
@@ -297,6 +310,26 @@ func TestRilasciPianificati(t *testing.T) {
 	decision := map[string]any{"action": "decide", "checkpoint": 30, "decision": "Confermare il percorso"}
 	admin.do("POST", path, decision, 200)
 	admin.do("POST", path, decision, 422)
+
+	// La misura successiva apre un passo vero per lo sponsor. Il vecchio modulo non lo chiude.
+	admin.do("POST", "/api/v1/admin/responsibilities", map[string]any{"action": "rules", "note": "Validazione dei benefici", "rules": map[string]bool{"benefits": true}}, 200)
+	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return engine.SetStakeholder(ctx, tx, engine.Actor{MemberID: admin.member, Permissions: []string{"*"}}, req["id"].(string), "sponsor", rm.member, "", false)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	obs["checkpoint"] = 60
+	admin.do("POST", path, obs, 200)
+	decision["checkpoint"] = 60
+	admin.do("POST", path, decision, 422)
+	var step string
+	if err := d.Owner.QueryRow(ctx, `select st.id from approval_steps st join value_observations o on st.tenant_id=o.tenant_id and o.approval_id=st.request_id where o.tenant_id=$1 and o.request_id=$2 and o.checkpoint=60`, ten.TenantID, req["id"]).Scan(&step); err != nil {
+		t.Fatal(err)
+	}
+	rm.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "Dati confermati"}, 204)
+	if x := admin.do("GET", path, nil, 200); !strings.Contains(jsonString(x), "Dati confermati") {
+		t.Fatal(x)
+	}
 
 	// --- Isolamento.
 	adminB.do("GET", "/api/v1/devsecops/releases/"+planID, nil, http.StatusNotFound)

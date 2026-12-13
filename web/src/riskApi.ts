@@ -71,6 +71,7 @@ export type RiskView = {
   treatment_due: string | null;
   review_due: string | null;
   acceptance: string;
+  route?: import("./projectsApi").DecisionRoute;
   acceptance_name: string;
   accepted_at: string | null;
   accepted_until: string | null;

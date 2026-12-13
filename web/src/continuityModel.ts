@@ -115,7 +115,7 @@ export type BiaView = {
   approved: { version: number; at: string; by: string | null; mtpd_minutes: number | null; rto_minutes: number | null; rpo_minutes: number | null; critical: boolean } | null;
   versions: BiaVersion[];
   applications: (Ref & { rto_minutes: number | null; rpo_minutes: number | null; rto_ok: boolean | null; rpo_ok: boolean | null })[];
-  can: { edit: boolean; approve: boolean };
+  can: { edit: boolean; approve: boolean; conflict?: boolean };
 };
 export type BiaInput = Partial<{
   impacts: Impacts;

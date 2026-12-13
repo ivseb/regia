@@ -246,6 +246,8 @@ func New(o Options) *Server {
 	// Budget e costi: l'esito delle approvazioni di budget e trasferimenti lo applica il modulo.
 	if o.Approvals != nil {
 		s.fin = finance.Register(o.Engine, o.Approvals)
+		o.Approvals.OnClose("value_review", closeValue)
+		o.Approvals.SeparateRequester("value_review")
 	} else {
 		s.fin = finance.New(o.Engine, nil)
 	}

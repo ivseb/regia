@@ -192,6 +192,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+ph+"/{id}", inTenant(s.updatePhase))
 	mux.HandleFunc("DELETE "+ph+"/{id}", inTenant(s.deletePhase))
 	mux.HandleFunc("POST "+ph+"/{id}/gate", inTenant(s.requestGate))
+	mux.HandleFunc("POST "+ph+"/{id}/waiver", inTenant(s.phaseWaiver))
 	// Passo 3: baseline e change request.
 	bl, cr := "/api/v1/plan-baselines", "/api/v1/change-requests"
 	mux.HandleFunc("GET "+b+"/{ref}/baselines", inTenant(s.projectBaselines))
@@ -437,6 +438,16 @@ func (s *Server) updatePhase(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) deletePhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.proj.DeletePhase(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+func (s *Server) phaseWaiver(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in projects.PhaseInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.Phase, error) {
+		return s.proj.RequestWaiver(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
 	})
 }
 

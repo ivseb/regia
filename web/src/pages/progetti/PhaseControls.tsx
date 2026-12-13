@@ -9,6 +9,7 @@ import { projectsApi, type Phase } from "../../projectsApi";
 import { ConfirmButton } from "../adminUi";
 import { ErrorNote, date } from "../../ui";
 import { useT } from "../../i18n/react";
+import { DecisionPath } from "../DecisionPath";
 import { currentPhase } from "./faseCorrente";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
@@ -34,10 +35,12 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
   const t = useT();
   // L'errore della richiesta sta prima di ogni uscita anticipata: gli hook non cambiano quando il cancello si accende.
   const [askErr, setAskErr] = useState<unknown>(null);
+  const [reason, setReason] = useState("");
   if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("progetti.fasi.gate.none")}</span>;
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
-  const sponsors = phase.gate_sponsors ?? [];
+  const first = phase.route?.entries[0];
+  const sponsorOnly = phase.route?.entries.length === 1 && first?.role === "sponsor" && !first.excluded && !first.substitutes.length;
   let text: string;
   if (s === "pending") text = deciders.length ? t("progetti.fasi.gate.pendingBy", { names: deciders.join(", ") }) : t("progetti.fasi.gate.pending");
   else if (s === "approved")
@@ -45,15 +48,17 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
   else if (s === "rejected")
     text = phase.gate_decided_by && phase.gate_decided_at ? t("progetti.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) }) : t("progetti.fasi.gate.rejected");
   else text = t("progetti.fasi.gate.open");
-  const canAsk = canEdit && (s === "open" || s === "rejected") && !after;
+  const canAsk = canEdit && !phase.no_mandate && (s === "open" || s === "rejected") && !after;
   // P3: il pulsante è solo della fase corrente; le fasi dopo dicono quando si potrà chiedere.
   const later = canEdit && (s === "open" || s === "rejected") && !!after;
   // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
-  const ask = () =>
+  const ask = (waiver = false) =>
     run(async () => {
       setAskErr(null);
       try {
-        await projectsApi.requestGate(phase.id);
+        if (waiver) await projectsApi.requestWaiver(phase.id, reason);
+        else await projectsApi.requestGate(phase.id);
+        setReason("");
       } catch (e) {
         setAskErr(e);
       }
@@ -65,9 +70,12 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
       </span>
       {phase.gate_comment && (s === "approved" || s === "rejected") && <span className="text-muted">{t("progetti.fasi.gate.comment", { text: phase.gate_comment })}</span>}
       {s === "pending" && <GateWaiting phase={phase} />}
-      {(s === "open" || s === "rejected") && !phase.gate_body && (
-        <span className="text-muted">{sponsors.length ? t("progetti.fasi.gate.sponsor", { names: sponsors.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
-      )}
+      {phase.waiver && <span>{t("progetti.governance.waiver")} · {phase.waiver}</span>}
+      {(s === "open" || s === "rejected") && (sponsorOnly
+        ? <span className="text-muted">{first.names.length ? t("progetti.fasi.gate.sponsor", { names: first.names.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
+        : !after || phase.route?.gap
+        ? <DecisionPath route={phase.route} />
+        : <span>{phase.route?.entries.map((d) => d.label).join(" → ") || t("progetti.governance.missing")}</span>)}
       {/* L3: l'organo che deciderebbe, la sua prossima seduta e chi ne fa parte, già prima di chiedere il cancello. */}
       {(s === "open" || s === "rejected") && phase.gate_body && (
         <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-organo">
@@ -76,9 +84,18 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
         </span>
       )}
       {canAsk && (
-        <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={ask}>
+        <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={() => ask()}>
           {s === "rejected" ? t("progetti.fasi.gate.askAgain") : t("progetti.fasi.gate.ask")}
         </button>
+      )}
+      {canAsk && (phase.gate_from_model || phase.frozen) && (
+        <details className="max-w-lg">
+          <summary className="cursor-pointer text-accent">{t("progetti.governance.exception")}</summary>
+          <label className="my-2 grid gap-1">{t("progetti.governance.explain")}
+            <textarea className="input w-full" rows={3} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button type="button" className="btn" disabled={busy || !reason.trim()} onClick={() => ask(true)}>{t("progetti.governance.submit")}</button>
+        </details>
       )}
       {later && <span className="text-muted" data-testid="cancello-dopo">{t("progetti.fasi.gate.after", { name: after ?? "" })}</span>}
       {canAsk && askErr != null && <AskError error={askErr} />}
@@ -130,6 +147,7 @@ function AskError({ error }: { error: unknown }) {
 export function PhaseMenu({ phase, phases, run, busy, compact }: { phase: Phase; phases: Phase[]; run: Run; busy: boolean; compact?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  if (phase.structure_locked) return compact ? null : <span className="text-xs text-muted">{t("progetti.governance.locked")}</span>;
   return (
     <span className={compact ? "contents" : "relative"}>
       <button
@@ -351,7 +369,7 @@ export function PhasesPanel({
   return (
     <section className="flex flex-col gap-2" aria-label={t("progetti.fasi.title")}>
       <h3 className="label m-0">{t("progetti.fasi.title")}</h3>
-      {canEdit && <p className="m-0 text-[12.5px] text-muted">{t("progetti.fasi.help")}</p>}
+      {canEdit && <p className="m-0 text-[12.5px] text-muted">{sorted[0]?.no_mandate ? t("progetti.governance.noMandate") : sorted[0]?.frozen ? t("progetti.governance.help") : t("progetti.fasi.help")}</p>}
       {sorted.length === 0 ? (
         <p className="m-0 text-[13px] text-muted">{t("progetti.fasi.none")}</p>
       ) : (
@@ -374,7 +392,7 @@ export function PhasesPanel({
           ))}
         </ol>
       )}
-      {canEdit && <AddPhase refKey={refKey} run={run} busy={busy} />}
+      {canEdit && !sorted[0]?.frozen && <AddPhase refKey={refKey} run={run} busy={busy} />}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/rbac"
 )
 
 // AccessGrant è un ruolo che arriva al membro, con la catena che lo porta fin lì.
@@ -60,6 +61,10 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 	}
 	out := &AccessExplain{Inheritance: true, Groups: []AccessGroup{}, Grants: []AccessGrant{}, Permissions: []AccessPermission{}}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
+		rules, err := rbac.Governance(ctx, tx)
+		if err != nil {
+			return err
+		}
 		var exists bool
 		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id = $1)", memberID).Scan(&exists); err != nil {
 			return err
@@ -154,6 +159,9 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 				return err
 			}
 			g.Scope = "tenant"
+			if g.Space == nil {
+				g.Permissions = rules.Permissions(g.Permissions)
+			}
 			if g.Space != nil {
 				g.Scope = "space"
 			}

@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 )
 
 // orgCal è il calendario predefinito dell'organizzazione (chiusure e festività comprese): le
@@ -542,7 +543,8 @@ func inGroup(ctx context.Context, tx pgx.Tx, groupID, memberID string) (bool, er
 // Permessi sulla valutazione
 
 type perms struct {
-	member string
+	conflict, independent bool
+	member                string
 	// admin: chi guarda amministra l'organizzazione e può tutto, d'ufficio (engine.ActsAsAdmin).
 	admin       bool
 	owner       bool
@@ -560,6 +562,17 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 	}
 	if p.team, err = inGroup(ctx, tx, r.GroupID, actor.MemberID); err != nil {
 		return nil, err
+	}
+	rules, e := rbac.Governance(ctx, tx)
+	if e != nil {
+		return nil, e
+	}
+	p.independent = rules.IndependentReviews
+	p.conflict = p.owner
+	for _, answer := range r.Answers {
+		if answer.By != nil && *answer.By == actor.MemberID && answer.Src != "prefill" {
+			p.conflict = true
+		}
 	}
 	p.lead = r.LeadID != nil && *r.LeadID == actor.MemberID
 	rows, err := tx.Query(ctx, "select section_key, member_id::text from questionnaire_assignments where review_id = $1", r.ID)
@@ -608,6 +621,9 @@ func (p *perms) canDecide(r *reviewRow) bool { return p.ownDecide(r) || p.admin 
 
 // ownDecide: decide per il proprio ruolo (senza i poteri d'ufficio).
 func (p *perms) ownDecide(r *reviewRow) bool {
+	if p.independent && p.conflict {
+		return false
+	}
 	if r.Deciders == "lead" {
 		return p.lead
 	}

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/rbac"
 )
 
 // Impacts è la griglia della BIA: categoria → orizzonte → livello.
@@ -180,8 +181,9 @@ type BIAView struct {
 
 // BIAViewAccess sono le azioni sulla BIA.
 type BIAViewAccess struct {
-	Edit    bool `json:"edit"`
-	Approve bool `json:"approve"`
+	Conflict bool `json:"conflict,omitempty"`
+	Edit     bool `json:"edit"`
+	Approve  bool `json:"approve"`
 }
 
 func cmpOK(declared, required *int) *bool {
@@ -271,7 +273,11 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	for _, a := range m.appsOfCap(v.Capability.ID) {
 		v.Applications = append(v.Applications, BIAApp{Ref: a.Ref, RTO: a.RTO, RPO: a.RPO, RTOOK: cmpOK(a.RTO, reqRTO), RPOOK: cmpOK(a.RPO, reqRPO)})
 	}
-	v.Can = BIAViewAccess{Edit: actor.Has(PermWrite) && el.StateCategory == "todo", Approve: actor.Has(PermApprove) && el.StateCategory == "in_progress"}
+	conflict, e := preparedBIA(ctx, tx, actor, el.ID)
+	if e != nil {
+		return nil, e
+	}
+	v.Can = BIAViewAccess{Conflict: conflict, Edit: actor.Has(PermWrite) && el.StateCategory == "todo", Approve: (engine.ActsAsAdmin(actor) || actor.Has(PermApprove) && !conflict) && el.StateCategory == "in_progress"}
 	return v, nil
 }
 
@@ -328,6 +334,11 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.create", EntityType: BIAType, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"capability": c.Key}}); err != nil {
 		return nil, err
+	}
+	if actor.MemberID != "" {
+		if _, e := tx.Exec(ctx, `insert into bia_preparers(tenant_id,bia_id,member_id) values(app_tenant(),$1,$2) on conflict do nothing`, el.ID, actor.MemberID); e != nil {
+			return nil, e
+		}
 	}
 	return s.BIA(ctx, tx, actor, el.ID)
 }
@@ -427,6 +438,11 @@ func (s *Service) UpdateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 		return nil, err
 	}
+	if actor.MemberID != "" {
+		if _, e := tx.Exec(ctx, `insert into bia_preparers(tenant_id,bia_id,member_id) values(app_tenant(),$1,$2) on conflict do nothing`, el.ID, actor.MemberID); e != nil {
+			return nil, e
+		}
+	}
 	return s.BIA(ctx, tx, actor, el.ID)
 }
 
@@ -438,7 +454,7 @@ type ApproveInput struct {
 // ApproveBIA approva la BIA in revisione (continuity.approve): il passaggio è di sistema, così
 // solo chi ha il permesso lo esegue; l'aggancio afterTransition congela la versione.
 func (s *Service) ApproveBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ApproveInput) (*BIAView, error) {
-	if !actor.Has(PermApprove) {
+	if !actor.Has(PermApprove) && !engine.ActsAsAdmin(actor) {
 		return nil, engine.ErrForbidden
 	}
 	el, err := s.biaElement(ctx, tx, actor, ref)
@@ -449,6 +465,16 @@ func (s *Service) ApproveBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidCode("validation.continuity.bia_locked", "state", "si approva una BIA in revisione")
 	}
 	// La fase di arrivo è la prima «conclusa» del processo della BIA (il nome si può cambiare).
+	if conflict, e := preparedBIA(ctx, tx, actor, el.ID); e != nil {
+		return nil, e
+	} else if conflict {
+		if !engine.ActsAsAdmin(actor) {
+			return nil, engine.Invalid("approval", "La BIA deve essere approvata da una persona diversa da chi ha preparato questa versione")
+		}
+		if e = engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{ElementID: el.ID, Action: "continuity.bia.approve", Reason: in.Comment, NeedReason: true}); e != nil {
+			return nil, e
+		}
+	}
 	to := PhaseBIAApproved
 	if phases, _, err := s.eng.Phases(ctx, tx, el); err == nil {
 		for _, p := range phases {
@@ -519,6 +545,9 @@ func (s *Service) freezeBIA(ctx context.Context, tx pgx.Tx, ev engine.Transition
 		el.ID, snap, crit != nil && *crit, mtpd, rto, rpo, sv, nullable(ev.Actor.MemberID)).Scan(&version); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, "delete from bia_preparers where bia_id=$1", el.ID); err != nil {
+		return err
+	}
 	return audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.approve", EntityType: BIAType, EntityID: el.ID,
 		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
 		Payload: map[string]any{"version": version, "rto_minutes": rto, "rpo_minutes": rpo, "mtpd_minutes": mtpd}})
@@ -535,4 +564,15 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		return s.testTransition(ctx, tx, ev)
 	}
 	return nil
+}
+
+func preparedBIA(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (bool, error) {
+	opt, err := rbac.Governance(ctx, tx)
+	if err != nil || !opt.IndependentBIA {
+		return false, err
+	}
+	var yes bool
+	err = tx.QueryRow(ctx, `select exists(select 1 from bia_preparers where bia_id=$1 and member_id::text=$2)
+ or (not exists(select 1 from bia_versions where bia_id=$1) and exists(select 1 from elements where id=$1 and created_by::text=$2))`, id, a.MemberID).Scan(&yes)
+	return yes, err
 }

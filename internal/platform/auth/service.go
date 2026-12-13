@@ -75,6 +75,7 @@ func (m Membership) Active() bool { return m.Status == "active" }
 
 // Principal è chi sta facendo la richiesta, con il tenant attivo già verificato.
 type Principal struct {
+	governance      rbac.Rules
 	SessionID       string
 	AccountID       string
 	Email           string
@@ -304,7 +305,11 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 		}
 		perms = append(perms, extra...)
 		// Le implicazioni di compatibilità (process.admin ⇒ requirements.admin…) valgono qui.
-		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, rbac.Expand(perms)
+		p.governance, err = rbac.Governance(ctx, tx)
+		if err != nil {
+			return err
+		}
+		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
 		return nil
 	})
 }

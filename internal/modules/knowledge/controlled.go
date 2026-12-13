@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 )
 
 // Documenti controllati (utili al GRC): la pagina segue il processo «Documento controllato»
@@ -67,6 +68,17 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	// Revisori e approvatori non devono poter leggere lo spazio: leggono solo la versione da decidere, attraverso il
 	// passo (PageForApproval). Devono essere persone attive.
+	rules, e := rbac.Governance(ctx, tx)
+	if e != nil {
+		return nil, e
+	}
+	if rules.ControlledDocs && !engine.ActsAsAdmin(actor) {
+		for _, id := range in.Reviewers {
+			if slices.Contains(in.Approvers, id) {
+				return nil, engine.Invalid("approvers", "Scegli una persona diversa per la firma del documento controllato")
+			}
+		}
+	}
 	for _, list := range [][]string{in.Reviewers, in.Approvers} {
 		for _, m := range list {
 			var ok bool

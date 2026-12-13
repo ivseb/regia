@@ -612,6 +612,7 @@ func (s *Service) LinkRiskRef(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // RiskView è la vista del rischio.
 type RiskView struct {
+	Route         *approval.Route `json:"route,omitempty"`
 	Element       *engine.Element `json:"element"`
 	Key           string          `json:"key"`
 	Matrix        *Matrix         `json:"matrix"`
@@ -668,6 +669,12 @@ func (s *Service) RiskView(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	v.Element = el
+	if s.ap != nil && v.Residual != nil && r.Acceptance != "pending" {
+		v.Route, err = s.ap.PreviewRisk(ctx, tx, actor, el, PolicyAcceptance, v.Residual.Score)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if v.Targets, err = targetsOf(ctx, tx, RelRiskOf, el.ID, true); err != nil {
 		return nil, err
 	}

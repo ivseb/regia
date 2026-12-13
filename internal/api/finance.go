@@ -53,6 +53,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/finance/budgets/{id}", fr(s.deleteBudget))
 	mux.HandleFunc("GET /api/v1/finance/transfers", fr(s.listTransfers))
 	mux.HandleFunc("POST /api/v1/finance/transfers", fr(s.createTransfer))
+	mux.HandleFunc("POST /api/v1/finance/transfers/preview", fr(s.previewTransfer))
 
 	mux.HandleFunc("GET /api/v1/finance/costs", fr(s.listCosts))
 	mux.HandleFunc("POST /api/v1/finance/costs", fr(s.createCost))
@@ -529,5 +530,15 @@ func (s *Server) listEVProjects(w http.ResponseWriter, r *http.Request, p *auth.
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.fin.Projects(r.Context(), tx, actorOf(r, p))
 		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) previewTransfer(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in finance.TransferInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.fin.PreviewTransfer(r.Context(), tx, actorOf(r, p), in)
 	})
 }

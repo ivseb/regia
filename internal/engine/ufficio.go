@@ -117,6 +117,9 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return err
 	}
+	if err := QueueAdminReview(ctx, tx, actor, b.Action, b.ElementID, reason); err != nil {
+		return err
+	}
 	if b.ElementID == "" || len(b.Members) == 0 {
 		return nil
 	}
@@ -230,4 +233,28 @@ func InPlaceOfRole(names []string, role string) string {
 		return role + " (nessuno ha il ruolo)"
 	}
 	return role + ": " + NamesShort(names)
+}
+
+// QueueAdminReview è successivo all'intervento. Nessun revisore disponibile impedisce l'azione.
+func QueueAdminReview(ctx context.Context, tx pgx.Tx, a Actor, action, elementID, reason string) error {
+	if !ActsAsAdmin(a) {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `insert into admin_reviews(tenant_id,actor,action,element_id,reason)
+ values(app_tenant(),$1,$2,$3,$4)`, a.MemberID, action, nullable(elementID), reason); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `select distinct m.id::text from members m join role_assignments ra on ra.tenant_id=m.tenant_id
+ and ra.space_id is null and (ra.member_id=m.id or ra.group_id in (select member_groups(m.id)))
+ join roles r on r.tenant_id=ra.tenant_id and r.id=ra.role_id
+ where m.status='active' and m.id<>$1 and r.permissions && array['*','tenant.admin']`, a.MemberID)
+	if err != nil {
+		return err
+	}
+	to, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(to) == 0 {
+		return err
+	}
+	_, err = notify.EmitDirect(ctx, tx, notify.KindByAdmin, to, map[string]any{"event": "review_needed"})
+	return err
 }

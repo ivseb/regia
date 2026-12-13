@@ -73,6 +73,32 @@ type ScopeRemoval struct {
 }
 
 func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d *ReleaseDetail) error {
+	d.Office = engine.ActsAsAdmin(a)
+	ch := d.Release.Change
+	if d.Plan != nil {
+		if ch == nil {
+			ch = d.Plan.Change
+		}
+		if e := loadDuties(ctx, tx, d); e != nil {
+			return e
+		}
+	}
+	if ch != nil && ch.ElementID != nil {
+		ok, e := s.eng.CanRead(ctx, tx, a, *ch.ElementID)
+		if e != nil {
+			return e
+		}
+		if ok {
+			_, d.ChangeManagers, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"change_manager"})
+			if e != nil {
+				return e
+			}
+			_, d.Operations, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"operations_owner"})
+			if e != nil {
+				return e
+			}
+		}
+	}
 	if d.Plan != nil {
 		rows, err := tx.Query(ctx, `select e.id::text,e.ref,i.removed_reason,i.baseline,i.removed_at from release_manual_items i join elements e on e.id=i.element_id and e.tenant_id=i.tenant_id where i.plan_id=$1 and i.removed_at is not null and e.deleted_at is null and e.ref is not null order by i.removed_at desc limit 200`, d.Plan.ID)
 		if err != nil {
@@ -243,6 +269,9 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 }
 
 type ScopeInput struct {
+	Duty   string   `json:"duty"`
+	Member string   `json:"member"`
+	Backup string   `json:"backup"`
 	Action string   `json:"action"`
 	Plan   string   `json:"plan"`
 	From   string   `json:"from"`
@@ -282,6 +311,14 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		for _, it := range d.Items {
 			if it.Key != in.Keys[0] || it.Proof == "manifest" || it.Proof == "attested" {
 				continue
+			}
+			if it.Proof == "absent" {
+				if !engine.ActsAsAdmin(a) {
+					return engine.Invalid("reason", "La distinta non comprende questa voce. Richiedi una rettifica o un intervento motivato dell’amministratore.")
+				}
+				if e := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{ElementID: it.ID, Action: "devsecops.release_item.confirm", Reason: reason, NeedReason: true, Extra: map[string]any{"release": d.Release.ID}}); e != nil {
+					return e
+				}
 			}
 			tag, err := tx.Exec(ctx, `insert into release_attestations(tenant_id,release_id,element_id,payload_hash,author,reason)
     select tenant_id,id,$2,payload_sha256,$3,$4 from releases where id=$1 and withdrawn_reason is null on conflict do nothing`, d.Release.ID, it.ID, a.MemberID, reason)
@@ -351,6 +388,12 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 				return engine.ErrForbidden
 			}
 		}
+	}
+	if in.Action == "duty" {
+		if !manager {
+			return engine.ErrForbidden
+		}
+		return setDuty(ctx, tx, a, in)
 	}
 	if in.Action == "freeze" || in.Action == "name" {
 		if !manager {
@@ -440,4 +483,72 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		}
 	}
 	return nil
+}
+
+type ReleaseDuty struct {
+	Duty       string `json:"duty"`
+	Member     string `json:"member"`
+	Name       string `json:"name"`
+	Active     bool   `json:"active"`
+	Backup     string `json:"backup"`
+	Substitute string `json:"substitute"`
+	Available  bool   `json:"available"`
+}
+
+func loadDuties(ctx context.Context, tx pgx.Tx, d *ReleaseDetail) error {
+	rows, err := tx.Query(ctx, `select x.duty,m.id::text,m.display_name,m.status='active',coalesce(b.id::text,''),coalesce(b.display_name,''),coalesce(b.status='active',false)
+ from release_duties x join members m on m.tenant_id=x.tenant_id and m.id=x.member_id
+ left join members b on b.tenant_id=x.tenant_id and b.id=x.substitute_id where x.plan_id=$1 order by x.duty`, d.Plan.ID)
+	if err != nil {
+		return err
+	}
+	d.Duties, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ReleaseDuty])
+	return err
+}
+
+// Nomine operative per la finestra, non concedono permessi o deleghe di firma.
+func setDuty(ctx context.Context, tx pgx.Tx, a engine.Actor, in ScopeInput) error {
+	switch in.Duty {
+	case "owner", "executor", "authorizer", "acceptance":
+	default:
+		return engine.Invalid("duty", "Indica la responsabilità")
+	}
+	if in.Member == "" && in.Backup == "" {
+		if _, e := tx.Exec(ctx, "delete from release_duties where plan_id=$1 and duty=$2", in.Plan, in.Duty); e != nil {
+			return e
+		}
+	} else {
+		if in.Member == in.Backup || !engine.IsUUID(in.Member) || in.Backup != "" && !engine.IsUUID(in.Backup) {
+			return engine.Invalid("member", "Indica titolare e supplente distinti")
+		}
+		ids := []string{in.Member}
+		if in.Backup != "" {
+			ids = append(ids, in.Backup)
+		}
+		var n int
+		if err := tx.QueryRow(ctx, `select count(*) from members where id=any($1::uuid[]) and status='active' and member_type='standard'`, ids).Scan(&n); err != nil {
+			return err
+		}
+		if n != len(ids) {
+			return engine.Invalid("member", "Usa persone attive dell’organizzazione")
+		}
+		var conflict bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from release_duties where plan_id=$1 and duty<>$2
+ and (duty='executor' or $2='executor') and (member_id=any($3::uuid[]) or substitute_id=any($3::uuid[])))`, in.Plan, in.Duty, ids).Scan(&conflict); err != nil {
+			return err
+		}
+		if conflict && !engine.ActsAsAdmin(a) {
+			return engine.Invalid("member", "Separa l’esecutore dagli altri incarichi, comprese le sostituzioni")
+		}
+		if conflict {
+			if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "devsecops.release_plan.duty", NeedReason: true, Extra: map[string]any{"plan": in.Plan}}); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `insert into release_duties(tenant_id,plan_id,duty,member_id,substitute_id) values(app_tenant(),$1,$2,$3,nullif($4,'')::uuid)
+ on conflict(tenant_id,plan_id,duty) do update set member_id=excluded.member_id,substitute_id=excluded.substitute_id`, in.Plan, in.Duty, in.Member, in.Backup); err != nil {
+			return err
+		}
+	}
+	return auditEvent(ctx, tx, a, "devsecops.release_plan.duty", "release_plan", in.Plan, map[string]any{"duty": in.Duty, "member": in.Member, "backup": in.Backup})
 }

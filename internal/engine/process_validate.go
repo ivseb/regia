@@ -370,6 +370,15 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 				}
 				if !ok {
 					ps = append(ps, Problem{"error", ap + ".group", fmt.Sprintf("gruppo %q inesistente", a.Group), "validation.rule.group_unknown"})
+				} else if a.Kind == "assign_role" {
+					var covered bool
+					err := tx.QueryRow(ctx, `select exists(select 1 from groups g cross join lateral group_effective_members(g.id) gm(member_id) join members m on m.id=gm.member_id and m.status='active' where lower(g.name)=lower($1))`, a.Group).Scan(&covered)
+					if err != nil {
+						return nil, err
+					}
+					if !covered {
+						ps = append(ps, Problem{"warning", ap + ".group", fmt.Sprintf("Il gruppo %q non ha persone attive. Chiedi a chi amministra l’organizzazione di verificare la copertura.", a.Group), "validation.rule.group_unstaffed"})
+					}
 				}
 			}
 			if automationKinds[a.Kind] {

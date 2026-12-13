@@ -24,6 +24,8 @@ import (
 // persona o con un gruppo, e i responsabili di un'area intera (auth.AreaPermission). Un ruolo con
 // «*» non conta: è l'amministratore. Le implicazioni (rbac.Expand) valgono come al login.
 func (s *Server) chiFaCosaRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
+	mux.HandleFunc("POST /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
 	mux.HandleFunc("GET /api/v1/admin/chi-fa-cosa", adminOnly(s.chiFaCosa))
 	mux.HandleFunc("GET /api/v1/chi-puo", can(rbac.ElementRead, s.chiPuo))
 }
@@ -38,6 +40,10 @@ type dutyHolder struct {
 
 // loadDutyHolders legge le persone attive con i loro permessi propri, già espansi.
 func loadDutyHolders(ctx context.Context, tx pgx.Tx) ([]dutyHolder, error) {
+	rules, err := rbac.Governance(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `
 		select m.id::text, m.display_name,
 		  coalesce((select array_agg(distinct p) from (
@@ -67,7 +73,7 @@ func loadDutyHolders(ctx context.Context, tx pgx.Tx) ([]dutyHolder, error) {
 				perms = append(perms, p)
 			}
 		}
-		h.Perms = rbac.Expand(perms)
+		h.Perms = rules.Permissions(perms)
 		return h, err
 	})
 	return out, err
@@ -86,6 +92,10 @@ type roleWithPerms struct {
 }
 
 func loadRolesWithPerms(ctx context.Context, tx pgx.Tx) ([]roleWithPerms, error) {
+	rules, err := rbac.Governance(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `select id::text, coalesce(key, ''), name, permissions from roles
 		where not (permissions && array['*']) order by (key is null), name`)
 	if err != nil {
@@ -94,7 +104,7 @@ func loadRolesWithPerms(ctx context.Context, tx pgx.Tx) ([]roleWithPerms, error)
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roleWithPerms, error) {
 		var x roleWithPerms
 		err := r.Scan(&x.ID, &x.Key, &x.Name, &x.perms)
-		x.perms = rbac.Expand(x.perms)
+		x.perms = rules.Permissions(x.perms)
 		return x, err
 	})
 }

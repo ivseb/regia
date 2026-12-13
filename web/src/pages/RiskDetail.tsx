@@ -1,5 +1,6 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
+import { DecisionPath } from "./DecisionPath";
 import { useNorme } from "../norme";
 import { EntitySelect, Select } from "../select";
 import { useReadOnlyGate } from "../fields";
@@ -133,6 +134,7 @@ function RiskDetail({ refKey }: { refKey: string }) {
             </Fact>
           </Facts>
         )}
+        {r.route && <DecisionPath route={r.route} />}
         {r.acceptance === "pending" && <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.le_decisioni_stanno_nella_scheda")}</p>}
         {r.can.request_acceptance && editing === "" && (
           <button className="btn self-start" onClick={() => setEditing("accept")}>{tr("governance.riskdetail.chiedi_l_accettazione_del_residuo")}</button>

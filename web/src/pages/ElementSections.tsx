@@ -252,6 +252,11 @@ function StepRow({ step, refKey, withdrawn, subject, onDone }: { step: Step; ref
           {step.decided_by ? ` · ${step.decided_by}` : ""}
         </span>
       </div>
+      {!done && step.eligible && (
+        <span className="pl-4 text-[12.5px] text-muted md:pl-7">
+          {step.eligible.length ? t("progetti.governance.eligible") + " · " + step.eligible.join(", ") : t("progetti.governance.uncovered")}
+        </span>
+      )}
       {(step.comment || step.conditions) && (
         <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">{step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}</p>
       )}

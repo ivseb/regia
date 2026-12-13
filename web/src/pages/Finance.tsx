@@ -1,3 +1,5 @@
+import { DecisionPath } from "./DecisionPath";
+import { call } from "../api";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -800,6 +802,12 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const [toL, setToL] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const cents = parseMoney(amount) ?? 0;
+  const route = useQuery({
+    queryKey: ["finance", "transfer-preview", fromL, cents],
+    enabled: !!fromL && cents > 0,
+    queryFn: () => call<import("../projectsApi").DecisionRoute | null>("POST", "/finance/transfers/preview", { from_line_id: fromL, amount_cents: cents }),
+  });
   const fromD = useQuery({ queryKey: ["finance", "budget", fromB], queryFn: () => financeApi.budget(fromB), enabled: !!fromB });
   const toD = useQuery({ queryKey: ["finance", "budget", toB], queryFn: () => financeApi.budget(toB), enabled: !!toB });
   const invalidate = useInvalidate();
@@ -885,7 +893,10 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
             <input className="field" required value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
           <button className="btn btn-primary justify-center" disabled={create.isPending || !reason.trim()}>{t("budget.fin.trasferisci")}</button>
-          <p className="m-0 text-[12px] text-muted sm:col-span-2 lg:col-span-4">{t("budget.fin.transferHelp")}</p>
+          <p className="m-0 text-[12px] text-muted sm:col-span-2 lg:col-span-4">{route.data ? route.data.entries.length
+            ? <DecisionPath route={route.data} />
+            : route.data.limit ? t("progetti.governance.threshold", { amount: (route.data.limit / 100).toLocaleString(), cur }) : t("progetti.governance.noSign")
+            : t("budget.fin.transferHelp")}</p>
           <div className="sm:col-span-2 lg:col-span-4"><ErrorNote error={create.error} /></div>
         </form>
       )}

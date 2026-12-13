@@ -1,3 +1,4 @@
+import { Responsibilities, DerivedAccess } from "./Responsibilities";
 import { TabRail } from "../TabRail";
 // Configurazione → Persone e accessi (piano, passo 15): membri, inviti, sospensioni,
 // reimpostazione di password e MFA, ruoli personalizzati, gruppi, ruoli sugli oggetti e
@@ -109,6 +110,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
         </div>
       )}
       {tab === "membri" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
+      {(tab === "ruoli" || tab === "gruppi") && !selected && <Responsibilities groups={tab === "gruppi"} />}
       {tab === "ruoli" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "compiti" && <ChiFaCosaTab />}
       {tab === "gruppi" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
@@ -445,6 +447,7 @@ function RoleCheck({ role, checked, onChange }: { role: AdminRole; checked: bool
           {role.name}
           {role.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
         </label>
+        {checked && <DerivedAccess permissions={role.permissions} />}
         {desc && <span id={`${id}-d`} className="text-[12px] text-muted">{desc}</span>}
       </span>
     </div>
@@ -879,6 +882,7 @@ function RoleForm({ role, copyOf, catalog, onSaved, onCancel }: { role?: AdminRo
       </label>
       <div className="flex flex-col gap-1.5">
         <span className="label">{t("configurazione.admin.permessi")}</span>
+        <DerivedAccess permissions={perms} />
         <PermissionList catalog={catalog} value={perms} onChange={setPerms} />
       </div>
       <ErrorNote error={save.error} />
@@ -936,6 +940,7 @@ function RolePanel({ role, catalog, onDuplicate, onDeleted }: { role: AdminRole;
           <div>
             <button className="btn" onClick={onDuplicate}>{t("configurazione.admin.duplicaEModificaLa")}</button>
           </div>
+          <DerivedAccess permissions={role.permissions} />
           <PermissionList catalog={catalog} value={role.permissions} readOnly />
         </>
       ) : (
