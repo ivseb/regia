@@ -62,7 +62,7 @@ export const vaInAltro = (x: Passaggio) => x.forward === false && !x.back && (x.
  * quietInMenu: i passaggi in uscita o all'indietro («Sospendi», «Annulla il progetto») non sono pulsanti in testata:
  * stanno nel menu «Altro», che li chiama con menuPick, e qui si apre la stessa conferma dei pulsanti.
  */
-export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; menuPick?: { to: string; n: number } | null }) {
+export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, exits = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; /** I passaggi sono il modo di uscire da una fase fuori percorso: pulsanti pieni, senza la riga dei passaggi all'indietro. */ exits?: boolean; menuPick?: { to: string; n: number } | null }) {
   const tr = useT();
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
@@ -136,7 +136,9 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
       ? tr("ufficio.passaggio.line")
       : t.override
         ? tr("passaggi.override.line", { roles: t.roles ?? "" })
-        : backLine(t, detail, nm, tr);
+        : exits
+          ? null
+          : backLine(t, detail, nm, tr);
     return text ? { text, flag: !!t.override || forced, testId: forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega" } : null;
   };
   const lineCount = new Map<string, number>();
@@ -157,7 +159,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           // non si promuove un'alternativa.
           const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override && !quietForward;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
-          const quiet = t.forward === false;
+          const quiet = t.forward === false && !exits;
           const isReview = !!rev && t === rev.review && !blocked && !forced;
           const own = lineOf(t);
           const line = own && !shared.includes(own.text) ? own.text : null;

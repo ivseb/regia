@@ -450,7 +450,9 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   // Anche nelle richieste e nei progetti, da una fase fuori percorso ancora aperta («Progetto annullato»: chiudi o
   // rimetti in portafoglio): se nessun passaggio resta in vista, quelli che ci sono sono il modo di uscirne.
   const parked = !!detail.phases?.find((p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled");
-  const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || moves.some((x) => !vaInAltro(x));
+  const anyInView = moves.some((x) => !vaInAltro(x));
+  const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || anyInView;
+  const exits = parked && !anyInView;
   const quietMoves = (inAltro ? moves.filter(vaInAltro) : []).map((x) => ({
     to: x.to,
     label: x.label,
@@ -601,7 +603,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
       )}
       {/* Parti ferme a un cancello di fase: chi coordina lo legge qui, col passo che le sblocca. */}
       {el.type === "project" && <PartiFerme refKey={key} onPlan={active === "piano" ? undefined : () => onTab("piano")} />}
-      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={inAltro} menuPick={pick} />
+      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={inAltro} exits={exits} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       {workAction && <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />}

@@ -75,7 +75,7 @@ export function RequestProjectBorn({ refKey }: { refKey: string }) {
     return (
       <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="progetto-annullato">
         {t("ondata.annullato.born", { key: project.key })}{" "}
-        <Link to="/e/$key" params={{ key: project.key }}>{t("ondata.compiti.c.request.openProject")}</Link>
+        <Link to="/e/$key" params={{ key: project.key }} className="text-accent underline">{t("ondata.compiti.c.request.openProject")}</Link>
       </p>
     );
   }
