@@ -100,6 +100,11 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	if inProject() {
 		t.Fatal("la roadmap non deve più demandare la pianificazione al progetto annullato")
 	}
+	for _, v := range sponsor.do("GET", "/api/v1/portal", nil, http.StatusOK)["requests"].([]any) {
+		if obj(v)["key"] == key && obj(v)["returned"] == true {
+			t.Fatal("il rientro interno non è una bozza da completare per lo sponsor")
+		}
+	}
 	// Chi governa la domanda la trova in «Da fare», con il progetto annullato; chi non c'entra no.
 	todo := func(u *user) string {
 		t.Helper()

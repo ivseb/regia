@@ -571,6 +571,10 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		out[i].Steps = len(paths[tk])
 		out[i].Step = slices.Index(paths[tk], out[i].Phase) + 1
+		// Un rientro fuori percorso (es. progetto annullato) è una decisione
+		// interna. Solo chi apre la richiesta può completare nuovamente la bozza.
+		out[i].Returned = out[i].Returned && out[i].Step == 1 && out[i].Role == ""
+		out[i].Asked = out[i].Asked && out[i].Role == ""
 		out[i].Text = plainText(ps, out[i].Phase, "")
 		if out[i].Role != "" && out[i].Text == defaultPhaseTexts["Bozza"] {
 			out[i].Text = draftReadOnly // N9: chi la legge soltanto non la modifica né la invia
@@ -1063,6 +1067,9 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if out.Returned, err = lastReturn(ctx, tx, actor, el); err != nil {
 		return nil, err
+	}
+	if out.Returned != nil && out.Returned.Kind == "back" && (cur != 0 || onlyDecides) {
+		out.Returned.Kind = "outcome"
 	}
 	if out.Clarifications, err = clarifications(ctx, tx, el.ID); err != nil {
 		return nil, err
