@@ -382,7 +382,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
               <span className="text-[12px] [overflow-wrap:anywhere] text-muted">{me.email}</span>
             </span>
             </Link>
-            <button className="text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
+            <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
               {t("shell.logout")}
             </button>
           </div>
@@ -1100,7 +1100,7 @@ export function ThemeSwitch() {
           key={o.v}
           role="radio"
           aria-checked={theme === o.v}
-          className={`flex-1 py-1 ${theme === o.v ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
+          className={`flex-1 py-1 max-md:min-h-10 ${theme === o.v ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
           onClick={() => {
             applyTheme(o.v);
             setTheme(o.v);
@@ -1266,7 +1266,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-rule bg-bg px-4 py-2.5 md:px-7">
         {several ? (
           <>
-            <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline" aria-label={t("shell.portal.name")}>
+            <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center" aria-label={t("shell.portal.name")}>
               <Logo />
             </Link>
             <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
@@ -1286,7 +1286,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
             <span className="sr-only">{t("shell.portal.profileOf")}</span>
             <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-fg">{initials}</span>
           </Link>
-          <button className="text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
+          <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
             {t("shell.logout")}
           </button>
         </span>

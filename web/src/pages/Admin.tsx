@@ -91,7 +91,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
             search={{ tab: k }}
             role="tab"
             aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
           >
             {TAB_LABELS[k]}
           </Link>
@@ -100,7 +100,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "membri" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
           <span>{t("chifacosa.question")}</span>
-          <Link to="/configurazione/persone" search={{ tab: "compiti" }} className="text-accent underline">
+          <Link to="/configurazione/persone" search={{ tab: "compiti" }} className="text-accent underline max-md:py-2.5">
             {t("chifacosa.explore")}
           </Link>
         </div>
@@ -230,7 +230,7 @@ function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: 
   return (
     <tr className={`border-b border-hair align-top ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
       <td className="py-2.5 pr-3">
-        <button className="text-left font-medium text-fg hover:underline" aria-current={on ? "true" : undefined} onClick={onSelect}>
+        <button className="touch-44 text-left font-medium text-fg hover:underline" aria-current={on ? "true" : undefined} onClick={onSelect}>
           {m.display_name}
         </button>
         {m.id === me && <span className="text-muted"> {t("configurazione.admin.tu")}</span>}

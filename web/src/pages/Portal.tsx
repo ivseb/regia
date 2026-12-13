@@ -895,11 +895,11 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
     return (
       <div className="flex flex-col gap-4 px-4 py-6 md:px-7">
         <FromRegia refKey={refKey} />
-        <Link to="/portale" className="text-accent underline">{t("lavoro.portal.backToPortal")}</Link>
+        <Link to="/portale" className="text-accent underline max-md:py-2">{t("lavoro.portal.backToPortal")}</Link>
       </div>
     );
   }
-  if (req.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={req.error} /><Link to="/portale" className="text-accent underline">{t("lavoro.portal.backToPortal")}</Link></div>;
+  if (req.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={req.error} /><Link to="/portale" className="text-accent underline max-md:py-2">{t("lavoro.portal.backToPortal")}</Link></div>;
   if (!req.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const r = req.data;
   const project = r.project?.progress;
@@ -1204,7 +1204,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               ))}
             </dl>
           </section>
-          <Link to="/portale" className="text-[12.5px] text-accent underline">{t("lavoro.portal.allMine")}</Link>
+          <Link to="/portale" className="text-[12.5px] text-accent underline max-md:py-2">{t("lavoro.portal.allMine")}</Link>
         </aside>
       </div>
     </article>

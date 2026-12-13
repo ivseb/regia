@@ -75,6 +75,21 @@ test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono
   await page.screenshot({ path: test.info().outputPath("ruoli-1440.png"), fullPage: true });
 });
 
+test("aprire i ruoli non comprime i collegamenti alle sezioni", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/da-fare");
+  await apriChiSei(page);
+  const links = page.getByTestId("dafare-salti");
+  const first = links.getByRole("link").first();
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(first).toBeVisible();
+    await expect.poll(() => links.evaluate((el) => el.clientHeight >= el.scrollHeight)).toBe(true);
+    await first.click({ trial: true });
+    await expectNoHorizontalScroll(page);
+  }
+});
+
 test("il lavoro di oggi sta in cima, con il suo nome, e sul telefono non scorre di lato", async ({ page }) => {
   await login(page, "dev");
   await page.goto("/da-fare");

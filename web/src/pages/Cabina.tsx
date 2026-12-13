@@ -298,7 +298,7 @@ function BudgetPanel(props: {
           <span className="field flex w-[8rem] items-baseline gap-1.5">
             <input
               id="cabina-budget"
-              className="w-full min-w-0 border-0 bg-transparent p-0 text-[17px] leading-tight font-bold text-fg tabular outline-none"
+              className="w-full min-w-0 border-0 bg-transparent p-0 text-[17px] max-md:min-h-9 leading-tight font-bold text-fg tabular outline-none"
               inputMode="numeric"
               placeholder="—"
               value={text}
@@ -655,7 +655,7 @@ function RankList(props: {
                         <span className="flex flex-col opacity-0 group-focus-within/riga:opacity-100 group-hover/riga:opacity-100 max-md:opacity-100 pointer-coarse:opacity-100">
                           <button
                             type="button"
-                            className="flex h-5 w-6 items-center justify-center text-[11px] text-muted hover:text-fg disabled:opacity-30"
+                            className="flex h-5 w-6 items-center justify-center text-[11px] max-md:size-10 max-md:text-[15px] text-muted hover:text-fg disabled:opacity-30"
                             aria-label={upWhy ? `${upLabel}. ${upWhy}` : upLabel}
                             title={upWhy ?? upLabel}
                             disabled={upOff}
@@ -665,7 +665,7 @@ function RankList(props: {
                           </button>
                           <button
                             type="button"
-                            className="flex h-5 w-6 items-center justify-center text-[11px] text-muted hover:text-fg disabled:opacity-30"
+                            className="flex h-5 w-6 items-center justify-center text-[11px] max-md:size-10 max-md:text-[15px] text-muted hover:text-fg disabled:opacity-30"
                             aria-label={downWhy ? `${downLabel}. ${downWhy}` : downLabel}
                             title={downWhy ?? downLabel}
                             disabled={downOff}
@@ -680,7 +680,7 @@ function RankList(props: {
                   </td>
                   <td className="md:min-w-[320px] px-2 py-1.5">
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <Link to="/e/$key" params={{ key: it.key }} className={`min-w-0 font-medium break-words no-underline hover:underline ${out ? "text-muted" : "text-fg"}`}>
+                      <Link to="/e/$key" params={{ key: it.key }} className={`min-w-0 font-medium break-words no-underline hover:underline max-md:min-h-9 ${out ? "text-muted" : "text-fg"}`}>
                         {it.title}
                       </Link>
                       <span className="text-[12px] leading-[1.6] [&>*]:mr-1.5">
@@ -717,7 +717,7 @@ function RankList(props: {
                       </span>
                       {/* Ogni avviso porta alla scheda della richiesta dove si rimedia. */}
                       {row?.risk.map((r) => (
-                        <Link key={r} to="/e/$key" params={{ key: it.key }} search={{ scheda: RISK_TAB[r] ?? "dettagli" }} className="pillola pillola-flag no-underline hover:underline">
+                        <Link key={r} to="/e/$key" params={{ key: it.key }} search={{ scheda: RISK_TAB[r] ?? "dettagli" }} className="pillola pillola-flag no-underline hover:underline max-md:min-h-9">
                           {t(`lavoro.cabina.risk.${r}`)}
                         </Link>
                       ))}

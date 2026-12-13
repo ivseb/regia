@@ -474,7 +474,7 @@ export function NewProjectPage() {
 /** Il titolo apre il progetto (o il programma), come la chiave (verifica di usabilità, F24). */
 function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: string; block?: boolean }) {
   return (
-    <Link to="/e/$key" params={{ key: itemKey }} className={`${block ? "block" : "self-start"} font-semibold text-fg no-underline hover:text-accent hover:underline`}>
+    <Link to="/e/$key" params={{ key: itemKey }} className={`${block ? "block" : "self-start max-md:py-2"} font-semibold text-fg no-underline hover:text-accent hover:underline`}>
       {title}
     </Link>
   );

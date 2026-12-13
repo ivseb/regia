@@ -225,7 +225,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           aside={
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {fy && ov.can_write && (
-                <button type="button" className="text-[12px] text-accent underline" aria-expanded={editingFY} onClick={() => setEditingFY(!editingFY)} data-testid="esercizio-modifica">
+                <button type="button" className="touch-44 text-[12px] text-accent underline" aria-expanded={editingFY} onClick={() => setEditingFY(!editingFY)} data-testid="esercizio-modifica">
                   {t("budget.fin.modificaEsercizio")}
                 </button>
               )}
@@ -279,11 +279,11 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               ? t("accordatura2.b.fin.feeds", { basis: ov.settings.portfolio_basis === "residual" ? t("budget.fin.basis.residual") : t("budget.fin.basis.envelope") })
               : t("accordatura2.b.fin.manualBudget")}
             {ov.can_write && (
-              <button className="text-accent underline" onClick={() => link.mutate()} disabled={link.isPending}>
+              <button className="touch-44 text-accent underline" onClick={() => link.mutate()} disabled={link.isPending}>
                 {feeds ? t("budget.fin.unlink") : t("accordatura2.b.fin.useForPortfolio")}
               </button>
             )}
-            <Link to="/cabina" className="text-accent underline">{t("shell.menu.portfolio")}</Link>
+            <Link to="/cabina" className="text-accent underline max-md:py-2.5">{t("shell.menu.portfolio")}</Link>
           </p>
         )}
         <ErrorNote error={link.error} />
@@ -326,7 +326,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               >
                 <Td>
                   {b.restricted ? <VoceRiservata /> : <span className="flex min-w-0 flex-col">
-                    <button className="self-start text-left font-mono text-[12px] text-accent" aria-expanded={selected === b.id}>{b.element_key}</button>
+                    <button className="touch-44 self-start text-left font-mono text-[12px] text-accent" aria-expanded={selected === b.id}>{b.element_key}</button>
                     <span className="min-w-0 break-words">{b.element_title}</span>
                   </span>}
                 </Td>

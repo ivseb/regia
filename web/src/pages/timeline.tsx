@@ -28,7 +28,7 @@ export function ZoomSwitch({ value, options, onChange }: { value: Zoom; options:
           key={z}
           role="radio"
           aria-checked={value === z}
-          className={`px-2.5 py-1.5 capitalize ${value === z ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
+          className={`touch-44 px-2.5 py-1.5 capitalize ${value === z ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
           onClick={() => onChange(z)}
         >
           {t(`lavoro.timeline.zoom.${z}`)}

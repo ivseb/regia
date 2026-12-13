@@ -57,7 +57,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
             search={{ tab: k }}
             role="tab"
             aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
           >
             {l}
           </Link>

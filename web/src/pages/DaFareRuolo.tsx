@@ -132,7 +132,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         type="button"
         data-testid="chi-sei"
         aria-expanded="false"
-        className="touch-44 flex max-w-full min-w-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
+        className="touch-44 flex max-w-full min-w-0 shrink-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
         onClick={() => setOpen(true)}
       >
         <span className="min-w-0 truncate text-[13px]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
@@ -141,7 +141,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
     );
   }
   return (
-    <section aria-labelledby={id} data-testid="chi-sei" className="flex basis-full flex-col gap-2 bg-sel/60 px-3 py-2.5">
+    <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 bg-sel/60 px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
           {list.length > 0 ? t("dafare.ruolo.title", { roles: names }) : t("dafare.ruolo.noneTitle")}

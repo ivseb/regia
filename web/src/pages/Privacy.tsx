@@ -207,7 +207,7 @@ function UnlinkedRows({ apps, canWrite, onNew }: { apps: AppRef[]; canWrite: boo
     <ul className="m-0 flex list-none flex-col p-0">
       {apps.map((a) => (
         <li key={a.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2">
-          <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 flex-[1_1_14rem] break-words font-semibold">
+          <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 flex-[1_1_14rem] break-words font-semibold max-md:py-2">
             {a.name}
           </Link>
           <DataBadges app={a} />

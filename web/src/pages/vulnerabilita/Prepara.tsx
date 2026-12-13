@@ -155,7 +155,7 @@ function Tecnici({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: stri
   }
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted">{tr("prepara.tecnici")}</summary>
+      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepara.tecnici")}</summary>
       <dl className="m-0 mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
         {rows.map(([k, val]) => (
           <div key={k} className="contents">
@@ -200,7 +200,7 @@ function PerServizio({ app }: { app: PrepApp }) {
   if (app.services.length < 2) return null;
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted">{tr("prepara.per_servizio")}</summary>
+      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepara.per_servizio")}</summary>
       <div className="mt-1.5 overflow-x-auto">
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
@@ -313,7 +313,7 @@ function AmbientiOrganizzazione({ c }: { c: Config }) {
   return (
     <section className="flex flex-col gap-2" aria-label={tr("ambienti.rami.titolo")} data-testid="prepara-ambienti">
       <SectionTitle aside={
-        <button type="button" className="text-[12.5px] text-accent underline" aria-expanded={aperta} aria-controls={id} onClick={() => setAperta((x) => !x)}>
+        <button type="button" className="touch-44 text-[12.5px] text-accent underline" aria-expanded={aperta} aria-controls={id} onClick={() => setAperta((x) => !x)}>
           {tr(aperta ? "ambienti.rami.chiudi" : "ambienti.rami.apri")}
         </button>
       }>{tr("ambienti.rami.titolo")}</SectionTitle>

@@ -189,7 +189,7 @@ function Overview({ d }: { d: Dashboard }) {
           <ul className="m-0 flex list-none flex-col p-0">
             {d.without_control.slice(0, 12).map((r) => (
               <li key={r.id} className="border-b border-hair py-1.5">
-                <Link to="/conformita" search={{ tab: "normative", normativa: r.framework, requisito: r.id }} className="flex items-baseline gap-2 no-underline">
+                <Link to="/conformita" search={{ tab: "normative", normativa: r.framework, requisito: r.id }} className="flex items-baseline gap-2 no-underline max-md:py-2">
                   <FrameworkTag k={r.framework} />
                   <span className="font-mono text-[12px] text-fg">{r.ref}</span>
                   <span className="min-w-0 break-words text-fg">{r.title}</span>
@@ -206,7 +206,7 @@ function Overview({ d }: { d: Dashboard }) {
             {d.controls_without_evidence.map((c) => (
               <li key={c.id} className="flex flex-col border-b border-hair py-1.5">
                 <span className="flex items-baseline gap-2">
-                  <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px]">
+                  <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px] max-md:py-2">
                     {c.key}
                   </Link>
                   <span className="min-w-0 break-words">{c.title}</span>
@@ -451,7 +451,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
                   {p.controls.map((c) => (
                     <li key={c.id} className="flex flex-col">
                       <span className="flex flex-wrap items-baseline gap-x-2">
-                        <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px]">
+                        <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px] max-md:py-2">
                           {c.key}
                         </Link>
                         <span>{c.title}</span>
@@ -512,7 +512,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
             <span className="label text-muted">{tr("governance.compliance.controlli_collegati")}</span>
             {r.mapped_controls.map((c) => (
               <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px]">
+                <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px] max-md:py-2">
                   {c.key}
                 </Link>
                 {c.title}
@@ -638,7 +638,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
                 </span>
                 {it.controls.map((c) => (
                   <span key={c.id} className="pl-[108px] text-[12.5px] max-sm:pl-3">
-                    <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px]">
+                    <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px] max-md:py-2">
                       {c.key}
                     </Link>{" "}
                     {c.title}

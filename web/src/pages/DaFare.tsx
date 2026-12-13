@@ -144,8 +144,8 @@ function DaSapere({ data }: { data: Todo }) {
       {avvio && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
           <span>{t("configurazione.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
-          <Link to="/configurazione/avvio" className="text-accent underline">{t("configurazione.avvio.striscia.apri")}</Link>
-          <button type="button" className="text-muted underline" onClick={avvio.hide}>{t("accordatura.c.avvio.nonMostrare")}</button>
+          <Link to="/configurazione/avvio" className="text-accent underline max-md:py-2">{t("configurazione.avvio.striscia.apri")}</Link>
+          <button type="button" className="touch-44 text-muted underline" onClick={avvio.hide}>{t("accordatura.c.avvio.nonMostrare")}</button>
         </p>
       )}
     </div>
@@ -246,7 +246,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
   if (items.length < 2) return null;
   return (
-    <nav aria-label={t("dafare.jump")} className="-mx-4 flex gap-x-5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" data-testid="dafare-salti">
+    <nav aria-label={t("dafare.jump")} className="-mx-4 flex shrink-0 gap-x-5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" data-testid="dafare-salti">
       {items.map((x) => (
         <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13.5px] text-fg no-underline hover:text-accent hover:underline md:min-h-7">
           {x.label}
@@ -425,7 +425,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         )}
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           {d.element_key && (
-            <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
+            <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2">
               {d.element_key}
             </Link>
           )}
@@ -463,7 +463,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       {/* Punteggio e posizione a richiesta, spiegati (decisione del 10/12: in cima il sì o no sul budget). */}
       {(d.score != null || d.position != null) && (
         <details className="text-[13px]" data-testid="decisione-graduatoria">
-          <summary className="cursor-pointer text-accent">{t("dafare.decision.whyRank")}</summary>
+          <summary className="cursor-pointer text-accent max-md:py-2.5">{t("dafare.decision.whyRank")}</summary>
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
             {d.score != null && <li>{t("dafare.decision.scoreExplained", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</li>}
             {d.position != null && <li>{t("dafare.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>}
@@ -621,7 +621,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
             main={
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">
-                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
+                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2">{r.key}</Link>
                   <Link to="/valutazioni/$key" params={{ key: r.key }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0">
                     {r.type_name}
                     {r.application ? ` · ${r.application}` : ""}
@@ -663,7 +663,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
             main={
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">
-                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{v.requirement_key}</Link>
+                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2">{v.requirement_key}</Link>
                   <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0">
                     {v.title}
                   </Link>
@@ -739,7 +739,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
     <Card label={i.key}>
       <div className="flex flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2.5">
-          <Link to="/e/$key" params={{ key: i.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{i.key}</Link>
+          <Link to="/e/$key" params={{ key: i.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2">{i.key}</Link>
           <Link to="/e/$key" params={{ key: i.key }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline">
             {i.application}
           </Link>
@@ -866,7 +866,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
             main={<>
           <div className="flex flex-col gap-0.5">
             <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
+              <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2">{r.key}</Link>
               <Link to="/e/$key" params={{ key: r.key }} search={{ scheda: "stato" }} className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline">
                 {t("dafare.report.title", { title: r.title })}
               </Link>
