@@ -144,3 +144,12 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	}
 	return canWrite(actor, el) || r.Write, nil
 }
+
+// HiddenSpaces restituisce gli spazi esclusi per le letture aggregate di chi ha element.read.
+func (s *Service) HiddenSpaces(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error) {
+	if !actor.Has("element.read") {
+		return nil, ErrForbidden
+	}
+	sc, err := s.scopeOf(ctx, tx, actor)
+	return sc.hidden, err
+}

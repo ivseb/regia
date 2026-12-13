@@ -28,6 +28,8 @@ type TraceCase struct {
 
 // TraceRow è una riga della matrice.
 type TraceRow struct {
+	SourceKey string `json:"source_key,omitempty"`
+	Method    string `json:"verification_method,omitempty"`
 	// Business: il requisito di business, cioè l'epic o l'antenato più alto della riga.
 	Business    *Ref              `json:"business"`
 	Element     Ref               `json:"element"`
@@ -42,10 +44,11 @@ type TraceRow struct {
 
 // Matrix è la matrice del progetto.
 type Matrix struct {
-	Project Ref        `json:"project"`
-	Kinds   []string   `json:"kinds"` // tipi di ciclo delle colonne degli esiti
-	Rows    []TraceRow `json:"rows"`
-	Summary struct {
+	Truncated bool       `json:"truncated"`
+	Project   Ref        `json:"project"`
+	Kinds     []string   `json:"kinds"` // tipi di ciclo delle colonne degli esiti
+	Rows      []TraceRow `json:"rows"`
+	Summary   struct {
 		Total       int `json:"total"`
 		Uncovered   int `json:"uncovered"`
 		WithDefects int `json:"with_defects"`
@@ -61,6 +64,7 @@ type TraceFilter struct {
 const maxTraceRows = 3000
 
 type node struct {
+	source, method                                             string
 	id, ref, title, typeKey, typeName, state, category, parent string
 	number                                                     int64
 }
@@ -77,31 +81,54 @@ func (s *Service) Traceability(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if pr.TypeKey != ProjectType {
 		return nil, engine.NotFound("project", "", "progetto inesistente")
 	}
-	return s.buildMatrix(ctx, tx, Ref{ID: pr.ID, Key: pr.Key, Title: pr.Title}, f)
+	return s.buildMatrix(ctx, tx, Ref{ID: pr.ID, Key: pr.Key, Title: pr.Title}, f, &actor)
 }
 
 // buildMatrix costruisce la matrice senza controllare chi chiede: lo fa il chiamante (Traceability, o il
 // riepilogo da firmare, che vede chi deve decidere).
-func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFilter) (*Matrix, error) {
+func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFilter, viewer *engine.Actor) (*Matrix, error) {
 	m := &Matrix{Project: pr, Kinds: []string{KindSystem, KindAcceptance}, Rows: []TraceRow{}}
 
-	// Gli elementi sotto il progetto e i suoi work package.
+	// La vista di lavoro segue anche i legami leggibili con il demand. La
+	// fotografia per la firma (senza viewer) resta nel perimetro del progetto.
+	var hidden []string
+	if viewer != nil {
+		var err error
+		hidden, err = s.eng.HiddenSpaces(ctx, tx, *viewer)
+		if err != nil {
+			return nil, err
+		}
+	}
+	// Solo impact_id porta lavoro. Il collegamento storico di un rientro
+	// non porta le epic del progetto annullato.
 	all := map[string]*node{}
 	order := []string{}
 	rows, err := tx.Query(ctx, `with recursive roots as (
 			select $1::uuid as id union select element_id from ext_work_package where project_id = $1::uuid
+			union select i.id from ext_work_package w
+			join elements wp on wp.tenant_id=w.tenant_id and wp.id=w.element_id
+			join elements i on i.tenant_id=w.tenant_id and i.id=w.impact_id
+			join ext_impact x on x.tenant_id=w.tenant_id and x.element_id=i.id
+			join project_requests r on r.tenant_id=w.tenant_id and r.request_id=x.request_id and r.project_id=w.project_id
+			join elements d on d.tenant_id=r.tenant_id and d.id=r.request_id
+			where $2 and w.project_id=$1 and wp.deleted_at is null and i.deleted_at is null and d.deleted_at is null
+			  and (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id))
+			  and (i.confidential_root_id is null or conf_viewer_ok(i.confidential_root_id))
+			  and (d.confidential_root_id is null or conf_viewer_ok(d.confidential_root_id))
+			  and not (array[wp.space_id,i.space_id,d.space_id] && coalesce($3::uuid[],'{}'))
 		), tree as (
 			select e.id, 1 as depth from elements e where e.parent_id in (select id from roots) and e.deleted_at is null
 			union all
 			select c.id, t.depth + 1 from elements c join tree t on c.parent_id = t.id where c.deleted_at is null and t.depth < 8
 		)
 		select e.id::text, coalesce(e.ref, ''), e.title, et.key, et.name, coalesce(o.name, ''), coalesce(o.category, ''), coalesce(e.parent_id::text, ''), coalesce(e.number, 0)
-		from tree join elements e on e.tenant_id = app_tenant() and e.id = tree.id
+		from (select distinct id from tree) tree join elements e on e.tenant_id = app_tenant() and e.id = tree.id
 		join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where e.number is not null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		order by e.number limit 20000`, pr.ID)
+		  and not (sp.id = any(coalesce($3::uuid[],'{}')))
+		order by e.number,e.id limit 20001`, pr.ID, viewer != nil, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +137,10 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 		if err := rows.Scan(&n.id, &n.ref, &n.title, &n.typeKey, &n.typeName, &n.state, &n.category, &n.parent, &n.number); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if len(order) == 20000 {
+			m.Truncated = true
+			continue
 		}
 		all[n.id] = &n
 		order = append(order, n.id)
@@ -125,19 +156,25 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 			ids = append(ids, id)
 		}
 	}
-	rq, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, 'requirement', coalesce(o.name, ''), coalesce(o.category, ''), e.number
+	rq, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, 'requirement', coalesce(o.name, ''), coalesce(o.category, ''), e.number, coalesce(src.ref,''), x.verification_method
 		from ext_requirement x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.project_id = $1 and e.number is not null order by e.number limit 2000`, pr.ID)
+		join elements src on src.tenant_id=x.tenant_id and src.id=coalesce(x.project_id,x.request_id)
+		where (x.project_id = $1 or ($2 and x.project_id is null and x.request_id in
+		  (select request_id from project_requests where project_id=$1)))
+		  and e.number is not null and src.deleted_at is null
+		  and (src.confidential_root_id is null or conf_viewer_ok(src.confidential_root_id))
+		  and not (array[sp.id,src.space_id] && coalesce($3::uuid[],'{}'))
+		order by e.number,e.id limit $4`, pr.ID, viewer != nil, hidden, maxTraceRows+1)
 	if err != nil {
 		return nil, err
 	}
 	reqIDs := []string{}
 	for rq.Next() {
 		var n node
-		if err := rq.Scan(&n.id, &n.ref, &n.title, &n.typeKey, &n.state, &n.category, &n.number); err != nil {
+		if err := rq.Scan(&n.id, &n.ref, &n.title, &n.typeKey, &n.state, &n.category, &n.number, &n.source, &n.method); err != nil {
 			rq.Close()
 			return nil, err
 		}
@@ -150,6 +187,7 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 	}
 	targets := append(slices.Clone(ids), reqIDs...)
 	if len(targets) > maxTraceRows {
+		m.Truncated = true
 		targets = targets[:maxTraceRows]
 	}
 	// I casi che verificano ciascun elemento.
@@ -286,7 +324,7 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 		}
 		slices.Sort(caseSet)
 		caseSet = slices.Compact(caseSet)
-		row := TraceRow{Element: Ref{ID: n.id, Key: n.ref, Title: n.title}, Type: n.typeKey, TypeName: n.typeName, State: n.state,
+		row := TraceRow{SourceKey: n.source, Method: n.method, Element: Ref{ID: n.id, Key: n.ref, Title: n.title}, Type: n.typeKey, TypeName: n.typeName, State: n.state,
 			Cases: []TraceCase{}, Outcomes: map[string]string{}, OpenDefects: []Ref{}, Covered: len(caseSet) > 0}
 		if n.typeKey != "requirement" {
 			row.Business = top(id)
@@ -357,7 +395,7 @@ func (m *Matrix) WriteCSV(ctx context.Context, w io.Writer) error {
 	for _, k := range m.Kinds {
 		head = append(head, t("testing.trace.kind."+k))
 	}
-	head = append(head, t("testing.trace.col.defects"), t("testing.trace.col.coverage"))
+	head = append(head, t("testing.trace.col.defects"), t("testing.trace.col.coverage"), t("testing.trace.col.source"), t("testing.trace.col.method"))
 	if err := cw.Write(head); err != nil {
 		return err
 	}
@@ -383,10 +421,13 @@ func (m *Matrix) WriteCSV(ctx context.Context, w io.Writer) error {
 			defects = append(defects, d.Key)
 		}
 		cov := t("testing.trace.uncovered")
+		if r.Type == "requirement" {
+			cov = t("testing.trace.noCase")
+		}
 		if r.Covered {
 			cov = t("testing.trace.covered")
 		}
-		line = append(line, strings.Join(defects, ", "), cov)
+		line = append(line, strings.Join(defects, ", "), cov, r.SourceKey, r.Method)
 		if err := cw.Write(line); err != nil {
 			return err
 		}

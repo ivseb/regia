@@ -251,6 +251,8 @@ export type StepSign = ({ kind: "test_acceptance"; review: AcceptanceReview } | 
   asked?: { by: string; email?: string; at: string } | null };
 
 export type TraceRow = {
+  source_key?: string;
+  verification_method?: "manual" | "evidence" | "audit" | "pentest";
   business: Ref | null;
   element: Ref;
   type: string;
@@ -261,7 +263,7 @@ export type TraceRow = {
   open_defects: Ref[];
   covered: boolean;
 };
-export type TraceMatrix = { project: Ref; kinds: string[]; rows: TraceRow[]; summary: { total: number; uncovered: number; with_defects: number } };
+export type TraceMatrix = { truncated: boolean; project: Ref; kinds: string[]; rows: TraceRow[]; summary: { total: number; uncovered: number; with_defects: number } };
 
 export type StepStatus = "passed" | "failed" | "blocked" | "na" | "no_run";
 export type RunStep = { position: number; action: string; expected: string; data: string; status: StepStatus; actual: string; bug: Ref | null; executed_at: string | null };

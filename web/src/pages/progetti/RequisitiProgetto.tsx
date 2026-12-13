@@ -1,33 +1,50 @@
-// Scheda «Requisiti» del progetto: i requisiti delle richieste da cui il progetto è nato. Quando è il progetto a
-// portare avanti la richiesta, la richiesta non li mostra più: si accettano e si verificano qui.
-import { lazy } from "react";
+// Le matrici di progetto e di richiesta hanno colonne diverse (parti e impatti).
+// Si aprono separatamente per mantenere l'ambito anche nelle azioni in blocco.
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { projectKeys, projectsApi } from "../../projectsApi";
+import { requirementsApi } from "../../requirementsApi";
+import { useT } from "../../i18n/react";
 import { ErrorNote, Loading } from "../../ui";
-
-const RequirementsSection = lazy(() => import("../Requirements"));
+import RequirementsSection, { MATRIX_PAGE } from "../Requirements";
 
 export default function RequisitiProgetto({ refKey }: { refKey: string }) {
+  const t = useT();
+  const [picked, setPicked] = useState("");
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
+  const pr = q.data?.project;
+  const sources = pr ? [pr, ...pr.requests.filter((r) => !r.restricted)] : [];
+  const counts = useQueries({
+    queries: sources.map((r) => ({
+      queryKey: ["requirements", "matrix", r.key, {}, MATRIX_PAGE],
+      queryFn: () => requirementsApi.matrix(r.key, {}, MATRIX_PAGE),
+    })),
+  });
   if (q.isPending) return <Loading className="text-muted" />;
   if (q.error) return <ErrorNote error={q.error} />;
-  const requests = q.data.project.requests.filter((r) => !r.restricted);
+  const current = sources.find((s) => s.key === picked) ?? sources[0];
   return (
-    <div className="flex flex-col gap-8" data-testid="requisiti-progetto">
-      {requests.map((r) => (
-        <section key={r.id} className="flex min-w-0 flex-col gap-3" data-request={r.key}>
-          {requests.length > 1 && (
-            <h3 className="m-0 text-[15px] font-bold">
-              <Link to="/e/$key" params={{ key: r.key }} className="inline-flex flex-wrap items-baseline gap-x-2 no-underline hover:underline">
-                <span className="font-mono text-[12px] font-medium text-accent">{r.key}</span>
-                <span className="text-fg">{r.title}</span>
-              </Link>
-            </h3>
-          )}
-          <RequirementsSection refKey={r.key} isImpact={false} />
+    <div className="flex min-w-0 flex-col gap-4" data-testid="requisiti-progetto">
+      {sources.length > 1 && (
+        <section className="flex flex-col gap-2" aria-label={t("tracciabilita.origine")}>
+          {counts.some((q) => q.isError) ? <span className="text-flag">{t("tracciabilita.nonDisponibile")}</span> :
+            counts.every((q) => q.data) && <strong className="tabular">{t("tracciabilita.totale", { n: counts.reduce((sum, q) => sum + (q.data?.total_rows ?? 0), 0) })}</strong>}
+          <div className="flex flex-wrap gap-2">
+            {sources.map((s, i) => (
+              <button key={s.key} type="button" className={s === current ? "btn btn-primary" : "btn"}
+                aria-pressed={s === current} onClick={() => setPicked(s.key)}>
+                {t(i ? "tracciabilita.richiesta" : "tracciabilita.progetto")} {s.key} · {counts[i].data?.total_rows ?? "…"}
+              </button>
+            ))}
+          </div>
+          <Link to="/e/$key" params={{ key: current.key }} className="break-words text-accent">{current.title}</Link>
+          <p className="m-0 text-[12.5px] text-muted">{t("tracciabilita.ambito")}</p>
         </section>
-      ))}
+      )}
+      <section key={current.key} data-request={current.key} className="min-w-0">
+        <RequirementsSection refKey={current.key} isImpact={false} />
+      </section>
     </div>
   );
 }

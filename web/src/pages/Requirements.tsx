@@ -76,7 +76,7 @@ function Count({ n, label, tone }: { n: number; label: string; tone?: string }) 
 // ---------------------------------------------------------------------
 
 /** Righe della matrice caricate per volta: con 300 requisiti × 30 impatti la matrice intera pesa 1,3 MB. */
-const MATRIX_PAGE = 50;
+export const MATRIX_PAGE = 50;
 
 export default function RequirementsSection({ refKey, isImpact }: { refKey: string; isImpact: boolean }) {
   const [flt, setFltState] = useState<MatrixFilter>({});
@@ -105,6 +105,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
         }
       >{tr("governance.requirements.requisiti")}{" "}{isImpact ? tr("governance.requirements.dell_applicazione") : tr("governance.requirements.e_matrice_di_tracciabilita")}
       </SectionTitle>
+      {matrix.isPending && <Loading />}
       <ErrorNote error={matrix.error} />
       {m && <SummaryLine m={m} isImpact={isImpact} />}
       {creating && m && <CreateForm refKey={refKey} matrix={m} isImpact={isImpact} onDone={() => setCreating(false)} />}
@@ -333,6 +334,7 @@ function CreateForm({ refKey, matrix, isImpact, onDone }: { refKey: string; matr
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["requirements"] });
       qc.invalidateQueries({ queryKey: ["element", refKey] });
+      qc.invalidateQueries({ queryKey: ["testing", "traceability"] });
       onDone();
     },
   });
@@ -1075,6 +1077,7 @@ function ExceptionEdit({ e, refKey, onDone }: { e: ExceptionView; refKey: string
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["requirements"] });
       qc.invalidateQueries({ queryKey: ["element", refKey] });
+      qc.invalidateQueries({ queryKey: ["testing", "traceability"] });
       onDone();
     },
   });

@@ -418,7 +418,7 @@ type Matrix struct {
 // MatrixFilter filtra la matrice: team delle colonne, categoria e stato delle righe.
 type MatrixFilter struct {
 	Team, Category, Status string
-	// Limit > 0 pagina le righe (per requisito) dall'Offset; 0 = tutte. Solo per la matrice di una richiesta.
+	// Limit > 0 pagina le righe (per requisito) dall'Offset; 0 = tutte. Per richieste e progetti.
 	Limit, Offset int
 }
 
@@ -488,7 +488,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		m.Columns = append(m.Columns, c)
 	}
 	slices.Sort(m.Teams)
-	if flt.Limit > 0 && el.TypeKey == RequestType { // la matrice del progetto è piccola: non si pagina
+	if flt.Limit > 0 && el.TypeKey == RequestType {
 		return s.matrixPage(ctx, tx, actor, req, el, m, colIdx, all, flt, today)
 	}
 	where := "x.request_id = $1 and x.project_id is null"
@@ -570,6 +570,11 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		m.Summary = summarize(rows, today, false)
 	}
 	m.TotalRows = len(m.Rows)
+	if el.TypeKey == ProjectType && flt.Limit > 0 {
+		lo := min(max(flt.Offset, 0), m.TotalRows)
+		hi := lo + min(flt.Limit, m.TotalRows-lo)
+		m.Rows, m.More = m.Rows[lo:hi], hi < m.TotalRows
+	}
 	m.Can.Create, err = s.canCreate(ctx, tx, actor, req, el)
 	return m, err
 }

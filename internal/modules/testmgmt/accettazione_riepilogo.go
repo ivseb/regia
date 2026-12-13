@@ -150,7 +150,7 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	}
 	out.Matrix.Rows = []TraceRow{}
 	if v.Project != nil {
-		m, err := s.buildMatrix(ctx, tx, *v.Project, TraceFilter{})
+		m, err := s.buildMatrix(ctx, tx, *v.Project, TraceFilter{}, nil)
 		if err != nil {
 			return nil, err
 		}

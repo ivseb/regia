@@ -397,6 +397,24 @@ func TestModelloDemandProgetto(t *testing.T) {
 			t.Fatal("accettare una parte in pianificazione non equivale ad avviarla")
 		}
 	}
+	// La tracciabilità riunisce i requisiti dei due ambiti e l'epic nata sull'impatto.
+	for _, parent := range []string{key, pk} {
+		admin.do("POST", "/api/v1/elements/"+parent+"/requirements", map[string]any{"title": "Verifica " + parent, "scope": "project", "verifier_role": "demand_manager"}, http.StatusCreated)
+	}
+	trace := admin.do("GET", "/api/v1/projects/"+pk+"/traceability", nil, http.StatusOK)
+	found := map[string]bool{}
+	for _, entry := range list(trace["rows"]) {
+		row := obj(entry)
+		if row["type"] == "epic" {
+			found["epic"] = true
+		}
+		if row["type"] == "requirement" && row["verification_method"] == "manual" {
+			found[fmt.Sprint(row["source_key"])] = true
+		}
+	}
+	if !found["epic"] || !found[key] || !found[pk] {
+		t.Fatalf("mancano le origini o l'epic nella tracciabilità: %v", found)
+	}
 	// Il PM d'area (nominato sopra dal responsabile del team) pianifica dentro la sua parte, e solo lì.
 	items, part := "/api/v1/projects/"+pk+"/items", "/api/v1/plan-items/"+wpKey+"/part"
 	ms := estraneo.do("POST", items, map[string]any{"kind": "milestone", "parent_id": wpKey, "title": "Collaudo dell'area", "date": "2027-03-31"}, http.StatusCreated)
