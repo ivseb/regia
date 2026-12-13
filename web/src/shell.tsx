@@ -97,11 +97,20 @@ function Simula({ me }: { me: Me }) {
   return <Suspense fallback={null}><SimulaLayer me={me} /></Suspense>;
 }
 
+// All'apertura di «Da fare» il totale è già nella risposta usata dalla pagina.
+// Menu, campanello e lista condividono la stessa lettura e lo stesso aggiornamento.
+function useTodoCounter(enabled: boolean) {
+  const home = useRouterState({ select: (s) => s.location.pathname === "/da-fare" });
+  const list = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo, enabled: enabled && home, refetchInterval: 120_000, select: (data) => data.counts });
+  const count = useQuery({ queryKey: ["todo", "count"], queryFn: dafareApi.count, enabled: enabled && !home, refetchInterval: 120_000 });
+  return home ? list : count;
+}
+
 function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const t = useT();
   const qc = useQueryClient();
   // «Da fare» (ondata 2): un solo numero per ciò che chiede un'azione, per il menu e per il campanello.
-  const todoCount = useQuery({ queryKey: ["todo", "count"], queryFn: dafareApi.count, enabled: !!me.active_tenant, refetchInterval: 120_000 });
+  const todoCount = useTodoCounter(!!me.active_tenant);
   // Avvisi non letti: il numero accanto ad «Attività».
   const unread = useQuery({ queryKey: ["notifications", "count"], queryFn: collab.unread, enabled: !!me.active_tenant, refetchInterval: 120_000 });
   // Timesheet da approvare (piano, passo 18): il numero accanto alla voce Timesheet.
@@ -1122,7 +1131,7 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
   const t = useT();
   // Si aggiorna con il flusso SSE (live.ts invalida tutte le query); l'intervallo è una riserva.
   const count = useQuery({ queryKey: ["notifications", "count"], queryFn: collab.unread, enabled: enabled && !todo, refetchInterval: 120_000 });
-  const todoCount = useQuery({ queryKey: ["todo", "count"], queryFn: dafareApi.count, enabled: enabled && todo, refetchInterval: 120_000 });
+  const todoCount = useTodoCounter(enabled && todo);
   const n = todo ? (todoCount.data?.total ?? 0) : (count.data?.unread ?? 0);
   const big = todo ? (todoCount.data?.more ?? false) || n >= 100 : n >= 100;
   const label = todo

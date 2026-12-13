@@ -3,6 +3,7 @@
 // pagina da cui partire. Non nasconde niente: orienta. Senza profili invita alla visita guidata.
 // Dalla verifica per compiti i ruoli specialistici (rischi, conformità, DPO, auditor, architettura,
 // test, continuità, sicurezza, incidenti, documenti) e chi siede in un comitato hanno il proprio profilo.
+import { StrumentiPersonali } from "./StrumentiPersonali";
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -126,8 +127,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
     return w && (todo?.counts[w.count] ?? 0) > 0 ? t("dafare.fermi.where", { section: t(w.title) }) : "";
   };
   const names = fmt.format(list.map(nameOf));
-  if (!open && list.length > 0) {
-    return (
+  const box = !open && list.length > 0 ? (
       <button
         type="button"
         data-testid="chi-sei"
@@ -138,9 +138,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
         <span className="shrink-0 text-[13px] text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
       </button>
-    );
-  }
-  return (
+  ) : (
     <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 bg-sel/60 px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
@@ -175,5 +173,11 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         </button>
       </p>
     </section>
+  );
+  return (
+    <>
+      {box}
+      <StrumentiPersonali profiles={list} />
+    </>
   );
 }

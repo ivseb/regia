@@ -14,7 +14,7 @@ import (
 
 // cmdBench: strumenti di sviluppo per misurare le prestazioni (architecture.md §7).
 func cmdBench(ctx context.Context, args []string) error {
-	usage := errors.New("uso: regia bench seed --data ./data-bench --tenant bench --elements 1000000 [--only-requests] | regia bench load --url http://127.0.0.1:8090 --tenant bench --elements 1000000 [--duration 60s --concurrency 8 --pid N --only board,backlog --only-requests]")
+	usage := errors.New("uso: regia bench seed --data ./data-bench --tenant bench --elements 1000000 [--members 2000] [--only-requests] | regia bench load --url http://127.0.0.1:8090 --tenant bench --elements 1000000 [--duration 60s --concurrency 8 --pid N --only board,backlog --only-requests]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -28,6 +28,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		slug := fs.String("tenant", "bench", "tenant di prova")
 		n := fs.Int("elements", 1_000_000, "elementi totali del tenant (40% business request, il resto dei moduli)")
 		onlyReq := fs.Bool("only-requests", false, "solo business request, come le prime misure (niente moduli)")
+		members := fs.Int("members", 0, "membri totali, amministratore incluso (0 aggiunge le consuete 300 persone)")
 		batch := fs.Int("batch", 50_000, "elementi per lotto di COPY (meno su macchine cariche: ogni COPY ha 15 s)")
 		cfg, err := config.Load(fs, args[1:])
 		if err != nil {
@@ -40,7 +41,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		}
 		defer rt.close()
 		t0 := time.Now()
-		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Slug: *slug, Elements: *n, Password: pw, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
+		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Slug: *slug, Elements: *n, Members: *members, Password: pw, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
 			return err
 		}
 		fmt.Printf("Caricati %d elementi in %s\n", *n, time.Since(t0).Round(time.Second))

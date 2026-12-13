@@ -198,7 +198,11 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 // requestMine: richieste attive in cui l'attore ha un ruolo (di persona o con un gruppo).
 const requestMine = `e.deleted_at is null and e.resolved_at is null and not e.is_draft
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	and exists (select 1 from stakeholders sh where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))`
+	and e.id in (
+		select element_id from stakeholders where member_id = $1
+		union all
+		select element_id from stakeholders where group_id in (select member_groups($1))
+	)`
 
 func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
 	if actor.MemberID == "" {
@@ -219,7 +223,7 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	var vers, phases []string
+	var phases []string
 	for _, x := range pairs {
 		var ver *string
 		if x.ver != "" {
@@ -230,24 +234,32 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 		for name := range ph {
-			vers, phases = append(vers, x.ver), append(phases, name)
+			phases = append(phases, x.ver+":"+name)
 		}
 	}
-	if len(vers) == 0 {
+	if len(phases) == 0 {
 		return nil, nil
 	}
+	// Una sola chiave versione:fase (la versione è un UUID o vuota) evita di
+	// moltiplicare le richieste per ogni fase prima di filtrarle. Lo storico
+	// serve solo per le prime 150, a parità di data le ordiniamo per UUID.
 	// L'ultimo passaggio di fase dice se la richiesta è tornata indietro, quando e con quale motivo.
-	rows, err = tx.Query(ctx, `select e.id::text, coalesce(la.from_phase, ''), coalesce(la.comment, ''), coalesce(m.display_name, ''), la.at
+	rows, err = tx.Query(ctx, `with candidati as materialized (
+		select e.id, e.tenant_id, e.updated_at
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where `+requestMine+`
+		  and (coalesce(e.process_version_id::text, '') || ':' || lower(o.name)) = any($2::text[])
+		order by e.updated_at, e.id limit 150
+	)
+	select e.id::text, coalesce(la.from_phase, ''), coalesce(la.comment, ''), coalesce(m.display_name, ''), la.at
+		from candidati e
 		left join lateral (select a.removed->>'name' from_phase, a.added->>'comment' comment, a.actor_id, a.created_at at
 			from activities a where a.tenant_id = e.tenant_id and a.element_id = e.id and a.kind = 'state'
 			order by a.id desc limit 1) la on true
 		left join members m on m.tenant_id = e.tenant_id and m.id = la.actor_id
-		where `+requestMine+`
-		  and exists (select 1 from unnest($2::text[], $3::text[]) u(v, ph) where u.v = coalesce(e.process_version_id::text, '') and u.ph = lower(o.name))
-		order by e.updated_at limit 150`, actor.MemberID, vers, phases)
+		order by e.updated_at, e.id`, actor.MemberID, phases)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +274,8 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	var out []todoItem
+	visible := make(map[string]*engine.Element, len(cands))
+	var ids []string
 	for _, c := range cands {
 		el, err := s.eng.Get(ctx, tx, actor, c.id)
 		if err != nil {
@@ -271,7 +284,20 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 			return nil, err
 		}
-		kind, st, err := s.eng.NextStep(ctx, tx, actor, el)
+		visible[c.id] = el
+		ids = append(ids, c.id)
+	}
+	preview, err := s.req.WithRequestPreviews(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var out []todoItem
+	for _, c := range cands {
+		el := visible[c.id]
+		if el == nil {
+			continue
+		}
+		kind, st, err := s.eng.NextStep(preview, tx, actor, el)
 		if err != nil {
 			return nil, err
 		}

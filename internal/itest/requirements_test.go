@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -362,6 +363,35 @@ func TestRequirements(t *testing.T) {
 	if obj(rj["element"])["state"] != "In realizzazione" || obj(list(rj["cells"])[0])["status"] != "open" {
 		t.Fatalf("dopo la verifica non superata: %v %v", obj(rj["element"])["state"], rj["cells"])
 	}
+	// In «Da fare» la copertura è letta in blocco. Una richiesta con celle verificate
+	// e aperte e una senza requisiti devono mantenere i propri fatti, come in scheda.
+	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		const emptyID = "00000000-0000-0000-0000-000000000001"
+		ids := []string{brID, emptyID}
+		preview, err := rq.WithRequestPreviews(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			el := &engine.Element{ID: id, TypeKey: requirements.RequestType}
+			want, err := eng.ElementFacts(ctx, tx, el)
+			if err != nil {
+				return err
+			}
+			got, err := eng.ElementFacts(preview, tx, el)
+			if err != nil {
+				return err
+			}
+			if len(want["requisiti"]) == 0 || !reflect.DeepEqual(got, want) {
+				return fmt.Errorf("fatti di anteprima incoerenti per %s: %v anziché %v", id, got, want)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	// Le verifiche firmate non si modificano, nemmeno nel database.
 	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, "update requirement_verifications set outcome = 'verified'")

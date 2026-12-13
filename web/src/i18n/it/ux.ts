@@ -1,6 +1,22 @@
 import type { Source } from "../types";
 
 export default {
+  "ux.tools": "I miei strumenti",
+  "ux.editTools": "Personalizza",
+  "ux.editPrompt": "Scegli fino a tre pagine in ordine di preferenza. Togli una spunta per cambiare pagina. La scelta vale per questo profilo in questo browser.",
+  "ux.apply": "Salva scelta",
+  "ux.cancelChoice": "Annulla",
+  "ux.defaultChoice": "Usa i suggerimenti per ruolo",
+  "ux.localChoice": "Preferenza disponibile solo per questa visita.",
+  "ux.goTool": "Accesso rapido a {label}",
+  "ux.jumpMore": "Altre sezioni ({n})",
+  "ux.jumpLess": "Riduci elenco",
+  "ux.setupMenu": "Vai alla sezione",
+  "ux.setupAll": "Tutte le sezioni",
+  "ux.results": "Risultati mostrati: {n}",
+  "ux.clearFind": "Cancella ricerca",
+  "ux.editFirst": "Aggiungi almeno una pagina per salvare.",
+  "ux.moveItem": "Sposta",
   "ux.views": "Viste e condivisione",
   "ux.nextRequired": "Vai alla prima risposta mancante",
   "ux.override": "Intervento d’ufficio",

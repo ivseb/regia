@@ -2,6 +2,22 @@ import type { Translation } from "../types";
 import type it from "../it/ux";
 
 export default {
+  "ux.tools": "My tools",
+  "ux.editTools": "Customize",
+  "ux.editPrompt": "Select up to three pages in order of preference. Clear a checkbox to replace a page. Settings apply to this profile in this browser.",
+  "ux.apply": "Save selection",
+  "ux.cancelChoice": "Cancel",
+  "ux.defaultChoice": "Use role suggestions",
+  "ux.localChoice": "Your choice only applies to this visit.",
+  "ux.goTool": "Shortcut to {label}",
+  "ux.jumpMore": "More sections ({n})",
+  "ux.jumpLess": "Show fewer",
+  "ux.setupMenu": "Jump to category",
+  "ux.setupAll": "All categories",
+  "ux.results": "Results shown: {n}",
+  "ux.clearFind": "Clear search",
+  "ux.editFirst": "Choose at least one page to save.",
+  "ux.moveItem": "Move",
   "ux.views": "Views and sharing",
   "ux.nextRequired": "Go to first missing answer",
   "ux.override": "Administrator override",

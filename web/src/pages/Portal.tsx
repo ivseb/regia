@@ -63,6 +63,10 @@ export function PortalHome() {
   const canSubmit = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: canSubmit });
   const p = portal.data;
+  const returned = p?.requests.filter(waitsForMe) ?? [];
+  const drafts = p?.requests.filter(isDraftRequest) ?? [];
+  const requests = p?.requests.filter((r) => !waitsForMe(r) && !isDraftRequest(r)) ?? [];
+  const draftCount = (p?.drafts.length ?? 0) + drafts.length;
   const first = me?.display_name.split(/\s+/)[0] ?? "";
   return (
     <>
@@ -79,9 +83,10 @@ export function PortalHome() {
         <ErrorNote error={portal.error} />
         {p && (
           <nav className="ux-jumps" aria-label={t("lavoro.portal.path")}>
+            {returned.length > 0 && <a href="#risposte-portale">{t("lavoro.portal.returnedTitle")} <span>{returned.length}</span></a>}
             {p.entries.length > 0 && <a href="#catalogo-portale">{t("ux.new")} <span aria-hidden="true">↓</span></a>}
-            <a href="#richieste-portale">{t("lavoro.portal.myRequests")} <span aria-hidden="true">↓</span></a>
-            {(p.drafts.length > 0 || p.requests.some(isDraftRequest)) && <a href="#bozze-portale">{t("lavoro.portal.drafts")} <span aria-hidden="true">↓</span></a>}
+            <a href="#richieste-portale">{t("lavoro.portal.myRequests")} <span>{requests.length}</span></a>
+            {draftCount > 0 && <a href="#bozze-portale">{t("lavoro.portal.drafts")} <span>{draftCount}</span></a>}
           </nav>
         )}
         {canSubmit && <CampagnaFascia />}
@@ -96,10 +101,10 @@ export function PortalHome() {
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
         <DocumentiDaScrivere />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
-        {p && p.requests.some(waitsForMe) && <Returned items={p.requests.filter(waitsForMe)} />}
+        {returned.length > 0 && <Returned items={returned} />}
         {p && <Catalog portal={p} />}
-        {p && (p.drafts.length > 0 || p.requests.some(isDraftRequest)) && <Drafts drafts={p.drafts} requests={p.requests.filter(isDraftRequest)} entries={p.entries} />}
-        {p && <MyRequests items={p.requests.filter((r) => !waitsForMe(r) && !isDraftRequest(r))} />}
+        {p && draftCount > 0 && <Drafts drafts={p.drafts} requests={drafts} entries={p.entries} />}
+        {p && <MyRequests items={requests} />}
       </div>
     </>
   );
@@ -212,7 +217,7 @@ function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests
 function Returned({ items }: { items: MyRequest[] }) {
   const t = useT();
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.returnedTitle")} data-testid="portale-tornate">
+    <section id="risposte-portale" tabIndex={-1} className="flex scroll-mt-20 flex-col gap-2" aria-label={t("lavoro.portal.returnedTitle")} data-testid="portale-tornate">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("lavoro.portal.returnedTitle")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((r) => (

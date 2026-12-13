@@ -75,6 +75,7 @@ type ids struct {
 
 // SeedOptions descrive il tenant di prova.
 type SeedOptions struct {
+	Members  int // membri totali, incluso il titolare del tenant. Zero mantiene il dataset storico.
 	Slug     string
 	Elements int    // elementi totali del tenant: il 40% business request, il resto dei moduli
 	Password string // dell'amministratore admin@<slug>.test
@@ -89,6 +90,9 @@ type SeedOptions struct {
 func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error {
 	if o.Batch <= 0 {
 		o.Batch = 50_000
+	}
+	if o.Members != 0 && (o.Members < 301 || o.Members > 100_000) {
+		return fmt.Errorf("members deve essere compreso fra 301 e 100000 oppure 0 per il valore predefinito")
 	}
 	var exists bool
 	if err := d.Owner.QueryRow(ctx, "select exists (select 1 from tenants where slug = $1)", o.Slug).Scan(&exists); err != nil {
@@ -114,9 +118,21 @@ func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error 
 	if already > 0 {
 		return fmt.Errorf("il tenant %s contiene già %d elementi: usa un tenant nuovo", o.Slug, already)
 	}
-	if err := seedPeople(ctx, d, x); err != nil {
+	var current int
+	if err := d.Owner.QueryRow(ctx, "select count(*) from members where tenant_id=$1", x.tenant).Scan(&current); err != nil {
 		return err
 	}
+	people := 300
+	if o.Members != 0 {
+		people = o.Members - current
+		if people < 300 {
+			return fmt.Errorf("servono almeno 300 persone aggiuntive, il tenant ha già %d membri", current)
+		}
+	}
+	if err := seedPeople(ctx, d, x, people); err != nil {
+		return err
+	}
+	log.Info("organico del benchmark", "membri", current+people, "persone_generate", people)
 	nreq := o.Elements
 	var r *refs
 	if !o.OnlyRequests {
@@ -219,10 +235,10 @@ func lookup(ctx context.Context, d *db.DB, slug string) (*ids, error) {
 	return x, rows.Err()
 }
 
-// seedPeople: 300 membri senza account (bastano come riferimenti) e 40 unità organizzative.
-func seedPeople(ctx context.Context, d *db.DB, x *ids) error {
+// seedPeople: membri senza account (bastano come riferimenti) e 40 unità organizzative.
+func seedPeople(ctx context.Context, d *db.DB, x *ids, people int) error {
 	var members [][]any
-	for i := 0; i < 300; i++ {
+	for i := 0; i < people; i++ {
 		id := db.NewID()
 		x.members = append(x.members, id)
 		if i < 30 {

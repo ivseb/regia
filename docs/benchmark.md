@@ -234,3 +234,38 @@ Le prime tre righe restano sotto i 2.000 elementi e hanno lo stesso piano e gli 
 - **Senza tipo o con un tipo grande e pochi risultati** si va oltre i 100 ms: 110-245 ms su 300.000 elementi, da rimisurare su 1 milione. Prima queste query davano errore.
 - **Statistiche:** la risoluzione con il join dipende dalle statistiche del planner. Su tabelle mai analizzate (database appena creato, prima del primo `ANALYZE` dell'autovacuum) Postgres stima una riga e sceglie join annidati quadratici: 3-5 s per 2.000 elementi nel test di integrazione, che per questo esegue `analyze` dopo il caricamento come farebbe l'autovacuum.
 - **Test:** `TestQuerySottoqueryGrande` (2.130 elementi, editor e richiedente del portale, tre strategie: tutti id, scelta automatica, sempre annidata) e `TestQueryRelazioni` con le sottoquery sempre annidate. Il richiedente non vede le 30 masse riservate: attraverso la sottoquery annidata non trova né loro né i loro collegamenti, anche con la negazione.
+
+## Da fare con 2.000 membri (13 dicembre 2026)
+
+La prova misura il tempo di risposta HTTP sul computer di sviluppo con PostgreSQL 16 locale.
+Due database di prova separati, stessa ricetta di generazione, 100.000 elementi complessivi, 40 unità organizzative.
+Un amministratore usa il servizio. Gli altri 1.999 membri sono riferimenti senza account.
+Ogni livello dura 45 secondi con un insieme misto di letture, una prova per livello e versione.
+I tempi comprendono la concorrenza per le connessioni al database. Il p95 è il tempo entro cui si conclude il 95% delle richieste dello scenario.
+
+| Richieste parallele | Da fare prima → dopo, p95 | Contatore prima → dopo, p95 | Letture complessive al secondo prima → dopo |
+|---:|---:|---:|---:|
+| 4 | 1.785 → 938 ms | 1.821 → 923 ms | 25 → 43 |
+| 12 | 3.795 → 2.622 ms | 3.105 → 2.464 ms | 28 → 40 |
+| 24 | 7.967 → 3.645 ms | 5.959 → 3.420 ms | 21 → 34 |
+
+Da fare riunisce in una sola lettura la copertura delle richieste già autorizzate e carica lo storico solo dopo aver selezionato le 150 candidate. Per le transizioni effettive resta il calcolo ordinario.
+Nel browser il menu e il campanello sulla pagina Da fare prendono il conteggio dalla lista. La prova HTTP continua a chiamare anche il contatore per confrontare lo stesso carico.
+
+### Ripetere la misura
+
+Usare una directory nuova su una macchina di prova. Il parametro `--members` include il titolare del tenant. Se omesso, si aggiungono 300 persone come in precedenza. Le due letture personali si attivano con il filtro `--only`.
+
+```sh
+regia bench seed --data ./dati-prova --tenant bench --elements 100000 --batch 5000 --members 2000
+regia serve --data ./dati-prova --http 127.0.0.1:8138 --dev
+```
+
+Da un secondo terminale, con le stesse impostazioni locali, ripetere a 4, 12 e 24 richieste parallele.
+
+```sh
+regia bench load --url http://127.0.0.1:8138 --tenant bench --elements 100000 --duration 45s --concurrency 4 \
+  --only 'da fare,board dello sprint,backlog,inbox,lista per tipo,ricerca + filtro stato,dettaglio per chiave,notifiche'
+```
+
+Il comando segnala il superamento delle soglie, anche in assenza di errori HTTP. Da fare e il contatore restano oltre gli obiettivi di questa prova (300 e 100 ms). Per dimensionare un servizio aziendale servono rilevazioni ripetute con ruoli, sessioni e tempi di lettura distinti su infrastruttura rappresentativa.

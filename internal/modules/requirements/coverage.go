@@ -22,6 +22,7 @@ import (
 // cellRow è un requisito con una sua cella (o senza celle: requisito di progetto su una
 // richiesta ancora senza impatti).
 type cellRow struct {
+	RequestID                string
 	ReqID, ReqKey, Title     string
 	Scope, Category, Stage   string
 	Phase, Origin, Method    string
@@ -44,7 +45,7 @@ type cellRow struct {
 }
 
 const selectCells = `
-	select x.element_id::text, re.ref, re.title, x.scope, x.category, x.stage, coalesce(ro.name, ''),
+	select coalesce(x.request_id::text, ''), x.element_id::text, re.ref, re.title, x.scope, x.category, x.stage, coalesce(ro.name, ''),
 	       x.origin, x.verification_method,
 	       coalesce(c.target_element_id::text, ''), coalesce(ie.ref, ''), coalesce(ap.title, ''), coalesce(ap.id::text, ''),
 	       coalesce(t.id::text, ''), coalesce(t.name, ''), coalesce(io.category, ''), case when ie.deleted_at is null then '' else 'x' end,
@@ -291,7 +292,39 @@ func setCoverageFacts(f engine.Facts, sum Summary) {
 	f.Set("pronto_al_rilascio", sum.Ready)
 }
 
+type previewSummaries struct{}
+
+// WithRequestPreviews carica in una volta la copertura per le anteprime di «Da fare».
+// Il contesto è limitato alla lettura dei prossimi passi, nella stessa transazione e per
+// lo stesso attore. Nessun riuso nelle azioni (che rivalutano sempre i requisiti).
+func (s *Service) WithRequestPreviews(ctx context.Context, tx pgx.Tx, ids []string) (context.Context, error) {
+	if len(ids) == 0 {
+		return ctx, nil
+	}
+	rows, err := s.loadCells(ctx, tx, "x.request_id = any($1::uuid[]) and x.project_id is null", ids)
+	if err != nil {
+		return nil, err
+	}
+	byRequest := make(map[string][]cellRow, len(ids))
+	for _, row := range rows {
+		byRequest[row.RequestID] = append(byRequest[row.RequestID], row)
+	}
+	sums := make(map[string]Summary, len(ids))
+	today := s.today()
+	for _, id := range ids {
+		sums[id] = summarize(byRequest[id], today, false)
+	}
+	return context.WithValue(ctx, previewSummaries{}, sums), nil
+}
+
 func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	if el.TypeKey == RequestType {
+		sums, _ := ctx.Value(previewSummaries{}).(map[string]Summary)
+		if sum, ok := sums[el.ID]; ok {
+			setCoverageFacts(f, sum)
+			return nil
+		}
+	}
 	sum, _, err := s.Coverage(ctx, tx, el)
 	if err != nil {
 		return err

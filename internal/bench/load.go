@@ -260,7 +260,7 @@ func scenarios(o LoadOptions, sponsor string) []scenario {
 		// Linguaggio di query completo e autocompletamento (piano, passo 16).
 		{"campo personalizzato", 4, 100 * time.Millisecond, get(q("tipo: business_request urgenza: Alta stato: aperta"))},
 		{"negazione + data relativa", 3, 100 * time.Millisecond, get(q("-urgenza: Bassa aggiornata: -30g"))},
-		{"persona (0,3% degli elementi)", 3, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
+		{"filtro per persona", 3, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
 			return get(q(fmt.Sprintf(`segnalatore: "Persona %03d"`, r.IntN(300))))(c, r)
 		}},
 		{"osservati: me", 2, 100 * time.Millisecond, get(q("osservati: me stato: aperta"))},
@@ -323,6 +323,16 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 	}
 	sponsor := me["active_tenant"].(map[string]any)["member_id"].(string)
 	scs := scenarios(o, sponsor)
+	// Solo su richiesta, così i carichi storici restano confrontabili.
+	if len(o.Only) != 0 {
+		scs = append(scs, scenario{"da fare personale", 3, 300 * time.Millisecond, func(c *client, _ *rand.Rand) error {
+			_, err := c.call("GET", "/api/v1/todo", nil)
+			return err
+		}}, scenario{"conteggio da fare", 4, 100 * time.Millisecond, func(c *client, _ *rand.Rand) error {
+			_, err := c.call("GET", "/api/v1/todo/count", nil)
+			return err
+		}})
+	}
 	if !o.OnlyRequests {
 		scs = append(scs, modules(o, discover(c))...)
 	}

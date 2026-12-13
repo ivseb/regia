@@ -244,15 +244,22 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("pulizia.salto.access"), n: accessN });
   if (hasToday) items.unshift({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0 });
   // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
+  const [expanded, setExpanded] = useState(false);
   if (items.length < 2) return null;
+  const compact = items.length > 6;
   return (
     <nav aria-label={t("dafare.jump")} className="ux-jumps" data-testid="dafare-salti">
-      {items.map((x) => (
+      {(compact && !expanded ? items.slice(0, 5) : items).map((x) => (
         <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13.5px] text-fg no-underline hover:text-accent hover:underline md:min-h-7">
           {x.label}
           {x.n > 0 && <span className="font-mono text-[12px] font-semibold text-accent tabular">{x.n}</span>}
         </a>
       ))}
+      {compact && (
+        <button type="button" className="touch-44 text-[13px] font-semibold text-accent hover:underline" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t("ux.jumpLess") : t("ux.jumpMore", { n: items.length - 5 })}
+        </button>
+      )}
     </nav>
   );
 }

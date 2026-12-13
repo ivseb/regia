@@ -33,7 +33,7 @@ export type BacklogSearch = { spazio?: string; q?: string };
 
 const ROW = 44;
 // Sul telefono il titolo va su una seconda riga a tutta larghezza: la riga è più alta.
-const ROW_NARROW = 78;
+const ROW_NARROW = 100;
 const BACKLOG = "backlog";
 /** Voci del backlog caricate per volta: oltre si chiede il resto (nel benchmark un backlog di 1.400 voci pesava 460 KB). */
 const BACKLOG_PAGE = 300;
@@ -488,11 +488,11 @@ const Row = memo(function Row({
       onClick={(e) => {
         if (dnd.canSelect && (e.ctrlKey || e.metaKey || e.shiftKey) && !(e.target as HTMLElement).closest("a,button,select,input")) dnd.onSelect(it.id, e);
       }}
-      className={`flex h-full items-center gap-2.5 border-b border-hair px-1 ${narrow ? "flex-wrap content-center gap-y-1" : ""} ${dnd.canDrag ? "cursor-grab" : ""} ${dnd.sel.has(it.id) ? "bg-sel" : "hover:bg-sel/50"}`}
+      className={`flex h-full items-center gap-2.5 border-b border-hair px-1 ${narrow ? "flex-wrap content-center gap-x-1.5 gap-y-1" : ""} ${dnd.canDrag ? "cursor-grab" : ""} ${dnd.sel.has(it.id) ? "bg-sel" : "hover:bg-sel/50"}`}
     >
       {dnd.canSelect && <SelectBox id={it.id} checked={dnd.sel.has(it.id)} label={t("lavoro.backlog.select", { key: it.key })} onToggle={dnd.onSelect} />}
       <TypeMark type={it.type} />
-      <Link to="/e/$key" params={{ key: it.key }} className={`shrink-0 font-mono text-[12px] no-underline hover:underline ${done ? "text-muted line-through" : "text-accent"}`}>
+      <Link to="/e/$key" params={{ key: it.key }} className={`inline-flex min-h-11 shrink-0 items-center font-mono text-[12px] no-underline hover:underline ${done ? "text-muted line-through" : "text-accent"}`}>
         {it.key}
       </Link>
       <span className={`line-clamp-2 min-w-0 leading-[1.25] break-words ${narrow ? "order-last basis-full" : "flex-1"} ${done ? "text-muted" : ""}`} title={it.title}>
@@ -511,7 +511,7 @@ const Row = memo(function Row({
       {d.can_work && (
         <Select
           aria-label={t("lavoro.backlog.move", { key: it.key })}
-          className={`field shrink-0 cursor-pointer appearance-none px-0 py-0.5 text-center text-[13px] ${narrow ? "h-[34px] w-[48px]" : "w-[48px]"}`}
+          className={`field shrink-0 cursor-pointer appearance-none px-2 py-0.5 text-center text-[13px] ${narrow ? "ml-auto h-11 w-[80px]" : "w-[76px]"}`}
           value=""
           onChange={(e) => {
             const v = e.target.value;
@@ -520,7 +520,7 @@ const Row = memo(function Row({
             else if (v) onMove(it, v, 0);
           }}
         >
-          <option value="">⋯</option>
+          <option value="">{t("ux.moveItem")}</option>
           {position > 0 && <option value="^">{t("lavoro.backlog.top")}</option>}
           {position < count - 1 && <option value="v">{t("lavoro.backlog.bottom")}</option>}
           {destinations

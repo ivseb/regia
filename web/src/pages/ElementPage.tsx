@@ -1368,7 +1368,7 @@ function PlanPreview({ refKey }: { refKey: string }) {
 function SideSection({ title, children, open = true, aside }: { title: string; children: ReactNode; open?: boolean; aside?: ReactNode }) {
   return (
     <details open={open} className="group flex flex-col">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between border-b border-hair pb-1.5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex max-md:min-h-11 max-md:items-center cursor-pointer list-none items-baseline justify-between border-b border-hair pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="m-0 text-[14px] font-bold">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {title}

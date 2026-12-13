@@ -40,6 +40,7 @@ function Row({ it }: { it: OpenApproval }) {
         </span>
       </td>
       <td className="px-3 py-2.5">
+        <span className="approval-caption">{t("ferme.col.waiting")}</span>
         {it.waiting || t("ferme.noOne")}
         {it.why === "nobody" && <span className="block max-w-sm text-[12.5px] text-muted">{t("ferme.nobody.hint")}</span>}
       </td>
@@ -47,7 +48,7 @@ function Row({ it }: { it: OpenApproval }) {
         <Chip tone={TONE[it.why]}>{t(`ferme.why.${it.why}`)}</Chip>
         {it.due_at && <span className="block text-[12.5px] text-muted">{t("ferme.due", { date: new Date(it.due_at).toLocaleDateString() })}</span>}
       </td>
-      <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted">{ago(it.requested_at)}</td>
+      <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted"><span className="approval-caption">{t("ferme.col.since")}</span>{ago(it.requested_at)}</td>
     </tr>
   );
 }
@@ -90,7 +91,7 @@ export function ApprovazioniFerme() {
         <ErrorNote error={open.error} />
         {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { count: stuck, all: items.length })}</p>}
         {items.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("ferme.filters")}>
+          <div className="approval-filter flex flex-wrap items-center gap-2" role="group" aria-label={t("ferme.filters")}>
             <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
               placeholder={t("ferme.search")} aria-label={t("ferme.search")} className="field min-w-0 w-full sm:w-80" />
             {(["all", "nobody", "overdue", "waiting"] as const).map((code) => (
@@ -102,8 +103,9 @@ export function ApprovazioniFerme() {
             {(term || why !== "all") && <button className="btn btn-quiet" onClick={() => {setTerm(""); setWhy("all");}}>{t("ferme.clear")}</button>}
           </div>
         )}
+        {(term || why !== "all") && <span role="status" className="text-[13px] text-muted">{t("ux.results", { n: shown.length })}</span>}
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse tabular">
+          <table className="ux-approvals w-full border-collapse tabular">
             <thead>
               <tr className="label h-9 text-left">
                 <th scope="col" className="border-b-2 border-rule pr-3">ID</th>

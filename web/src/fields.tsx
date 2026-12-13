@@ -556,7 +556,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     return editable ? (
       <button
         type="button"
-        className={`-mx-1 flex min-h-7 w-[calc(100%+0.5rem)] items-center px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
+        className={`-mx-1 flex min-h-7 max-md:min-h-11 w-[calc(100%+0.5rem)] items-center px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
         title={tr("altro.fields.edit")}
         onClick={open}
       >

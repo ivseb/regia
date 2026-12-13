@@ -1,6 +1,7 @@
 // Configurazione → indice (replica/usabilita.md, proposta 7A): una casa unica per tutte le
 // impostazioni, per obiettivo e con ricerca, comprese quelle che stanno nelle pagine operative.
-import { useEffect, useMemo, useState } from "react";
+import { Select } from "../select";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { PageHeader } from "../shell";
 import { useMe } from "../shell";
@@ -36,6 +37,7 @@ export function ConfigHome() {
   const perms = me.data?.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   const [q, setQ] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
   const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
@@ -47,6 +49,16 @@ export function ConfigHome() {
   const [scelti, setScelti] = useState<Record<string, boolean>>({});
   const hash = useLocation({ select: (l) => l.hash });
   const cerca = q.trim() !== "";
+  const goals = GOALS.filter((g) => shown.some((e) => e.goal === g));
+  function jumpTo(goal: string) {
+    if (!goal) return;
+    setScelti((state) => ({ ...state, [goal]: true }));
+    window.requestAnimationFrame(() => {
+      const heading = document.getElementById(`obiettivo-${goal}`);
+      heading?.querySelector("button")?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: "start" });
+    });
+  }
   // Un collegamento con l'ancora di un gruppo (per esempio «Collegare un sistema») lo apre.
   useEffect(() => {
     const m = /^obiettivo-(.+)$/.exec(hash ?? "");
@@ -58,10 +70,29 @@ export function ConfigHome() {
     <>
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} aiuto={t("casa.indice.intro")} />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
-        <label className="ux-finder">
-          <span className="label">{t("casa.indice.search")}</span>
-          <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
-        </label>
+        <div className="ux-finder">
+          <div className="grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("casa.indice.search")}</span>
+              <input ref={search} type="search" className="field w-full" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
+            </label>
+            {!cerca && goals.length > 1 && (
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="label">{t("ux.setupMenu")}</span>
+                <Select aria-label={t("ux.setupMenu")} className="field w-full" value="" onChange={(e) => jumpTo(e.target.value)}>
+                  <option value="">{t("ux.setupAll")}</option>
+                  {goals.map((goal) => <option key={goal} value={goal}>{goalTitle(goal)} ({shown.filter((e) => e.goal === goal).length})</option>)}
+                </Select>
+              </label>
+            )}
+            {cerca && (
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-[13px]">
+                <span role="status">{!dentro.loading && t("ux.results", { n: shown.length + trovate.length + dentro.hits.length })}</span>
+                <button type="button" className="touch-44 font-semibold text-accent hover:underline" onClick={() => { setQ(""); search.current?.focus(); }}>{t("ux.clearFind")}</button>
+              </div>
+            )}
+          </div>
+        </div>
         {!cerca && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
@@ -82,7 +113,7 @@ export function ConfigHome() {
           {domande.length > 0 && (
             <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
               <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
-                <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
+                <h2 id="cosa-fare" className="m-0 scroll-mt-5 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
                 <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
               </div>
               <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
@@ -129,14 +160,14 @@ export function ConfigHome() {
         {shown.length === 0 && trovate.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
         <ContenutiRisultati hits={dentro.hits} entries={all} />
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2">
-        {GOALS.filter((g) => shown.some((e) => e.goal === g)).map((g, pos) => {
+        {goals.map((g, pos) => {
           const items = shown.filter((e) => e.goal === g);
           // Cercando si aprono da soli tutti i gruppi con risultati; altrimenti a schermo largo
           // restano aperti i primi GRUPPI_APERTI, gli altri sono intestazioni con il numero di voci.
           const aperto = cerca || (scelti[g] ?? (!stretto && pos < GRUPPI_APERTI));
           return (
             <section key={g} className="flex flex-col" aria-labelledby={`obiettivo-${g}`} data-testid={`obiettivo-${g}`}>
-              <h2 id={`obiettivo-${g}`} className="m-0 text-[18px] font-bold">
+              <h2 id={`obiettivo-${g}`} className="m-0 scroll-mt-5 text-[18px] font-bold">
                 <button
                   type="button"
                   className="flex min-h-11 w-full flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5 text-left"
