@@ -29,7 +29,8 @@ test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona,
   // Chi non amministra l'iter non vede il pulsante.
   await login(page, "dm");
   await page.goto(`/e/${key}?scheda=approvazioni`);
-  await expect(page.getByText("Sponsor · Marta Ferri")).toBeVisible();
+  // Anche i due riepiloghi citano lo sponsor all'interno di una frase.
+  await expect(page.getByText("Sponsor · Marta Ferri", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Riassegna…" })).toHaveCount(0);
 
   await login(page, "admin");
