@@ -3,6 +3,19 @@
 import type { Source } from "../types";
 
 export default {
+  "knowledge.release.title": "Nota di rilascio",
+  "knowledge.release.code": "Codice del change",
+  "knowledge.release.read": "Verifica change",
+  "knowledge.release.add": "Inserisci nota di rilascio",
+  "knowledge.release.insert": "Inserisci dati del rilascio",
+  "knowledge.release.preview": "Anteprima del rilascio",
+  "knowledge.release.saved": "Certificazione v{n}",
+  "knowledge.release.scope": "Versioni dichiarate {n} · Pianificate {p}. Verifica che i destinatari del documento possano leggere questi dati.",
+  "knowledge.release.warning": "Stai usando i dati attuali del change. Il testo verrà registrato come anteprima.",
+  "knowledge.release.reported": "Dichiarata",
+  "knowledge.release.planned": "Pianificata",
+  "knowledge.release.columns": "| Componente | Versione | Ambiente | Fonte |",
+
   "knowledge.file.omitted": "Documenti senza testo esportabile",
 
   "knowledge.source.review": "La tua decisione",
@@ -16,7 +29,7 @@ export default {
   "knowledge.source.hint": "Il riepilogo viene aggiunto in fondo al testo con data e collegamenti. Resta invariato quando i risultati cambiano.",
   "knowledge.source.record": "Esiti del ciclo",
   "knowledge.source.time": "Situazione al {date}",
-  "knowledge.source.counts": "{total} prove previste · {passed} superate · {failed} fallite · {blocked} bloccate",
+  "knowledge.source.counts": "Prove previste {total} · Superate {passed} · Fallite {failed} · Bloccate {blocked}",
   "knowledge.source.open": "Apri il ciclo e le prove",
   "knowledge.source.insert": "Inserisci riepilogo",
 

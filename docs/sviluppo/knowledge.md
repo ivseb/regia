@@ -25,6 +25,8 @@ La ricerca in testata e Ctrl/Cmd+K aprono la stessa finestra. Invio apre il risu
 
 Preferiti e pagine recenti sono locali al browser e alla persona. Si conservano solo i codici e si recuperano i titoli con i permessi correnti. Per le pagine del piano documentale si possono consultare i cicli del progetto. L’inserimento degli esiti nell’editor salva un riepilogo datato nel testo. Gli aggiornamenti del ciclo non riscrivono una versione già salvata.
 
+«Inserisci nota di rilascio» legge il change indicato. L’autore può scegliere tra anteprima e certificazioni esistenti. Nel secondo caso il link punta alla versione selezionata e il riepilogo include la sua impronta. La tabella distingue le versioni dichiarate da quelle pianificate. Il comando esegue soltanto una lettura delle fonti. Prima di condividere il testo si deve verificare a chi sarà visibile.
+
 ## File
 
 La pagina e il fascicolo generano i file nel browser. `documentFile.ts` legge il contenuto preparato per l’esportazione e carica su richiesta `pdfmake` oppure `docx`. Il generatore riusa la versione scelta e la visibilità del fascicolo. Le immagini incorporate provengono dagli allegati accessibili. Se non è possibile ottenere un’immagine, l’esportazione segnala l’errore. I file allegati separatamente restano disponibili con l’opzione dedicata nell’archivio Markdown. La copia Word è modificabile e non certifica le modifiche successive al download.

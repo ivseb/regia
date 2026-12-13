@@ -10,6 +10,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMe } from "../shell";
 import { pathVisible } from "../modules";
 import { testingApi } from "../testingApi";
+import { rilasciApi, type Certification } from "../rilasciApi";
 import { pianodocApi } from "../pianodocApi";
 import { useNarrow } from "./timeline";
 import { useT, useLang } from "../i18n/react";
@@ -109,7 +110,131 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
   if (list.error || draft.error) return <ErrorNote error={list.error || draft.error} />;
   if (!list.data || (list.isFetching && !list.isFetchedAfterMount) || (id && (!draft.data || (draft.isFetching && !draft.isFetchedAfterMount))))
     return <Loading />;
-  return <Editor key={detail.page.id} p={detail.page} initial={draft.data} onDone={onDone} />;
+  return <Editor changes={(detail.links??[]).filter(l=>l.type==="change").map(l=>l.key)} key={detail.page.id} p={detail.page} initial={draft.data} onDone={onDone} />;
+}
+
+// La lettura non genera certificazioni. Il documento identifica sempre il dato scelto.
+function ReleaseSource({ suggestions, insert }: { suggestions: string[]; insert: (s: string) => void }) {
+  const t = useT();
+  const me = useMe().data;
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [number, read] = useState("");
+  const [version, choose] = useState<number>();
+  const live = useQuery({
+    queryKey: ["kb", "release-source", number],
+    queryFn: () => rilasciApi.certification(number),
+    enabled: open && !!number,
+    retry: false,
+    staleTime: 0,
+  });
+  const saved = useQuery({
+    queryKey: ["kb", "release-source", number, version],
+    queryFn: () => rilasciApi.certification(number, version),
+    enabled: open && !!number && !!version,
+    retry: false,
+    staleTime: 0,
+  });
+  if (!pathVisible(me, "/rilasci") || !me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read")) return null;
+  const selected = version ? saved : live;
+  const value = selected.data;
+  const load = (q: string) => {
+    setInput(q);
+    choose(undefined);
+    if (number === q) void live.refetch();
+    else read(q);
+  };
+  const add = (v: Certification) => {
+    const clean = (s: string) => s.replace(/[\n\r|*_\[\]<>`]/g, " ").trim();
+    const label = v.version ? t("knowledge.release.saved", { n: v.version.version }) : t("knowledge.release.preview");
+    const route = "/change/" + encodeURIComponent(v.change.number) + "/certificazione" + (v.version ? "?versione=" + v.version.version : "");
+    const records = [
+      ...(v.releases ?? []).map((r) => [r.service, r.version, r.environment, t("knowledge.release.reported")]),
+      ...(v.plans ?? []).map((r) => [r.service || r.application || "—", r.version, r.environment, t("knowledge.release.planned")]),
+    ];
+    insert(
+      [
+        "## " + t("knowledge.release.title") + " · " + clean(v.change.number),
+        clean(v.change.title),
+        `[${label}](${location.origin}${route}) · ${fmtDateTime(v.at)}`,
+        v.version?.sha256 && "SHA-256 · `" + v.version.sha256 + "`",
+        v.change.request?.key,
+        records.length > 0 &&
+          [
+            t("knowledge.release.columns"),
+            "| --- | --- | --- | --- |",
+            ...records.map((row) => "| " + row.map((s) => clean(s || "—")).join(" | ") + " |"),
+          ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
+    setOpen(false);
+  };
+  return (
+    <section className="text-sm">
+      <button className="font-semibold text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t("knowledge.release.add")} {open ? "−" : "+"}
+      </button>
+      {open && (
+        <div className="mt-2 flex flex-col gap-2 rounded border border-hair p-3">
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (input.trim()) load(input.trim());
+            }}
+          >
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("knowledge.release.code")}</span>
+              <input className="field" value={input} maxLength={100} onChange={(e) => setInput(e.target.value)} />
+            </label>
+            <button className="btn" disabled={!input.trim()}>
+              {t("knowledge.release.read")}
+            </button>
+            {suggestions.slice(0, 5).map((key) => (
+              <button type="button" className="btn" key={key} onClick={() => load(key)}>
+                {key}
+              </button>
+            ))}
+          </form>
+          {number && input.trim() === number && (
+            <>
+              <ErrorNote error={selected.error} />
+              {selected.isFetching && <Loading />}
+              {!!live.data?.generated?.length && (
+                <label className="flex flex-col gap-1">
+                  <span className="label">{t("knowledge.transfer.version")}</span>
+                  <Select value={version || ""} onChange={(e) => choose(Number(e.target.value) || undefined)}>
+                    <option value="">{t("knowledge.release.preview")}</option>
+                    {live.data.generated.map((g) => (
+                      <option key={g.version} value={g.version}>
+                        {t("knowledge.release.saved", { n: g.version })} · {fmtDateTime(g.at)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+              {value && !selected.error && (
+                <>
+                  <span>
+                    {value.change.number} · {value.change.title}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {t("knowledge.release.scope", { n: value.releases?.length ?? 0, p: value.plans?.length ?? 0 })}
+                  </span>
+                  {!value.version && <span className="text-flag">{t("knowledge.release.warning")}</span>}
+                  <button type="button" className="btn self-start" disabled={selected.isFetching} onClick={() => add(value)}>
+                    {t("knowledge.release.insert")}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
 // Il riepilogo è testo della versione, non una vista dal vivo: le prove successive non lo riscrivono.
@@ -192,7 +317,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
 
 type EditingPage = Pick<PageDetail["page"], "id" | "key" | "title" | "body" | "space_key" | "version">;
 
-function Editor({p,initial,onDone}:{p:EditingPage;initial?:PrivateDraft;onDone:()=>void}) {
+function Editor({p,initial,onDone,changes=[]}:{p:EditingPage;initial?:PrivateDraft;onDone:()=>void;changes?:string[]}) {
   const tr = useT();
   const lang = useLang();
   const qc = useQueryClient();
@@ -518,6 +643,10 @@ function Editor({p,initial,onDone}:{p:EditingPage;initial?:PrivateDraft;onDone:(
   const split = !blocks && !narrow && side;
   const showWrite = split || tab === "scrivi";
   const showPreview = split || tab === "anteprima";
+  const insertSource=(markdown:string)=>{
+    if(blocks)append.current?.(markdown);
+    else setBody(old=>old.trimEnd()+"\n\n"+markdown);
+  };
   const memberList = useMemo(() => (members.data?.items ?? []).filter((m) => m.member_type !== "requester").map((m) => ({ id: m.id, name: m.display_name })), [members.data]);
 
   return (
@@ -616,10 +745,10 @@ function Editor({p,initial,onDone}:{p:EditingPage;initial?:PrivateDraft;onDone:(
             ))}
           </div>
         )}
-        {p.key && <SourcePicker page={p.key} insert={markdown=>{
-          if(blocks)append.current?.(markdown);
-          else setBody(old=>old.trimEnd()+"\n\n"+markdown);
-        }}/>}
+        {p.key && <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <SourcePicker page={p.key} insert={insertSource}/>
+          <ReleaseSource suggestions={[...new Set([...changes,...keys.filter(k=>/^CHG-/.test(k))])]} insert={insertSource}/>
+        </div>}
         {blocks && (
           <div className="flex min-w-0 flex-col gap-2">
             <BlockEditor append={append} canAttach={!fresh} key={gen} value={body} onChange={setBody} members={memberList} refs={refs.data?.items} upload={uploadOne} onSave={saveShortcut} />

@@ -52,7 +52,7 @@ test("pagina con tabella e accenti esportata in PDF e DOCX", async ({ page }) =>
     body: "## Sintesi\n\nQualità e **conformità**. [Cicli](/test/cicli)\n\n| Prova | Stato |\n| --- | --- |\n| Login | Superata |\n\n- [x] Fatto",
   });
   await page.goto("/documenti/" + doc.key);
-  await expect(page.locator(".kb-page").getByRole("link",{name:"Cicli",exact:true})).toHaveAttribute("href","/test/cicli");
+  await expect(page.locator(".kb-page").getByRole("link", { name: "Cicli", exact: true })).toHaveAttribute("href", "/test/cicli");
   for (const format of ["PDF", "DOCX"]) {
     await page.getByRole("button", { name: "Esporta", exact: true }).click();
     await page.getByRole("menuitem", { name: "Scarica " + format }).click();
@@ -67,4 +67,30 @@ test("pagina con tabella e accenti esportata in PDF e DOCX", async ({ page }) =>
     expect(bytes.byteLength).toBeGreaterThan(3000);
     await expect(dialog).toHaveCount(0);
   }
+});
+
+test("inserisce nel testo le versioni del change e distingue l’anteprima dalla certificazione", async ({ page }) => {
+  await login(page, "admin");
+  const { page: doc } = await call(page.request, "POST", "/api/v1/kb/spaces/DOC/pages", {
+    title: "Nota di rilascio " + Date.now(),
+    body: "## Comunicazione\n\nImpatto sul portale.",
+  });
+  const url = "/documenti/" + doc.key;
+  await page.goto(url + "?vista=modifica");
+  await page.getByRole("button", { name: /Inserisci nota di rilascio/ }).click();
+  const board = await call<{ groups: { change: string; components: unknown[] }[] }>(page.request, "GET", "/api/v1/devsecops/release-board");
+  const change = board.groups.find((g) => g.change && g.components.length)?.change;
+  expect(change).toBeTruthy();
+  await page.getByLabel("Codice del change").fill(change!);
+  await page.getByRole("button", { name: "Verifica change" }).click();
+  await page.getByRole("button", { name: "Inserisci dati del rilascio" }).click();
+  await page.getByRole("button", { name: "Salva la versione" }).click();
+  await expect(page).toHaveURL(new RegExp(url + "$"));
+  const body = page.locator(".kb-page");
+  await expect(body.getByRole("link", { name: "Anteprima del rilascio" })).toHaveAttribute(
+    "href",
+    new URL("/change/" + encodeURIComponent(change!) + "/certificazione", page.url()).href,
+  );
+  await expect(body.getByRole("table").first()).toContainText("Dichiarata");
+  await expect(body).toContainText("Impatto sul portale");
 });

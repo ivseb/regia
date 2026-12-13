@@ -2,6 +2,19 @@ import type { Translation } from "../types";
 import type it from "../it/knowledge";
 
 export default {
+  "knowledge.release.title": "Release note",
+  "knowledge.release.code": "Change key",
+  "knowledge.release.read": "Check change",
+  "knowledge.release.add": "Insert release note",
+  "knowledge.release.insert": "Insert release data",
+  "knowledge.release.preview": "Release preview",
+  "knowledge.release.saved": "Certification v{n}",
+  "knowledge.release.scope": "Reported versions {n} · Planned {p}. Check that the readers of this document may see this information.",
+  "knowledge.release.warning": "You are using current change data. The text will be marked as a preview.",
+  "knowledge.release.reported": "Reported",
+  "knowledge.release.planned": "Planned",
+  "knowledge.release.columns": "| Component | Version | Environment | Source |",
+
   "knowledge.file.omitted": "Documents without exportable text",
 
   "knowledge.source.review": "Your decision",
