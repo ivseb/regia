@@ -1677,6 +1677,7 @@ export type ReviewConfig = {
   can_edit: boolean;
 };
 export type ReviewSummary = {
+  dispute_open?: boolean;
   id: string;
   key: string;
   title: string;

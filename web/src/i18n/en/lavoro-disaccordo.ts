@@ -2,6 +2,12 @@
 import type { Source } from "../types";
 
 export default {
+  "lavoro.disaccordo.inAttesa": "Disputed outcome · pending decision",
+  "lavoro.disaccordo.vedi": "View dispute",
+  "lavoro.disaccordo.aperte": "Only open reviews, including disputes ({n})",
+  "lavoro.disaccordo.mie": "Only required questions you can complete ({n})",
+  "lavoro.disaccordo.tutte": "Show all questions",
+  "lavoro.disaccordo.restano": "You have {n} required answers left.",
   "lavoro.disaccordo.titolo": "Disagreement on the outcome",
   "lavoro.disaccordo.apri": "I disagree with the outcome",
   "lavoro.disaccordo.apriAiuto": "The review goes up to the level above whoever decided, which confirms the outcome or changes it. Until then the review counts as open.",

@@ -36,7 +36,11 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
     },
   });
   const data = list.data;
+  const [openOnly, setOpenOnly] = useState(false);
   const items = (data?.items ?? []).filter((r) => !r.superseded);
+  const pending = items.filter((r) => r.dispute_open || (r.stage !== "concluded" && r.stage !== "cancelled"));
+  const filterable = pending.length > 0 && pending.length < items.length;
+  const shown = openOnly && filterable ? pending : items;
   const f = data?.facts ?? {};
   const chosen = data?.types.find((x) => x.key === type);
   const n = (k: string) => Number(f[k] ?? 0);
@@ -72,12 +76,18 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           {t(NONE[on])}
         </p>
       )}
+      {filterable && (
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+          {t("lavoro.disaccordo.aperte", { n: pending.length })}
+        </label>
+      )}
       {items.length > 0 && (
         <ul className="m-0 list-none p-0">
-          {items.map((r) => (
+          {shown.map((r) => (
             <li key={r.id} className="border-b border-hair">
               <Link to="/valutazioni/$key" params={{ key: r.key }} className="flex flex-col gap-0.5 py-2 text-fg no-underline hover:bg-sel/50">
-                <span className="flex items-baseline justify-between gap-3">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0 break-words">
                     <span className="font-mono text-[12px] text-accent">{r.key}</span> <span className="font-semibold">{r.type_name}</span>
                     {r.mandatory && <span className="text-muted"> {t("lavoro.reviewssection.mandatory")}</span>}
@@ -86,14 +96,15 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
                     {r.outcome_label ? <Outcome label={r.outcome_label} polarity={r.outcome_polarity} /> : <Due due={r.due_on} late={r.late_days} paused={r.paused} stage={r.stage} />}
                   </span>
                 </span>
-                <span className="flex justify-between gap-3 text-[12.5px] text-muted">
+                <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[12.5px] text-muted">
                   <span className="min-w-0 break-words">
                     {r.scope === "impact" || r.scope === "work_package"
                       ? r.application ?? r.impact_key
                       : t(r.scope === "project" ? "valutazioni.progetto.section.wholeProject" : "lavoro.reviewssection.wholeRequest")}{" "}
                     · {r.team}
                   </span>
-                  <span className="shrink-0">{r.state}</span>
+                  {r.dispute_open ? <strong className="text-flag" data-testid="esito-contestato">{t("lavoro.disaccordo.inAttesa")}</strong> :
+                    <span className="shrink-0">{r.state}</span>}
                 </span>
               </Link>
             </li>

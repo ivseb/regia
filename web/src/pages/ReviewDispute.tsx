@@ -23,7 +23,7 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
   if (!d) {
     if (!v.can.dispute) return null;
     return (
-      <section className="flex flex-col gap-2" data-testid="disaccordo">
+      <section id="disaccordo" className="flex scroll-mt-32 flex-col gap-2" data-testid="disaccordo">
         {!asking ? (
           <button type="button" className="btn touch-44 self-start" onClick={() => setAsking(true)} data-testid="disaccordo-apri">
             {t("lavoro.disaccordo.apri")}
@@ -66,7 +66,7 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
         ? t("lavoro.reviews.hintPositive")
         : "";
   return (
-    <section className="flex flex-col gap-2" data-testid="disaccordo">
+    <section id="disaccordo" className="flex scroll-mt-32 flex-col gap-2" data-testid="disaccordo">
       <SectionTitle>{t("lavoro.disaccordo.titolo")}</SectionTitle>
       <div className={d.open ? "flex flex-col gap-1 border-l-[3px] border-flag pl-3" : "flex flex-col gap-1"}>
         <p className="m-0 text-[13px]" data-testid="disaccordo-stato">

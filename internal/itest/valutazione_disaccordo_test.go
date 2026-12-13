@@ -114,6 +114,18 @@ func TestValutazioneDisaccordo(t *testing.T) {
 		t.Fatalf("disaccordo aperto, decide il responsabile del team: %v", dis)
 	}
 	dm.do("POST", "/api/v1/reviews/"+k+"/dispute", map[string]any{"note": "ancora"}, http.StatusUnprocessableEntity)
+	openInList := func() bool {
+		for _, it := range list(dm.do("GET", "/api/v1/elements/"+brKey+"/reviews", nil, http.StatusOK)["items"]) {
+			if obj(it)["key"] == k {
+				return obj(it)["dispute_open"] == true
+			}
+		}
+		t.Fatal("valutazione assente dall'elenco")
+		return false
+	}
+	if !openInList() {
+		t.Fatal("il disaccordo deve risultare aperto anche in elenco")
+	}
 	// Finché il livello sopra non decide la valutazione conta come aperta.
 	if fact("valutazioni_obbligatorie_aperte") != 1 {
 		t.Fatalf("con il disaccordo aperto la valutazione conta come aperta: %v", fact("valutazioni_obbligatorie_aperte"))
@@ -138,6 +150,9 @@ func TestValutazioneDisaccordo(t *testing.T) {
 	}
 	capo.do("POST", "/api/v1/reviews/"+k+"/prescriptions", map[string]any{"text": "Dismettere i due sistemi vecchi entro l'anno"}, http.StatusCreated)
 	v = capo.do("POST", "/api/v1/reviews/"+k+"/dispute/decision", map[string]any{"outcome": "cond", "note": "Si può fare con una condizione"}, http.StatusOK)
+	if openInList() {
+		t.Fatal("il disaccordo deciso non è più aperto in elenco")
+	}
 	dis = obj(v["dispute"])
 	if dis["open"] != false || dis["decision"] != "changed" || dis["previous_label"] != "Non favorevole" || obj(v["review"])["outcome"] != "cond" {
 		t.Fatalf("esito cambiato dal livello sopra: %v, esito %v", dis, obj(v["review"])["outcome"])

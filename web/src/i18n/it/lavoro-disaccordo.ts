@@ -2,6 +2,12 @@
 import type { Source } from "../types";
 
 export default {
+  "lavoro.disaccordo.inAttesa": "Esito contestato · decisione in sospeso",
+  "lavoro.disaccordo.vedi": "Vai al disaccordo",
+  "lavoro.disaccordo.aperte": "Solo aperte, inclusi i disaccordi ({n})",
+  "lavoro.disaccordo.mie": "Solo obbligatorie che puoi completare ({n})",
+  "lavoro.disaccordo.tutte": "Mostra tutte le domande",
+  "lavoro.disaccordo.restano": "Restano da compilare {n} risposte obbligatorie di tua competenza.",
   "lavoro.disaccordo.titolo": "Disaccordo sull'esito",
   "lavoro.disaccordo.apri": "Non sono d'accordo con l'esito",
   "lavoro.disaccordo.apriAiuto": "La valutazione sale al livello sopra chi ha deciso, che conferma l'esito o lo cambia. Finché non decide, la valutazione conta come aperta.",

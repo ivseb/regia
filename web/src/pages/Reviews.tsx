@@ -188,7 +188,7 @@ function InboxTable({ title, hint, items, empty }: { title: string; hint: string
                   <Target r={r} />
                 </span>
                 <span className="text-[12.5px]">
-                  {r.state}
+                  {r.dispute_open ? t("lavoro.disaccordo.inAttesa") : r.state}
                   {r.required_missing > 0 && r.stage !== "submitted" && r.stage !== "exam" && (
                     <span className="block text-muted tabular">{t("lavoro.reviews.requiredMissing", { n: r.required_missing })}</span>
                   )}
@@ -207,6 +207,7 @@ function InboxTable({ title, hint, items, empty }: { title: string; hint: string
 // ---------------------------------------------------------------------
 
 type QuestionnaireProps = {
+  selected?: Set<string>;
   def: QDefinition;
   facts: Facts;
   values: Record<string, unknown>;
@@ -231,6 +232,7 @@ export function Questionnaire(p: QuestionnaireProps) {
       {p.def.sections.map((s) => {
         const st = p.evaluation.sections[s.key];
         if (st && !st.visible) return null;
+        if (p.selected && !s.questions.some((q) => p.selected?.has(q.key) && p.evaluation.visible[q.key] !== false)) return null;
         const editable = p.canAnswer(s.key);
         return (
           <section key={s.key} id={`sezione-${s.key}`} className="flex scroll-mt-24 flex-col gap-4" aria-label={s.title}>
@@ -246,7 +248,7 @@ export function Questionnaire(p: QuestionnaireProps) {
               {p.sectionAside?.(s)}
             </div>
             {s.questions.map((q) =>
-              p.evaluation.visible[q.key] === false ? null : (
+              p.evaluation.visible[q.key] === false || (p.selected && !p.selected.has(q.key)) ? null : (
                 <QuestionField
                   key={q.key}
                   q={q}
@@ -675,6 +677,8 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
   const t = useT();
   const stateName = useStateName();
   const qc = useQueryClient();
+  // Si conserva il gruppo scelto finché si scrive: nessun campo sparisce al primo carattere.
+  const [batch, setBatch] = useState<{ review: string; keys: string[] }>();
   const view = useQuery({ queryKey: ["review", reviewKey], queryFn: () => reviewsApi.get(reviewKey) });
   // Modifiche locali non ancora confermate dal server: valgono sulle risposte caricate,
   // così un aggiornamento in tempo reale non cancella ciò che si sta scrivendo.
@@ -747,6 +751,8 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
   const anyEditable = v.can.answer_all || v.can.sections.length > 0;
   const sectionOf: Record<string, string> = {};
   for (const s of v.template.sections) for (const q of s.questions) sectionOf[q.key] = s.key;
+  const mine = evaluation.missing.filter((key) => canAnswer(sectionOf[key]));
+  const selected = anyEditable && batch?.review === reviewKey ? new Set([...batch.keys, ...mine]) : undefined;
   const refresh = (nv?: ReviewView) => {
     if (nv) qc.setQueryData(["review", reviewKey], nv);
     else qc.invalidateQueries({ queryKey: ["review", reviewKey] });
@@ -798,7 +804,14 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             </Link>
           </p>
         )}
-        {v.phases.length > 0 && (
+        {v.dispute?.open && (
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l-4 border-flag bg-sel/40 p-3" data-testid="valutazione-contestata">
+            <strong>{t("lavoro.disaccordo.inAttesa")}</strong>
+            <span>{t("lavoro.disaccordo.aperto", { who: v.dispute.who ?? "" })}</span>
+            <a href="#disaccordo" className="text-accent underline">{t("lavoro.disaccordo.vedi")}</a>
+          </section>
+        )}
+        {v.phases.length > 0 && !v.dispute?.open && (
           <div className="flex max-w-[760px] flex-col gap-1">
             <StageGate states={v.phases} current={v.element.state} size="lg" />
             <span className="text-[12.5px] text-muted">
@@ -826,7 +839,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             <nav aria-label={t("lavoro.reviews.sections")} className="-mx-1 flex gap-1 overflow-x-auto pt-0.5 lg:hidden">
               {v.template.sections.map((s) => {
                 const st = evaluation.sections[s.key];
-                if (!st?.visible) return null;
+                if (!st?.visible || (selected && !s.questions.some((q) => selected.has(q.key) && evaluation.visible[q.key] !== false))) return null;
                 return (
                   <a key={s.key} href={`#sezione-${s.key}`} className="shrink-0 border border-hair px-2 py-1 text-[12px] text-fg no-underline">
                     {s.title} <span className="font-mono text-muted tabular">{st.answered}/{st.total}</span>
@@ -853,7 +866,16 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyWho")}</p>
           )}
           <RevisitBanner v={v} reviewKey={reviewKey} onDone={refresh} />
+          {(mine.length > 0 || selected) && (
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <button type="button" className="btn" aria-pressed={!!selected} onClick={() => setBatch(selected ? undefined : { review: reviewKey, keys: mine })}>
+                {selected ? t("lavoro.disaccordo.tutte") : t("lavoro.disaccordo.mie", { n: mine.length })}
+              </button>
+              {selected && <span className="text-muted" role="status">{t("lavoro.disaccordo.restano", { n: mine.length })}</span>}
+            </div>
+          )}
           <Questionnaire
+            selected={selected}
             def={v.template}
             facts={v.facts}
             values={values}
@@ -905,14 +927,14 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
                 <span className="text-muted">{t("lavoro.reviews.slaStarts")}</span>
               )}
             </p>
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.reviews.stage", { name: STAGES[r.stage] ?? r.stage })}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.reviews.stage", { name: v.dispute?.open ? t("lavoro.disaccordo.inAttesa") : STAGES[r.stage] ?? r.stage })}</p>
           </section>
           <nav aria-label={t("lavoro.reviews.questionnaireSections")} className="hidden flex-col gap-2 lg:flex">
             <SectionTitle>{t("lavoro.reviews.sections")}</SectionTitle>
             <ul className="m-0 list-none p-0">
               {v.template.sections.map((s) => {
                 const st = evaluation.sections[s.key];
-                if (!st?.visible) return null;
+                if (!st?.visible || (selected && !s.questions.some((q) => selected.has(q.key) && evaluation.visible[q.key] !== false))) return null;
                 const who = v.assignments.find((a) => a.section === s.key);
                 return (
                   <li key={s.key} className="border-b border-hair">

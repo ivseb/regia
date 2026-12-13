@@ -396,6 +396,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 
 // Summary è una valutazione negli elenchi (dettaglio della richiesta, inbox).
 type Summary struct {
+	DisputeOpen     bool       `json:"dispute_open,omitempty"`
 	ID              string     `json:"id"`
 	Key             string     `json:"key"`
 	Title           string     `json:"title"`
@@ -426,12 +427,12 @@ type Summary struct {
 	OnProject bool `json:"on_project"`
 }
 
-const selectSummary = `
+var selectSummary = `
 	select e.id, e.ref, e.title, rt.key, rt.name, rt.scope, x.mandatory, t.name, x.stage,
 	       coalesce(o.name, ''), coalesce(o.category, ''), re.ref, re.title,
 	       case when ie.id is null then null else ie.ref end, ap.title,
 	       x.due_on, x.paused_on is not null, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
-	       x.superseded_by is not null, e.created_at, x.project_id is not null
+	       x.superseded_by is not null, e.created_at, x.project_id is not null, ` + disputeOpenSQL("x") + `
 	from ext_review x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -455,7 +456,7 @@ func (s *Service) scanSummaries(rows pgx.Rows, cal *calendar.Calendar) ([]Summar
 		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.TypeKey, &x.TypeName, &x.Scope, &x.Mandatory, &x.Team, &x.Stage,
 			&x.State, &x.StateCategory, &x.RequestKey, &x.RequestTitle, &x.ImpactKey, &x.Application,
 			&x.DueOn, &x.Paused, &x.OutcomeLabel, &x.OutcomePolarity, &x.RequiredTotal, &x.RequiredMissing,
-			&x.Superseded, &x.CreatedAt, &x.OnProject)
+			&x.Superseded, &x.CreatedAt, &x.OnProject, &x.DisputeOpen)
 		if x.DueOn != nil {
 			d := x.DueOn.Format(time.DateOnly)
 			x.Due = &d
