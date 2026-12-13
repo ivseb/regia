@@ -125,10 +125,9 @@
     break-after: avoid;
   }
   #print-root .kb-print-foot {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: -12mm;
+    position: static;
+    margin-top: 6mm;
+    break-before: avoid;
     display: flex;
     justify-content: space-between;
     border-top: 1px solid var(--hair);

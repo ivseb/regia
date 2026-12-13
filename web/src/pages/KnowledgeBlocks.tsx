@@ -28,6 +28,8 @@ type Props = {
   onSave: () => void;
   /** Senza immagini, allegati né riferimenti agli elementi nel menu «/» (editor del portale: chi scrive non li carica né li cerca). */
   plain?: boolean;
+  canAttach?: boolean;
+  append?: RefObject<((markdown:string)=>void)|null>;
 };
 type Focus = { id: string; at: "start" | "end" | number };
 type Slash = { id: string; q: string; idx: number };
@@ -81,7 +83,7 @@ function onEdgeLine(el: HTMLElement, edge: "first" | "last"): boolean {
   return edge === "first" ? caret.top - box.top < lh : box.bottom - caret.bottom < lh;
 }
 
-export function BlockEditor({ value, onChange, members, refs, upload, onSave, plain }: Props) {
+export function BlockEditor({ value, onChange, members, refs, upload, onSave, plain, canAttach = true, append }: Props) {
   const t = useT();
   const narrow = useNarrow();
   const label = (id: string) => t(`knowledge.blocks.type.${id}` as Key);
@@ -107,7 +109,34 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
   const propsRef = useRef({ onChange, onSave, upload, members, label, t });
   propsRef.current = { onChange, onSave, upload, members, label, t };
 
-  const commit = useCallback((blocks: Block[], focus?: Focus) => {
+  // Le operazioni strutturali non entrano nella cronologia del contentEditable.
+  // Salviamo le radici immutabili, raggruppando soltanto la digitazione nello stesso paragrafo.
+  const undo = useRef<Doc[]>([]);
+  const redo = useRef<Doc[]>([]);
+  const typing = useRef({id:"",time:0});
+  const [generation,setGeneration] = useState(0);
+  const restore = (forward:boolean) => {
+    const next = (forward ? redo : undo).current.pop();
+    if (!next) return;
+    (forward ? undo : redo).current.push(docRef.current);
+    const target = next.blocks.find(b=>b.id===active.current) ?? next.blocks.at(-1);
+    focusReq.current = target ? {id:target.id,at:"end"} : null;
+    typing.current.id="";
+    setSlash(null); setMenuFor(null); setMention(null); setPickRef(null);
+    docRef.current=next;
+    setDoc(next);
+    setGeneration(v=>v+1);
+    propsRef.current.onChange(toMarkdown(next));
+  };
+
+  const commit = useCallback((blocks: Block[], focus?: Focus, typed = "") => {
+    const now = performance.now();
+    if (!typed || typed!==typing.current.id || now-typing.current.time>650) {
+      undo.current.push(docRef.current);
+      if (undo.current.length>60) undo.current.shift();
+    }
+    typing.current = {id:typed,time:now};
+    redo.current=[];
     const next = { ...docRef.current, blocks: withTail(blocks) };
     docRef.current = next;
     setDoc(next);
@@ -162,6 +191,16 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     },
     [commit],
   );
+
+  useLayoutEffect(()=>{
+    if(!append)return;
+    append.current=markdown=>{
+      const tail=blocksNow().at(-1);
+      const blocks=parseBlocks(markdown).blocks;
+      if(tail && blocks.length)putAfter(tail.id,blocks,blocks[0].id);
+    };
+    return ()=>{append.current=null;};
+  },[append,putAfter]);
 
   const uploadInto = useCallback(
     async (id: string, files: File[]) => {
@@ -223,7 +262,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
         setSlash(null);
         return;
       }
-      patch(b.id, { text: md });
+      commit(blocksNow().map(x=>x.id===b.id ? touched(x,{text:md}) : x),undefined,b.id);
       // «/» all'inizio di un paragrafo apre il menu di inserimento.
       if (b.kind === "paragraph" && /^\/[^\n]{0,30}$/.test(md)) setSlash((s) => ({ id: b.id, q: md.slice(1), idx: s && s.id === b.id && s.q === md.slice(1) ? s.idx : 0 }));
       else if (slashRef.current?.id === b.id) setSlash(null);
@@ -245,7 +284,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     const q = mention.q.toLowerCase();
     return members.filter((m) => q === "" || m.name.toLowerCase().startsWith(q) || m.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))).slice(0, 6);
   }, [mention, members]);
-  const slashItems = useMemo(() => (slash ? filterChoices(label, slash.q).filter((c) => !plain || (c.kind !== "image" && c.kind !== "ref")) : []), [slash, t, plain]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slashItems = useMemo(() => (slash ? filterChoices(label, slash.q).filter((c) => (canAttach || c.kind!=="image") && (!plain || (c.kind !== "image" && c.kind !== "ref"))) : []), [slash, t, plain, canAttach]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickMention = (name: string) => {
     const m = mentionRef.current;
@@ -479,16 +518,54 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
 
   const refMap = useMemo(() => new Map((refs ?? []).map((r) => [r.key, r])), [refs]);
 
+  function toolbarChoice(c:Choice) {
+    const cur = blocksNow().find(b=>b.id===active.current) ?? blocksNow().at(-1);
+    if (!cur) return;
+    const insert = c.kind==="image" || c.kind==="ref";
+    if (!isRich(cur.kind) || (insert && cur.text) || cur.text.startsWith("/")) {
+      const fresh = newBlock("paragraph");
+      commit(insertBlocks(blocksNow(),indexOf(cur.id)+1,[fresh],false));
+      applyChoice(fresh.id,c);
+    } else applyChoice(cur.id,c);
+  }
+  const format = (kind:"bold"|"italic") => {
+    const selection = document.getSelection();
+    if (!selection?.anchorNode || !root.current?.contains(selection.anchorNode)) {
+      root.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+    }
+    document.execCommand(kind);
+  };
+  const tool = "rounded px-2 py-1.5 text-[13px] hover:bg-sel disabled:opacity-40 max-md:min-h-11";
+  const requestLink=useRef<(()=>void)|null>(null);
+
   return (
     <div
       ref={root}
       role="group"
       aria-label={t("knowledge.blocks.editor")}
       className="relative flex min-w-0 flex-col gap-0.5"
+      onKeyDownCapture={e=>{
+        if (!(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing || e.target instanceof HTMLInputElement && !e.target.closest("[data-block]")) return;
+        const key = e.key.toLowerCase();
+        if (key === "z" || key==="y") {
+          e.preventDefault(); e.stopPropagation();
+          restore(e.shiftKey || key==="y");
+        }
+      }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDrop(null)}
     >
+      <div role="toolbar" aria-label={t("knowledge.tools.label")} className="z-10 mb-3 flex flex-wrap items-center gap-0.5 rounded-lg border border-hair bg-sel/30 px-1 py-1 md:sticky md:top-14" onMouseDown={e=>e.preventDefault()}>
+        <button type="button" className={tool} title={t("knowledge.tools.undo")} aria-label={t("knowledge.tools.undo")} disabled={!undo.current.length} onClick={()=>restore(false)}>↶</button>
+        <button type="button" className={tool} title={t("knowledge.tools.redo")} aria-label={t("knowledge.tools.redo")} disabled={!redo.current.length} onClick={()=>restore(true)}>↷</button>
+        <button type="button" className={tool} title={t("knowledge.blocks.sel.bold")} aria-label={t("knowledge.blocks.sel.bold")} onClick={()=>format("bold")}><strong>B</strong></button>
+        <button type="button" className={tool} title={t("knowledge.blocks.sel.italic")} aria-label={t("knowledge.blocks.sel.italic")} onClick={()=>format("italic")}><em>I</em></button>
+        <button type="button" className={tool} onClick={()=>requestLink.current?.()}>{t("knowledge.blocks.tool.link")}</button>
+        {CHOICES.filter(c=>["h2","bullet","task","table",...(plain?[]:canAttach?["ref","image"]:["ref"])].includes(c.id)).map(c=>
+          <button type="button" className={tool} key={c.id} onClick={()=>toolbarChoice(c)}>{label(c.id)}</button>
+        )}
+      </div>
       {doc.blocks.map((b, i) => (
-        <div key={b.id} data-block={b.id} className="group/blk relative min-w-0">
+        <div key={generation+"-"+b.id} data-block={b.id} className="group/blk relative min-w-0">
           <BlockRow
             b={b}
             n={numbers[i]}
@@ -570,7 +647,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
           if (files.length && target) void uploadInto(target, files);
         }}
       />
-      <SelectionBar root={root} />
+      <SelectionBar root={root} requestLink={requestLink} />
     </div>
   );
 }
@@ -623,6 +700,9 @@ const BlockRow = memo(function BlockRow({ b, n, narrow, api, menuOpen, dropMark,
       onDrop={(e) => api.onDrop(e, b.id)}
       onFocusCapture={() => api.setActive(b.id)}
     >
+      {!narrow && <button type="button" aria-label={t("knowledge.tools.insert")} title={t("knowledge.tools.insert")}
+        onClick={()=>{api.addAfter(b.id);}}
+        className="mt-0.5 h-7 w-5 shrink-0 rounded text-muted opacity-0 hover:bg-sel focus:opacity-100 group-focus-within/blk:opacity-100 group-hover/blk:opacity-100">+</button>}
       {!narrow && (
         <button
           type="button"
@@ -982,7 +1062,7 @@ function ElementPicker({ onPick, onClose }: { onPick: (key: string) => void; onC
 
 // ------------------------------------------------------------------ barra sulla selezione
 
-function SelectionBar({ root }: { root: RefObject<HTMLDivElement | null> }) {
+function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | null>;requestLink:RefObject<(()=>void)|null> }) {
   const t = useT();
   const narrow = useNarrow();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -1044,6 +1124,19 @@ function SelectionBar({ root }: { root: RefObject<HTMLDivElement | null> }) {
     }
     setLink({ range: s.getRangeAt(0).cloneRange(), url: "", bad: false });
   };
+  useLayoutEffect(()=>{
+    requestLink.current=()=>{
+      if (!hostOf() || !root.current?.contains(hostOf())) {
+        root.current?.querySelector<HTMLElement>("[data-rich]")?.focus();
+      }
+      const host=hostOf();
+      if (!host) return;
+      const rect=host.getBoundingClientRect();
+      setPos({top:Math.max(8,rect.top-56),left:Math.max(8,rect.left)});
+      startLink();
+    };
+    return ()=>{requestLink.current=null;};
+  });
   const applyLink = () => {
     if (!link) return;
     const href = cleanHref(link.url);
@@ -1051,7 +1144,14 @@ function SelectionBar({ root }: { root: RefObject<HTMLDivElement | null> }) {
     const s = window.getSelection();
     s?.removeAllRanges();
     s?.addRange(link.range);
-    document.execCommand("createLink", false, href);
+    if (link.range.collapsed) {
+      const anchor=document.createElement("a");
+      anchor.href=href;
+      anchor.textContent=link.url;
+      link.range.insertNode(anchor);
+      s?.collapse(anchor,1);
+      sync(hostOf());
+    } else document.execCommand("createLink", false, href);
     setLink(null);
     setPos(null);
   };

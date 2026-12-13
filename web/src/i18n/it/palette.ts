@@ -3,6 +3,30 @@
 import type { Source } from "../types";
 
 export default {
+  "palette.assigned": "Lavoro assegnato",
+  "palette.requests": "Richieste dell’unità",
+
+  "palette.approved": "Approvata v{n}",
+  "palette.working": "In lavorazione v{n}",
+  "palette.cert": "Certificazione",
+  "palette.shared": "Condivisa v{n}",
+
+  "palette.global": "Cerca in tutta Regia",
+  "palette.hint": "Codici, documenti, persone e comandi",
+  "palette.expand": "Apri risultati e filtri",
+  "palette.group.cycles": "Cicli di test",
+  "palette.group.releases": "Rilasci",
+  "palette.resultsTitle": "Ricerca globale",
+  "palette.scope": "Cerca in",
+  "palette.all": "Tutti i contenuti",
+  "palette.submit": "Cerca",
+  "palette.more": "Altri risultati",
+  "palette.min": "Inserisci un codice o almeno due caratteri.",
+  "palette.noHits": "Nessun risultato. Prova con meno parole o cambia ambito.",
+  "palette.context": "Contenuti accessibili in {name}",
+  "palette.reset": "Tutti gli ambiti",
+  "palette.partial": "Alcune fonti non sono disponibili.",
+
   "palette.group.actions": "Azioni",
   "palette.group.otherItems": "Altri elementi",
   "palette.group.vulns": "Vulnerabilità",

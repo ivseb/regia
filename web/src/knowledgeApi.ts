@@ -229,7 +229,19 @@ export type Document = {
 };
 export type RefInfo = { key: string; title: string; type: string; type_name: string; state: string; state_category: string };
 
+export type PrivateDraft = {
+  id: string; space: string; page?: string; title: string; body: string; note: string;
+  template?: string; parent?: string; revision: number; base_version: number; updated_at: string;
+};
+
 export const kb = {
+  drafts: () => call<PrivateDraft[]>("GET", "/kb/drafts"),
+  draft: (id: string) => call<PrivateDraft>("GET", `/kb/drafts/${q(id)}`),
+  writeDraft: (d: Partial<PrivateDraft>) => d.id
+    ? call<PrivateDraft>("PUT", `/kb/drafts/${q(d.id)}`, d)
+    : call<PrivateDraft>("POST", "/kb/drafts", d),
+  discard: (d: PrivateDraft) => call("DELETE", `/kb/drafts/${q(d.id)}?revision=${d.revision}`),
+  publish: (d: PrivateDraft) => call<PageDetail>("POST", `/kb/drafts/${q(d.id)}/publish`, { revision: d.revision }),
   home: () => call<Home>("GET", "/kb/home"),
   spaces: () => call<{ items: Space[] }>("GET", "/kb/spaces"),
   createSpace: (s: { key: string; name: string; description?: string; access?: string }) => call<Space>("POST", "/kb/spaces", s),

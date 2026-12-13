@@ -75,8 +75,8 @@ export default {
   "ondata2.b.bia.titolare": "Owner",
   "ondata2.b.bia.nessunTitolare": "nobody",
 
-  "ondata2.b.doc.bozza.titolo": "Draft · not controlled",
-  "ondata2.b.doc.bozza.testo": "Anyone who can write edits it at any time and it has no approved version. If it is a procedure or a policy, make it controlled: it goes through review and approval and readers always see the version in force.",
+  "ondata2.b.doc.bozza.titolo": "Shared page",
+  "ondata2.b.doc.bozza.testo": "This page is visible in the space. Enable control to require review and approval.",
   "ondata2.b.doc.bozza.azione": "Make it controlled",
   "ondata2.b.doc.control.servono": "Choose at least one reviewer and one approver: without them, \"Send for review\" stays blocked.",
   "ondata2.b.doc.nuovo": "New document",

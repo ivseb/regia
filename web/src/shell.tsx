@@ -388,6 +388,15 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </>
         )}
       </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+      {me.active_tenant && <div className="hidden border-b border-hair px-6 py-2 md:flex print:hidden">
+        <button type="button" aria-haspopup="dialog" className="flex min-h-9 w-full max-w-2xl items-center gap-3 rounded-lg border border-hair px-3 text-sm text-muted hover:border-current hover:text-fg" onClick={() => openPalette()}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
+          <strong className="text-fg">{t("palette.global")}</strong>
+          <span className="hidden truncate xl:block">{t("palette.hint")}</span>
+          <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
+        </button>
+      </div>}
       <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className="flex min-w-0 flex-1 flex-col outline-none">
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
@@ -409,6 +418,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <ModuleOff module={moduleOfPath(path)!} me={me} />
         )}
       </main>
+      </div>
       {me.active_tenant && paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette

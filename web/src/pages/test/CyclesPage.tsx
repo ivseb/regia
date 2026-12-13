@@ -17,7 +17,7 @@ import { CYCLE_KINDS } from "../../testingApi";
 import type { Key } from "../../i18n/core";
 import { nomeAmbiente } from "../../ambienti";
 
-export type CyclesSearch = { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string };
+export type CyclesSearch = { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string; progetto?: string };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
 type Known = { change_known?: boolean };
 
@@ -29,7 +29,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const canExecute = perms.includes("*") || perms.includes("testing.execute");
   const status = search.stato ?? "open";
   const [text, setText] = useState(search.q ?? "");
-  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? "", search.app ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q, kind: search.tipo, application: search.app }) });
+  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? "", search.app ?? "",search.progetto ?? ""], queryFn: () => testingApi.cycles({ project:search.progetto,status: status === "all" ? "" : status, q: search.q, kind: search.tipo, application: search.app }) });
   const mine = useQuery({ queryKey: ["testing", "mine"], queryFn: testingApi.mine });
   const [creating, setCreating] = useState(false);
   const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: { ...search, ...patch }, replace: true });
@@ -73,6 +73,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
         }
       />
       <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
+        {search.progetto && <button className="btn self-start" onClick={()=>go({progetto:undefined})}>{t("knowledge.source.project",{key:search.progetto})} ×</button>}
         <TestNav active="cicli" />
         {context ? <section className="flex flex-col gap-2 rounded border border-rule bg-sel/30 p-4" data-testid="release-test-scope">
           <strong>{label && label + " · "}{t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>

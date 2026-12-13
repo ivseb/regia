@@ -12,7 +12,52 @@ import { ErrorNote, Loading } from "../../ui";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { pianodocApi, type PlanDoc } from "../../pianodocApi";
+import { DownloadDialog } from "../KnowledgeTransfer";
+import type { FileKind } from "../../documentFile";
 import "../../print.css";
+
+function FileActions({ choose }: { choose: (kind: "print" | FileKind) => void }) {
+  const t = useT();
+  return (
+    <>
+      <button className="btn btn-primary touch-44" onClick={() => choose("pdf")}>
+        {t("knowledge.file.pdf")}
+      </button>
+      <button className="btn touch-44" onClick={() => choose("docx")}>
+        {t("knowledge.file.docx")}
+      </button>
+      <button className="btn touch-44" onClick={() => choose("print")}>
+        {t("pianodoc.dossier.print")}
+      </button>
+    </>
+  );
+}
+
+function Output({
+  kind,
+  title,
+  stamp,
+  onDone,
+  children,
+}: {
+  kind: FileKind | "print";
+  title: string;
+  stamp: string;
+  onDone: () => void;
+  children: ReactNode;
+}) {
+  if (kind === "print")
+    return (
+      <PrintPortal title={title} onDone={onDone}>
+        {children}
+      </PrintPortal>
+    );
+  return (
+    <DownloadDialog kind={kind} title={title} stamp={stamp} source={location.href} onClose={onDone}>
+      {children}
+    </DownloadDialog>
+  );
+}
 
 function PrintPortal({ title, onDone, children }: { title: string; onDone: () => void; children: ReactNode }) {
   const [root] = useState(() => {
@@ -50,7 +95,7 @@ function statusText(t: ReturnType<typeof useT>, d: PlanDoc): string {
 function DocBlock({ d, first }: { d: PlanDoc; first?: boolean }) {
   const t = useT();
   return (
-    <section style={first ? undefined : { breakBefore: "page" }} className="flex flex-col gap-2" data-testid="fascicolo-documento">
+    <section data-destination={"doc"+d.id.replace(/-/g,"")} style={first ? undefined : { breakBefore: "page" }} className="flex flex-col gap-2" data-testid="fascicolo-documento">
       <header className="kb-print-head">
         <span className="font-mono text-[10px]">{d.project ? `${d.project.key} · ` : ""}{d.page_key || d.key}</span>
         <h2 className="m-0 text-[18pt] leading-tight">{d.name}</h2>
@@ -81,7 +126,7 @@ export function FascicoloPage() {
   const t = useT();
   const { key } = useParams({ strict: false }) as { key: string };
   const q = useQuery({ queryKey: ["pianodoc", "dossier", key], queryFn: () => pianodocApi.dossier(key) });
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<FileKind|"print"|null>(null);
   const d = q.data;
   const title = d ? t("pianodoc.dossier.fileName", { key: d.project.key }) : "";
   return (
@@ -89,7 +134,7 @@ export function FascicoloPage() {
       <PageHeader
         path={t("pianodoc.dossier.path")}
         title={t("pianodoc.dossier.title")}
-        actions={d && <button type="button" className="btn btn-primary touch-44" onClick={() => setPrinting(true)}>{t("pianodoc.dossier.print")}</button>}
+        actions={d && <FileActions choose={setPrinting}/>}
       />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7" data-testid="fascicolo">
         <ErrorNote error={q.error} />
@@ -111,7 +156,7 @@ export function FascicoloPage() {
             </ol>
             {d.documents.map((x, i) => <DocBlock key={x.id} d={x} first={i === 0} />)}
             {printing && (
-              <PrintPortal title={title} onDone={() => setPrinting(false)}>
+              <Output kind={printing} stamp={d.project.key} title={title} onDone={() => setPrinting(null)}>
                 <header className="kb-print-head">
                   <span className="font-mono text-[10px]">{d.project.key}</span>
                   <h1>{t("pianodoc.dossier.printTitle", { title: d.project.title })}</h1>
@@ -122,15 +167,21 @@ export function FascicoloPage() {
                   </dl>
                 </header>
                 <ol>
-                  {d.documents.map((x) => <li key={x.id}>{x.name} — {statusText(t, x)}{x.version > 0 ? ` · v${x.version}` : ""}{x.sha256 ? ` · ${x.sha256.slice(0, 16)}…` : ""}</li>)}
+                  {d.documents.map((x) => <li key={x.id} data-target={"doc"+x.id.replace(/-/g,"")}>{x.name} — {statusText(t, x)}{x.version > 0 ? ` · v${x.version}` : ""}{x.sha256 ? ` · ${x.sha256.slice(0, 16)}…` : ""}</li>)}
                 </ol>
+                {d.documents.some(x=>x.restricted || !x.version) && <>
+                  <h3>{t("knowledge.file.omitted")}</h3>
+                  <ul>{d.documents.filter(x=>x.restricted || !x.version).map(x=>
+                    <li key={x.id}>{x.name} · {t(x.restricted?"pianodoc.dossier.restricted":"pianodoc.dossier.notApproved")}</li>
+                  )}</ul>
+                </>}
                 {d.documents.map((x) => <DocBlock key={x.id} d={x} />)}
                 <footer className="kb-print-foot">
                   {/* i18n-ok: nome del prodotto */}
                   <span>Regia · {d.project.key}</span>
                   <span>{t("pianodoc.dossier.printed", { date: fmtDate(d.at) })}</span>
                 </footer>
-              </PrintPortal>
+              </Output>
             )}
           </>
         )}
@@ -143,14 +194,14 @@ export function DocumentoStampaPage() {
   const t = useT();
   const { key } = useParams({ strict: false }) as { key: string };
   const q = useQuery({ queryKey: ["pianodoc", "print", key], queryFn: () => pianodocApi.print(key) });
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<FileKind|"print"|null>(null);
   const d = q.data;
   return (
     <>
       <PageHeader
         path={t("pianodoc.dossier.path")}
         title={d?.name ?? t("pianodoc.dossier.docTitle")}
-        actions={d && <button type="button" className="btn btn-primary touch-44" onClick={() => setPrinting(true)}>{t("pianodoc.dossier.print")}</button>}
+        actions={d && <FileActions choose={setPrinting}/>}
       />
       <div className="flex max-w-4xl flex-col gap-4 px-4 pb-12 md:px-7" data-testid="documento-stampa">
         <ErrorNote error={q.error} />
@@ -162,14 +213,14 @@ export function DocumentoStampaPage() {
             </p>
             <DocBlock d={d} first />
             {printing && (
-              <PrintPortal title={`${d.page_key} ${d.name}`} onDone={() => setPrinting(false)}>
+              <Output kind={printing} stamp={d.page_key+" · "+statusText(t,d)} title={`${d.page_key} ${d.name}`} onDone={() => setPrinting(null)}>
                 <DocBlock d={d} first />
                 <footer className="kb-print-foot">
                   {/* i18n-ok: nome del prodotto */}
                   <span>Regia · {d.page_key}{d.version > 0 ? ` · v${d.version}` : ""}</span>
                   <span>{t("pianodoc.dossier.printed", { date: fmtDate(new Date()) })}</span>
                 </footer>
-              </PrintPortal>
+              </Output>
             )}
           </>
         )}

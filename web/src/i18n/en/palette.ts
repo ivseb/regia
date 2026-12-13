@@ -2,6 +2,30 @@ import type { Translation } from "../types";
 import type it from "../it/palette";
 
 export default {
+  "palette.assigned": "Assigned work",
+  "palette.requests": "Unit requests",
+
+  "palette.approved": "Approved v{n}",
+  "palette.working": "Working version v{n}",
+  "palette.cert": "Certification",
+  "palette.shared": "Shared v{n}",
+
+  "palette.global": "Search all of Regia",
+  "palette.hint": "Keys, documents, people and commands",
+  "palette.expand": "Open results and filters",
+  "palette.group.cycles": "Test cycles",
+  "palette.group.releases": "Releases",
+  "palette.resultsTitle": "Global search",
+  "palette.scope": "Search in",
+  "palette.all": "All content",
+  "palette.submit": "Search",
+  "palette.more": "More results",
+  "palette.min": "Enter a key or at least two characters.",
+  "palette.noHits": "No results. Try fewer words or change scope.",
+  "palette.context": "Available content in {name}",
+  "palette.reset": "All scopes",
+  "palette.partial": "Some sources are unavailable.",
+
   "palette.group.actions": "Actions",
   "palette.group.otherItems": "Other items",
   "palette.group.vulns": "Vulnerabilities",

@@ -135,6 +135,24 @@ func TestKnowledge(t *testing.T) {
 	autore.do("DELETE", "/api/v1/kb/spaces/SEC/access/"+revoke, nil, http.StatusOK)
 	esterno.do("GET", "/api/v1/kb/pages/"+secKey, nil, http.StatusNotFound)
 
+	// Una bozza è privata anche fra persone dello stesso spazio. Due schede non sovrascrivono il testo.
+	const drafts = "/api/v1/kb/drafts"
+	b := autore.do("POST", drafts, map[string]any{"space": "DOC", "title": "TitoloPrivatoInedito", "template": "runbook"}, http.StatusOK)
+	if !strings.Contains(b["body"].(string), "## Panoramica") {
+		t.Fatal("modello non preparato")
+	}
+	pathDraft := drafts + "/" + b["id"].(string)
+	lettore.do("GET", pathDraft, nil, http.StatusNotFound)
+	if hits := autore.do("GET", "/api/v1/kb/spaces/DOC/search?q=TitoloPrivatoInedito", nil, http.StatusOK)["items"].([]any); len(hits) != 0 {
+		t.Fatal("bozza indicizzata")
+	}
+	b["body"] = "prima stesura"
+	autore.do("PUT", pathDraft, b, http.StatusOK)
+	autore.do("PUT", pathDraft, b, http.StatusConflict)
+	autore.do("POST", pathDraft+"/publish", b, http.StatusConflict)
+	autore.do("DELETE", pathDraft+"?revision=2", nil, http.StatusOK)
+	autore.do("GET", pathDraft, nil, http.StatusNotFound)
+
 	// --- Gerarchia e ordinamento ---------------------------------------------------------------
 	mk := func(u *user, title string, extra map[string]any) string {
 		body := map[string]any{"title": title}
@@ -488,4 +506,20 @@ func TestKnowledge(t *testing.T) {
 		}
 		return nil
 	})
+
+	// La condivisione consuma la bozza e crea la prima versione una sola volta.
+	d1 := admin.do("POST", drafts, map[string]any{"space": "DOC", "title": "PubblicazioneDaBozza", "body": "contenuto di prova"}, http.StatusOK)
+	publish := drafts + "/" + d1["id"].(string) + "/publish"
+	shared := admin.do("POST", publish, d1, http.StatusOK)["page"].(map[string]any)
+	if shared["body"] != "contenuto di prova" || fmt.Sprint(shared["version"]) != "1" {
+		t.Fatal(shared)
+	}
+	admin.do("POST", publish, d1, http.StatusNotFound)
+	d2 := admin.do("POST", drafts, map[string]any{"space": "DOC", "page": shared["key"], "base_version": 1, "title": shared["title"], "body": "seconda versione"}, http.StatusOK)
+	admin.do("POST", drafts+"/"+d2["id"].(string)+"/publish", d2, http.StatusOK)
+	results := admin.do("GET", "/api/v1/elements?documents=1&q="+q("tipo: page PubblicazioneDaBozza"), nil, http.StatusOK)
+	doc := results["documents"].(map[string]any)[shared["id"].(string)].(map[string]any)
+	if fmt.Sprint(doc["current"]) != "2" || doc["approved"] != nil {
+		t.Fatal(doc)
+	}
 }

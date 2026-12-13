@@ -97,7 +97,13 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
+	type documentVersion struct {
+		Current    int  `json:"current"`
+		Approved   *int `json:"approved"`
+		Controlled bool `json:"controlled"`
+	}
 	var page struct {
+		Documents map[string]documentVersion `json:"documents,omitempty"`
 		engine.Page
 		// Demand: colonne della domanda per le richieste della pagina (solo con demand=1).
 		Demand map[string]demand.Column `json:"demand,omitempty"`
@@ -112,6 +118,35 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		page.Labels, err = engine.PageLabels(r.Context(), tx, page.Items)
 		if err != nil {
 			return err
+		}
+		// Solo documenti già filtrati dal motore per organizzazione, ruolo e spazio.
+		if q.Get("documents") == "1" {
+			var keys []string
+			for _, el := range page.Items {
+				if el.TypeKey == "page" {
+					keys = append(keys, el.ID)
+				}
+			}
+			if len(keys) > 0 {
+				rows, err := tx.Query(r.Context(), `select element_id::text, version, approved_version, controlled
+                    from kb_pages where element_id = any($1::uuid[])`, keys)
+				if err != nil {
+					return err
+				}
+				defer rows.Close()
+				page.Documents = make(map[string]documentVersion)
+				for rows.Next() {
+					var id string
+					var v documentVersion
+					if err := rows.Scan(&id, &v.Current, &v.Approved, &v.Controlled); err != nil {
+						return err
+					}
+					page.Documents[id] = v
+				}
+				if err := rows.Err(); err != nil {
+					return err
+				}
+			}
 		}
 		// Etichette (tag) degli elementi della pagina: una sola query per pagina.
 		if err = engine.AttachTags(r.Context(), tx, actorOf(r, p).MemberID, page.Items); err != nil || q.Get("demand") != "1" {

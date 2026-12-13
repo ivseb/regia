@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, orgApi, type Element, type TransitionView } from "./api";
 import { searchEntities } from "./entities";
 import { ErrorNote, titleParts } from "./ui";
-import { MODULE_TYPES, moduleOn, pathVisible, type ModuleKey } from "./modules";
+import { moduleOn, pathVisible } from "./modules";
 import { navPages } from "./nav";
 import { createKinds, useCurrentKey, useKindLabel, type CreateKind, type PaletteStart } from "./shortcuts";
 import { tr } from "./i18n/core";
@@ -20,42 +20,25 @@ import { startVisita } from "./visita";
 import { reads, seesRiskArea } from "./letture";
 import { configEntries, entryHref, searchEntries } from "./casa/indice";
 
-const RECENT_KEY = "regia.palette.recenti";
-// Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
-const ALL_TYPES = ["business_request", "impact", "epic", "story", "task", "bug", "application", "logical_asset", "page", "capability", "risk", "incident", "ict_provider", "control", "evidence"];
-// Elementi di lavoro: ai quali si può assegnare con «Assegna a me».
-const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,19}-[1-9][0-9]{0,17}$/;
-
-function readRecent(): string[] {
+import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
+export { paletteQuery } from "./globalSearch";
+function readRecent(key: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    const v = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 8) : [];
   } catch {
     return [];
   }
 }
 
-function saveRecent(text: string) {
+function storeRecent(key: string, text: string) {
   const t = text.trim();
   if (t.length < 2) return;
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([t, ...readRecent().filter((x) => x !== t)].slice(0, 8)));
+    localStorage.setItem(key, JSON.stringify([t, ...readRecent(key).filter((x) => x !== t)].slice(0, 8)));
   } catch {
     // Archiviazione del browser non disponibile: le ricerche recenti non si salvano.
   }
-}
-
-/** Traduce il testo libero nella query: chiave esatta, oppure parole con l'ultima come prefisso. */
-export function paletteQuery(text: string, types: string[] = ALL_TYPES): string | null {
-  if (types.length === 0) return null;
-  const TYPES = `tipo: ${types.join(", ")}`;
-  const words = text.replace(/[:",*]/g, " ").split(/\s+/).filter(Boolean);
-  if (words.length === 0) return null;
-  if (words.length === 1 && KEY_RE.test(words[0])) return `${TYPES} ${words[0].toUpperCase()}`;
-  const last = words[words.length - 1];
-  const rest = words.slice(0, -1);
-  const tail = last.length >= 2 ? `${last}*` : last;
-  return `${TYPES} ${[...rest, tail].join(" ")}`;
 }
 
 const sevName = (sev: string) => lookup(`palette.sev.${sev}`) ?? sev;
@@ -116,25 +99,16 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const t = useT();
   const kindLabel = useKindLabel();
   const say = notify ?? (() => {});
-  // La ricerca non guarda nei moduli spenti del tenant.
-  // I tipi creati dall'organizzazione (Configurazione → Tipi) si cercano come gli altri.
-  const custom = tn.items.filter((t) => !t.is_system && !ALL_TYPES.includes(t.key)).map((t) => t.key);
-  const customKey = custom.join(",");
-  const types = useMemo(
-    () =>
-      [...ALL_TYPES, ...customKey.split(",").filter(Boolean)].filter((t) => {
-        const owner = (Object.keys(MODULE_TYPES) as ModuleKey[]).find((k) => MODULE_TYPES[k].includes(t));
-        return !owner || moduleOn(me, owner);
-      }),
-    [me, customKey],
-  );
+  const types = useSearchTypes(me);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [text, setText] = useState(start?.text ?? "");
   const [active, setActive] = useState(0);
   // Azione scelta con Tab sul risultato evidenziato (0 = «Apri»).
   const [actIdx, setActIdx] = useState(0);
-  const [recent] = useState(readRecent);
+  const recentKey = `regia.palette.recenti.${me?.active_tenant?.member_id}`;
+  const recent = useMemo(() => readRecent(recentKey), [recentKey]);
+  const saveRecent = (value: string) => storeRecent(recentKey, value);
   const [pending, setPending] = useState<{ el: Element; t: TransitionView } | null>(null);
   const [comment, setComment] = useState("");
   const only = start?.only;
@@ -153,11 +127,15 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
 
   const dq = useDebounced(text, 110);
   const pq = paletteQuery(dq, types);
+  const related = useRelatedResults(me, only ? "" : dq);
+  const showResults = () => {
+    saveRecent(text);
+    go("/cerca", { q: text.trim() });
+  };
   const found = useQuery({
     queryKey: ["palette", pq],
     queryFn: () => api.search(pq!, undefined, 8),
     enabled: !!pq && dq.trim().length >= 2 && !only,
-    placeholderData: (prev) => prev,
     staleTime: 15_000,
   });
 
@@ -169,7 +147,6 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     queryKey: ["palette-people", vq0],
     queryFn: () => searchEntities("member", vq0, { limit: 5 }),
     enabled: !!listTarget && vq0.length >= 2 && !only,
-    placeholderData: (prev) => prev,
     staleTime: 15_000,
     retry: false,
   });
@@ -177,7 +154,6 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     queryKey: ["palette-units", vq0],
     queryFn: () => orgApi.units({ q: vq0, limit: 5 }),
     enabled: !!listTarget && vq0.length >= 2 && !only,
-    placeholderData: (prev) => prev,
     staleTime: 15_000,
     retry: false,
   });
@@ -190,7 +166,6 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     queryKey: ["palette-vuln", vq],
     queryFn: () => import("./vulnApi").then((m) => m.vulnApi.items({ q: vq, stage: "all", limit: 6 })),
     enabled: canVuln && vq.length >= 3 && /^(cve|ghsa|osv|pysec|rustsec)|^\d{4}-\d/i.test(vq) && !only,
-    placeholderData: (prev) => prev,
     staleTime: 15_000,
     retry: false,
   });
@@ -234,7 +209,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   };
   const openElement = (el: Element) => {
     saveRecent(text);
-    navigate({ to: "/e/$key", params: { key: el.key } });
+    navigate({ to: el.type === "page" ? "/documenti/$key" : "/e/$key", params: { key: el.key } });
     onClose();
   };
 
@@ -327,7 +302,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       out.push({ id: "cmd-visita", group: cmd, label: t("visita.start"), detail: t("visita.title"), run: () => { onClose(); startVisita(); } });
     }
     // Elementi trovati, con le azioni dirette.
-    if (q.length >= 2) {
+    if (dq === text && q.length >= 2) {
       for (const el of found.data?.items ?? []) {
         const more: Act[] = [];
         if (workTypes.isWork(el.type) && canWrite) more.push({ id: "assign", label: t("tastiera.act.assign"), run: () => void assign(el.key) });
@@ -343,7 +318,19 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
         });
       }
     }
-    if (q.length >= 3) {
+    if (dq === text && q.length >= 2) {
+      for (const c of related.cycles.slice(0, 4)) out.push({
+        id: "cycle-" + c.id, label: c.name, group: t("palette.group.cycles"),
+        detail: [c.version, c.environment, c.change_number].filter(Boolean).join(" · "),
+        run: () => go("/test/cicli/" + c.id),
+      });
+      for (const g of related.groups.slice(0, 4)) out.push({
+        id: "rel-" + g.key, label: g.title || g.change || g.key, group: t("palette.group.releases"),
+        detail: [g.change, ...g.components.map(c => c.to)].filter(Boolean).join(" · "),
+        run: () => go("/rilasci", { rilascio: g.key }),
+      });
+    }
+    if (dq === text && q.length >= 3) {
       for (const v of vulns.data?.items ?? []) {
         out.push({
           id: `vu-${v.id}`,
@@ -356,7 +343,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       }
     }
     // Persone (con la lista del loro lavoro) e unità (con le loro richieste).
-    if (q.length >= 2 && listTarget) {
+    if (dq===text && q.length >= 2 && listTarget) {
       for (const p of people.data ?? []) {
         const name = p.label.replace(/"/g, "");
         out.push({
@@ -452,7 +439,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     }
     return out;
     // go, move, follow, assign e openElement dipendono solo da valori già elencati.
-  }, [text, detail.data, watch.data, found.data, vulns.data, people.data, units.data, current, recent, perms.join(","), me, tn.byKey, workTypes, navConfig, configIndex, hasLists, only]);
+  }, [text, dq, related.cycles, related.groups, detail.data, watch.data, found.data, vulns.data, people.data, units.data, current, recent, perms.join(","), me, tn.byKey, workTypes, navConfig, configIndex, hasLists, only]);
 
   const enabled = items.filter((i) => !i.disabled);
   const cur = enabled.length ? enabled[Math.min(active, enabled.length - 1)] : undefined;
@@ -472,6 +459,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     t("tastiera.group.commands"),
     ...[...new Set([...TYPE_ORDER, ...tn.items.map((t) => t.key)].filter((k) => tn.byKey.has(k)).map((k) => tn.plural(k)))],
     t("palette.group.otherItems"),
+    t("palette.group.cycles"), t("palette.group.releases"),
     t("palette.group.vulns"),
     t("tastiera.group.people"),
     t("tastiera.group.units"),
@@ -479,7 +467,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     t("palette.group.pages"),
     t("tastiera.group.config"),
   ];
-  const loading = (found.isFetching || people.isFetching || units.isFetching) && text.trim().length >= 2;
+  const loading = (related.loading || found.isFetching || people.isFetching || units.isFetching) && text.trim().length >= 2;
 
   return (
     <div
@@ -554,6 +542,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
                       if (enabled.length) setActive((a) => (Math.min(a, enabled.length - 1) - 1 + enabled.length) % enabled.length);
                       break;
                     case "Enter": {
+                      if (!only && (e.shiftKey || !cur || dq!==text) && text.trim().length >= 2) { e.preventDefault(); showResults(); break; }
                       e.preventDefault();
                       const list = cur ? acts(cur) : [];
                       (list[Math.min(actIdx, list.length - 1)] ?? cur)?.run();
@@ -578,6 +567,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
               </span>
               <button type="button" className="btn mr-1 border-transparent md:hidden" onClick={onClose}>{t("tastiera.close")}</button>
             </div>
+            {!only && text.trim().length >= 2 && (
+              <button type="button" className="flex items-center justify-between border-b border-hair px-4 py-2 text-sm font-bold text-accent hover:underline" onClick={showResults}>
+                {t("palette.expand")} <kbd className="text-xs">⇧ ↵</kbd>
+              </button>
+            )}
             <ul id="palette-risultati" ref={list} role="listbox" aria-label={t("palette.results")} className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0">
               {groups.map((g) => {
                 const rows = items.filter((i) => i.group === g);

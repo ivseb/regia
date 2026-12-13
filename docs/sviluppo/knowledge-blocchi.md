@@ -4,7 +4,7 @@ Ondata 3. Per chi non scrive Markdown: l'editor delle pagine ha due modi sullo s
 
 ## Il formato resta Markdown
 
-Il testo salvato è sempre Markdown: versioni, confronto, ancore dei commenti in linea, importazione, esportazione e ricerca non cambiano. Non c'è migrazione né modifica del server.
+Il testo della pagina e della bozza privata resta in Markdown. La [guida a Documenti](knowledge.md) descrive pubblicazione, ricerca ed esportazioni.
 
 - `web/src/kbBlocks.ts` (senza DOM né React) legge il Markdown in una lista piatta di blocchi e lo riscrive. Ogni blocco ricorda il proprio testo originale (`src`) e la distanza dal precedente (`pre`): finché non lo si tocca si riscrive identico, quindi un giro lettura → scrittura non cambia nemmeno uno spazio; un blocco modificato si riscrive in forma canonica. Le voci di un elenco numerato si rinumerano solo quando cambia la numerazione.
 - Quello che l'editor non sa modificare (citazioni o avvisi che contengono elenchi, titoli o altro) diventa un blocco «grezzo», scritto in Markdown dentro il blocco e riscritto tale e quale.
@@ -25,7 +25,9 @@ Telefono: blocchi a tutta larghezza; la maniglia è sostituita da un pulsante «
 
 Interruttore «Blocchi / Markdown» (la scelta resta nel browser). Il modo Markdown è la casella di testo di prima con anteprima affiancata (a schede sul telefono); la barra ha parole al posto delle sigle: Titolo, Sottotitolo, Grassetto, Corsivo, Codice, Elenco puntato, Elenco numerato, Elenco di controllo, Citazione, Tabella, Blocco di codice, Link, Menzione, Elemento, Immagine o allegato, Separatore, Inserisci un avviso.
 
-Restano in entrambi i modi: menzioni con @, chiavi degli elementi, allegati per trascinamento e incolla, bozza locale, blocco di modifica rinnovato ogni minuto, nota di versione, Ctrl/Cmd+S.
+Entrambe le modalità offrono menzioni, riferimenti, nota di versione e salvataggio automatico della bozza privata. Su una nuova pagina Ctrl/Cmd+S salva la bozza. Per creare la versione 1 bisogna scegliere «Condividi nello spazio». Su una pagina esistente la scorciatoia salva una nuova versione. Gli allegati richiedono una pagina condivisa.
+
+La barra dell’editor a blocchi raccoglie formattazione e inserimenti. Ctrl/Cmd+Z annulla anche modifiche strutturali, come lo spostamento di un blocco. Ctrl/Cmd+Maiusc+Z ripete. La cronologia conserva fino a 60 stati durante la sessione a blocchi e riparte cambiando modalità o ricaricando la pagina. Sul telefono si spostano i blocchi dal menu.
 
 ## Pannello «Questo documento è evidenza di…»
 
@@ -33,7 +35,6 @@ Restano in entrambi i modi: menzioni con @, chiavi degli elementi, allegati per 
 
 ## Cosa non c'è
 
-- Annulla/ripeti tra blocchi: vale quello del browser dentro un blocco, non le operazioni sui blocchi (spostare, eliminare…); si ritorna indietro con la versione precedente.
 - Elenchi, titoli e codice dentro citazioni o avvisi: si modificano come blocco «grezzo» in Markdown.
 - Immagini in linea nel testo e HTML: restano Markdown nel paragrafo; le immagini a sé sono blocchi.
 - Modifica contemporanea di più persone: resta il blocco di modifica di prima.

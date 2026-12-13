@@ -8,14 +8,16 @@ import { api, ApiError, type Step } from "../api";
 import { portaleDocumentiApi } from "../portaleDocumentiApi";
 import { kb, type Comparison, type Home, type PageDetail, type Recent, type SearchHit, type Space, type SpaceView, type TreeNode, type VersionInfo } from "../knowledgeApi";
 import { headingsOf, PageMarkdown, citedKeys } from "../kbMarkdown";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { pathVisible } from "../modules";
+import { testingApi } from "../testingApi";
 import { ModuleChip } from "../moduleIcon";
 import { ago, date, DECISIONS, ErrorNote, SectionTitle, StageGate, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
 import { EvidencePanel } from "./KnowledgeEvidence";
 import { InlineLayer } from "./KnowledgeThreads";
 import { ReadingsNotice, ReadingsSection } from "./KnowledgeReadings";
-import { ExportDialog, ImportDialog, PagePrint } from "./KnowledgeTransfer";
+import { ExportDialog, ImportDialog, PageDownload, PagePrint } from "./KnowledgeTransfer";
 import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
 import { useTypeNames } from "../typesApi";
@@ -56,6 +58,134 @@ function DocState({ state, category, controlled }: { state?: string; category?: 
 // ---------------------------------------------------------------------
 // Documenti: spazi e pagine recenti
 
+// Il dispositivo conserva soltanto le chiavi. I titoli vengono risolti di nuovo con i permessi correnti.
+function usePersonalPages() {
+  const org = useQuery({ queryKey: ["me"], queryFn: api.me }).data?.active_tenant;
+  const store = `regia.kb.${org?.member_id}`;
+  function read(which: string): string[] {
+    try {
+      const keys = JSON.parse(localStorage.getItem(store + which) || "[]");
+      return Array.isArray(keys) ? keys.filter((k) => typeof k === "string").slice(0, 40) : [];
+    } catch {
+      return [];
+    }
+  }
+  const [favorites, setFavorites] = useState(() => read(".favorites"));
+  const [recent, setRecent] = useState(() => read(".recent"));
+  function update(key: string, star: boolean) {
+    if (!org) return;
+    const name = star ? ".favorites" : ".recent";
+    const old = read(name);
+    const rest = old.filter((x) => x !== key);
+    const keys = star && old.includes(key) ? rest : [key, ...rest].slice(0, star ? 40 : 6);
+    try {
+      localStorage.setItem(store + name, JSON.stringify(keys));
+    } catch {
+      /* solo memoria */
+    }
+    if (star) setFavorites(keys);
+    else setRecent(keys);
+  }
+  return { favorites, recent, update };
+}
+
+function DocumentDesk() {
+  const t = useT();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const [query, setQuery] = useState("");
+  const draft = useQuery({ queryKey: ["kb", "private-list"], queryFn: kb.drafts, staleTime: 0 });
+  const remove = useMutation({ mutationFn: kb.discard, onSuccess: () => qc.invalidateQueries({ queryKey: ["kb", "private-list"] }) });
+  const { favorites, recent } = usePersonalPages();
+  const keys = [...new Set([...favorites, ...recent])];
+  const refs = useQuery({ queryKey: ["kb", "personal", keys], queryFn: () => kb.refs(keys), enabled: keys.length > 0, staleTime: 0 });
+  const links = (items: string[], label: string) => {
+    const pages = items.map((k) => refs.data?.items.find((i) => i.key === k && i.type === "page")).filter((i) => !!i);
+    if (!pages.length) return null;
+    return (
+      <section className="min-w-0 flex-1">
+        <SectionTitle>{label}</SectionTitle>
+        <div className="max-h-44 overflow-y-auto">
+          {pages.map((p) => (
+            <Link className="block truncate py-1 text-sm no-underline hover:underline" key={p.key} to="/documenti/$key" params={{ key: p.key }}>
+              <span className="font-mono text-xs text-muted">{p.key}</span> {p.title}
+            </Link>
+          ))}
+        </div>
+      </section>
+    );
+  };
+  return (
+    <div className="mb-5 flex flex-col gap-3 px-4 md:px-7">
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          nav({ to: "/cerca", search: { q: query.trim(), tipo: "page" } });
+        }}
+      >
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="label">{t("knowledge.desk.search")}</span>
+          <input
+            type="search"
+            className="field"
+            placeholder={t("knowledge.desk.hint")}
+            value={query}
+            minLength={2}
+            required
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={query.trim().length < 2}>
+          {t("palette.submit")}
+        </button>
+      </form>
+      <ErrorNote error={draft.error || remove.error} />
+      {!!draft.data?.length && (
+        <section className="rounded-lg border border-hair bg-sel/30 px-3 py-2">
+          <SectionTitle>{t("knowledge.private.mine")}</SectionTitle>
+          <div className="max-h-52 overflow-auto">
+            {draft.data.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center gap-2 border-t border-hair py-2">
+                <div className="min-w-0 flex-1 text-sm">
+                  <div className="truncate font-semibold">{d.title || t("knowledge.private.untitled")}</div>
+                  <div className="text-xs text-muted">
+                    {d.page || d.space} · {ago(d.updated_at)}
+                  </div>
+                </div>
+                {d.page ? (
+                  <Link className="btn" to="/documenti/$key" params={{ key: d.page }} search={{ vista: "modifica" }}>
+                    {t("knowledge.private.resume")}
+                  </Link>
+                ) : (
+                  <Link className="btn" to="/documenti/bozze/$id" params={{ id: d.id }}>
+                    {t("knowledge.private.resume")}
+                  </Link>
+                )}
+                <button
+                  className="btn"
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    if (window.confirm(t("knowledge.private.check"))) remove.mutate(d);
+                  }}
+                >
+                  {t("knowledge.private.delete")}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {!!refs.data?.items.length && (
+        <div className="flex flex-col gap-3 md:flex-row">
+          {links(favorites, t("knowledge.desk.stars"))}
+          {links(recent, t("knowledge.desk.recent"))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function KnowledgeHome() {
   const t = useT();
   const home = useQuery({ queryKey: ["kb", "home"], queryFn: kb.home });
@@ -82,6 +212,7 @@ export function KnowledgeHome() {
           )
         }
       />
+      <DocumentDesk />
       {h && <IndicatorStrip h={h} />}
       <div className="grid min-w-0 grid-cols-1 gap-8 px-4 pb-10 md:px-7 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="flex min-w-0 flex-col gap-2" aria-label={t("knowledge.main.home.spaces")}>
@@ -157,7 +288,7 @@ function Tile({ label, value, note, tone, href }: { label: string; value: number
 function IndicatorStrip({ h }: { h: Home }) {
   const t = useT();
   const i = h.indicators;
-  if (h.spaces.length === 0) return null;
+  if (h.spaces.length === 0 || !Object.values(i).some(n=>n>0)) return null;
   return (
     <section aria-label={t("knowledge.main.ind.label")} className="grid grid-cols-2 gap-2 px-4 pb-5 md:px-7 lg:grid-cols-4">
       <Tile
@@ -651,33 +782,36 @@ function NewPageDialog({ space: first, spaces, parent, onClose }: { space: Space
   const tn = useTypeNames();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [chosen, setChosen] = useState(first.key);
+  const [chosen, setChosen] = useState(spaces && spaces.length > 1 ? "" : first.key);
   const space = spaces?.find((s) => s.key === chosen) ?? first;
-  const templates = useQuery({ queryKey: ["kb", "templates", space.key], queryFn: () => kb.templates(space.key) });
+  const templates = useQuery({ queryKey: ["kb", "templates", space.key], queryFn: () => kb.templates(space.key),enabled:!!chosen });
   const [title, setTitle] = useState("");
   const [template, setTemplate] = useState("");
+  const candidate = useDebounced(title.trim(), 350);
+  const similar = useQuery({queryKey:["kb","similar",chosen,candidate],queryFn:()=>kb.search(chosen,candidate),enabled:!!chosen && candidate.length>=4,retry:false});
   const [asChild, setAsChild] = useState(!!parent);
   const create = useMutation({
-    mutationFn: () => kb.createPage(space.key, { title, template: template || undefined, parent: asChild ? parent : undefined }),
+    mutationFn: () => kb.writeDraft({ space: space.key, title, template: template || undefined, parent: asChild ? parent : undefined }),
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ["kb"] });
-      navigate({ to: "/documenti/$key", params: { key: p.page.key }, search: { vista: "modifica" } });
+      navigate({ to: "/documenti/bozze/$id", params: { id: p.id } });
     },
   });
   const list = (templates.data?.items ?? []).filter((tp) => !tp.archived);
   return (
-    <Dialog title={t("knowledge.main.newPage.title", { create: tn.create("page", t("knowledge.main.page.noun")), space: space.name })} onClose={onClose} wide>
+    <Dialog title={!chosen ? t("ondata2.b.doc.nuovo") : t("knowledge.main.newPage.title", { create: tn.create("page", t("knowledge.main.page.noun")), space: space.name })} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          create.mutate();
+          if (chosen) create.mutate();
         }}
       >
         {spaces && spaces.length > 1 && (
           <label className="flex flex-col gap-1">
             <span className="label">{t("ondata2.b.doc.spazio")}</span>
-            <Select className="field" value={space.key} onChange={(e) => { setChosen(e.target.value); setTemplate(""); }}>
+            <Select className="field" value={chosen} onChange={(e) => { setChosen(e.target.value); setTemplate(""); }}>
+              <option value="">{t("knowledge.desk.pick")}</option>
               {spaces.map((s) => (
                 <option key={s.key} value={s.key}>{s.name} ({s.key})</option>
               ))}
@@ -688,6 +822,10 @@ function NewPageDialog({ space: first, spaces, parent, onClose }: { space: Space
           <span className="label">{t("knowledge.main.newPage.titleField")}</span>
           <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
         </label>
+        {!!similar.data?.items.length && candidate===title.trim() && <div className="text-sm text-muted">
+          {t("knowledge.desk.similar")}
+          {similar.data.items.slice(0,3).map(p=><Link className="block truncate" target="_blank" key={p.key} to="/documenti/$key" params={{key:p.key}}>{p.key} · {p.title}</Link>)}
+        </div>}
         {parent && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={asChild} onChange={(e) => setAsChild(e.target.checked)} />
@@ -712,10 +850,15 @@ function NewPageDialog({ space: first, spaces, parent, onClose }: { space: Space
             ))}
           </div>
         </fieldset>
+        {chosen && <div className="rounded bg-sel/50 p-3 text-[14px]">
+          <p className="m-0">{t("knowledge.private.notice", {name:space.name})}</p>
+          <span className="text-xs text-muted">{t(space.access==="open"?"knowledge.desk.open":"knowledge.desk.restricted")} · {t(list.find(v=>v.key===template)?.controlled?"knowledge.main.controlledBadge":"knowledge.transfer.uncontrolled")}</span>
+        </div>}
+        {template && <details><summary className="cursor-pointer">{t("knowledge.private.preview")}</summary><div className="max-h-52 overflow-auto p-2 text-sm"><PageMarkdown text={list.find(v=>v.key===template)?.body ?? ""}/></div></details>}
         <ErrorNote error={create.error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>{t("knowledge.main.cancel")}</button>
-          <button className="btn btn-primary" disabled={create.isPending || !title.trim()}>{t("knowledge.main.newPage.create")}</button>
+          <button className="btn btn-primary" disabled={!chosen || create.isPending || !title.trim()}>{t("knowledge.desk.create")}</button>
         </div>
       </form>
     </Dialog>
@@ -1211,12 +1354,73 @@ function PageNotReadable({ pageKey, error }: { pageKey: string; error: unknown }
   return <div className="px-4 py-6 md:px-7"><ErrorNote error={error} /></div>;
 }
 
+function ProjectSources({ project }: { project: string }) {
+  const t = useT();
+  const me = useMe().data;
+  const [open, setOpen] = useState(false);
+  const tests = pathVisible(me, "/test/cicli") && !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
+  const sources = useQuery({
+    queryKey: ["testing", "sources", project],
+    queryFn: () => testingApi.cycles({ project }),
+    enabled: open && tests,
+    staleTime: 15_000,
+  });
+  return (
+    <section className="rounded border border-hair px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link to="/e/$key" params={{ key: project }} search={{ scheda: "documenti" }}>
+          {t("knowledge.source.project", { key: project })}
+        </Link>
+        <Link to="/progetti/$key/fascicolo" params={{ key: project }}>
+          {t("pianodoc.dossier.title")}
+        </Link>
+        {tests && (
+          <button className="font-semibold text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t("knowledge.source.tests")} {open ? "−" : "+"}
+          </button>
+        )}
+      </div>
+      {open && tests && (
+        <>
+          <p className="text-xs text-muted">{t("knowledge.source.live")}</p>
+          <ErrorNote error={sources.error} />
+          {sources.isPending && <Loading />}
+          {sources.data?.items.length === 0 && <p>{t("knowledge.source.empty")}</p>}
+          {sources.data?.items.map((c) => (
+            <div key={c.id} className="flex flex-wrap gap-2 border-t border-hair py-2">
+              <Link to="/test/cicli/$id" params={{ id: c.id }}>
+                {c.name}
+              </Link>
+              <span>{[c.version, c.environment].filter(Boolean).join(" · ")}</span>
+              <span>{t("knowledge.source.passed", { n: c.counts.passed, total: c.counts.planned })}</span>
+              {c.acceptance_status && c.acceptance_status !== "none" && <strong>{t(`test.acc.status.${c.acceptance_status}`)}</strong>}
+              {c.change_number && pathVisible(me, "/rilasci") && (
+                <Link to="/change/$numero/certificazione" params={{ numero: c.change_number }}>
+                  {t("palette.cert")} · {c.change_number}
+                </Link>
+              )}
+            </div>
+          ))}
+          <Link to="/test/cicli" search={{ progetto: project, stato: "all" }}>
+            {t("knowledge.source.all")}
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}
+
 function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch; onSearch: (s: PageSearch) => void }) {
   const t = useT();
   const p = d.page;
+  const personal = usePersonalPages();
+  useEffect(()=>{ personal.update(p.key,false); },[p.key]);
+  const favorite = personal.favorites.includes(p.key);
   // Chi legge soltanto vede la versione approvata in vigore; chi scrive la versione di lavoro.
   // Revisori e approvatori di turno leggono la versione in revisione.
   const decider = d.approvals.some((a) => a.status === "pending" && a.steps.some((s) => s.can_decide));
+  const discussions=useQuery({queryKey:["kb","threads",p.key],queryFn:()=>kb.threads(p.key),enabled:decider});
+  const openThreads=discussions.data?.items.filter(a=>a.status==="open") ?? [];
   const showApproved = !!d.approved && (search.approvata ?? (!d.rights.write && !decider));
   const body = showApproved ? d.approved!.body : p.body;
   const title = showApproved ? d.approved!.title : p.title;
@@ -1224,7 +1428,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const toc = useMemo(() => headingsOf(body).filter((h) => h.level <= 3), [body]);
   const keys = useMemo(() => citedKeys(body), [body]);
   const refs = useQuery({ queryKey: ["kb", "refs", keys.join(",")], queryFn: () => kb.refs(keys), enabled: keys.length > 0, staleTime: 60_000 });
-  const [dialog, setDialog] = useState<"move" | "control" | "delete" | "link" | "export" | "import" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "control" | "delete" | "link" | "export" | "import" | "pdf" | "docx" | null>(null);
   const [printing, setPrinting] = useState(false);
   const wide = !useNarrow();
   // L5: un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
@@ -1271,23 +1475,37 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             ))}
             <span aria-hidden="true">/</span>
             <span>{p.key}</span>
+            <button type="button" className="ml-auto text-sm font-semibold text-accent" aria-pressed={favorite} onClick={()=>personal.update(p.key,true)}>
+              {favorite ? t("knowledge.desk.starred") : t("knowledge.desk.star")}
+            </button>
           </nav>
           <div className="flex flex-col gap-3">
             {/* Il titolo ha tutta la riga (a capo solo tra le parole, righe bilanciate); i pulsanti stanno sotto. */}
             <h1 className="m-0 w-full min-w-0 text-[25px] md:text-[30px] leading-[1.12] font-bold tracking-[-0.025em] [text-wrap:balance] [overflow-wrap:anywhere] [hyphens:manual]">{title}</h1>
             <PageActions d={d} history={history} onSearch={onSearch} onDialog={setDialog} onPrint={() => setPrinting(true)} />
           </div>
-          <p className="m-0 text-[12.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+            <strong className={p.controlled && showingVersion!==p.approved_version ? "text-flag":"text-accent"}>
+              {t(showingVersion===p.approved_version ? "palette.approved" : p.controlled ? "palette.working" : "palette.shared",{n:showingVersion})}
+            </strong>
             {showApproved ? (
-              <>{t("knowledge.main.page.approvedLine", { version: d.approved!.version, date: d.approved!.approved_at ? date(d.approved!.approved_at) : "", by: d.approved!.approved_by })}</>
+              <>{d.approved!.approved_at && date(d.approved!.approved_at)} {d.approved!.approved_by}</>
             ) : (
               <>
-                {t("knowledge.main.page.updated", { version: p.version, when: ago(p.updated_at) })}
+                {ago(p.updated_at)}
                 {p.updated_by ? t("knowledge.main.page.updatedBy", { name: p.updated_by }) : ""}{t("knowledge.main.page.createdBy", { name: p.created_by || "—" })}
               </>
             )}
-          </p>
+          </div>
         </header>
+        {decider && !history && <section className="flex flex-wrap items-center gap-2 rounded border border-hair bg-sel/30 p-3 text-sm">
+          <strong>{t("knowledge.source.review")}</strong>
+          {d.approved && <button className="btn" onClick={()=>onSearch({vista:"storia",da:d.approved!.version,a:p.version})}>
+            {t("knowledge.source.compare",{a:d.approved.version,b:p.version})}
+          </button>}
+          {openThreads.length>0 && <a href={"#thread-"+openThreads[0].id}>{t("knowledge.source.pending",{n:openThreads.length})}</a>}
+        </section>}
+        {project && !history && <ProjectSources project={project.key}/>}
         {d.lock && !d.lock.mine && (
           <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">
             <Trans
@@ -1345,6 +1563,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
       {dialog === "link" && <LinkDialog d={d} onClose={() => setDialog(null)} />}
       {dialog === "export" && <ExportDialog space={p.space_key} page={{ key: p.key, title: p.title }} onClose={() => setDialog(null)} />}
       {dialog === "import" && <ImportDialog space={p.space_key} parent={{ key: p.key, title: p.title }} onClose={() => setDialog(null)} />}
+      {(dialog==="pdf" || dialog==="docx") && <PageDownload d={d} kind={dialog} onClose={()=>setDialog(null)}/>}
       {printing && <PagePrint d={d} title={title} body={body} showApproved={showApproved} refs={refs.data?.items} onDone={() => setPrinting(false)} />}
     </SpaceShell>
   );
@@ -1373,7 +1592,7 @@ function PageActions({
   d: PageDetail;
   history: boolean;
   onSearch: (s: PageSearch) => void;
-  onDialog: (x: "move" | "control" | "delete" | "link" | "export" | "import") => void;
+  onDialog: (x: "move" | "control" | "delete" | "link" | "export" | "import" | "pdf" | "docx") => void;
   onPrint: () => void;
 }) {
   const t = useT();
@@ -1417,10 +1636,12 @@ function PageActions({
       {menu === "esporta" &&
         items(
           [
+            ["pdf", t("knowledge.file.pdf")],
+            ["docx", t("knowledge.file.docx")],
             ["print", t("knowledge.main.actions.print")],
             ["export", t("knowledge.main.actions.markdownZip")],
           ],
-          (k) => (k === "print" ? onPrint() : onDialog("export")),
+          (k) => (k === "print" ? onPrint() : onDialog(k==="pdf" || k==="docx" ? k : "export")),
         )}
       {menu === "altro" &&
         items(
@@ -1985,7 +2206,10 @@ function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: ()
     <section aria-label={t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">
       <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         <span className="label">{t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")}</span>
-        <span className="text-muted">{t(completo ? "knowledge.nonControllato.completo.testo" : "ondata2.b.doc.bozza.testo")}</span>
+        <details className="text-muted">
+          <summary className="cursor-pointer">{t("knowledge.source.rules")}</summary>
+          {t(completo ? "knowledge.nonControllato.completo.testo" : "ondata2.b.doc.bozza.testo")}
+        </details>
         {/* K2: se il piano documentale indica già chi firma, lo si dice prima di controllare il documento. */}
         {doc.data?.project && doc.data.approvers.length > 0 && (
           <span className="text-muted" data-testid="non-controllato-firmano">{t("knowledge.nonControllato.firmano", { names: doc.data.approvers.join(", ") })}</span>

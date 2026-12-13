@@ -54,6 +54,12 @@ func (s *Server) knowledgeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/kb/refs", inTenant(s.kbRefs))
 	// Commenti in linea, conferma di lettura, export e import in Markdown (knowledge_plus.go).
 	s.knowledgePlusRoutes(mux)
+	mux.HandleFunc("GET /api/v1/kb/drafts", inTenant(s.kbDrafts))
+	mux.HandleFunc("GET /api/v1/kb/drafts/{id}", inTenant(s.kbDrafts))
+	mux.HandleFunc("POST /api/v1/kb/drafts", inTenant(s.kbDrafts))
+	mux.HandleFunc("PUT /api/v1/kb/drafts/{id}", inTenant(s.kbDrafts))
+	mux.HandleFunc("DELETE /api/v1/kb/drafts/{id}", inTenant(s.kbDrafts))
+	mux.HandleFunc("POST /api/v1/kb/drafts/{id}/publish", inTenant(s.kbDrafts))
 }
 
 // kbJSON è tenantJSON con gli errori del modulo (blocco e versione superata: 409).
@@ -420,5 +426,37 @@ func (s *Server) kbRefs(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	kbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.kb.Refs(r.Context(), tx, actorOf(r, p), keys)
 		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) kbDrafts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	id := r.PathValue("id")
+	ctx := r.Context()
+	a := actorOf(r, p)
+	var in knowledge.Draft
+	if r.Method == http.MethodPost || r.Method == http.MethodPut {
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+	}
+	if r.Method == http.MethodPost && id != "" {
+		s.kbPageJSON(w, r, p, false, http.StatusOK, func(tx pgx.Tx, a engine.Actor) (*knowledge.PageView, error) {
+			return s.kb.PublishDraft(ctx, tx, a, id, in.Revision)
+		})
+		return
+	}
+	kbJSON(s, w, r, p, r.Method == http.MethodGet, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		switch r.Method {
+		case http.MethodGet:
+			if id == "" {
+				return s.kb.Drafts(ctx, tx, a)
+			}
+			return s.kb.Draft(ctx, tx, a, id, false)
+		case http.MethodDelete:
+			rev, _ := strconv.Atoi(r.URL.Query().Get("revision"))
+			return struct{}{}, s.kb.DiscardDraft(ctx, tx, a, id, rev)
+		default:
+			return s.kb.WriteDraft(ctx, tx, a, id, in)
+		}
 	})
 }

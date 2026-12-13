@@ -83,8 +83,8 @@ export default {
   "ondata2.b.bia.nessunTitolare": "nessuno",
 
   // 11-13. Documenti
-  "ondata2.b.doc.bozza.titolo": "Bozza · non controllato",
-  "ondata2.b.doc.bozza.testo": "Chi può scrivere lo modifica quando vuole e non ha una versione approvata. Se è una procedura o una politica, rendilo controllato: passa da revisione e approvazione e chi legge vede sempre la versione in vigore.",
+  "ondata2.b.doc.bozza.titolo": "Pagina condivisa",
+  "ondata2.b.doc.bozza.testo": "La pagina è visibile nello spazio. Per richiedere revisione e firma, attiva il controllo.",
   "ondata2.b.doc.bozza.azione": "Rendilo controllato",
   "ondata2.b.doc.control.servono": "Scegli almeno un revisore e un approvatore: senza, «Invia in revisione» resta bloccato.",
   "ondata2.b.doc.nuovo": "Nuovo documento",

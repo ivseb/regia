@@ -127,12 +127,14 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   const titolo = uniq("Procedura di prova");
   await dialog.getByLabel("Titolo").fill(titolo);
   await dialog.getByRole("button", { name: /^Crea/ }).click();
+  await expect(page).toHaveURL(/\/documenti\/bozze\//);
+  await page.getByRole("button", {name:"Condividi nello spazio"}).click();
   await expect(page).toHaveURL(/\/documenti\/DOC-\d+/);
   const key = /\/documenti\/(DOC-\d+)/.exec(page.url())![1];
 
   await page.goto(`/documenti/${key}`);
   const bozza = page.getByTestId("non-controllato");
-  await expect(bozza).toContainText("Bozza · non controllato");
+  await expect(bozza).toContainText("Pagina condivisa");
   await bozza.getByRole("button", { name: "Rendilo controllato" }).click();
   const finestra = page.getByRole("dialog", { name: "Documento controllato" });
   await expect(finestra.getByTestId("controllo-servono")).toBeVisible();

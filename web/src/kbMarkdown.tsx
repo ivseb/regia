@@ -146,7 +146,7 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
         );
       } else if (ATTACHMENT_URL.test(href)) {
         out.push(<a key={key} href={href} className="text-accent underline">{label}</a>);
-      } else if (href.startsWith("#")) {
+      } else if (href.startsWith("#") || /^\/(?:test|change|rilasci|documenti|progetti|e|richieste)(?:[/?#]|$)/.test(href)) {
         out.push(<a key={key} href={href} className="text-accent underline">{label}</a>);
       } else if (SAFE_URL.test(href)) {
         out.push(

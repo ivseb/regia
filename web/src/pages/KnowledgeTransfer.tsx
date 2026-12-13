@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { kb, type ImportReport, type PageDetail, type RefInfo } from "../knowledgeApi";
-import { PageMarkdown } from "../kbMarkdown";
+import { api } from "../api";
+import type { FileKind } from "../documentFile";
+import { citedKeys, PageMarkdown } from "../kbMarkdown";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -172,7 +174,6 @@ export function PagePrint({
   refs?: RefInfo[];
   onDone: () => void;
 }) {
-  const t = useT();
   const [root] = useState(() => {
     const el = document.createElement("div");
     el.id = "print-root";
@@ -195,36 +196,192 @@ export function PagePrint({
       root.remove();
     };
   }, [root, onDone, d.page.key, title]);
+  return createPortal(<DocumentContent d={d} title={title} body={body} showApproved={showApproved} refs={refs}/>,root);
+}
+
+function DocumentContent({
+  d,
+  title,
+  body,
+  showApproved,
+  refs,
+}: {
+  d: PageDetail;
+  title: string;
+  body: string;
+  showApproved: boolean;
+  refs?: RefInfo[];
+}) {
+  const t = useT();
   const p = d.page;
-  const approved = d.approved;
+  const approved = showApproved ? d.approved : null;
+  const valid = !!approved || p.approved_version === p.version;
+  const updated = approved?.created_at ?? p.updated_at;
+  const author = approved?.author ?? p.updated_by;
   const today = fmtDate(new Date());
   const fmt = (iso: string | null | undefined) => (iso ? fmtDate(iso) : "");
   const version = showApproved && approved ? approved.version : p.version;
   const state = p.controlled
-    ? showApproved && approved
-      ? `${t("knowledge.transfer.approvedState")}${approved.approved_at ? ` ${t("knowledge.transfer.onDate", { date: fmt(approved.approved_at) })}` : ""}${approved.approved_by ? ` ${t("knowledge.transfer.byWho", { name: approved.approved_by })}` : ""}`
+    ? valid
+      ? `${t("knowledge.transfer.approvedState")}${approved?.approved_at ? ` ${t("knowledge.transfer.onDate", { date: fmt(approved.approved_at) })}` : ""}${approved?.approved_by ? ` ${t("knowledge.transfer.byWho", { name: approved.approved_by })}` : ""}`
       : t("knowledge.transfer.workingVersion", { state: p.state || t("knowledge.transfer.draft") })
     : t("knowledge.transfer.uncontrolled");
-  return createPortal(
+  return (
     <div className="kb-print">
       <header className="kb-print-head">
-        <span className="font-mono text-[10px]">{p.space_name} · {p.key}</span>
+        <span className="font-mono text-[10px]">
+          {p.space_name} · {p.key}
+        </span>
         <h1>{title}</h1>
         <dl>
-          <div><dt>{t("knowledge.transfer.version")}</dt><dd>v{version}</dd></div>
-          <div><dt>{t("knowledge.transfer.state")}</dt><dd>{state}</dd></div>
-          {p.controlled && d.approvers.length > 0 && <div><dt>{t("knowledge.transfer.approvers")}</dt><dd>{d.approvers.map((a) => a.name).join(", ")}</dd></div>}
-          {p.controlled && p.next_review && <div><dt>{t("knowledge.transfer.nextReview")}</dt><dd>{fmtDate(new Date(p.next_review + "T00:00:00"))}</dd></div>}
-          <div><dt>{t("knowledge.transfer.updated")}</dt><dd>{fmt(p.updated_at)}{p.updated_by ? ` · ${p.updated_by}` : ""}</dd></div>
+          <div>
+            <dt>{t("knowledge.transfer.version")}</dt>
+            <dd>v{version}</dd>
+          </div>
+          <div>
+            <dt>{t("knowledge.transfer.state")}</dt>
+            <dd>{state}</dd>
+          </div>
+          {!valid && p.controlled && d.approvers.length > 0 && (
+            <div>
+              <dt>{t("knowledge.transfer.approvers")}</dt>
+              <dd>{d.approvers.map((a) => a.name).join(", ")}</dd>
+            </div>
+          )}
+          {p.controlled && p.next_review && (
+            <div>
+              <dt>{t("knowledge.transfer.nextReview")}</dt>
+              <dd>{fmtDate(new Date(p.next_review + "T00:00:00"))}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{t("knowledge.transfer.updated")}</dt>
+            <dd>
+              {fmt(updated)}
+              {author ? ` · ${author}` : ""}
+            </dd>
+          </div>
         </dl>
       </header>
-      <PageMarkdown text={body} mentions={p.mentions} refs={refs} />
+      <PageMarkdown text={body} mentions={approved ? undefined : p.mentions} refs={refs} />
       <footer className="kb-print-foot">
-        {/* i18n-ok: nome del prodotto */}
-        <span>Regia · {p.key} · v{version}{p.controlled ? (showApproved && approved ? ` · ${t("knowledge.transfer.footApproved")}` : ` · ${t("knowledge.transfer.footNotApproved")}`) : ""}</span>
+        <span>
+          {/* i18n-ok: nome del prodotto */}
+          Regia · {p.key} · v{version}
+          {p.controlled ? (valid ? ` · ${t("knowledge.transfer.footApproved")}` : ` · ${t("knowledge.transfer.footNotApproved")}`) : ""}
+        </span>
         <span>{t("knowledge.transfer.printed", { date: today })}</span>
       </footer>
-    </div>,
-    root,
+    </div>
+  );
+}
+
+export function DownloadDialog({
+  kind,
+  title,
+  stamp,
+  source,
+  options,
+  children,
+  onClose,
+  loading = false,
+}: {
+  kind: FileKind;
+  title: string;
+  stamp: string;
+  source: string;
+  options?: React.ReactNode;
+  children: React.ReactNode;
+  onClose: () => void;
+  loading?: boolean;
+}) {
+  const t = useT();
+  const content = useRef<HTMLDivElement>(null);
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me }).data;
+  const company = me?.tenants.find((o) => o.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";
+  const download = useMutation({
+    mutationFn: async () => {
+      const snapshot = content.current!.cloneNode(true) as HTMLElement;
+      const { downloadFile } = await import("../documentFile");
+      await downloadFile(snapshot, kind, { title, stamp, company, source });
+    },
+    onSuccess: onClose,
+  });
+  const action = t(kind === "pdf" ? "knowledge.file.pdf" : "knowledge.file.docx");
+  return (
+    <Dialog title={action} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div>
+          <p className="m-0 text-sm text-muted">{company}</p>
+          <p className="m-0 break-words font-bold">{title}</p>
+        </div>
+        {options && (
+          <fieldset className="flex flex-col gap-2" disabled={download.isPending}>
+            {options}
+          </fieldset>
+        )}
+        <p className="m-0 text-sm">{t(kind === "pdf" ? "knowledge.file.fixed" : "knowledge.file.editable")}</p>
+        <p className="m-0 text-sm text-muted">{t("knowledge.file.scope")}</p>
+        <ErrorNote error={download.error} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="btn" onClick={onClose} disabled={download.isPending}>
+            {t("knowledge.main.cancel")}
+          </button>
+          <button className="btn btn-primary" onClick={() => download.mutate()} disabled={loading || download.isPending}>
+            {download.isPending ? t("knowledge.file.busy") : action}
+          </button>
+        </div>
+        <div ref={content} hidden>
+          {children}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function PageDownload({ d: initial, kind, onClose }: { d: PageDetail; kind: FileKind; onClose: () => void }) {
+  const t = useT();
+  // Congela anche i metadati se il polling aggiorna la pagina mentre il dialogo è aperto.
+  const [d] = useState(initial);
+  const [approved, choose] = useState(!!d.approved);
+  const p = d.page;
+  const v = approved && d.approved ? d.approved : p;
+  const valid = p.approved_version === v.version;
+  const keys = citedKeys(v.body);
+  const refs = useQuery({ queryKey: ["kb", "refs", keys.join(",")], queryFn: () => kb.refs(keys), enabled: keys.length > 0, staleTime: 60_000 });
+  const label = t(valid ? "palette.approved" : p.controlled ? "palette.working" : "palette.shared", { n: v.version });
+  const stamp = p.key + " · " + label;
+  const source = new URL("/documenti/" + p.key, location.origin);
+  source.searchParams.set("vista", "storia");
+  source.searchParams.set("v", String(v.version));
+  return (
+    <DownloadDialog
+      kind={kind}
+      title={stamp + " · " + v.title}
+      stamp={stamp}
+      source={source.href}
+      loading={refs.isFetching}
+      onClose={onClose}
+      options={
+        <>
+          {d.approved && (
+            <>
+              <legend className="label mb-2">{t("knowledge.transfer.version")}</legend>
+              <label className="flex gap-2">
+                <input type="radio" name="version" checked={approved} onChange={() => choose(true)} />
+                {t("palette.approved", { n: d.approved.version })}
+              </label>
+              <label className="flex gap-2">
+                <input type="radio" name="version" checked={!approved} onChange={() => choose(false)} />
+                {t("palette.working", { n: p.version })}
+              </label>
+            </>
+          )}
+          {p.controlled && !valid && <strong className="text-sm text-flag">{t("knowledge.file.warning")}</strong>}
+        </>
+      }
+    >
+      <DocumentContent d={d} title={v.title} body={v.body} showApproved={approved} refs={refs.data?.items} />
+    </DownloadDialog>
   );
 }

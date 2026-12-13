@@ -2,10 +2,15 @@ import { Select } from "../select";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, collab } from "../api";
-import { kb, type Lock, type PageDetail } from "../knowledgeApi";
+import { kb, type Lock, type PageDetail, type PrivateDraft } from "../knowledgeApi";
 import { CALLOUT_KINDS, citedKeys, headingsOf, PageMarkdown } from "../kbMarkdown";
 import { BlockEditor } from "./KnowledgeBlocks";
-import { ErrorNote } from "../ui";
+import { ErrorNote, Loading } from "../ui";
+import { useNavigate } from "@tanstack/react-router";
+import { useMe } from "../shell";
+import { pathVisible } from "../modules";
+import { testingApi } from "../testingApi";
+import { pianodocApi } from "../pianodocApi";
 import { useNarrow } from "./timeline";
 import { useT, useLang } from "../i18n/react";
 import { fmtDateTime, fmtTime } from "../i18n/format";
@@ -19,7 +24,7 @@ import { fmtDateTime, fmtTime } from "../i18n/format";
 // incolla o scelta del file, bozza locale automatica, blocco di modifica rinnovato ogni minuto,
 // salvataggio con nota di versione. Nessuna dipendenza esterna (vedi docs/sviluppo/knowledge-blocchi.md).
 
-type Draft = { title: string; body: string; base: number; at: string };
+type Draft = { title: string; body: string; note?: string; base: number; at: string };
 const CALLOUT_LABEL = { NOTA: "note", SUGGERIMENTO: "tip", IMPORTANTE: "important", ATTENZIONE: "warning", PERICOLO: "caution" } as const;
 const MODE_KEY = "regia.kb.editor.modo";
 type Mode = "blocchi" | "markdown";
@@ -75,16 +80,140 @@ function releaseLock(key: string) {
   void fetch(`/api/v1/kb/pages/${encodeURIComponent(key)}/lock`, { method: "DELETE", credentials: "same-origin", keepalive: true }).catch(() => undefined);
 }
 
+export function PrivateEditor({ id }: { id: string }) {
+  const q = useQuery({ queryKey: ["kb", "private", id], queryFn: () => kb.draft(id), retry: false, staleTime: 0 });
+  const nav = useNavigate();
+  if (q.error) return <ErrorNote error={q.error} />;
+  if (!q.data || (q.isFetching && !q.isFetchedAfterMount)) return <Loading />;
+  const d = q.data;
+  return (
+    <Editor
+      key={d.id}
+      p={{ id: d.id, key: "", body: d.body, title: d.title, version: 0, space_key: d.space }}
+      initial={d}
+      onDone={() => void nav({ to: "/documenti", replace: true })}
+    />
+  );
+}
+
 export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () => void }) {
+  const list = useQuery({ queryKey: ["kb", "private-list"], queryFn: kb.drafts, staleTime: 0, refetchOnWindowFocus: false });
+  const id = list.data?.find((x) => x.page === detail.page.key)?.id;
+  const draft = useQuery({
+    queryKey: ["kb", "private", id],
+    queryFn: () => kb.draft(id!),
+    enabled: !!id,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  if (list.error || draft.error) return <ErrorNote error={list.error || draft.error} />;
+  if (!list.data || (list.isFetching && !list.isFetchedAfterMount) || (id && (!draft.data || (draft.isFetching && !draft.isFetchedAfterMount))))
+    return <Loading />;
+  return <Editor key={detail.page.id} p={detail.page} initial={draft.data} onDone={onDone} />;
+}
+
+// Il riepilogo è testo della versione, non una vista dal vivo: le prove successive non lo riscrivono.
+function SourcePicker({ page, insert }: { page: string; insert: (s: string) => void }) {
+  const t = useT();
+  const me = useMe().data;
+  const [open, setOpen] = useState(false);
+  const plan = useQuery({ queryKey: ["pianodoc", "page", page], queryFn: () => pianodocApi.print(page), staleTime: 60_000, retry: false });
+  const project = plan.data?.project?.key;
+  const visible = !!project && pathVisible(me, "/test/cicli") && !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
+  const list = useQuery({
+    queryKey: ["testing", "sources", project],
+    queryFn: () => testingApi.cycles({ project }),
+    enabled: visible && open,
+    staleTime: 0,
+  });
+  const cycle=useMutation({mutationFn:testingApi.cycle});
+  if (!visible) return null;
+  const add = async (id:string) => {
+    const c=await cycle.mutateAsync(id).catch(()=>null);
+    if(!c || c.project?.key!==project)return;
+    const clean = (s: string) => s.replace(/[\n\r|*_\[\]<>`]/g, " ").trim();
+    const counts = c.counts;
+    const context = [project, clean(c.name), clean(c.version), clean(c.environment)].filter(Boolean).join(" · ");
+    const lines = [
+      "## " + t("knowledge.source.record") + " · " + context,
+      t("knowledge.source.time", { date: fmtDateTime(new Date()) }),
+      t("knowledge.source.counts", { total: counts.planned, passed: counts.passed, failed: counts.failed, blocked: counts.blocked }),
+      c.acceptance_status !== "none" && t(`test.acc.status.${c.acceptance_status}`),
+      `[${t("knowledge.source.open")}](${location.origin}/test/cicli/${encodeURIComponent(c.id)})`,
+      c.change_number &&
+        pathVisible(me, "/rilasci") &&
+        `[${t("palette.cert")} · ${clean(c.change_number)}](${location.origin}/change/${encodeURIComponent(c.change_number)}/certificazione)`,
+    ];
+    if(c.items.length) {
+      const row=(values:string[])=>"| "+values.join(" | ")+" |";
+      lines.push([
+        t("knowledge.source.columns"),
+        "| --- | --- | --- | --- | --- |",
+        ...c.items.map(item=>row([
+          clean(item.case_key || item.case_title),
+          clean(item.variant || "—"),
+          item.tested_revision ? "v"+item.tested_revision : "—",
+          t(`testing.outcome.${item.status}`),
+          String(item.defects),
+        ])),
+      ].join("\n"));
+    }
+    insert(lines.filter(Boolean).join("\n\n"));
+    setOpen(false);
+  };
+  return (
+    <section className="text-sm">
+      <button className="font-semibold text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t("knowledge.source.add", { key: project })} {open ? "−" : "+"}
+      </button>
+      {open && (
+        <div className="mt-2 flex flex-col gap-2 rounded border border-hair p-3">
+          <p className="m-0 text-muted">{t("knowledge.source.hint")}</p>
+          <ErrorNote error={cycle.error || list.error} />
+          {list.isFetching && <Loading />}
+          {list.data?.items.length === 0 && <p>{t("knowledge.source.empty")}</p>}
+          {list.data?.items.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {[c.name, c.version, c.environment, t("knowledge.source.passed", { n: c.counts.passed, total: c.counts.planned })]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              <button className="btn" disabled={cycle.isPending || list.isFetching || !!list.error} onClick={() => void add(c.id)}>
+                {t("knowledge.source.insert")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+type EditingPage = Pick<PageDetail["page"], "id" | "key" | "title" | "body" | "space_key" | "version">;
+
+function Editor({p,initial,onDone}:{p:EditingPage;initial?:PrivateDraft;onDone:()=>void}) {
   const tr = useT();
   const lang = useLang();
   const qc = useQueryClient();
-  const p = detail.page;
+  const nav = useNavigate();
   const narrow = useNarrow();
-  const [title, setTitle] = useState(p.title);
-  const [body, setBody] = useState(p.body);
-  const [note, setNote] = useState("");
-  const [base] = useState(p.version);
+  const member=useMe().data?.active_tenant;
+  const cacheID=[member?.tenant_id,member?.member_id,p.id].join(".");
+  const fresh=!p.key;
+  const [title, setTitle] = useState(initial?.title ?? p.title);
+  const [body, setBody] = useState(initial?.body ?? p.body);
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [base] = useState(initial?.base_version ?? p.version);
+  const stale=base!==p.version;
+  const remote = useRef(initial);
+  const [savedAt,setSavedAt]=useState(initial?.updated_at);
+  const [syncError,setSyncError]=useState<unknown>(null);
+  const [pending,setPending]=useState(false);
+  const latest = useRef("");
+  const saving=useRef(false);
+  const serial=useRef<Promise<void>>(Promise.resolve());
+  const sent=useRef(JSON.stringify([title,body,note]));
   const [tab, setTab] = useState<"scrivi" | "anteprima">("scrivi");
   const [side, setSide] = useState(true);
   const [mode, setModeState] = useState<Mode>(readMode);
@@ -101,11 +230,12 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
   };
   const [leaving, setLeaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(() => {
-    const d = readDraft(p.id);
-    return d && (d.body !== p.body || d.title !== p.title) ? d : null;
+    const d = readDraft(cacheID);
+    return d && (!initial || Date.parse(d.at)>Date.parse(initial.updated_at)) && (d.body !== body || d.title !== title || (d.note ?? "")!==note) ? d : null;
   });
   const area = useRef<HTMLTextAreaElement>(null);
-  const dirty = title !== p.title || body !== p.body;
+  const append=useRef<((s:string)=>void)|null>(null);
+  const dirty = title !== p.title || body !== p.body || !!note;
 
   // Blocco di modifica: preso all'apertura, rinnovato ogni minuto, lasciato all'uscita.
   const [lock, setLock] = useState<{ lock: Lock | null; taken: boolean } | null>(null);
@@ -120,6 +250,7 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
     [p.key],
   );
   useEffect(() => {
+    if (!p.key) return;
     void takeLock();
     const t = window.setInterval(() => setLock((l) => (l?.taken ? (void takeLock(), l) : l)), 60_000);
     const onUnload = () => releaseLock(p.key);
@@ -131,23 +262,72 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
     };
   }, [p.key, takeLock]);
 
-  // Bozza locale automatica (solo in questo browser).
-  useEffect(() => {
-    if (!dirty || draft) return;
-    const t = window.setTimeout(() => writeDraft(p.id, { title, body, base, at: new Date().toISOString() }), 400);
-    return () => window.clearTimeout(t);
-  }, [title, body, dirty, draft, p.id, base]);
+  // Scritture in ordine: una risposta lenta non può sovrascrivere una modifica più recente.
+  const snapshot = JSON.stringify([title,body,note]);
+  latest.current=snapshot;
+  const sync = useCallback((value:string) => {
+    const run=serial.current.then(async()=>{
+      if (sent.current===value && remote.current) return;
+      const [title,body,note]=JSON.parse(value) as string[];
+      const d=await kb.writeDraft({id:remote.current?.id,revision:remote.current?.revision,space:p.space_key,page:p.key,title,body,note,base_version:base});
+      remote.current=d;
+      sent.current=value;
+      if (latest.current===value) writeDraft(cacheID,null);
+      setSavedAt(d.updated_at);
+      setSyncError(null);
+      qc.setQueryData(["kb","private",d.id],d);
+      void qc.invalidateQueries({queryKey:["kb","private-list"],refetchType:"none"});
+    });
+    serial.current=run.catch(e=>setSyncError(e));
+    return run;
+  },[p.key,p.space_key,base,qc,cacheID]);
+  useEffect(()=>{
+    if (draft || stale || saving.current) return;
+    if (sent.current===snapshot && !pending) {writeDraft(cacheID,null);return;}
+    writeDraft(cacheID,{title,body,note,base,at:new Date().toISOString()});
+    const timer=window.setTimeout(()=>{
+      if(saving.current) return;
+      setPending(true);
+      void sync(snapshot).catch(()=>undefined).finally(()=>setPending(false));
+    },650);
+    return ()=>window.clearTimeout(timer);
+  },[snapshot,cacheID,draft,stale,sync]);
 
   const save = useMutation({
-    mutationFn: () => kb.save(p.key, { title, body, note, base_version: base }),
+    mutationFn: async (action:"publish"|"leave"|"delete"="publish") => {
+      saving.current=true;
+      await serial.current;
+      if(action==="delete"){
+        if(remote.current) await kb.discard(remote.current);
+        return null;
+      }
+      if(stale || draft) throw new Error(tr("knowledge.private.changed"));
+      // Se il salvataggio esplicito precede il primo autosalvataggio basta una sola transazione.
+      if(action==="publish" && p.key && !remote.current) {
+        return kb.save(p.key,{title,body,note,base_version:base});
+      }
+      await sync(snapshot);
+      if(action==="leave")return null;
+      return kb.publish(remote.current!);
+    },
+    onError:()=>{saving.current=false},
     onSuccess: (r) => {
-      writeDraft(p.id, null);
-      qc.setQueryData(["kb", "page", p.key], r);
-      qc.invalidateQueries({ queryKey: ["kb"] });
-      releaseLock(p.key);
-      onDone();
+      writeDraft(cacheID,null);
+      if (r) {
+        qc.setQueryData(["kb","page",r.page.key],r);
+        void qc.invalidateQueries({queryKey:["palette"]});
+        void qc.invalidateQueries({queryKey:["search"]});
+      }
+      void qc.invalidateQueries({queryKey:["kb"],refetchType:"none"});
+      if(r && fresh) void nav({to:"/documenti/$key",params:{key:r.page.key},replace:true});
+      else onDone();
     },
   });
+  const saveShortcut = () => {
+    if (save.isPending || stale || draft) return;
+    if (fresh) void sync(snapshot).catch(()=>undefined);
+    else if (title.trim()) save.mutate("publish");
+  };
   const locked = save.error instanceof ApiError && save.error.code === "page.locked";
 
   // ---- Strumenti di scrittura ----
@@ -187,6 +367,7 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
   const [uploads, setUploads] = useState<{ name: string; error?: string }[]>([]);
   /** Carica un file come allegato della pagina; restituisce l'indirizzo da citare (o nulla se fallisce). */
   const uploadOne = async (f: File) => {
+    if (fresh) {setUploads([{name:f.name,error:tr("knowledge.private.attachment")}]);return null}
     setUploads((u) => [...u, { name: f.name }]);
     try {
       const a = await collab.upload(p.key, f);
@@ -291,7 +472,7 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      if (!save.isPending) save.mutate();
+      saveShortcut();
     } else if (mod && e.key.toLowerCase() === "b") {
       e.preventDefault();
       wrap("**", "**", tr("knowledge.editor.placeholderText"));
@@ -343,7 +524,8 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="sticky top-[49px] z-30 flex flex-wrap items-center gap-2 border-b border-rule bg-bg px-4 py-2 md:top-0 md:px-7">
         <span className="font-mono text-[11.5px] text-muted">
-          {p.space_key} / {p.key} · v{base} → v{base + 1}
+          {p.space_key} / {fresh ? tr("knowledge.private.only") : p.key + " · v" + base + " → v" + (base+1)}
+          <span role="status" className="ml-2 text-[12px] text-muted">{syncError ? tr("knowledge.private.local") : pending || sent.current!==snapshot ? tr("knowledge.editor.saving") : savedAt ? tr("knowledge.private.updated",{time:fmtTime(savedAt,{hour:"2-digit",minute:"2-digit"})}) : ""}</span>
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <div role="group" aria-label={tr("knowledge.blocks.mode.label")} className="flex border border-hair text-[12.5px]">
@@ -358,9 +540,9 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
               <input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} /> {tr("knowledge.editor.sideBySide")}
             </label>
           )}
-          <button className="btn" onClick={() => (dirty ? setLeaving(true) : onDone())}>{tr("knowledge.editor.cancel")}</button>
-          <button className="btn btn-primary" disabled={save.isPending || !title.trim()} onClick={() => save.mutate()}>
-            {save.isPending ? tr("knowledge.editor.saving") : tr("knowledge.editor.saveVersion")}
+          <button className="btn" disabled={save.isPending} onClick={() => (dirty || fresh || remote.current ? setLeaving(true) : onDone())}>{tr("knowledge.editor.cancel")}</button>
+          <button className="btn btn-primary" disabled={!!draft || stale || save.isPending || !title.trim()} onClick={() => save.mutate("publish")}>
+            {save.isPending ? tr("knowledge.editor.saving") : fresh ? tr("knowledge.private.publish") : tr("knowledge.editor.saveVersion")}
           </button>
         </span>
       </header>
@@ -385,6 +567,7 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
               onClick={() => {
                 setTitle(draft.title);
                 setBody(draft.body);
+                setNote(draft.note ?? "");
                 setGen((g) => g + 1);
                 setDraft(null);
               }}
@@ -394,7 +577,7 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
             <button
               className="text-[12px] text-muted underline"
               onClick={() => {
-                writeDraft(p.id, null);
+                writeDraft(cacheID, null);
                 setDraft(null);
               }}
             >
@@ -402,21 +585,17 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
             </button>
           </p>
         )}
+        {syncError != null && <div role="alert"><ErrorNote error={syncError}/><button className="btn" onClick={()=>void sync(snapshot).catch(()=>undefined)}>{tr("knowledge.private.offline")}</button></div>}
+        {fresh && <p className="m-0 text-[13px] text-muted">{tr("knowledge.private.hint")}</p>}
+        {stale && <div role="alert" className="border-l-4 border-flag p-2">{tr("knowledge.private.changed")}
+          <details><summary>{tr("knowledge.private.compare")}</summary><div className="grid gap-3 md:grid-cols-2">{[p.body,body].map((s,i)=><div key={i} className="min-w-0"><strong>{tr(i===0?"knowledge.source.shared":"knowledge.private.only")}</strong><pre className="max-h-72 overflow-auto whitespace-pre-wrap">{s}</pre></div>)}</div></details>
+        </div>}
         {leaving && (
-          <p role="alert" className="m-0 flex flex-wrap items-center gap-2 border-l-2 border-flag pl-3 text-[13px]">
-            {tr("knowledge.editor.unsaved")}
-            <button className="btn py-1" onClick={onDone}>{tr("knowledge.editor.exit")}</button>
-            <button
-              className="btn py-1"
-              onClick={() => {
-                writeDraft(p.id, null);
-                onDone();
-              }}
-            >
-              {tr("knowledge.editor.discardExit")}
-            </button>
-            <button className="text-[12px] text-muted underline" onClick={() => setLeaving(false)}>{tr("knowledge.editor.keepWriting")}</button>
-          </p>
+          <section aria-label={tr("knowledge.private.only")} className="flex flex-wrap items-center gap-2 rounded border border-rule bg-sel/30 p-3">
+            <button type="button" className="btn btn-primary" disabled={save.isPending || stale || !!draft} onClick={()=>save.mutate("leave")}>{tr("knowledge.private.exit")}</button>
+            <button type="button" className="btn" disabled={save.isPending} onClick={()=>{if(window.confirm(tr("knowledge.private.check"))) save.mutate("delete")}}>{tr("knowledge.private.delete")}</button>
+            <button type="button" className="text-[13px] underline" onClick={() => setLeaving(false)}>{tr("knowledge.editor.keepWriting")}</button>
+          </section>
         )}
         <label className="flex flex-col gap-1">
           <span className="sr-only">{tr("knowledge.editor.titleLabel")}</span>
@@ -437,9 +616,13 @@ export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () 
             ))}
           </div>
         )}
+        {p.key && <SourcePicker page={p.key} insert={markdown=>{
+          if(blocks)append.current?.(markdown);
+          else setBody(old=>old.trimEnd()+"\n\n"+markdown);
+        }}/>}
         {blocks && (
           <div className="flex min-w-0 flex-col gap-2">
-            <BlockEditor key={gen} value={body} onChange={setBody} members={memberList} refs={refs.data?.items} upload={uploadOne} onSave={() => !save.isPending && title.trim() && save.mutate()} />
+            <BlockEditor append={append} canAttach={!fresh} key={gen} value={body} onChange={setBody} members={memberList} refs={refs.data?.items} upload={uploadOne} onSave={saveShortcut} />
             {uploads.map((u) => (
               <p key={u.name} className={`m-0 text-[12.5px] ${u.error ? "text-danger" : "text-muted"}`}>
                 {u.error ? `${u.name}: ${u.error}` : tr("knowledge.editor.uploading", { name: u.name })}

@@ -1053,6 +1053,23 @@ const KnowledgeHome = lazyRouteComponent(() => import("./pages/Knowledge"), "Kno
 const KnowledgeSpace = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.SpacePage })));
 const KnowledgeSettings = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.SpaceSettings })));
 const KnowledgePage = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.KnowledgePage })));
+const PrivateEditor = lazyRouteComponent(() => import("./pages/KnowledgeEditor"), "PrivateEditor");
+const GlobalSearch = lazyRouteComponent(() => import("./pages/GlobalSearch"), "GlobalSearch");
+const globalSearchRoute = createRoute({
+  getParentRoute: () => rootRoute, path: "/cerca",
+  validateSearch: (s: Record<string, unknown>) => ({ q: testo(s.q), tipo: testo(s.tipo) }),
+  component: function SearchRoute() {
+    return <Suspense fallback={eaLoading}><GlobalSearch {...globalSearchRoute.useSearch()} /></Suspense>;
+  },
+});
+
+const kbDraftRoute = createRoute({
+  getParentRoute: () => rootRoute, path: "/documenti/bozze/$id",
+  component: function DraftRoute() {
+    const { id } = kbDraftRoute.useParams();
+    return <PrivateEditor key={id} id={id} />;
+  },
+});
 const kbHomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/documenti", component: KnowledgeHome });
 const kbSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1111,7 +1128,7 @@ const kbPageRoute = createRoute({
 // l'area «Documenti».
 const ModelliComuniPage = lazyRouteComponent(() => import("./pages/ModelliComuni"), "ModelliComuniPage");
 const kbCommonTemplatesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/documenti/modelli-comuni", component: ModelliComuniPage });
-const knowledgeRoutes = [kbHomeRoute, kbCommonTemplatesRoute, kbSpaceRoute, kbSettingsRoute, kbPageRoute];
+const knowledgeRoutes = [kbHomeRoute, kbDraftRoute, kbCommonTemplatesRoute, kbSpaceRoute, kbSettingsRoute, kbPageRoute];
 // Architettura enterprise (piano, passo 20): mappa del grafo, capability, dipendenze,
 // razionalizzazione e diagrammi. Si caricano alla prima visita.
 const EaMapPage = lazy(() => import("./pages/ea/MapPage").then((m) => ({ default: m.MapPage })));
@@ -1252,8 +1269,8 @@ const RunPageTM = lazy(() => import("./pages/test/RunPage").then((m) => ({ defau
 const testCyclesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test/cicli",
-  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string } => ({
-    stato: str(s.stato), q: str(s.q), tipo: str(s.tipo), app: str(s.app), change: str(s.change), versione: str(s.versione),
+  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string; progetto?: string } => ({
+    stato: str(s.stato), q: str(s.q), tipo: str(s.tipo), app: str(s.app), change: str(s.change), versione: str(s.versione), progetto:str(s.progetto),
   }),
   component: function TestCyclesRoute() {
     const search = testCyclesRoute.useSearch();
@@ -1591,6 +1608,7 @@ export const router = createRouter({
     ...devsecopsRoutes,
     ...vulnerabilityRoutes,
     ...pipelineRoutes,
+    globalSearchRoute,
     ...knowledgeRoutes,
     ...eaRoutes,
     ...continuityRoutes,

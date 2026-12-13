@@ -278,6 +278,7 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // CreateInput crea una pagina.
 type CreateInput struct {
+	prepared bool   // il modello è già stato applicato alla bozza privata
 	Title    string `json:"title"`
 	Parent   string `json:"parent"`   // chiave o id della pagina genitore (vuoto = radice)
 	Template string `json:"template"` // chiave o id del template
@@ -311,7 +312,7 @@ func (s *Service) CreatePage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if tpl, err = templateFor(ctx, tx, sp.ID, in.Template); err != nil {
 			return nil, err
 		}
-		if strings.TrimSpace(body) == "" {
+		if !in.prepared && strings.TrimSpace(body) == "" {
 			var author string
 			_ = tx.QueryRow(ctx, `select display_name from members where id::text = $1`, actor.MemberID).Scan(&author)
 			body = fill(tpl.Body, strings.TrimSpace(in.Title), author, time.Now())
