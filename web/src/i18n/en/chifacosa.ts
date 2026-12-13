@@ -2,6 +2,13 @@ import type { Translation } from "../types";
 import type it from "../it/chifacosa";
 
 export default {
+  "chifacosa.question": "Who can perform a task? What tasks does a person handle?",
+  "chifacosa.explore": "Search by task or person",
+  "chifacosa.findTask": "Task, module or role",
+  "chifacosa.findPerson": "Person’s name",
+  "chifacosa.onlyGaps": "Only unassigned blocking tasks",
+  "chifacosa.results": "Matching tasks · {n}",
+  "chifacosa.clear": "Clear filters",
   "chifacosa.tab": "Who does what",
   "chifacosa.intro":
     "For each module that is on, the everyday actions and who does them today with a role of their own. As an administrator you can do anything on your authority, but the work must not depend on you: where nobody is there, assign the role to a person or a group.",

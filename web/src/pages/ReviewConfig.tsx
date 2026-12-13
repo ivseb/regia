@@ -259,6 +259,9 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
 function Types({ cfg }: { cfg: Config }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
+  const [unlinkedOnly, setUnlinkedOnly] = useState(false);
+  const linked = new Set((cfg.triggers ?? []).map((r) => r.review_type));
+  const unlinked = cfg.types.filter((r) => !r.archived && !linked.has(r.key));
   // Nomi dei campi per il riepilogo di cosa scrive la valutazione (la chiave se il campo non c'è più).
   const fieldsQ = useQuery({ queryKey: ["fields-admin"], queryFn: fieldsApi.list });
   const fieldName = (key: string) => fieldsQ.data?.items.find((f) => f.key === key)?.name ?? key;
@@ -267,8 +270,14 @@ function Types({ cfg }: { cfg: Config }) {
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         <Trans k="configurazione.regole.tipiIntro" slots={{ link: <Link to="/processi">{t("configurazione.review.processi")}</Link> }} />
       </p>
+      {(unlinked.length > 0 || unlinkedOnly) && (
+        <label className="flex min-h-11 items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={unlinkedOnly} disabled={editing !== null} onChange={(e) => setUnlinkedOnly(e.target.checked)} />
+          {t("configurazione.review.unlinkedOnly", { n: unlinked.length })}
+        </label>
+      )}
       <ul className="m-0 list-none p-0">
-        {cfg.types.map((t) => (
+        {(unlinkedOnly ? unlinked : cfg.types).map((t) => (
           <li key={t.id} className="border-b border-hair py-3">
             {editing === t.id ? (
               <TypeForm cfg={cfg} type={t} onDone={() => setEditing(null)} />

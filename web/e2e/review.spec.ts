@@ -91,7 +91,10 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/configurazione/valutazioni?tab=tipi");
   const tipo = page.getByRole("listitem").filter({ hasText: `Dimensione ${id}` }).filter({ has: page.getByTestId("scrive-sull-elemento") }).last();
+  const filtro = page.getByRole("checkbox", { name: /Solo tipi attivi senza apertura automatica/ });
+  await filtro.check();
   await expect(tipo.getByTestId("scrive-sull-elemento")).toContainText("Urgenza");
+  await filtro.uncheck();
   await tipo.getByRole("button", { name: "Modifica" }).click();
   const uscite = page.getByTestId("uscite");
   await expect(uscite.getByText("Quando la valutazione si conclude, scrivi nel campo")).toBeVisible();

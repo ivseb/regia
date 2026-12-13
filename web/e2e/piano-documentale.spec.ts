@@ -33,6 +33,12 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   const riga_ui = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
   await expect(riga_ui).toHaveCount(1);
   await expect(riga_ui).toContainText("Taglia");
+  const groups = cfg.getByRole("group", { name: "Quando serve il documento" });
+  await groups.getByRole("button", { name: /^Archiviati/ }).click();
+  await expect(riga_ui).toHaveCount(0);
+  await groups.getByRole("button", { name: /^Condizionali/ }).click();
+  await expect(riga_ui).toHaveCount(1);
+  await groups.getByRole("button", { name: /^Tutti/ }).click();
   await foto(page, "piano-config");
   await riga_ui.getByRole("button", { name: /^Modifica/ }).click();
   const editor = cfg.getByTestId("pianodoc-editor");

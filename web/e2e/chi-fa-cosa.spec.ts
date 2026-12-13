@@ -17,6 +17,16 @@ test("chi fa cosa: copertura per l'amministratore, anche a 375 px", async ({ pag
   // La conformità valida le evidenze; il ruolo si legge accanto.
   await expect(page.getByTestId("compito-grc_admin")).toContainText("Compliance officer");
   await expect(page.getByTestId("chi-fa-cosa-stato")).toBeVisible();
+  const persona = pagina.getByRole("searchbox", { name: "Nome della persona" });
+  await persona.fill("moretti");
+  await expect(scrivere).toBeVisible();
+  await persona.fill("nessuna-persona-possibile");
+  await expect(scrivere).toHaveCount(0);
+  await pagina.getByRole("checkbox", { name: "Solo compiti bloccanti scoperti" }).check();
+  await expect(persona).toBeDisabled();
+  await expect(pagina.locator('[data-gap="false"]')).toHaveCount(0);
+  await pagina.getByRole("button", { name: "Azzera filtri" }).click();
+  await expect(scrivere).toBeVisible();
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
 });

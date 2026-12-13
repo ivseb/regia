@@ -3,6 +3,13 @@
 import type { Source } from "../types";
 
 export default {
+  "chifacosa.question": "Chi può svolgere un compito? Di cosa si occupa una persona?",
+  "chifacosa.explore": "Cerca per compito o persona",
+  "chifacosa.findTask": "Compito, modulo o ruolo",
+  "chifacosa.findPerson": "Nome della persona",
+  "chifacosa.onlyGaps": "Solo compiti bloccanti scoperti",
+  "chifacosa.results": "Compiti trovati · {n}",
+  "chifacosa.clear": "Azzera filtri",
   "chifacosa.tab": "Chi fa cosa",
   "chifacosa.intro":
     "Per ogni modulo acceso, le azioni del lavoro di tutti i giorni e chi le fa oggi con un ruolo suo. Tu, che amministri, puoi fare tutto d'ufficio, ma il lavoro non deve dipendere da te: dove non c'è nessuno, assegna il ruolo a una persona o a un gruppo.",

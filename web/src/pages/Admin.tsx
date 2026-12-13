@@ -97,6 +97,14 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
           </Link>
         ))}
       </div>
+      {tab === "membri" && !selected && (
+        <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
+          <span>{t("chifacosa.question")}</span>
+          <Link to="/configurazione/persone" search={{ tab: "compiti" }} className="text-accent underline">
+            {t("chifacosa.explore")}
+          </Link>
+        </div>
+      )}
       {tab === "membri" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "ruoli" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "compiti" && <ChiFaCosaTab />}

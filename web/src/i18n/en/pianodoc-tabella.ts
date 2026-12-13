@@ -3,6 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/pianodoc-tabella";
 
 export default {
+  "pianodoc.config.scope": "When the document is required",
+  "pianodoc.config.group.all": "All",
+  "pianodoc.config.group.always": "Always required",
+  "pianodoc.config.group.conditional": "Conditional",
+  "pianodoc.config.group.archived": "Archived",
   "pianodoc.col.name": "Document",
   "pianodoc.col.phase": "Stage",
   "pianodoc.row.scrive": "Writes:",

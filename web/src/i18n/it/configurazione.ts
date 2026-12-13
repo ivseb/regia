@@ -3,6 +3,7 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.review.unlinkedOnly": "Solo tipi attivi senza apertura automatica ({n})",
   "configurazione.processEditor.nuovoGate": "nuovo controllo",
   "configurazione.processEditor.nuovoGate2": "Nuovo controllo",
   "configurazione.processEditor.caricamentoDeiDatiDi": "Caricamento dei dati di riferimento…",

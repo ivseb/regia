@@ -20,9 +20,29 @@ function moduleName(key: string): string {
 export function ChiFaCosaTab() {
   const t = useT();
   const q = useCoverage();
+  const [query, setQuery] = useState("");
+  const [person, setPerson] = useState("");
+  const [gaps, setGaps] = useState(false);
   if (q.error) return <div className="px-4 py-4 md:px-7"><ErrorNote error={q.error} /></div>;
   if (!q.data) return null;
   const enabled = q.data.items.filter((d) => d.enabled);
+  const needle = query.trim().toLowerCase();
+  const who = person.trim().toLowerCase();
+  const matches = (s: string) => s.toLowerCase().includes(needle);
+  const byPerson = (h: { name: string }) => h.name.toLowerCase().includes(who);
+  const results = enabled.filter((d) =>
+    (!gaps || (d.level === "blocking" && d.holders.length === 0)) &&
+    (!who || d.holders.some(byPerson)) &&
+    (!needle || [moduleName(d.module), dutyName(d.key), ...d.roles.map((r) => r.name)].some(matches))
+  );
+  // La persona cercata va mostrata anche se non rientra tra i primi sei nomi.
+  // Il conteggio della copertura rimane quello dell'intero compito.
+  function matchingFirst<T extends { name: string }>(people: T[]) {
+    return who ? [...people.filter(byPerson), ...people.filter((p) => !byPerson(p))] : people;
+  }
+  const pm = q.data.project_managers;
+  const lead = !gaps && pm && (!who || pm.some(byPerson)) &&
+    (matches(moduleName("projects")) || matches(t("chifacosa.pm.name"))) ? matchingFirst(pm) : null;
   const off = new Set(q.data.items.filter((d) => !d.enabled).map((d) => d.module));
   return (
     <div className="flex max-w-4xl flex-col gap-6 px-4 py-4 md:px-7" data-testid="chi-fa-cosa">
@@ -34,11 +54,33 @@ export function ChiFaCosaTab() {
           t("chifacosa.noGaps")
         )}
       </p>
-      {COVERAGE_MODULES.filter((m) => enabled.some((d) => d.module === m)).map((m) => (
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+          <span className="label">{t("chifacosa.findTask")}</span>
+          <input type="search" className="field" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+          <span className="label">{t("chifacosa.findPerson")}</span>
+          <input type="search" className="field" disabled={gaps} value={person} onChange={(e) => setPerson(e.target.value)} />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={gaps} onChange={(e) => { setGaps(e.target.checked); setPerson(""); }} />
+          {t("chifacosa.onlyGaps")}
+        </label>
+      </div>
+      {(needle || who || gaps) && (
+        <div className="flex flex-wrap items-center gap-x-4 text-[13px]">
+          <span role="status">{t("chifacosa.results", { n: results.length + (lead ? 1 : 0) })}</span>
+          <button type="button" className="touch-44 text-accent underline" onClick={() => { setQuery(""); setPerson(""); setGaps(false); }}>
+            {t("chifacosa.clear")}
+          </button>
+        </div>
+      )}
+      {COVERAGE_MODULES.filter((m) => results.some((d) => d.module === m) || (m === "projects" && lead)).map((m) => (
         <section key={m || "common"} className="flex flex-col gap-2" aria-label={moduleName(m)}>
           <SectionTitle>{moduleName(m)}</SectionTitle>
-          <DutyList items={enabled.filter((d) => d.module === m)} />
-          {m === "projects" && q.data?.project_managers && <ProjectLeadRow people={q.data.project_managers} />}
+          <DutyList items={results.filter((d) => d.module === m).map((d) => ({ ...d, holders: matchingFirst(d.holders) }))} />
+          {m === "projects" && lead && <ProjectLeadRow people={lead} />}
         </section>
       ))}
       {off.size > 0 && (

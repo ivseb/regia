@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "pianodoc.config.scope": "Quando serve il documento",
+  "pianodoc.config.group.all": "Tutti",
+  "pianodoc.config.group.always": "Sempre richiesti",
+  "pianodoc.config.group.conditional": "Condizionali",
+  "pianodoc.config.group.archived": "Archiviati",
   "pianodoc.col.name": "Documento",
   "pianodoc.col.phase": "Fase",
   "pianodoc.row.scrive": "Scrive:",

@@ -72,6 +72,7 @@ function PlanForm() {
   // Quale riga è aperta (per posizione) e il filtro di ricerca.
   const [open, setOpen] = useState<number | null>(null);
   const [q, setQ] = useState("");
+  const [scope, setScope] = useState("all");
   // «Torna a questa»: la versione da cui è partita la modifica in corso.
   const [restoredFrom, setRestoredFrom] = useState<number | null>(null);
   const [done, setDone] = useState<{ version: number; existing: number } | null>(null);
@@ -128,7 +129,11 @@ function PlanForm() {
   };
   // «Firmano: …»: ruolo e gruppo si sommano, e va scritto (K4).
   const who = (role: string, group: string) => [role && roleName(role), group && t("pianodoc.row.groupOf", { name: group })].filter(Boolean).join(t("pianodoc.row.and"));
-  const setRow = (i: number, p: Partial<PlanRow>) => setPkg({ ...pkg, rows: pkg.rows.map((r, j) => (j === i ? { ...r, ...p } : r)) });
+  const setRow = (i: number, p: Partial<PlanRow>) => {
+    // Non perdere l'editor se l'archiviazione o la condizione cambiano il gruppo.
+    if (p.archived !== undefined || p.condition !== undefined) setScope("all");
+    setPkg({ ...pkg, rows: pkg.rows.map((r, j) => (j === i ? { ...r, ...p } : r)) });
+  };
   const move = (i: number, d: -1 | 1) => {
     const rows = [...pkg.rows];
     [rows[i], rows[i + d]] = [rows[i + d], rows[i]];
@@ -159,10 +164,13 @@ function PlanForm() {
   };
   const when = (c: string) => (c.trim() ? phrase(c, factNames) : t("pianodoc.row.always"));
   const needle = q.trim().toLowerCase();
+  const group = (r: PlanRow) => r.archived ? "archived" : r.condition.trim() ? "conditional" : "always";
+  const scopes = ["all", "always", "conditional", "archived"] as const;
   const visible = pkg.rows
     .map((r, i) => ({ r, i }))
+    .filter(({ r }) => scope === "all" || group(r) === scope)
     .filter(({ r }) => !needle || [r.name, r.key, r.phase, who(r.author_role, r.author_group), who(r.approver_role, r.approver_group), when(r.condition)].some((x) => x.toLowerCase().includes(needle)));
-  const filtered = needle !== "";
+  const filtered = needle !== "" || scope !== "all";
   const lines = !dirty ? [] : changeLines(preview.data?.changes ?? [], t);
   return (
     <section className="flex flex-col gap-6" aria-label={t("pianodoc.config.title")} data-testid="pianodoc-config">
@@ -190,7 +198,17 @@ function PlanForm() {
         <datalist id="pianodoc-templates">
           {(tpls.data?.items ?? []).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
         </datalist>
-        {pkg.rows.length > 6 && (
+        {pkg.rows.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("pianodoc.config.scope")}>
+            {scopes.map((s) => (
+              <button key={s} type="button" className={scope === s ? "btn btn-primary" : "btn"}
+                aria-pressed={scope === s} onClick={() => setScope(s)}>
+                {t(`pianodoc.config.group.${s}`)} · {s === "all" ? pkg.rows.length : pkg.rows.filter((r) => group(r) === s).length}
+              </button>
+            ))}
+          </div>
+        )}
+        {(pkg.rows.length > 6 || q) && (
           <label className="flex max-w-sm flex-col gap-1">
             <span className="label">{t("pianodoc.config.search")}</span>
             <input type="search" className="field" value={q} placeholder={t("pianodoc.config.searchHint")} onChange={(e) => setQ(e.target.value)} />
@@ -338,6 +356,7 @@ function PlanForm() {
               className="btn touch-44"
               onClick={() => {
                 setQ("");
+                setScope("all");
                 setPkg({ ...pkg, rows: [...pkg.rows, emptyRow()] });
                 setOpen(pkg.rows.length);
               }}

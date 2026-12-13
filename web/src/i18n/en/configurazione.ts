@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione";
 
 export default {
+  "configurazione.review.unlinkedOnly": "Only active types without automatic opening ({n})",
   "configurazione.processEditor.nuovoGate": "new check",
   "configurazione.processEditor.nuovoGate2": "New check",
   "configurazione.processEditor.caricamentoDeiDatiDi": "Loading reference data…",
