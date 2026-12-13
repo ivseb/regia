@@ -81,6 +81,7 @@ export function ElementList({
 }) {
   const t = useT();
   const page = config.page;
+  const [viewTools, setViewTools] = useState(false);
   const me = useMe().data;
   const memberId = me?.active_tenant?.member_id ?? "";
   const perms = me?.active_tenant?.permissions ?? [];
@@ -225,18 +226,26 @@ export function ElementList({
   return (
     <>
       {!hideHeader && <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />}
-      <ViewsBar
-        page={page}
-        views={saved}
-        active={active}
-        modified={modified}
-        current={current}
-        isAdmin={isAdmin}
-        onApply={apply}
-        onReset={reset}
-        onSaved={afterSave}
-        onCopyLink={copyLink}
-      />
+      <button type="button" className="ux-view-toggle mx-4 flex min-h-11 items-center gap-2 text-left md:hidden" aria-expanded={viewTools} onClick={() => setViewTools(!viewTools)}>
+        <span aria-hidden="true">{viewTools ? "−" : "+"}</span>
+        <span className="font-semibold">{t("ux.views")}</span>
+        {active && <span className="min-w-0 flex-1 truncate text-muted">{active.name}</span>}
+        {modified && <span className="text-flag">{t("altro.views.modified")}</span>}
+      </button>
+      <div className={viewTools ? "" : "max-md:hidden"}>
+        <ViewsBar
+          page={page}
+          views={saved}
+          active={active}
+          modified={modified}
+          current={current}
+          isAdmin={isAdmin}
+          onApply={apply}
+          onReset={reset}
+          onSaved={afterSave}
+          onCopyLink={copyLink}
+        />
+      </div>
       <div className="mt-2" />
       {/* Barra della query con evidenziazione e autocompletamento; i chip sotto sono la stessa query.
           Chiusa per chi non la usa (verifica di usabilità, F12): si filtra con i chip, e la barra si apre
@@ -265,13 +274,13 @@ export function ElementList({
       ) : (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 px-4 text-[12.5px] md:px-7">
           <span className="text-muted tabular">{t("altro.views.resultsText", { count })}</span>
-          <button type="button" className="text-accent underline" aria-expanded="false" onClick={() => setQueryOpen(true)}>
+          <button type="button" className="touch-44 text-accent underline" aria-expanded="false" onClick={() => setQueryOpen(true)}>
             {t("altro.views.queryShow")}
           </button>
         </p>
       )}
       <FilterChips query={query} fields={fields.data?.items ?? []} onQuery={(q) => update({ q })} typeKey={config.typeKey} />
-      <div role="tablist" aria-label={t("altro.views.viewTabs")} className="mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7">
+      <div role="tablist" aria-label={t("altro.views.viewTabs")} className="ux-list-tabs mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7">
         {modes.length > 1 &&
           modes.map((m) => {
             const on = mode === m;

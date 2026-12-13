@@ -62,6 +62,9 @@ export function KnowledgeHome() {
   const [creating, setCreating] = useState(false);
   const [newDoc, setNewDoc] = useState(false);
   const h = home.data;
+  const [filter, setFilter] = useState("");
+  const term = filter.trim().toLocaleLowerCase();
+  const spaces = (h?.spaces ?? []).filter((s) => (s.key + " " + s.name).toLocaleLowerCase().includes(term));
   // «Nuovo documento» con la scelta dello spazio (seconda verifica per compiti, ondata B): prima da
   // qui si poteva solo creare uno spazio, e il documento si cercava entrando in uno spazio.
   const writable = (h?.spaces ?? []).filter((s) => s.rights.write && !s.archived);
@@ -92,10 +95,14 @@ export function KnowledgeHome() {
               action={h.can_create ? <button className="btn btn-primary" onClick={() => setCreating(true)}>{t("lavoro.vuoti.documenti.azione")}</button> : undefined}
             />
           )}
+          {h && (h.spaces.length > 1 || filter) && (
+            <input type="search" className="field" placeholder={t("ux.findSpace")} aria-label={t("ux.findSpace")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          )}
+          {term && !spaces.length && <p role="status" className="text-muted">{t("ux.noSpace")}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
-            {h?.spaces.map((s) => (
+            {spaces.map((s) => (
               <li key={s.id} className="mb-2 list-none">
-                <Link to="/documenti/spazi/$space" params={{ space: s.key }} className="solleva m-knowledge flex min-w-0 items-start gap-3 border border-hair bg-bg px-3 py-2.5 text-fg no-underline hover:text-accent">
+                <Link to="/documenti/spazi/$space" params={{ space: s.key }} className="ux-space m-knowledge flex min-w-0 items-start gap-3 border border-hair bg-bg px-3 py-2.5 text-fg no-underline hover:text-accent">
                   <ModuleChip module="knowledge" size="sm" />
                   <span className="w-14 shrink-0 pt-0.5 font-mono text-[12.5px] text-accent">{s.key}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -134,11 +141,11 @@ function Tile({ label, value, note, tone, href }: { label: string; value: number
   const body = (
     <>
       <span className="text-[12.5px] text-muted">{label}</span>
-      <span className={`font-mono text-[28px] leading-none font-semibold tabular ${color}`}>{value}</span>
+      <span className={`text-[23px] leading-none font-bold tabular ${color}`}>{value}</span>
       <span className="text-[12px] text-muted">{note}</span>
     </>
   );
-  const cls = "flex min-w-0 flex-col gap-1.5 border-l border-hair pl-3 text-fg no-underline";
+  const cls = "ux-metric flex min-w-0 flex-col gap-1.5 text-fg no-underline";
   return href ? (
     <a href={href} className={`${cls} hover:text-accent`}>{body}</a>
   ) : (
@@ -152,7 +159,7 @@ function IndicatorStrip({ h }: { h: Home }) {
   const i = h.indicators;
   if (h.spaces.length === 0) return null;
   return (
-    <section aria-label={t("knowledge.main.ind.label")} className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 pb-6 md:px-7 lg:grid-cols-4">
+    <section aria-label={t("knowledge.main.ind.label")} className="grid grid-cols-2 gap-2 px-4 pb-5 md:px-7 lg:grid-cols-4">
       <Tile
         label={t("knowledge.main.ind.overdue")}
         value={i.review_overdue}

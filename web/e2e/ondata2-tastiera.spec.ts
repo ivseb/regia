@@ -212,7 +212,11 @@ test("telefono a 375 px: «+ Crea» raggiungibile e ⌘K a tutto schermo", async
   const crea = page.getByRole("button", { name: "+ Crea" });
   await expect(crea).toBeVisible();
   const box = (await crea.boundingBox())!;
-  expect(box.y).toBeGreaterThan(812 / 2); // nella metà bassa, dove arriva il pollice
+  // Nella testata, fuori dal contenuto. Non copre i pulsanti dell'ultima riga.
+  const content = (await page.locator("#contenuto").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(content.y);
+  expect(box.width).toBeGreaterThanOrEqual(43.5);
   expect(box.height).toBeGreaterThanOrEqual(43.5);
   await expectNoHorizontalScroll(page);
   await crea.click();

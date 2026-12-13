@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
 // Portafoglio, Campagne e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza» con il budget delle richieste e quello per area; «DevSecOps» con i suoi cinque
 // pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
@@ -27,15 +28,7 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   const me = useMe();
   const tn = useTypeNames();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  // Sul telefono la riga scorre: la scheda attiva si porta in vista (L42), senza muovere la pagina.
   const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const n = nav.current;
-    const on = n?.querySelector<HTMLElement>('[aria-selected="true"]') ?? n?.querySelector<HTMLElement>("[aria-current=page]");
-    // Solo se la scheda attiva non si vede già: altrimenti la riga resta dall'inizio.
-    if (on && n && (on.offsetLeft - n.offsetLeft < n.scrollLeft || on.offsetLeft - n.offsetLeft + on.offsetWidth > n.scrollLeft + n.clientWidth))
-      n.scrollLeft = Math.max(0, on.offsetLeft - n.offsetLeft - 16);
-  }, [path, me.data]);
   const pages = me.data ? navPages(me.data, {}, tn) : [];
   const tabs = paths.map((p) => pages.find((it) => it.to === p)).filter((it): it is NavItem => !!it);
   // Da tablet in su la riga è una sola: se con le schede di sezione non ci sta, le pagine sorelle passano in
@@ -68,47 +61,49 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   const nascoste = new Set(sub ? sorelle.slice(0, via).map((it) => it.to) : []);
   // Sul telefono la riga scorre; da tablet in su va a capo se non ci sta, così nessuna scheda resta nascosta.
   const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:flex-wrap md:overflow-visible md:px-7";
-  if (tabs.length < 2) return sub ? <nav aria-label={label} ref={nav} className={row}>{sub}</nav> : null;
+  if (tabs.length < 2) return sub ? <TabRail><nav aria-label={label} ref={nav} className={row}>{sub}</nav></TabRail> : null;
   // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];
   return (
-    <nav aria-label={label} ref={nav} className={row}>
-      {tabs.map((it, i) => {
-        if (nascoste.has(it.to)) return null;
-        const active = it === current;
-        const open = active && !!sub;
-        return (
-          <Fragment key={it.to}>
-            <Link
-              to={it.to!}
-              aria-current={active ? "page" : undefined}
-              // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
-              activeOptions={{ exact: true, includeSearch: false }}
-              className={`touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${
-                open ? "text-[12.5px] font-semibold text-muted hover:text-fg" : active ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"
-              } ${sub && i > 0 ? "border-l border-hair pl-5" : ""}`}
-            >
-              {labels[it.to!] ?? it.label}
-              {open && <span aria-hidden="true">:</span>}
-            </Link>
-            {open && sub}
-          </Fragment>
-        );
-      })}
-      {nascoste.size > 0 && (
-        <span className="flex shrink-0 items-center border-l border-hair pb-1 pl-3" data-testid="schede-altro">
-          <Altro quieto>
-            {tabs
-              .filter((it) => nascoste.has(it.to))
-              .map((it) => (
-                <Link key={it.to} to={it.to!} className="no-underline">
-                  {labels[it.to!] ?? it.label}
-                </Link>
-              ))}
-          </Altro>
-        </span>
-      )}
-    </nav>
+    <TabRail>
+      <nav aria-label={label} ref={nav} className={row}>
+        {tabs.map((it, i) => {
+          if (nascoste.has(it.to)) return null;
+          const active = it === current;
+          const open = active && !!sub;
+          return (
+            <Fragment key={it.to}>
+              <Link
+                to={it.to!}
+                aria-current={active ? "page" : undefined}
+                // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
+                activeOptions={{ exact: true, includeSearch: false }}
+                className={`touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${
+                  open ? "text-[12.5px] font-semibold text-muted hover:text-fg" : active ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"
+                } ${sub && i > 0 ? "border-l border-hair pl-5" : ""}`}
+              >
+                {labels[it.to!] ?? it.label}
+                {open && <span aria-hidden="true">:</span>}
+              </Link>
+              {open && sub}
+            </Fragment>
+          );
+        })}
+        {nascoste.size > 0 && (
+          <span className="flex shrink-0 items-center border-l border-hair pb-1 pl-3" data-testid="schede-altro">
+            <Altro quieto>
+              {tabs
+                .filter((it) => nascoste.has(it.to))
+                .map((it) => (
+                  <Link key={it.to} to={it.to!} className="no-underline">
+                    {labels[it.to!] ?? it.label}
+                  </Link>
+                ))}
+            </Altro>
+          </span>
+        )}
+      </nav>
+    </TabRail>
   );
 }
 

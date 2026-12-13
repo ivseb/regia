@@ -3,6 +3,7 @@
 // principale con descrizione e schede; colonna laterale stretta con fase, campi, persone,
 // date, collegamenti e osservatori. Telefono: una colonna, i campi in alto e le schede in una
 // barra scorrevole. Riusa le sezioni del dettaglio (ElementSections, Collaboration, ecc.).
+import { centerTab } from "../TabRail";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,7 @@ import { Transitions, backLine, vaInAltro } from "./Passaggi";
 import type { Passaggio } from "../indietroApi";
 import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
 import { useCorreggiDaBlocco } from "./Blocchi";
-import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
+import { REMEDY_EVENT, announceRemedy, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
 import { ProponiComitato, useProposteComitato } from "./ProponiComitato";
@@ -60,7 +61,8 @@ import { fmtDateTime } from "../i18n/format";
 import { useTypeNames, useWorkTypes } from "../typesApi";
 import { FaseChip } from "../faseChip";
 import { FaseProgetto } from "./progetti/FaseProgetto";
-import { PartiFerme } from "./progetti/PartiFerme";
+import { LavoroAree } from "./progetti/LavoroAree";
+import { PartiFerme, usePartiFerme } from "./progetti/PartiFerme";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
@@ -309,6 +311,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   // Nella vista breve l'interruttore è in testata; in quella completa «Vista breve» sta in «Altro».
   const briefSwitch = hasBrief ? <BriefSwitch brief={brief} onChange={setBrief} /> : null;
   const req = d.element.type === "business_request";
+  const project = d.element.type === "project";
   if (brief) {
     return (
       <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
@@ -340,7 +343,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
           {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
               Percorso è in una riga, così si vede subito il contenuto scelto. */}
-          {req && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+          {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
           {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
           {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
@@ -355,7 +358,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               altre schede con la sintesi (applicazione) resta sotto. */}
           {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
           <RegistraOre detail={d} />
-          {active !== "sintesi" && !req && <Description detail={d} />}
+          {active !== "sintesi" && !req && !project && <Description detail={d} />}
           <CriteriInVista detail={d} />
           {/* Nella richiesta, fuori dalla Sintesi, l'assistente sta in fondo: prima ciò che la scheda mostra. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
@@ -366,8 +369,10 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               <AiStoryProposals epic={d.element.key} />
             </Suspense>
           )}
-          {!req && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+          {!req && !project && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
+            {project && active === "panoramica" && <LavoroAree key={d.element.id} refKey={d.element.key || d.element.id} />}
+            {project && active === "panoramica" && <Description detail={d} clamp />}
             <TabBody detail={d} tab={active} onTab={onTab} />
           </div>
           {active === "sintesi" && (!req || decideHere) && (req ? <CosaSiChiede detail={d} /> : <Description detail={d} />)}
@@ -442,13 +447,17 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   // I passaggi in uscita (sospendere, annullare, respingere) stanno in «Altro»: in vista resta il passo avanti. Negli altri
   // tipi solo se qualcosa resta in vista: un incidente chiuso con il solo «Riapri» lo tiene come pulsante.
   const moves = detail.transitions as Passaggio[];
+  const held = usePartiFerme(key, el.type === "project");
+  // Se il lavoro aspetta una fase, la normale transizione del progetto si trova in Altro.
+  // Restano visibili i blocchi e i passaggi eccezionali che richiedono una spiegazione.
+  const gateFirst = !!held && held.status !== "pending" && !brief;
   // Anche nelle richieste e nei progetti, da una fase fuori percorso ancora aperta («Progetto annullato»: chiudi o
   // rimetti in portafoglio): se nessun passaggio resta in vista, quelli che ci sono sono il modo di uscirne.
   const parked = !!detail.phases?.find((p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled");
   const anyInView = moves.some((x) => !vaInAltro(x));
   const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || anyInView;
   const exits = parked && !anyInView;
-  const quietMoves = (inAltro ? moves.filter(vaInAltro) : []).map((x) => ({
+  const quietMoves = (inAltro ? moves.filter((x) => vaInAltro(x, gateFirst)) : []).map((x) => ({
     to: x.to,
     label: x.label,
     line: backLine(x, detail, nm, t),
@@ -487,9 +496,9 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
     </span>
   ) : null;
   return (
-    <header className="flex flex-col gap-2 px-4 pt-3.5 pb-3 md:px-7">
+    <header className="ux-element flex flex-col gap-2 px-4 pt-3.5 pb-3 md:px-7">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted">
+        <span className="ux-key inline-flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-muted">
           <TypeMark type={el.type} />
           {el.type === "business_request" ? (
             <Link to="/richieste" className="text-muted no-underline hover:text-fg">{t("shell.nav.section.demand").toLocaleLowerCase()}</Link>
@@ -577,7 +586,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
           {/* P1: nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
           {el.type === "project" ? (
-            <FaseProgetto refKey={key} onPlan={() => onTab("piano")} />
+            <FaseProgetto highlighted={gateFirst ? held?.phase : undefined} refKey={key} onPlan={() => onTab("piano")} />
           ) : (
             (brief || narrow || active === "approvazioni" || (el.type !== "business_request" && el.type !== "impact")) && (
               <StageGate states={detail.phases} current={el.state} size="lg" names />
@@ -597,8 +606,11 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         </div>
       )}
       {/* Parti ferme a un cancello di fase: chi coordina lo legge qui, col passo che le sblocca. */}
-      {el.type === "project" && <PartiFerme refKey={key} onPlan={active === "piano" ? undefined : () => onTab("piano")} />}
-      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} quietInMenu={inAltro} exits={exits} menuPick={pick} />
+      {held && <PartiFerme data={held} refKey={key} onPlan={active === "piano" ? undefined : () => {
+        announceRemedy({ kind: "project_gate", target: key + "/" + held.phase });
+        onTab("piano");
+      }} />}
+      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} gateFirst={gateFirst} quietInMenu={inAltro} exits={exits} menuPick={pick} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       {workAction && <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />}
@@ -884,15 +896,39 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
  * Gli altri tipi hanno la riga unica di sempre. Come lì, sul telefono la riga scorre e da tablet in su ciò che non ci
  * sta va a capo (le schede del gruppo aperto una per una, non in blocco): nessuna scheda resta tagliata.
  */
+function useTabPosition(active: TabKey) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const align = () => centerTab(row);
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(row);
+    for (const tab of row.querySelectorAll('[role="tab"]')) observer.observe(tab);
+    return () => observer.disconnect();
+  }, [active]);
+  return ref;
+}
+
 function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
   const t = useT();
-  const bar = useRef<HTMLDivElement>(null);
+  return (
+    <div className="ux-tabs">
+      <BarraSchede type={type} tabs={tabs} active={active} onTab={onTab} />
+      {tabs.length > 3 && (
+        <Select className="ux-picker btn" aria-label={t("ux.switch")} title={t("ux.switch")} value={active} onChange={(e) => onTab(e.target.value as TabKey)}>
+          {tabs.map((tab) => <option key={tab.key} value={tab.key}>{tab.label}{tab.count ? " (" + tab.count + ")" : ""}</option>)}
+        </Select>
+      )}
+    </div>
+  );
+}
+
+function BarraSchede({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const bar = useTabPosition(active);
   const groups = raggruppa(type, tabs);
-  useEffect(() => {
-    const b = bar.current;
-    const on = b?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (b && on) b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2);
-  }, [active]);
   if (!groups) return <Tabs tabs={tabs} active={active} onTab={onTab} />;
   const open = gruppoDi(groups, active) ?? groups[0];
   const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
@@ -944,14 +980,7 @@ function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab
 
 function Tabs({ tabs, active, onTab, wrap = false }: { tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void; wrap?: boolean }) {
   const t = useT();
-  const bar = useRef<HTMLDivElement>(null);
-  // Sul telefono la barra scorre: la scheda aperta (per esempio «Approvazioni») deve essere visibile. Da tablet in su
-  // le schede che non stanno nella riga vanno a capo: nessuna resta tagliata o fuori vista.
-  useEffect(() => {
-    const b = bar.current;
-    const on = b?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (b && on) b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2);
-  }, [active]);
+  const bar = useTabPosition(active);
   return (
     <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className={wrap ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair" : "relative -mx-4 flex gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"}>
       {tabs.map((tb) => {
@@ -1416,14 +1445,14 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         </SideSection>
       ) : (
         (shown > 0 || hasDataElsewhere(el.type)) && (
-          <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
+          <SideSection title={t("lavoro.elementpage.fields")} open={el.type !== "project"} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
             <CustomFields detail={detail} compact={8} />
           </SideSection>
         )
       )}
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
       {hasPeople && (
-        <SideSection title={t("lavoro.elementpage.peopleRoles")} open={false} aside={count(holders)}>
+        <SideSection title={t("lavoro.elementpage.peopleRoles")} open={el.type === "project" && holders > 0} aside={count(holders)}>
           <PeopleRoles detail={detail} />
         </SideSection>
       )}

@@ -102,14 +102,14 @@ export function IncomingLine({ spaceKey }: { spaceKey: string }) {
   if (proposed.length === 0) return null;
   const name = tn.lower("work_package", t("progetti.passo5.incoming.wp"));
   return (
-    <p role="status" className="m-0 flex flex-wrap items-baseline gap-x-2 px-4 pt-1 text-[13px] md:px-7" data-testid="in-arrivo-board">
+    <p role="status" className="ux-wait mx-4 my-1 flex flex-wrap items-center justify-between gap-x-2 rounded-lg border px-3 py-1 text-[13px] md:mx-7" data-testid="in-arrivo-board">
       <span className="font-semibold">{t("ondata.compiti.c.board.incoming", { count: proposed.length, name })}</span>
       {proposed.length === 1 ? (
-        <Link to="/e/$key" params={{ key: proposed[0].key }} className="text-accent underline">
+        <Link to="/e/$key" params={{ key: proposed[0].key }} className="touch-44 inline-flex items-center font-semibold text-accent hover:underline">
           {t("ondata.compiti.c.board.openOne", { key: proposed[0].key })}
         </Link>
       ) : (
-        <Link to="/delivery/backlog" search={{ spazio: spaceKey }} className="text-accent underline">
+        <Link to="/delivery/backlog" search={{ spazio: spaceKey }} className="touch-44 inline-flex items-center font-semibold text-accent hover:underline">
           {t("ondata.compiti.c.board.openAll")}
         </Link>
       )}

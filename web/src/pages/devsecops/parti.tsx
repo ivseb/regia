@@ -91,7 +91,7 @@ export const Mono = ({ children }: { children: ReactNode }) => <span className={
 /** Una scelta a pulsanti affiancati, con un solo valore acceso. */
 export function Scelta<T extends string>({ label, value, options, onChange, testid }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; testid?: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap border border-rule" data-testid={testid}>
+    <div role="group" aria-label={label} className="ux-switch" data-testid={testid}>
       {options.map((o, i) => (
         <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)}
           className={`cursor-pointer border-0 px-3 py-1.5 text-[13.5px] max-md:min-h-[44px] ${i > 0 ? "border-l border-rule" : ""} ${value === o.key ? "bg-fg font-semibold text-bg" : "bg-transparent text-fg hover:bg-sel"}`}>

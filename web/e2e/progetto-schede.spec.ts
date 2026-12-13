@@ -73,4 +73,10 @@ test("progetto con un'approvazione in corso: a 1440 px nessuna scheda è tagliat
   await expect(nav.getByRole("button", { name: "Storia", exact: true })).toBeInViewport({ ratio: 1 });
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("schede-375.png") });
+  // Il selettore raggiunge anche una scheda in un gruppo chiuso senza trascinare la barra.
+  await page.getByRole("combobox", { name: "Vai alla scheda" }).click();
+  await page.getByRole("option", { name: /^Attività/ }).first().click();
+  await expect(page).toHaveURL(/scheda=attivita/);
+  await expect(nav.getByRole("tab", { name: /^Attività/ })).toHaveAttribute("aria-selected", "true");
+  await expectNoHorizontalScroll(page);
 });

@@ -1,3 +1,4 @@
+import { TabRail } from "../../TabRail";
 // Schede dell'area Architettura: un'unica barra, con lo stesso ordine in ogni pagina.
 // «Catalogo» sono le anagrafiche (Applicazioni, Asset logici, Team); «Analisi» segue l'ordine
 // di lavoro: prima si dichiarano dipendenze e capability, poi si guardano mappa e diagrammi.
@@ -49,30 +50,32 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
   const me = useMe().data;
   const canConfigure = canWriteEA(me?.active_tenant?.permissions ?? []);
   return (
-    <div role="tablist" aria-label={t("altro.ea.tabs.section")} className="flex items-start gap-6 overflow-x-auto border-b border-hair px-4 md:px-7" data-testid="area-schede">
-      <GroupLabel first>{t("altro.eaordine.gruppoCatalogo")}</GroupLabel>
-      {CATALOG_TABS.map((c) => (
-        <Link key={c.id} role="tab" aria-selected={catalog === c.id} to="/architettura" search={{ tab: c.id }} className={tabClass(catalog === c.id)}>
-          {t(c.label)}
-        </Link>
-      ))}
-      <GroupLabel>{t("altro.eaordine.gruppoAnalisi")}</GroupLabel>
-      {EA_TABS.filter((tab) => !tab.module || moduleOn(me, tab.module)).map((tab) => (
-        <Link key={tab.id} role="tab" aria-selected={active === tab.id} to={tab.to} className={tabClass(active === tab.id)}>
-          {t(tab.label)}
-        </Link>
-      ))}
-      {canConfigure && (
-        <Link
-          to="/architettura/impostazioni"
-          data-testid="link-impostazioni-architettura"
-          title={t("altro.eaordine.impostazioni")}
-          className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
-        >
-          {t("altro.eaordine.impostazioniBreve")}
-        </Link>
-      )}
-    </div>
+    <TabRail>
+      <div role="tablist" aria-label={t("altro.ea.tabs.section")} className="flex items-start gap-6 overflow-x-auto border-b border-hair px-4 md:px-7" data-testid="area-schede">
+        <GroupLabel first>{t("altro.eaordine.gruppoCatalogo")}</GroupLabel>
+        {CATALOG_TABS.map((c) => (
+          <Link key={c.id} role="tab" aria-selected={catalog === c.id} to="/architettura" search={{ tab: c.id }} className={tabClass(catalog === c.id)}>
+            {t(c.label)}
+          </Link>
+        ))}
+        <GroupLabel>{t("altro.eaordine.gruppoAnalisi")}</GroupLabel>
+        {EA_TABS.filter((tab) => !tab.module || moduleOn(me, tab.module)).map((tab) => (
+          <Link key={tab.id} role="tab" aria-selected={active === tab.id} to={tab.to} className={tabClass(active === tab.id)}>
+            {t(tab.label)}
+          </Link>
+        ))}
+        {canConfigure && (
+          <Link
+            to="/architettura/impostazioni"
+            data-testid="link-impostazioni-architettura"
+            title={t("altro.eaordine.impostazioni")}
+            className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
+          >
+            {t("altro.eaordine.impostazioniBreve")}
+          </Link>
+        )}
+      </div>
+    </TabRail>
   );
 }
 

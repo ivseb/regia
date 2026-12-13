@@ -77,6 +77,13 @@ export function PortalHome() {
       </PortalHeader>
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
+        {p && (
+          <nav className="ux-jumps" aria-label={t("lavoro.portal.path")}>
+            {p.entries.length > 0 && <a href="#catalogo-portale">{t("ux.new")} <span aria-hidden="true">↓</span></a>}
+            <a href="#richieste-portale">{t("lavoro.portal.myRequests")} <span aria-hidden="true">↓</span></a>
+            {(p.drafts.length > 0 || p.requests.some(isDraftRequest)) && <a href="#bozze-portale">{t("lavoro.portal.drafts")} <span aria-hidden="true">↓</span></a>}
+          </nav>
+        )}
         {canSubmit && <CampagnaFascia />}
         {!canSubmit && (
           <section className="flex max-w-[70ch] flex-col gap-1" aria-label={t("shell.ritocchi.portale.soloLettura.title")} data-testid="portale-solo-lettura">
@@ -115,7 +122,7 @@ function Catalog({ portal }: { portal: Portal }) {
   const groups = [...new Set(shown.map((e) => e.category))];
   if (portal.entries.length === 0) return <p className="m-0 text-muted">{t("lavoro.portal.noTypes")}</p>;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("portale.home.choose")}>
+    <section id="catalogo-portale" tabIndex={-1} className="flex scroll-mt-20 flex-col gap-4" aria-label={t("portale.home.choose")}>
       <SectionTitle>{t("portale.home.choose")}</SectionTitle>
       {portal.entries.length >= CATALOG_SEARCH_FROM && (
         <input
@@ -145,7 +152,7 @@ function Catalog({ portal }: { portal: Portal }) {
 function EntryCard({ entry }: { entry: EntryView }) {
   const t = useT();
   return (
-    <li className="flex flex-col gap-3 border border-hair p-4">
+    <li className="ux-panel flex flex-col gap-3">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 text-accent"><CatalogIcon name={entry.icon} /></span>
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -166,7 +173,7 @@ function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests
   const qc = useQueryClient();
   const remove = useMutation({ mutationFn: reportApi.deleteDraft, onSuccess: () => qc.invalidateQueries({ queryKey: ["portal"] }) });
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.drafts")}>
+    <section id="bozze-portale" tabIndex={-1} className="flex scroll-mt-20 flex-col gap-2" aria-label={t("lavoro.portal.drafts")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{drafts.length + requests.length}</span>}>{t("lavoro.portal.draftsToFinish")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {drafts.map((d) => (
@@ -273,7 +280,7 @@ function MyRequests({ items }: { items: MyRequest[] }) {
     </li>
   );
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.myRequests")}>
+    <section id="richieste-portale" tabIndex={-1} className="flex scroll-mt-20 flex-col gap-2" aria-label={t("lavoro.portal.myRequests")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("lavoro.portal.myRequests")}</SectionTitle>
       {items.length === 0 ? (
         <p className="m-0 text-muted">{t("lavoro.portal.noneSent")}</p>

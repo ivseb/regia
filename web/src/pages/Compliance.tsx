@@ -147,7 +147,7 @@ function Overview({ d }: { d: Dashboard }) {
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("governance.compliance.per_normativa")}</SectionTitle>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-[13px]">
+          <table className="tab-schede ux-catalog md:min-w-[640px] border-collapse text-[13px]">
             <thead>
               <tr className="border-b-2 border-rule text-left">
                 <th className="label py-1.5">{tr("governance.compliance.normativa")}</th>
@@ -161,20 +161,20 @@ function Overview({ d }: { d: Dashboard }) {
             <tbody>
               {d.frameworks.map((f) => (
                 <tr key={f.key} className="border-b border-hair">
-                  <td className="py-2 pr-3">
+                  <td data-l={tr("governance.compliance.normativa")} className="py-2 pr-3">
                     <Link to="/conformita" search={{ tab: "normative", normativa: f.key }} className="flex flex-col no-underline">
                       <span className="font-semibold text-fg">{f.name}</span>
                       <span className="flex items-center gap-2 text-[12px] text-muted">
                         <FrameworkTag k={f.key} />{" "}{tr("governance.compliance.versione_requisiti", { version: f.version, requirements: f.requirements })}</span>
                     </Link>
                   </td>
-                  <td className="py-2 pr-3">
+                  <td data-l={tr("governance.compliance.copertura")} className="py-2 pr-3">
                     <CoverageBar c={f} wide />
                   </td>
-                  <td className={`py-2 text-right font-mono tabular ${f.without_control ? "text-danger" : ""}`}>{f.without_control}</td>
-                  <td className={`py-2 text-right font-mono tabular ${f.controls_without_evidence ? "text-danger" : ""}`}>{f.controls_without_evidence}</td>
-                  <td className={`py-2 text-right font-mono tabular ${f.expiring_evidence ? "text-flag" : ""}`}>{f.expiring_evidence}</td>
-                  <td className="hidden py-2 text-right font-mono tabular md:table-cell">{f.scopes}</td>
+                  <td data-l={tr("governance.compliance.senza_controllo")} className={`py-2 text-right font-mono tabular ${f.without_control ? "text-danger" : ""}`}>{f.without_control}</td>
+                  <td data-l={tr("governance.compliance.controlli_senza_evidenza")} className={`py-2 text-right font-mono tabular ${f.controls_without_evidence ? "text-danger" : ""}`}>{f.controls_without_evidence}</td>
+                  <td data-l={tr("governance.compliance.in_scadenza")} className={`py-2 text-right font-mono tabular ${f.expiring_evidence ? "text-flag" : ""}`}>{f.expiring_evidence}</td>
+                  <td data-l={tr("governance.compliance.perimetri")} className="hidden py-2 text-right font-mono tabular md:table-cell">{f.scopes}</td>
                 </tr>
               ))}
             </tbody>
@@ -253,7 +253,7 @@ function Legend() {
 
 function Empty({ canEdit }: { canEdit: boolean }) {
   return (
-    <div className="flex max-w-2xl flex-col gap-3 border-y-2 border-rule py-5">
+    <div className="ux-panel flex max-w-2xl flex-col gap-3">
       <h2 className="m-0 text-[20px] font-bold">{tr("governance.compliance.nessuna_normativa_abilitata")}</h2>
       <p className="m-0 text-muted">{tr("governance.compliance.le_normative_sono_cataloghi_di")}</p>
       {canEdit && (
@@ -271,7 +271,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
     <section className="flex flex-col gap-2">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{d.scopes.length}</span>}>{tr("governance.compliance.per_applicazione_e_perimetro")}</SectionTitle>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog md:min-w-[560px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.perimetro")}</th>
@@ -282,7 +282,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
           <tbody>
             {d.scopes.map((s) => (
               <tr key={`${s.kind}:${s.id}`} className="border-b border-hair">
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.perimetro")} className="py-2 pr-3">
                   <Link to="/conformita" search={{ tab: "applicazioni", perimetro: `${s.kind}:${s.key || s.id}` }} className="flex flex-col no-underline">
                     <span className="font-medium text-fg">{s.name}</span>
                     <span className="font-mono text-[11.5px] text-muted">
@@ -290,7 +290,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
                     </span>
                   </Link>
                 </td>
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.normative_a_cui_e_soggetto")} className="py-2 pr-3">
                   <span className="flex flex-wrap gap-x-3 gap-y-1">
                     {s.frameworks.map((f) => (
                       <span key={f.key} className="inline-flex items-center gap-1.5">
@@ -300,7 +300,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
                     ))}
                   </span>
                 </td>
-                <td className="py-2">
+                <td data-l={tr("governance.compliance.copertura")} className="py-2">
                   <CoverageBar c={s} />
                 </td>
               </tr>

@@ -822,7 +822,7 @@ const CardView = memo(function CardView({
       aria-label={`${card.key} ${card.title}`}
       aria-selected={selected || undefined}
       style={{ borderLeft: `4px solid var(--m-${tint})`, animationDelay: `${delay}ms` }}
-      className={`group solleva entra m-${tint} flex h-full cursor-pointer flex-col gap-0.5 overflow-hidden border bg-bg px-2.5 py-1.5 hover:border-rule ${selected ? "border-accent bg-sel" : "border-hair"} ${draggable ? "active:cursor-grabbing" : ""}`}
+      className={`ux-card group entra m-${tint} flex h-full cursor-pointer flex-col gap-0.5 overflow-hidden border bg-bg px-2.5 py-1.5 hover:border-rule ${selected ? "border-accent bg-sel" : "border-hair"} ${draggable ? "active:cursor-grabbing" : ""}`}
     >
       <div className="flex items-center gap-1.5">
         {canSelect && <SelectBox id={card.id} checked={selected} label={t("lavoro.board.selectCard", { key: card.key })} onToggle={onSelect} className={selected || selecting ? "" : "opacity-40 group-hover:opacity-100"} />}
@@ -849,7 +849,7 @@ const CardView = memo(function CardView({
           ⋯
         </button>
       </div>
-      <p className={`m-0 line-clamp-2 text-[13px] leading-[1.3] ${closed ? "text-muted" : ""}`}>{card.title}</p>
+      <p className={`m-0 line-clamp-2 text-[13px] font-semibold leading-[1.3] ${closed ? "text-muted" : ""}`}>{card.title}</p>
       {card.tags && card.tags.length > 0 && <TagChips tags={card.tags} max={2} onPick={onTag} className="max-h-[18px] overflow-hidden" />}
       <div className="mt-auto flex items-center gap-2 text-[11.5px] text-muted">
         <PriorityDot opt={prio} />

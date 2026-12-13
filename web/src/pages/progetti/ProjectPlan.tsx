@@ -4,6 +4,7 @@
 // server (plan-logic.ts). Sul telefono c'è l'elenco per fase: il Gantt si guarda e non si modifica.
 // Con una baseline, sotto ogni barra c'è in trasparenza la sua posizione nella baseline in vigore;
 // sotto il Gantt, baseline e change request (ProjectBaseline.tsx).
+import { takeRemedy, remedyTarget } from "../Rimedio";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,17 @@ type Adding = { kind: "wp"; phaseId: string | null } | { kind: "ms"; phaseId: st
 
 export function ProjectPlanTab({ refKey }: { refKey: string }) {
   const plan = useQuery({ queryKey: projectKeys.plan(refKey), queryFn: () => projectsApi.plan(refKey) });
+  useEffect(() => {
+    if (!plan.data) return;
+    const target = takeRemedy("project_gate");
+    if (!target || !target.target?.startsWith(refKey + "/")) return;
+    // Il piano può arrivare dopo il cambio di scheda. Si legge la fase, senza attivare il pulsante.
+    const element = remedyTarget(target);
+    if (element instanceof HTMLElement) {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: "center" });
+    }
+  }, [plan.data, refKey]);
   if (plan.isPending) return <Loading className="text-muted" />;
   if (plan.error) return <ErrorNote error={plan.error} />;
   return <PlanView plan={plan.data} refKey={refKey} />;

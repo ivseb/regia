@@ -3,15 +3,23 @@
 // quale fase, e dove si chiede l'approvazione. Compare a progetto in esecuzione: prima, a fermare le parti è l'avvio
 // del progetto.
 import { useQuery } from "@tanstack/react-query";
-import { heldKey, progettiFermeApi } from "../../progettiFermeApi";
+import { heldKey, progettiFermeApi, type HeldParts } from "../../progettiFermeApi";
 import { useT } from "../../i18n/react";
+import { usePiano } from "./LavoroAree";
+import { currentPhase } from "./faseCorrente";
 
-/** onPlan: apre il piano, dove il cancello si chiede; assente se il piano è già la scheda aperta. */
-export function PartiFerme({ refKey, onPlan }: { refKey: string; onPlan?: () => void }) {
+export function usePartiFerme(refKey: string, project: boolean) {
+  const { data } = useQuery({ queryKey: heldKey(refKey), queryFn: () => progettiFermeApi.held(refKey), enabled: project, retry: false, staleTime: 15_000 });
+  return project && data?.running && data.held > 0 ? data : undefined;
+}
+
+/** onPlan apre il piano, senza inviare la richiesta a nome di chi guarda. */
+export function PartiFerme({ refKey, data: d, onPlan }: { refKey: string; data: HeldParts; onPlan?: () => void }) {
   const t = useT();
-  const q = useQuery({ queryKey: heldKey(refKey), queryFn: () => progettiFermeApi.held(refKey), retry: false, staleTime: 15_000 });
-  const d = q.data;
-  if (!d || !d.running || d.held === 0) return null;
+  const { data } = usePiano(refKey);
+  const phase = currentPhase(data?.phases ?? []);
+  const who = phase?.name === d.phase && phase.gate_status === d.status
+    ? phase.gate_body || phase.gate_sponsors?.join(", ") : undefined;
   // Cancello già in approvazione: non c'è niente da fare, resta una riga discreta (decisione del 12/12/2026).
   if (d.status === "pending") {
     return (
@@ -25,21 +33,20 @@ export function PartiFerme({ refKey, onPlan }: { refKey: string; onPlan?: () => 
       </p>
     );
   }
-  const why = d.status === "rejected" ? t("progetti.ferme.rejected") : t("progetti.ferme.open");
-  // Da chiedere (o da chiedere di nuovo) e chi guarda pianifica: il pulsante dice cosa fare. Altrimenti si guarda il piano.
-  const ask = d.can_ask;
   return (
-    <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2" data-testid="parti-ferme">
-      <span className="flex min-w-0 flex-1 basis-60 flex-col">
-        <span className="font-semibold">{t("progetti.ferme.title", { count: d.held, phase: d.phase })}</span>
-        <span className="text-[12.5px] text-muted">
-          {why}
-          {d.accepted > 0 && ` ${t("progetti.ferme.accepted", { count: d.accepted })}`}
-        </span>
-      </span>
+    <div role="status" className="ux-callout ux-wait max-w-4xl" data-testid="parti-ferme">
+      <div className="min-w-0 flex-1">
+        <div className="ux-signal">{d.status === "rejected" ? t("ux.rejected") : t("ux.open")}</div>
+        <strong className="mt-1 block text-[18px] leading-tight">{t("ux.parts", { count: d.held })}</strong>
+        <p className="mt-1 mb-0 text-[14px] leading-normal">
+          {d.accepted === d.held ? t("ux.accepted") + " " : d.accepted > 0 && t("progetti.ferme.accepted", { count: d.accepted }) + " "}
+          {who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase })}
+        </p>
+      </div>
       {onPlan && (
-        <button type="button" className={`btn touch-44 ${ask ? "btn-primary" : ""}`} onClick={onPlan} data-testid="parti-ferme-piano">
-          {ask ? t("progetti.ferme.ask") : t("progetti.ferme.plan")}
+        <button type="button" className={`btn touch-44 ${d.can_ask ? "btn-primary" : ""}`} onClick={onPlan} data-testid="parti-ferme-piano">
+          {d.can_ask ? t("ux.ask") : t("progetti.ferme.plan")}
+          <span aria-hidden="true">→</span>
         </button>
       )}
     </div>

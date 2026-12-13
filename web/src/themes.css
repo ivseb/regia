@@ -16,26 +16,26 @@
  */
 
 /* ---------------------------------------------------------------- Atlante */
-/* Bianco, nero e un solo blu oltremare. Angoli vivi, regola forte di 2 px. */
+/* Fondo bianco, inchiostro blu, azioni oltremare e ambra per le attese. */
 :root,
 [data-skin="atlante"] {
   color-scheme: light;
   --bg: #ffffff;
-  --fg: #0a0a0a;
-  --muted: #52525b;
-  --rule: #0a0a0a;
-  --hair: #e4e4e7;
-  --accent: #2b3ff2;
+  --fg: #15283d;
+  --muted: #465b73;
+  --rule: #15283d;
+  --hair: #dce4ed;
+  --accent: #3042e8;
   --accent-fg: #ffffff;
-  --sel: #eef0ff;
-  --flag: #c2410c;
-  --ok: #0f7a55;
-  --danger: #b42318;
+  --sel: #edf1ff;
+  --flag: #884e00;
+  --ok: #076c50;
+  --danger: #a8252f;
   --field: #ffffff;
   /* Moduli: fondi, bordi e icone (mai testo piccolo); --chip-ink è l'icona sui quadrati colorati. */
-  --side: #f6f6f9;
+  --side: #f3f6fa;
   --chip-ink: #ffffff;
-  --m-demand: #2b3ff2;
+  --m-demand: #3042e8;
   --m-work: #d0442a;
   --m-budget: #a06900;
   --m-knowledge: #0a8078;
@@ -43,7 +43,7 @@
   --m-grc: #c81e5a;
   --m-arch: #7344d4;
   --m-platform: #5b6474;
-  --radius: 0px;
+  --radius: 7px;
   --rule-strong: 2px;
   --focus-w: 2px;
   --label-weight: 600;

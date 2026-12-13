@@ -358,7 +358,7 @@ export function PhasesPanel({
         <ol className="m-0 flex list-none flex-col p-0">
           {sorted.map((p, i) => (
             <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-2" aria-label={p.name} aria-current={cur?.id === p.id ? "step" : undefined}>
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
+              <div tabIndex={-1} data-rimedio={`project_gate:${refKey}/${p.name}`} className="ux-gate flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
                 <span className="flex min-w-0 items-baseline gap-2 sm:w-56 sm:shrink-0">
                   <span className="font-mono text-[11px] text-muted tabular">{i + 1}</span>
                   <span className="min-w-0 font-semibold break-words">{p.name}</span>

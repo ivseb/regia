@@ -205,11 +205,15 @@ function Applications({ canWrite }: { canWrite: boolean }) {
           <input className="field" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("governance.architecture.nome_codice_o_chiave")} />
         </label>
       </div>
-      {canWrite && <ImportCSV />}
-      {canWrite && <NewApplication />}
+      {canWrite && (
+        <div className="flex flex-wrap items-start gap-3">
+          <NewApplication />
+          <ImportCSV />
+        </div>
+      )}
       <ErrorNote error={apps.error} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse">
+        <table className="tab-schede ux-catalog md:min-w-[760px]">
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.architecture.codice")}</th>
@@ -224,22 +228,22 @@ function Applications({ canWrite }: { canWrite: boolean }) {
           <tbody>
             {apps.data?.items.map((a) => (
               <tr key={a.id} className="border-b border-hair hover:bg-sel/50">
-                <td className="py-2 pr-3 text-[12px] whitespace-nowrap">
+                <td data-l={tr("governance.architecture.codice")} className="py-2 pr-3 text-[12px] whitespace-nowrap">
                   <CatalogId code={a.code} itemKey={a.key} />
                 </td>
-                <td className="px-3 py-2">
-                  <Link to="/e/$key" params={{ key: a.key }} className="font-medium text-fg no-underline hover:underline">
+                <td data-l={tr("governance.requirements.applicazione")} className="px-3 py-2">
+                  <Link to="/e/$key" params={{ key: a.key }} className="touch-44 inline-flex items-center font-semibold text-accent no-underline hover:underline">
                     {a.name}
                   </Link>{" "}
                   <EtichettaTerzeParti origin={a.origin} />
                 </td>
-                <td className="px-3 py-2">{a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
-                <td className="px-3 py-2">
+                <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">{a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
+                <td data-l={tr("governance.riskdetail.criticita")} className="px-3 py-2">
                   <Criticality value={a.criticality} critical={a.supports_critical_function} />
                 </td>
-                <td className="px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
-                <td className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
-                <td className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.joined_into ? <span className="text-muted">{tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}</span> : a.state}</td>
+                <td data-l={tr("governance.architecture.dati")} className="px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
+                <td data-l={tr("governance.devsecops.asset")} className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
+                <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.joined_into ? <span className="text-muted">{tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}</span> : a.state}</td>
               </tr>
             ))}
             {apps.data?.items.length === 0 && (
@@ -280,7 +284,7 @@ function NewApplication() {
   });
   if (!open)
     return (
-      <button className="btn self-start" onClick={() => setOpen(true)}>
+      <button className="btn btn-primary self-start" onClick={() => setOpen(true)}>
         {tn.create("application", tr("governance.requirements.applicazione"))}
       </button>
     );
@@ -379,9 +383,10 @@ function ImportCSV() {
           }}
         />
         <button className="btn" onClick={() => file.current?.click()} disabled={run.isPending}>{tr("governance.architecture.importa_da_csv")}</button>
-        <span className="text-[12px] text-muted">
+        <details className="text-[12.5px] text-muted">
+          <summary className="cursor-pointer py-2">{tr("ux.csv")}</summary>
           <Trans k="governance.architecture.colonne_asset_prova" slots={{ cols: /* i18n-ok: nomi delle colonne del file */ <code className="font-mono">codice; nome; criticita; funzione_critica; classificazione_dati; team; asset</code> }} />
-        </span>
+        </details>
       </div>
       {report && (
         <div className="flex flex-col gap-2 border-l-2 border-accent pl-4">

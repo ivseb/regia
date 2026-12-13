@@ -105,7 +105,7 @@ export function ProjectsPage() {
       )}
       {!onPrograms && !onMap && <MyParts />}
       {!onPrograms && !onMap && <div id="prj-panel-progetti" role="tabpanel" aria-labelledby="prj-tab-progetti" className="flex flex-col gap-4 px-4 py-5 md:px-7">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+        <div className="ux-project-filter flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
           <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
             aria-label={t("progetti.list.filter")} placeholder={t("progetti.list.filter")} className="field w-full min-w-0 sm:w-80" />
           <label className="flex min-h-11 items-center gap-2">
@@ -121,7 +121,7 @@ export function ProjectsPage() {
             {t("progetti.list.includeClosed")}
           </label>
           {q.data && <span className="tabular text-muted" role="status">{t("progetti.list.count", { shown: items.length, n: all.length })}</span>}
-          {(term || attention || held) && <button className="text-accent underline" onClick={() => { setTerm(""); setAttention(false); setHeld(false); }}>{t("progetti.list.reset")}</button>}
+          {(term || attention || held || closed) && <button className="touch-44 font-semibold text-accent underline" onClick={() => { setTerm(""); setAttention(false); setHeld(false); setClosed(false); }}>{t("progetti.list.reset")}</button>}
         </div>
         {all.length === 200 && <p className="m-0 text-muted">{t("progetti.list.max")}</p>}
         {q.error && <ErrorNote error={q.error} />}
@@ -192,13 +192,13 @@ export function ProjectsPage() {
             </table>
             <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.list.title")}>
               {items.map((p) => (
-                <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
+                <li key={p.id} className="ux-project-row flex flex-col gap-1.5 border-b border-hair py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <ItemLink itemKey={p.key} />
                     {ended(p) ? <span className="text-[12.5px] text-muted">{p.state}</span> : <SignalName value={p.signal} className="text-[12.5px]" />}
                   </div>
-                  <GatesWaiting p={p} />
                   <TitleLink itemKey={p.key} title={p.title} />
+                  <GatesWaiting p={p} />
                   <div className="flex items-center gap-2">
                     <ProgressBar percent={p.progress} />
                     <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
@@ -330,7 +330,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
           </table>
           <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={listLabel}>
             {items.map((p) => (
-              <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
+              <li key={p.id} className="ux-project-row flex flex-col gap-1.5 border-b border-hair py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <ItemLink itemKey={p.key} />
                   <SignalName value={p.signal} className="text-[12.5px]" />

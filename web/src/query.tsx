@@ -316,7 +316,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
 
   const listId = `${id}-suggerimenti`;
   return (
-    <form onSubmit={submit} className="relative mx-4 flex flex-wrap border border-rule md:mx-7">
+    <form onSubmit={submit} className="ux-query relative mx-4 flex flex-wrap border border-edge md:mx-7">
       <label htmlFor={id} className="flex items-center border-r border-hair bg-side px-3 text-[12.5px] text-muted">
         {label}
       </label>

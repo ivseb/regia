@@ -30,11 +30,15 @@ test("parti ferme al cancello: quante, per quale fase, e il passo che le sblocca
   await advance(req, p.id, "In esecuzione");
   await page.reload();
   const ferme = page.getByTestId("parti-ferme");
-  await expect(ferme).toContainText(`2 parti sono ferme: aspettano il cancello della fase «${phases[0].name}»`);
-  await expect(ferme).toContainText("L'approvazione del cancello non è ancora stata chiesta");
+  await expect(ferme).toContainText("2 parti aspettano il via");
+  await expect(ferme).toContainText(`«${phases[0].name}»`);
+  await expect(ferme).toContainText("Approvazione da chiedere");
+  await expect(page.getByTestId("lavoro-aree").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("lavoro-aree").getByRole("link", { name: "Apri la parte " + parte.key })).toHaveAttribute("href", "/e/" + parte.key);
   await expect(ferme).toContainText("Una è già stata accettata dalla sua area.");
-  await ferme.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
+  await ferme.getByRole("button", { name: "Chiedi l’approvazione" }).click();
   await expect(page).toHaveURL(/scheda=piano/);
+  await expect(page.getByRole("listitem", { name: phases[0].name, exact: true }).locator("[data-rimedio^=project_gate]").first()).toBeFocused();
   // Nel piano l'avviso resta, senza il pulsante che porta dove si è già.
   await expect(ferme).toBeVisible();
   await expect(ferme.getByRole("button")).toHaveCount(0);

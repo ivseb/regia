@@ -77,7 +77,7 @@ export function DaFare() {
           </Link>
         }
       />
-      <div className="flex flex-col gap-1 px-4 pb-12 md:gap-3 md:px-7">
+      <div className="ux-todo flex flex-col gap-3 px-4 pb-12 md:gap-4 md:px-7">
         <ChiSeiPerRegia todo={data} />
         <ErrorNote error={todo.error} />
         {todo.isPending && <Loading className="text-muted" />}
@@ -246,7 +246,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
   if (items.length < 2) return null;
   return (
-    <nav aria-label={t("dafare.jump")} className="-mx-4 flex shrink-0 gap-x-5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" data-testid="dafare-salti">
+    <nav aria-label={t("dafare.jump")} className="ux-jumps" data-testid="dafare-salti">
       {items.map((x) => (
         <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13.5px] text-fg no-underline hover:text-accent hover:underline md:min-h-7">
           {x.label}

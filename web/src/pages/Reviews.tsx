@@ -235,7 +235,7 @@ export function Questionnaire(p: QuestionnaireProps) {
         if (p.selected && !s.questions.some((q) => p.selected?.has(q.key) && p.evaluation.visible[q.key] !== false)) return null;
         const editable = p.canAnswer(s.key);
         return (
-          <section key={s.key} id={`sezione-${s.key}`} className="flex scroll-mt-24 flex-col gap-4" aria-label={s.title}>
+          <section key={s.key} id={`sezione-${s.key}`} className="flex scroll-mt-44 flex-col gap-4" aria-label={s.title}>
             <div className="flex flex-col gap-1 border-b-2 border-rule pb-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h3 className="m-0 text-[17px] font-bold">{s.title}</h3>
@@ -492,7 +492,7 @@ function QuestionField({
     }
   };
   return (
-    <div id={idPrefix === "q" ? `domanda-${q.key}` : undefined} className={`flex scroll-mt-24 flex-col gap-2 ${prefilled ? "border-l-2 border-accent pl-3" : ""}`}>
+    <div id={idPrefix === "q" ? `domanda-${q.key}` : undefined} tabIndex={-1} data-required-gap={missing && !disabled || undefined} className={`ux-question flex scroll-mt-44 flex-col gap-2 ${prefilled ? "border-l-2 border-accent pl-3" : ""}`}>
       <label id={`${id}-label`} htmlFor={["text", "number", "date"].includes(q.type) ? id : undefined} className="flex flex-col gap-0.5">
         <span className="text-[14.5px] leading-snug font-semibold">
           {q.label}
@@ -825,7 +825,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
       <div className="flex flex-col gap-8 px-4 pb-12 md:px-7 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6 lg:max-w-[760px]">
           {/* Avanzamento sempre visibile: sul telefono resta in alto mentre si scorre. */}
-          <div className="sticky top-[49px] z-30 -mx-4 flex flex-col gap-1.5 border-b border-hair bg-bg px-4 py-2 md:top-0 md:mx-0 md:px-0">
+          <div className="sticky top-[53px] z-30 -mx-4 flex flex-col gap-1.5 border-b border-hair bg-bg px-4 py-2 md:top-0 md:mx-0 md:px-0">
             <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
               <span className="tabular">
                 <span className="font-semibold">{evaluation.answered}</span>/{evaluation.total} {t("lavoro.reviews.answers")}
@@ -841,7 +841,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
                 const st = evaluation.sections[s.key];
                 if (!st?.visible || (selected && !s.questions.some((q) => selected.has(q.key) && evaluation.visible[q.key] !== false))) return null;
                 return (
-                  <a key={s.key} href={`#sezione-${s.key}`} className="shrink-0 border border-hair px-2 py-1 text-[12px] text-fg no-underline">
+                  <a key={s.key} href={`#sezione-${s.key}`} className="ux-review-tab inline-flex min-h-11 shrink-0 items-center gap-2 border border-hair px-2 py-1 text-[13px] text-fg no-underline">
                     {s.title} <span className="font-mono text-muted tabular">{st.answered}/{st.total}</span>
                   </a>
                 );
@@ -871,6 +871,13 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               <button type="button" className="btn" aria-pressed={!!selected} onClick={() => setBatch(selected ? undefined : { review: reviewKey, keys: mine })}>
                 {selected ? t("lavoro.disaccordo.tutte") : t("lavoro.disaccordo.mie", { n: mine.length })}
               </button>
+              {mine.length > 0 && (
+                <button className="btn btn-primary" type="button" onClick={() => {
+                  const first = document.getElementById("domanda-" + mine[0]);
+                  first?.focus({ preventScroll: true });
+                  first?.scrollIntoView({ block: "start" });
+                }}>{t("ux.nextRequired")} <span aria-hidden="true">↓</span></button>
+              )}
               {selected && <span className="text-muted" role="status">{t("lavoro.disaccordo.restano", { n: mine.length })}</span>}
             </div>
           )}

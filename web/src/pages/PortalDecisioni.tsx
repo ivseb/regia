@@ -39,15 +39,18 @@ export function DaDecidereHome() {
   return (
     <>
     {sole.map((i) => <Riquadro key={i.step_id} item={i} onDone={() => undefined} />)}
-    <section className="flex flex-col gap-3 border-l-4 border-accent bg-sel/40 py-3 pr-3 pl-4" aria-label={t("portale.decisioni.home.title")} data-testid="portale-da-decidere">
-      <h2 className="m-0 text-[20px] font-bold">{t("portale.decisioni.home.title")}</h2>
+    <section className="ux-panel ux-wait flex flex-col gap-2" aria-label={t("portale.decisioni.home.title")} data-testid="portale-da-decidere">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="ux-signal m-0">{t("portale.decisioni.home.title")}</h2>
+        <span className="ux-tag">{items.length}</span>
+      </div>
       <p className="m-0 text-[14px] text-muted">{t("portale.decisioni.home.intro")}</p>
       <ul className="m-0 flex list-none flex-col gap-0 p-0">
         {items.map((i) => (
           <li key={i.step_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hair py-2.5">
             <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-              <span className="font-semibold">
-                <span className="font-mono text-[12.5px] text-muted">{i.element_key}</span> {i.title}
+              <span className="text-[17px] font-bold">
+                <span className="block text-[12.5px] font-medium text-muted">{i.element_key}</span> {i.title}
               </span>
               <span className="text-[13px] text-muted">{i.stage}</span>
               {i.amount_cents != null && <span className="text-[13px] tabular">{t("portale.decisioni.home.amount", { amount: moneyExact(i.amount_cents) })}</span>}
@@ -117,7 +120,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
     </button>
   );
   return (
-    <section className="flex flex-col gap-3 border-l-4 border-accent bg-sel/40 py-3 pr-3 pl-4" aria-label={t("portale.decisioni.title")} data-testid="portale-decisione">
+    <section className="ux-panel ux-wait flex flex-col gap-2" aria-label={t("portale.decisioni.title")} data-testid="portale-decisione">
       <h2 className="m-0 text-[20px] font-bold">{t("portale.decisioni.title")}</h2>
       <dl className="m-0 flex flex-col text-[14px]">
         <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">

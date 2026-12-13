@@ -98,10 +98,12 @@ function Fai({ d, primary }: { d: Decisione; primary: boolean }): ReactNode {
 export function DeciderePage() {
   const [per, setPer] = useState<Gruppo>("urgenza");
   const [mine, setMine] = useState(false);
+  const [filter, setFilter] = useState("");
   const q = useQuery({ queryKey: ["pannelli", "decisioni", mine], queryFn: () => pannelliApi.decisioni({ mine }), placeholderData: keepPreviousData });
   const d = q.data;
   const gruppi = useMemo<{ key: string; title: string; items: Decisione[] }[]>(() => {
-    const items = d?.items ?? [];
+    const query = filter.trim().toLocaleLowerCase();
+    const items = (d?.items ?? []).filter((x) => [x.application, x.service, x.team, x.supplier].join(" ").toLocaleLowerCase().includes(query));
     if (per === "urgenza") {
       return [
         { key: "vicine", title: tr("pannelli.dec.vicine"), items: items.filter((x) => x.urgent) },
@@ -113,7 +115,7 @@ export function DeciderePage() {
     const by = new Map<string, Decisione[]>();
     for (const x of items) by.set(nome(x), [...(by.get(nome(x)) ?? []), x]);
     return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([title, list]) => ({ key: title, title, items: list }));
-  }, [d, per]);
+  }, [d, per, filter]);
   return (
     <Pannello title={tr("pannelli.decidere")} testid="pannello-decidere">
       <ErrorNote error={q.error} />
@@ -121,7 +123,7 @@ export function DeciderePage() {
       {d && (
         <>
           <div className="flex flex-col gap-4">
-            <p className="m-0 max-w-[70ch] text-[16px] text-muted" data-testid="decidere-riepilogo">
+            <p className="ux-panel m-0 text-[16px] text-muted" data-testid="decidere-riepilogo">
               {d.total === 0 ? (
                 tr(mine ? "pannelli.dec.vuoto_miei" : "pannelli.dec.vuoto")
               ) : d.items.length === 0 ? (
@@ -142,6 +144,10 @@ export function DeciderePage() {
               </div>
             )}
           </div>
+          {(d.items.length > 1 || filter) && (
+            <input type="search" className="field max-w-xl" placeholder={tr("ux.findService")} aria-label={tr("ux.findService")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          )}
+          {filter && gruppi.length === 0 && <p role="status" className="text-muted">{tr("ux.none")}</p>}
           {gruppi.map((g) => (
             <Sezione key={g.key} title={g.title}>
               <ul className="m-0 list-none p-0">
@@ -149,7 +155,7 @@ export function DeciderePage() {
                   const r = racconta(x);
                   const quandoTesto = scadenza(x);
                   return (
-                    <li key={x.id} data-testid="decisione" data-codice={x.code} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3.5 md:grid-cols-[180px_minmax(0,1fr)_auto]">
+                    <li key={x.id} data-testid="decisione" data-codice={x.code} data-urgent={x.urgent || undefined} className="ux-decision grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3.5 md:grid-cols-[180px_minmax(0,1fr)_auto]">
                       <span className="min-w-0">
                         <NomeServizio name={x.service} app={x.application_ref} title={x.application} />
                         <span className="block text-[13px] text-muted">{x.application && x.application !== x.service ? x.application : x.supplier ?? x.team ?? ""}</span>

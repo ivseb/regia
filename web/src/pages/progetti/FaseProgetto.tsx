@@ -1,16 +1,16 @@
 // Testata del progetto: la fase del piano in cui si è (verifica di usabilità, P1). Le fasi del piano sono quelle che il
 // processo regolato governa: «Sviluppo, 4 di 7» con il suo cancello e chi decide. Lo stato del ciclo di vita
 // («In pianificazione») resta un'etichetta, accanto, e «Avvia l'esecuzione» un'azione secondaria.
-import { useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type Phase } from "../../projectsApi";
+import { usePiano } from "./LavoroAree";
+import { type Phase } from "../../projectsApi";
 import { date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { currentPhase, daysSince } from "./PhaseControls";
 import { PrenotaProssima } from "../agenda/AgendaElemento";
 
-export function FaseProgetto({ refKey, onPlan }: { refKey: string; onPlan: () => void }) {
+export function FaseProgetto({ refKey, onPlan, highlighted }: { refKey: string; highlighted?: string; onPlan: () => void }) {
   const t = useT();
-  const q = useQuery({ queryKey: projectKeys.plan(refKey), queryFn: () => projectsApi.plan(refKey), retry: false, staleTime: 15_000 });
+  const q = usePiano(refKey);
   const phases = [...(q.data?.phases ?? [])].sort((a, b) => a.ordinal - b.ordinal);
   if (phases.length === 0) return null;
   const cur = currentPhase(phases);
@@ -27,8 +27,8 @@ export function FaseProgetto({ refKey, onPlan }: { refKey: string; onPlan: () =>
         <span className="text-muted">{cur ? t("progetti.head.phase") : t("progetti.head.phaseDone")}</span>
         <span className="font-semibold">{shown.name}</span>
         <span className="font-mono text-[12px] text-muted tabular">{t("progetti.head.of", { n: idx + 1, total: phases.length })}</span>
-        <span className="text-[12.5px] text-muted">{gateText(t, shown)}</span>
-        <button type="button" className="text-[12.5px] text-accent underline" onClick={onPlan}>
+        {(highlighted !== shown.name || shown.gate_meeting_at) && <span className="text-[12.5px] text-muted">{gateText(t, shown)}</span>}
+        <button type="button" className="ml-auto min-h-6 font-semibold text-accent hover:underline" onClick={onPlan}>
           {t("progetti.head.toPlan")}
         </button>
       </p>

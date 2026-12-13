@@ -1,3 +1,4 @@
+import { TabRail } from "../../TabRail";
 import { Select } from "../../select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -342,19 +343,21 @@ function Editor({
       <ErrorNote error={save.error} />
       <ErrorNote error={serverError} />
 
-      <div role="tablist" aria-label={t("configurazione.qEditor.sezioniDellEditor")} className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-hair">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={current === t}
-            className={`-mb-px shrink-0 border-b-2 px-0.5 py-2 ${current === t ? "border-accent font-semibold text-accent" : "border-transparent text-fg hover:text-accent"}`}
-            onClick={() => setTab(t)}
-          >
-            {TAB_NAMES[t]}
-          </button>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("configurazione.qEditor.sezioniDellEditor")} className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-hair">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={current === t}
+              className={`-mb-px shrink-0 border-b-2 px-0.5 py-2 ${current === t ? "border-accent font-semibold text-accent" : "border-transparent text-fg hover:text-accent"}`}
+              onClick={() => setTab(t)}
+            >
+              {TAB_NAMES[t]}
+            </button>
+          ))}
+        </div>
+      </TabRail>
 
       {canEdit && findings.length > 0 && (current === "struttura" || current === "punteggio" || current === "regole") && <FindingList findings={findings} go={go} />}
 

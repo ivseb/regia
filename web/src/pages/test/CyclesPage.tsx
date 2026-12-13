@@ -33,6 +33,9 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const [creating, setCreating] = useState(false);
   const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: (s: CyclesSearch) => ({ ...s, ...patch }), replace: true });
   const my = mine.data?.items ?? [];
+  const [issuesOnly, setIssuesOnly] = useState(false);
+  const cycles = list.data?.items ?? [];
+  const issues = cycles.filter((c) => c.counts.failed > 0 || c.counts.blocked > 0);
   return (
     <div>
       <PageHeader
@@ -109,9 +112,14 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
         <ErrorNote error={list.error ?? mine.error} />
         {list.data && (
           <section className="flex flex-col gap-2" aria-label={t("testing.cycles.list")}>
-            {list.data.items.length === 0 && <p className="m-0 text-muted">{t("testing.cycles.empty")}</p>}
+            <div className="ux-switch" role="group" aria-label={t("testing.cycles.list")}>
+              <button type="button" aria-pressed={!issuesOnly} onClick={() => setIssuesOnly(false)}>{t("ux.allCycles")} · {cycles.length}</button>
+              <button type="button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly(true)}>{t("ux.testIssues")} · {issues.length}</button>
+            </div>
+            {cycles.length === 0 && <p className="m-0 text-muted">{t("testing.cycles.empty")}</p>}
+            {cycles.length > 0 && issuesOnly && !issues.length && <p role="status" className="m-0 text-muted">{t("ux.none")}</p>}
             <ul className="m-0 flex list-none flex-col p-0">
-              {list.data.items.map((c) => (
+              {(issuesOnly ? issues : cycles).map((c) => (
                 <CycleRow key={c.id} c={c} />
               ))}
             </ul>
@@ -130,7 +138,7 @@ function CycleRow({ c }: { c: CycleBrief }) {
     <li className="grid gap-x-4 gap-y-1 border-b border-hair py-2.5 md:grid-cols-[minmax(0,1fr)_16rem]">
       <span className="flex min-w-0 flex-col">
         <span className="flex flex-wrap items-baseline gap-2">
-          <Link to="/test/cicli/$id" params={{ id: c.id }} className="font-medium text-fg no-underline hover:underline">
+          <Link to="/test/cicli/$id" params={{ id: c.id }} className="inline-flex min-h-8 items-center font-semibold text-accent no-underline hover:underline">
             {c.name}
           </Link>
           {c.origin === "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.origin.import")}</span>}

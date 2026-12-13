@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Politica centrale della pipeline (DevSecOps, fase 3; replica/devsecops.md §3.3): quali controlli
 // sono obbligatori, e in quale modalità, per ogni classe di applicazione. Si modifica con una
 // matrice classi × controlli, con l'anteprima di quante applicazioni e servizi cambiano stato.
@@ -195,20 +196,22 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
         path={crumbs("configuration", "devsecops", "policy")}
         title={tr("governance.pipelinepolicy.politica_della_pipeline")}
       />
-      <div role="tablist" aria-label={tr("governance.compliance.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            to="/configurazione/devsecops/politica"
-            search={{ tab: t.key }}
-            role="tab"
-            aria-selected={tab === t.key}
-            className={`shrink-0 pb-2.5 no-underline ${tab === t.key ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={tr("governance.compliance.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {TABS.map((t) => (
+            <Link
+              key={t.key}
+              to="/configurazione/devsecops/politica"
+              search={{ tab: t.key }}
+              role="tab"
+              aria-selected={tab === t.key}
+              className={`shrink-0 pb-2.5 no-underline ${tab === t.key ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       <div className="flex max-w-6xl flex-col gap-7 px-4 py-6 pb-10 md:px-7">
         <ErrorNote error={st.error} />
         {st.isPending && <Loading className="m-0 text-muted" />}

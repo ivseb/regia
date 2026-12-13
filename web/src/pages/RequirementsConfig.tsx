@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Configurazione → Requisiti (piano, passi 5 e 6): cataloghi versionati con le baseline e
 // l'anteprima delle loro condizioni sulle applicazioni; livelli di rischio residuo e
 // politica di approvazione delle deroghe a soglie. Il catalogo si modifica con l'editor
@@ -48,20 +49,22 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
           </a>
         }
       />
-      <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {tabs.map(([k, l]) => (
-          <Link
-            key={k}
-            to="/configurazione/requisiti"
-            search={{ tab: k }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {l}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {tabs.map(([k, l]) => (
+            <Link
+              key={k}
+              to="/configurazione/requisiti"
+              search={{ tab: k }}
+              role="tab"
+              aria-selected={tab === k}
+              className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {l}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       <div className="px-4 py-5 md:px-7">
         <ErrorNote error={cfg.error} />
         {cfg.data && tab === "cataloghi" && <Catalogs cfg={cfg.data} selected={catalog} />}

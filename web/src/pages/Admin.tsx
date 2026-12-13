@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Configurazione → Persone e accessi (piano, passo 15): membri, inviti, sospensioni,
 // reimpostazione di password e MFA, ruoli personalizzati, gruppi, ruoli sugli oggetti e
 // politica di sicurezza. Serve tenant.admin. Le regole stanno nel backend
@@ -83,20 +84,22 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   return (
     <>
       <PageHeader path={t("configurazione.path.people")} title={t("configurazione.admin.personeEAccessi")} />
-      <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {ADMIN_TABS.map((k) => (
-          <Link
-            key={k}
-            to="/configurazione/persone"
-            search={{ tab: k }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {TAB_LABELS[k]}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {ADMIN_TABS.map((k) => (
+            <Link
+              key={k}
+              to="/configurazione/persone"
+              search={{ tab: k }}
+              role="tab"
+              aria-selected={tab === k}
+              className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {TAB_LABELS[k]}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       {tab === "membri" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
           <span>{t("chifacosa.question")}</span>

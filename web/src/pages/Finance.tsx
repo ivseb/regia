@@ -113,10 +113,10 @@ function Td({ children, right, mono, hide, className, colSpan }: { children?: Re
   );
 }
 
-function Table({ head, children, empty }: { head: ReactNode; children: ReactNode; empty?: string }) {
+function Table({ head, children, empty, cards = false }: { cards?: boolean; head: ReactNode; children: ReactNode; empty?: string }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[13px] tabular">
+      <table className={`w-full border-collapse text-[13px] tabular ${cards ? "ux-budgets" : ""}`}>
         <thead>
           <tr className="label">{head}</tr>
         </thead>
@@ -250,7 +250,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               </Select>
             </Field>
             {fy && (
-              <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2">
+              <dl className="ux-money m-0">
                 {(
                   [
                     ["envelope", t("budget.fin.fy.envelope"), money(fy.envelope_cents, cur)],
@@ -305,7 +305,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               {t("budget.fin.submittedOnly", { n: submitted.length })}
             </label>
           )}
-          <Table
+          <Table cards
             head={
               <>
                 <Th>{t("budget.fin.elemento")}</Th>
@@ -330,9 +330,9 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                     <span className="min-w-0 break-words">{b.element_title}</span>
                   </span>}
                 </Td>
-                <Td mono>{versionLabel(b.version, b.kind)}</Td>
+                <Td mono><span className="mr-2 font-sans text-muted md:hidden">{t("budget.fin.versione")}</span>{versionLabel(b.version, b.kind)}</Td>
                 <Td><Status s={b.status} /><OutcomeTag b={b as WithOutcome} /></Td>
-                <Td right mono>{money(b.total_cents, cur)}</Td>
+                <Td right mono><span className="mr-2 font-sans text-muted md:hidden">{t("budget.fin.totale")}</span>{money(b.total_cents, cur)}</Td>
                 <Td right mono hide="hidden md:table-cell">{b.effective_cents !== b.total_cents ? money(b.effective_cents, cur) : "—"}</Td>
                 <Td hide="hidden xl:table-cell">{b.approved_by ? `${b.approved_by} · ${date(b.approved_at)}` : "—"}</Td>
               </tr>
@@ -1200,7 +1200,7 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
       {run && (
         <section className="flex flex-col gap-3" aria-live="polite">
           <SectionTitle aside={<Status s={run.status} />}>{t("budget.fin.outcomeOf", { name: run.file_name })}</SectionTitle>
-          <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2">
+          <dl className="ux-money m-0">
             {(
               [
                 ["rows", t("budget.fin.rowsCap"), run.rows_total],

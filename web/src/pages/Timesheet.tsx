@@ -175,7 +175,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
             onDecline={(p) => setDeclining({ member: p.member_id, week: p.week, name: p.member })} />
         )}
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="ux-panel flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-1" role="group" aria-label={t("lavoro.timesheet.week")}>
             <button className="btn px-2.5 py-1.5" aria-label={t("lavoro.timesheet.prevWeek")} onClick={() => go(addDays(week, -7))}>
               ←
@@ -605,7 +605,7 @@ function DayView({ d, rows, day, onDay, editable, onCommit }: { d: TS; rows: TSR
   const l = dayLabel(x.date);
   return (
     <div ref={root} className="flex flex-col gap-3">
-      <div role="tablist" aria-label={t("lavoro.timesheet.days")} className="grid grid-cols-7 gap-1">
+      <div role="tablist" aria-label={t("lavoro.timesheet.days")} className="ux-days grid grid-cols-7 gap-1">
         {d.days.map((y, i) => {
           const dl = dayLabel(y.date);
           return (
@@ -614,7 +614,7 @@ function DayView({ d, rows, day, onDay, editable, onCommit }: { d: TS; rows: TSR
               role="tab"
               aria-selected={day === i}
               onClick={() => onDay(i)}
-              className={`flex min-h-[52px] flex-col items-center justify-center border px-0.5 text-[12px] ${day === i ? "border-fg bg-fg text-bg" : y.total ? "tinta m-work border-hair" : "border-hair"} ${!y.workday || y.holiday ? "opacity-70" : ""}`}
+              className={`flex min-h-[52px] flex-col items-center justify-center border px-0.5 text-[12px] ${day === i ? "border-fg bg-fg text-bg" : y.total ? "tinta m-work border-hair" : "border-hair"} ${day !== i && (!y.workday || y.holiday) ? "ux-off" : ""}`}
             >
               <span className="label">{dl.name}</span>
               <span className="font-mono tabular">{dl.num}</span>

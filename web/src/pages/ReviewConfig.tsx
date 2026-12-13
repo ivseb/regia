@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 import { EntitySelect, Select } from "../select";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -49,20 +50,22 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
           </>
         }
       />
-      <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {tabs.map(([k, l]) => (
-          <Link
-            key={k}
-            to="/configurazione/valutazioni"
-            search={{ tab: k }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {l}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {tabs.map(([k, l]) => (
+            <Link
+              key={k}
+              to="/configurazione/valutazioni"
+              search={{ tab: k }}
+              role="tab"
+              aria-selected={tab === k}
+              className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {l}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       <div className="px-4 py-5 md:px-7">
         <ErrorNote error={cfg.error} />
         {cfg.data && tab === "team" && <Teams cfg={cfg.data} />}

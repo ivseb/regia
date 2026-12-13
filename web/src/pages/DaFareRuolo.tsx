@@ -135,7 +135,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         className="touch-44 flex max-w-full min-w-0 shrink-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
         onClick={() => setOpen(true)}
       >
-        <span className="min-w-0 truncate text-[13px]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
+        <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
         <span className="shrink-0 text-[13px] text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
       </button>
     );

@@ -30,23 +30,29 @@ export function MyWork() {
   const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine });
   const [logFor, setLogFor] = useState<{ key: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const workIds = useMemo(() => (mine.data?.items ?? []).filter((i) => workTypes.isWork(i.type)).map((i) => i.id), [mine.data, workTypes]);
+  const [filter, setFilter] = useState("");
+  const term = filter.trim().toLocaleLowerCase();
+  const visible = useMemo(() => (mine.data?.items ?? []).filter((it) =>
+    (showDone || (it.category !== "done" && it.category !== "cancelled")) &&
+    [it.key, it.title, it.state, it.space, it.sprint].join(" ").toLocaleLowerCase().includes(term)), [mine.data, term, showDone]);
+  const workIds = useMemo(() => visible.filter((i) => workTypes.isWork(i.type)).map((i) => i.id), [visible, workTypes]);
   const selection = useSelection(workIds);
   const groups = useMemo(() => {
     const byCat = new Map<string, Map<string, MyItem[]>>();
-    for (const it of mine.data?.items ?? []) {
+    for (const it of visible) {
       const cat = ORDER.includes(it.category) ? it.category : "";
       let states = byCat.get(cat);
       if (!states) byCat.set(cat, (states = new Map()));
       states.set(it.state, [...(states.get(it.state) ?? []), it]);
     }
     return ORDER.filter((c) => byCat.has(c)).map((c) => ({ cat: c, states: [...byCat.get(c)!.entries()] }));
-  }, [mine.data]);
+  }, [visible]);
   const open = (mine.data?.items ?? []).filter((i) => i.category !== "done" && i.category !== "cancelled").length;
   const plan = useMemo(() => {
     const have = new Set((mine.data?.items ?? []).map((i) => i.id));
-    return (mine.data?.plan ?? []).filter((p) => !have.has(p.id));
-  }, [mine.data]);
+    return (mine.data?.plan ?? []).filter((p) => !have.has(p.id) &&
+      [p.key, p.title, p.project, p.project_title, p.state].join(" ").toLocaleLowerCase().includes(term));
+  }, [mine.data, term]);
   return (
     <>
       <PageHeader path={t("lavoro.mywork.path")} title={t("lavoro.mywork.title")} />
@@ -62,9 +68,12 @@ export function MyWork() {
           {workIds.length > 0 && <span className="text-[12.5px] text-muted">{t("lavoro.mywork.selectHint")}</span>}
         </p>
         <ErrorNote error={mine.error} />
-        {groups
-          .filter((g) => showDone || (g.cat !== "done" && g.cat !== "cancelled"))
-          .map((g) => (
+        {(filter || visible.length > 1 || plan.length > 1) && (
+          <input type="search" className="field max-w-xl" value={filter} onChange={(e) => setFilter(e.target.value)}
+            aria-label={t("ux.findTask")} placeholder={t("ux.findTask")} />
+        )}
+        {term && !visible.length && !plan.length && <p role="status" className="text-muted">{t("ux.none")}</p>}
+        {groups.map((g) => (
             <section key={g.cat || "altro"} aria-label={t(CATEGORY[g.cat] ?? "lavoro.mywork.cat.other")} className="flex flex-col gap-3">
               <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">{t(CATEGORY[g.cat] ?? "lavoro.mywork.cat.noStage")}</h2>
               {g.states.map(([state, items]) => (
@@ -105,7 +114,7 @@ export function MyWork() {
                           {it.due && <span className="tabular">{t("lavoro.mywork.dueBy", { date: date(it.due) })}</span>}
                           <span>{tn.name(it.type, it.type_name)}</span>
                           {(workTypes.isWork(it.type) || PLAN.has(it.type)) && it.category !== "done" && (
-                            <button className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor(it)}>
+                            <button className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor(it)}>
                               {t("lavoro.mywork.hours")}
                             </button>
                           )}
@@ -117,7 +126,7 @@ export function MyWork() {
               ))}
             </section>
           ))}
-        {mine.data && open === 0 && plan.length === 0 && <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>}
+        {mine.data && !term && open === 0 && plan.length === 0 && <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>}
         {/* L17: la prima parte è vuota ma il lavoro c'è, nei progetti: lo dice e porta lì. */}
         {mine.data && open === 0 && plan.length > 0 && (
           <p className="m-0 text-muted" data-testid="mywork-solo-progetti">
@@ -144,7 +153,7 @@ export function MyWork() {
                       {it.project_title}
                     </Link>
                     <span>{it.state ? stateName(it.state) : "—"}</span>
-                    <button className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor({ key: it.key })}>
+                    <button className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor({ key: it.key })}>
                       {t("lavoro.mywork.hours")}
                     </button>
                   </span>

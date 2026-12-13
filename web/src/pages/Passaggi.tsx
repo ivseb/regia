@@ -55,14 +55,16 @@ export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) =>
  * I passaggi che escono o tornano indietro stanno nel menu «Altro». Restano pulsanti «Riprendi» (è il modo di uscire
  * da una sospensione) e quelli fermi per un controllo: sotto il pulsante c'è il rimedio.
  */
-export const vaInAltro = (x: Passaggio) => x.forward === false && !x.back && (x.blocked.length === 0 || !!x.can_override);
+export const vaInAltro = (x: Passaggio, gateFirst = false) =>
+  (x.forward === false && !x.back && (x.blocked.length === 0 || !!x.can_override)) ||
+  (gateFirst && x.forward !== false && !x.override && !x.back && !x.blocked.length && !warningsOf(x).length);
 
 /** quietForward: il passaggio in avanti non è il pulsante in evidenza (nel progetto «Avvia l'esecuzione» è secondario: prima viene la fase del piano). */
 /**
  * quietInMenu: i passaggi in uscita o all'indietro («Sospendi», «Annulla il progetto») non sono pulsanti in testata:
  * stanno nel menu «Altro», che li chiama con menuPick, e qui si apre la stessa conferma dei pulsanti.
  */
-export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, exits = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; /** I passaggi sono il modo di uscire da una fase fuori percorso: pulsanti pieni, senza la riga dei passaggi all'indietro. */ exits?: boolean; menuPick?: { to: string; n: number } | null }) {
+export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, gateFirst = false, exits = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; gateFirst?: boolean; /** I passaggi sono il modo di uscire da una fase fuori percorso: pulsanti pieni, senza la riga dei passaggi all'indietro. */ exits?: boolean; menuPick?: { to: string; n: number } | null }) {
   const tr = useT();
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
@@ -115,7 +117,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuPick?.n]);
   // «Riprendi» (back) resta un pulsante: è il modo di uscire da «Sospeso».
-  const inMenu = (x: Passaggio) => quietInMenu && vaInAltro(x) && !x.override;
+  const inMenu = (x: Passaggio) => quietInMenu && vaInAltro(x, gateFirst) && !x.override;
   const doneNote = done && (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">{done}</p>
   );
@@ -147,10 +149,11 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     if (l) lineCount.set(l.text, (lineCount.get(l.text) ?? 0) + 1);
   }
   const shared = [...lineCount].filter(([, n]) => n > 1).map(([text]) => text);
-  return (
-    <div className="flex flex-col gap-2">
-      {doneNote}
-      {shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
+  // Nelle richieste che avanzano col progetto, separiamo l'intervento d'ufficio dal lavoro ordinario.
+  // Restano visibili il motivo del blocco e il collegamento al progetto che lo risolve.
+  const overrideOnly = request && detail.project_led && shown.length > 0 &&
+    shown.every((x) => x.can_override && x.blocked.length > 0 && !waitsOnlyProject(x));
+  const buttons = shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
         {/* Un passaggio che aspetta solo il progetto della richiesta non ha pulsante: lo fa il progetto; sotto resta il motivo. */}
         {(primaryFirst(shown) as Passaggio[]).filter((t) => t !== rev?.close && !waitsOnlyProject(t)).map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
@@ -217,7 +220,16 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
             </div>
           </details>
         )}
-      </div>}
+      </div>;
+  return (
+    <div className="flex flex-col gap-2">
+      {doneNote}
+      {overrideOnly ? (
+        <details className="text-[13px]">
+          <summary className="min-h-9 w-fit cursor-pointer py-2 font-semibold text-flag">{tr("ux.override")}</summary>
+          {buttons}
+        </details>
+      ) : buttons}
       {shown.some((t) => t.blocked.length > 0) && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
           {shown

@@ -1,6 +1,7 @@
 // Architettura → Continuità (docs/sviluppo/continuita.md, «Interfaccia»): riepilogo e il «cosa
 // manca» con le incoerenze raggruppate per gravità, ognuna con la frase, l'azione diretta e il
 // lavoro da creare nel team. Filtri per capability, team e tipo nella query string.
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EntitySelect, Select } from "../../select";
@@ -23,7 +24,9 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   const set = (patch: Partial<ContinuitySearch>) =>
     nav({ to: "/architettura/continuita", search: (s: ContinuitySearch) => ({ ...s, ...patch }) as ContinuitySearch, replace: true });
   const d = ov.data;
-  const filtered = !!(search.capability || search.team || search.tipo);
+  const [high, setHigh] = useState(false);
+  const issues = (d?.issues ?? []).filter((issue) => !high || issue.severity === "high");
+  const filtered = high || !!(search.capability || search.team || search.tipo);
   return (
     <EaPage active="continuita" title={t("continuita.title")}>
       <ContinuityNav active="panoramica" />
@@ -37,9 +40,13 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
         <>
           <SummaryBlock s={d.summary} />
           <section className="flex flex-col gap-3" aria-label={t("continuita.missing.title")}>
-            <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.missing.count", { count: d.issues.length })}</span>}>
+            <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.missing.count", { count: issues.length })}</span>}>
               {t("continuita.missing.title")}
             </SectionTitle>
+            <label className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold">
+              <input type="checkbox" checked={high} onChange={(e) => setHigh(e.target.checked)} />
+              {t("ux.highOnly")}
+            </label>
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex w-full flex-col gap-1 sm:w-56">
                 <span className="label">{t("continuita.filter.capability")}</span>
@@ -76,13 +83,13 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
                 </Select>
               </label>
               {filtered && (
-                <button type="button" className="btn" onClick={() => nav({ to: "/architettura/continuita", search: {}, replace: true })}>
+                <button type="button" className="btn" onClick={() => { setHigh(false); void nav({ to: "/architettura/continuita", search: {}, replace: true }); }}>
                   {t("continuita.filter.clear")}
                 </button>
               )}
             </div>
-            {d.issues.length === 0 && <p className="m-0 text-muted">{filtered ? t("continuita.missing.noneFiltered") : t("continuita.missing.none")}</p>}
-            {groupBySeverity(d.issues).map((g) => (
+            {issues.length === 0 && <p className="m-0 text-muted">{filtered ? t("continuita.missing.noneFiltered") : t("continuita.missing.none")}</p>}
+            {groupBySeverity(issues).map((g) => (
               <div key={g.severity} className="flex flex-col">
                 <h4 className="label m-0 mt-2 flex items-baseline gap-2">
                   <SeverityLabel severity={g.severity} />
@@ -114,11 +121,11 @@ function SummaryBlock({ s }: { s: Summary }) {
     { label: t("continuita.summary.plansMissing"), value: s.plans_missing, warn: s.plans_missing > 0 },
   ];
   return (
-    <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 border-y-2 border-rule py-4 sm:grid-cols-4 lg:grid-cols-7">
+    <dl className="m-0 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
       {cells.map((c) => (
-        <div key={c.label} className={`flex flex-col border-l-4 pl-3 ${c.warn ? "border-flag" : "border-hair"}`}>
+        <div key={c.label} className={`ux-metric flex flex-col justify-between gap-2 ${c.warn ? "ux-wait" : ""}`}>
           <dt className="label">{c.label}</dt>
-          <dd className="m-0 font-mono text-[26px] leading-none font-bold tabular">{c.value}</dd>
+          <dd className="m-0 text-[22px] leading-none font-bold tabular">{c.value}</dd>
         </div>
       ))}
     </dl>

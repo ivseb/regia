@@ -232,7 +232,7 @@ function YearSummary({ year, cur, finance }: { year: YearTotals; cur: string; fi
   const n = year.unassigned.length;
   return (
     <section aria-label={t("budget.plafond.year.label")} className="flex flex-col gap-2" data-testid="year-totals">
-      <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2">
+      <dl className="ux-money m-0">
         {(
           [
             ["envelope", t("budget.plafond.year.envelope"), year.envelope_cents != null ? mny(year.envelope_cents, cur) : "—"],
@@ -247,7 +247,7 @@ function YearSummary({ year, cur, finance }: { year: YearTotals; cur: string; fi
         ))}
       </dl>
       {n > 0 && (
-        <div className="flex max-w-3xl flex-col gap-1 border-l-2 border-flag pl-3" data-testid="unassigned-budgets">
+        <div className="ux-panel ux-wait flex max-w-3xl flex-col gap-1" data-testid="unassigned-budgets">
           <p className="m-0 text-[13px] font-semibold">{t("budget.plafond.unassigned.title", { amount: mny(year.unassigned_cents, cur), count: n })}</p>
           <p className="m-0 text-[12.5px] text-muted">{t("budget.plafond.unassigned.help")}</p>
           <ul className="m-0 flex list-none flex-col p-0">

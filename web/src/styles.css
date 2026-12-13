@@ -2,6 +2,7 @@
    themes.css; i font si caricano solo se scelti (appearance.ts): nessuna richiesta esterna. */
 @import "tailwindcss";
 @import "./themes.css";
+@import "./experience.css";
 
 /* Prima che parta il JS (che risolve "sistema" in chiaro o scuro) il fondo segue il sistema,
    così chi usa il tema scuro non vede un lampo bianco. */
@@ -63,7 +64,7 @@
 
 @layer base {
   html, body { background: var(--bg); color: var(--fg); }
-  body { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
   :focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 2px; }
   ::selection { background: var(--accent); color: var(--accent-fg); }
   /* Bersagli di almeno 24 px (WCAG 2.2, 2.5.8): caselle e opzioni. */
@@ -116,8 +117,6 @@
     .decisioni { display: flex; flex-wrap: wrap; }
     .decisioni > .btn { white-space: nowrap; }
   }
-  /* «+ Crea» flottante sul telefono: mai sopra una finestra di dialogo aperta (le sue azioni sono in basso). */
-  body:has([role="dialog"]) [data-crea-flottante] { display: none; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 
@@ -309,11 +308,6 @@
     .spiega-btn { width: 44px; height: 44px; margin-block: -10px; }
   }
 }
-
-/* «+ Crea» del telefono: esce di scena mentre si scorre in giù (shell.tsx). */
-.crea-flottante { transition: transform .18s ease, opacity .18s ease; }
-.crea-flottante[data-nascosto] { transform: translateY(calc(100% + 1.5rem)); opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .crea-flottante { transition: none; } }
 
 /* Menu a sole icone (shell.tsx, MenuIcone): icone da 40×36, contatore sull'angolo, pannello accanto. */
 @layer components {

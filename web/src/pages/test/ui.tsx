@@ -79,10 +79,10 @@ export function CountsBar({ c }: { c: import("../../testingApi").Counts }) {
   ];
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-2 w-full overflow-hidden border border-hair" aria-hidden="true">
+      <span className="flex h-2 w-full overflow-hidden rounded-full border border-hair" aria-hidden="true">
         {parts.map(([k, n, cls]) => (n > 0 ? <span key={k} className={cls} style={{ width: `${(n * 100) / total}%` }} /> : null))}
       </span>
-      <span className="text-[11.5px] text-muted tabular">
+      <span className="text-[12.5px] text-muted tabular">
         {t("testing.counts.line", { planned: c.planned, passed: c.passed, failed: c.failed, blocked: c.blocked, noRun: c.no_run + c.not_completed })}
       </span>
     </span>

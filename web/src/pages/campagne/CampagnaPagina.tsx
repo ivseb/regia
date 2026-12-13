@@ -1,3 +1,4 @@
+import { TabRail } from "../../TabRail";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,22 +51,24 @@ export function CampagnaPage({ id }: { id: string }) {
               </div>
               <BarraPlafond envelope={c.envelope_cents} used={c.committed_cents} />
             </div>
-            <div role="tablist" aria-label={t("campagna.schede")} className="flex gap-6 overflow-x-auto border-b border-hair">
-              {SCHEDE.map((k) => (
-                <button
-                  key={k}
-                  role="tab"
-                  id={`scheda-${k}`}
-                  aria-selected={scheda === k}
-                  aria-controls="pannello-campagna"
-                  data-testid={`scheda-${k}`}
-                  onClick={() => setScheda(k)}
-                  className={`touch-44 shrink-0 bg-transparent pb-2.5 ${scheda === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-                >
-                  {t(NOMI[k])}
-                </button>
-              ))}
-            </div>
+            <TabRail>
+              <div role="tablist" aria-label={t("campagna.schede")} className="flex gap-6 overflow-x-auto border-b border-hair">
+                {SCHEDE.map((k) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    id={`scheda-${k}`}
+                    aria-selected={scheda === k}
+                    aria-controls="pannello-campagna"
+                    data-testid={`scheda-${k}`}
+                    onClick={() => setScheda(k)}
+                    className={`touch-44 shrink-0 bg-transparent pb-2.5 ${scheda === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+                  >
+                    {t(NOMI[k])}
+                  </button>
+                ))}
+              </div>
+            </TabRail>
             <div role="tabpanel" id="pannello-campagna" aria-labelledby={`scheda-${scheda}`} className="flex flex-col gap-4">
               {scheda === "fasi" && <CampagnaFasi c={c} />}
               {scheda === "candidature" && <CampagnaCandidature c={c} />}

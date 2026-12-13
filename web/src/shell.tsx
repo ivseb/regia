@@ -1,6 +1,6 @@
 import { Select } from "./select";
 import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
@@ -153,27 +153,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     return () => window.removeEventListener("regia:proposed", onProposed);
   }, [notify, qc]);
   const canCreate = createKinds(me).length > 0;
-  // «+ Crea» flottante sul telefono (K37/L41/C40): sta solo dove c'è spazio per lei. Dove si lavora su moduli,
-  // caselle e righe (Configurazione), nelle sedute (copriva il quorum e i pulsanti delle decisioni) e dove la
-  // pagina ha già il suo comando (lavagna, crisi, scheda di un elemento) non compare, né si riserva lo spazio.
-  const fabOnPath = !FAB_ESCLUSI.some((x) => path === x || path.startsWith(x + "/")) && !path.includes("/sedute/");
-  const showFab = canCreate && fabOnPath;
-  // Mentre si scorre verso il basso il pulsante si toglie di mezzo e non copre le righe che si leggono; torna
-  // risalendo, in cima e in fondo alla pagina (dove c'è lo spazio riservato).
-  const [fabVia, setFabVia] = useState(false);
-  useEffect(() => {
-    if (!showFab) return;
-    let ultimo = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      const fondo = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
-      if (y < 40 || fondo) setFabVia(false);
-      else if (Math.abs(y - ultimo) > 6) setFabVia(y > ultimo);
-      ultimo = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [showFab]);
+  // Il comando resta nella testata. Le pagine con creazione propria lo conservano solo nel menu.
+  const mobileCreate = canCreate && !MOBILE_CREATE_EXCLUDED.some((x) => path === x || path.startsWith(x + "/")) && !path.includes("/sedute/");
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
@@ -261,12 +242,19 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <a href="#contenuto" className="skip-link">{t("shell.skip")}</a>
-      <header className="sticky top-0 z-40 flex items-center gap-2.5 border-b border-rule bg-bg px-4 py-2.5 md:hidden">
+      <header className="ux-mobile sticky top-0 z-40 flex items-center gap-2 border-b border-hair bg-bg px-4 py-1 md:hidden">
         <Logo />
-        <span className="min-w-0 flex-1 truncate text-[15px] font-bold" title={tenantName}>{tenantName}</span>
-        <button className="btn py-1" aria-haspopup="dialog" onClick={() => openPalette()}>
-          {t("shell.search")}
+        <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-tight font-bold [overflow-wrap:anywhere]" title={tenantName}>{tenantName}</span>
+        <button className="ux-search" aria-haspopup="dialog" aria-label={t("shell.search")} title={t("shell.search")} onClick={() => openPalette()}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+          </svg>
         </button>
+        {mobileCreate && !menuOpen && !paletteOpen && !creating && (
+          <button type="button" className="ux-create" aria-label={t("tastiera.create.button")} title={t("tastiera.create.button")} aria-haspopup="dialog" onClick={() => openCreate()}>
+            <span aria-hidden="true">+</span>
+          </button>
+        )}
         <Bell enabled={!!me.active_tenant} todo />
         <button className="btn py-1" aria-expanded={menuOpen} aria-controls="menu-principale" onClick={() => setMenuOpen((o) => !o)}>
           {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
@@ -275,7 +263,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <nav
         id="menu-principale"
         aria-label={t("shell.mainNav")}
-        className={`${menuOpen ? "fixed inset-x-0 top-[49px] bottom-0 z-50 flex overflow-y-auto bg-side" : "hidden"} flex-col border-r border-hair bg-side md:sticky md:top-0 md:flex md:h-screen md:shrink-0 md:overflow-y-auto ${compatto ? "items-center gap-1.5 px-2 py-3 md:w-14" : "gap-5 px-3 py-4 md:w-[248px]"}`}
+        className={`${menuOpen ? "fixed inset-x-0 top-[53px] bottom-0 z-50 flex overflow-y-auto bg-side" : "hidden"} flex-col border-r border-hair bg-side md:sticky md:top-0 md:flex md:h-screen md:shrink-0 md:overflow-y-auto ${compatto ? "items-center gap-1.5 px-2 py-3 md:w-14" : "gap-5 px-3 py-4 md:w-[248px]"}`}
         data-compatto={compatto || undefined}
       >
         {compatto ? (
@@ -391,7 +379,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </>
         )}
       </nav>
-      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${showFab ? "max-md:pb-20" : ""}`}>
+      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className="flex min-w-0 flex-1 flex-col outline-none">
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
           me.is_platform_admin && path.startsWith("/piattaforma/") ? (
@@ -412,21 +400,6 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <ModuleOff module={moduleOfPath(path)!} me={me} />
         )}
       </main>
-      {/* «+ Crea» sul telefono: in basso a destra, dove arriva il pollice. Non sulle pagine che hanno
-          già una barra d'azioni fissa in basso (vista di crisi), dove la coprirebbe, né nella scheda di un
-          elemento, dove copriva i pulsanti della decisione (resta nel menu e con la tastiera). */}
-      {showFab && !paletteOpen && !creating && (
-        <button
-          data-crea-flottante
-          data-nascosto={fabVia || undefined}
-          tabIndex={fabVia ? -1 : undefined}
-          className={`crea-flottante btn btn-primary fixed right-4 z-40 md:hidden ${me.impersonated_by ? "bottom-32" : "bottom-[max(1rem,env(safe-area-inset-bottom))]"}`}
-          aria-haspopup="dialog"
-          onClick={() => openCreate()}
-        >
-          {t("tastiera.create.button")}
-        </button>
-      )}
       {me.active_tenant && paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette
@@ -870,9 +843,9 @@ function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
 }
 
 /** Contatore di una voce di menu (a pillola, pieno se chiede un'azione). */
-function Conta({ it, nome = false }: { it: NavItem; nome?: boolean }) {
+function Conta({ it, nome = false, id }: { it: NavItem; nome?: boolean; id?: string }) {
   return (
-    <span className={`nav-conta tabular ${it.hot ? "urgente" : ""}`}>
+    <span id={id} className={`nav-conta tabular ${it.hot ? "urgente" : ""}`}>
       {nome && <span className="sr-only">{it.label} </span>}
       {it.count}
       {it.more ? "+" : ""}
@@ -884,19 +857,22 @@ function Conta({ it, nome = false }: { it: NavItem; nome?: boolean }) {
 /** Le voci di una sezione: nella barra intera e nel pannello del menu a sole icone. */
 function VociSezione({ items, path, indent = true }: { items: NavItem[]; path: string; indent?: boolean }) {
   const t = useT();
+  const id = useId();
   const pad = indent ? "pl-[30px]" : "pl-6";
-  return items.map((it) =>
+  return items.map((it, i) =>
     it.to ? (
-      <Link
-        key={it.label}
-        to={it.to}
-        {...(navItemActive(it, path, NAV_PREFIX) ? { "aria-current": "page" as const } : {})}
-        activeOptions={{ exact: true, includeSearch: false }}
-        className={`nav-voce flex min-h-11 items-center gap-2 py-1 pr-2 ${pad} text-fg no-underline md:min-h-0 ${navItemActive(it, path, NAV_PREFIX) ? "nav-attiva" : ""}`}
-      >
-        <span className="flex-1">{it.label}</span>
-        {!!it.count && <Conta it={it} />}
-      </Link>
+      <span className="ux-menu-row" key={it.label}>
+        <Link
+          to={it.to}
+          aria-describedby={it.count ? `${id}-count-${i}` : undefined}
+          {...(navItemActive(it, path, NAV_PREFIX) ? { "aria-current": "page" as const } : {})}
+          activeOptions={{ exact: true, includeSearch: false }}
+          className={`nav-voce flex min-h-11 items-center gap-2 py-1 pr-2 ${pad} text-fg no-underline md:min-h-0 ${navItemActive(it, path, NAV_PREFIX) ? "nav-attiva" : ""}`}
+        >
+          <span className="flex-1">{it.label}</span>
+        </Link>
+        {!!it.count && <Conta it={it} id={`${id}-count-${i}`} />}
+      </span>
     ) : (
       <span key={it.label} className={`flex items-center gap-2 py-1 ${pad} text-muted`} aria-disabled="true">
         <span className="flex-1">{it.label}</span>
@@ -1004,8 +980,8 @@ function PageEnter({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-/** Percorsi dove il «+ Crea» flottante non compare (e non si lascia lo spazio in fondo). */
-const FAB_ESCLUSI = ["/crisi", "/e", "/configurazione", "/delivery/board", "/portale"];
+/** Pagine con azioni dedicate sul telefono. */
+const MOBILE_CREATE_EXCLUDED = ["/crisi", "/e", "/configurazione", "/delivery/board", "/portale"];
 
 const MODULE_NAMES: Record<ModuleKey, Key> = {
   demand: "shell.module.demand",
@@ -1123,12 +1099,12 @@ export function PageHeader({ path, title, actions, nota, aiuto }: { path: string
   const module = uiModuleOfPath(pathname);
   const spiega = useSpiega(`pagina.${path}.${title}`, aiuto, title);
   return (
-    <header className={`m-${module} flex flex-col gap-1 px-4 pt-3.5 pb-2.5 md:px-7`}>
+    <header className={`ux-header m-${module} flex flex-col gap-1 px-4 py-4 md:px-7 md:pt-5`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <ModuleChip module={module} icon={uiIconOfPath(pathname)} size="sm" />
         <h1 className="m-0 text-[23px] leading-[1.15] font-bold tracking-[-0.015em]">{title}</h1>
         {spiega.bottone}
-        <span className="self-center pt-1 font-mono text-[11.5px] text-muted max-sm:hidden">{path}</span>
+        <span className="ux-path self-center text-[12px] font-medium text-muted max-sm:hidden">{path}</span>
         {nota && <div className="min-w-0 pt-0.5 max-sm:order-last max-sm:basis-full">{nota}</div>}
         {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
       </div>
@@ -1263,7 +1239,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
   const initials = me.display_name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-rule bg-bg px-4 py-2.5 md:px-7">
+      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:px-7">
         {several ? (
           <>
             <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center" aria-label={t("shell.portal.name")}>

@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Configurazione → Integrazioni → GitLab (DevSecOps, fase 5b): integrazioni con gitlab.com e
 // GitLab self-managed, prova di connessione con gli scope del token, progetti dei gruppi
 // con la proposta di associazione alle applicazioni, profili di pipeline con l'anteprima,
@@ -69,20 +70,22 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
         title="GitLab" /* i18n-ok: nome del prodotto */
         actions={tab === "integrazioni" ? <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>{t("altro.gitlab.newIntegration")}</button> : undefined}
       />
-      <div role="tablist" aria-label={t("altro.gitlab.sections")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {GITLAB_TABS.map((k) => (
-          <Link
-            key={k}
-            to={PATH}
-            search={{ tab: k, integrazione: integration }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t(TAB_LABELS[k])}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("altro.gitlab.sections")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {GITLAB_TABS.map((k) => (
+            <Link
+              key={k}
+              to={PATH}
+              search={{ tab: k, integrazione: integration }}
+              role="tab"
+              aria-selected={tab === k}
+              className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {t(TAB_LABELS[k])}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       {list.data && !list.data.storing && (
         <p className="mx-4 mt-4 max-w-[760px] border-l-2 border-flag pl-3 text-[13px] md:mx-7">
           {t("altro.gitlab.notStoring")}

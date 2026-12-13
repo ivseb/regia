@@ -2,7 +2,7 @@ import { EntitySelect, Select } from "../select";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectsApi, projectKeys } from "../projectsApi";
+import { projectsApi, projectKeys, type PlanItem } from "../projectsApi";
 import { api, type ElementDetail, type Impact } from "../api";
 import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
@@ -23,7 +23,13 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   const origin = useQuery({ queryKey: projectKeys.ofRequest(key), queryFn: () => projectsApi.ofRequest(key), enabled: !!detail.project_led, retry: false });
   const project = detail.project_led && !origin.data?.cancelled ? origin.data?.project?.key : undefined;
   const parts = useQuery({ queryKey: projectKeys.plan(project ?? ""), queryFn: () => projectsApi.plan(project!), enabled: !!project, retry: false });
-  const byImpact = new Map((parts.data?.items ?? []).flatMap((wp) => wp.impact && !wp.restricted && wp.kind === "work_package" ? [[wp.impact.key, wp] as const] : []));
+  const byImpact = new Map<string, PlanItem[]>();
+  for (const wp of parts.data?.items ?? []) {
+    if (wp.kind !== "work_package" || wp.restricted || !wp.key || !wp.impact?.key) continue;
+    const linked = byImpact.get(wp.impact.key) ?? [];
+    linked.push(wp);
+    byImpact.set(wp.impact.key, linked);
+  }
   const an = useQuery({ queryKey: ["analysis", key], queryFn: () => api.analysis(key) });
   const [citing, setCiting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -79,7 +85,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         {detail.project_led ? t("lavoro.elementpage.tabAreas") : t("lavoro.analysis.title")}
       </SectionTitle>
       {project ? (
-        <div className="flex flex-wrap items-center gap-3 border-l-2 border-accent pl-3">
+        <div className="ux-callout">
           <span className="max-w-2xl text-[13px]">{t("progetti.contesto.stima")}</span>
           <Link to="/e/$key" params={{ key: project }} search={{ scheda: "piano" }} className="btn btn-primary no-underline">
             {t("progetti.contesto.apri", { key: project })}
@@ -162,7 +168,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       {a.impacts.length > 0 && (
         // Su un telefono la tabella scorre dentro il suo riquadro, non la pagina.
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[12.5px]">
+          <table className="ux-impacts w-full border-collapse text-[13px]">
             <thead>
               <tr className="label h-8 text-left">
                 {ordine.column && <th scope="col" className="border-b border-rule pr-2">{t("richieste.ordine.col")}</th>}
@@ -177,24 +183,24 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
               {a.impacts.map((i) => (
                 <tr key={i.id} className={`border-b border-hair ${i.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
                   {ordine.column && ordine.cell(i)}
-                  <td className="py-1.5 pr-2 font-mono text-[12px]">
+                  <td className="ux-impact-id py-1.5 pr-2 font-mono text-[12px]">
                     <Link to="/e/$key" params={{ key: i.key }} className="text-accent no-underline hover:underline">
                       {i.key}
                     </Link>
                   </td>
-                  <td className="px-2 py-1.5">
-                    <span className="font-medium">{i.application}</span>{" "}
+                  <td className="ux-impact-name px-2 py-1.5">
+                    <span className="font-semibold">{i.application}</span>{" "}
                     <span className="text-muted">· {CHANGE_KINDS[i.change_kind] ?? i.change_kind}</span>
-                    {byImpact.has(i.key) && (
-                      <Link to="/e/$key" params={{ key: byImpact.get(i.key)!.key }} className="block text-[12px] text-accent underline">
-                        {t("progetti.contesto.parte", { key: byImpact.get(i.key)!.key })} · {byImpact.get(i.key)!.state}
+                    {byImpact.get(i.key)?.map((wp) => (
+                      <Link key={wp.id} to="/e/$key" params={{ key: wp.key }} className="ux-wp-link">
+                        {t("progetti.contesto.parte", { key: wp.key })} · {wp.state}
                       </Link>
-                    )}
+                    ))}
                     {i.depends_on.length > 0 && <span className="block text-[11.5px] text-muted">{t("lavoro.analysis.after", { list: i.depends_on.join(", ") })}</span>}
                   </td>
-                  <td className="px-2 py-1.5">{i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}</td>
-                  <td className="px-2 py-1.5 text-right font-mono tabular">{i.estimate_effort_days ?? <span className="text-flag">—</span>}</td>
-                  <td className="py-1.5 pl-2 whitespace-nowrap">{i.state}</td>
+                  <td className="ux-impact-team px-2 py-1.5"><span className="text-muted md:hidden">{t("lavoro.analysis.colTeam")} · </span>{i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}</td>
+                  <td className="ux-impact-days px-2 py-1.5 text-right tabular"><span className="text-muted md:hidden">{t("ux.days")} · </span>{i.estimate_effort_days ?? <span className="text-flag">—</span>}</td>
+                  <td className="ux-impact-state py-1.5 pl-2"><span className="ux-tag">{i.state}</span></td>
                 </tr>
               ))}
             </tbody>

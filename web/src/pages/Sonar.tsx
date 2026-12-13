@@ -1,3 +1,4 @@
+import { TabRail } from "../TabRail";
 // Configurazione → Integrazioni → Sonar (DevSecOps, sola lettura): integrazioni con SonarQube
 // Server o SonarQube Cloud (token utente), prova di connessione, progetti Sonar con la proposta
 // di associazione alle applicazioni e lo stato del quality gate, sincronizzazioni.
@@ -75,20 +76,22 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
         title={TITLE}
         actions={tab === "integrazioni" ? <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>{t("altro.sonar.newIntegration")}</button> : undefined}
       />
-      <div role="tablist" aria-label={t("altro.sonar.sections")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {SONAR_TABS.map((k) => (
-          <Link
-            key={k}
-            to={PATH}
-            search={{ tab: k, integrazione: integration }}
-            role="tab"
-            aria-selected={tab === k}
-            className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t(TAB_LABELS[k])}
-          </Link>
-        ))}
-      </div>
+      <TabRail>
+        <div role="tablist" aria-label={t("altro.sonar.sections")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+          {SONAR_TABS.map((k) => (
+            <Link
+              key={k}
+              to={PATH}
+              search={{ tab: k, integrazione: integration }}
+              role="tab"
+              aria-selected={tab === k}
+              className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {t(TAB_LABELS[k])}
+            </Link>
+          ))}
+        </div>
+      </TabRail>
       <ErrorNote error={list.error} />
       {tab === "integrazioni" && list.data && <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />}
       {tab !== "integrazioni" && list.data && items.length === 0 && (

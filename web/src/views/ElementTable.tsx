@@ -445,7 +445,7 @@ export function ElementTable(p: ElementTableProps) {
         {!wide && <span className="text-[12px] text-muted">{t("altro.views.narrow")}</span>}
         {toolbar}
       </div>
-      <table className="w-full border-collapse tabular" style={{ tableLayout: wide ? "fixed" : "auto", minWidth: wide ? cols.reduce((n, c) => n + width(c), 0) + (selection ? 36 : 0) : undefined }}>
+      <table className="ux-list w-full border-collapse tabular" style={{ tableLayout: wide ? "fixed" : "auto", minWidth: wide ? cols.reduce((n, c) => n + width(c), 0) + (selection ? 36 : 0) : undefined }}>
         {wide && (
           <colgroup>
             {selection && <col style={{ width: 36 }} />}
@@ -558,7 +558,7 @@ const Row = memo(function Row({ el, cols, wide, active, selected, selectable, on
         </td>
       )}
       {cols.map((c) => (
-        <td key={c.id} className={`overflow-hidden px-3 py-2 align-top text-ellipsis ${selectable ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right whitespace-nowrap" : ""} ${c.id === "title" || !wide ? "" : "whitespace-nowrap"}`}>
+        <td key={c.id} data-column={c.id} className={`overflow-hidden px-3 py-2 align-top text-ellipsis ${selectable ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right whitespace-nowrap" : ""} ${c.id === "title" || !wide ? "" : "whitespace-nowrap"}`}>
           {c.cell(el)}
           {c.id === "title" && chipsUnderTitle && el.tags && el.tags.length > 0 && <TagChips tags={el.tags} max={wide ? 3 : 2} onPick={onPickTag} className="mt-1 block" />}
         </td>

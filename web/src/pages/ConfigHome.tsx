@@ -58,57 +58,59 @@ export function ConfigHome() {
     <>
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} aiuto={t("casa.indice.intro")} />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
-          {admin && (
-            <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-avvio">
-              <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
-              <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
-            </Link>
-          )}
-          <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-mappa">
-            <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
-            <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
-          </Link>
-        </div>
-        <MyAreas />
-        </div>
-        {domande.length > 0 && (
-          <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
-            <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
-              <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
-              <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
-            </div>
-            <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
-              {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
-                <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
-                  <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
-                    <span className="font-semibold">{d.text}</span>
-                    {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {domande.length > DOMANDE_VISIBILI && (
-              <button
-                type="button"
-                className="min-h-11 self-start py-2.5 text-left font-semibold text-accent underline"
-                aria-expanded={altre}
-                aria-controls="cosa-fare-elenco"
-                data-testid="cosa-fare-altre"
-                onClick={() => setAltre((v) => !v)}
-              >
-                {altre ? t("casa.cosaFare.meno") : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
-              </button>
-            )}
-          </section>
-        )}
-        </div>
-        <label className="flex max-w-xl flex-col gap-1">
+        <label className="ux-finder">
           <span className="label">{t("casa.indice.search")}</span>
           <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
         </label>
+        {!cerca && (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
+            {admin && (
+              <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-avvio">
+                <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
+                <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
+              </Link>
+            )}
+            <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-mappa">
+              <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
+              <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
+            </Link>
+          </div>
+          <MyAreas />
+          </div>
+          {domande.length > 0 && (
+            <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
+              <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
+                <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
+                <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
+              </div>
+              <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
+                {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
+                  <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
+                    <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
+                      <span className="font-semibold">{d.text}</span>
+                      {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {domande.length > DOMANDE_VISIBILI && (
+                <button
+                  type="button"
+                  className="min-h-11 self-start py-2.5 text-left font-semibold text-accent underline"
+                  aria-expanded={altre}
+                  aria-controls="cosa-fare-elenco"
+                  data-testid="cosa-fare-altre"
+                  onClick={() => setAltre((v) => !v)}
+                >
+                  {altre ? t("casa.cosaFare.meno") : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
+                </button>
+              )}
+            </section>
+          )}
+          </div>
+        )}
         {trovate.length > 0 && (
           <section className="flex max-w-3xl flex-col" aria-labelledby="cosa-fare-trovate" data-testid="cosa-fare-trovate">
             <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
