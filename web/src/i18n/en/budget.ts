@@ -2,6 +2,10 @@ import type { Translation } from "../types";
 import type it from "../it/budget";
 
 export default {
+  "budget.fin.submittedOnly": "Only versions awaiting approval ({n})",
+  "budget.rank.noEstimateInside": "Included requests without a cost estimate ({n}). The cost shown is partial.",
+  "budget.rank.added": "Requests added since the initial cut ({n})",
+  "budget.rank.removed": "Requests excluded since the initial cut ({n})",
   // Menu and palette
   "budget.nav.tree": "Budget",
   "budget.nav.org": "Organization",

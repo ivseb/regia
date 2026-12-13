@@ -2,6 +2,7 @@
 import type { Source } from "../types";
 
 export default {
+  "progetti.list.heldOnly": "Solo con parti ferme al passaggio di fase",
   "progetti.overview.reason.waiting_gate": "Parti già accettate attendono l’approvazione di una fase per iniziare",
   "progetti.list.gateHeld": "Avvio in attesa di approvazione",
   "progetti.list.coord": "PM e coordinamento",

@@ -213,6 +213,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
         const vista = intere.includes(s) ? tutti : tutti.slice(0, PRIME);
         return (
           <Sezione key={s} title={TITOLO[s]()} note={NOTA[s]()}>
+            {tutti.length > 0 && <span className="text-[12.5px] text-muted">{tr("pannelli.vul.perimetro", { shown: vista.length, groups: tutti.length, n: tutti.reduce((sum, i) => sum + i.distinct, 0) })}</span>}
             <Righe stato={s} items={vista} />
             {tutti.length > vista.length && <button type="button" className="btn mt-3 self-start py-1.5" onClick={() => setIntere((l) => [...l, s])}>{tr("pannelli.vul.mostra_altri", { count: tutti.length - vista.length })}</button>}
           </Sezione>

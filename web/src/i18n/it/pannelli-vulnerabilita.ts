@@ -2,6 +2,7 @@
 import type { Source } from "../types";
 
 export default {
+  "pannelli.vul.perimetro": "Interventi mostrati {shown} su {groups} · Vulnerabilità nel gruppo {n}",
   "pannelli.vul.vuoto": "Nessuna vulnerabilità aperta.",
   "pannelli.vul.nessuna_grave": "Nessuna vulnerabilità grave: restano solo quelle medie e basse.",
   "pannelli.vul.segnalazioni": { one: "Una vulnerabilità", other: "{count} vulnerabilità" },

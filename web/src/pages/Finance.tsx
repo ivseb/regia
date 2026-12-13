@@ -209,6 +209,9 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
     enabled: !!fyID,
   });
   const invalidate = useInvalidate();
+  const [submittedOnly, setSubmittedOnly] = useState(false);
+  const submitted = (budgets.data?.items ?? []).filter((b) => b.status === "submitted");
+  const filtering = !richiesta && submitted.length > 0 && submittedOnly;
   const feeds = ov.settings.portfolio_fiscal_year_id === fyID;
   const link = useMutation({
     mutationFn: () => financeApi.saveSettings(feeds ? { clear_portfolio: true } : { portfolio_fiscal_year_id: fyID }),
@@ -238,7 +241,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
             <Field label={t("budget.fin.esercizio")}>
-              <Select className="field w-auto" value={fyID} onChange={(e) => { setFY(e.target.value); setSelected(null); }}>
+              <Select className="field w-auto" value={fyID} onChange={(e) => { setFY(e.target.value); setSelected(null); setSubmittedOnly(false); }}>
                 {ov.fiscal_years.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} ({date(f.start_date)} – {date(f.end_date)})
@@ -293,6 +296,15 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             {richiesta ? ` · ${richiesta}` : ""}
           </SectionTitle>
           <ErrorNote error={budgets.error} />
+          {!richiesta && submitted.length > 0 && (
+            <label className="flex min-h-11 items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={filtering} onChange={(e) => {
+                setSubmittedOnly(e.target.checked);
+                if (e.target.checked && !submitted.some((b) => b.id === selected)) setSelected(null);
+              }} />
+              {t("budget.fin.submittedOnly", { n: submitted.length })}
+            </label>
+          )}
           <Table
             head={
               <>
@@ -306,7 +318,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             }
             empty={budgets.data && budgets.data.items.length === 0 ? t("budget.fin.noBudgets") : undefined}
           >
-            {budgets.data?.items.map((b) => (
+            {(filtering ? submitted : budgets.data?.items)?.map((b) => (
               <tr
                 key={b.id}
                 className={b.restricted ? "border-b border-hair" : `cursor-pointer border-b border-hair hover:bg-sel ${selected === b.id ? "bg-sel" : ""}`}
@@ -335,6 +347,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               richiesta={richiesta}
               startOpen={!!guide && !guide.openBudgetId && guide.fiscalYearId === fy.id && !guide.hasBudgetIn.includes(fy.id)}
               onCreated={(id, error) => {
+                setSubmittedOnly(false);
                 setSelected(id);
                 setUnsent(error ? { id, error } : null);
               }}

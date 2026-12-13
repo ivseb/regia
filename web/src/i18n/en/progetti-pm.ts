@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-pm";
 
 export default {
+  "progetti.list.heldOnly": "Only projects with work packages held at a phase gate",
   "progetti.overview.reason.waiting_gate": "Accepted work packages are waiting for phase approval to start",
   "progetti.list.gateHeld": "Start awaiting approval",
   "progetti.list.coord": "PM and coordination",

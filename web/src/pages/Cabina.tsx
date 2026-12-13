@@ -20,7 +20,7 @@ import { moduleOn } from "../modules";
 import { RoadmapChart } from "./Roadmap";
 import { ZoomSwitch, type Zoom } from "./timeline";
 import { CabinaSeduta } from "./CabinaSeduta";
-import { autoCut, evalCut, occupants, suggestMove, whyHere, type CutEval, type TeamStat } from "./cabina-calc";
+import { autoCut, evalCut, isApproved, occupants, suggestMove, whyHere, type CutEval, type TeamStat } from "./cabina-calc";
 import { PortfolioTabs } from "./portafoglio-ui";
 import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../pulizia";
 
@@ -273,6 +273,9 @@ function BudgetPanel(props: {
     ev.residual != null && props.override == null && budget === 0 && pl && pl.residual_cents < 0 && (cab.budget_origin === "plafond" || (cab.budget_origin === "fiscal_year" && pl.basis === "residual"))
       ? pl.residual_cents - ev.committed
       : ev.residual;
+  const baseCut = autoCut(cab.ranking.items, cab.ranking.budget_cents);
+  const shifted = cab.ranking.items.slice(Math.min(baseCut, ev.cut), Math.max(baseCut, ev.cut)).filter((it) => !isApproved(it));
+  const missing = ev.inside.filter((it) => it.estimate_cents == null && !isApproved(it)).length;
   const origin = props.override != null ? "simulation" : cab.budget_origin;
   const source =
     origin === "allocation" && cab.ranking.scope
@@ -328,6 +331,16 @@ function BudgetPanel(props: {
           {t("pulizia.portafoglio.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
         </button>
       </div>
+      {props.override == null && <span id="cabina-origine" className="text-[13px] text-muted">{source}</span>}
+      {missing > 0 && <span className="text-[13px] text-flag">{t("budget.rank.noEstimateInside", { n: missing })}</span>}
+      {shifted.length > 0 && (
+        <details className="text-[13px]" data-testid="cabina-variazioni">
+          <summary className="cursor-pointer text-accent">
+            {t(ev.cut > baseCut ? "budget.rank.added" : "budget.rank.removed", { n: shifted.length })}
+          </summary>
+          <div className="pt-1 font-mono">{shifted.map((it) => it.key).join(", ")}</div>
+        </details>
+      )}
       {/* Una prova in corso si legge (e si annulla) anche col gruppo chiuso: i numeri sopra non sono quelli salvati. */}
       {(props.override != null || canSave) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -345,7 +358,6 @@ function BudgetPanel(props: {
       <ErrorNote error={link.error ?? saveBudget.error} />
       <div id="cabina-simula" hidden={!simula} className="flex flex-col gap-2 bg-side px-3 py-2.5 [&[hidden]]:hidden">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
-          <span id="cabina-origine">{props.override != null ? "" : source}</span>
           {origin === "plafond" && pl && cab.ranking.can_admin && (
             <button type="button" className="touch-44 text-accent underline" disabled={link.isPending} onClick={() => link.mutate(pl.id)}>
               {t("lavoro.cabina.src.link")}

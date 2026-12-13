@@ -3,6 +3,10 @@
 import type { Source } from "../types";
 
 export default {
+  "budget.fin.submittedOnly": "Solo versioni in approvazione ({n})",
+  "budget.rank.noEstimateInside": "Richieste incluse senza stima economica ({n}). Il costo indicato è parziale.",
+  "budget.rank.added": "Richieste aggiunte rispetto alla soglia iniziale ({n})",
+  "budget.rank.removed": "Richieste escluse rispetto alla soglia iniziale ({n})",
   // Menu e palette
   "budget.nav.tree": "Budget",
   "budget.nav.org": "Organizzazione",

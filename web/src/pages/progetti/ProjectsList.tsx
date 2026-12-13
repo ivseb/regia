@@ -34,6 +34,7 @@ export function ProjectsPage() {
   // Quando il modulo è spento, lo storico resta raggiungibile con «Anche i chiusi».
   const [closed, setClosed] = useState(false);
   const [term, setTerm] = useState("");
+  const [held, setHeld] = useState(false);
   const [attention, setAttention] = useState(false);
   // Passo 6: la scheda «Semafori» (mappa del portafoglio) c'è sempre.
   // «Stato dei progetti» dalla graduatoria apre /progetti#semafori.
@@ -49,7 +50,7 @@ export function ProjectsPage() {
   const none = t("progetti.list.noDates");
   const all = q.data?.items ?? [];
   const needle = term.trim().toLowerCase();
-  const items = all.filter((p) => (!attention || ["amber", "red"].includes(p.signal)) &&
+  const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)) &&
     (!needle || [p.key, p.title, p.project_manager, p.coordinators, p.state].join(" ").toLowerCase().includes(needle)));
   const lead = (p: ProjectSummary) => p.project_manager ?? (p.coordinators ? t("progetti.list.coordOnly", { who: p.coordinators }) : t("progetti.list.noPm"));
   // Le colonne vuote per tutti i progetti non si mostrano (verifica di usabilità, P13): sul telefono resta la riga.
@@ -112,11 +113,15 @@ export function ProjectsPage() {
             {t("progetti.list.attention")}
           </label>
           <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={held} onChange={(e) => setHeld(e.target.checked)} />
+            {t("progetti.list.heldOnly")}
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
             <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
             {t("progetti.list.includeClosed")}
           </label>
           {q.data && <span className="tabular text-muted" role="status">{t("progetti.list.count", { shown: items.length, n: all.length })}</span>}
-          {(term || attention) && <button className="text-accent underline" onClick={() => { setTerm(""); setAttention(false); }}>{t("progetti.list.reset")}</button>}
+          {(term || attention || held) && <button className="text-accent underline" onClick={() => { setTerm(""); setAttention(false); setHeld(false); }}>{t("progetti.list.reset")}</button>}
         </div>
         {all.length === 200 && <p className="m-0 text-muted">{t("progetti.list.max")}</p>}
         {q.error && <ErrorNote error={q.error} />}
