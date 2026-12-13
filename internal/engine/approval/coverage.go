@@ -63,7 +63,6 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 
 func inspectRule(ctx context.Context, tx pgx.Tx, element, requester string, r Rule) (*Route, error) {
 	out := &Route{Entries: []Destination{}}
-	var slots [][]string
 	for i, st := range r.Steps {
 		for _, a := range st.Approvers {
 			d, err := destination(ctx, tx, element, requester, a)
@@ -72,16 +71,53 @@ func inspectRule(ctx context.Context, tx pgx.Tx, element, requester string, r Ru
 			}
 			d.Step = i + 1
 			d.Mode = stepMode(st)
-			// Un organo delibera come soggetto collettivo. La firma personale non equivale al voto in seduta.
-			if a.Body == "" {
-				slots = append(slots, d.eligible)
-			}
-			out.Gap = out.Gap || d.Gap
 			out.Entries = append(out.Entries, d)
 		}
 	}
-	out.Gap = out.Gap || !independent(slots)
+	out.Gap = coverageGap(out.Entries)
 	return out, nil
+}
+
+// Ogni riga di un passo «tutti» è obbligatoria. Per «ne basta uno» si
+// considera l'insieme dei candidati delle alternative dello stesso passo.
+// L'organo con quorum delibera come soggetto distinto dalle firme personali.
+func coverageGap(entries []Destination) bool {
+	var slots [][]string
+	for len(entries) > 0 {
+		end := 1
+		for end < len(entries) && entries[end].Step == entries[0].Step {
+			end++
+		}
+		step := entries[:end]
+		entries = entries[end:]
+		if step[0].Mode == ModeAny {
+			var choices []string
+			board := false
+			for _, d := range step {
+				if d.Gap {
+					continue
+				}
+				if d.Kind == "body" {
+					board = true
+					break
+				}
+				choices = append(choices, d.eligible...)
+			}
+			if !board {
+				slots = append(slots, choices)
+			}
+			continue
+		}
+		for _, d := range step {
+			if d.Gap {
+				return true
+			}
+			if d.Kind != "body" {
+				slots = append(slots, d.eligible)
+			}
+		}
+	}
+	return !independent(slots)
 }
 
 // Un candidato comune non blocca un passo se esiste un'altra combinazione di firme.

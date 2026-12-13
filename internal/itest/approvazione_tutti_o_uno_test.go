@@ -276,4 +276,43 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 	if r.status != http.StatusUnprocessableEntity || code(r) != "validation.approval.role_unassignable" {
 		t.Fatalf("ruolo che su un documento non si assegna: %d %s", r.status, r.body)
 	}
+
+	// Il passo successivo è a scelta. La persona che ha firmato per delega
+	// nel passo intermedio non può scegliere di firmare anche il successivo.
+	inTen(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, valid_from, valid_to)
+			values (app_tenant(),$1,$2,now()-interval '1 day',now()+interval '1 day')`, prima.member, fuori.member)
+		return err
+	})
+	steps := []any{
+		map[string]any{"approvers": []any{map[string]any{"role": knowledge.RoleReviewer}}},
+		map[string]any{"approvers": []any{map[string]any{"role": knowledge.RoleApprover}}, "mode": "all"},
+		map[string]any{"approvers": []any{map[string]any{"member": fuori.member}, map[string]any{"member": prima.member}, map[string]any{"member": autore.member}}, "mode": "any"},
+	}
+	saveSteps := func(items []any) {
+		t.Helper()
+		policy := admin.do("GET", polURL, nil, http.StatusOK)
+		body := obj(policy["rules"])
+		body["rules"] = []any{map[string]any{"when": map[string]any{}, "steps": items}}
+		admin.do("PUT", polURL, map[string]any{"version": policy["version"], "rules": body}, http.StatusOK)
+	}
+	saveSteps(steps)
+	admin.do("POST", "/api/v1/admin/responsibilities", map[string]any{"action": "rules", "rules": map[string]bool{"coverage": true, "controlled_docs": true}, "note": "Prova firme e deleghe"}, http.StatusOK)
+	_, key = newDoc()
+	decide(revisore, stepFor(revisore, key), http.StatusNoContent)
+	decide(fuori, stepFor(fuori, key), http.StatusNoContent)
+	if signed := list(activeStep(key)["signed"]); len(signed) != 1 || signed[0] != "Fuori" {
+		t.Fatalf("manca il firmatario effettivo nella firma intermedia: %v", signed)
+	}
+	decide(seconda, stepFor(seconda, key), http.StatusNoContent)
+	if stepFor(fuori, key) != "" || stepFor(prima, key) == "" {
+		t.Fatal("il delegato ha già firmato, il titolare resta disponibile per l’altro passo")
+	}
+	decide(prima, stepFor(prima, key), http.StatusNoContent)
+	if state(key) != "Approvata" {
+		t.Fatal("firma alternativa non registrata")
+	}
+	saveSteps([]any{map[string]any{"mode": "any", "approvers": []any{map[string]any{"role": knowledge.RoleReviewer}, map[string]any{"role": knowledge.RoleApprover}}}})
+	eid, _ = newDocWith(false)
+	autore.do("POST", "/api/v1/elements/"+eid+"/transitions", map[string]any{"to": "In revisione"}, http.StatusUnprocessableEntity)
 }

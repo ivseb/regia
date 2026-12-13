@@ -19,3 +19,31 @@ func TestIndependent(t *testing.T) {
 		}
 	}
 }
+
+func TestAlternativeDiFirma(t *testing.T) {
+	a := Destination{Step: 1, Kind: "role", Mode: ModeAny, eligible: []string{"a"}}
+	b := Destination{Step: 1, Kind: "member", Mode: ModeAny, eligible: []string{"b"}}
+	body := Destination{Step: 1, Kind: "body", Mode: ModeAny, Quorum: 2}
+	missing := Destination{Step: 1, Kind: "role", Mode: ModeAny, Gap: true}
+	last := Destination{Step: 2, Kind: "role", Mode: ModeAll, eligible: []string{"a"}}
+	for _, tc := range []struct {
+		ds  []Destination
+		gap bool
+	}{
+		{[]Destination{a, b, last}, false},
+		{[]Destination{a, a, last}, true},
+		{[]Destination{missing, b, last}, false},
+		{[]Destination{missing, a, last}, true},
+		{[]Destination{a, body, last}, false},
+		{[]Destination{missing}, true},
+	} {
+		if coverageGap(tc.ds) != tc.gap {
+			t.Errorf("passi %v, atteso scoperto=%t", tc.ds, tc.gap)
+		}
+	}
+	a.Mode = ModeAll
+	b.Mode = ModeAll
+	if !coverageGap([]Destination{a, b, last}) {
+		t.Error("tre firme obbligatorie ma solo due candidati")
+	}
+}

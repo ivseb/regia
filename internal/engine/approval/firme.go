@@ -86,8 +86,8 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 	if onBehalfOf != nil {
 		signer = *onBehalfOf
 	}
-	tag, err := tx.Exec(ctx, `insert into approval_step_signatures (tenant_id, step_id, member_id, decision, comment, conditions)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, stepID, signer, in.Decision, nullable(in.Comment), nullable(in.Conditions))
+	tag, err := tx.Exec(ctx, `insert into approval_step_signatures (tenant_id, step_id, member_id, decision, comment, conditions, signed_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, stepID, signer, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID)
 	if err != nil {
 		return false, err
 	}
@@ -175,8 +175,10 @@ func fillSignatures(ctx context.Context, tx pgx.Tx, actor engine.Actor, steps []
 	if _, err := pgx.ForEachRow(rows, []any{&id, &in.mode, &in.everyone}, func() error { infos[id] = in; return nil }); err != nil {
 		return err
 	}
-	rows, err = tx.Query(ctx, `select sg.step_id::text, m.display_name, sg.member_id::text from approval_step_signatures sg
+	rows, err = tx.Query(ctx, `select sg.step_id::text, coalesce(a.display_name,m.display_name), coalesce(sg.signed_by,sg.member_id)::text
+		from approval_step_signatures sg
 		join members m on m.tenant_id = sg.tenant_id and m.id = sg.member_id
+		left join members a on a.tenant_id = sg.tenant_id and a.id = sg.signed_by
 		where sg.step_id::text = any($1) order by sg.signed_at, m.display_name`, ids)
 	if err != nil {
 		return err

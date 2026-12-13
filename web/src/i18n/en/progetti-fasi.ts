@@ -2,6 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-fasi";
 
 export default {
+  "progetti.governance.or": "or",
+
   "progetti.governance.eligible": "Eligible to sign",
   "progetti.governance.uncovered": "No personal signatures available. Check the board meeting or contact the workflow owner.",
 

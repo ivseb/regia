@@ -12,7 +12,10 @@ export function DecisionPath({ route }: { route?: DecisionRoute }) {
       {route.entries.map((d, i) => (
         <span key={i} className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-muted">
-            {d.step} · {t(`progetti.governance.${d.kind}`)}
+            {d.mode === "any" && route.entries[i - 1]?.step === d.step
+              ? t("progetti.governance.or")
+              : d.step}{" "}
+            · {t(`progetti.governance.${d.kind}`)}
           </span>
           <strong>{d.label}</strong>
           {d.kind !== "member" && d.names.join(", ")}

@@ -309,6 +309,9 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			var review, sign bool
 			for _, step := range rule.Steps {
 				for _, a := range step.Approvers {
+					if (a.Role == "doc_reviewer" || a.Role == "doc_approver") && step.Mode == ModeAny && len(step.Approvers) > 1 && !engine.ActsAsAdmin(actor) {
+						return "", false, engine.Invalid("rules", "Per i documenti controllati la revisione e la firma devono essere obbligatorie. Chiedi al responsabile dell’iter di separarle dalle alternative.")
+					}
 					review = review || a.Role == "doc_reviewer"
 					sign = sign || a.Role == "doc_approver"
 				}
@@ -569,7 +572,7 @@ const excludedBase = `
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 	where st.id = $1 and rq.requested_by is not null
  union all
- select sg.member_id, 'decided' from approval_steps st
+ select coalesce(sg.signed_by,sg.member_id), 'decided' from approval_steps st
  join approval_steps o on o.tenant_id=st.tenant_id and o.request_id=st.request_id and o.id<>st.id
  join approval_step_signatures sg on sg.tenant_id=o.tenant_id and sg.step_id=o.id
  where st.id=$1 and o.meeting_id is null and o.decision<>'skipped'

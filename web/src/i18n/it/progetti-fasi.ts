@@ -2,6 +2,8 @@
 import type { Source } from "../types";
 
 export default {
+  "progetti.governance.or": "oppure",
+
   "progetti.governance.eligible": "Può firmare",
   "progetti.governance.uncovered": "Nessuna firma personale disponibile. Verifica la seduta dell’organo o contatta chi gestisce l’iter.",
 
