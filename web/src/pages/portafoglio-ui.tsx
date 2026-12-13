@@ -31,7 +31,7 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   const nav = useRef<HTMLElement>(null);
   const pages = me.data ? navPages(me.data, {}, tn) : [];
   const tabs = paths.map((p) => pages.find((it) => it.to === p)).filter((it): it is NavItem => !!it);
-  // Da tablet in su la riga è una sola: se con le schede di sezione non ci sta, le pagine sorelle passano in
+  // Su desktop la riga è una sola: se con le schede di sezione non ci sta, le pagine sorelle passano in
   // «Altro» in fondo, dall'ultima (Conformità a 1440). Cambiando larghezza si riparte da zero e si rimisura.
   const [via, setVia] = useState(0);
   const sorelle = tabs.filter((it) => !under(path, it.to!)).reverse();
@@ -59,8 +59,8 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   }, [sub]);
   useEffect(() => setVia(0), [path]);
   const nascoste = new Set(sub ? sorelle.slice(0, via).map((it) => it.to) : []);
-  // Sul telefono la riga scorre; da tablet in su va a capo se non ci sta, così nessuna scheda resta nascosta.
-  const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:flex-wrap md:overflow-visible md:px-7";
+  // Su telefono e tablet la riga scorre con le frecce. Su desktop può andare a capo.
+  const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:px-7 xl:flex-wrap xl:overflow-visible";
   if (tabs.length < 2) return sub ? <TabRail><nav aria-label={label} ref={nav} className={row}>{sub}</nav></TabRail> : null;
   // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];

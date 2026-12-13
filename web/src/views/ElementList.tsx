@@ -301,7 +301,7 @@ export function ElementList({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-wrap">
-        <div className="min-w-0 flex-[999_1_560px] overflow-x-auto pl-4 md:pl-7">
+        <div className="relative min-w-0 flex-[999_1_560px] overflow-x-auto pl-4 md:pl-7">
           {list.error ? (
             // Gli errori della query con la posizione sono già sottolineati nella barra.
             <div className="py-6">{apiErr ? <p className="text-muted">{t("altro.views.fixQuery")}</p> : <ErrorNote error={list.error} />}</div>

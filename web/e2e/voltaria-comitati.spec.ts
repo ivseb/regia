@@ -132,7 +132,7 @@ test("registro di audit: esporta in CSV e mostra i tipi in italiano; nuovo spazi
 
   await page.goto("/documenti");
   await page.getByRole("button", { name: /Nuovo spazio/ }).click();
-  await page.getByLabel("Nome").fill("Progetti 2026");
+  await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Progetti 2026");
   await expect(page.getByPlaceholder(/P26/).or(page.locator("input.font-mono").first())).toHaveValue(/.*/);
   await foto(page, "documenti-nuovo-spazio");
 });

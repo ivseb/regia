@@ -246,12 +246,12 @@ test("registro dei rischi e degli incidenti: i filtri restano con «indietro»",
 
   await login(page, "admin");
   await page.goto("/rischi?tab=rischi");
-  await page.getByLabel("Cerca").fill(title);
+  await page.getByRole("textbox", { name: "Cerca", exact: true }).fill(title);
   await expect(page).toHaveURL(/[?&]q=/);
   await page.getByRole("link", { name: risk.key, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
   await page.goBack();
-  await expect(page.getByLabel("Cerca")).toHaveValue(title);
+  await expect(page.getByRole("textbox", { name: "Cerca", exact: true })).toHaveValue(title);
   await expect(page.getByRole("link", { name: risk.key, exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Incidenti" }).click();

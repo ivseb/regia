@@ -1445,7 +1445,7 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         </SideSection>
       ) : (
         (shown > 0 || hasDataElsewhere(el.type)) && (
-          <SideSection title={t("lavoro.elementpage.fields")} open={el.type !== "project"} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
+          <SideSection title={t("lavoro.elementpage.fields")} open={!narrow || el.type !== "project"} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
             <CustomFields detail={detail} compact={8} />
           </SideSection>
         )

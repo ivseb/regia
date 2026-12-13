@@ -1,7 +1,7 @@
 // Ritocchi della struttura comune (verifica Voltaria, giro J): senza DORA nessuna etichetta «DORA» in
 // architettura e nella scheda dell'incidente; il revisore (sola lettura) non vede i moduli di scrittura; il
 // portale di un Lettore spiega che cosa può fare e fa decidere; la nota dei pulsanti disattivati si legge; il
-// referente conta nel team; lo spazio sotto la pagina a 375 px; il CSV del registro con chiave e titolo.
+// referente conta nel team; il fondo della pagina libero a 375 px; il CSV del registro con chiave e titolo.
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { apiAs, call, createTenant, login, memberId, newRequest, uniq, apriSezione } from "./fixtures";
@@ -135,7 +135,7 @@ test("un team con il solo referente non è «senza persone»", async ({ page, pl
   await admin.req.dispose();
 });
 
-test("a 375 px sotto la pagina c'è lo spazio del pulsante «+ Crea»", async ({ page }) => {
+test("a 375 px «+ Crea» resta in testata e lascia libero il fondo della pagina", async ({ page }) => {
   await login(page, "admin");
   await page.setViewportSize(MOBILE);
   for (const path of ["/budget", "/tempo/team"]) {
@@ -143,17 +143,14 @@ test("a 375 px sotto la pagina c'è lo spazio del pulsante «+ Crea»", async ({
     await expect(page.getByRole("button", { name: /Crea/ }).first()).toBeVisible();
     await reteFerma(page);
     await expect(page.getByText("Caricamento")).toHaveCount(0);
-    const pb = await page.locator("main#contenuto").evaluate((m) => parseFloat(getComputedStyle(m).paddingBottom));
-    const fab = await page.locator("button.fixed").first().evaluate((b) => b.getBoundingClientRect().height + 16);
-    expect(pb).toBeGreaterThanOrEqual(fab);
+    const crea = page.locator("header").getByRole("button", { name: "+ Crea", exact: true });
+    await expect(crea).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const fine = await page.evaluate(() => {
-      const m = document.querySelector("main#contenuto")!;
-      const last = [...m.querySelectorAll("table, [role=table], section, form")].pop();
-      return last ? last.getBoundingClientRect().bottom : 0;
-    });
-    const top = await page.locator("button.fixed").first().evaluate((b) => b.getBoundingClientRect().top);
-    expect(fine, `${path}: la pagina finisce sotto il pulsante`).toBeLessThanOrEqual(top);
+    await expect(crea).toBeInViewport();
+    await expect(page.locator("button.fixed").filter({ hasText: "Crea" })).toHaveCount(0);
+    const fine = page.locator("main#contenuto").locator("table:visible, [role=table]:visible, section:visible, form:visible").last();
+    await expect(fine).toBeInViewport();
+    expect(await fine.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight + 1)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/fondo-${path.replace(/\W/g, "")}-375.png` });
   }
 });

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll, login } from "./fixtures";
+import { expectNoHorizontalScroll, login, reteFerma } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -43,4 +43,24 @@ test("il filtro dei cicli evidenzia i problemi senza perdere l'elenco", async ({
   await expect(errors).toHaveAttribute("aria-pressed", "false");
   await expect(all).toHaveText(count);
   await expectNoHorizontalScroll(page);
+});
+
+test("tra telefono e desktop lo scorrimento resta dentro le tabelle e le schede", async ({ page }) => {
+  await login(page, "admin");
+  for (const path of ["/richieste", "/conformita", "/budget", "/finanza"]) {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await reteFerma(page);
+    await expectNoHorizontalScroll(page);
+    if (path === "/conformita") {
+      const rail = page.locator("main .ux-rail").first();
+      await rail.getByRole("button", { name: "Mostra le schede successive" }).click();
+      await expect(rail.getByRole("button", { name: "Mostra le schede precedenti" })).toBeEnabled();
+    }
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expectNoHorizontalScroll(page);
+    await page.setViewportSize({ width: 320, height: 760 });
+    await expectNoHorizontalScroll(page);
+  }
 });

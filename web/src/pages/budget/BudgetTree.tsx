@@ -394,7 +394,7 @@ function TreeTable({ visible, collapsed, toggle, ...c }: Common & { visible: All
   const t = useT();
   const th = "border-b-2 border-rule px-2 py-1.5 text-right";
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-[13px] tabular" role="treegrid">
         <caption className="sr-only">{t("budget.tree.caption")}</caption>
         <thead>
@@ -501,7 +501,7 @@ function Cards({ items, focus, setFocus, ...c }: Omit<Common, "byId"> & { items:
           {n.manager_name && <span className="ml-auto min-w-0 text-[11.5px] break-words text-muted">{n.manager_name}</span>}
         </div>
         <NodeBar n={n} />
-        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-[12.5px]">
+        <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 text-[12.5px] min-[460px]:grid-cols-2">
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.allocated")}</dt><dd className="m-0 font-mono"><AmountEdit node={n} parent={parent} cur={cur} editing={c.editing} setEditing={c.setEditing} period={c.period} /></dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.committed")}</dt><dd className="m-0 text-right font-mono">{mny(n.committed_cents, cur)}{pendingOf(n) > 0 && <span className="block font-sans text-[11px] text-muted" data-testid="node-pending">{t("budget.importo.pendingNote", { amount: mny(pendingOf(n), cur) })}</span>}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.residual")}</dt><dd className={`m-0 font-mono ${n.residual_cents < 0 ? "font-semibold text-danger" : ""}`}>{mny(n.residual_cents, cur)}</dd></div>
@@ -563,7 +563,7 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
     <section className="flex flex-col gap-2" aria-label={t("budget.transfers.title")}>
       <SectionTitle>{t("budget.transfers.title")}</SectionTitle>
       <ErrorNote error={q.error} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse text-[12.5px] tabular">
           <thead>
             <tr className="label text-left">
