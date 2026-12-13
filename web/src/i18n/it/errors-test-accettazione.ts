@@ -2,6 +2,9 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.testing.copy_plan": "Scegli un ciclo diverso senza aggiungere altri casi o varianti.",
+  "errors.validation.testing.signed_scope": "Il perimetro è già in accettazione o firmato. Crea un nuovo ciclo per un’altra consegna.",
+  "errors.validation.testing.variant": "Inserisci una combinazione per riga, ad esempio ruolo=cliente, canale=app. Usa nomi distinti e al massimo 100 righe di 240 caratteri.",
   "errors.validation.testing.cycle_kind": "Il tipo di ciclo non è tra quelli previsti: sistema, integrazione, accettazione, regressione, prestazioni, sicurezza.",
   "errors.validation.testing.project_type": "L'elemento indicato non è un progetto.",
   "errors.validation.testing.exit_criteria": "I criteri di uscita non sono validi: i numeri vanno da 0 a 100000 e la percentuale da 0 a 100.",

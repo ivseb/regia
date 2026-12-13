@@ -159,10 +159,10 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
         <p className="m-0 text-[12.5px] text-muted">{t("test.firma.casesHint")}</p>
         {r.cases.length === 0 && <p className="m-0 text-muted">{t("test.firma.noCases")}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
-          {r.cases.map((c) => (
-            <li key={c.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5">
+          {r.cases.map((c, i) => (
+            <li key={c.key + ":" + i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5">
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
-              <span className="min-w-0 flex-1 break-words">{c.title}</span>
+              <span className="min-w-0 flex-1 break-words">{c.title} {c.revision ? <small className="text-muted"> · v{c.revision}</small> : null}</span>
               <OutcomeTag outcome={c.status} />
             </li>
           ))}

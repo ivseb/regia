@@ -1252,7 +1252,9 @@ const RunPageTM = lazy(() => import("./pages/test/RunPage").then((m) => ({ defau
 const testCyclesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test/cicli",
-  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string; tipo?: string } => ({ stato: str(s.stato), q: str(s.q), tipo: str(s.tipo) }),
+  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string } => ({
+    stato: str(s.stato), q: str(s.q), tipo: str(s.tipo), app: str(s.app), change: str(s.change), versione: str(s.versione),
+  }),
   component: function TestCyclesRoute() {
     const search = testCyclesRoute.useSearch();
     return (

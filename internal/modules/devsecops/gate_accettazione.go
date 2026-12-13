@@ -12,8 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Regola del gate «acceptance» («UAT firmato»): per l'applicazione e la versione del rilascio (o per il suo
-// change) c'è un ciclo di test di tipo accettazione firmato dal business. Legge le tabelle dei test con le sue
+// Regola del gate «acceptance» («UAT firmato»): per l'applicazione e la versione del rilascio c'è un ciclo di test di tipo accettazione firmato dal business. Legge le tabelle dei test con le sue
 // query: il modulo dei test dipende da questo (connettore ALM), non il contrario.
 
 // acceptanceParams: i tipi di ciclo che valgono come accettazione; vuoto = solo «accettazione».
@@ -58,24 +57,42 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 			return []GateReason{g.reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
 		}
 	}
-	numbers, err := changeNumbers(ctx, tx, g)
+	// Un'altra modifica appartenente alla stessa richiesta non è un alias.
+	scope := *g
+	if normChange(g.in.Change) != "" {
+		scope.reqID = ""
+	}
+	numbers, err := changeNumbers(ctx, tx, &scope)
 	if err != nil {
 		return nil, err
 	}
 	if numbers == nil {
 		numbers = []string{}
 	}
-	// Il ciclo più recente dell'applicazione per la versione (o il change) del rilascio.
+	// La firma vale per la versione dichiarata. Un change comune non trasferisce
+	// la firma a un'altra versione. Fra prove equivalenti conta il ciclo più recente.
+	change := normChange(g.in.Change)
+	if change == "" && len(numbers) > 0 {
+		change = numbers[0]
+	}
+	q := url.Values{"stato": {"all"}, "app": {g.appID}, "versione": {g.in.Version}, "tipo": {p.kinds()[0]}}
+	if change != "" {
+		q.Set("change", change)
+	}
+	link := s.link("/test/cicli?" + q.Encode())
+	if strings.TrimSpace(g.in.Version) == "" {
+		return []GateReason{g.reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
+	}
 	var id, name, status string
 	var signedBy *string
 	var signedAt *time.Time
 	err = tx.QueryRow(ctx, `select s.id::text, s.name, s.acceptance_status, m.display_name, s.acceptance_signed_at
 		from test_sets s left join members m on m.tenant_id = s.tenant_id and m.id = s.acceptance_signed_by
 		where s.origin = 'native' and s.cycle_kind = any($1) and s.application_element_id::text = $2
-		  and (($3 = '' and cardinality($4::text[]) = 0) or ($3 <> '' and lower(s.release) = lower($3)) or s.change_number = any($4))
-		order by (s.acceptance_status = 'signed') desc, s.first_seen_at desc limit 1`, p.kinds(), g.appID, g.in.Version, numbers).
+		  and lower(s.release) = lower($3)
+          and (cardinality($4::text[]) = 0 or s.change_number = '' or s.change_number = any($4))
+        order by (s.change_number = any($4)) desc, s.first_seen_at desc, s.id desc limit 1`, p.kinds(), g.appID, g.in.Version, numbers).
 		Scan(&id, &name, &status, &signedBy, &signedAt)
-	link := s.link("/test/cicli")
 	if err == pgx.ErrNoRows {
 		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Manca l'accettazione del business per %s.", what), link)}, nil
 	}

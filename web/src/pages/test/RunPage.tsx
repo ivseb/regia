@@ -44,6 +44,7 @@ export function RunPage({ id }: { id: string }) {
         {d && (
           <>
             <RunHeader d={d} done={done} />
+            {d.variant && <strong className="break-words bg-sel/40 p-3">{d.variant}</strong>}
             {d.cycle && check.length > 0 && (
               <div role="status" className="flex max-w-3xl flex-wrap gap-2 border-l-4 border-flag pl-3" data-testid="ambiente-passi">
                 {t("testing.context.mismatch", { env: nomeAmbiente(d.cycle.environment), steps: check.join(", ") })}
@@ -150,7 +151,7 @@ function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunVie
       {st.expected && (
         <p className="m-0 whitespace-pre-wrap text-muted">
           <span className="label mr-2">{t("testing.steps.expected")}</span>
-          {st.expected}
+          <span>{st.expected}</span>
         </p>
       )}
       {can && (
@@ -184,7 +185,7 @@ function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunVie
         ) : (
           <p className="m-0 whitespace-pre-wrap">
             <span className="label mr-2">{t("testing.run.actual")}</span>
-            {st.actual}
+            <span>{st.actual}</span>
           </p>
         ))}
       {can && !showActual && (
@@ -379,7 +380,7 @@ function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
       {c.data?.can.execute && c.data.status === "open" && next && (
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[13px]">
-            {t("testing.run.nextCase")} <span className="font-mono">{next.case_key}</span> {next.case_title}
+            {t("testing.run.nextCase")} <span className="font-mono">{next.case_key}</span> {next.case_title} {next.variant}
           </span>
           <StartButton itemId={next.id} resume={!!next.open_run_id} small={false} />
         </span>

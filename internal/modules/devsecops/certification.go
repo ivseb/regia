@@ -70,21 +70,24 @@ type Ref struct {
 // numeri mancano se la fonte non li dà. Per i test set: Planned = test pianificati, Executed =
 // superati + falliti + non completati, Skipped = non applicabili, NotRun = non eseguiti.
 type TestRun struct {
-	Origin   string `json:"origin"`
-	Service  string `json:"service"`
-	Version  string `json:"version"`
-	Name     string `json:"name"`
-	Outcome  string `json:"outcome"`
-	Summary  string `json:"summary"`
-	URL      string `json:"url"`
-	Executed *int   `json:"executed"`
-	Passed   *int   `json:"passed"`
-	Failed   *int   `json:"failed"`
-	Skipped  *int   `json:"skipped"`
-	Planned  *int   `json:"planned,omitempty"`
-	Blocked  *int   `json:"blocked,omitempty"`
-	NotRun   *int   `json:"not_run,omitempty"`
-	Detail   string `json:"detail,omitempty"` // progetto · release · ciclo · cartella
+	ApplicationID string `json:"application_id,omitempty"`
+	CycleID       string `json:"cycle_id,omitempty"`
+	Acceptance    string `json:"acceptance_status,omitempty"`
+	Origin        string `json:"origin"`
+	Service       string `json:"service"`
+	Version       string `json:"version"`
+	Name          string `json:"name"`
+	Outcome       string `json:"outcome"`
+	Summary       string `json:"summary"`
+	URL           string `json:"url"`
+	Executed      *int   `json:"executed"`
+	Passed        *int   `json:"passed"`
+	Failed        *int   `json:"failed"`
+	Skipped       *int   `json:"skipped"`
+	Planned       *int   `json:"planned,omitempty"`
+	Blocked       *int   `json:"blocked,omitempty"`
+	NotRun        *int   `json:"not_run,omitempty"`
+	Detail        string `json:"detail,omitempty"` // progetto · release · ciclo · cartella
 }
 
 // TestTotals somma i numeri delle esecuzioni che li hanno.

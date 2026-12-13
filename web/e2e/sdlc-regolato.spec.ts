@@ -156,7 +156,8 @@ test.describe("SDLC regolato", () => {
   test("percorso 1: collaudo con la firma del business dal portale e test di sicurezza concluso", async ({ page }) => {
     test.skip(!progetto, "serve il test precedente");
     // 5. Un ciclo di accettazione (UAT) con un caso passato: il referente di business lo firma dal portale.
-    const caso = await call(admin, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }] });
+    const obiettivo = await call(admin, "POST", "/api/v1/work/spaces/" + "WEB" + "/items", {type:"story",title:uniq("Obiettivo del collaudo")});
+    const caso = await call(admin, "POST", "/api/v1/testing/cases", { verifies: [obiettivo.key], space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }] });
     const nome = uniq("UAT portale");
     const ciclo = await call(admin, "POST", "/api/v1/testing/cycles", { name: nome, application: appPortale, version: "1.0.0", kind: "accettazione", project: progetto.key });
     await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });

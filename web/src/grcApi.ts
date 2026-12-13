@@ -51,6 +51,8 @@ export type ScopeFramework = Counts & { key: string; name: string; worst: Covera
 export type ScopeSummary = Scope & Counts & { frameworks: ScopeFramework[]; worst: CoverageStatus };
 export type Settings = { expiry_notice_days: number; default_validity_days: number; process_types: string[]; recomputed_at?: string | null };
 export type Dashboard = {
+  effective_controls: number;
+  unassessed_controls: number;
   generated_at: string;
   frameworks: FrameworkSummary[];
   tenant: Counts;

@@ -3,6 +3,9 @@ import type { Translation } from "../types";
 import type it from "../it/deroghe";
 
 export default {
+  "deroghe.kind.evidenza": "Evidence renewal",
+  "deroghe.kind.riesame": "Risk review",
+  "deroghe.kind.trattamento": "Risk treatment",
   "deroghe.nav.scadenze": "Deadlines",
   "deroghe.nav.classi": "Waivers and exceptions",
   "deroghe.indice.classi.t": "Waiver classes",

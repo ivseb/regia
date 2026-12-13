@@ -405,7 +405,7 @@ function CaseRuns({ v }: { v: CaseView }) {
               {r.executed_at ? date(r.executed_at) : t("testing.caseRuns.inProgress")}
             </Link>
             <span className="min-w-0 flex-1 break-words text-muted">
-              {[r.cycle, r.version && t("testing.cycle.versionShort", { v: r.version }), r.environment && nomeAmbiente(r.environment), r.tester].filter(Boolean).join(" · ")}
+              {[r.cycle, r.variant, r.version && t("testing.cycle.versionShort", { v: r.version }), r.environment && nomeAmbiente(r.environment), r.tester].filter(Boolean).join(" · ")}
             </span>
             {r.origin === "import" && <span className="text-[11px] text-muted">{t("testing.origin.import")}</span>}
           </li>

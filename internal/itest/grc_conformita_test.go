@@ -367,6 +367,16 @@ func TestGRCConformita(t *testing.T) {
 		"url": "https://ci.example.test/rilasci/ottobre", "valid_until": soon}, http.StatusCreated)
 	co.do("POST", "/api/v1/grc/evidence/"+ev2["key"].(string)+"/validate", map[string]any{}, http.StatusOK)
 	dash := aud.do("GET", "/api/v1/grc/dashboard", nil, http.StatusOK)
+	deadlines := aud.do("GET", "/api/v1/deadlines?kind=evidenza", nil, http.StatusOK)
+	matchesDue := 0
+	for _, row := range list(deadlines["items"]) {
+		if row.(map[string]any)["key"] == ev2["key"] {
+			matchesDue++
+		}
+	}
+	if matchesDue != 1 {
+		t.Fatalf("evidenza attesa una volta in scadenze: %v", deadlines)
+	}
 	if !strings.Contains(jsonString(dash["expiring"]), ev2["key"].(string)) {
 		t.Fatalf("evidenza in scadenza non segnalata: %v", dash["expiring"])
 	}

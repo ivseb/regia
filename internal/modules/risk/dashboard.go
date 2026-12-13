@@ -60,10 +60,7 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	d.OpenRisks = len(reg.Items)
 	for _, it := range reg.Items {
-		if it.Residual != nil && it.Residual.Over {
-			d.OverThreshold = append(d.OverThreshold, it)
-		} else if it.Residual == nil && it.Inherent != nil && it.Inherent.Over {
-			// Senza residuo vale l'inerente: un rischio alto non ancora trattato è oltre la soglia.
+		if score, _ := it.currentScore(); score != nil && score.Over {
 			d.OverThreshold = append(d.OverThreshold, it)
 		}
 		if it.Overdue {

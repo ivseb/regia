@@ -204,7 +204,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
             {stati.map((s) => <span key={s} className={`min-w-1 ${COLORE[s]}`} style={{ flex: n(s) }} />)}
           </div>
           <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0">
-            {stati.map((s) => <li key={s} className="inline-flex items-baseline gap-1.5"><span aria-hidden="true" className={`inline-block size-2.5 ${COLORE[s]}`} /><b className="tabular">{n(s)}</b> {tr(`pannelli.vul.legenda.${s}`, { count: n(s) })}</li>)}
+            {stati.map((s) => <li key={s} className="inline-flex items-baseline gap-1.5"><a href={"#stato-"+s} className="inline-flex min-h-11 items-center gap-1.5 underline"><span aria-hidden="true" className={`inline-block size-2.5 ${COLORE[s]}`} /><b className="tabular">{n(s)}</b> {tr(`pannelli.vul.legenda.${s}`, { count: n(s) })}</a></li>)}
           </ul>
         </div>
       )}
@@ -212,11 +212,11 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
         const tutti = items.filter((i) => i.state === s);
         const vista = intere.includes(s) ? tutti : tutti.slice(0, PRIME);
         return (
-          <Sezione key={s} title={TITOLO[s]()} note={NOTA[s]()}>
+          <div key={s} id={"stato-"+s} className="min-w-0 scroll-mt-24"><Sezione title={TITOLO[s]()} note={NOTA[s]()}>
             {tutti.length > 0 && <span className="text-[12.5px] text-muted">{tr("pannelli.vul.perimetro", { shown: vista.length, groups: tutti.length, n: tutti.reduce((sum, i) => sum + i.distinct, 0) })}</span>}
             <Righe stato={s} items={vista} />
             {tutti.length > vista.length && <button type="button" className="btn mt-3 self-start py-1.5" onClick={() => setIntere((l) => [...l, s])}>{tr("pannelli.vul.mostra_altri", { count: tutti.length - vista.length })}</button>}
-          </Sezione>
+          </Sezione></div>
         );
       })}
       {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}

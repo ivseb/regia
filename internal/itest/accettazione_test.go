@@ -107,7 +107,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	// --- Tipo, progetto e criteri ------------------------------------------------------------
 	qa.do("POST", base+"/cycles", map[string]any{"name": "UAT", "kind": "boh"}, http.StatusUnprocessableEntity)
 	qa.do("POST", base+"/cycles", map[string]any{"name": "UAT", "project": "ORD-999"}, http.StatusUnprocessableEntity)
-	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "UAT 1.0", "application": "ORD", "version": "1.0.0", "kind": "accettazione", "project": pk}, http.StatusCreated)
+	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "UAT 1.0", "application": "ORD", "version": "1.0.0", "change_number": "CHG-9000", "kind": "accettazione", "project": pk}, http.StatusCreated)
 	cid := cy["id"].(string)
 	if cy["kind"] != "accettazione" || obj(cy["project"])["key"] != pk || obj(cy["acceptance"])["status"] != "none" {
 		t.Fatalf("ciclo di accettazione: %s", jsonString(cy))
@@ -221,6 +221,16 @@ func TestAccettazioneFirmata(t *testing.T) {
 	}
 	if g := gate("9.9.9"); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "Manca l'accettazione del business per ORD 9.9.9") {
 		t.Fatalf("gate senza ciclo: %s", jsonString(g))
+	}
+	for _, ver := range []string{"1.0.1", ""} {
+		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"application": "ORD", "environment": "prod", "version": ver, "change": "CHG-9000"}, http.StatusOK)
+		if g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "CHG-9000") {
+			t.Fatalf("firma trasferita: %s", jsonString(g))
+		}
+	}
+	qa.do("PUT", base+"/cycles/"+cid, map[string]any{"version": "1.0.1"}, http.StatusUnprocessableEntity)
+	if g := gate("1.0.0"); g["result"] != "pass" {
+		t.Fatalf("firma alterata: %s", jsonString(g))
 	}
 	// Con una condizione («non per le emergenze») il change d'emergenza del rilascio la spegne; senza change vale.
 	conRegola := func(params map[string]any, status int) {

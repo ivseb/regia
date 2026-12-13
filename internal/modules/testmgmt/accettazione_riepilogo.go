@@ -18,10 +18,12 @@ import (
 
 // ReviewCase è un caso del ciclo con il suo ultimo esito.
 type ReviewCase struct {
-	Key     string `json:"key"`
-	Title   string `json:"title"`
-	Status  string `json:"status"`
-	Defects int    `json:"defects"`
+	Revision int    `json:"revision,omitempty"`
+	RunID    string `json:"run_id,omitempty"`
+	Key      string `json:"key"`
+	Title    string `json:"title"`
+	Status   string `json:"status"`
+	Defects  int    `json:"defects"`
 }
 
 // ReviewDefect è un difetto aperto del ciclo.
@@ -101,16 +103,19 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	if out.Exit, err = s.CycleExit(ctx, tx, cycleID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name), i.status,
+	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name) || case when i.variant='' then '' else ' · '||i.variant end, i.status,
 			(select count(*) from test_defects d where d.open and $1::uuid = any(d.test_set_ids) and d.element_id is not null
 			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id))
-		from test_set_items i left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
-		where i.test_set_id = $1 order by i.position, i.test_key limit 500`, cycleID)
+      , coalesce(last_run.case_version,0),coalesce(last_run.id::text,'')
+		from test_set_items i
+        left join lateral (select case_version,id from test_runs r where r.tenant_id=i.tenant_id and r.item_id=i.id and r.completed_at is not null order by r.completed_at desc,r.id desc limit 1) last_run on true
+        left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
+		where i.test_set_id = $1 order by i.position, i.test_key,i.variant`, cycleID)
 	if err != nil {
 		return nil, err
 	}
 	var c ReviewCase
-	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects, &c.Revision, &c.RunID}, func() error {
 		out.Cases = append(out.Cases, c)
 		return nil
 	}); err != nil {
@@ -118,7 +123,7 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	}
 	drows, err := tx.Query(ctx, `select coalesce(e.ref, d.external_id), d.summary, d.severity from test_defects d
 		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-		where d.open and $1::uuid = any(d.test_set_ids) order by `+severityOrder+`, d.first_seen_at limit 100`, cycleID)
+		where d.open and $1::uuid = any(d.test_set_ids) order by `+severityOrder+`, d.first_seen_at,d.id`, cycleID)
 	if err != nil {
 		return nil, err
 	}

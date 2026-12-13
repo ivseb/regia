@@ -131,6 +131,9 @@ function Stat({ label, value, note, tone }: { label: string; value: ReactNode; n
 }
 
 function Overview({ d }: { d: Dashboard }) {
+  const [uncovered, setUncovered] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const gaps = d.without_control.filter(r=>!uncovered || r.framework === uncovered);
   if (d.frameworks.length === 0) return <Empty canEdit={d.can_edit} />;
   return (
     <>
@@ -143,6 +146,13 @@ function Overview({ d }: { d: Dashboard }) {
         <Stat i={1} label={tr("governance.compliance.controlli_in_esercizio")} value={d.controls} />
         <Stat i={2} label={tr("governance.compliance.evidenze_valide")} value={d.valid_evidence} />
         <Stat i={3} label={tr("governance.compliance.evidenze_in_scadenza")} value={d.expiring.length} tone={d.expiring.length ? "text-flag" : ""} note={tr("governance.compliance.entro_giorni", { expiry_notice_days: d.settings.expiry_notice_days })} />
+      </section>
+      <section className="flex min-w-0 flex-col gap-2 rounded border border-rule bg-sel/30 p-3" data-testid="copertura-efficacia">
+        <span className="text-[14px]">{tr("testing.qa.meaning")}</span>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link to="/conformita" search={{tab:"controlli"}}>{tr("testing.qa.eff",{ok:d.effective_controls,n:d.controls,pending:d.unassessed_controls})}</Link>
+          <Link to="/scadenze">{tr("testing.qa.deadline")}</Link>
+        </div>
       </section>
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("governance.compliance.per_normativa")}</SectionTitle>
@@ -171,7 +181,7 @@ function Overview({ d }: { d: Dashboard }) {
                   <td data-l={tr("governance.compliance.copertura")} className="py-2 pr-3">
                     <CoverageBar c={f} wide />
                   </td>
-                  <td data-l={tr("governance.compliance.senza_controllo")} className={`py-2 text-right font-mono tabular ${f.without_control ? "text-danger" : ""}`}>{f.without_control}</td>
+                  <td data-l={tr("governance.compliance.senza_controllo")} className={`py-2 text-right font-mono tabular ${f.without_control ? "text-danger" : ""}`}>{f.without_control ? <button className="touch-44 underline" onClick={()=>{setUncovered(f.key);setExpanded(true);document.getElementById("grc-gaps")?.focus()}}>{f.without_control}</button> : 0}</td>
                   <td data-l={tr("governance.compliance.controlli_senza_evidenza")} className={`py-2 text-right font-mono tabular ${f.controls_without_evidence ? "text-danger" : ""}`}>{f.controls_without_evidence}</td>
                   <td data-l={tr("governance.compliance.in_scadenza")} className={`py-2 text-right font-mono tabular ${f.expiring_evidence ? "text-flag" : ""}`}>{f.expiring_evidence}</td>
                   <td data-l={tr("governance.compliance.perimetri")} className="hidden py-2 text-right font-mono tabular md:table-cell">{f.scopes}</td>
@@ -184,10 +194,12 @@ function Overview({ d }: { d: Dashboard }) {
       </section>
       {d.scopes.length > 0 && <ScopeTable d={d} />}
       <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-3">
-        <section className="flex flex-col gap-2">
-          <SectionTitle aside={<span className="flex items-baseline gap-3"><Link to="/conformita" search={{ tab: "mappatura" }} className="touch-44 inline-flex items-center text-[12.5px] text-accent">{tr("governance.controlli.map_open")}</Link><span className="font-mono text-[11.5px] text-muted tabular">{d.without_control.length}</span></span>}>{tr("governance.compliance.requisiti_senza_controllo")}</SectionTitle>
+        <section id="grc-gaps" tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2">
+          <SectionTitle aside={<span className="flex items-baseline gap-3"><Link to="/conformita" search={{ tab: "mappatura" }} className="touch-44 inline-flex items-center text-[12.5px] text-accent">{tr("governance.controlli.map_open")}</Link><span className="font-mono text-[11.5px] text-muted tabular">{gaps.length}</span></span>}>{tr("testing.qa.gap")} {uncovered.toUpperCase()}</SectionTitle>
+          <p className="m-0 text-[13px] text-muted">{tr("testing.qa.mapping")}</p>
+          {uncovered && <button className="btn self-start" onClick={()=>setUncovered("")}>{tr("testing.qa.allGaps")}</button>}
           <ul className="m-0 flex list-none flex-col p-0">
-            {d.without_control.slice(0, 12).map((r) => (
+            {gaps.slice(0, expanded ? gaps.length : 12).map((r) => (
               <li key={r.id} className="border-b border-hair py-1.5">
                 <Link to="/conformita" search={{ tab: "normative", normativa: r.framework, requisito: r.id }} className="flex items-baseline gap-2 no-underline max-md:py-2">
                   <FrameworkTag k={r.framework} />
@@ -197,7 +209,7 @@ function Overview({ d }: { d: Dashboard }) {
               </li>
             ))}
             {d.without_control.length === 0 && <li className="py-1.5 text-muted">{tr("governance.compliance.ogni_requisito_ha_almeno_un")}</li>}
-            {d.without_control.length > 12 && <li className="py-1.5 text-[12px] text-muted">{tr("governance.compliance.e_altri_apri_la_normativa", { p: d.without_control.length - 12 })}</li>}
+            {gaps.length > 12 && <li><button className="btn my-2" onClick={()=>setExpanded(!expanded)}>{tr(expanded ? "testing.qa.short" : "testing.qa.more")}</button></li>}
           </ul>
         </section>
         <section className="flex flex-col gap-2">
@@ -683,7 +695,7 @@ function Controls() {
       {creating && <NewControl onDone={() => setCreating(false)} />}
       <ErrorNote error={list.error} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog w-full md:min-w-[720px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.controllo")}</th>
@@ -699,7 +711,7 @@ function Controls() {
           <tbody>
             {items.map((c) => (
               <tr key={c.id} className="border-b border-hair">
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.controllo")} className="py-2 pr-3">
                   <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="flex flex-col no-underline">
                     <span className="text-fg">
                       <span className="font-mono text-[12px] text-accent">{c.key}</span> {c.title}
@@ -707,24 +719,24 @@ function Controls() {
                     <span className="text-[12px] text-muted">{c.phase}</span>
                   </Link>
                 </td>
-                <td className="py-2 pr-3">{c.owner || <span className="text-danger">{tr("governance.compliance.da_indicare")}</span>}</td>
-                <td className="py-2 pr-3">{FREQUENCIES[c.frequency]}</td>
-                <td className={`py-2 pr-3 ${c.effectiveness === "ineffective" ? "text-danger" : ""}`}>
+                <td data-l={tr("governance.compliance.responsabile")} className="py-2 pr-3">{c.owner || <span className="text-danger">{tr("governance.compliance.da_indicare")}</span>}</td>
+                <td data-l={tr("governance.compliance.frequenza")} className="py-2 pr-3">{FREQUENCIES[c.frequency]}</td>
+                <td data-l={tr("governance.compliance.efficacia_2")} className={`py-2 pr-3 ${c.effectiveness === "ineffective" ? "text-danger" : ""}`}>
                   {EFFECTIVENESS[c.effectiveness]}
                   {proposalOf.get(c.key)?.pending && (
                     <span className="block text-[12px] text-flag">{tr("governance.controlli.ctl_proposal", { state: EFFECTIVENESS[proposalOf.get(c.key)!.proposed] ?? "" })}</span>
                   )}
                 </td>
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.normative")} className="py-2 pr-3">
                   <span className="flex flex-wrap gap-1">
                     {c.frameworks.map((f) => (
                       <FrameworkTag key={f} k={f} />
                     ))}
                   </span>
                 </td>
-                <td className="py-2 text-right font-mono tabular">{c.valid_evidence}</td>
-                <td className={`py-2 text-right font-mono tabular ${c.missing_scopes ? "text-danger" : ""}`}>{c.operational ? c.missing_scopes : "—"}</td>
-                <td className={`py-2 text-right font-mono tabular ${c.expiring_evidence ? "text-flag" : ""}`}>{c.next_expiry ? date(c.next_expiry) : "—"}</td>
+                <td data-l={tr("governance.compliance.evidenze_valide")} className="py-2 text-right font-mono tabular">{c.valid_evidence}</td>
+                <td data-l={tr("governance.compliance.scoperti")} className={`py-2 text-right font-mono tabular ${c.missing_scopes ? "text-danger" : ""}`}>{c.operational ? c.missing_scopes : "—"}</td>
+                <td data-l={tr("governance.compliance.prossima_scadenza")} className={`py-2 text-right font-mono tabular ${c.expiring_evidence ? "text-flag" : ""}`}>{c.next_expiry ? date(c.next_expiry) : "—"}</td>
               </tr>
             ))}
             {items.length === 0 && list.data && (
@@ -825,7 +837,7 @@ function EvidenceTab({ status }: { status?: string }) {
       </label>
       <ErrorNote error={list.error} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog w-full md:min-w-[640px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.evidenza")}</th>
@@ -839,19 +851,19 @@ function EvidenceTab({ status }: { status?: string }) {
           <tbody>
             {items.map((e) => (
               <tr key={e.id} className="border-b border-hair">
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.evidenza")} className="py-2 pr-3">
                   <Link to="/e/$key" params={{ key: e.key }} search={{ scheda: "dettagli" }} className="no-underline">
                     <span className="font-mono text-[12px] text-accent">{e.key}</span> <span className="text-fg">{e.title}</span>
                   </Link>
                   {e.validated_by && <span className="block text-[12px] text-muted">{tr("governance.compliance.validata_da", { validated_by: e.validated_by })}</span>}
                 </td>
-                <td className="py-2 pr-3">{EVIDENCE_KINDS[e.kind] ?? e.kind}</td>
-                <td className="py-2 pr-3">{scopeLabel(e.scope)}</td>
-                <td className="py-2 pr-3 font-mono text-[12px]">{(e.controls ?? []).join(", ")}</td>
-                <td className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.tipo")} className="py-2 pr-3">{EVIDENCE_KINDS[e.kind] ?? e.kind}</td>
+                <td data-l={tr("governance.compliance.perimetro")} className="py-2 pr-3">{scopeLabel(e.scope)}</td>
+                <td data-l={tr("governance.compliance.controlli")} className="py-2 pr-3 font-mono text-[12px]">{(e.controls ?? []).join(", ")}</td>
+                <td data-l={tr("governance.compliance.stato")} className="py-2 pr-3">
                   <EvidenceMark status={e.status} />
                 </td>
-                <td className="py-2 text-right font-mono tabular">{e.valid_until ? date(e.valid_until) : "—"}</td>
+                <td data-l={tr("governance.compliance.valida_fino_al")} className="py-2 text-right font-mono tabular">{e.valid_until ? date(e.valid_until) : "—"}</td>
               </tr>
             ))}
             {items.length === 0 && list.data && (

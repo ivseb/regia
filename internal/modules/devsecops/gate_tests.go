@@ -66,7 +66,7 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 		return []GateReason{g.reason(r, "pass", fmt.Sprintf("Nessun test per il change %s: la regola non si applica.", label), link)}, nil
 	}
 	base := c.planned - c.na
-	pct := 100
+	pct := 0
 	if base > 0 {
 		pct = c.executed() * 100 / base
 	}
@@ -77,7 +77,9 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	if p.MaxBlocked != nil && c.blocked > *p.MaxBlocked {
 		problems = append(problems, fmt.Sprintf("%d bloccati (tollerati %d)", c.blocked, *p.MaxBlocked))
 	}
-	if pct < p.MinExecutedPct {
+	if base == 0 && (p.RequireResults || p.MinExecutedPct > 0) {
+		problems = append(problems, "nessun caso applicabile")
+	} else if pct < p.MinExecutedPct {
 		problems = append(problems, fmt.Sprintf("eseguiti il %d%% (minimo %d%%)", pct, p.MinExecutedPct))
 	}
 	open := 0
@@ -92,7 +94,10 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 		}
 	}
 	summary := fmt.Sprintf("Change %s: %d test in %d test set, eseguiti %d (%d%%), superati %d, falliti %d, bloccati %d, non eseguiti %d",
-		label, c.planned, sets, c.executed(), pct, c.passed, c.failed, c.blocked, c.noRun)
+		label, c.planned, sets, c.executed(), pct, c.passed, c.failed, c.blocked, c.noRun+c.notCompleted)
+	if base == 0 {
+		summary = fmt.Sprintf("Change %s: nessun caso applicabile su %d pianificati", label, c.planned)
+	}
 	if p.DefectsSeverity != "" {
 		summary += fmt.Sprintf(", difetti aperti %s %d", sevLabel[p.DefectsSeverity], open)
 	}

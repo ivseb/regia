@@ -306,6 +306,13 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   return (
     <>
       <RegistrazioneAnnullata d={d} />
+      {d.arrived?.some(a => !a.current && a.replaced_by) && <section className="flex flex-col gap-1 border-l-4 border-flag bg-sel/30 p-3" data-testid="versione-sostituita">
+        <strong>{t("testing.qa.now")}</strong>
+        {d.arrived.filter(a => !a.current && a.replaced_by).map(a => <span key={a.environment}>
+          {t("testing.qa.replaced", {env:nomeAmbiente(a.environment), old:r.version, version:a.replaced_by!, date:a.replaced_at ? date(a.replaced_at) : "—"})}
+        </span>)}
+        <span className="text-muted">{t("testing.qa.history")}</span>
+      </section>}
       <NextStepBox d={d} id={id} />
       <GateBox d={d} />
       <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")}>

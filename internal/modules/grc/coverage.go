@@ -696,6 +696,8 @@ type ScopeFramework struct {
 
 // Dashboard è il cruscotto della conformità.
 type Dashboard struct {
+	Effective      int                `json:"effective_controls"`
+	Unassessed     int                `json:"unassessed_controls"`
 	GeneratedAt    time.Time          `json:"generated_at"`
 	Frameworks     []FrameworkSummary `json:"frameworks"`
 	Tenant         Counts             `json:"tenant"`
@@ -817,6 +819,12 @@ func (m *model) dashboardFor(framework string) *Dashboard {
 		}
 		if framework == "" {
 			d.Controls++
+			switch c.Effectiveness {
+			case "effective":
+				d.Effective++
+			case "not_assessed":
+				d.Unassessed++
+			}
 		}
 		if miss := missingByCtrl[c.ID]; len(miss) > 0 {
 			cr := ControlRef{ID: c.ID, Key: c.Key, Title: c.Title, Owner: c.Owner, Missing: []Scope{}}

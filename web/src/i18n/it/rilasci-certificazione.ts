@@ -23,6 +23,8 @@ export default {
   "rilasci.certificazione.verdetto.findings": "Ci sono rilievi: da leggere prima di approvare.",
   "rilasci.certificazione.verdetto.incomplete": "Nessun rilievo, ma i dati sono incompleti.",
   "rilasci.certificazione.verdetto.nota": "Il verdetto riassume i dati di questo documento: non sostituisce l'approvazione del change.",
+  "rilasci.certificazione.verdetto.manca.test_scope": "Verifica a quale versione e applicazione si riferiscono i test del change.",
+  "rilasci.certificazione.verdetto.manca.incomplete_runs": "Ci sono prove senza un esito conclusivo. Verifica gli esiti e i casi non applicabili.",
   "rilasci.certificazione.verdetto.manca.tests": "Nessun esito di test per questo change: non vuol dire che i test siano passati.",
   "rilasci.certificazione.verdetto.manca.security": "Nessuna analisi di sicurezza dichiarata al rilascio.",
   "rilasci.certificazione.verdetto.r.tests_failed": { one: "{count} test fallito", other: "{count} test falliti" },

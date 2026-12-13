@@ -1118,10 +1118,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		it.Overdue = open && ((r.TreatmentDue != nil && r.TreatmentDue.Before(today) && r.PhaseCat == "in_progress" && strings.EqualFold(r.Phase, "In trattamento")) ||
 			(r.ReviewDue != nil && r.ReviewDue.Before(today)))
 		// Filtri.
-		current := it.Residual
-		if current == nil {
-			current = it.Inherent
-		}
+		current, _ := it.currentScore()
 		switch {
 		case f.Phase == "aperti" && !open:
 			continue
@@ -1133,7 +1130,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 			continue
 		case f.Category != "" && !strings.EqualFold(f.Category, r.Category):
 			continue
-		case f.Over && (it.Residual == nil || !it.Residual.Over || !open):
+		case f.Over && (current == nil || !current.Over || !open):
 			continue
 		case f.Owner != "" && (e.ownerID == nil || *e.ownerID != f.Owner):
 			continue
@@ -1165,7 +1162,7 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 	cw.Comma = ';'
 	_ = cw.Write([]string{"Chiave", "Titolo", "Fase", "Categoria", "Probabilità inerente", "Impatto inerente", "Punteggio inerente", "Livello inerente",
 		"Probabilità residua", "Impatto residuo", "Punteggio residuo", "Livello residuo", "Oltre la soglia", "Trattamento", "Scadenza trattamento",
-		"Revisione", "Accettazione", "Titolare", "Collegato a", "Controlli"})
+		"Revisione", "Accettazione", "Titolare", "Collegato a", "Controlli", "Base della soglia"})
 	num := func(sc *Score, f func(*Score) string) string {
 		if sc == nil {
 			return ""
@@ -1174,7 +1171,10 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 	}
 	for _, it := range reg.Items {
 		over := "no"
-		if it.Residual != nil && it.Residual.Over {
+		score, basis := it.currentScore()
+		if score == nil {
+			over = ""
+		} else if score.Over {
 			over = "sì"
 		}
 		_ = cw.Write([]string{it.Key, it.Title, it.Phase, it.Category,
@@ -1182,7 +1182,7 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 			num(it.Inherent, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Inherent, func(s *Score) string { return s.BandName }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Likelihood) }), num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Impact) }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Residual, func(s *Score) string { return s.BandName }),
-			over, it.Treatment, deref(it.TreatmentDue), deref(it.ReviewDue), it.Acceptance, deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls)})
+			over, it.Treatment, deref(it.TreatmentDue), deref(it.ReviewDue), it.Acceptance, deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls), basis})
 	}
 	cw.Flush()
 	return cw.Error()
@@ -1282,4 +1282,16 @@ func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, k
 		}
 	}
 	return "", nil
+}
+
+// currentScore usa l'inerente solo finché non è disponibile il residuo.
+// La matrice dei residui continua a mostrare esclusivamente misure effettive.
+func (it RiskItem) currentScore() (*Score, string) {
+	if it.Residual != nil {
+		return it.Residual, "residuo"
+	}
+	if it.Inherent != nil {
+		return it.Inherent, "inerente"
+	}
+	return nil, "da valutare"
 }

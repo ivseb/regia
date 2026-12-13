@@ -1,5 +1,7 @@
 package devsecops
 
+import "strings"
+
 // Verdetto della certificazione: in testa al documento, prima delle sezioni, dice se i dati
 // raccolti hanno rilievi. La certificazione si genera comunque (è una fotografia, non un
 // cancello), ma chi la legge non deve scoprire a pagina due che un test è fallito.
@@ -96,6 +98,32 @@ func certVerdict(d *CertData) *CertVerdict {
 		add("change_conditions_open", openConds)
 	}
 
+	// Le prove storiche si conservano, distinguendo la consegna che coprono.
+	pending, different := false, false
+	for _, test := range d.Tests {
+		if test.Outcome == "not_run" || (test.Blocked != nil && *test.Blocked > 0) || (test.NotRun != nil && *test.NotRun > 0) {
+			pending = true
+		}
+		if test.Origin != "native" || len(d.Releases) == 0 {
+			continue
+		}
+		covered := false
+		for _, r := range d.Releases {
+			if test.ApplicationID != "" && r.ApplicationID != nil && test.ApplicationID == *r.ApplicationID && test.Version != "" && strings.EqualFold(test.Version, r.Version) {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			different = true
+		}
+	}
+	if pending {
+		v.Missing = append(v.Missing, "incomplete_runs")
+	}
+	if different {
+		v.Missing = append(v.Missing, "test_scope")
+	}
 	if len(d.Tests) == 0 {
 		v.Missing = append(v.Missing, "tests")
 	}

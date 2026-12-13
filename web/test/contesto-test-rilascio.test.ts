@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { passiDaRileggere } from "../src/pages/test/contesto.ts";
+import { executedPct, passiDaRileggere } from "../src/pages/test/contesto.ts";
 import { confrontoCertificato, percorsoCertificato } from "../src/pages/confrontoCertificato.ts";
 
 test("Il promemoria distingue riferimenti espliciti all’ambiente da parole generiche", () => {
@@ -23,4 +23,13 @@ test("Due rilasci diversi a parità di numero e test non misurati restano distin
   assert.deepEqual(result.added, [{ id: "b" }]);
   assert.deepEqual(result.removed, [{ id: "a" }]);
   assert.deepEqual(result.changes.map((x) => [x.before, x.after]), [[null, 0], [null, 0]]);
+});
+
+test("Conclusi, bloccati, incompleti e nessun caso applicabile", () => {
+  const c = {planned:4,passed:3,failed:0,blocked:0,not_completed:0,no_run:0,na:0};
+  assert.equal(executedPct({...c,blocked:1}),75);
+  assert.equal(executedPct({...c,not_completed:1}),75);
+  assert.equal(executedPct({...c,failed:1}),100);
+  assert.equal(executedPct({...c,na:1}),100);
+  assert.equal(executedPct({...c,passed:0,na:4}),null);
 });

@@ -2,6 +2,9 @@
 import type { Source } from "../types";
 
 export default {
+  "deroghe.kind.evidenza": "Rinnovo evidenza",
+  "deroghe.kind.riesame": "Riesame del rischio",
+  "deroghe.kind.trattamento": "Trattamento del rischio",
   "deroghe.nav.scadenze": "Scadenze",
   "deroghe.nav.classi": "Deroghe ed eccezioni",
   "deroghe.indice.classi.t": "Classi di deroga",

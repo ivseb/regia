@@ -20,6 +20,9 @@ import (
 
 // Tipi di riga della coda.
 const (
+	KindEvidence   = "evidenza"
+	KindReview     = "riesame"
+	KindTreatment  = "trattamento"
 	KindDeroga     = "deroga"
 	KindEccezione  = "eccezione"
 	KindPiano      = "piano_rimedio"
@@ -196,4 +199,15 @@ func CanRenew(daysLeft, notice, renewals int, max *int) bool {
 		return false
 	}
 	return daysLeft <= notice && daysLeft >= -RenewGrace
+}
+
+// DueItem apre l'oggetto originale, senza duplicare piani o generare avvisi.
+func DueItem(kind, id, key, title string, date, today time.Time) Item {
+	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+	days := daysBetween(today, day)
+	status := "da_fare"
+	if days < 0 {
+		status = "in_ritardo"
+	}
+	return Item{Kind: kind, ID: id, Key: key, Ref: key, Object: title, DueOn: day.Format(time.DateOnly), DaysLeft: days, Status: status, Actions: []string{ActionOpen}}
 }

@@ -13,7 +13,7 @@ import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 import { derogheApi, type DeadlineItem, type DeadlineKind } from "../derogheApi";
 
-const KINDS: DeadlineKind[] = ["deroga", "eccezione", "piano_rimedio", "tappa", "override_gate", "pentest"];
+const KINDS: DeadlineKind[] = ["deroga", "eccezione", "piano_rimedio", "tappa", "override_gate", "pentest", "evidenza", "riesame", "trattamento"];
 const STATUSES = ["in_vigore", "scaduta", "da_fare", "in_ritardo"] as const;
 const WINDOWS = [30, 60, 90, 180];
 

@@ -99,6 +99,7 @@ func (s *Service) UseChangeModels(m ChangeModels) { s.models = m }
 // Register collega il modulo al motore: fatti, azioni delle regole, pacchetti di partenza dei
 // processi ed esito dell'approvazione dell'accettazione del rischio.
 func Register(eng *engine.Service, ap *approval.Service) *Service {
+	registerDeadlines()
 	s := &Service{eng: eng, ap: ap, Now: time.Now}
 	eng.Facts(RiskType, s.riskFacts)
 	eng.Facts(IncidentType, s.incidentFacts)

@@ -152,6 +152,10 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
   const att = attenzioni(g);
   return (
     <div className="flex flex-col gap-5 pt-4 pb-7">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <strong>{tr("testing.qa.live")}</strong>
+        <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>
+      </div>
       <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
       <GateDelRilascio gates={gates} canConfigure={canConfigure} showApp={g.components.length > 1} />
       {att.length > 0 && (
@@ -191,6 +195,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
                   <td data-l={tr("pannelli.ril.col.a")}>
                     <div>
                       {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
+                      {c.application_ref && g.change && <Link className="mt-1 block text-[13px]" to="/test/cicli" search={{app:c.application_ref,change:g.change,versione:c.to,tipo:"accettazione",stato:"all"}}>{tr("testing.qa.uat",{version:c.to})}</Link>}
                       {c.planned && <span className="block text-[13px] text-flag">{tr("pannelli.ril.era_prevista", { version: c.planned })}</span>}
                       {c.downgrade && <span className="block text-[13px] font-semibold text-flag" data-testid="componente-indietro">{tr("pannelli.ril.indietro", { from: c.from })}</span>}
                       {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}

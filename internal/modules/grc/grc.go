@@ -66,6 +66,7 @@ type Service struct {
 // Register collega il modulo al motore: fatti del controllo e dell'applicazione, pacchetto
 // di partenza del processo del controllo.
 func Register(eng *engine.Service) *Service {
+	registerDeadlines()
 	s := &Service{eng: eng, Now: time.Now}
 	// Date per le automazioni a tempo (at:<data>:<giorni>, docs/sviluppo/automazioni.md).
 	eng.DescribeDate(EvidenceType, "evidenza.scadenza", "Scadenza dell'evidenza",

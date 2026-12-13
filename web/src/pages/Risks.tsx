@@ -115,7 +115,7 @@ function DashboardTab() {
   // Rischi della cella scelta (secondo la vista inerente o residua) e frecce inerente → residuo.
   const inCell = cell
     ? (reg.data?.items ?? []).filter((r) => {
-        const s = mode === "residual" ? (r.residual ?? r.inherent) : r.inherent;
+        const s = mode === "residual" ? r.residual : r.inherent;
         return s?.likelihood === cell.likelihood && s?.impact === cell.impact;
       })
     : [];
@@ -206,7 +206,8 @@ function DashboardTab() {
           )}
         </section>
         <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
-          <SectionTitle aside={<Link to="/rischi" search={{ tab: "rischi" }} className="text-[12px] text-accent">{tr("governance.risks.registro")}</Link>}>{tr("governance.risks.oltre_la_soglia_di_attenzione")}</SectionTitle>
+          <SectionTitle aside={<Link to="/rischi" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">{tr("governance.risks.registro")}</Link>}>{tr("governance.risks.oltre_la_soglia_di_attenzione")}</SectionTitle>
+          {d.over_threshold.length > 0 && <p className="m-0 text-muted">{tr("testing.qa.riskBases", { verified: d.over_threshold.filter(r=>r.residual).length, pending: d.over_threshold.filter(r=>!r.residual).length })}</p>}
           <RiskRows items={d.over_threshold} empty={tr("governance.risks.nessun_rischio_aperto_oltre_la")} />
           {d.overdue.length > 0 && (
             <>
@@ -453,7 +454,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       ))}
       {r && r.items.length > 0 && (
         <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-[13px]">
+          <table className="tab-schede ux-catalog w-full md:min-w-[720px] border-collapse text-[13px]">
             <thead>
               <tr className="border-b-2 border-rule text-left">
                 <th className="label py-1.5 pr-3">{tr("governance.compliance.chiave")}</th>
@@ -468,33 +469,33 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
             <tbody>
               {r.items.map((it) => (
                 <tr key={it.id} className="border-b border-hair align-baseline">
-                  <td className="py-1.5 pr-3 font-mono text-[12px]">
+                  <td data-l={tr("governance.compliance.chiave")} className="py-1.5 pr-3 font-mono text-[12px]">
                     <Link to="/e/$key" params={{ key: it.key }} className="text-accent no-underline hover:underline">
                       {it.key}
                     </Link>
                   </td>
-                  <td className="px-3 py-1.5">
+                  <td data-l={tr("governance.risks.rischio")} className="px-3 py-1.5">
                     <span className="font-medium">{it.title}</span>
                     <span className="block text-[12px] text-muted">
                       {[it.category, it.targets.join(", ")].filter(Boolean).join(" · ")}
                       {it.controls > 0 && tr("governance.risks.controlli", { controls: it.controls })}
                     </span>
                   </td>
-                  <td className="px-3 py-1.5">
+                  <td data-l={tr("governance.riskdetail.inerente")} className="px-3 py-1.5">
                     <ScoreBadge score={it.inherent} matrix={r.matrix ?? undefined} compact />
                   </td>
-                  <td className="px-3 py-1.5">
-                    <ScoreBadge score={it.residual} matrix={r.matrix ?? undefined} />
+                  <td data-l={tr("governance.riskdetail.residuo")} className="px-3 py-1.5">
+                    {it.residual ? <ScoreBadge score={it.residual} matrix={r.matrix ?? undefined} /> : <span className="text-muted">{tr("testing.qa.resPending")}</span>}
                   </td>
-                  <td className="px-3 py-1.5">
+                  <td data-l={tr("governance.riskdetail.trattamento")} className="px-3 py-1.5">
                     {it.treatment || "—"}
                     {it.treatment_due && it.treatment !== "accettare" && (
                       <span className={`block text-[12px] tabular ${it.overdue ? "font-semibold text-danger" : "text-muted"}`}>{tr("governance.riskdetail.entro_2", { date: date(it.treatment_due) })}</span>
                     )}
                     {it.acceptance !== "nessuna" && <span className="block text-[12px] text-muted">{tr("governance.risks.accettazione", { acceptance: it.acceptance })}</span>}
                   </td>
-                  <td className="px-3 py-1.5 text-muted">{it.phase}</td>
-                  <td className="py-1.5 pl-3">{it.owner ?? <span className="text-muted">—</span>}</td>
+                  <td data-l={tr("governance.risks.fase")} className="px-3 py-1.5 text-muted">{it.phase}</td>
+                  <td data-l={tr("governance.riskdetail.titolare")} className="py-1.5 pl-3">{it.owner ?? <span className="text-muted">—</span>}</td>
                 </tr>
               ))}
             </tbody>

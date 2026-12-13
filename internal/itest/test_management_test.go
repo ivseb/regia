@@ -696,3 +696,49 @@ func TestGestioneTestMigrazioneALM(t *testing.T) {
 		t.Fatalf("sessioni ALM rimaste aperte: %d", fake.Open())
 	}
 }
+
+func TestGestioneTestVarianti(t *testing.T) {
+	e := newTMEnv(t, "tmvarianti")
+	qa, tester := e.qa, e.tester
+	const base = "/api/v1/testing"
+	c := qa.do("POST", base+"/cases", map[string]any{"space": "WEB", "title": "Richiesta", "steps": []any{map[string]any{"action": "Apri {{canale}}", "expected": "Profilo {{ruolo}}"}}}, http.StatusCreated)
+	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "Prove varianti", "version": "2.0"}, http.StatusCreated)
+	path := base + "/cycles/" + cy["id"].(string)
+	in := map[string]any{"cases": []any{c["key"]}, "variants": []string{"ruolo=cliente, canale=app", "canale=app,ruolo=cliente", "ruolo=agente, canale=app", "ruolo=cliente, canale=web", "ruolo=agente,canale=web"}}
+	res := qa.do("POST", path+"/items", in, http.StatusOK)
+	if res["added"] != float64(4) || res["skipped"] != float64(1) {
+		t.Fatalf("configurazioni: %v", res)
+	}
+	if r := qa.do("POST", path+"/items", in, http.StatusOK); r["added"] != float64(0) {
+		t.Fatal(r)
+	}
+	in["variants"] = []string{"ruolo=a, ruolo=b"}
+	qa.do("POST", path+"/items", in, http.StatusUnprocessableEntity)
+	items := qa.do("GET", path, nil, http.StatusOK)["items"].([]any)
+	if len(items) != 4 {
+		t.Fatal(items)
+	}
+	item := cObj(items[0])
+	start := base + "/items/" + item["id"].(string) + "/runs"
+	for n := 0; n < 2; n++ {
+		run := tester.do("POST", start, nil, http.StatusOK)
+		step := cObj(run["steps"].([]any)[0])
+		if run["variant"] != "canale=app, ruolo=cliente" || step["action"] != "Apri app" || step["expected"] != "Profilo cliente" {
+			t.Fatalf("prova: %v", run)
+		}
+		rid := base + "/runs/" + run["id"].(string)
+		tester.do("PUT", rid+"/steps/1", map[string]any{"status": "passed"}, http.StatusOK)
+		tester.do("POST", rid+"/finish", map[string]any{"notes": "ok"}, http.StatusOK)
+	}
+	counts := cObj(qa.do("GET", path, nil, http.StatusOK)["counts"])
+	newCycle := qa.do("POST", base+"/cycles", map[string]any{"name": "Copia", "version": "2.1"}, http.StatusCreated)
+	dest := base + "/cycles/" + newCycle["id"].(string)
+	qa.do("POST", dest+"/items", map[string]any{"from_cycle": cy["id"]}, http.StatusOK)
+	copyCounts := cObj(qa.do("GET", dest, nil, http.StatusOK)["counts"])
+	if copyCounts["planned"] != float64(4) || copyCounts["no_run"] != float64(4) {
+		t.Fatal(copyCounts)
+	}
+	if counts["planned"] != float64(4) || counts["passed"] != float64(1) {
+		t.Fatal(counts)
+	}
+}

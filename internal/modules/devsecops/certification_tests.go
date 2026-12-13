@@ -48,13 +48,13 @@ type testCounts struct {
 	planned, passed, failed, blocked, notCompleted, noRun, na int
 }
 
-func (c testCounts) executed() int { return c.passed + c.failed + c.notCompleted }
+func (c testCounts) executed() int { return c.passed + c.failed }
 
 func (c testCounts) outcome() string {
 	switch {
 	case c.failed > 0:
 		return "failed"
-	case c.planned == 0 || c.blocked+c.noRun+c.notCompleted > 0:
+	case c.planned == c.na || c.blocked+c.noRun+c.notCompleted > 0:
 		return "not_run"
 	}
 	return "passed"
@@ -68,26 +68,26 @@ func intp(n int) *int { return &n }
 
 // certTests legge i test set dei numeri del change, uno per riga, con i numeri per stato.
 func certTests(ctx context.Context, tx pgx.Tx, numbers []string) ([]TestRun, error) {
-	rows, err := tx.Query(ctx, `select s.origin, s.project, s.name, s.folder, s.cycle, s.release, s.url, coalesce(e.title, ''), `+countCols+`
+	rows, err := tx.Query(ctx, `select s.origin, s.project, s.name, s.folder, s.cycle, s.release, s.url, coalesce(e.title, ''), coalesce(e.id::text,''),s.id::text,s.acceptance_status, `+countCols+`
 		from test_sets s
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where s.change_number = any($1) and test_origin_counts(s.origin, s.application_element_id) and not test_set_superseded(s.origin, s.source_key)
-		group by s.tenant_id, s.id, e.title order by coalesce(e.title, s.project), s.release, s.cycle, s.name limit 200`, numbers)
+		group by s.tenant_id, s.id, e.title, e.id order by coalesce(e.title, s.project), s.release, s.cycle, s.name, s.id`, numbers)
 	if err != nil {
 		return nil, err
 	}
 	out := []TestRun{}
-	var origin, project, name, folder, cycle, release, url, app string
+	var appID, cycleID, acceptance, origin, project, name, folder, cycle, release, url, app string
 	var c testCounts
-	_, err = pgx.ForEachRow(rows, []any{&origin, &project, &name, &folder, &cycle, &release, &url, &app,
+	_, err = pgx.ForEachRow(rows, []any{&origin, &project, &name, &folder, &cycle, &release, &url, &app, &appID, &cycleID, &acceptance,
 		&c.planned, &c.passed, &c.failed, &c.blocked, &c.notCompleted, &c.noRun, &c.na}, func() error {
 		svc := app
 		if svc == "" {
 			svc = project
 		}
 		ver := cycle
-		if ver == "" {
+		if ver == "" || origin == "native" {
 			ver = release
 		}
 		parts := []string{}
@@ -98,7 +98,12 @@ func certTests(ctx context.Context, tx pgx.Tx, numbers []string) ([]TestRun, err
 		}
 		t := TestRun{Origin: origin, Service: svc, Version: ver, Name: name, Outcome: c.outcome(), URL: url, Detail: strings.Join(parts, " · "),
 			Planned: intp(c.planned), Executed: intp(c.executed()), Passed: intp(c.passed), Failed: intp(c.failed), Skipped: intp(c.na),
-			Blocked: intp(c.blocked), NotRun: intp(c.noRun)}
+			Blocked: intp(c.blocked), NotRun: intp(c.noRun + c.notCompleted)}
+		if origin == "native" {
+			t.ApplicationID = appID
+			t.CycleID = cycleID
+			t.Acceptance = acceptance
+		}
 		t.Summary = fmt.Sprintf("%d test: %d superati, %d falliti, %d bloccati, %d non eseguiti", c.planned, c.passed, c.failed, c.blocked, c.noRun)
 		if c.notCompleted > 0 {
 			t.Summary += fmt.Sprintf(", %d non completati", c.notCompleted)

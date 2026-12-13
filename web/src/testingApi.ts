@@ -184,6 +184,7 @@ export type AcceptanceView = {
   step_id?: string;
 };
 export type CycleItem = {
+  variant?: string;
   id: string;
   case_id: string | null;
   case_key: string;
@@ -234,7 +235,7 @@ export type AcceptanceReview = {
   cycle: CycleBrief;
   project: Ref;
   exit: ExitResult;
-  cases: { key: string; title: string; status: Outcome; defects: number }[];
+  cases: { key: string; title: string; status: Outcome; defects: number; revision?: number }[];
   defects: { key: string; summary: string; severity: string }[];
   matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
   status: AcceptanceStatus;
@@ -269,6 +270,7 @@ export type StepStatus = "passed" | "failed" | "blocked" | "na" | "no_run";
 export type RunStep = { position: number; action: string; expected: string; data: string; status: StepStatus; actual: string; bug: Ref | null; executed_at: string | null };
 export type CycleRef = { id: string; name: string; version: string; environment: string; change_number: string; application: string };
 export type RunView = {
+  variant?: string;
   id: string;
   origin: string;
   status: Outcome;
@@ -291,6 +293,7 @@ export type RunView = {
   can: { execute: boolean; bug: boolean };
 };
 export type CaseRun = {
+  variant?: string;
   id: string;
   origin: string;
   status: Outcome;
@@ -382,7 +385,7 @@ export const testingApi = {
   traceability: (project: string, f: { uncovered?: boolean; defects?: boolean } = {}) =>
     call<TraceMatrix>("GET", `/projects/${q(project)}/traceability${qs({ uncovered: f.uncovered, defects: f.defects })}`),
   traceabilityCsv: (project: string) => `/api/v1/projects/${q(project)}/traceability.csv`,
-  planCases: (id: string, p: { cases?: string[]; folder?: string; deep?: boolean; assignee?: string }) =>
+  planCases: (id: string, p: { from_cycle?: string; variants?: string[]; cases?: string[]; folder?: string; deep?: boolean; assignee?: string }) =>
     call<{ added: number; skipped: number }>("POST", `${B}/cycles/${q(id)}/items`, p),
   assignItem: (id: string, assignee: string) => call<void>("PUT", `${B}/items/${q(id)}`, { assignee }),
   removeItem: (id: string) => call<void>("DELETE", `${B}/items/${q(id)}`),
@@ -408,12 +411,7 @@ export const testingApi = {
   importAction: (id: string, action: "cancel" | "retry" | "rollback") => call<ImportView>("POST", `${B}/alm-imports/${q(id)}/${action}`),
 };
 
-/** Percentuale eseguita sul totale senza i non applicabili (come il gate). */
-export function executedPct(c: Counts): number {
-  const base = c.planned - c.na;
-  if (base <= 0) return 100;
-  return Math.floor(((c.passed + c.failed + c.not_completed) * 100) / base);
-}
+export { executedPct } from "./pages/test/contesto";
 
 /** Esito che i passi danno all'esecuzione (come il server): un fallito vince, poi un bloccato. */
 export function runOutcome(steps: RunStep[]): Outcome {

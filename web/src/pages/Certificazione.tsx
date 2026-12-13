@@ -81,6 +81,7 @@ export function CertificationPage({ number, version, onVersion }: Props) {
                 />
               </p>
             )}
+            <AmbitoProve c={c} />
             <Verdetto c={c} />
             <CertBody c={c} />
             <PrintCopy c={c} title={title} />
@@ -103,6 +104,23 @@ function statusText(t: ReturnType<typeof useT>, c: Certification): string {
 }
 
 /** Il verdetto in testa: rilievi, dati mancanti o nessun rilievo. Le istantanee vecchie non l'hanno. */
+function AmbitoProve({c}: {c:Certification}) {
+  const t = useT();
+  const previous = c.tests.filter(r => r.origin === "native" && r.version && c.releases.length &&
+    !c.releases.some(v => (!r.application_id || v.application_id === r.application_id) && v.version.toLowerCase() === r.version.toLowerCase()));
+  const earlierDecision = c.gate.some(g => g.version && c.releases.length && !c.releases.some(r =>
+    r.service === g.service && r.version === g.version && r.environment === g.environment));
+  return <section className="flex max-w-3xl flex-col gap-2 rounded border border-rule p-3" data-testid="perimetro-certificato">
+    <strong>{t("testing.qa.historic")} · {c.change.number}</strong>
+    <div className="flex flex-wrap items-baseline gap-2 text-[14px]">
+      {c.releases.map(r=><span className="rounded bg-sel/50 px-2 py-1" key={r.id}>{r.service} · {r.version} · {nomeAmbiente(r.environment)}</span>)}
+    </div>
+    {previous.length > 0 && <strong className="text-flag">{t("testing.qa.versionGap",{versions:previous.map(r=>[r.service,r.version].join(" ")).join(", ")})}</strong>}
+    {earlierDecision && <span>{t("testing.qa.pastGate")}</span>}
+    <span className="text-muted">{t("testing.qa.time")} <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{t("testing.qa.checkEnv")}</Link></span>
+  </section>;
+}
+
 function Verdetto({ c, print = false }: { c: Certification; print?: boolean }) {
   const t = useT();
   const v = c.verdict;
@@ -577,6 +595,7 @@ function TestsSection({ c }: { c: Certification }) {
                     ))}
                   </span>
                   {r.detail && <span className="block text-[0.9em] text-muted">{r.detail}</span>}
+                  {r.cycle_id && <Link to="/test/cicli/$id" params={{id:r.cycle_id}} className="print:hidden">{r.acceptance_status === "signed" ? t("test.acc.status.signed")+" · " : ""}{r.name}</Link>}
                 </>
               } />
           );

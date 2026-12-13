@@ -16,7 +16,7 @@ import { CYCLE_KINDS } from "../../testingApi";
 import type { Key } from "../../i18n/core";
 import { nomeAmbiente } from "../../ambienti";
 
-export type CyclesSearch = { stato?: string; q?: string; tipo?: string };
+export type CyclesSearch = { stato?: string; q?: string; tipo?: string; app?: string; change?: string; versione?: string };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
 type Known = { change_known?: boolean };
 
@@ -28,14 +28,26 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const canExecute = perms.includes("*") || perms.includes("testing.execute");
   const status = search.stato ?? "open";
   const [text, setText] = useState(search.q ?? "");
-  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q, kind: search.tipo }) });
+  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? "", search.app ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q, kind: search.tipo, application: search.app }) });
   const mine = useQuery({ queryKey: ["testing", "mine"], queryFn: testingApi.mine });
   const [creating, setCreating] = useState(false);
-  const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: (s: CyclesSearch) => ({ ...s, ...patch }), replace: true });
+  const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: { ...search, ...patch }, replace: true });
   const my = mine.data?.items ?? [];
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const cycles = list.data?.items ?? [];
+  const [review, setReview] = useState(false);
+  const [limit, setLimit] = useState(50);
+  const today = new Date();
+  const day = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
+  const context = !!search.app && !!search.versione;
+  const rank = (c: CycleBrief) => !context ? 0 : c.version.toLowerCase() !== search.versione!.toLowerCase() ? 2 : search.change && c.change_number !== search.change ? 1 : 0;
+  const cycles = [...(list.data?.items ?? [])].sort((a,b) => rank(a)-rank(b));
+  const pending = cycles.filter(c => c.status === "open" && (!c.kind || !c.change_number || (c.ends_on && c.ends_on < day) || (c.kind === "accettazione" && c.acceptance_status !== "signed")));
+  const initial: CycleInput | undefined = context ? {
+    application: search.app, change_number: search.change, version: search.versione,
+    kind: CYCLE_KINDS.find(k => k === search.tipo) ?? "",
+  } : undefined;
   const issues = cycles.filter((c) => c.counts.failed > 0 || c.counts.blocked > 0);
+  const shown = review ? pending : issuesOnly ? issues : cycles;
   return (
     <div>
       <PageHeader
@@ -51,10 +63,17 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
       />
       <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
         <TestNav active="cicli" />
-        <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>
+        {context ? <section className="flex flex-col gap-2 rounded border border-rule bg-sel/30 p-4" data-testid="release-test-scope">
+          <strong>{t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>
+          <span>{t("testing.qa.scope")}</span>
+          <div className="flex flex-wrap gap-4">
+            {search.change && <Link to="/change/$numero/certificazione" params={{numero:search.change}}>{t("testing.qa.cert")}</Link>}
+            <Link to="/test/cicli" search={{}}>{t("testing.qa.clear")}</Link>
+          </div>
+        </section> : <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>}
         {!canWrite && <RoleNote text={canExecute ? t("ondata2.b.test.cicli.soloNuovo") : t("ondata2.b.test.cicli.soloLettura")} />}
 
-        {my.length > 0 && (
+        {!context && my.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t("testing.mine.title")}>
             <SectionTitle aside={<span className="text-[12px] text-muted tabular">{my.length}</span>}>{t("testing.mine.title")}</SectionTitle>
             <ul className="m-0 flex list-none flex-col p-0">
@@ -112,26 +131,30 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
         <ErrorNote error={list.error ?? mine.error} />
         {list.data && (
           <section className="flex flex-col gap-2" aria-label={t("testing.cycles.list")}>
-            <div className="ux-switch" role="group" aria-label={t("testing.cycles.list")}>
-              <button type="button" aria-pressed={!issuesOnly} onClick={() => setIssuesOnly(false)}>{t("ux.allCycles")} · {cycles.length}</button>
-              <button type="button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly(true)}>{t("ux.testIssues")} · {issues.length}</button>
+            <div className="ux-switch flex-wrap" role="group" aria-label={t("testing.cycles.list")}>
+              <button type="button" aria-pressed={!issuesOnly && !review} onClick={() => {setReview(false); setIssuesOnly(false)}}>{t("ux.allCycles")} · {cycles.length}</button>
+              <button type="button" aria-pressed={issuesOnly} onClick={() => {setReview(false); setIssuesOnly(true)}}>{t("ux.testIssues")} · {issues.length}</button>
+              <button type="button" aria-pressed={review} onClick={() => {setReview(true); setIssuesOnly(false)}}>{t("testing.qa.review")} · {pending.length}</button>
             </div>
+            {review && !pending.length && cycles.length > 0 && <p role="status">{t("ux.none")}</p>}
             {cycles.length === 0 && <p className="m-0 text-muted">{t("testing.cycles.empty")}</p>}
             {cycles.length > 0 && issuesOnly && !issues.length && <p role="status" className="m-0 text-muted">{t("ux.none")}</p>}
             <ul className="m-0 flex list-none flex-col p-0">
-              {(issuesOnly ? issues : cycles).map((c) => (
-                <CycleRow key={c.id} c={c} />
+              {shown.slice(0, limit).map((c) => (
+                <CycleRow key={c.id} c={c} badge={context ? t(rank(c) === 0 ? "testing.qa.exact" : rank(c)===1 ? "testing.qa.check" : "testing.qa.previous") :
+                  c.status !== "open" ? "" : c.ends_on && c.ends_on < day ? t("testing.qa.due") : !c.kind || !c.change_number ? t("testing.qa.missing") : ""} />
               ))}
             </ul>
+            {shown.length > limit && <button className="btn self-start" onClick={()=>setLimit(n=>n+50)}>{t("testing.qa.more")} · {shown.length-limit}</button>}
           </section>
         )}
       </div>
-      {creating && <CycleDialog onClose={() => setCreating(false)} />}
+      {creating && <CycleDialog initial={initial} onClose={() => setCreating(false)} />}
     </div>
   );
 }
 
-function CycleRow({ c }: { c: CycleBrief }) {
+function CycleRow({ c, badge }: { c: CycleBrief; badge: string }) {
   const t = useT();
   const where = [c.application?.title, c.version && t("testing.cycle.versionShort", { v: c.version }), c.environment && nomeAmbiente(c.environment), c.change_number].filter(Boolean).join(" · ");
   return (
@@ -147,6 +170,7 @@ function CycleRow({ c }: { c: CycleBrief }) {
           {c.status === "closed" && c.origin !== "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.cycles.closedTag")}</span>}
           {c.mine > 0 && <span className="text-[11.5px] text-accent">{t("testing.cycles.mine", { count: c.mine })}</span>}
         </span>
+        {badge && <span className="text-[13px] font-semibold text-muted">{badge}</span>}
         <span className="text-[12px] text-muted">
           {where || "—"}
           {(c.starts_on || c.ends_on) && <> · {date(c.starts_on)} → {date(c.ends_on)}</>}
@@ -173,7 +197,7 @@ export function StartButton({ itemId, resume, small = true }: { itemId: string; 
 }
 
 /** Nuovo ciclo o modifica di quello esistente. */
-export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingApi").CycleView; onClose: () => void }) {
+export function CycleDialog({ cycle, initial, onClose }: { initial?: CycleInput; cycle?: import("../../testingApi").CycleView; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -188,6 +212,7 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
     description: cycle?.description ?? "",
     kind: cycle?.kind ?? "",
     project: cycle?.project?.id ?? "",
+    ...initial,
   });
   const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
   // Il numero di change che Regia non conosce (G30): un refuso stacca i test da certificazione e gate.
@@ -222,6 +247,7 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
           m.mutate();
         }}
       >
+        {cycle && ["signed","requested"].includes(cycle.acceptance_status) && <p role="status">{t("testing.qa.locked")}</p>}
         {field("name", t("testing.cycle.name"), { required: true, maxLength: 300 })}
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.case.application")}</span>

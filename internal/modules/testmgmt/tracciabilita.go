@@ -223,11 +223,23 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 	// Esito per caso e tipo di ciclo: l'ultimo, nei cicli del progetto (o senza progetto).
 	outcome := map[string]map[string]string{} // caso → tipo → esito
 	if len(caseIDs) > 0 {
-		orows, err := tx.Query(ctx, `select distinct on (i.test_case_id, s.cycle_kind) i.test_case_id::text, s.cycle_kind, i.status
-			from test_set_items i join test_sets s on s.tenant_id = i.tenant_id and s.id = i.test_set_id
-			where i.test_case_id = any($1::uuid[]) and s.origin = 'native' and s.cycle_kind is not null
-			  and (s.project_element_id = $2 or s.project_element_id is null) and i.status <> 'na'
-			order by i.test_case_id, s.cycle_kind, coalesce(i.last_run_at, i.updated_at) desc`, caseIDs, pr.ID)
+		orows, err := tx.Query(ctx, `with latest as (
+       select i.test_case_id,s.cycle_kind,i.status,
+        dense_rank() over(partition by i.test_case_id,s.cycle_kind
+          order by max_activity desc,s.id desc) as pos
+       from (
+        select test_case_id,test_set_id,status,tenant_id,
+         max(coalesce(last_run_at,updated_at)) over(partition by tenant_id,test_case_id,test_set_id) as max_activity
+        from test_set_items where test_case_id=any($1::uuid[]) and status<>'na'
+       ) i join test_sets s on s.tenant_id=i.tenant_id and s.id=i.test_set_id
+       where s.origin='native' and s.cycle_kind is not null and (s.project_element_id=$2 or s.project_element_id is null)
+      )
+      select test_case_id::text,cycle_kind,case
+       when bool_or(status='failed') then 'failed'
+       when bool_or(status='blocked') then 'blocked'
+       when bool_or(status in ('no_run','not_completed')) then 'no_run'
+       else 'passed' end
+      from latest where pos=1 group by test_case_id,cycle_kind order by test_case_id,cycle_kind`, caseIDs, pr.ID)
 		if err != nil {
 			return nil, err
 		}

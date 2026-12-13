@@ -21,6 +21,8 @@ export default {
   "rilasci.certificazione.verdetto.findings": "There are findings: read them before approving.",
   "rilasci.certificazione.verdetto.incomplete": "No findings, but the data is incomplete.",
   "rilasci.certificazione.verdetto.nota": "The verdict summarises the data in this document: it does not replace the approval of the change.",
+  "rilasci.certificazione.verdetto.manca.test_scope": "Check which application and version the change tests cover.",
+  "rilasci.certificazione.verdetto.manca.incomplete_runs": "Some tests lack a final result. Check results and non-applicable cases.",
   "rilasci.certificazione.verdetto.manca.tests": "No test results for this change: that does not mean the tests passed.",
   "rilasci.certificazione.verdetto.manca.security": "No security scan declared at release.",
   "rilasci.certificazione.verdetto.r.tests_failed": { one: "{count} failed test", other: "{count} failed tests" },

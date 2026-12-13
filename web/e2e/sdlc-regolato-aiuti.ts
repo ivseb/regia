@@ -141,7 +141,8 @@ export async function senzaBloccoDiFineAnno(admin: APIRequestContext) {
 
 /** Un ciclo di accettazione eseguito e firmato dal referente di business (via API, come lo farebbe dal portale). */
 export async function uatFirmato(admin: APIRequestContext, referente: APIRequestContext, opzioni: { applicazione: string; versione: string; progetto: string; spazio: string }): Promise<string> {
-  const caso = await call(admin, "POST", "/api/v1/testing/cases", { space: opzioni.spazio, title: uniq("Prova di accettazione"), steps: [{ action: "Si usa la funzione", expected: "Il risultato è quello atteso" }] });
+  const obiettivo = await call(admin, "POST", "/api/v1/work/spaces/" + opzioni.spazio + "/items", {type:"story",title:uniq("Obiettivo del collaudo")});
+  const caso = await call(admin, "POST", "/api/v1/testing/cases", { verifies: [obiettivo.key], space: opzioni.spazio, title: uniq("Prova di accettazione"), steps: [{ action: "Si usa la funzione", expected: "Il risultato è quello atteso" }] });
   const nome = uniq(`UAT ${opzioni.versione}`);
   const ciclo = await call(admin, "POST", "/api/v1/testing/cycles", { name: nome, application: opzioni.applicazione, version: opzioni.versione, kind: "accettazione", project: opzioni.progetto });
   await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });

@@ -71,3 +71,24 @@ func TestCertVerdict(t *testing.T) {
 		t.Fatalf("verdetto pulito: %+v", v)
 	}
 }
+
+func TestCertVerdictScope(t *testing.T) {
+	app := "crm"
+	data := &CertData{Tests: []TestRun{{ApplicationID: app, Origin: "native", Version: "2.4.0", Outcome: "passed"}}, Releases: []ReleaseView{{ApplicationID: &app, Version: "2.4.1"}}}
+	if v := certVerdict(data); v.Missing[0] != "test_scope" {
+		t.Fatalf("versioni diverse: %v", v)
+	}
+	data.Tests[0].Version = "2.4.1"
+	data.Tests[0].Outcome = "not_run"
+	if v := certVerdict(data); v.Missing[0] != "incomplete_runs" || len(v.Missing) != 2 {
+		t.Fatalf("esiti incompleti: %v", v)
+	}
+	for _, x := range []struct {
+		counts testCounts
+		want   int
+	}{{testCounts{passed: 3, blocked: 1}, 3}, {testCounts{passed: 3, notCompleted: 1}, 3}, {testCounts{passed: 3, failed: 1}, 4}, {testCounts{na: 4}, 0}} {
+		if got := x.counts.executed(); got != x.want {
+			t.Fatal(got)
+		}
+	}
+}

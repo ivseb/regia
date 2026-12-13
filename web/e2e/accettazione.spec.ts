@@ -26,8 +26,9 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   const pj = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Portale ordini"), template: "mixed" });
   await call(admin.req, "PUT", `/api/v1/elements/${pj.key}/stakeholders/business_owner`, { reason: "prova", member_id: ref });
 
+  const obiettivo = await call(admin.req, "POST", "/api/v1/work/spaces/" + "WEB" + "/items", {type:"story",title:uniq("Obiettivo del collaudo")});
   const caso = await call(admin.req, "POST", "/api/v1/testing/cases", {
-    space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }],
+    verifies: [obiettivo.key], space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }],
   });
   const nome = uniq("UAT");
   const cy = await call(admin.req, "POST", "/api/v1/testing/cycles", { name: nome, application: app.id, version: "1.0.0", kind: "accettazione", project: pj.key });

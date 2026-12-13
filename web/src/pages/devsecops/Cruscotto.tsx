@@ -24,12 +24,29 @@ const USCITE = 8;
 type Cambia = (next: Partial<CruscottoSearch>) => void;
 
 /** Un numero in cima. Si accende e filtra la tabella in fondo; `delta` è la differenza con sette giorni fa. */
-function Numero({ n, label, delta, sotto, solo, search, cambia }: { n: number; label: string; delta?: number | null; sotto?: ReactNode; solo: Solo; search: CruscottoSearch; cambia: Cambia }) {
+function Perimetro({ items }: {items: InstallazioneOggi[]}) {
+  const absent = items.filter(x=>!x.today).length;
+  const old = items.filter(x=>x.today && x.old_scan).length;
+  return <section className="grid gap-3 rounded border border-rule bg-sel/30 p-4 md:grid-cols-2" data-testid="perimetro-ambienti">
+    <div className="flex min-w-0 flex-col gap-1">
+      <strong>{tr("testing.qa.coverage", {services:new Set(items.map(i=>i.service_id)).size, n:items.length, env:new Set(items.map(i=>i.environment_id)).size})}</strong>
+      <span>{tr("testing.qa.fresh",{n:items.length-absent-old,total:items.length})}</span>
+      {(absent+old)>0 && <span className="text-flag">{tr("testing.qa.unknown",{old,absent})}</span>}
+      <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.installations")}</Link>
+    </div>
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-[14px]">{tr("testing.qa.decisions")}</span>
+      <Link to="/devsecops/vulnerabilita">{tr("testing.qa.queue")}</Link>
+    </div>
+  </section>;
+}
+
+function Numero({ n, partial = false, label, delta, sotto, solo, search, cambia }: { n: number; partial?: boolean; label: string; delta?: number | null; sotto?: ReactNode; solo: Solo; search: CruscottoSearch; cambia: Cambia }) {
   const acceso = search.solo === solo;
   return (
     <button type="button" aria-pressed={acceso} onClick={() => cambia({ solo: acceso ? undefined : solo })} data-testid={`numero-${solo}`}
       className={`flex min-w-0 cursor-pointer flex-col items-start gap-0.5 border-0 border-t-4 bg-transparent px-0 pt-2.5 pb-1 text-left text-fg ${acceso ? "border-accent" : "border-hair hover:border-fg"}`}>
-      <span className={`text-[34px] leading-none font-bold ${n > 0 ? "" : "text-ok"}`}>{fmtNumber(n)}</span>
+      <span className={`text-[34px] leading-none font-bold ${n > 0 ? "" : partial ? "text-flag" : "text-ok"}`}>{partial && n === 0 ? "—" : fmtNumber(n)}</span>
       <span className="font-semibold">{label}</span>
       {delta !== undefined && (
         <span className={`text-[13px] ${delta ? (delta > 0 ? "font-semibold text-danger" : "font-semibold text-ok") : "text-muted"}`}>
@@ -54,8 +71,8 @@ function Numeri({ items, d, search, cambia }: { items: InstallazioneOggi[]; d: C
   const su = (c: typeof crit) => (c && c.su < s.analizzate ? tr("pannelli.cru.confrontabili", { n: c.su, totale: s.analizzate }) : undefined);
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-5" data-testid="numeri">
-      <Numero n={s.critical} label={tr("pannelli.cru.n.critiche")} delta={crit ? crit.diff : null} sotto={su(crit)} solo="critiche" search={search} cambia={cambia} />
-      <Numero n={s.high} label={tr("pannelli.cru.n.alte")} delta={alte ? alte.diff : null} sotto={su(alte)} solo="alte" search={search} cambia={cambia} />
+      <Numero partial={vecchie > 0} n={s.critical} label={tr("pannelli.cru.n.critiche")} delta={crit ? crit.diff : null} sotto={su(crit)} solo="critiche" search={search} cambia={cambia} />
+      <Numero partial={vecchie > 0} n={s.high} label={tr("pannelli.cru.n.alte")} delta={alte ? alte.diff : null} sotto={su(alte)} solo="alte" search={search} cambia={cambia} />
       <Numero n={blocco} label={tr("pannelli.cru.n.controlli", { count: blocco })} delta={prod.length === items.length ? blocco - servizi(prod, (x) => x.week.blocking) : undefined}
         sotto={senzaEsito > 0 ? tr("pannelli.cru.senza_esito", { count: senzaEsito }) : undefined} solo="controlli" search={search} cambia={cambia} />
       <Numero n={fermi} label={tr("pannelli.cru.n.fermi", { count: fermi, giorni: d.stale_days })} delta={prod.length > 0 ? fermi - servizi(prod, (x) => x.week.stale) : undefined} solo="fermi" search={search} cambia={cambia} />
@@ -244,6 +261,7 @@ export function CruscottoPage({ search, onSearch }: { search: CruscottoSearch; o
             <>
               {vista.length === 0 ? <p className="m-0 text-muted" data-testid="nessuna">{tr("pannelli.cru.nessuna")}</p> : (
                 <>
+                  <Perimetro items={vista} />
                   <Numeri items={vista} d={d} search={search} cambia={cambia} />
                   <Andamento items={vista} d={d} />
                 </>

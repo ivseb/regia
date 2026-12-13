@@ -37,6 +37,7 @@ type RunStep struct {
 
 // RunView è un'esecuzione.
 type RunView struct {
+	Variant       string     `json:"variant"`
 	ID            string     `json:"id"`
 	Origin        string     `json:"origin"`
 	Status        string     `json:"status"`
@@ -85,19 +86,20 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	var cyc CycleRef
 	var completed *time.Time
 	err := tx.QueryRow(ctx, `select r.id, r.origin, r.status, r.completed_at, r.test_case_id::text, c.ref, coalesce(c.title, r.name),
-			r.case_version, coalesce(x.preconditions, ''), r.item_id::text, coalesce(m.display_name, r.tester, ''), r.started_at, r.executed_at,
+			r.case_version, coalesce(rev.preconditions, x.preconditions, ''), r.item_id::text, coalesce(m.display_name, r.tester, ''), r.started_at, r.executed_at,
 			r.duration_seconds, r.notes, r.url, r.links, s.id::text, coalesce(s.name, ''), coalesce(s.release, ''), coalesce(s.environment, r.environment), coalesce(s.change_number, ''),
-			coalesce(a.title, '')
+			coalesce(a.title, ''), r.variant
 		from test_runs r
 		left join elements c on c.tenant_id = r.tenant_id and c.id = r.test_case_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
 		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
-		left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
+		left join test_case_versions rev on rev.tenant_id=r.tenant_id and rev.case_id=c.id and rev.version=r.case_version
+        left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
 		left join test_sets s on s.tenant_id = r.tenant_id and s.id = r.test_set_id
 		left join elements a on (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)) and a.tenant_id = s.tenant_id and a.id = s.application_element_id
 		where r.id::text = $1 and r.origin in ('native', 'import')`, id).
 		Scan(&v.ID, &v.Origin, &v.Status, &completed, &caseID, &caseKey, &caseTitle, &v.CaseVersion, &v.Preconditions, &v.ItemID, &v.Tester,
-			&v.StartedAt, &v.ExecutedAt, &v.Duration, &v.Notes, &v.URL, &links, &setID, &cyc.Name, &cyc.Version, &cyc.Environment, &cyc.ChangeNumber, &cyc.Application)
+			&v.StartedAt, &v.ExecutedAt, &v.Duration, &v.Notes, &v.URL, &links, &setID, &cyc.Name, &cyc.Version, &cyc.Environment, &cyc.ChangeNumber, &cyc.Application, &v.Variant)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("run", "", "esecuzione inesistente")
 	}
@@ -105,6 +107,9 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		return nil, err
 	}
 	_ = json.Unmarshal(links, &v.Links)
+	if v.Variant != "" {
+		v.Preconditions = variantReplacer(v.Variant).Replace(v.Preconditions)
+	}
 	if caseID != nil {
 		if ok, err := s.eng.CanRead(ctx, tx, actor, *caseID); err != nil {
 			return nil, err
@@ -224,9 +229,9 @@ func (s *Service) StartRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	var caseID *string
-	var testKey, testName, env string
-	if err := tx.QueryRow(ctx, `select i.test_case_id::text, i.test_key, i.test_name, s.environment from test_set_items i
-		join test_sets s on s.tenant_id = i.tenant_id and s.id = i.test_set_id where i.id = $1`, itemID).Scan(&caseID, &testKey, &testName, &env); err != nil {
+	var testKey, testName, env, variant string
+	if err := tx.QueryRow(ctx, `select i.test_case_id::text, i.test_key, i.test_name, s.environment,i.variant from test_set_items i
+		join test_sets s on s.tenant_id = i.tenant_id and s.id = i.test_set_id where i.id = $1`, itemID).Scan(&caseID, &testKey, &testName, &env, &variant); err != nil {
 		return nil, err
 	}
 	if caseID == nil {
@@ -238,17 +243,18 @@ func (s *Service) StartRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	var runID string
 	if err := tx.QueryRow(ctx, `insert into test_runs (tenant_id, id, origin, source_key, test_set_id, item_id, test_case_id, case_version, test_key, name,
-			status, environment, tester_member_id, started_at)
-		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, 'not_completed', $7, $8, now())
-		returning id`, cycleID, itemID, c.ID, c.StepsVersion, c.Key, c.Title, env, nullable(actor.MemberID)).Scan(&runID); err != nil {
+			status, environment, tester_member_id, started_at,variant)
+		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, 'not_completed', $7, $8, now(), $9)
+		returning id`, cycleID, itemID, c.ID, c.StepsVersion, c.Key, c.Title, env, nullable(actor.MemberID), variant).Scan(&runID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update test_runs set source_key = id::text where id = $1`, runID); err != nil {
 		return nil, err
 	}
+	params := variantReplacer(variant)
 	for i, st := range c.StepList {
 		if _, err := tx.Exec(ctx, `insert into test_run_steps (tenant_id, run_id, position, action, expected, data) values (app_tenant(), $1, $2, $3, $4, $5)`,
-			runID, i+1, st.Action, st.Expected, st.Data); err != nil {
+			runID, i+1, params.Replace(st.Action), params.Replace(st.Expected), params.Replace(st.Data)); err != nil {
 			return nil, err
 		}
 	}
@@ -543,6 +549,7 @@ func bugBody(lang string, v *RunView, st RunStep, notes string) string {
 
 // CaseRun è un'esecuzione nella storia di un caso.
 type CaseRun struct {
+	Variant     string     `json:"variant"`
 	ID          string     `json:"id"`
 	Origin      string     `json:"origin"`
 	Status      string     `json:"status"`
@@ -566,7 +573,7 @@ func (s *Service) CaseRuns(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select r.id, r.origin, r.status, r.origin = 'native' and r.completed_at is null, coalesce(s.name, ''), s.id::text,
-			coalesce(s.release, ''), coalesce(nullif(r.environment, ''), s.environment, ''), coalesce(m.display_name, r.tester, ''), coalesce(r.executed_at, r.started_at), r.case_version
+			coalesce(s.release, ''), coalesce(nullif(r.environment, ''), s.environment, ''), coalesce(m.display_name, r.tester, ''), coalesce(r.executed_at, r.started_at), r.case_version, r.variant
 		from test_runs r
 		left join test_sets s on s.tenant_id = r.tenant_id and s.id = r.test_set_id
 		left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
@@ -576,7 +583,7 @@ func (s *Service) CaseRuns(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (CaseRun, error) {
 		var x CaseRun
-		err := r.Scan(&x.ID, &x.Origin, &x.Status, &x.InProgress, &x.Cycle, &x.CycleID, &x.Version, &x.Environment, &x.Tester, &x.ExecutedAt, &x.CaseVersion)
+		err := r.Scan(&x.ID, &x.Origin, &x.Status, &x.InProgress, &x.Cycle, &x.CycleID, &x.Version, &x.Environment, &x.Tester, &x.ExecutedAt, &x.CaseVersion, &x.Variant)
 		return x, err
 	})
 }
@@ -592,12 +599,12 @@ func (s *Service) Mine(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]My
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select i.id, i.test_case_id::text, i.test_key, i.test_name, i.status,
+	rows, err := tx.Query(ctx, `select i.id, i.test_case_id::text, i.test_key, i.test_name || case when i.variant='' then '' else ' · '||i.variant end, i.status,
 			(select r.id::text from test_runs r where r.item_id = i.id and r.completed_at is null and r.origin = 'native' limit 1),
 			s.id, s.name, s.release, s.environment, s.change_number
 		from test_set_items i join test_sets s on s.tenant_id = i.tenant_id and s.id = i.test_set_id
 		where s.origin = 'native' and s.status = 'open' and i.assignee_id = $1 and i.status in ('no_run', 'not_completed', 'blocked')
-		order by s.starts_on nulls last, s.name, i.position limit 500`, nullable(actor.MemberID))
+		order by s.starts_on nulls last, s.name, i.position, i.id`, nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

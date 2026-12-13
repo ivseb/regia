@@ -336,6 +336,9 @@ export type ReleaseSettingsInput = {
 };
 
 export type TestRun = {
+  application_id?: string;
+  cycle_id?: string;
+  acceptance_status?: string;
   /** pipeline oggi; poi alm e test management nativo. */
   origin: string;
   service: string;
@@ -440,7 +443,7 @@ export type Certification = {
   gate: { service: string; environment: string; version: string; outcome: "pass" | "warn" | "fail"; overridden: boolean; at: string }[];
   approvals: { service: string; version: string; environment: string; requested_by: string | null; approved_by: string | null; approved_at: string | null }[];
   /** I rilievi in testa al documento (assente nelle istantanee più vecchie). */
-  verdict?: { outcome: "clean" | "findings" | "incomplete"; findings: { kind: CertFindingKind; count: number }[]; missing: ("tests" | "security")[] } | null;
+  verdict?: { outcome: "clean" | "findings" | "incomplete"; findings: { kind: CertFindingKind; count: number }[]; missing: ("tests" | "security" | "test_scope" | "incomplete_runs")[] } | null;
   /** Quando i dati sono stati letti (per un'istantanea: quando è stata generata). */
   at: string;
   /** L'istantanea mostrata; nullo = dati dal vivo. */

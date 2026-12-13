@@ -109,7 +109,7 @@ export function CyclePage({ id }: { id: string }) {
                         ) : (
                           <span className="font-mono text-[12px] text-muted">{it.case_key}</span>
                         )}
-                        <span className="min-w-0 break-words">{it.case_title}</span>
+                        <span className="min-w-0 break-words">{it.case_title}</span>{it.variant && <strong className="break-words text-accent">{it.variant}</strong>}
                       </span>
                       <span className="flex flex-wrap items-baseline gap-2 text-[12px] text-muted">
                         {it.folder_path && <span>{it.folder_path}</span>}
@@ -212,7 +212,7 @@ function CycleFacts({ d }: { d: CycleView }) {
       </dl>
       <div className="flex flex-col gap-2 border border-rule p-3">
         <span className="label">{t("testing.cycle.progress")}</span>
-        <span className="font-mono text-[28px] font-bold tabular leading-none">{executedPct(d.counts)}%</span>
+        <span className="font-mono text-[28px] font-bold tabular leading-none">{executedPct(d.counts) === null ? t("testing.qa.noCases") : executedPct(d.counts) + "%"}</span>
         <span className="text-[12px] text-muted">{t("testing.cycle.executedHint")}</span>
         <CountsBar c={d.counts} />
       </div>
@@ -311,10 +311,14 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
   const byId = useMemo(() => new Map((plan.data?.folders ?? []).map((f) => [f.id, f])), [plan.data]);
   const [folder, setFolder] = useState("");
   const [caseRef, setCaseRef] = useState("");
+  const [source, setSource] = useState("");
+  const templates = useQuery({queryKey:["testing","plans",cycle.application?.id],queryFn:()=>testingApi.cycles({application:cycle.application?.id})});
+  const [matrix, setMatrix] = useState("");
+  const variants = matrix.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const [assignee, setAssignee] = useState("");
   const [done, setDone] = useState<{ added: number; skipped: number } | null>(null);
   const m = useMutation({
-    mutationFn: () => testingApi.planCases(cycle.id, { folder: folder || undefined, deep: true, cases: caseRef ? [caseRef] : undefined, assignee: assignee || undefined }),
+    mutationFn: () => testingApi.planCases(cycle.id, source ? { from_cycle:source, assignee:assignee || undefined } : { variants, folder: folder || undefined, deep: true, cases: caseRef ? [caseRef] : undefined, assignee: assignee || undefined }),
     onSuccess: (r) => {
       setDone(r);
       setCaseRef("");
@@ -330,6 +334,16 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
           m.mutate();
         }}
       >
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("testing.qa.reuse")}</span>
+          <Select className="field" value={source} onChange={e=>setSource(e.target.value)}>
+            <option value="">{t("testing.qa.library")}</option>
+            {templates.data?.items.filter(c=>c.id!==cycle.id && c.origin==="native" && c.counts.planned).map(c=>
+              <option key={c.id} value={c.id}>{[c.name,c.version,c.change_number,c.counts.planned].filter(Boolean).join(" · ")}</option>)}
+          </Select>
+        </label>
+        <ErrorNote error={templates.error} />
+        {source ? <p className="m-0 text-muted">{t("testing.qa.reuseNote")}</p> : <>
         {(spaces.data?.items.length ?? 0) > 1 && (
           <label className="flex flex-col gap-1">
             <span className="label">{t("testing.plan.space")}</span>
@@ -358,6 +372,15 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
           <span className="label">{t("testing.cycle.planCase")}</span>
           <EntitySelect kind="element" types={["test_case"]} className="field" noneLabel={t("testing.cycle.planNoCase")} value={caseRef} onChange={(v) => setCaseRef(v)} />
         </label>
+        <details className="rounded border border-rule p-3">
+          <summary className="cursor-pointer font-semibold">{t("testing.qa.variants")}</summary>
+          <label className="mt-2 flex flex-col gap-2 text-[13px]">
+            {t("testing.qa.variantHint", { param1: "{{ruolo}}", param2: "{{canale}}" })}
+            <textarea className="field font-mono" rows={4} value={matrix} onChange={(e) => setMatrix(e.target.value)} />
+            <span role="status">{t("testing.qa.variantN", { n: variants.length || 1 })}</span>
+          </label>
+        </details>
+        </>}
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.cycle.assignee")}</span>
           <EntitySelect kind="member" className="field" noneLabel={t("testing.cycle.unassigned")} value={assignee} onChange={(v) => setAssignee(v)} />
@@ -369,7 +392,7 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
           </p>
         )}
         <div className="flex gap-2">
-          <button className="btn btn-primary min-h-[44px]" disabled={m.isPending || (!folder && !caseRef)}>
+          <button className="btn btn-primary min-h-[44px]" disabled={m.isPending || (!source && !folder && !caseRef)}>
             {t("testing.cycle.planGo")}
           </button>
           <button type="button" className="btn min-h-[44px]" onClick={onClose}>

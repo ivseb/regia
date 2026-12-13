@@ -152,7 +152,7 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		where `+strings.Join(where, " and ")+`
 		group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id, pj.tenant_id, pj.id
-		order by (s.origin = 'native' and s.status = 'open') desc, coalesce(s.starts_on, s.first_seen_at::date) desc, s.name limit 300`, args...)
+		order by (s.origin = 'native' and s.status = 'open') desc, coalesce(s.starts_on, s.first_seen_at::date) desc, s.name, s.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +174,7 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 
 // CycleItem è un caso pianificato nel ciclo.
 type CycleItem struct {
+	Variant     string  `json:"variant"`
 	ID          string  `json:"id"`
 	CaseID      *string `json:"case_id"`
 	CaseKey     string  `json:"case_key"`
@@ -277,7 +278,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 			(select r.id::text from test_runs r where r.item_id = i.id and (r.completed_at is not null or r.origin <> 'native') order by r.executed_at desc nulls last limit 1),
 			(select count(*) from test_defects d where d.open and $2::uuid = any(d.test_set_ids) and d.element_id is not null
 			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id)),
-			x.folder_id::text
+			x.folder_id::text, i.variant
 		from test_set_items i
 		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
@@ -298,7 +299,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		var last *time.Time
 		var limited bool
 		if err := rows.Scan(&w.it.ID, &w.it.CaseID, &w.it.CaseKey, &w.it.CaseTitle, &w.it.Kind, &w.it.Steps, &w.it.Status, &w.it.AssigneeID, &w.it.Assignee,
-			&last, &limited, &w.it.OpenRunID, &w.it.LastRunID, &w.it.Defects, &w.folder); err != nil {
+			&last, &limited, &w.it.OpenRunID, &w.it.LastRunID, &w.it.Defects, &w.folder, &w.it.Variant); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -471,8 +472,23 @@ func (s *Service) UpdateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if v.Origin != "native" {
 		return nil, engine.InvalidCode("validation.testing.imported", "cycle", "il ciclo viene da ALM e si legge soltanto")
 	}
+	// Il perimetro di una firma resta immutabile anche durante l'approvazione.
+	var locked bool
+	var app, version, env, change string
+	if err := tx.QueryRow(ctx, `select acceptance_status in ('requested','signed'),coalesce(application_element_id::text,''), release, environment, change_number from test_sets where id=$1 for update`, v.ID).Scan(&locked, &app, &version, &env, &change); err != nil {
+		return nil, err
+	}
 	if err := s.applyCycle(ctx, tx, actor, v.ID, in); err != nil {
 		return nil, err
+	}
+	if locked {
+		var same bool
+		if err := tx.QueryRow(ctx, `select coalesce(application_element_id::text,'')=$2 and release=$3 and environment=$4 and change_number=$5 from test_sets where id=$1`, v.ID, app, version, env, change).Scan(&same); err != nil {
+			return nil, err
+		}
+		if !same {
+			return nil, engine.InvalidCode("validation.testing.signed_scope", "version", "L’applicazione, la versione, l’ambiente e il change sono vincolati all’accettazione. Crea un nuovo ciclo per un’altra consegna.")
+		}
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.cycle.update", EntityType: "test_cycle", EntityID: v.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
@@ -571,10 +587,12 @@ func (s *Service) applyCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // PlanInput aggiunge casi al ciclo: per chiave, o tutti quelli di una cartella.
 type PlanInput struct {
-	Cases    []string `json:"cases"`
-	Folder   string   `json:"folder"`
-	Deep     bool     `json:"deep"`
-	Assignee string   `json:"assignee"`
+	FromCycle string   `json:"from_cycle"`
+	Variants  []string `json:"variants"`
+	Cases     []string `json:"cases"`
+	Folder    string   `json:"folder"`
+	Deep      bool     `json:"deep"`
+	Assignee  string   `json:"assignee"`
 }
 
 // AddItems pianifica casi nel ciclo; quelli già presenti si saltano.
@@ -629,29 +647,72 @@ func (s *Service) AddItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		}
 		assignee = in.Assignee
 	}
-	if v.Counts.Planned+len(ids) > maxItems {
+	variants, err := normalizeVariants(in.Variants)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids)*len(variants) > maxItems {
 		return nil, engine.InvalidCode("validation.testing.too_many_items", "cases", "al massimo 2000 casi per ciclo")
 	}
-	tag, err := tx.Exec(ctx, `insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, assignee_id, position)
-		select app_tenant(), gen_random_uuid(), $1, e.id::text, e.id, e.ref, left(e.title, 300), 'no_run', $3,
-			(select coalesce(max(position), 0) from test_set_items where test_set_id = $1) + ord
-		from unnest($2::uuid[]) with ordinality as u(id, ord)
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = u.id join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		on conflict do nothing`, v.ID, ids, assignee)
+	var cases, configs []string
+	if in.FromCycle != "" {
+		if len(in.Cases) > 0 || in.Folder != "" || len(in.Variants) > 0 || in.FromCycle == v.ID {
+			return nil, engine.InvalidCode("validation.testing.copy_plan", "from_cycle", "Scegli un ciclo di origine diverso, senza altri casi o varianti.")
+		}
+		source, err := s.Cycle(ctx, tx, actor, in.FromCycle)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range source.Items {
+			if it.CaseID != nil {
+				cases = append(cases, *it.CaseID)
+				configs = append(configs, it.Variant)
+			}
+		}
+	} else {
+		for _, id := range ids {
+			for _, variant := range variants {
+				cases = append(cases, id)
+				configs = append(configs, variant)
+			}
+		}
+	}
+	// Copiamo solo riferimenti a casi visibili e non obsoleti. I tentativi,
+	// le decisioni e la firma restano nel ciclo da cui si è partiti.
+	if _, err := tx.Exec(ctx, `select 1 from test_sets where id=$1 for update`, v.ID); err != nil {
+		return nil, err
+	}
+	tag, err := tx.Exec(ctx, `insert into test_set_items
+      (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, assignee_id, position, variant)
+      select app_tenant(), gen_random_uuid(), $1, e.id::text || case when u.variant='' then '' else ':'||u.variant end,
+        e.id, e.ref, left(e.title,300), 'no_run', $3,
+        (select coalesce(max(position),0) from test_set_items where test_set_id=$1) + u.ord, u.variant
+      from unnest($2::uuid[], $4::text[]) with ordinality as u(id,variant,ord)
+      join elements e on e.id=u.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+      left join options o on o.tenant_id=e.tenant_id and o.id=e.state_id
+      where coalesce(o.category,'')<>'cancelled'
+      on conflict do nothing`, v.ID, cases, assignee, configs)
 	if err != nil {
 		return nil, err
 	}
 	added := int(tag.RowsAffected())
+	var total int
+	if err := tx.QueryRow(ctx, `select count(*) from test_set_items where test_set_id=$1`, v.ID).Scan(&total); err != nil {
+		return nil, err
+	}
+	if total > maxItems {
+		return nil, engine.InvalidCode("validation.testing.too_many_items", "cases", "al massimo 2000 casi per ciclo")
+	}
 	if added > 0 {
 		if err := s.decayAcceptance(ctx, tx, actor, v.ID, ""); err != nil {
 			return nil, err
 		}
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.cycle.plan", EntityType: "test_cycle", EntityID: v.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"added": added}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"added": added, "from_cycle": in.FromCycle}}); err != nil {
 		return nil, err
 	}
-	return map[string]int{"added": added, "skipped": len(ids) - added}, nil
+	return map[string]int{"added": added, "skipped": len(cases) - added}, nil
 }
 
 func checkMember(ctx context.Context, tx pgx.Tx, id string) error {

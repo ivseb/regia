@@ -2,6 +2,9 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.testing.copy_plan": "Select a different cycle without additional cases or variants.",
+  "errors.validation.testing.signed_scope": "This scope is already pending acceptance or signed. Create a new cycle for a different delivery.",
+  "errors.validation.testing.variant": "Enter one combination per line, such as role=customer, channel=app. Use distinct names and at most 100 lines of 240 characters.",
   "errors.validation.testing.cycle_kind": "The cycle type is not one of: system, integration, acceptance, regression, performance, security.",
   "errors.validation.testing.project_type": "The element is not a project.",
   "errors.validation.testing.exit_criteria": "The exit criteria are not valid: numbers go from 0 to 100000 and the percentage from 0 to 100.",

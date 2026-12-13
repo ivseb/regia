@@ -188,7 +188,7 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		}
 	}
 	// Casi del ciclo per stato, con le chiavi di quelli che non vanno.
-	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), i.status from test_set_items i
+	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key) || case when i.variant='' then '' else ' · '||i.variant end, i.status from test_set_items i
 		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
 		where i.test_set_id::text = $1 order by i.position, i.test_key`, cycleID)
 	if err != nil {
@@ -211,7 +211,7 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 			failedKeys = append(failedKeys, key)
 		case "blocked":
 			blocked++
-			executed++
+			missingKeys = append(missingKeys, key)
 			blockedKeys = append(blockedKeys, key)
 		default:
 			missingKeys = append(missingKeys, key)
@@ -278,7 +278,7 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		}); err != nil {
 			return nil, err
 		}
-		add(ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: len(missing) == 0, Items: first(missing, 6)})
+		add(ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
 	}
 	return res, nil
 }
@@ -309,6 +309,9 @@ func exitText(ctx context.Context, l ExitLine) string {
 		suffix = i18n.Tc(ctx, "testing.exit.items", p)
 	}
 	key := "testing.exit." + l.Key
+	if l.Total == 0 && (l.Key == "executed" || l.Key == "requirements") {
+		return i18n.Tc(ctx, key+".empty", p)
+	}
 	if l.Ok {
 		key += ".ok"
 	} else {

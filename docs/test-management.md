@@ -138,12 +138,27 @@ Nella pagina del caso, **Esecuzioni** elenca tutte le esecuzioni del caso, in tu
 Ogni ciclo può avere un **tipo**: sistema, integrazione, accettazione (UAT), regressione, prestazioni, sicurezza. I cicli importati da ALM o creati prima restano «senza tipo». Nell'elenco dei cicli si filtra per tipo. Il ciclo può anche appartenere a un **progetto**: serve per chiedere l'accettazione e per la matrice di tracciabilità. Se un solo progetto ha lavoro sull'applicazione del ciclo, Regia lo propone.
 
 I **criteri di uscita** dicono quando il ciclo può dirsi finito. Ognuno è una riga scritta in parole semplici, con l'esito:
-- almeno una percentuale di casi eseguiti (per tutti i tipi, il 100%);
+- una percentuale minima di casi conclusi, di partenza il 100%. Si contano i superati e i falliti sul totale dei casi applicabili. Un blocco o una prova incompleta resta da concludere. Se nessun caso è applicabile, la soglia richiesta non è raggiunta;
 - quanti casi falliti e quanti bloccati si tollerano (zero, di partenza);
 - quanti difetti aperti per gravità: critici e alti (zero, di partenza), medi;
-- per l'accettazione, che ogni requisito sia provato da un caso eseguito.
+- per l’accettazione, almeno un esito finale per ogni elemento collegato ai casi del ciclo. Occorre almeno un collegamento. La matrice del progetto aiuta a rilevare gli elementi non associati.
 
 I valori di partenza dipendono dal tipo. L'amministratore dei test li cambia per l'organizzazione in **Configurazione → Test**; chi gestisce il ciclo può cambiarli solo per quel ciclo (**Cambia i criteri**). I campi lasciati vuoti seguono il valore più generale.
+
+## Riutilizzare un piano e provare le varianti
+
+In **Pianifica casi** scegli la libreria oppure un ciclo precedente della stessa applicazione. Il riuso riprende i riferimenti ai casi visibili ancora attivi e le loro combinazioni. Assegna un tester per il nuovo ciclo. Le prove precedenti restano nel loro storico.
+
+Per esempio, in un passo inserisci `Apri {{canale}}` e nel risultato atteso `Vedi il profilo {{ruolo}}`. In **Varianti e parametri** inserisci una riga per combinazione.
+
+```text
+ruolo=cliente, canale=app
+ruolo=cliente, canale=web
+ruolo=agente, canale=app
+ruolo=agente, canale=web
+```
+
+Il piano conterrà quattro istanze dello stesso caso. Ripetendo una di queste prove si conserva il tentativo precedente. Conta l’ultimo esito della singola istanza. La matrice mette in evidenza l’esito peggiore fra le varianti dell’ultimo ciclo pertinente. I parametri sono valori letterali registrati nello storico. Usa dati sintetici.
 
 ## Accettazione del business
 
@@ -160,7 +175,9 @@ Lo stesso riepilogo da firmare serve per i **documenti controllati**: chi ha sol
 ### Nei cancelli e nel gate
 
 - Nei cancelli di fase e nelle condizioni dei progetti, il fatto `accettazione_firmata` dice se un ciclo di accettazione del progetto è firmato. Ci sono anche `cicli_criteri_non_soddisfatti` e `test_falliti_aperti`.
-- Nel gate di rilascio, la regola **UAT firmato** chiede, per l'applicazione e la versione che si rilascia (o per il numero di change), un ciclo di accettazione firmato. Se manca o non è firmato, il motivo è scritto per esteso: «Manca l'accettazione del business per…», oppure il ciclo non è firmato perché ha criteri non soddisfatti, è in attesa o è stato respinto.
+- La regola **UAT firmato** richiede la versione effettiva del rilascio. Una firma di un’altra versione non passa sul solo numero di change. Per la stessa applicazione e versione il ciclo dello stesso change ha precedenza su quello privo di numero. A parità di corrispondenza conta il ciclo più recente. Una condizione che esclude il percorso resta valida.
+- Alla richiesta di firma si vincolano anche applicazione, versione, ambiente e change. Per ripetere il collaudo su una nuova versione crea un ciclo e riusa il piano precedente. La firma rimane sulla consegna originale.
+
 
 ## Matrice di tracciabilità
 
