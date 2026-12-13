@@ -65,7 +65,8 @@ export function DaFare() {
         title={t("dafare.title")}
         nota={
           <p className="m-0 text-muted" aria-live="polite">
-            {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
+            {todo.isPending ? t("dafare.loading") : total > 0 ? <strong className="text-fg">{t("dafare.summaryDetail", { n: total })}</strong> : ""}
+            {!!data?.counts.waiting && <span className="ml-2 inline-block">{t("dafare.waitCount", { n: data.counts.waiting })}</span>}
             {data && todayItems.length > 0 && <> {t("dafare.fermi.summaryWork", { count: todayItems.length })}</>}
             <DoneNote msg={msg} />
           </p>
@@ -338,8 +339,9 @@ function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
 
 function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneMsg) => void }) {
   const t = useT();
+  const cases = new Set(items.map((d) => d.element_id || d.step_id)).size;
   return (
-    <Section id={SECTION_ID.decisions} title={t("dafare.sec.decisions")} count={items.length} hint={t("dafare.hint.decisions")}>
+    <Section id={SECTION_ID.decisions} title={t("dafare.sec.decisions")} count={items.length} hint={cases < items.length ? t("dafare.unique", { steps: items.length, cases }) : t("dafare.hint.decisions")}>
       {items.map((d) => (
         <DecisionCard key={d.step_id} d={d} onDone={onDone} />
       ))}
@@ -1146,9 +1148,11 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
     <section id={SECTION_ID.today} aria-labelledby={`${SECTION_ID.today}-t`} className="flex scroll-mt-16 flex-col gap-3">
       <h2 id={`${SECTION_ID.today}-t`} className="label m-0 border-b border-hair py-1">{t("dafare.fermi.workTitle")}</h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
-        <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
-          {day ? t("dafare.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) }) : t("dafare.today.totalNone")}
-        </p>
+        {day && (day.capacity > 0 || day.total > 0) && (
+          <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
+            {day.capacity > 0 ? t("dafare.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) }) : t("dafare.recorded", { time: totalText(day.total) })}
+          </p>
+        )}
         {canSubmit && (
           <button className="btn" disabled={submit.isPending} onClick={() => submit.mutate()}>{t("dafare.today.submit")}</button>
         )}

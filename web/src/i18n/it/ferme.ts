@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "ferme.all": "Tutte",
+  "ferme.filters": "Filtra per motivo",
+  "ferme.search": "Cerca per pratica, titolo o decisore",
+  "ferme.clear": "Rimuovi filtri",
+  "ferme.noMatch": "Nessuna approvazione corrisponde ai filtri.",
   "ferme.note": { one: "Un'approvazione ferma negli iter che amministri", other: "{count} approvazioni ferme negli iter che amministri" },
   "ferme.note.hint": { one: "nessuno può deciderla o è scaduta", other: "nessuno può deciderle o sono scadute" },
   "ferme.path": "Approvazioni",

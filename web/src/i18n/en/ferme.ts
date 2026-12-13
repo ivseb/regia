@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "ferme.all": "All",
+  "ferme.filters": "Filter by reason",
+  "ferme.search": "Search by reference, title or decision maker",
+  "ferme.clear": "Clear filters",
+  "ferme.noMatch": "No approvals match the filters.",
   "ferme.note": { one: "One stuck approval in the flows you administer", other: "{count} stuck approvals in the flows you administer" },
   "ferme.note.hint": { one: "nobody can decide it or it is overdue", other: "nobody can decide them or they are overdue" },
   "ferme.path": "Approvals",

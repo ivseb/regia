@@ -5,6 +5,10 @@
 import type { Source } from "../types";
 
 export default {
+  "dafare.summaryDetail": "Azioni in coda · {n}",
+  "dafare.waitCount": "In attesa di altri · {n}",
+  "dafare.unique": "{steps} decisioni su {cases} pratiche. Ogni firma resta separata.",
+  "dafare.recorded": "Oggi hai registrato {time}",
   // Menu e campanello
   "dafare.nav.section": "Personale",
   "dafare.nav.todo": "Da fare",

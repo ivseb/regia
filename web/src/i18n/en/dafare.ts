@@ -2,6 +2,10 @@ import type { Translation } from "../types";
 import type it from "../it/dafare";
 
 export default {
+  "dafare.summaryDetail": "Actions in queue · {n}",
+  "dafare.waitCount": "Waiting for others · {n}",
+  "dafare.unique": "{steps} decisions across {cases} items. Each signature remains separate.",
+  "dafare.recorded": "You logged {time} today",
   // Menu and bell
   "dafare.nav.section": "Personal",
   "dafare.nav.todo": "To do",

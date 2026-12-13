@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { approvazioniApi, type OpenApproval } from "../approvazioniApi";
@@ -76,6 +77,11 @@ export function ApprovazioniFerme() {
   const t = useT();
   const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
   const items = open.data?.items ?? [];
+  const [why, setWhy] = useState<OpenApproval["why"] | "all">("all");
+  const [term, setTerm] = useState("");
+  const needle = term.trim().toLowerCase();
+  const matches = items.filter((x) => !needle || [x.element_key, x.title, x.stage, x.waiting, x.requested_by].join(" ").toLowerCase().includes(needle));
+  const shown = matches.filter((it) => why === "all" || it.why === why);
   const stuck = items.filter((x) => x.why !== "waiting").length;
   return (
     <>
@@ -83,6 +89,19 @@ export function ApprovazioniFerme() {
       <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
         <ErrorNote error={open.error} />
         {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { count: stuck, all: items.length })}</p>}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("ferme.filters")}>
+            <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
+              placeholder={t("ferme.search")} aria-label={t("ferme.search")} className="field min-w-0 w-full sm:w-80" />
+            {(["all", "nobody", "overdue", "waiting"] as const).map((code) => (
+              <button key={code} type="button" className={why === code ? "btn btn-primary" : "btn"}
+                aria-pressed={why === code} onClick={() => setWhy(code)}>
+                {code === "all" ? t("ferme.all") : t(`ferme.why.${code}`)} · {code === "all" ? matches.length : matches.filter((it) => it.why === code).length}
+              </button>
+            ))}
+            {(term || why !== "all") && <button className="btn btn-quiet" onClick={() => {setTerm(""); setWhy("all");}}>{t("ferme.clear")}</button>}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse tabular">
             <thead>
@@ -95,10 +114,10 @@ export function ApprovazioniFerme() {
               </tr>
             </thead>
             <tbody>
-              {items.map((it) => <Row key={it.request_id} it={it} />)}
-              {!open.isPending && !open.error && items.length === 0 && (
+              {shown.map((it) => <Row key={it.request_id} it={it} />)}
+              {!open.isPending && !open.error && shown.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-muted">{t("ferme.empty")}</td>
+                  <td colSpan={5} className="py-8 text-muted">{t(items.length ? "ferme.noMatch" : "ferme.empty")}</td>
                 </tr>
               )}
             </tbody>
