@@ -162,7 +162,10 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
           {r.cases.map((c, i) => (
             <li key={c.key + ":" + i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5">
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
-              <span className="min-w-0 flex-1 break-words">{c.title} {c.revision ? <small className="text-muted"> · v{c.revision}</small> : null}</span>
+              <span className="min-w-0 flex-1 break-words">{c.title}
+                {c.case_state && <small className="text-muted"> · {c.case_state}</small>}
+                {c.revision ? <small className="text-muted"> · {t("testing.qa.tested", { n: c.revision })}</small> : null}
+                {c.revision && c.library_revision && c.revision !== c.library_revision ? <strong className="block text-flag">{t("testing.qa.changed", { n: c.library_revision })}</strong> : null}</span>
               <OutcomeTag outcome={c.status} />
             </li>
           ))}

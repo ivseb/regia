@@ -3,6 +3,13 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.qa.previewTitle": "Rischi oltre soglia · oggi {before} → con la nuova soglia {after}",
+  "configurazione.qa.previewBasis": "Simulazione della sola soglia sui {n} rischi aperti visibili della matrice. Si usa il residuo, altrimenti l’inerente. Senza punteggio · {missing}.",
+  "configurazione.qa.previewMissing": "Anteprima della soglia non disponibile.",
+  "configurazione.qa.previewChanged": "Pratiche che cambiano · {n}",
+  "configurazione.qa.partial": "Visibilità parziale del registro.",
+  "configurazione.qa.enters": "Supererà la soglia",
+  "configurazione.qa.leaves": "Uscirà dal conteggio",
   "configurazione.review.unlinkedOnly": "Solo tipi attivi senza apertura automatica ({n})",
   "configurazione.processEditor.nuovoGate": "nuovo controllo",
   "configurazione.processEditor.nuovoGate2": "Nuovo controllo",

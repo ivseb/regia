@@ -2,6 +2,22 @@
 import type { Source } from "../types";
 
 export default {
+  "pannelli.qa.team": "Gruppo · {team}",
+  "pannelli.qa.noTeam": "Gruppo non indicato",
+  "pannelli.qa.gitops": "Rilevata da GitOps",
+  "pannelli.qa.signalScan": "Indicata nell’analisi",
+  "pannelli.qa.inventory": "Da inventario",
+  "pannelli.qa.releaseReport": "Dichiarata nel rilascio",
+  "pannelli.qa.unknownSource": "Fonte non indicata",
+  "pannelli.qa.reported": "Analisi del {day}",
+  "pannelli.qa.allWork": "Tutti gli interventi",
+  "pannelli.qa.waitRelease": "In attesa di rilascio",
+  "pannelli.qa.decisions": "Decisioni registrate",
+  "pannelli.qa.compareEnv": "Confronta gli ambienti",
+  "pannelli.qa.decisionScope": "La decisione descrive come gestire una segnalazione. Per verificare quale versione risulta installata, confronta gli ambienti.",
+  "pannelli.qa.readyScope": "Gli ambienti indicati in queste righe hanno già ricevuto la versione corretta. Verifica quali altri attendono il rilascio.",
+  "pannelli.qa.workScope": "Ogni segnalazione conta una volta nel totale. Una decisione o una correzione pronta può riguardare una versione ancora installata.",
+  "pannelli.qa.noneInView": "Nessun intervento per questa vista con i filtri selezionati.",
   "pannelli.decidere": "Vista d'insieme",
   "pannelli.cruscotto": "Cruscotto",
   "pannelli.sviluppo": "Sviluppo",

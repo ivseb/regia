@@ -18,12 +18,14 @@ import (
 
 // ReviewCase è un caso del ciclo con il suo ultimo esito.
 type ReviewCase struct {
-	Revision int    `json:"revision,omitempty"`
-	RunID    string `json:"run_id,omitempty"`
-	Key      string `json:"key"`
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Defects  int    `json:"defects"`
+	CaseState       string `json:"case_state,omitempty"`
+	LibraryRevision int    `json:"library_revision,omitempty"`
+	Revision        int    `json:"revision,omitempty"`
+	RunID           string `json:"run_id,omitempty"`
+	Key             string `json:"key"`
+	Title           string `json:"title"`
+	Status          string `json:"status"`
+	Defects         int    `json:"defects"`
 }
 
 // ReviewDefect è un difetto aperto del ciclo.
@@ -106,16 +108,18 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name) || case when i.variant='' then '' else ' · '||i.variant end, i.status,
 			(select count(*) from test_defects d where d.open and $1::uuid = any(d.test_set_ids) and d.element_id is not null
 			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id))
-      , coalesce(last_run.case_version,0),coalesce(last_run.id::text,'')
+			, coalesce(last_run.case_version,0), coalesce(last_run.id::text,''), coalesce(cs.name,''), coalesce(x.steps_version,0)
 		from test_set_items i
         left join lateral (select case_version,id from test_runs r where r.tenant_id=i.tenant_id and r.item_id=i.id and r.completed_at is not null order by r.completed_at desc,r.id desc limit 1) last_run on true
-        left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
+		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
+		left join options cs on cs.tenant_id = c.tenant_id and cs.id = c.state_id
+		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
 		where i.test_set_id = $1 order by i.position, i.test_key,i.variant`, cycleID)
 	if err != nil {
 		return nil, err
 	}
 	var c ReviewCase
-	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects, &c.Revision, &c.RunID}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects, &c.Revision, &c.RunID, &c.CaseState, &c.LibraryRevision}, func() error {
 		out.Cases = append(out.Cases, c)
 		return nil
 	}); err != nil {

@@ -158,11 +158,12 @@ export function DeciderePage() {
                     <li key={x.id} data-testid="decisione" data-codice={x.code} data-urgent={x.urgent || undefined} className="ux-decision grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3.5 md:grid-cols-[180px_minmax(0,1fr)_auto]">
                       <span className="min-w-0">
                         <NomeServizio name={x.service} app={x.application_ref} title={x.application} />
-                        <span className="block text-[13px] text-muted">{x.application && x.application !== x.service ? x.application : x.supplier ?? x.team ?? ""}</span>
+                        <span className="block text-[13px] text-muted">{x.application && x.application !== x.service ? x.application : ""}</span>
                       </span>
                       <span className="min-w-0 [overflow-wrap:anywhere]">
                         <b className="block">{r.che}</b>
                         {r.perche && <span className="block text-muted">{r.perche}</span>}
+                        <span className="block text-[13px] text-muted">{x.team ? tr("pannelli.qa.team", { team: x.team }) : tr("pannelli.qa.noTeam")}{x.supplier && x.supplier !== x.team ? " · " + x.supplier : ""}</span>
                         {quandoTesto && <span className={`block text-[13.5px] ${x.urgent && x.due_at ? "font-semibold text-danger" : "text-muted"}`}>{quandoTesto}</span>}
                       </span>
                       <span className="max-md:mt-1.5 md:text-right"><Fai d={x} primary={x.urgent && per === "urgenza"} /></span>

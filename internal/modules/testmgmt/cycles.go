@@ -174,22 +174,25 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 
 // CycleItem è un caso pianificato nel ciclo.
 type CycleItem struct {
-	Variant     string  `json:"variant"`
-	ID          string  `json:"id"`
-	CaseID      *string `json:"case_id"`
-	CaseKey     string  `json:"case_key"`
-	CaseTitle   string  `json:"case_title"`
-	Kind        string  `json:"kind"`
-	Steps       int     `json:"steps"`
-	Status      string  `json:"status"`
-	AssigneeID  *string `json:"assignee_id"`
-	Assignee    string  `json:"assignee"`
-	LastRunAt   *string `json:"last_run_at"`
-	OpenRunID   *string `json:"open_run_id"` // esecuzione in corso
-	LastRunID   *string `json:"last_run_id"`
-	Defects     int     `json:"defects"`
-	FolderPath  string  `json:"folder_path"`
-	CaseVisible bool    `json:"-"`
+	CaseState      string  `json:"case_state,omitempty"`
+	Revision       int     `json:"revision,omitempty"`
+	TestedRevision int     `json:"tested_revision,omitempty"`
+	Variant        string  `json:"variant"`
+	ID             string  `json:"id"`
+	CaseID         *string `json:"case_id"`
+	CaseKey        string  `json:"case_key"`
+	CaseTitle      string  `json:"case_title"`
+	Kind           string  `json:"kind"`
+	Steps          int     `json:"steps"`
+	Status         string  `json:"status"`
+	AssigneeID     *string `json:"assignee_id"`
+	Assignee       string  `json:"assignee"`
+	LastRunAt      *string `json:"last_run_at"`
+	OpenRunID      *string `json:"open_run_id"` // esecuzione in corso
+	LastRunID      *string `json:"last_run_id"`
+	Defects        int     `json:"defects"`
+	FolderPath     string  `json:"folder_path"`
+	CaseVisible    bool    `json:"-"`
 }
 
 // DefectBrief è un difetto del ciclo.
@@ -275,14 +278,20 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 			coalesce(x.kind, 'manual'), coalesce(jsonb_array_length(x.steps), 0), i.status, i.assignee_id::text, coalesce(m.display_name, ''),
 			i.last_run_at, coalesce(c.visibility_limited, false),
 			(select r.id::text from test_runs r where r.item_id = i.id and r.completed_at is null and r.origin = 'native' order by r.started_at desc limit 1),
-			(select r.id::text from test_runs r where r.item_id = i.id and (r.completed_at is not null or r.origin <> 'native') order by r.executed_at desc nulls last limit 1),
+			last_run.id::text,
 			(select count(*) from test_defects d where d.open and $2::uuid = any(d.test_set_ids) and d.element_id is not null
 			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id)),
-			x.folder_id::text, i.variant
+			x.folder_id::text, i.variant, coalesce(cs.name,''), coalesce(x.steps_version,0), coalesce(last_run.case_version,0)
 		from test_set_items i
 		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
 		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
+		left join options cs on cs.tenant_id = c.tenant_id and cs.id = c.state_id
+		left join lateral (
+			select r.id, r.case_version from test_runs r
+			where r.tenant_id = i.tenant_id and r.item_id = i.id and (r.completed_at is not null or r.origin <> 'native')
+			order by r.executed_at desc nulls last, r.id desc limit 1
+		) last_run on true
 		left join members m on m.tenant_id = i.tenant_id and m.id = i.assignee_id
 		where i.test_set_id = $1 order by i.position, i.test_key limit 5000`, v.ID, v.ID)
 	if err != nil {
@@ -299,7 +308,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		var last *time.Time
 		var limited bool
 		if err := rows.Scan(&w.it.ID, &w.it.CaseID, &w.it.CaseKey, &w.it.CaseTitle, &w.it.Kind, &w.it.Steps, &w.it.Status, &w.it.AssigneeID, &w.it.Assignee,
-			&last, &limited, &w.it.OpenRunID, &w.it.LastRunID, &w.it.Defects, &w.folder, &w.it.Variant); err != nil {
+			&last, &limited, &w.it.OpenRunID, &w.it.LastRunID, &w.it.Defects, &w.folder, &w.it.Variant, &w.it.CaseState, &w.it.Revision, &w.it.TestedRevision); err != nil {
 			rows.Close()
 			return nil, err
 		}

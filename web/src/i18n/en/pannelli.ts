@@ -2,6 +2,22 @@
 import type { Source } from "../types";
 
 export default {
+  "pannelli.qa.team": "Team · {team}",
+  "pannelli.qa.noTeam": "Team not specified",
+  "pannelli.qa.gitops": "Reported by GitOps",
+  "pannelli.qa.signalScan": "Reported in analysis",
+  "pannelli.qa.inventory": "From inventory",
+  "pannelli.qa.releaseReport": "Declared in release",
+  "pannelli.qa.unknownSource": "Source not specified",
+  "pannelli.qa.reported": "Analysis on {day}",
+  "pannelli.qa.allWork": "All work",
+  "pannelli.qa.waitRelease": "Awaiting release",
+  "pannelli.qa.decisions": "Recorded decisions",
+  "pannelli.qa.compareEnv": "Compare environments",
+  "pannelli.qa.decisionScope": "A decision records how to handle a finding. Compare environments to see the reported versions.",
+  "pannelli.qa.readyScope": "The environments in these rows already received the fix. Check which others await the release.",
+  "pannelli.qa.workScope": "Each finding counts once in the total. Decisions and ready fixes can apply to versions still in use.",
+  "pannelli.qa.noneInView": "No work in this view for the selected filters.",
   "pannelli.decidere": "Overview",
   "pannelli.cruscotto": "Dashboard",
   "pannelli.sviluppo": "Development",

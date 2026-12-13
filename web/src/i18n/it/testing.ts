@@ -3,6 +3,12 @@
 import type { Source } from "../types";
 
 export default {
+  "testing.qa.unknownState": "Stato non disponibile",
+  "testing.qa.revisions": "Stato attuale dei casi",
+  "testing.qa.revisionsNote": "Verifica le bozze e le revisioni prima di chiedere la firma. La richiesta conserva la revisione eseguita e lo stato del caso in quel momento.",
+  "testing.qa.tested": "provata revisione {n}",
+  "testing.qa.toCheck": "Revisioni da verificare · {n}",
+  "testing.qa.changed": "In libreria la revisione è diversa · {n}",
   "testing.qa.reuse": "Origine del piano",
   "testing.qa.library": "Dalla libreria dei casi",
   "testing.qa.reuseNote": "Riusa casi e varianti visibili ancora attivi. Ogni prova riparte da eseguire. Esiti e firme restano nel ciclo originale.",

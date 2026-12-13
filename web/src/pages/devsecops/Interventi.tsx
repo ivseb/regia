@@ -146,6 +146,7 @@ export type InterventiSearch = { app?: string; tutte?: boolean };
 
 export function InterventiPage({ search, onSearch }: { search: InterventiSearch; onSearch: (s: InterventiSearch) => void }) {
   const { origine, setOrigine } = useOrigine({ chiave: "regia.vulnerabilita.origine", soloPagina: !!search.app });
+  const [view, setView] = useState<"work" | "release" | "decisions">("work");
   const [intere, setIntere] = useState<StatoIntervento[]>([]);
   // L'elenco intero serve anche alla scelta dell'applicazione: i filtri si applicano qui.
   const q = useQuery({ queryKey: ["pannelli", "interventi", origine], queryFn: () => pannelliApi.interventi({ origin: origine || undefined }), placeholderData: keepPreviousData });
@@ -156,7 +157,9 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
   const importanti = delleApp.filter((i) => i.important);
   const items = search.tutte ? delleApp : importanti;
   const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
-  const stati = STATI.filter((s) => n(s) > 0);
+  // Una riga può rappresentare riscontri già contati altrove: resta consultabile anche con distinct=0.
+  const stati = STATI.filter(s => items.some(i => i.state === s) &&
+    (view === "work" || (view === "release" ? s === "ready" : s === "decided")));
   const totale = items.reduce((a, i) => a + i.distinct, 0);
   // Vulnerabilità da correggere (non righe): lo stesso conto di «Da fare».
   const daFare = n("todo");
@@ -166,7 +169,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
       <div className="flex flex-col gap-4">
         {d && (
           <p className="m-0 max-w-[72ch] text-[16px] text-muted" data-testid="interventi-riepilogo">
-            {totale === 0 ? (
+            {items.length === 0 ? (
               <>{minori > 0 ? tr("pannelli.vul.nessuna_grave") : tr("pannelli.vul.vuoto")}{delleApp.length === 0 && !search.app && <> <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></>}</>
             ) : (
               <>
@@ -198,7 +201,21 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
       </div>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={6} />}
-      {stati.length > 0 && (
+      {items.length > 0 && <div className="flex flex-col gap-2" data-testid="viste-interventi">
+        <div className="flex flex-wrap gap-2">
+          {(["work", "release", "decisions"] as const).map(v =>
+            <button type="button" className={view === v ? "btn btn-primary min-h-11" : "btn min-h-11"} aria-pressed={view === v} key={v} onClick={() => setView(v)}>
+              {v === "work" ? tr("pannelli.qa.allWork") : v === "release" ? tr("pannelli.qa.waitRelease") : tr("pannelli.qa.decisions")}
+            </button>
+          )}
+          <Link className="inline-flex min-h-11 items-center" to="/devsecops/ambienti" search={{ app: search.app, tipo: "tutti" }}>{tr("pannelli.qa.compareEnv")}</Link>
+        </div>
+        <p className="m-0 max-w-[86ch] text-[13.5px] text-muted">
+          {view === "decisions" ? tr("pannelli.qa.decisionScope") : view === "release" ? tr("pannelli.qa.readyScope") : tr("pannelli.qa.workScope")}
+        </p>
+        {stati.length === 0 && <span role="status">{tr("pannelli.qa.noneInView")}</span>}
+      </div>}
+      {stati.length > 0 && view === "work" && (
         <div className="flex flex-col gap-2.5">
           <div className="flex h-4 max-w-[760px] gap-[3px]" role="img" aria-label={stati.map((s) => `${TITOLO[s]()}: ${n(s)}`).join(", ")}>
             {stati.map((s) => <span key={s} className={`min-w-1 ${COLORE[s]}`} style={{ flex: n(s) }} />)}

@@ -36,6 +36,7 @@ export type Score = {
 export type Ref = { id: string; key: string; title: string; type: string; type_name: string; state: string; state_category: string; critical?: boolean };
 
 export type RiskItem = {
+  matrix_id?: string;
   id: string;
   key: string;
   title: string;

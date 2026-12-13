@@ -730,7 +730,15 @@ func TestGestioneTestVarianti(t *testing.T) {
 		tester.do("PUT", rid+"/steps/1", map[string]any{"status": "passed"}, http.StatusOK)
 		tester.do("POST", rid+"/finish", map[string]any{"notes": "ok"}, http.StatusOK)
 	}
-	counts := cObj(qa.do("GET", path, nil, http.StatusOK)["counts"])
+	qa.do("PUT", base+"/cases/"+c["key"].(string), map[string]any{"steps_version": 1, "steps": []any{
+		map[string]any{"action": "Secondo percorso", "expected": "Nuova pagina"},
+	}}, http.StatusOK)
+	after := qa.do("GET", path, nil, http.StatusOK)
+	checked := cObj(after["items"].([]any)[0])
+	if checked["revision"] != float64(2) || checked["tested_revision"] != float64(1) || checked["case_state"] == nil {
+		t.Fatalf("revisione provata e revisione corrente: %v", checked)
+	}
+	counts := cObj(after["counts"])
 	newCycle := qa.do("POST", base+"/cycles", map[string]any{"name": "Copia", "version": "2.1"}, http.StatusCreated)
 	dest := base + "/cycles/" + newCycle["id"].(string)
 	qa.do("POST", dest+"/items", map[string]any{"from_cycle": cy["id"]}, http.StatusOK)

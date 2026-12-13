@@ -2,6 +2,13 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione";
 
 export default {
+  "configurazione.qa.previewTitle": "Above threshold · today {before} → proposed {after}",
+  "configurazione.qa.previewBasis": "Threshold only, applied to {n} visible open risks in this matrix. Uses residual score where available, otherwise inherent. Unscored · {missing}.",
+  "configurazione.qa.previewMissing": "Threshold preview unavailable.",
+  "configurazione.qa.previewChanged": "Affected risks · {n}",
+  "configurazione.qa.partial": "Partial register access.",
+  "configurazione.qa.enters": "Will exceed the threshold",
+  "configurazione.qa.leaves": "Will leave the count",
   "configurazione.review.unlinkedOnly": "Only active types without automatic opening ({n})",
   "configurazione.processEditor.nuovoGate": "new check",
   "configurazione.processEditor.nuovoGate2": "New check",

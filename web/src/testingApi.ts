@@ -184,6 +184,9 @@ export type AcceptanceView = {
   step_id?: string;
 };
 export type CycleItem = {
+  case_state?: string;
+  revision?: number;
+  tested_revision?: number;
   variant?: string;
   id: string;
   case_id: string | null;
@@ -235,7 +238,7 @@ export type AcceptanceReview = {
   cycle: CycleBrief;
   project: Ref;
   exit: ExitResult;
-  cases: { key: string; title: string; status: Outcome; defects: number; revision?: number }[];
+  cases: { key: string; title: string; status: Outcome; defects: number; revision?: number; library_revision?: number; case_state?: string }[];
   defects: { key: string; summary: string; severity: string }[];
   matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
   status: AcceptanceStatus;

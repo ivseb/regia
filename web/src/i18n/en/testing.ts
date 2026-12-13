@@ -2,6 +2,12 @@ import type { Translation } from "../types";
 import type it from "../it/testing";
 
 export default {
+  "testing.qa.unknownState": "State unavailable",
+  "testing.qa.revisions": "Current case states",
+  "testing.qa.revisionsNote": "Review drafts and revisions before requesting a signature. The request keeps the tested revision and the case state at that time.",
+  "testing.qa.tested": "tested revision {n}",
+  "testing.qa.toCheck": "Revisions to review · {n}",
+  "testing.qa.changed": "Different revision in the library · {n}",
   "testing.qa.reuse": "Plan source",
   "testing.qa.library": "From the case library",
   "testing.qa.reuseNote": "Reuse visible active cases and variants. Each test starts as not run. Results and signatures stay in the original cycle.",

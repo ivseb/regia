@@ -74,6 +74,8 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
   if (d.origin !== "native") return null;
   const a = d.acceptance;
   const isAcc = d.kind === "accettazione";
+  const changed = d.items.filter(it => it.tested_revision && it.revision && it.tested_revision !== it.revision);
+  const states = [...new Set(d.items.map(it => it.case_state).filter(Boolean))];
   return (
     <section className="flex flex-col gap-3 border border-rule p-3" aria-label={t("test.exit.title")} data-testid="accettazione">
       <SectionTitle
@@ -108,6 +110,25 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
             <span role="status" className="text-[13px] text-ok">
               {t("test.acc.requested")}
             </span>
+          )}
+          {isAcc && d.items.length > 0 && (
+            <details className="max-w-3xl break-words text-[14px]" data-testid="revisioni-collaudo">
+              <summary className="cursor-pointer py-2 font-semibold">
+                {t("testing.qa.revisions")} · {states.join(", ") || t("testing.qa.unknownState")}
+                {changed.length > 0 && <span className="text-flag"> · {t("testing.qa.toCheck", { n: changed.length })}</span>}
+              </summary>
+              <p className="my-1">{t("testing.qa.revisionsNote")}</p>
+              <ul className="max-h-64 list-none overflow-y-auto p-0">
+                {d.items.map(it => (
+                  <li key={it.id} className="border-t border-hair py-2">
+                    <b>{it.case_key} · {it.case_title}</b> {it.variant} · {it.case_state || t("testing.qa.unknownState")}
+                    {it.tested_revision ? <> · {t("testing.qa.tested", { n: it.tested_revision })}</> : null}
+                    {it.tested_revision && it.revision && it.tested_revision !== it.revision ?
+                      <strong className="block text-flag">{t("testing.qa.changed", { n: it.revision })}</strong> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {a.can_request && (
             <button type="button" className="btn btn-primary min-h-[44px] self-start" disabled={request.isPending} onClick={() => request.mutate()}>

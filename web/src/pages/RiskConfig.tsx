@@ -66,6 +66,32 @@ function useSaved() {
 // ---------------------------------------------------------------------
 // Matrici
 
+/** Le stesse righe del registro, senza scritture e senza estrapolare i rischi non visibili. */
+function ThresholdPreview({ matrix }: { matrix: Matrix }) {
+  const t = useT();
+  const reg = useQuery({ queryKey: ["risk", "register", { fase: "aperti" }], queryFn: () => riskApi.risks({ fase: "aperti" }), retry: false });
+  if (reg.isPending) return <Loading rows={1} />;
+  if (!reg.data || reg.isError || !matrix.id) return <p>{t("configurazione.qa.previewMissing")}</p>;
+  const risks = reg.data.items.filter(it => it.matrix_id === matrix.id);
+  const assessed = risks.flatMap(it => {
+    const score = it.residual ?? it.inherent;
+    if (!score) return [];
+    return [{ it, before: score.over_appetite, after: matrix.appetite_score !== null && score.score > matrix.appetite_score }];
+  });
+  const changed = assessed.filter(r => r.before !== r.after);
+  return <section aria-live="polite" className="min-w-0 border-l-4 border-accent bg-sel/30 p-3 text-[14px]" data-testid="anteprima-soglia">
+    <strong>{t("configurazione.qa.previewTitle", { before: assessed.filter(r => r.before).length, after: assessed.filter(r => r.after).length })}</strong>
+    <p className="m-0">{t("configurazione.qa.previewBasis", { n: risks.length, missing: risks.length - assessed.length })}</p>
+    {reg.data.partial && <b>{t("configurazione.qa.partial")}</b>}
+    {changed.length > 0 && <details>
+      <summary className="cursor-pointer py-2">{t("configurazione.qa.previewChanged", { n: changed.length })}</summary>
+      <ul className="max-h-60 overflow-y-auto pl-4">
+        {changed.map(({it, after}) => <li key={it.id} className="break-words">{it.key} · {it.title} · {after ? t("configurazione.qa.enters") : t("configurazione.qa.leaves")}</li>)}
+      </ul>
+    </details>}
+  </section>;
+}
+
 function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
   const t = useT();
   const saved = useSaved();
@@ -135,6 +161,8 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                 {t("configurazione.risk.predefinita2")}
               </label>
             </div>
+            {m.appetite_score !== x.appetite_score && (x.appetite_score === null || Number.isInteger(x.appetite_score)) &&
+              <ThresholdPreview matrix={x} />}
             {(["likelihood", "impact"] as const).map((kind) => (
               <fieldset key={kind} className="m-0 flex flex-col gap-1 border-0 p-0">
                 <legend className="label mb-1 flex items-center gap-2">

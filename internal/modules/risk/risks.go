@@ -963,6 +963,7 @@ type RiskFilter struct {
 
 // RiskItem è una riga del registro.
 type RiskItem struct {
+	MatrixID      string   `json:"matrix_id"`
 	ID            string   `json:"id"`
 	Key           string   `json:"key"`
 	Title         string   `json:"title"`
@@ -1002,7 +1003,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	if !f.Linked {
 		own = ownOnly(actor, RiskType, &args)
 	}
-	rows, err := tx.Query(ctx, selectRisk+` where true`+own+` order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc limit 2000`, args...)
+	rows, err := tx.Query(ctx, selectRisk+` where true`+own+` order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc, e.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1108,7 +1109,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 			reg.Categories = append(reg.Categories, r.Category)
 		}
 		e := ex[r.ID]
-		it := RiskItem{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
+		it := RiskItem{MatrixID: r.MatrixID, ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
 			Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
 			Acceptance: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
 		if r.Treatment != nil {

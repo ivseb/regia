@@ -17,10 +17,12 @@ type Tipo = "produzione" | "altri" | "tutti";
 export type AmbientiSearch = { tipo?: Tipo; app?: string; vista?: "installazioni" };
 
 const FONTE: Record<string, () => string> = {
-  gitops: () => tr("pannelli.amb.fonte.gitops"),
+  gitops: () => tr("pannelli.qa.gitops"),
+  inventory: () => tr("pannelli.qa.inventory"),
+  scan: () => tr("pannelli.qa.signalScan"),
   pipeline: () => tr("pannelli.amb.fonte.pipeline"),
   manual: () => tr("pannelli.amb.fonte.manual"),
-  release: () => tr("pannelli.amb.fonte.release"),
+  release: () => tr("pannelli.qa.releaseReport"),
 };
 
 /** Una versione in un ambiente: prima le vulnerabilità, poi la versione e ciò che c'è da sapere. */
@@ -37,8 +39,9 @@ export function Cella({ c }: { c: MatrixCell }) {
       {!c.analyzed && c.other_scan && <span className="text-[13px] text-muted" data-testid="altra-analisi">{tr("pannelli.amb.altra_analisi", { version: c.other_scan.version })}</span>}
       {c.hotfix ? <span className="text-[13px]">{tr("pannelli.amb.hotfix")}</span> : c.behind && <span className="text-[13px]">{tr("pannelli.amb.indietro", { env: c.behind })}</span>}
       <span className="text-[13px] text-muted" title={tr("ambienti.matrice.gira_dal", { day: giorno(c.since) })}>
-        {[FONTE[c.source ?? ""]?.(), quando(c.signal_at ?? c.since)].filter(Boolean).join(", ")}
+        {[FONTE[c.source ?? ""]?.() ?? tr("pannelli.qa.unknownSource"), quando(c.signal_at ?? c.since)].filter(Boolean).join(", ")}
       </span>
+      {c.analyzed && c.scanned_at && <span className="text-[13px] text-muted">{tr("pannelli.qa.reported", { day: giorno(c.scanned_at) })}</span>}
       {c.exposure === "internet" && <span className="text-[13px] text-muted">{tr("pannelli.amb.internet")}</span>}
     </span>
   );
