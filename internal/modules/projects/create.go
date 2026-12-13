@@ -384,7 +384,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, false, err
 		}
 	}
-	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID); err != nil {
+	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID, existing != nil); err != nil {
 		return nil, false, err
 	}
 	if created {
@@ -416,7 +416,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // il work package lo cita, così l'epic del team (figlio dell'impatto) ne porta l'avanzamento.
 // Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_ordine.go): prima quelle che hanno
 // un posto, poi le altre. La priorità non si copia: la parte la legge dall'area (parte.go).
-func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string) error {
+func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string, restart bool) error {
 	var phaseID *string
 	buildNames, err := buildPhaseNamesOf(ctx, tx, projectID)
 	if err != nil {
@@ -434,8 +434,12 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1 and not exists (select 1 from ext_work_package w where w.impact_id = x.element_id)
-		order by impact_priority(x.element_id) nulls last, e.number`, requestID)
+		where x.request_id = $1
+		  and (not $2 or coalesce(o.category, '') <> 'cancelled')
+		  and not exists (select 1 from ext_work_package w
+		    where (w.impact_id = x.element_id and (not $2 or w.project_id = $3))
+		       or (w.restart_impact_id = x.element_id and w.project_id = $3))
+		order by impact_priority(x.element_id) nulls last, e.number`, requestID, restart, projectID)
 	if err != nil {
 		return err
 	}
@@ -458,8 +462,14 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 	wpOf := map[string]string{}
 	for _, i := range list {
 		mode := ModeAgile
-		wp, err := s.createItem(ctx, tx, actor, projectID, ItemInput{Kind: TypeWorkPackage, Title: i.app, PhaseID: deref(phaseID),
-			Mode: &mode, ApplicationID: &i.appID, TeamID: i.team, EffortDays: i.effort, impactID: i.id})
+		in := ItemInput{Kind: TypeWorkPackage, Title: i.app, PhaseID: deref(phaseID),
+			Mode: &mode, ApplicationID: &i.appID, TeamID: i.team, EffortDays: i.effort, impactID: i.id}
+		if restart {
+			// Il vecchio piano mantiene l'epic originale. Accettando la nuova parte
+			// il team ne crea una nuova, figlia del WP, come per una parte autonoma.
+			in.impactID, in.restartImpactID = "", i.id
+		}
+		wp, err := s.createItem(ctx, tx, actor, projectID, in)
 		if err != nil {
 			return fmt.Errorf("work package dall'impatto %s: %w", i.title, err)
 		}
@@ -475,7 +485,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		if i.cat == "in_progress" && !i.hasWork {
 			target = ""
 		}
-		if target != "" {
+		if target != "" && !restart {
 			if err := forceState(ctx, tx, wp.ID, TypeWorkPackage, target); err != nil {
 				return err
 			}

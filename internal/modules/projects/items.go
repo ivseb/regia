@@ -26,24 +26,25 @@ type DepInput struct {
 
 // ItemInput crea una voce di piano. Kind: work_package | plan_activity | milestone.
 type ItemInput struct {
-	Kind          string     `json:"kind"`
-	Title         string     `json:"title"`
-	BodyText      string     `json:"body_text"`
-	PhaseID       string     `json:"phase_id"`
-	ParentID      string     `json:"parent_id"` // work package dell'attività (chiave o id)
-	Mode          *string    `json:"delivery_mode"`
-	TeamID        *string    `json:"team_id"`
-	ApplicationID *string    `json:"application_id"`
-	SupplierID    *string    `json:"supplier_id"`
-	AssigneeID    *string    `json:"assignee_id"`
-	EffortDays    *float64   `json:"estimate_effort_days"`
-	Weight        *float64   `json:"weight"`
-	Contractual   *bool      `json:"contractual"`
-	Start         string     `json:"start"`
-	End           string     `json:"end"`
-	Date          string     `json:"date"` // milestone
-	DependsOn     []DepInput `json:"depends_on"`
-	impactID      string
+	Kind            string     `json:"kind"`
+	Title           string     `json:"title"`
+	BodyText        string     `json:"body_text"`
+	PhaseID         string     `json:"phase_id"`
+	ParentID        string     `json:"parent_id"` // work package dell'attività (chiave o id)
+	Mode            *string    `json:"delivery_mode"`
+	TeamID          *string    `json:"team_id"`
+	ApplicationID   *string    `json:"application_id"`
+	SupplierID      *string    `json:"supplier_id"`
+	AssigneeID      *string    `json:"assignee_id"`
+	EffortDays      *float64   `json:"estimate_effort_days"`
+	Weight          *float64   `json:"weight"`
+	Contractual     *bool      `json:"contractual"`
+	Start           string     `json:"start"`
+	End             string     `json:"end"`
+	Date            string     `json:"date"` // milestone
+	DependsOn       []DepInput `json:"depends_on"`
+	impactID        string
+	restartImpactID string
 }
 
 // CreateItem aggiunge una voce al piano del progetto.
@@ -191,10 +192,10 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	switch in.Kind {
 	case TypeWorkPackage:
 		if _, err := tx.Exec(ctx, `insert into ext_work_package (tenant_id, element_id, project_id, phase_id, delivery_mode,
-			application_id, team_id, supplier_id, estimate_effort_days, weight, impact_id)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			application_id, team_id, supplier_id, estimate_effort_days, weight, impact_id, restart_impact_id)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 			el.ID, projectID, nullable(in.PhaseID), *in.Mode, nullable(deref(in.ApplicationID)), nullable(deref(in.TeamID)),
-			nullable(deref(in.SupplierID)), in.EffortDays, in.Weight, nullable(in.impactID)); err != nil {
+			nullable(deref(in.SupplierID)), in.EffortDays, in.Weight, nullable(in.impactID), nullable(in.restartImpactID)); err != nil {
 			return nil, err
 		}
 		if err := setTeamLead(ctx, tx, actor, el.ID, deref(in.TeamID)); err != nil {

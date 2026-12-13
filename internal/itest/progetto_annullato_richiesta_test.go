@@ -26,6 +26,11 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 		id, key = br["id"].(string), br["key"].(string)
 		move(admin, id, "Candidata", "", http.StatusOK)
 		move(admin, id, "In messa a punto", "", http.StatusOK)
+		team := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Canali", "lead_id": e.users["lead"].member}, http.StatusCreated)
+		for _, code := range []string{"WEB", "APP", "CRM"} {
+			app := admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": code, "code": code, "team_id": team["id"]}, http.StatusCreated)
+			admin.do("POST", "/api/v1/demand/requests/"+key+"/impacts", map[string]any{"application_id": app["id"], "change_kind": "change", "estimate_effort_days": 5}, http.StatusCreated)
+		}
 		budgetApprovato(t, id)
 		admin.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"period_from": "2027-Q1", "period_to": "2027-Q3"}, http.StatusNoContent)
 		move(admin, id, "Verifica del budget", "", http.StatusOK)
@@ -47,6 +52,34 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	// --- Il progetto annullato riporta la richiesta a chi governa la domanda -------------------------------
 	id, key := inPortfolio("Apertura conto online")
 	p1 := project(key)
+	parts := func(p map[string]any) map[string]map[string]any {
+		t.Helper()
+		plan := admin.do("GET", "/api/v1/projects/"+p["key"].(string)+"/plan", nil, http.StatusOK)
+		byImpact := map[string]map[string]any{}
+		for _, item := range plan["items"].([]any) {
+			wp := obj(item)
+			if wp["kind"] != "work_package" {
+				continue
+			}
+			im, _ := obj(wp["impact"])["key"].(string)
+			if im == "" || byImpact[im] != nil || wp["estimate_effort_days"] != float64(5) {
+				t.Fatalf("origine, unicità e stima della parte: %v", wp)
+			}
+			byImpact[im] = wp
+		}
+		if len(byImpact) != 3 {
+			t.Fatalf("%v: attese tre parti dai tre impatti, trovate %d", p["key"], len(byImpact))
+		}
+		return byImpact
+	}
+	before := parts(p1)
+	var accepted string
+	for im, wp := range before {
+		accepted = im
+		move(admin, wp["id"].(string), "Proposto", "", http.StatusOK)
+		move(e.users["lead"], wp["id"].(string), "Accettato", "", http.StatusOK)
+		break
+	}
 	if p1["key"] == nil {
 		t.Fatalf("dall'ingresso in portafoglio nasce il progetto: %v", p1)
 	}
@@ -85,6 +118,22 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	// --- Rimessa in portafoglio: nasce un progetto nuovo, quello annullato resta collegato -----------------
 	move(admin, id, "In portafoglio", "Si riparte con un altro fornitore", http.StatusOK)
 	p2 := project(key)
+	again, history := parts(p2), parts(p1)
+	for im, old := range before {
+		wp := again[im]
+		if history[im]["id"] != old["id"] || wp["id"] == old["id"] || wp["state"] != "Da pianificare" || len(wp["epics"].([]any)) != 0 {
+			t.Fatalf("%s: il rientro deve preservare lo storico e chiedere una nuova accettazione: %v", im, wp)
+		}
+	}
+	if len(history[accepted]["epics"].([]any)) != 1 {
+		t.Fatal("l'epic del tentativo precedente deve restare nel primo piano")
+	}
+	move(admin, again[accepted]["id"].(string), "Proposto", "", http.StatusOK)
+	move(e.users["lead"], again[accepted]["id"].(string), "Accettato", "", http.StatusOK)
+	fresh := parts(p2)[accepted]["epics"].([]any)
+	if len(fresh) != 1 || obj(fresh[0])["id"] == obj(history[accepted]["epics"].([]any)[0])["id"] {
+		t.Fatal("ogni tentativo deve avere la propria epic")
+	}
 	if p2["key"] == nil || p2["key"] == p1["key"] {
 		t.Fatalf("rientrando in portafoglio nasce un progetto nuovo: prima %v, ora %v", p1["key"], p2["key"])
 	}

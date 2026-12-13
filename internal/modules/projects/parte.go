@@ -161,12 +161,12 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		                    or (w.impact_id is not null and r.element_id in (select f.id from finance_family(w.impact_id) f))), 0)::bigint,
 		       (select count(*) from elements m join element_types mt on mt.tenant_id = m.tenant_id and mt.id = m.type_id and mt.key = $3
 		         where m.parent_id = e.id and m.deleted_at is null)::int,
-		       impact_priority(w.impact_id)
+		       impact_priority(coalesce(w.impact_id, w.restart_impact_id))
 		from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join teams t on t.tenant_id = w.tenant_id and t.id = w.team_id
-		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = w.impact_id
+		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
 		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled' and ($2 = '' or e.id::text = $2)
 		order by e.number`, proj.ID, only, TypeMilestone)
 	if err != nil {
@@ -235,7 +235,7 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 // toccata che ha un posto nell'ordine della richiesta; per tutto il resto è vuota.
 func businessPriority(ctx context.Context, tx pgx.Tx, itemID string) (*int, error) {
 	var p *int
-	err := tx.QueryRow(ctx, "select impact_priority(w.impact_id) from ext_work_package w where w.element_id = $1", itemID).Scan(&p)
+	err := tx.QueryRow(ctx, "select impact_priority(coalesce(w.impact_id, w.restart_impact_id)) from ext_work_package w where w.element_id = $1", itemID).Scan(&p)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

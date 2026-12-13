@@ -55,6 +55,16 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 		if it.Kind != TypeWorkPackage {
 			continue
 		}
+		if pc == "todo" && it.StateCategory == "in_progress" {
+			// La presa in carico è un prerequisito della pianificazione, non un avvio.
+			m, _, err := s.eng.MeaningOfElement(ctx, tx, it.ID)
+			if err != nil {
+				return nil, err
+			}
+			if m == engine.MeaningAccettata {
+				continue
+			}
+		}
 		if it.StateCategory == "in_progress" || it.StateCategory == "done" {
 			started = append(started, it)
 		}

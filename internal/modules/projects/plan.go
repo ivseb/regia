@@ -260,7 +260,7 @@ func itemProject(ctx context.Context, tx pgx.Tx, itemID string) (string, string,
 const itemsSQL = `
 	with items as (
 		select x.element_id id, 'work_package' kind, x.phase_id, null::uuid parent_id, x.delivery_mode mode, x.team_id,
-		       x.application_id, x.supplier_id, x.estimate_effort_days eff, x.weight, x.impact_id, false contractual, null::numeric pct
+		       x.application_id, x.supplier_id, x.estimate_effort_days eff, x.weight, coalesce(x.impact_id, x.restart_impact_id) impact_id, false contractual, null::numeric pct
 		from ext_work_package x where x.project_id = $1
 		union all
 		select a.element_id, 'plan_activity', w.phase_id, a.work_package_id, null, null, null, null, a.estimate_effort_days, null, null, false, a.percent

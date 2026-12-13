@@ -76,7 +76,7 @@ func (s *Service) DetachRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if origin == req.ID {
 		var started int
 		if err := tx.QueryRow(ctx, `select count(*) from ext_work_package w
-			join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = w.impact_id and x.request_id = $2
+			join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id) and x.request_id = $2
 			join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where w.project_id = $1 and coalesce(o.category, '') in ('in_progress', 'done')`, proj.ID, req.ID).Scan(&started); err != nil {

@@ -392,6 +392,11 @@ func TestModelloDemandProgetto(t *testing.T) {
 	wpID := admin.do("GET", "/api/v1/elements/"+wpKey, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
 	move(admin, wpID, "Proposto", http.StatusOK)
 	move(lead, wpID, "Accettato", http.StatusOK)
+	for _, issue := range list(obj(admin.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"])["coherence"]) {
+		if obj(issue)["code"] == "wp_started_project_planning" {
+			t.Fatal("accettare una parte in pianificazione non equivale ad avviarla")
+		}
+	}
 	// Il PM d'area (nominato sopra dal responsabile del team) pianifica dentro la sua parte, e solo lì.
 	items, part := "/api/v1/projects/"+pk+"/items", "/api/v1/plan-items/"+wpKey+"/part"
 	ms := estraneo.do("POST", items, map[string]any{"kind": "milestone", "parent_id": wpKey, "title": "Collaudo dell'area", "date": "2027-03-31"}, http.StatusCreated)

@@ -112,11 +112,11 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 	var cents *int64
 	// Ogni parte conta con la stima scritta da chi la segue; se manca, con quella dell'area toccata da cui nasce.
 	// Le aree toccate che non sono ancora una parte del progetto contano con la loro stima.
-	if err := tx.QueryRow(ctx, `select sum(c) from (
+	if err := tx.QueryRow(ctx, `select case when count(c) = count(*) then sum(c) end from (
 		select coalesce(w.estimate_cost_cents, x.estimate_cost_cents) c from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = w.impact_id
+		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
 		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'
 		union all
 		select x.estimate_cost_cents from ext_impact x
@@ -125,7 +125,7 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where coalesce(o.category, '') <> 'cancelled' and not exists (select 1 from ext_work_package w
 			join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null
-			where w.project_id = $1 and w.impact_id = x.element_id)) s`, el.ID).Scan(&cents); err != nil {
+			where w.project_id = $1 and coalesce(w.impact_id, w.restart_impact_id) = x.element_id)) s`, el.ID).Scan(&cents); err != nil {
 		return err
 	}
 	if cents != nil {
