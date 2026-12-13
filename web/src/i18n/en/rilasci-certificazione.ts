@@ -2,6 +2,16 @@ import type { Translation } from "../types";
 import type it from "../it/rilasci-certificazione";
 
 export default {
+  "rilasci.certificazione.preview": "Preview · live data",
+  "rilasci.certificazione.issued": "Issued certificate · version {n}",
+  "rilasci.certificazione.compare": "Compare current data with version {n}",
+  "rilasci.certificazione.scope": "Compares releases, executed and failed tests, and the number of recorded approvals.",
+  "rilasci.certificazione.unchanged": "No changes in these data.",
+  "rilasci.certificazione.added": "Added",
+  "rilasci.certificazione.removed": "Removed",
+  "rilasci.certificazione.compare.executed": "Executed tests",
+  "rilasci.certificazione.compare.failed": "Failed tests",
+  "rilasci.certificazione.compare.approvals": "Recorded approvals",
   "rilasci.certificazione.crumb": "release certification",
   "rilasci.certificazione.titolo": "Release certification · {number}",
   "rilasci.certificazione.richiesta": "Request {key}",

@@ -4,6 +4,7 @@
 // congela un'istantanea numerata con impronta SHA-256 (?versione=N la mostra).
 // Stampa: il documento sta anche in #print-root (print.css nasconde il resto della pagina),
 // così vale sia il pulsante sia ⌘P; in stampa niente pulsanti né selettore, due colonne compatte.
+import { confrontoCertificato, percorsoCertificato } from "./confrontoCertificato";
 import { nomeAmbiente } from "../ambienti";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -69,6 +70,7 @@ export function CertificationPage({ number, version, onVersion }: Props) {
         {c && (
           <>
             <Meta c={c} />
+            {!c.version && c.generated.length > 0 && <Changes key={number} current={c} number={number} />}
             <Actions c={c} number={number} onVersion={onVersion} generating={generate.isPending} onGenerate={() => generate.mutate()} />
             <ErrorNote error={generate.error} />
             {!c.evidence_mapped && c.can_generate && (
@@ -126,6 +128,9 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
   const v = c.version;
   return (
     <div className="flex min-w-0 flex-col gap-1">
+      <strong className={v ? "text-fg" : "text-flag"} data-testid="cert-tipo">
+        {v ? t("rilasci.certificazione.issued", { n: v.version }) : t("rilasci.certificazione.preview")}
+      </strong>
       {/* Dal vivo, chi lavora sulla richiesta collega il change qui (G22). */}
       {!print && !v && c.can_link_request ? (
         <ChangeRequestLink number={c.change.number} request={req} canLink emptyText={t("rilasci.certificazione.senzaRichiesta")} />
@@ -176,7 +181,7 @@ function Actions({ c, number, onVersion, generating, onGenerate }: {
     ...(!c.change.request ? [t("ondata.rilasci.cert.manca_richiesta")] : []),
   ];
   const copy = () => {
-    void navigator.clipboard?.writeText(window.location.origin + c.path).then(() => {
+    void navigator.clipboard?.writeText(window.location.origin + percorsoCertificato(c.path, c.version?.version)).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     });
@@ -753,10 +758,34 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
       <Verdetto c={c} print />
       <CertBody c={c} print />
       <footer className="border-t border-hair pt-[1mm] font-mono text-[7pt] break-all text-muted">
-        {t("rilasci.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} · {window.location.origin + c.path}
-        {c.version ? `?versione=${c.version.version}` : ""}
+        {t("rilasci.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} · {window.location.origin + percorsoCertificato(c.path, c.version?.version)}
       </footer>
     </article>,
     root,
+  );
+}
+
+/** Si recupera la versione precedente solo quando serve per il confronto. */
+function Changes({ current, number }: { current: Certification; number: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const version = Math.max(...current.generated.map((v) => v.version));
+  const last = useQuery({ queryKey: ["certification", number, version], queryFn: () => rilasciApi.certification(number, version), enabled: open });
+  const result = open && last.data ? confrontoCertificato(last.data, current) : null;
+  return (
+    <details className="max-w-3xl text-[13px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-accent">{t("rilasci.certificazione.compare", { n: version })}</summary>
+      <p className="mb-1 text-muted">{t("rilasci.certificazione.scope")}</p>
+      {open && last.isPending && <Loading />}
+      <ErrorNote error={last.error} />
+      {result && (
+        <ul className="m-0 list-disc pl-5">
+          {result.changes.map((x) => <li key={x.key}>{t(`rilasci.certificazione.compare.${x.key}`)} · {x.before ?? "—"} → {x.after ?? "—"}</li>)}
+          {(["added", "removed"] as const).map((kind) => result[kind].map((r) =>
+            <li key={r.id} className="break-words">{t(`rilasci.certificazione.${kind}`)} · {r.service} · {r.version} · {nomeAmbiente(r.environment)}</li>))}
+          {!result.added.length && !result.removed.length && !result.changes.length && <li>{t("rilasci.certificazione.unchanged")}</li>}
+        </ul>
+      )}
+    </details>
   );
 }

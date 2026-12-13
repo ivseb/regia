@@ -2,6 +2,12 @@ import type { Translation } from "../types";
 import type it from "../it/testing";
 
 export default {
+  "testing.context.missing": "Check links · {list}",
+  "testing.context.standalone": "This cycle has no change reference. If it supports a release, check which change to link.",
+  "testing.context.project": "For project acceptance, check the cycle type and linked project.",
+  "testing.context.edit": "Review cycle",
+  "testing.context.mismatch": "Cycle environment · {env}. Check steps {steps} for references to another environment.",
+  "testing.context.review": "Review case {key}",
   "testing.module.name": "Test management",
   "testing.path": "work / tests",
   "testing.nav.menu": "Tests",

@@ -3,6 +3,12 @@
 import type { Source } from "../types";
 
 export default {
+  "testing.context.missing": "Collegamenti da verificare · {list}",
+  "testing.context.standalone": "Questo ciclo non indica un change. Se serve per un rilascio, verifica a quale change va collegato.",
+  "testing.context.project": "Per l’accettazione del progetto verifica il tipo di ciclo e il progetto collegato.",
+  "testing.context.edit": "Rivedi il ciclo",
+  "testing.context.mismatch": "Ambiente del ciclo · {env}. Istruzioni da verificare ai passi {steps}, dove si cita un ambiente diverso.",
+  "testing.context.review": "Rivedi il caso {key}",
   "testing.module.name": "Gestione dei test",
   "testing.path": "lavoro / test",
   "testing.nav.menu": "Test",

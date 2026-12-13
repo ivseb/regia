@@ -3,6 +3,16 @@
 import type { Source } from "../types";
 
 export default {
+  "rilasci.certificazione.preview": "Anteprima · dati modificabili",
+  "rilasci.certificazione.issued": "Certificato emesso · versione {n}",
+  "rilasci.certificazione.compare": "Confronta i dati attuali con la versione {n}",
+  "rilasci.certificazione.scope": "Il confronto include rilasci, test eseguiti e falliti e numero di approvazioni registrate.",
+  "rilasci.certificazione.unchanged": "Nessuna variazione in questi dati.",
+  "rilasci.certificazione.added": "Aggiunto",
+  "rilasci.certificazione.removed": "Rimosso",
+  "rilasci.certificazione.compare.executed": "Test eseguiti",
+  "rilasci.certificazione.compare.failed": "Test falliti",
+  "rilasci.certificazione.compare.approvals": "Approvazioni registrate",
   // Pagina
   "rilasci.certificazione.crumb": "certificazione del rilascio",
   "rilasci.certificazione.titolo": "Certificazione del rilascio · {number}",

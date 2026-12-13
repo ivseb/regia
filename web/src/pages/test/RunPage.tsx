@@ -14,6 +14,7 @@ import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } f
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../markdown";
+import { passiDaRileggere } from "./contesto";
 import { nomeAmbiente } from "../../ambienti";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
@@ -31,6 +32,7 @@ export function RunPage({ id }: { id: string }) {
   const [focus, setFocus] = useState<number | null>(null);
   const [bugStep, setBugStep] = useState<RunStep | null>(null);
   const d = run.data;
+  const check = d?.cycle ? passiDaRileggere(d.cycle.environment, d.steps) : [];
   const done = d ? d.steps.filter((s) => s.status !== "no_run").length : 0;
   return (
     <div>
@@ -42,6 +44,12 @@ export function RunPage({ id }: { id: string }) {
         {d && (
           <>
             <RunHeader d={d} done={done} />
+            {d.cycle && check.length > 0 && (
+              <div role="status" className="flex max-w-3xl flex-wrap gap-2 border-l-4 border-flag pl-3" data-testid="ambiente-passi">
+                {t("testing.context.mismatch", { env: nomeAmbiente(d.cycle.environment), steps: check.join(", ") })}
+                {d.case && <Link to="/e/$key" params={{ key: d.case.key }} className="text-accent underline">{t("testing.context.review", { key: d.case.key })}</Link>}
+              </div>
+            )}
             {d.preconditions && (
               <div className="flex max-w-3xl items-baseline gap-2 border-l-4 border-rule pl-3">
                 <span className="label">{t("testing.steps.preconditions")}</span>

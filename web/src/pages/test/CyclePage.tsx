@@ -64,6 +64,14 @@ export function CyclePage({ id }: { id: string }) {
         {d && (
           <>
             <CycleFacts d={d} />
+            {d.origin === "native" && (!d.kind || !d.project || !d.change_number) && (
+              <div className="flex max-w-3xl flex-col items-start gap-1 border-l-2 border-rule pl-3 text-[13px]" data-testid="ciclo-contesto">
+                <strong>{t("testing.context.missing", { list: [!d.kind && t("test.kind.label"), !d.project && t("test.project.label"), !d.change_number && t("testing.cycle.change")].filter(Boolean).join(" · ") })}</strong>
+                {!d.change_number && <span>{t("testing.context.standalone")}</span>}
+                {(!d.kind || !d.project) && <span>{t("testing.context.project")}</span>}
+                {d.can.edit && d.status === "open" && <button className="touch-44 text-accent underline" onClick={() => setEditing(true)}>{t("testing.context.edit")}</button>}
+              </div>
+            )}
             <AccessNote d={d} />
             <section className="flex flex-col gap-2" aria-label={t("testing.cycle.items")}>
               <SectionTitle
