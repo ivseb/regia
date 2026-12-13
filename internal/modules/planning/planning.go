@@ -119,7 +119,9 @@ const windowSelect = `
 	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.start_at is not null where x.request_id = r.id),
 	       coalesce(o.ordinal, 0),
 	       exists (select 1 from project_requests pr join elements pe on pe.tenant_id = pr.tenant_id and pe.id = pr.project_id
-	          and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) where pr.request_id = r.id)
+	          and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id))
+	          left join options po on po.tenant_id=pe.tenant_id and po.id=pe.state_id
+	          where pr.request_id = r.id and coalesce(po.category,'') <> 'cancelled')
 	from elements r
 	join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
 	join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = 'business_request'

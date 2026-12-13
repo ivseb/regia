@@ -2,6 +2,11 @@ import type { Translation } from "../types";
 import type it from "../it/portale-decisioni";
 
 export default {
+  "portale.azione.fase": "Project {key} is in the {fase} phase.",
+  "portale.azione.stato": "Project {key} · {state}",
+  "portale.azione.documenti": "Your documents",
+  "portale.azione.scrivi": "Write document",
+  "portale.azione.ora": "You can start writing your pending documents now.",
   "portale.decisioni.title": "It is your turn to decide",
   "portale.decisioni.what": "What you approve",
   "portale.decisioni.cr.ifApprove": "If you approve: the proposed deadline becomes the project's, with a new baseline. The budget does not change with this signature: it is updated with a revision in Finance.",

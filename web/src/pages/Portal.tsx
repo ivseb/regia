@@ -17,7 +17,9 @@ import { Attachments, Comments } from "./Collaboration";
 import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useMissingInStep, usePortalPhase, useStepTitle, type Form } from "./PortalForm";
 import { DraftFiles } from "./PortalAllegati";
 import { useT } from "../i18n/react";
-import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
+import { currentPhase } from "./progetti/faseCorrente";
+import { prioritaPortale } from "./portalPriorita";
+import { DaDecidereHome, DaDecidereRichiesta, useDaDecidere } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
 import { PortalProgetto } from "./PortalProgetto";
 import { DocumentiDaScrivere } from "./PortalDocumenti";
@@ -865,6 +867,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const t = useT();
   const phaseName = usePortalPhase();
   const qc = useQueryClient();
+  const decisions = useDaDecidere();
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(false);
@@ -899,6 +902,11 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   if (req.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={req.error} /><Link to="/portale" className="text-accent underline">{t("lavoro.portal.backToPortal")}</Link></div>;
   if (!req.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const r = req.data;
+  const project = r.project?.progress;
+  const active = project && !["cancelled", "done"].includes(project.state_category) && !["cancelled", "done"].includes(r.category) ? project : null;
+  const phase = active && currentPhase(active.phases);
+  const focus = prioritaPortale(!!decisions.data?.some((i) => i.element_key === r.key),
+    !!r.returned || r.clarifications.some((c) => c.kind === "ask" && !c.answered_at), r.asks, !!active);
   const needsComment = r.actions.some((a) => a.comment_required);
   // Respinta, ritirata, annullata: com'è finita sta in una frase sola nello stato (non in un riquadro a parte).
   const ended = r.category === "cancelled" && !!r.outcome;
@@ -962,8 +970,9 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       </PortalHeader>
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
-          <OpenQuestions r={r} />
           <DaDecidereRichiesta refKey={r.key} />
+          <OpenQuestions r={r} />
+          {focus === "documenti" && <DocsToDo asks={r.asks} />}
           <PortalRitornoDecisione refKey={r.key} ended={ended} />
           {r.returned && !ended && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
@@ -990,7 +999,9 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               </div>
             ) : (
               <p className="m-0 text-[18px] leading-snug">
-                <span className="font-semibold">{phaseName(r.phase)}.</span> {r.text}
+                <span className="font-semibold">{phaseName(r.phase)}.</span>{" "}
+                {active ? phase ? t("portale.azione.fase", { key: active.key, fase: phase.name }) :
+                  t("portale.azione.stato", { key: active.key, state: phaseName(active.state) }) : r.text}
               </p>
             )}
             {r.delivered && (
@@ -1041,12 +1052,12 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 </li>
               ))}
             </ol>
-            {r.next_step && (
+            {!active && r.next_step && (
               <p className="m-0 border-l-2 border-accent pl-3">
                 <span className="label text-muted">{t("lavoro.portal.nextStep")}</span>
                 <br />
                 {r.next_step}
-                {r.next_ask && (
+                {focus === "percorso" && decisions.isSuccess && r.next_ask && (
                   <>
                     <br />
                     <span className="label text-muted">{t("portale.chiarimento.nextAsk")}</span>
@@ -1126,7 +1137,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
             )}
           </section>
           <PortalProgetto r={r} />
-          <DocsToDo asks={r.asks} />
+          {focus !== "documenti" && <DocsToDo asks={r.asks} />}
           <QuestionHistory items={r.clarifications} />
           {r.description && (
             <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.theRequest")}>
@@ -1188,7 +1199,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               {[[t("lavoro.portal.code"), r.key], [t("lavoro.portal.type"), r.type_name], [t("lavoro.portal.opened"), date(r.created_at)], [t("lavoro.portal.updatedLabel"), ago(r.updated_at)], ...r.data.map((x) => [x.label, x.value])].map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
                   <dt className="text-muted">{k}</dt>
-                  <dd className="m-0 break-words">{v}</dd>
+                  <dd className="m-0 break-words">{v.includes("**") ? <Markdown text={v} /> : v}</dd>
                 </div>
               ))}
             </dl>

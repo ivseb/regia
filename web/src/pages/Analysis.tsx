@@ -2,6 +2,7 @@ import { EntitySelect, Select } from "../select";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { projectsApi, projectKeys } from "../projectsApi";
 import { api, type ElementDetail, type Impact } from "../api";
 import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
@@ -19,6 +20,10 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   const t = useT();
   const qc = useQueryClient();
   const key = detail.element.key;
+  const origin = useQuery({ queryKey: projectKeys.ofRequest(key), queryFn: () => projectsApi.ofRequest(key), enabled: !!detail.project_led, retry: false });
+  const project = detail.project_led && !origin.data?.cancelled ? origin.data?.project?.key : undefined;
+  const parts = useQuery({ queryKey: projectKeys.plan(project ?? ""), queryFn: () => projectsApi.plan(project!), enabled: !!project, retry: false });
+  const byImpact = new Map((parts.data?.items ?? []).flatMap((wp) => wp.impact && !wp.restricted && wp.kind === "work_package" ? [[wp.impact.key, wp] as const] : []));
   const an = useQuery({ queryKey: ["analysis", key], queryFn: () => api.analysis(key) });
   const [citing, setCiting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -73,7 +78,14 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       >
         {detail.project_led ? t("lavoro.elementpage.tabAreas") : t("lavoro.analysis.title")}
       </SectionTitle>
-      {a.impacts.length > 0 && (
+      {project ? (
+        <div className="flex flex-wrap items-center gap-3 border-l-2 border-accent pl-3">
+          <span className="max-w-2xl text-[13px]">{t("progetti.contesto.stima")}</span>
+          <Link to="/e/$key" params={{ key: project }} search={{ scheda: "piano" }} className="btn btn-primary no-underline">
+            {t("progetti.contesto.apri", { key: project })}
+          </Link>
+        </div>
+      ) : a.impacts.length > 0 && (
         <Link
           to="/richieste/$key/piano"
           params={{ key }}
@@ -173,6 +185,11 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                   <td className="px-2 py-1.5">
                     <span className="font-medium">{i.application}</span>{" "}
                     <span className="text-muted">· {CHANGE_KINDS[i.change_kind] ?? i.change_kind}</span>
+                    {byImpact.has(i.key) && (
+                      <Link to="/e/$key" params={{ key: byImpact.get(i.key)!.key }} className="block text-[12px] text-accent underline">
+                        {t("progetti.contesto.parte", { key: byImpact.get(i.key)!.key })} · {byImpact.get(i.key)!.state}
+                      </Link>
+                    )}
                     {i.depends_on.length > 0 && <span className="block text-[11.5px] text-muted">{t("lavoro.analysis.after", { list: i.depends_on.join(", ") })}</span>}
                   </td>
                   <td className="px-2 py-1.5">{i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}</td>

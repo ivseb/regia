@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { projectsApi, projectKeys } from "../projectsApi";
 import { financeApi, type ElementDetail } from "../api";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -78,6 +79,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       {pending.map((r) => (
         <BudgetChiDecide key={r.id} elementKey={key} requestId={r.id} onDone={() => void qc.invalidateQueries({ queryKey: ["finance"] })} />
       ))}
+      {detail.project_led && <ProjectCosts requestKey={key} actual={d.actual_cents} currency={cur} />}
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
         {numbers.map((n) => (
           <div key={n.label} className="flex flex-col gap-0.5 border-l-2 border-hair pl-2.5">
@@ -160,5 +162,38 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       <RequestBudget detail={detail} hasBudget={d.budgets.some((b) => b.status !== "superseded")} />
       {d.can_see_details && <RequestBudgetSource elementKey={key} />}
     </section>
+  );
+}
+
+/** Si usano solo i totali già autorizzati dalla Panoramica. Il totale del
+ * progetto include quello della richiesta e non va sommato una seconda volta. */
+function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; actual: number; currency: string }) {
+  const t = useT();
+  const origin = useQuery({ queryKey: projectKeys.ofRequest(requestKey), queryFn: () => projectsApi.ofRequest(requestKey), retry: false });
+  const project = !origin.data?.cancelled && origin.data?.project;
+  const key = project ? project.key : "";
+  const overview = useQuery({ queryKey: projectKeys.overview(key), queryFn: () => projectsApi.overview(key), enabled: !!key, retry: false });
+  if (!key) return null;
+  const n = overview.data?.numbers;
+  const b = n?.budget_visible && n.budget;
+  return (
+    <>
+      {b && (
+        <div className="flex flex-col gap-1 border-l-2 border-accent bg-sel/40 px-3 py-2" data-testid="costi-progetto">
+          <Link to="/e/$key" params={{ key }} search={{ scheda: "panoramica" }} className="font-semibold text-accent underline">
+            {t("progetti.contesto.costi", { key })}
+          </Link>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 tabular">
+            <span>{t("budget.reqfin.actual")} <strong>{moneyExact(b.spent_cents, b.currency)}</strong></span>
+            <span>{t("budget.reqfin.committed")} <strong>{moneyExact(b.committed_cents, b.currency)}</strong></span>
+          </div>
+          {currency === b.currency && b.spent_cents > actual && (
+            <span className="text-[13px]">{t("progetti.contesto.resto", { amount: moneyExact(b.spent_cents - actual, currency) })}</span>
+          )}
+          <span className="text-[12.5px] text-muted">{t("progetti.contesto.contati")}</span>
+        </div>
+      )}
+      <strong className="text-[13px]">{t("progetti.contesto.richiesta", { key: requestKey })}</strong>
+    </>
   );
 }

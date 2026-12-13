@@ -273,7 +273,7 @@ export type Clarification = {
 };
 export type ClarifyView = { items: Clarification[]; can_ask: boolean; to: string[] };
 export type Contact = { name: string; email?: string };
-export type DocAsk = { name: string; project: string; phase?: string; status: "pending" | "delivered" | "accepted"; author: boolean; approver: boolean; page_key?: string; page_state?: string };
+export type DocAsk = { name: string; project: string; phase?: string; status: "pending" | "delivered" | "accepted"; author: boolean; approver: boolean; page_key?: string; page_state?: string; page_category?: string };
 export type PortalRequest = {
   id: string;
   key: string;

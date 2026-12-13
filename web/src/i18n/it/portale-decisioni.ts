@@ -3,6 +3,11 @@
 import type { Source } from "../types";
 
 export default {
+  "portale.azione.fase": "Il progetto {key} è nella fase {fase}.",
+  "portale.azione.stato": "Progetto {key} · {state}",
+  "portale.azione.documenti": "I tuoi documenti",
+  "portale.azione.scrivi": "Scrivi il documento",
+  "portale.azione.ora": "Puoi lavorare subito sui documenti da scrivere.",
   "portale.decisioni.title": "Tocca a te decidere",
   "portale.decisioni.what": "Cosa approvi",
   "portale.decisioni.cr.ifApprove": "Se approvi: la scadenza proposta diventa quella del progetto, con una nuova baseline. Il budget non cambia con questa firma: si aggiorna con una revisione in Finanza.",

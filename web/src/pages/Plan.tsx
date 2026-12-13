@@ -60,6 +60,7 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
   const narrow = useNarrow();
   const [zoom, setZoom] = useState<Zoom>(() => (window.matchMedia("(max-width: 767px)").matches ? "mesi" : "settimane"));
   const plan = useQuery({ queryKey: ["plan", requestKey], queryFn: () => api.plan(requestKey) });
+  const detail = useQuery({ queryKey: ["element", requestKey], queryFn: () => api.element(requestKey), enabled: !!plan.data?.request.in_project });
   const auto = useMutation({
     mutationFn: (replan: boolean) => api.autoPlan(requestKey, replan),
     onSuccess: () => {
@@ -69,7 +70,10 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
   });
   if (plan.isPending) return <Loading className="p-8 text-muted" />;
   if (plan.error) return <div className="p-8"><ErrorNote error={plan.error} /></div>;
-  const p = plan.data!;
+  // I vecchi collegamenti al Gantt restano consultabili. Nel processo a guida
+  // progetto non si ripianificano gli impatti dopo la nascita delle parti.
+  const led = plan.data.request.in_project && detail.data?.project_led;
+  const p = led || (plan.data.request.in_project && !detail.data) ? { ...plan.data, can_edit: false } : plan.data;
   const unscheduled = p.tasks.filter((t) => !t.start && t.state_category !== "cancelled").length;
   return (
     <>
@@ -92,7 +96,8 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
         <Suspense fallback={null}>
           <RequestProjectBanner refKey={p.request.key} />
         </Suspense>
-        <ErrorNote error={auto.error} />
+        {led && <p className="m-0 max-w-3xl text-muted" data-testid="piano-origine">{tr("progetti.contesto.stima")}</p>}
+        <ErrorNote error={detail.error ?? auto.error} />
         {p.tasks.length === 0 ? (
           <p className="text-muted">
             <Trans

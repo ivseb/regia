@@ -29,6 +29,7 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   });
   if (q.error || !q.data) return null;
   const { project, approved } = q.data;
+  if (project && q.data.cancelled) return <RequestProjectBorn refKey={refKey} />;
   if (project) {
     return (
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-l-2 border-accent pl-3" data-testid="progetto-della-richiesta">

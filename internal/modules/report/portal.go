@@ -702,14 +702,15 @@ type Person struct {
 
 // DocAsk è un documento del progetto collegato che la persona scrive o approva («Cosa ti chiederemo», B2).
 type DocAsk struct {
-	Name      string `json:"name"`
-	Project   string `json:"project"`
-	Phase     string `json:"phase,omitempty"`
-	Status    string `json:"status"` // pending | delivered | accepted
-	Author    bool   `json:"author"`
-	Approver  bool   `json:"approver"`
-	PageKey   string `json:"page_key,omitempty"`
-	PageState string `json:"page_state,omitempty"`
+	Name         string `json:"name"`
+	Project      string `json:"project"`
+	Phase        string `json:"phase,omitempty"`
+	Status       string `json:"status"` // pending | delivered | accepted
+	Author       bool   `json:"author"`
+	Approver     bool   `json:"approver"`
+	PageKey      string `json:"page_key,omitempty"`
+	PageState    string `json:"page_state,omitempty"`
+	PageCategory string `json:"page_category,omitempty"`
 }
 
 type LabelValue struct {
@@ -1296,7 +1297,7 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 		       coalesce(d.author_member_id = $1::uuid, false) or coalesce(d.author_group_id in (select member_groups($1::uuid)), false),
 		       exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))),
-		       coalesce(pe.ref, ''), coalesce(po.name, '')
+		       coalesce(pe.ref, ''), coalesce(po.name, ''), coalesce(po.category, '')
 		from ext_deliverable d
 		join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
 		join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id and pj.deleted_at is null
@@ -1318,7 +1319,7 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 	defer rows.Close()
 	for rows.Next() {
 		var d DocAsk
-		if err := rows.Scan(&d.Name, &d.Project, &d.Phase, &d.Status, &d.Author, &d.Approver, &d.PageKey, &d.PageState); err != nil {
+		if err := rows.Scan(&d.Name, &d.Project, &d.Phase, &d.Status, &d.Author, &d.Approver, &d.PageKey, &d.PageState, &d.PageCategory); err != nil {
 			return nil, err
 		}
 		if !d.Author {

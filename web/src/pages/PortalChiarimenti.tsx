@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { reportApi, type Clarification, type DocAsk, type PortalRequest } from "../reportApi";
 import { ErrorNote, SectionTitle, ago } from "../ui";
+import { daScrivere } from "./portalPriorita";
 import { useT } from "../i18n/react";
 
 /** Aggiorna la pagina della richiesta e la home del portale dopo una domanda, una risposta o un passaggio. */
@@ -149,17 +150,19 @@ export function ReturnReply({ r, sendTo, onDone }: { r: PortalRequest; sendTo: s
 export function DocsToDo({ asks }: { asks: DocAsk[] }) {
   const t = useT();
   if (asks.length === 0) return null;
+  const ready = asks.some(daScrivere);
+  const title = t(ready ? "portale.azione.documenti" : "portale.chiarimento.docs.title");
   const status = (d: DocAsk) => {
     if (d.status === "accepted") return t("portale.chiarimento.docs.status.approved");
-    if (d.status === "delivered") return d.author ? t("portale.chiarimento.docs.status.inReview") : t("portale.chiarimento.docs.status.toApprove");
+    if (d.status === "delivered" || d.page_category === "in_progress") return d.author ? t("portale.chiarimento.docs.status.inReview") : t("portale.chiarimento.docs.status.toApprove");
     return d.author ? t("portale.chiarimento.docs.status.toWrite") : t("portale.chiarimento.docs.status.notReady");
   };
   return (
-    <section className="flex flex-col gap-2" aria-label={t("portale.chiarimento.docs.title")} data-testid="portale-cosa-chiederemo">
-      <SectionTitle>{t("portale.chiarimento.docs.title")}</SectionTitle>
-      <p className="m-0 max-w-[70ch] text-[13px] text-muted">{t("portale.chiarimento.docs.intro")}</p>
+    <section className="flex flex-col gap-2" aria-label={title} data-testid="portale-cosa-chiederemo">
+      <SectionTitle>{title}</SectionTitle>
+      <p className="m-0 max-w-[70ch] text-[13px] text-muted">{t(ready ? "portale.azione.ora" : "portale.chiarimento.docs.intro")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
-        {asks.map((d, i) => (
+        {[...asks].sort((a, b) => Number(daScrivere(b)) - Number(daScrivere(a))).map((d, i) => (
           <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair py-2.5">
             <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
               <span className="font-semibold break-words">{d.name}</span>
@@ -168,11 +171,11 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
                 {" · "}
                 {d.author && d.approver ? t("portale.chiarimento.docs.role.both") : d.author ? t("portale.chiarimento.docs.role.author") : t("portale.chiarimento.docs.role.approver")}
               </span>
-              <span className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : d.status === "pending" && d.author ? "text-flag" : ""}`}>{status(d)}</span>
+              <span className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : daScrivere(d) ? "text-flag" : ""}`}>{status(d)}</span>
             </span>
             {d.page_key && d.status !== "accepted" && (
-              <Link to="/portale/documenti/$key" params={{ key: d.page_key }} className="btn touch-44 no-underline" aria-label={t("portale.chiarimento.docs.openNamed", { name: d.name })}>
-                {t("portale.chiarimento.docs.open")}
+              <Link to="/portale/documenti/$key" params={{ key: d.page_key }} className={daScrivere(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"} aria-label={t("portale.chiarimento.docs.openNamed", { name: d.name })}>
+                {t(daScrivere(d) ? "portale.azione.scrivi" : "portale.chiarimento.docs.open")}
               </Link>
             )}
           </li>

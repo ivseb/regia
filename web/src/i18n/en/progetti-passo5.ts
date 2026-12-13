@@ -2,6 +2,14 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-passo5";
 
 export default {
+  "progetti.contesto.costi": "Project total {key}",
+  "progetti.contesto.richiesta": "Request {key} and its impacts only",
+  "progetti.contesto.contati": "Includes linked requests and work from each area. Each cost is counted once.",
+  "progetti.contesto.resto": "Of which {amount} is outside this request",
+  "progetti.contesto.stima": "Impacts describe the scope and initial estimates. Manage dates and progress in the project work packages.",
+  "progetti.contesto.apri": "Open the plan for {key}",
+  "progetti.contesto.parte": "Work package {key}",
+  "progetti.contesto.iniziale": "Initial estimates by area",
   "progetti.overview.reason.scope_changed": "Items added or removed compared with the baseline",
 
   "progetti.passo5.budget.title": "Budget and costs",

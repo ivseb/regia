@@ -93,6 +93,13 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	if det := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK); det["frozen"] == true {
 		t.Fatal("la richiesta col progetto annullato non è ferma")
 	}
+	inProject := func() bool {
+		plan := admin.do("GET", "/api/v1/demand/requests/"+key+"/plan", nil, http.StatusOK)
+		return obj(plan["request"])["in_project"] == true
+	}
+	if inProject() {
+		t.Fatal("la roadmap non deve più demandare la pianificazione al progetto annullato")
+	}
 	// Chi governa la domanda la trova in «Da fare», con il progetto annullato; chi non c'entra no.
 	todo := func(u *user) string {
 		t.Helper()
@@ -118,6 +125,9 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	// --- Rimessa in portafoglio: nasce un progetto nuovo, quello annullato resta collegato -----------------
 	move(admin, id, "In portafoglio", "Si riparte con un altro fornitore", http.StatusOK)
 	p2 := project(key)
+	if !inProject() {
+		t.Fatal("il nuovo progetto deve guidare la pianificazione")
+	}
 	again, history := parts(p2), parts(p1)
 	for im, old := range before {
 		wp := again[im]
