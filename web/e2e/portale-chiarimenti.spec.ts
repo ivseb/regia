@@ -39,7 +39,8 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   const yPercorso = (await page.getByRole("region", { name: "A che punto è" }).boundingBox())!.y;
   expect(yBox).toBeLessThan(yPercorso);
   // Date dei passi e cosa serve da te (B1, B7).
-  await expect(page.getByText("Cosa serve da te")).toBeVisible();
+  await expect(domande.getByText("Cosa serve da te")).toBeVisible();
+  await expect(page.getByText(/Per ora non devi fare niente|Per ora niente/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/portale-chiarimento-1440.png", fullPage: true });
   // A 375 px la domanda è nella prima schermata, senza scorrimento orizzontale.
   await page.setViewportSize({ width: 375, height: 812 });

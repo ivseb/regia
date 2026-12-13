@@ -26,7 +26,10 @@ export function OpenQuestions({ r }: { r: PortalRequest }) {
   if (open.length === 0) return null;
   return (
     <section aria-label={t("portale.chiarimento.open.title", { count: open.length })} className="flex flex-col gap-4 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4" data-testid="portale-domande">
-      <h2 className="m-0 text-[17px] font-bold">{t("portale.chiarimento.open.title", { count: open.length })}</h2>
+      <div>
+        {r.can_answer && <span className="label text-muted">{t("portale.chiarimento.nextAsk")}</span>}
+        <h2 className="m-0 text-[17px] font-bold">{t("portale.chiarimento.open.title", { count: open.length })}</h2>
+      </div>
       {open.map((c) => (
         <Question key={c.id} c={c} canAnswer={r.can_answer} onDone={refresh} />
       ))}
