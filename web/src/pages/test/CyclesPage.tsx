@@ -45,10 +45,11 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const source = useQuery({
     queryKey: ["element", search.app],
     queryFn: () => api.element(search.app!),
-    enabled: context && !!search.app && !/^[0-9a-f]{8}-/i.test(search.app),
+    enabled: context,
     retry: false,
   });
   const app = source.data?.element.type === "application" ? source.data.element : undefined;
+  const label = app?.title ?? (search.app && !/^[0-9a-f]{8}-/i.test(search.app) ? search.app : "");
   const rank = (c: CycleBrief) => !context ? 0 : c.version.toLowerCase() !== search.versione!.toLowerCase() ? 2 : search.change && c.change_number !== search.change ? 1 : 0;
   const cycles = [...(list.data?.items ?? [])].sort((a,b) => rank(a)-rank(b));
   const pending = cycles.filter(c => c.status === "open" && (!c.kind || !c.change_number || (c.ends_on && c.ends_on < day) || (c.kind === "accettazione" && c.acceptance_status !== "signed")));
@@ -74,7 +75,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
       <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
         <TestNav active="cicli" />
         {context ? <section className="flex flex-col gap-2 rounded border border-rule bg-sel/30 p-4" data-testid="release-test-scope">
-          <strong>{app?.title ?? search.app} · {t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>
+          <strong>{label && label + " · "}{t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}</strong>
           <span>{t("testing.qa.scope")}</span>
           <div className="flex flex-wrap gap-4">
             {search.change && <Link to="/change/$numero/certificazione" params={{numero:search.change}}>{t("testing.qa.cert")}</Link>}
@@ -273,7 +274,7 @@ export function CycleDialog({ cycle, initial, sourceKey, sourceApp, onClose }: {
             className="field"
             noneLabel={t("testing.case.noApplication")}
             hints={cycle?.application ? { [cycle.application.id]: cycle.application.title } :
-              sourceApp ? { [sourceApp.id]: sourceApp.title } : sourceKey ? { [sourceKey]: sourceKey } : undefined}
+              sourceApp ? { [sourceApp.id]: sourceApp.title } : undefined}
             value={application ?? ""}
             onChange={(v) => set("application", v)}
           />
