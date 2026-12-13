@@ -527,7 +527,7 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
               key={c.name}
               role="tab"
               aria-selected={activeCol === i}
-              className={`shrink-0 border px-2 py-1 text-[12px] ${activeCol === i ? "border-fg bg-fg text-bg" : "border-hair text-muted"}`}
+              className={`touch-44 shrink-0 border px-2 py-1 text-[12px] ${activeCol === i ? "border-fg bg-fg text-bg" : "border-hair text-muted"}`}
               onClick={() => goTo(i)}
             >
               {stateName(c.name)} <span className="font-mono tabular">{counts[i] ?? 0}</span>

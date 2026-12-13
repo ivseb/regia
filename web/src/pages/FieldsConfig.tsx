@@ -164,7 +164,7 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
           return (
             <tr key={f.id} className={`border-b border-hair align-top ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
               <td className="py-2.5 pr-3">
-                <button className="text-left font-medium text-fg hover:underline" aria-current={on ? "true" : undefined} onClick={() => onSelect(f.key)}>
+                <button className="touch-44 text-left font-medium text-fg hover:underline" aria-current={on ? "true" : undefined} onClick={() => onSelect(f.key)}>
                   {f.name}
                 </button>
                 {f.archived && <span className="ml-2 border border-hair px-1 text-[11px] text-muted">{t("configurazione.common.archiviato")}</span>}

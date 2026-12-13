@@ -145,7 +145,7 @@ function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause;
   return (
     <span className="relative inline-flex max-w-full items-stretch border-[1.5px] border-rule bg-bg text-[12.5px]">
       <button
-        className="flex min-w-0 items-baseline gap-1.5 px-2 py-1 text-left hover:bg-sel"
+        className="flex min-w-0 items-baseline gap-1.5 px-2 py-1 text-left hover:bg-sel max-md:min-h-9 max-md:items-center"
         aria-expanded={open}
         aria-haspopup="dialog"
         title={t("altro.views.filterEdit", { title })}
@@ -155,7 +155,7 @@ function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause;
         <span className="text-muted">{clause.neg ? t("altro.views.isNot") : t("altro.views.is")}</span>
         <span className="min-w-0 [overflow-wrap:anywhere]">{summary(clause, isType ? (v) => tn.name(v, v) : undefined)}</span>
       </button>
-      <button className="border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg" aria-label={t("altro.views.removeFilterOf", { title })} onClick={remove}>
+      <button className="border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg max-md:min-w-9" aria-label={t("altro.views.removeFilterOf", { title })} onClick={remove}>
         ×
       </button>
       {open && <Editor initial={clause} existing field={field} query={query} onQuery={onQuery} onClose={() => onOpen(false)} />}

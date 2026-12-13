@@ -242,7 +242,7 @@ function Riga({ r }: { r: AutomationRun }) {
         )}
       </span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <Link to="/e/$key" params={{ key: r.element_key }} className="font-mono text-[12.5px] text-accent">
+        <Link to="/e/$key" params={{ key: r.element_key }} className="inline-flex min-w-0 items-center font-mono text-[12.5px] text-accent max-md:min-h-10">
           {r.element_key}
         </Link>
         <span className="min-w-0 [overflow-wrap:anywhere]">{r.element_title}</span>

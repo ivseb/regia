@@ -615,8 +615,8 @@ function ColumnMenu({ all, chosen, onChange, onReset }: { all: Column[]; chosen:
                   </label>
                   {on && (
                     <span className="flex gap-1">
-                      <button className="px-1 text-muted hover:text-fg" aria-label={t("altro.views.moveBefore", { name: c.label })} onClick={() => move(c.id, -1)}>↑</button>
-                      <button className="px-1 text-muted hover:text-fg" aria-label={t("altro.views.moveAfter", { name: c.label })} onClick={() => move(c.id, 1)}>↓</button>
+                      <button className="px-1 text-muted hover:text-fg max-md:size-10" aria-label={t("altro.views.moveBefore", { name: c.label })} onClick={() => move(c.id, -1)}>↑</button>
+                      <button className="px-1 text-muted hover:text-fg max-md:size-10" aria-label={t("altro.views.moveAfter", { name: c.label })} onClick={() => move(c.id, 1)}>↓</button>
                     </span>
                   )}
                 </li>

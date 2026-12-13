@@ -40,7 +40,15 @@ test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta ne
 
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByRole("button", { name: "Solo i miei" })).toBeVisible();
+  await filtro.click();
+  await expect(elenco).toBeVisible();
+  const options = elenco.getByRole("option");
+  await expect(options.first()).toBeVisible();
+  const misure = await options.evaluateAll((rows) => rows.map((r) => ({ width: r.clientWidth, height: r.offsetHeight })));
+  expect(misure.every((r) => r.width > 280 && r.height >= 44 && r.height < 130)).toBe(true);
   await expectNoHorizontalScroll(page);
+  await options.first().click();
+  await expect(filtro).not.toHaveValue("");
 });
 
 test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in cima alla colonna", async ({ page }) => {

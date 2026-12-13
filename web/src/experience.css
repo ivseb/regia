@@ -168,6 +168,21 @@
   background: var(--accent); color: var(--accent-fg); font: 500 24px/1 var(--ui-sans);
 }
 .ux-query, .ux-card, .ux-days button, .ux-review-tab { border-radius: var(--radius); }
+/* Nei filtri stretti il suggerimento usa tutta la barra, inclusi lo spazio dell'etichetta e le azioni. */
+.ux-query { container: filtro / inline-size; }
+.ux-query [role=listbox] { border-radius: 0 0 var(--radius) var(--radius); }
+.ux-query [role=option] > span { min-width: 0; overflow-wrap: anywhere; }
+@container filtro (max-width: 620px) {
+  .ux-query [role=option] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+  .ux-query [role=option] > span:first-child { font-weight: 650; }
+  .ux-query [role=option] > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
 .ux-query > label { border-radius: var(--radius) 0 0 var(--radius); }
 .ux-query:focus-within { outline: var(--focus-w) solid var(--accent); outline-offset: 1px; }
 .ux-card:hover, .ux-review-tab:hover { border-color: var(--accent); }

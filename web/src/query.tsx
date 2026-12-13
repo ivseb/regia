@@ -407,38 +407,38 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
             }
           }}
         />
-        {show && (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={tr("altro.query.suggestions")}
-            className="absolute top-full right-0 left-0 z-30 m-0 max-h-72 list-none overflow-y-auto border-[1.5px] border-t-0 border-rule bg-bg p-0 md:right-auto md:min-w-[420px]"
-          >
-            {items.map((s, i) => (
-              <li
-                key={s.kind + s.label + i}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={!idle && i === active}
-                // mousedown: il campo non perde il fuoco prima del completamento.
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  accept(s);
-                }}
-                onMouseEnter={() => {
-                  setActive(i);
-                  setIdle(false);
-                }}
-                className={`flex cursor-pointer items-baseline gap-3 border-b border-hair px-3 py-1.5 last:border-b-0 ${!idle && i === active ? "bg-sel" : ""}`}
-              >
-                <span className={`font-mono text-[12.5px] ${s.kind === "field" || s.kind === "sort" ? "text-accent" : "text-fg"}`}>{s.label}</span>
-                <span className="min-w-0 flex-1 text-[12px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>
-                <span className="font-mono text-[10.5px] text-muted uppercase">{KIND_LABEL[s.kind]()}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
+      {show && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={tr("altro.query.suggestions")}
+          className="absolute top-full right-0 left-0 z-30 m-0 max-h-72 list-none overflow-y-auto border-[1.5px] border-t-0 border-rule bg-bg p-0 max-w-[880px]"
+        >
+          {items.map((s, i) => (
+            <li
+              key={s.kind + s.label + i}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={!idle && i === active}
+              // mousedown: il campo non perde il fuoco prima del completamento.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                accept(s);
+              }}
+              onMouseEnter={() => {
+                setActive(i);
+                setIdle(false);
+              }}
+              className={`flex cursor-pointer items-baseline gap-3 border-b border-hair px-3 py-1.5 last:border-b-0 ${!idle && i === active ? "bg-sel" : ""}`}
+            >
+              <span className={`font-mono text-[12.5px] ${s.kind === "field" || s.kind === "sort" ? "text-accent" : "text-fg"}`}>{s.label}</span>
+              <span className="min-w-0 flex-1 text-[12px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>
+              <span className="font-mono text-[10.5px] text-muted uppercase">{KIND_LABEL[s.kind]()}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {aside}
       {err && (
         <p id={`${id}-errore`} role="status" className="m-0 w-full border-t border-hair px-3 py-1.5 text-[12.5px] text-danger">

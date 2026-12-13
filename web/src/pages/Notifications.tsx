@@ -895,24 +895,28 @@ function Preferences() {
                 {k.mandatory ? (
                   <span className="text-[12px] font-semibold text-muted">{t("configurazione.avvisi.notif.always")}</span>
                 ) : (
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-[var(--accent)]"
-                    aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
-                    checked={k.in_app}
-                    onChange={() => toggle(k.kind, "in_app")}
-                  />
+                  <label className="inline-flex items-center justify-center max-md:size-11">
+                    <input
+                      type="checkbox"
+                      className="size-4 max-md:size-5 accent-[var(--accent)]"
+                      aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
+                      checked={k.in_app}
+                      onChange={() => toggle(k.kind, "in_app")}
+                    />
+                  </label>
                 )}
               </td>
               <td className="text-center">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
-                  aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
-                  checked={k.email && data.email_available}
-                  disabled={!data.email_available}
-                  onChange={() => toggle(k.kind, "email")}
-                />
+                <label className="inline-flex items-center justify-center max-md:size-11">
+                  <input
+                    type="checkbox"
+                    className="size-4 max-md:size-5 accent-[var(--accent)]"
+                    aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
+                    checked={k.email && data.email_available}
+                    disabled={!data.email_available}
+                    onChange={() => toggle(k.kind, "email")}
+                  />
+                </label>
               </td>
             </tr>
           ))}
