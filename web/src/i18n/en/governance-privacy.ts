@@ -2,6 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/governance-privacy";
 
 export default {
+  "governance.privacy.dpia.noRegister": "No processing activities recorded. Add them before checking DPIAs.",
+  "governance.privacy.dpia.unlinked": "Applications without a linked processing activity · {n}",
   "governance.privacy.title": "Privacy and data protection",
   "governance.privacy.crumb": "privacy",
   "governance.privacy.tabs": "Privacy sections",

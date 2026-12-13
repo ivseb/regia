@@ -2,6 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/governance-controlli";
 
 export default {
+  "governance.controlli.map_start": "No enabled frameworks. Enable a catalog to begin mapping.",
+  "governance.controlli.map_noreqs": "No assessable requirements in the enabled frameworks.",
+  "governance.controlli.map_catalogs": "Open catalogs",
   "governance.controlli.aligned": "The official status matches the proposal.",
   "governance.controlli.annulla": "Cancel",
   "governance.controlli.box_intro": "The system calculates a proposal from Regia data. The official status changes only when a manager confirms it.",

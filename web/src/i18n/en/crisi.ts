@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/crisi";
 
 export default {
+  "crisi.clock.pending": "Classification pending. Required notifications have not been determined yet.",
   // New timeline event type
   "crisi.event.decision": "Decision",
 

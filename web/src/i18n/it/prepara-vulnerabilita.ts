@@ -3,6 +3,8 @@
 import type { Source } from "../types";
 
 export default {
+  "prepara.completati": "Passi completati · {n} di {total}",
+  "prepara.visibili": "Applicazioni visualizzate · {shown} di {total}",
   "prepara.link": "Prepara le vulnerabilità",
   "prepara.titolo": "Prepara le vulnerabilità",
   "prepara.intro": "Per ogni applicazione, i cinque passi perché Regia veda le sue vulnerabilità e aiuti a correggerle. Fai i passi in ordine: il pulsante porta dove si fa il passo che manca.",

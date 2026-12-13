@@ -3,6 +3,8 @@
 import type { Source } from "../types";
 
 export default {
+  "governance.privacy.dpia.noRegister": "Registro vuoto. Registra i trattamenti prima di verificare le DPIA.",
+  "governance.privacy.dpia.unlinked": "Applicazioni senza un trattamento collegato · {n}",
   "governance.privacy.title": "Privacy e protezione dei dati",
   "governance.privacy.crumb": "privacy",
   "governance.privacy.tabs": "Sezioni della privacy",

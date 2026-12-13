@@ -3,6 +3,8 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.avvio.gapsAction": "Assegna i compiti scoperti",
+  "configurazione.avvio.gapsTitle": "Persone invitate, compiti da assegnare",
   "configurazione.avvio.path": "configurazione / inizia da qui",
   "configurazione.avvio.title": "Inizia da qui",
   "configurazione.avvio.nav": "Inizia da qui",

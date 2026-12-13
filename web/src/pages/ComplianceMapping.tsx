@@ -2,6 +2,7 @@
 // requisiti senza controllo raggruppati per normativa, a destra i controlli con i suggerimenti per
 // somiglianza di testo e di categoria; l'associazione si applica in blocco e non toglie quelle che
 // ci sono già. Sul telefono una colonna alla volta.
+import { Link } from "@tanstack/react-router";
 import { Select } from "../select";
 import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +66,12 @@ export function MappingWorkbench() {
           {tr("governance.controlli.map_done", { count: done.count, control: done.control })}
         </p>
       )}
-      {missing === 0 ? (
+      {d.frameworks.every((f) => f.total === 0) ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="m-0 text-muted">{tr(d.frameworks.length === 0 ? "governance.controlli.map_start" : "governance.controlli.map_noreqs")}</p>
+          <Link to="/conformita" search={{ tab: "cataloghi" }} className="btn no-underline">{tr("governance.controlli.map_catalogs")}</Link>
+        </div>
+      ) : missing === 0 ? (
         <p className="m-0 text-muted">{tr("governance.controlli.map_none")}</p>
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

@@ -1,5 +1,6 @@
 // Registro dei trattamenti (art. 30 GDPR, da verificare) e DPIA (art. 35, da verificare): l'elenco, la
 // scheda di un trattamento e la DPIA. Le modifiche passano da finestre che sul telefono sono fogli dal basso.
+import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { privacyApi, type Dpia, type Treatment, type TreatmentInput } from "../privacyApi";
@@ -237,6 +238,8 @@ export function TreatmentDialog({ treatment, initial, canWrite, onClose, onDpia 
 export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: Treatment) => void }) {
   const t = useT();
   const q = useTreatments();
+  const home = useQuery({ queryKey: ["privacy", "home"], queryFn: privacyApi.home });
+  const unlinked = home.data?.counts.unlinked_apps ?? 0;
   const rows = useMemo(() => {
     const rank = (x: Treatment) => (x.dpia_required && !x.dpia ? 0 : x.dpia?.status === "in_review" ? 1 : x.dpia?.status === "draft" ? 2 : 3);
     return (q.data?.items ?? []).filter((x) => x.dpia || x.dpia_required).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
@@ -246,7 +249,16 @@ export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: T
       <p className="m-0 text-[12.5px] text-muted">{t("governance.privacy.dpia.help")}</p>
       <ErrorNote error={q.error} />
       {!q.data && !q.error && <Loading rows={3} />}
-      {q.data && rows.length === 0 && <Empty>{t("governance.privacy.dpia.empty")}</Empty>}
+      {unlinked > 0 && (
+        <Link to="/privacy" search={{ scheda: "flussi" }} className="self-start border-l-2 border-flag pl-3 text-accent underline">
+          {t("governance.privacy.dpia.unlinked", { n: unlinked })}
+        </Link>
+      )}
+      {q.data && rows.length === 0 && (q.data.items.length === 0 ?
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0">{t("governance.privacy.dpia.noRegister")}</p>
+          <Link to="/privacy" search={{ scheda: "trattamenti" }} className="btn no-underline">{t("governance.privacy.tab.trattamenti")}</Link>
+        </div> : <Empty>{t("governance.privacy.dpia.empty")}</Empty>)}
       <ul className="m-0 flex list-none flex-col p-0" aria-label={t("governance.privacy.tab.dpia")}>
         {rows.map((x) => (
           <li key={x.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-3">

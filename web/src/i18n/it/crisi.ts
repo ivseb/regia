@@ -3,6 +3,7 @@
 import type { Source } from "../types";
 
 export default {
+  "crisi.clock.pending": "Classificazione da completare. Le notifiche da inviare non sono ancora determinate.",
   // Tipo di evento nuovo della cronologia
   "crisi.event.decision": "Decisione",
 

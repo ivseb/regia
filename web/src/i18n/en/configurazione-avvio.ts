@@ -2,6 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-avvio";
 
 export default {
+  "configurazione.avvio.gapsAction": "Assign uncovered tasks",
+  "configurazione.avvio.gapsTitle": "People invited, tasks to assign",
   "configurazione.avvio.path": "configuration / start here",
   "configurazione.avvio.title": "Start here",
   "configurazione.avvio.nav": "Start here",

@@ -4,6 +4,8 @@ import type { Translation } from "../types";
 import type it from "../it/prepara-vulnerabilita";
 
 export default {
+  "prepara.completati": "Completed steps · {n} of {total}",
+  "prepara.visibili": "Applications shown · {shown} of {total}",
   "prepara.link": "Get vulnerabilities ready",
   "prepara.titolo": "Get vulnerabilities ready",
   "prepara.intro": "For each application, the five steps that let Regia see its vulnerabilities and help fix them. Take the steps in order: the button leads to where the missing step is done.",

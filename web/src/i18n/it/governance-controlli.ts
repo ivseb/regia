@@ -3,6 +3,9 @@
 import type { Source } from "../types";
 
 export default {
+  "governance.controlli.map_start": "Nessuna normativa abilitata. Abilita un catalogo per iniziare la mappatura.",
+  "governance.controlli.map_noreqs": "Nessun requisito valutabile nelle normative abilitate.",
+  "governance.controlli.map_catalogs": "Apri i cataloghi",
   "governance.controlli.aligned": "Lo stato ufficiale coincide con la proposta.",
   "governance.controlli.annulla": "Annulla",
   "governance.controlli.box_intro": "Il sistema calcola una proposta dai dati di Regia. Lo stato ufficiale cambia solo se un responsabile la conferma.",

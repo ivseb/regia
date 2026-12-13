@@ -132,7 +132,9 @@ function Steps() {
         {s.steps.map((st, i) => {
           // Se mancano solo i referenti dei team, «Vai» porta alla pagina dei team, non ai documenti.
           const spaceIssues = st.key === "spazi" ? issuesOf("spazi") : [];
-          const link = spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente") ? { to: "/tempo/team" } : STEP_LINK[st.key];
+          const gaps = st.key === "persone" && st.reason === "ruoli_scoperti";
+          const title = gaps ? t("configurazione.avvio.gapsTitle") : t(stepText(st.key, "title"));
+          const link = gaps ? { to: "/configurazione/persone", search: { tab: "compiti" } } : spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente") ? { to: "/tempo/team" } : STEP_LINK[st.key];
           return (
             <li key={st.key} className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-hair py-3" data-testid={`passo-${st.key}`} data-done={st.done ? "true" : "false"} data-starter={st.starter ? "true" : "false"}>
               <span
@@ -143,7 +145,7 @@ function Steps() {
               </span>
               <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
                 <span className="font-semibold">
-                  {t(stepText(st.key, "title"))}
+                  {title}
                   <span className="sr-only"> — {st.done ? t("configurazione.avvio.stato.fatto") : st.starter ? t("configurazione.avvio.stato.dipartenza") : t("configurazione.avvio.stato.dafare")}</span>
                 </span>
                 <span className="text-[13px] text-muted">{t(stepText(st.key, "text"))}</span>
@@ -168,8 +170,8 @@ function Steps() {
                     {t("accordatura.c.avvio.vaBene", { lingua: LANGUAGES.find((l) => l.key === current)?.name ?? current })}
                   </button>
                 )}
-                <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(stepText(st.key, "title")) })}>
-                  {st.done || st.starter ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
+                <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: gaps ? t("configurazione.avvio.gapsAction") : title })}>
+                  {gaps ? t("configurazione.avvio.gapsAction") : st.done || st.starter ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
                 </Link>
               </span>
             </li>

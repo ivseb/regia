@@ -231,7 +231,7 @@ const idApp = (app: PrepApp) => `prepara-${app.application_id}`;
  */
 function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => void }) {
   return (
-    <div className="overflow-x-auto" data-testid="prepara-matrice">
+    <div className="hidden min-w-0 max-w-full overflow-x-auto md:block" data-testid="prepara-matrice">
       <table className="w-full border-collapse text-[12.5px]">
         <thead>
           <tr className="label h-8 text-left align-bottom text-muted">
@@ -270,15 +270,18 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
   const titleId = idApp(app);
   const bodyId = `${titleId}-passi`;
   return (
-    <section className="flex scroll-mt-4 flex-col gap-3 border border-hair px-3 py-3 md:px-4" aria-labelledby={titleId} data-testid="prepara-app" data-app={app.application_key} data-pronta={app.ready}>
+    <section className="flex min-w-0 scroll-mt-4 flex-col gap-3 border border-hair px-3 py-3 [overflow-wrap:anywhere] md:px-4" aria-labelledby={titleId} data-testid="prepara-app" data-app={app.application_key} data-pronta={app.ready}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={titleId} className="m-0 scroll-mt-4 text-[16px] font-bold">
           <Link to="/e/$key" params={{ key: app.application_key }}>{app.application}</Link>
         </h2>
         <span className="text-[12.5px] text-muted">{app.team ?? tr("prepara.senza_team")} · {tr("prepara.servizi", { count: app.services.length })}</span>
-        <span className="ml-auto flex flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold">
+        <span className="w-full text-[12.5px] tabular md:hidden">
+          {tr("prepara.completati", { n: app.steps.filter((s) => s.state === "done").length, total: app.steps.length })}
+        </span>
+        <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold md:ml-auto md:w-auto">
           {app.ready ? <Stato state="done" /> : tr("prepara.prossimo", { step: nomePasso(app.next_step) })}
-          <button type="button" className="font-normal text-accent underline" aria-expanded={aperta} aria-controls={bodyId} onClick={cambia} data-testid="prepara-apri">
+          <button type="button" className="touch-44 font-normal text-accent underline" aria-expanded={aperta} aria-controls={bodyId} onClick={cambia} data-testid="prepara-apri">
             {tr(aperta ? "prepara.chiudi_passi" : "prepara.apri_passi")}
           </button>
         </span>
@@ -395,6 +398,7 @@ export function PreparaPage() {
               </div>
             )}
             {(v.items.length > 0 || team) && items.length === 0 && <p className="m-0 text-muted">{tr("prepara.vuoto_filtro")}</p>}
+            {soloDaFare && <p className="m-0 text-[13px] tabular" role="status">{tr("prepara.visibili", { shown: items.length, total: v.items.length })}</p>}
             {items.length > 1 && <Matrice items={items} apri={(a) => cambia(a.application_id, true)} />}
             {items.map((a) => <Applicazione key={a.application_id} app={a} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
           </>

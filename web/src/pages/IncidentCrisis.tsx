@@ -78,7 +78,7 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
         </p>
       </header>
 
-      <Clock notifications={waiting} privacy={inc.privacy} onPrepare={goDraft} manage={manage} />
+      <Clock classified={!!inc.classified_at} notifications={waiting} privacy={inc.privacy} onPrepare={goDraft} manage={manage} />
       <NextCard next={x.next} stale={x.stale_hours} />
 
       {manage && !closed && <ActionBar x={x} refKey={refKey} forward={d.transitions.filter((tr) => tr.forward && tr.blocked.length === 0 && !tr.comment_required)} onRecord={setRecording} onDraft={goDraft} onMove={(to) => moveTo(d.element.id, to, refresh)} />}
@@ -110,7 +110,7 @@ function moveTo(id: string, to: string, refresh: () => void) {
 // ---------------------------------------------------------------------
 // Orologio e prossima azione
 
-function Clock({ notifications, privacy, onPrepare, manage }: { notifications: Notification[]; privacy?: IncidentPrivacy | null; onPrepare: () => void; manage: boolean }) {
+function Clock({ notifications, privacy, onPrepare, manage, classified }: { classified: boolean; notifications: Notification[]; privacy?: IncidentPrivacy | null; onPrepare: () => void; manage: boolean }) {
   const t = useT();
   // La notifica al Garante (GDPR) conta come le altre (verifica per compiti, ondata 2): la Vista DPO
   // e la vista di crisi dello stesso incidente dicono la stessa cosa.
@@ -139,7 +139,9 @@ function Clock({ notifications, privacy, onPrepare, manage }: { notifications: N
     <section id="orologio" aria-label={t("crisi.clock.title")} className="flex flex-col border-b border-hair">
       {gdpr && <GdprRow p={gdpr} first={notifications.length === 0} />}
       {notifications.length === 0 ? (
-        !gdpr && <p className="m-0 border-l-4 border-rule px-4 py-3 text-[13px] text-muted md:px-7">{t("crisi.clock.none")}</p>
+        !gdpr && <p className={`m-0 border-l-4 px-4 py-3 text-[13px] md:px-7 ${classified ? "border-rule text-muted" : "border-flag"}`}>
+          {t(classified ? "crisi.clock.none" : "crisi.clock.pending")}
+        </p>
       ) : (
         <>
           {notifications.slice(0, 1).map((n) => clockRow(n, true))}
