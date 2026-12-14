@@ -54,6 +54,7 @@ test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l
 test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase si legge", async ({ page }) => {
   await login(page, "admin");
   const key = await nuovoProcesso(page);
+  const ereditate = (await regole(page, key)).length;
   await page.goto(`/processi/${key}`);
 
   // Quando cambia il titolo → notifica a chi segue l'elemento, con il valore di prima nel testo.
@@ -78,11 +79,12 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
   await expect(page.getByTestId("regola-frase-elenco").last()).toContainText("Ogni lunedì");
 
   await page.getByRole("button", { name: "Salva bozza" }).click();
-  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("every:week:1");
-  const tutte = await regole(page, key);
-  const suCambio = tutte.at(-2)!;
-  expect(suCambio.on).toBe("change:titolo");
-  expect(suCambio.actions[0]).toMatchObject({ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } });
+  // Il processo di partenza può già terminare con una regola del lunedì.
+  // Attendiamo entrambe le nuove regole nella stessa lettura della bozza.
+  await expect.poll(async () => (await regole(page, key)).slice(ereditate), { timeout: 15000 }).toMatchObject([
+    { on: "change:titolo", actions: [{ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } }] },
+    { on: "every:week:1", actions: [{ kind: "add_comment", params: { text: "Giro settimanale" } }] },
+  ]);
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "automazioni" });
 });
 
