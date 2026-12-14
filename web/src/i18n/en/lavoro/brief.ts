@@ -64,7 +64,7 @@ export default {
   "lavoro.br.failed": "Some impacts could not be recorded. Review remaining selections before retrying.",
   "lavoro.br.empty": "No direct mentions recognized. You can continue with manual analysis.",
   "lavoro.br.handoff": "Selections become notes for the analyst. To record impacts, reopen the result on the Analysis tab.",
-  "lavoro.br.keep": "Existing title and driver are preserved. Selected text will be appended to the description.",
+  "lavoro.br.keep": "Existing title and driver are preserved. Selections are added to the available fields or the description.",
   "lavoro.br.portal": "Your selections will go into the draft saved by the portal. You decide when to submit.",
   "lavoro.br.apply": "Use in request",
   "lavoro.br.note": "Systems to assess",
@@ -80,4 +80,9 @@ export default {
   "lavoro.br.checkValues": "Check values, calculation basis and exceptions against the source.",
   "lavoro.br.emptyText": "Enter the text or clear the selection.",
   "lavoro.br.edited": "Revised draft",
+  "lavoro.br.to": "Text destination · {name}",
+  "lavoro.br.context": "Goals, benefits and scope",
+  "lavoro.br.obiettivi": "Goals",
+  "lavoro.br.benefici_attesi": "Expected benefits",
+  "lavoro.br.perimetro_vincoli": "Scope and constraints",
 } satisfies Source;

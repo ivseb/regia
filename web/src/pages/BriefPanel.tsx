@@ -245,7 +245,7 @@ export default function BriefPanel(props: Props) {
 }
 
 type ReviewProps = Props & { preview: Preview; busy: boolean; setBusy: (busy: boolean) => void; error: (v?: Failure) => void };
-function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error }: ReviewProps) {
+function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error, targets }: ReviewProps) {
   const t = useT();
   const { draft, data, visible, result } = preview;
   const [edits, setEdits] = useState<Record<string, Requirement>>({});
@@ -257,6 +257,8 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   const [summary, setSummary] = useState(draft.summary);
   const [driver, setDriver] = useState(draft.driver);
   const sources = new Map(data.sources.map((s) => [s.id, s.text]));
+  const target = (key: string) =>
+    targets?.find((f) => f.key === key && f.data_type === "text" && !f.multi && !f.archived && !f.locked && f.visible !== false);
   const usage = result?.usage;
   const indirect = data.apps.filter((a) => !draft.impacts.some((h) => h.key === a.key));
   const select = (key: string, label: string, disabled = false) => (
@@ -295,10 +297,14 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     ]
       .filter(Boolean)
       .join(" · ");
+  const fieldLabel = (key: Draft["fields"][number]["key"]) => target(key)?.name ?? t(`lavoro.br.${key}`);
   const list = (key: "requirements" | "questions", rows: Requirement[]) =>
     rows.length > 0 && (
       <div>
         <h4 className="mb-1 mt-2 text-[16px]">{t(`lavoro.br.${key}`)}</h4>
+        {key === "requirements" && target("requisiti_business") && (
+          <p className="my-1 text-muted">{t("lavoro.br.to", { name: target("requisiti_business")!.name })}</p>
+        )}
         {rows.map((r, i) => (
           <div className="border-t border-hair py-2" key={i}>
             {select(key + i, draft[key][i].text)}
@@ -356,10 +362,25 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     reviewed(key).some((r, i) => picked.has(key + i) && !r.text.trim()),
   );
   const section = (name: string, lines: string[]) => (lines.length ? [name, ...lines].join("\n") : "");
+  const extra: Record<string, string> = {};
+  const fallback: string[] = [];
+  for (const field of draft.fields) {
+    if (!picked.has(field.key)) continue;
+    const value = (notes[field.key] ?? field.text).trim();
+    if (!value) continue;
+    const cited = value + " (" + t("lavoro.br.source", { id: field.ref }) + ")";
+    if (target(field.key)) extra[field.key] = cited;
+    else fallback.push(fieldLabel(field.key) + " · " + cited);
+  }
+  const requirements = describe("requirements");
+  if (requirements.length && target("requisiti_business")) {
+    extra.requisiti_business = requirements.map((r) => r.replaceAll("\n  ", " — ")).join("\n");
+  }
   const description = [
     summary.trim(),
     ...data.sources.filter((s) => picked.has("p" + s.id)).map((s) => s.text),
-    section(t("lavoro.br.requirements"), describe("requirements")),
+    ...fallback,
+    !extra.requisiti_business && section(t("lavoro.br.requirements"), requirements),
     section(t("lavoro.br.questions"), describe("questions")),
     section(
       t("lavoro.br.note"),
@@ -463,6 +484,33 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               onChange={(e) => setSummary(e.target.value)}
             />
           </label>
+          {draft.fields.length > 0 && (
+            <div>
+              <h4 className="mb-1 mt-2 text-[16px]">{t("lavoro.br.context")}</h4>
+              {draft.fields.map((f) => (
+                <div key={f.key} className="border-t border-hair py-2">
+                  {select(f.key, fieldLabel(f.key))}
+                  <div className="pl-6">
+                    {picked.has(f.key) ? (
+                      <label>
+                        {t("lavoro.br.to", { name: target(f.key)?.name ?? t("lavoro.br.summary") })}
+                        <textarea
+                          className="field mt-1 min-h-20"
+                          maxLength={500}
+                          disabled={busy}
+                          value={notes[f.key] ?? f.text}
+                          onChange={(e) => setNotes({ ...notes, [f.key]: e.target.value })}
+                        />
+                      </label>
+                    ) : (
+                      <p className="my-1">{f.text}</p>
+                    )}
+                    {source(f.ref, picked.has(f.key))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {list("requirements", reviewed("requirements"))}
           {list("questions", reviewed("questions"))}
         </>
@@ -547,7 +595,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
             className="btn btn-primary self-start"
             disabled={busy || incomplete || !(title.trim() || description)}
             onClick={() => {
-              onApply?.({ title: title.trim(), description, driver });
+              onApply?.({ title: title.trim(), description, driver }, extra);
               done();
             }}
           >

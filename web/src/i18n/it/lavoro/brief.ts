@@ -64,7 +64,7 @@ export default {
   "lavoro.br.failed": "Alcuni impatti non sono stati registrati. Controlla quelli rimasti selezionati prima di riprovare.",
   "lavoro.br.empty": "Nessuna citazione diretta riconosciuta. Puoi continuare con l’analisi manuale.",
   "lavoro.br.handoff": "Le selezioni diventano note per l’analista. Per registrare gli impatti, riapri il risultato nella scheda Analisi.",
-  "lavoro.br.keep": "Il titolo e la motivazione già compilati restano invariati. Il testo selezionato sarà aggiunto all’esigenza.",
+  "lavoro.br.keep": "Il titolo e la motivazione già compilati restano invariati. Le selezioni si aggiungono ai campi disponibili o alla descrizione.",
   "lavoro.br.portal": "I dati che scegli passeranno nella bozza salvata dal portale. L’invio resta a tua cura.",
   "lavoro.br.apply": "Usa nella richiesta",
   "lavoro.br.note": "Sistemi da valutare",
@@ -80,4 +80,9 @@ export default {
   "lavoro.br.checkValues": "Verifica valori, base di calcolo ed eccezioni sulla fonte.",
   "lavoro.br.emptyText": "Completa il testo o togli la selezione.",
   "lavoro.br.edited": "Bozza rielaborata",
+  "lavoro.br.to": "Destinazione del testo · {name}",
+  "lavoro.br.context": "Obiettivi, benefici e perimetro",
+  "lavoro.br.obiettivi": "Obiettivi",
+  "lavoro.br.benefici_attesi": "Benefici attesi",
+  "lavoro.br.perimetro_vincoli": "Perimetro e vincoli",
 } satisfies Source;

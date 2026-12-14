@@ -274,7 +274,10 @@ export type Suggestion = {
   generated: boolean;
 };
 export type Requirement = { ref: number; text: string; test: string };
+const narrativeKeys = ["obiettivi", "benefici_attesi", "perimetro_vincoli"] as const;
+type NarrativeKey = (typeof narrativeKeys)[number];
 export type Draft = {
+  fields: (Requirement & { key: NarrativeKey })[];
   title: string;
   summary: string;
   driver: string;
@@ -464,12 +467,23 @@ export function review(packet: Packet, response?: unknown): Draft {
   }
   const requirements = list(raw.requirements, 7),
     questions = list(raw.questions, 5);
+  const fields: Draft["fields"] = [];
+  for (const field of items(raw.fields)) {
+    const key = field.key as NarrativeKey;
+    if (!narrativeKeys.includes(key) || fields.some((f) => f.key === key)) {
+      skipped++;
+      continue;
+    }
+    const row = list([field], 1)[0];
+    if (row) fields.push({ ...row, key });
+  }
   const driver = stringField(raw.driver, 24);
   return {
     title: stringField(raw.title),
     summary: stringField(raw.summary, 2000),
     driver: ["regulatory", "strategic", "operational", "risk", "efficiency"].includes(driver) ? driver : "",
     requirements,
+    fields,
     questions,
     impacts: [...hits.values()],
     skipped,

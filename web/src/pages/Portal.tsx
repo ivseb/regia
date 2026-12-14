@@ -1,4 +1,4 @@
-import { BriefEntry, appendBrief } from "./BriefEntry";
+import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
 // Portale del richiedente (demand.md §14 D01, §16 decisione 7; piano, passo 14; ondata 3: catalogo).
 // Semplice e accogliente ma sobrio: un catalogo di voci (carte con ricerca), ognuna con il suo modulo a passi e la
 // bozza salvata sul server; le mie richieste con la fase spiegata in parole semplici, il prossimo passo, chi la
@@ -618,7 +618,13 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
             {steps[step].label}
           </h2>
           {cur === "cosa" && !edit && entry.type === "business_request" && (
-            <BriefEntry portal onApply={(value) => setF((x) => appendBrief(x, value))} />
+            <BriefEntry portal
+              targets={entry.fields.filter((field) => !field.visible_when && entry.steps.some((step) => step.fields.some((x) => !x.std && x.key === field.key && !x.visible_when)))}
+              onApply={(value, extra) => {
+                setF((x) => appendBrief(x, value));
+                setCustom((x) => appendBriefText(x, extra));
+              }}
+            />
           )}
           {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={edit ? undefined : <SimilarBox text={f.title} />} />}
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}

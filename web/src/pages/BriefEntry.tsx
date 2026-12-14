@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import type { FieldView } from "../fieldsApi";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { useT } from "../i18n/react";
@@ -8,7 +9,8 @@ const Panel = lazy(() => import("./BriefPanel"));
 export type BriefFields = { title: string; description: string; driver: string };
 export type BriefProps = {
   portal?: boolean;
-  onApply?: (fields: BriefFields) => void;
+  targets?: FieldView[];
+  onApply?: (fields: BriefFields, extra: Record<string, string>) => void;
   analysis?: { request: string; existing: Set<string>; refresh: () => void };
 };
 
@@ -19,6 +21,16 @@ export function appendBrief<T extends BriefFields>(form: T, value: BriefFields):
     driver: form.driver || value.driver,
     description: [form.description, value.description].filter(Boolean).join("\n\n"),
   };
+}
+
+export function appendBriefText(existing: Record<string, unknown>, extra: Record<string, string>) {
+  const next = { ...existing };
+  for (const [key, text] of Object.entries(extra)) {
+    const old = next[key];
+    if (!old) next[key] = text;
+    else if (typeof old === "string" && !old.includes(text)) next[key] = old + "\n\n" + text;
+  }
+  return next;
 }
 
 export function BriefEntry(props: BriefProps) {

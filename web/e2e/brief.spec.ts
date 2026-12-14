@@ -47,12 +47,17 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
     title: "Riepilogo pagamenti",
     summary: "Quadratura giornaliera",
     driver: "operational",
+    fields: [
+      { key: "obiettivi", ref: 1, text: "Confrontare i movimenti" },
+      { key: "is_mandatory", ref: 1, text: "true" },
+    ],
     requirements: [{ ref: 2, text: "Aggiornare il prospetto", test: "Confronta il totale" }],
     impacts: [{ ref: 2, key: packet.apps[0].key, kind: "change", why: "Aggiornare il riepilogo" }],
   };
   await upload({ packet: { ...packet, tenant: "altro" }, answer });
   await expect(box.getByRole("alert")).toBeVisible();
   await upload({ packet, answer });
+  await box.getByRole("checkbox", { name: "Obiettivi", exact: true }).check();
   await box.getByText("Aggiornare il prospetto").click();
   await expect(box.locator("details[open]").getByText("PAY deve aggiornare il riepilogo incassi.")).toBeVisible();
   await box.getByRole("textbox", { name: "Criterio di accettazione" }).fill("Verificare il saldo netto");
@@ -63,7 +68,11 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   expect(sent).toEqual([]);
   await box.getByRole("button", { name: "Usa nella richiesta" }).click();
   await expect(page.locator('input[value="Riepilogo pagamenti"]')).toBeVisible();
-  await expect(page.locator("form textarea").first()).toHaveValue(/Riconciliare il netto[\s\S]*Verificare il saldo netto/);
+  await expect(page.locator("form textarea").first()).toHaveValue("Quadratura giornaliera");
+  await expect(page.getByRole("textbox", { name: /^Requisiti di business/ })).toHaveValue(
+    /Riconciliare il netto[\s\S]*Verificare il saldo netto/,
+  );
+  await expect(page.getByRole("textbox", { name: /^Obiettivi/ })).toHaveValue(/Confrontare i movimenti/);
   const br = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Riepilogo pagamenti" });
   await page.goto(`/e/${br.key}?scheda=analisi`);
   await open();
