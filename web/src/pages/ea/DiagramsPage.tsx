@@ -322,13 +322,14 @@ export function DiagramPage({ id }: { id: string }) {
   );
 }
 
-function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: () => void }) {
+export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diagram: DiagramView; onReload: () => void; pictureOnly?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const canWrite = canWriteEA(perms);
-  const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
+  const canWrite = !pictureOnly && canWriteEA(perms);
+  const graphQuery = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
+  const graph = pictureOnly ? { data: undefined } : graphQuery;
   const [draft, setDraft] = useState<Draft>({
     layout: diagram.layout,
     name: diagram.name,
@@ -460,92 +461,7 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
   const selNote = selected?.startsWith("nota:") ? draft.layout.notes.find((n) => n.id === selected.slice(5)) : undefined;
   const missing = draft.layout.nodes.filter((n) => !n.shape && !nodeData.has(n.id)).length;
 
-  return (
-    <div className="flex min-w-0 flex-col lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
-          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
-            {t("altro.ea.diag.all")}
-          </Link>
-          <label className="flex items-center gap-1.5 text-[12.5px]">
-            <span className="text-muted">{t("altro.ea.diag.color")}</span>
-            <Select className="field w-auto py-0.5" value={colorMode} onChange={(e) => setColorMode(e.target.value as ColorMode)}>
-              {Object.entries(COLOR_MODES).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <span className="ml-auto flex flex-wrap gap-1.5">
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
-              +
-            </button>
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
-              −
-            </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.fit(extent(pos, draft.layout.notes), 1.2)}>
-              {t("altro.ea.diag.fit")}
-            </button>
-            <button
-              className="btn px-2.5 py-1"
-              onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
-            >
-              SVG
-            </button>
-            <button
-              className="btn px-2.5 py-1"
-              onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
-            >
-              PNG
-            </button>
-            {canWrite && (
-              <button
-                className="btn btn-primary px-3 py-1"
-                disabled={!dirty || save.isPending || action.isPending}
-                onClick={() => save.mutate(draft)}
-              >
-                {dirty ? t("altro.ea.diag.save") : t("altro.ea.diag.saved")}
-              </button>
-            )}
-          </span>
-        </div>
-        {conflict && (
-          <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
-            <Trans
-              k="altro.ea.diag.conflict"
-              slots={{
-                reload: (
-                  <button className="underline" onClick={onReload}>
-                    {t("altro.ea.diag.reload")}
-                  </button>
-                ),
-              }}
-            />
-          </p>
-        )}
-        {!conflict && <ErrorNote error={save.error} />}
-        <div className="px-4 pb-2 md:px-7">
-          <div role="group" aria-label={t("altro.regia.modes")} className="flex flex-wrap gap-1">
-            {(["catalog", "draft", "compare"] as const).map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m}
-                className={mode === m ? "btn btn-primary" : "btn"}
-                onClick={() => {
-                  setSelected(null);
-                  setMode(m);
-                }}
-              >
-                {t(m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare")}
-              </button>
-            ))}
-          </div>
-          <p className="mb-0 mt-1 text-[13px] text-muted">
-            {t(mode === "catalog" ? "altro.regia.liveExplain" : mode === "draft" ? "altro.regia.designExplain" : "altro.regia.compareExplain")}
-          </p>
-        </div>
-        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)]">
+  const surface = (
           <svg
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans"
@@ -702,6 +618,95 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
               ))}
             </g>
           </svg>
+  );
+  if (pictureOnly) return surface;
+  return (
+    <div className="flex min-w-0 flex-col lg:flex-row">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
+          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
+            {t("altro.ea.diag.all")}
+          </Link>
+          <label className="flex items-center gap-1.5 text-[12.5px]">
+            <span className="text-muted">{t("altro.ea.diag.color")}</span>
+            <Select className="field w-auto py-0.5" value={colorMode} onChange={(e) => setColorMode(e.target.value as ColorMode)}>
+              {Object.entries(COLOR_MODES).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
+              +
+            </button>
+            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
+              −
+            </button>
+            <button className="btn px-2.5 py-1" onClick={() => vp.fit(extent(pos, draft.layout.notes), 1.2)}>
+              {t("altro.ea.diag.fit")}
+            </button>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+            >
+              SVG
+            </button>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+            >
+              PNG
+            </button>
+            {canWrite && (
+              <button
+                className="btn btn-primary px-3 py-1"
+                disabled={!dirty || save.isPending || action.isPending}
+                onClick={() => save.mutate(draft)}
+              >
+                {dirty ? t("altro.ea.diag.save") : t("altro.ea.diag.saved")}
+              </button>
+            )}
+          </span>
+        </div>
+        {conflict && (
+          <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
+            <Trans
+              k="altro.ea.diag.conflict"
+              slots={{
+                reload: (
+                  <button className="underline" onClick={onReload}>
+                    {t("altro.ea.diag.reload")}
+                  </button>
+                ),
+              }}
+            />
+          </p>
+        )}
+        {!conflict && <ErrorNote error={save.error} />}
+        <div className="px-4 pb-2 md:px-7">
+          <div role="group" aria-label={t("altro.regia.modes")} className="flex flex-wrap gap-1">
+            {(["catalog", "draft", "compare"] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                className={mode === m ? "btn btn-primary" : "btn"}
+                onClick={() => {
+                  setSelected(null);
+                  setMode(m);
+                }}
+              >
+                {t(m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare")}
+              </button>
+            ))}
+          </div>
+          <p className="mb-0 mt-1 text-[13px] text-muted">
+            {t(mode === "catalog" ? "altro.regia.liveExplain" : mode === "draft" ? "altro.regia.designExplain" : "altro.regia.compareExplain")}
+          </p>
+        </div>
+        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)]">
+          {surface}
           <div className="pointer-events-none absolute bottom-2 left-3 flex flex-wrap gap-x-3 gap-y-1 bg-bg/80 px-2 py-1 text-[11px]">
             {LEGENDS[colorMode].map(([cls, label]) => (
               <span key={label} className="flex items-center gap-1">

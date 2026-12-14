@@ -360,6 +360,7 @@ export const CHOICES: Choice[] = [
   { id: "caution", kind: "callout", callout: "PERICOLO", words: "avviso pericolo caution" },
   { id: "code", kind: "code", words: "codice code" },
   { id: "table", kind: "table", words: "tabella table" },
+  { id: "diagram", kind:"image", words:"diagramma architettura disegno grafico diagram architecture drawing" },
   { id: "image", kind: "image", words: "immagine allegato file image upload" },
   { id: "ref", kind: "ref", words: "elemento riferimento chiave item" },
   { id: "divider", kind: "divider", words: "separatore linea divider" },

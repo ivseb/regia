@@ -405,6 +405,7 @@ export function standaloneSVG(svg: SVGSVGElement, content: SVGGElement): { text:
   const text =
     `<svg xmlns="${ns}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
     `<rect width="100%" height="100%" fill="${bg}"/>` +
+    (svg.querySelector("defs") ? new XMLSerializer().serializeToString(svg.querySelector("defs")!) : "") +
     new XMLSerializer().serializeToString(clone) +
     `</svg>`;
   return { text, w, h };
@@ -427,8 +428,12 @@ export function exportSVG(svg: SVGSVGElement, content: SVGGElement, name: string
 }
 
 export function exportPNG(svg: SVGSVGElement, content: SVGGElement, name: string): Promise<void> {
+  return diagramPNG(svg,content).then(blob => download(blob, `${name}.png`));
+}
+
+export function diagramPNG(svg:SVGSVGElement,content:SVGGElement,maxSide=8000):Promise<Blob>{
   const { text, w, h } = standaloneSVG(svg, content);
-  const scale = Math.min(2, 8000 / Math.max(w, h));
+  const scale = Math.min(2, maxSide / Math.max(w, h));
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
@@ -442,8 +447,7 @@ export function exportPNG(svg: SVGSVGElement, content: SVGGElement, name: string
       URL.revokeObjectURL(url);
       c.toBlob((b) => {
         if (b) {
-          download(b, `${name}.png`);
-          resolve();
+          resolve(b);
         } else reject(new Error(tr("altro.ea.canvas.imageFailed")));
       }, "image/png");
     };

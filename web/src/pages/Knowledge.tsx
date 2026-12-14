@@ -1535,7 +1535,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             {body.trim() ? (
               <div>
                 <InlineLayer pageKey={p.key} body={body}>
-                  <PageMarkdown text={body} mentions={p.mentions} refs={refs.data?.items} />
+                  <PageMarkdown diagramMode={archVisible?(p.controlled||history||showApproved?"fixed":"live"):undefined} text={body} mentions={p.mentions} refs={refs.data?.items} />
                 </InlineLayer>
               </div>
             ) : (

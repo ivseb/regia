@@ -210,6 +210,14 @@ In the editor choose **Insert release note**, enter the change key and select **
 
 In a project document you can also include results from the project’s [test cycles](07-test.md). The summary is dated. A new run leaves the saved minutes unchanged. Check who can read the page before sharing it.
 
+## Including a diagram
+
+Save the page once, then use the diagram button or type `/diagram` in an empty block. Search by name and check the preview. Everyone who can read the page will be able to see the saved image.
+
+For meeting minutes, keep the saved copy. For a handbook, choose the live view so readers with access to the diagram see the latest version. Other readers see the saved copy, which also remains available if the source disappears.
+
+Controlled documents, revision history, printouts, PDF and DOCX exports use the saved image. To update it, edit the original in Architecture, refresh the diagram in the block editor and save a new page revision.
+
 ## Learn more
 
 - [Knowledge: modules, API and sample data](../../sviluppo/knowledge.md) (in Italian)

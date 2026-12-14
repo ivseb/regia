@@ -1,4 +1,5 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { diagramRef } from "./kbDiagram";
+import { lazy, Suspense, Fragment, useMemo, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Mention } from "./api";
 import type { RefInfo } from "./knowledgeApi";
@@ -80,7 +81,8 @@ export function headingsOf(md: string): Heading[] {
   return out;
 }
 
-type Ctx = { mentions: Mention[]; refs: Map<string, RefInfo>; mentionRe: RegExp | null; codeRe: RegExp | null; compact?: boolean };
+const LiveImage=lazy(()=>import("./pages/KnowledgeDiagram").then(m=>({default:m.LiveImage})));
+type Ctx = { diagramMode?:"live"|"fixed"; mentions: Mention[]; refs: Map<string, RefInfo>; mentionRe: RegExp | null; codeRe: RegExp | null; compact?: boolean };
 
 function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
   const parts = [
@@ -113,7 +115,17 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
       const sep = image.indexOf("](");
       const alt = image.slice(2, sep);
       const src = image.slice(sep + 2, -1);
-      out.push(
+      const ref=diagramRef(src);
+      if(ref){
+        const copy=<span className="flex flex-col gap-1">
+          <a href={ref.image} target="_blank" rel="noopener"><img src={ref.image} alt={alt} loading="lazy" decoding="async" className="block h-auto max-w-full border border-hair"/></a>
+          <span className="text-[12px] text-muted">{alt} · {tr("knowledge.diag.fixed")} · v{ref.version}</span>
+        </span>;
+        out.push(<span key={key} className="my-1 flex min-w-0 flex-col gap-1" data-testid="diagram-inline">
+          {ctx.diagramMode==="live"&&ref.live?<Suspense fallback={copy}><LiveImage {...ref} alt={alt}/></Suspense>:copy}
+          {ctx.diagramMode&&<Link className="self-start text-[13px] text-accent underline" to="/architettura/diagrammi/$id" params={{id:ref.id}}>{tr("knowledge.diag.open")}</Link>}
+        </span>);
+      } else out.push(
         ATTACHMENT_URL.test(src) ? (
           <a key={key} href={src.replace(/\?download=1$/, "")} target="_blank" rel="noopener" className="inline-block max-w-full">
             <img src={src.replace(/\?download=1$/, "")} alt={alt} loading="lazy" decoding="async" className="block h-auto max-w-full border border-hair" />
@@ -424,19 +436,19 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
 /** Pagina in Markdown esteso. refs: stato degli elementi citati (facoltativo). codes: codici
  * da rendere come link oltre alle chiavi (APP-MOB). compact: testo di un pannello (risposte
  * dell'AI): titoli più piccoli e spazi più stretti. */
-export function PageMarkdown({ text, mentions = [], refs, codes, compact }: { text: string; mentions?: Mention[]; refs?: RefInfo[]; codes?: string[]; compact?: boolean }) {
+export function PageMarkdown({ text, mentions = [], refs, codes, compact, diagramMode }: { diagramMode?:"live"|"fixed"; text: string; mentions?: Mention[]; refs?: RefInfo[]; codes?: string[]; compact?: boolean }) {
   const content = useMemo(() => {
     const names = [...mentions].sort((a, b) => b.name.length - a.name.length).map((m) => escapeRe(m.name));
     const extra = [...new Set(codes ?? [])].filter((c) => c && !KEY.test(c)).sort((a, b) => b.length - a.length).map(escapeRe);
     const ctx: Ctx = {
-      mentions,
+      diagramMode, mentions,
       refs: new Map((refs ?? []).map((r) => [r.key, r])),
       mentionRe: names.length ? new RegExp(`(@(?:${names.join("|")}))(?![\\p{L}\\p{N}])`, "u") : null,
       codeRe: extra.length ? new RegExp(`((?<![\\p{L}\\p{N}_-])(?:${extra.join("|")})(?![\\p{L}\\p{N}_-]))`, "u") : null,
       compact,
     };
     return parseBlocks(text.replace(/\r\n/g, "\n").split("\n"), ctx, "b", new Map());
-  }, [text, mentions, refs, codes, compact]);
+  }, [text, mentions, refs, codes, compact,diagramMode]);
   const cls = compact ? "gap-2 text-[14px]" : "gap-3 text-[14.5px]";
   return <div className={`kb-page flex min-w-0 flex-col leading-relaxed break-words ${cls}`}>{content.map((c, i) => <Fragment key={i}>{c}</Fragment>)}</div>;
 }

@@ -199,12 +199,12 @@ function wrap(s: string, max: number, lines: number): string[] {
 }
 
 import { RecordPanel, useDiagramAction } from "./Proposal";
-export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload: () => void }) {
+export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: DiagramView; onReload: () => void; pictureOnly?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const canWrite = canWriteEA(perms);
+  const canWrite = !pictureOnly && canWriteEA(perms);
   const [model, setModel] = useState<C4Model>(diagram.c4!);
   const [layout, setLayout] = useState<DiagramLayout>(diagram.layout);
   const [name, setName] = useState(diagram.name);
@@ -317,58 +317,7 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
     lane.set(e.id + e.source, n);
   }
 
-  return (
-    <div className="flex min-w-0 flex-col lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
-          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
-            {t("altro.ea.c4.all")}
-          </Link>
-          <span className="text-[12.5px] text-muted">
-            {t("altro.ea.c4.header", { level: LEVELS[spec.level] })}
-          </span>
-          <span className="ml-auto flex flex-wrap gap-1.5">
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
-              +
-            </button>
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
-              −
-            </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.fit(points(), 1.5)}>
-              {t("altro.ea.c4.fit")}
-            </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
-              SVG
-            </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
-              PNG
-            </button>
-            {canWrite && (
-              <button className="btn btn-primary px-3 py-1" disabled={!dirty || save.isPending} onClick={() => save.mutate(undefined)}>
-                {dirty ? t("altro.ea.c4.save") : t("altro.ea.c4.saved")}
-              </button>
-            )}
-          </span>
-        </div>
-        {conflict && (
-          <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
-            <Trans
-              k="altro.ea.c4.conflict"
-              slots={{
-                reload: (
-                  <button className="underline" onClick={onReload}>
-                    {t("altro.ea.c4.reload")}
-                  </button>
-                ),
-              }}
-            />
-          </p>
-        )}
-        {!conflict && <ErrorNote error={save.error} />}
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7"><span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
- {canWrite&&<button className="btn" title={t("altro.regia.forkHelp")} disabled={dirty||save.isPending||fork.isPending} onClick={()=>fork.mutate()}>{t("altro.regia.clone")}</button>}<ErrorNote error={fork.error}/></div>
- <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
-        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
+  const surface = (
           <svg
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans"
@@ -421,6 +370,61 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
               </g>
             </g>
           </svg>
+  );
+  if (pictureOnly) return surface;
+  return (
+    <div className="flex min-w-0 flex-col lg:flex-row">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
+          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
+            {t("altro.ea.c4.all")}
+          </Link>
+          <span className="text-[12.5px] text-muted">
+            {t("altro.ea.c4.header", { level: LEVELS[spec.level] })}
+          </span>
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
+              +
+            </button>
+            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
+              −
+            </button>
+            <button className="btn px-2.5 py-1" onClick={() => vp.fit(points(), 1.5)}>
+              {t("altro.ea.c4.fit")}
+            </button>
+            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
+              SVG
+            </button>
+            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
+              PNG
+            </button>
+            {canWrite && (
+              <button className="btn btn-primary px-3 py-1" disabled={!dirty || save.isPending} onClick={() => save.mutate(undefined)}>
+                {dirty ? t("altro.ea.c4.save") : t("altro.ea.c4.saved")}
+              </button>
+            )}
+          </span>
+        </div>
+        {conflict && (
+          <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
+            <Trans
+              k="altro.ea.c4.conflict"
+              slots={{
+                reload: (
+                  <button className="underline" onClick={onReload}>
+                    {t("altro.ea.c4.reload")}
+                  </button>
+                ),
+              }}
+            />
+          </p>
+        )}
+        {!conflict && <ErrorNote error={save.error} />}
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7"><span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
+ {canWrite&&<button className="btn" title={t("altro.regia.forkHelp")} disabled={dirty||save.isPending||fork.isPending} onClick={()=>fork.mutate()}>{t("altro.regia.clone")}</button>}<ErrorNote error={fork.error}/></div>
+ <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
+        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
+          {surface}
         </div>
         {model.missing && <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("altro.ea.c4.rootMissing")}</p>}
       </div>

@@ -216,6 +216,15 @@ Dall’editor scegli **Inserisci nota di rilascio**, digita il codice del change
 
 Nel piano documentale puoi riportare anche gli esiti dei [cicli di test](07-test.md) del progetto. Il riepilogo è datato. Una nuova esecuzione non riscrive il verbale salvato. Controlla chi può leggere la pagina prima di condividerla.
 
+## Inserire un diagramma
+
+Salva la pagina una prima volta. In modifica scegli **Diagramma** oppure digita `/diagramma` in un blocco vuoto. Cerca il disegno per nome, controlla l’anteprima e verifica che tutti i lettori della pagina possano vedere le informazioni nella copia.
+
+- Per un verbale scegli **Copia salvata**. La figura resta quella della revisione.
+- Per una guida operativa scegli **Vista aggiornata**. Chi può accedere al diagramma vede la versione corrente in lettura. Se la fonte manca o il lettore non ha accesso, la pagina mostra la copia salvata.
+
+Nei documenti controllati, nello storico, in stampa e negli export PDF e DOCX vale la copia salvata. Per aggiornarla, modifica il disegno in **Architettura**, torna all’editor a blocchi, scegli **Aggiorna o cambia diagramma** e salva la nuova versione della pagina.
+
 ## Per approfondire
 
 - [Knowledge: moduli, API e dati di esempio](../sviluppo/knowledge.md)
