@@ -75,4 +75,9 @@ export default {
   "lavoro.br.countR": "Requirements · {n}",
   "lavoro.br.countQ": "Questions · {n}",
   "lavoro.br.countI": "Systems to assess · {n}",
+  "lavoro.br.editRequirement": "Requirement text",
+  "lavoro.br.editQuestion": "Question to clarify",
+  "lavoro.br.checkValues": "Check values, calculation basis and exceptions against the source.",
+  "lavoro.br.emptyText": "Enter the text or clear the selection.",
+  "lavoro.br.edited": "Revised draft",
 } satisfies Source;

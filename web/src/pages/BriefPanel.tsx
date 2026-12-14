@@ -24,7 +24,15 @@ import {
 
 type Props = BriefProps & { tenant: string; internal: boolean; done: () => void };
 type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
-type Preview = { data: Packet; draft: Draft; visible: Map<string, Application>; partial: boolean; result?: Output; remote?: boolean };
+type Preview = {
+  data: Packet;
+  draft: Draft;
+  visible: Map<string, Application>;
+  partial: boolean;
+  result?: Output;
+  remote?: boolean;
+  edited?: boolean;
+};
 type Failure = "invalid" | "invalidResult" | "error" | "failed" | "eaError";
 
 function download(data: unknown, name: string) {
@@ -78,7 +86,14 @@ export default function BriefPanel(props: Props) {
         const value = JSON.parse(await file.text());
         const data = readPacket(value.packet, tenant, catalog);
         if (!value.answer) throw Error();
-        setPreview({ data, visible, partial, draft: review(data, value.answer), result: { answer: value.answer, usage: value.usage } });
+        setPreview({
+          data,
+          visible,
+          partial,
+          edited: value.edited === true,
+          draft: review(data, value.answer),
+          result: { answer: value.answer, usage: value.usage },
+        });
       } else {
         const data = packet(file ? await readBrief(file) : plainText(text), tenant, catalog);
         setPreview({ data, visible, partial, draft: review(data) });
@@ -233,6 +248,8 @@ type ReviewProps = Props & { preview: Preview; busy: boolean; setBusy: (busy: bo
 function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error }: ReviewProps) {
   const t = useT();
   const { draft, data, visible, result } = preview;
+  const [edits, setEdits] = useState<Record<string, Requirement>>({});
+  const reviewed = (key: "requirements" | "questions") => draft[key].map((r, i) => edits[key + i] ?? r);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -259,8 +276,8 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
       {label}
     </label>
   );
-  const source = (id: number) => (
-    <details className="mt-1 text-[13px] text-muted">
+  const source = (id: number, expanded = false) => (
+    <details key={String(expanded)} open={expanded} className="mt-1 text-[13px] text-muted">
       <summary className="cursor-pointer font-semibold">{t("lavoro.br.source", { id })}</summary>
       <p className="my-1 border-l-2 border-rule pl-3">{sources.get(id)}</p>
     </details>
@@ -270,7 +287,12 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   const selected = draft.impacts.filter((h) => picked.has(h.key) && !saved.has(h.key) && !analysis?.existing.has(visible.get(h.key)!.id));
   const kind = (h: Suggestion) => t(`lavoro.br.${h.kind}`);
   const line = (h: Suggestion) =>
-    [h.generated ? t("lavoro.br.ai") : t("lavoro.br.rule"), kind(h), t("lavoro.br.source", { id: h.ref }), note(h).trim()]
+    [
+      h.generated ? (preview.edited ? t("lavoro.br.edited") : t("lavoro.br.ai")) : t("lavoro.br.rule"),
+      kind(h),
+      t("lavoro.br.source", { id: h.ref }),
+      note(h).trim(),
+    ]
       .filter(Boolean)
       .join(" · ");
   const list = (key: "requirements" | "questions", rows: Requirement[]) =>
@@ -279,23 +301,60 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
         <h4 className="mb-1 mt-2 text-[16px]">{t(`lavoro.br.${key}`)}</h4>
         {rows.map((r, i) => (
           <div className="border-t border-hair py-2" key={i}>
-            {select(key + i, r.text)}
-            {r.test && (
-              <p className="my-1 pl-6">
-                {t("lavoro.br.test")} · {r.test}
-              </p>
+            {select(key + i, draft[key][i].text)}
+            {picked.has(key + i) ? (
+              <div className="ml-6 flex flex-col gap-2 rounded-lg bg-sel p-3">
+                {source(r.ref, true)}
+                {/\d/.test((sources.get(r.ref) ?? "") + r.text + r.test) && (
+                  <strong className="text-[13px]">{t("lavoro.br.checkValues")}</strong>
+                )}
+                <label>
+                  {key === "requirements" ? t("lavoro.br.editRequirement") : t("lavoro.br.editQuestion")}
+                  <textarea
+                    disabled={busy}
+                    className="field mt-1 min-h-20"
+                    maxLength={500}
+                    value={r.text}
+                    onChange={(e) => setEdits({ ...edits, [key + i]: { ...r, text: e.target.value } })}
+                  />
+                </label>
+                {key === "requirements" && (
+                  <label>
+                    {t("lavoro.br.test")}
+                    <textarea
+                      disabled={busy}
+                      className="field mt-1 min-h-20"
+                      maxLength={500}
+                      value={r.test}
+                      onChange={(e) => setEdits({ ...edits, [key + i]: { ...r, test: e.target.value } })}
+                    />
+                  </label>
+                )}
+                {!r.text.trim() && <div role="alert">{t("lavoro.br.emptyText")}</div>}
+              </div>
+            ) : (
+              <>
+                {r.test && (
+                  <p className="my-1 pl-6">
+                    {t("lavoro.br.test")} · {r.test}
+                  </p>
+                )}
+                <div className="pl-6">{source(r.ref)}</div>
+              </>
             )}
-            <div className="pl-6">{source(r.ref)}</div>
           </div>
         ))}
       </div>
     );
   const describe = (key: "requirements" | "questions") =>
-    draft[key].flatMap((r, i) =>
+    reviewed(key).flatMap((r, i) =>
       picked.has(key + i)
         ? [`- ${r.text} (${t("lavoro.br.source", { id: r.ref })})${r.test ? "\n  " + t("lavoro.br.test") + " · " + r.test : ""}`]
         : [],
     );
+  const incomplete = (["requirements", "questions"] as const).some((key) =>
+    reviewed(key).some((r, i) => picked.has(key + i) && !r.text.trim()),
+  );
   const section = (name: string, lines: string[]) => (lines.length ? [name, ...lines].join("\n") : "");
   const description = [
     summary.trim(),
@@ -339,7 +398,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     <>
       {result && (
         <div className="flex flex-wrap gap-2 text-[13px] text-muted">
-          <strong>{preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}</strong>
+          <strong>{preview.edited ? t("lavoro.br.edited") : preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}</strong>
           {usage && [usage.input, usage.output, usage.ms].every(Number.isFinite) && (
             <span>{t("lavoro.br.usage", { input: usage.input, output: usage.output, seconds: (usage.ms / 1000).toFixed(1) })}</span>
           )}
@@ -404,8 +463,8 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               onChange={(e) => setSummary(e.target.value)}
             />
           </label>
-          {list("requirements", draft.requirements)}
-          {list("questions", draft.questions)}
+          {list("requirements", reviewed("requirements"))}
+          {list("questions", reviewed("questions"))}
         </>
       )}
       {data.scope === "internal" && (
@@ -429,7 +488,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                   <div className="text-[13px] text-muted">
                     {[
                       app.team,
-                      h.generated ? t("lavoro.br.ai") : t("lavoro.br.rule"),
+                      h.generated ? (preview.edited ? t("lavoro.br.edited") : t("lavoro.br.ai")) : t("lavoro.br.rule"),
                       h.basis === "exclusion"
                         ? t("lavoro.br.exclusion")
                         : h.basis === "action"
@@ -453,7 +512,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                   ) : (
                     note(h) && <p className="my-1">{note(h)}</p>
                   )}
-                  {source(h.ref)}
+                  {source(h.ref, picked.has(h.key) && !exists)}
                 </div>
               </div>
             );
@@ -486,7 +545,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
           <button
             type="button"
             className="btn btn-primary self-start"
-            disabled={busy || !(title.trim() || description)}
+            disabled={busy || incomplete || !(title.trim() || description)}
             onClick={() => {
               onApply?.({ title: title.trim(), description, driver });
               done();

@@ -54,11 +54,16 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   await expect(box.getByRole("alert")).toBeVisible();
   await upload({ packet, answer });
   await box.getByText("Aggiornare il prospetto").click();
+  await expect(box.locator("details[open]").getByText("PAY deve aggiornare il riepilogo incassi.")).toBeVisible();
+  await box.getByRole("textbox", { name: "Criterio di accettazione" }).fill("Verificare il saldo netto");
+  await box.getByRole("textbox", { name: "Testo del requisito" }).fill("");
+  await expect(box.getByRole("button", { name: "Usa nella richiesta" })).toBeDisabled();
+  await box.getByRole("textbox", { name: "Testo del requisito" }).fill("Riconciliare il netto");
   await expectNoHorizontalScroll(page);
   expect(sent).toEqual([]);
   await box.getByRole("button", { name: "Usa nella richiesta" }).click();
   await expect(page.locator('input[value="Riepilogo pagamenti"]')).toBeVisible();
-  await expect(page.locator("form textarea").first()).toHaveValue(/Confronta il totale/);
+  await expect(page.locator("form textarea").first()).toHaveValue(/Riconciliare il netto[\s\S]*Verificare il saldo netto/);
   const br = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Riepilogo pagamenti" });
   await page.goto(`/e/${br.key}?scheda=analisi`);
   await open();

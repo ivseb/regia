@@ -75,4 +75,9 @@ export default {
   "lavoro.br.countR": "Requisiti · {n}",
   "lavoro.br.countQ": "Domande · {n}",
   "lavoro.br.countI": "Sistemi da valutare · {n}",
+  "lavoro.br.editRequirement": "Testo del requisito",
+  "lavoro.br.editQuestion": "Domanda da chiarire",
+  "lavoro.br.checkValues": "Verifica valori, base di calcolo ed eccezioni sulla fonte.",
+  "lavoro.br.emptyText": "Completa il testo o togli la selezione.",
+  "lavoro.br.edited": "Bozza rielaborata",
 } satisfies Source;
