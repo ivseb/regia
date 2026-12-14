@@ -81,6 +81,41 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
   await admin.req.dispose();
 });
 
+test("nel portale si consulta il progetto e si firma soltanto il passo assegnato", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const sponsor = await memberId(admin.req, "Luca Neri");
+  const project = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Firma progetto"), template: "mixed" });
+  await call(admin.req, "PUT", `/api/v1/elements/${project.key}/stakeholders/sponsor`, { member_id: sponsor, reason: "Firma di fase" });
+  const phase = await call(admin.req, "POST", `/api/v1/projects/${project.key}/phases`, { name: "Consegna", gate_enabled: true });
+  await login(page, "richiedente");
+  await page.goto(`/e/${project.key}?scheda=piano`);
+  const card = page.getByTestId("portale-firme-progetto");
+  await expect(card.getByTestId("portale-progetto-nessuna-firma")).toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /in Regia/ })).toHaveCount(0);
+  await foto(page, "portale-progetto-senza-firme");
+  await card.getByRole("link").click();
+  await expect(page).toHaveURL(/\/portale\/?$/);
+
+  // Dopo l'assegnazione il portale offre il dettaglio completo per chi decide.
+  await call(admin.req, "POST", `/api/v1/plan-phases/${phase.id}/gate`);
+  await page.reload();
+  const da = page.getByTestId("portale-da-decidere");
+  await da.getByRole("listitem").filter({ hasText: project.key }).getByRole("link").click();
+  const box = page.getByTestId("portale-decisione");
+  await expect(box.getByTestId("decisione-cosa")).toContainText("Consegna");
+  await expect(page.getByRole("link", { name: /in Regia/ })).toHaveCount(0);
+  await foto(page, "portale-firma-fase");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await box.getByRole("button", { name: "Approva", exact: true }).click();
+  await expect(page.getByTestId("decisione-registrata")).toContainText("Hai approvato");
+  await page.goto(`/e/${project.key}?scheda=piano`);
+  await expect(page.getByRole("heading", { name: /Firma progetto/ })).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /in Regia/ })).toHaveCount(0);
+  await admin.req.dispose();
+});
+
 test("lo sponsor può rinviare con una nota, dal portale", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const sponsor = await memberId(admin.req, "Luca Neri");

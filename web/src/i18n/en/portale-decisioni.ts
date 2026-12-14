@@ -2,6 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/portale-decisioni";
 
 export default {
+  "portale.decisioni.project": "Project {key}",
+  "portale.decisioni.noProjectStep": "You have no decisions pending for this project. New requests will appear in the decisions section of your portal.",
   "portale.azione.fase": "Project {key} is in the {fase} phase.",
   "portale.azione.stato": "Project {key} · {state}",
   "portale.azione.documenti": "Your documents",

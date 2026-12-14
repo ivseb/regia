@@ -880,6 +880,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const phaseName = usePortalPhase();
   const qc = useQueryClient();
   const decisions = useDaDecidere();
+  const portalOnly = useMe().data?.active_tenant?.member_type === "requester";
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(false);
@@ -903,6 +904,23 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const notFound = req.error instanceof ApiError && req.error.status === 404;
   const inRegia = useQuery({ queryKey: ["portal-request-regia", refKey], queryFn: () => api.element(refKey), enabled: notFound, retry: false });
   if (req.error && notFound && inRegia.isLoading) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  // Un link a /e viene riportato qui dalla shell del portale. Per un progetto
+  // si decide sul posto usando esclusivamente i passi restituiti dalla propria posta.
+  const element = inRegia.data?.element;
+  const assigned = decisions.data?.find(i => i.element_key === refKey && i.element_type === "project");
+  if (portalOnly && notFound && (element?.type === "project" || assigned)) {
+    return (
+      <div className="flex max-w-3xl flex-col gap-4 px-4 py-6 md:px-7" data-testid="portale-firme-progetto">
+        <header className="flex flex-col gap-1">
+          <span className="label text-muted">{t("portale.decisioni.project", { key: refKey })}</span>
+          <h1 className="m-0 break-words text-[24px] font-bold">{element?.title ?? assigned?.title}</h1>
+          {element?.state && <span className="text-muted">{phaseName(element.state)}</span>}
+        </header>
+        <DaDecidereRichiesta key={refKey} refKey={refKey} project />
+        <Link to="/portale" className="touch-44 inline-flex items-center self-start text-accent underline">{t("lavoro.portal.backToPortal")}</Link>
+      </div>
+    );
+  }
   if (req.error && notFound && inRegia.data) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 md:px-7">

@@ -73,7 +73,7 @@ export function DaDecidereHome() {
 }
 
 /** Il riquadro nella pagina della richiesta: compare solo se la persona ha un passo in attesa su quell'elemento. */
-export function DaDecidereRichiesta({ refKey }: { refKey: string }) {
+export function DaDecidereRichiesta({ refKey, project = false }: { refKey: string; project?: boolean }) {
   const t = useT();
   const q = useDaDecidere();
   const [done, setDone] = useState<{ what: string; decision: Decision } | null>(null);
@@ -85,10 +85,17 @@ export function DaDecidereRichiesta({ refKey }: { refKey: string }) {
       </p>
     );
   }
-  if (items.length === 0) return null;
+  if (project && q.error) return <ErrorNote error={q.error} />;
+  if (items.length === 0) return project && q.isSuccess ? (
+    <p role="status" className="ux-panel m-0" data-testid="portale-progetto-nessuna-firma">{t("portale.decisioni.noProjectStep")}</p>
+  ) : null;
   return (
     <>
-      {items.map((i) => (
+      {items.map((i) => project && i.approval_subject === "test_acceptance" ? (
+        <Link key={i.step_id} to="/portale/firma/$step" params={{step:i.step_id}} className="btn btn-primary touch-44 self-start no-underline">
+          {t("portale.decisioni.home.openNamed", { title: i.stage })}
+        </Link>
+      ) : (
         <Riquadro key={i.step_id} item={i} onDone={(decision) => setDone({ what: i.stage, decision })} />
       ))}
     </>

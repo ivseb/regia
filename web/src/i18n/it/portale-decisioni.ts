@@ -3,6 +3,8 @@
 import type { Source } from "../types";
 
 export default {
+  "portale.decisioni.project": "Progetto {key}",
+  "portale.decisioni.noProjectStep": "Al momento non hai decisioni da prendere per questo progetto. Le nuove richieste di firma compariranno in «Da decidere» nel portale.",
   "portale.azione.fase": "Il progetto {key} è nella fase {fase}.",
   "portale.azione.stato": "Progetto {key} · {state}",
   "portale.azione.documenti": "I tuoi documenti",
