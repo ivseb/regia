@@ -488,7 +488,21 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		b.Capabilities = append(b.Capabilities, ec)
 	}
-	rels, err := s.Relations(ctx, tx, actor, catDependency, "")
+	// La pagina Dipendenze mostra anche i vincoli del lavoro, in una sezione
+	// separata. Il file di scambio contiene solo le dipendenze del catalogo.
+	// Filtra prima del limite, altrimenti i vincoli del piano occupano righe utili.
+	st, err := settings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	depRows, err := tx.Query(ctx, selectRelation+`
+		where rt.ea_category = $1
+		  and (rt.key <> 'depends_on' or (st.key = any($2::text[]) and tt.key = any($2::text[])))
+		order by se.title, rt.outward_name, te.title limit 5000`, catDependency, st.NodeTypes)
+	if err != nil {
+		return nil, err
+	}
+	rels, err := scanRelations(depRows)
 	if err != nil {
 		return nil, err
 	}
