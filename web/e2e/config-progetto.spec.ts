@@ -3,7 +3,7 @@
 // Configurazione nei contenuti («cancello» trova la regola dei cancelli di fase; chi non può modificarla
 // legge a chi chiedere).
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll, login } from "./fixtures";
+import { expectNoHorizontalScroll, login, scegli } from "./fixtures";
 
 test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di oggi", async ({ page }) => {
   await login(page, "admin");
@@ -77,5 +77,27 @@ test("Ricerca nei contenuti: chi non può modificare legge a chi chiedere", asyn
   const hit = page.getByTestId("config-contenuti").getByTestId("contenuto-policy").filter({ hasText: "Cancelli di fase" }).first();
   await expect(hit).toContainText("sola lettura");
   await expect(hit.getByTestId("contenuto-gestisce")).toContainText(/Lo gestisc/);
+  await expectNoHorizontalScroll(page);
+});
+
+test("Chi approva distingue e riordina le fasi senza cambiare la regola generale", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/configurazione/progetto");
+  await page.getByTestId("progetto-approva-modifica").click();
+  await expect(page).toHaveURL(/chi-approva#chi-approva-/);
+  const policy = page.locator(new URL(page.url()).hash);
+  await policy.getByRole("button", { name: "Modifica", exact: true }).click();
+  const phases = policy.getByTestId("gate-policy").getByRole("combobox");
+  const rows = policy.getByTestId("chi-approva-soglia");
+  const before = await rows.count();
+  await scegli(phases, "Analisi tecnica");
+  await scegli(phases, "Deployment");
+  await expect(rows).toHaveCount(before + 2);
+  await expect(rows.first().getByTestId("cond-frase")).toContainText("Deployment");
+  await rows.first().getByRole("button", { name: "Sposta dopo la regola 1" }).click();
+  await expect(rows.first().getByTestId("cond-frase")).toContainText("Analisi tecnica");
+  await expect(rows.last().getByTestId("chi-approva-condizione")).toHaveCount(0);
+  await expect(policy.getByTestId("chi-approva-cambia")).toContainText("Analisi tecnica");
+  await page.setViewportSize({ width: 375, height: 812 });
   await expectNoHorizontalScroll(page);
 });

@@ -22,6 +22,9 @@ export function DecisionPath({ route }: { route?: DecisionRoute }) {
           {d.quorum && (
             <span>{t("progetti.governance.quorum", { n: d.quorum })}</span>
           )}
+          {d.kind === "group" && d.names.length > 1 && (
+            <span className="text-muted">{t("progetti.governance.groupOne")}</span>
+          )}
           {d.kind === "role" && d.names.length > 1 && (
             <span className="text-muted">
               {d.mode === "any"

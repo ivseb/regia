@@ -2,6 +2,20 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-fasi";
 
 export default {
+  "progetti.governance.phase": "Plan phase",
+  "progetti.governance.authorized": "Production change already authorized",
+  "progetti.governance.approvedChange": "The production change has been authorized. This phase still needs its own review.",
+  "progetti.governance.policyHint": "The first matching rule sets the approval path. Put specific cases first. A renamed phase keeps its original name for routing.",
+  "progetti.governance.addPhase": "Add a phase rule",
+  "progetti.governance.newPhase": "Choose a phase",
+  "progetti.governance.up": "Move rule {n} up",
+  "progetti.governance.down": "Move rule {n} down",
+  "progetti.governance.original": "Rule for original phase “{name}”",
+  "progetti.governance.details": "Show signers for {name}",
+  "progetti.governance.evidence": "For Deployment, authorization requires a single linked request, one authorized change without open conditions and one valid planned production release.",
+  "progetti.governance.groupOne": "One group member signs",
+  "progetti.governance.stage": "Step {n} of {total}",
+
   "progetti.governance.or": "or",
 
   "progetti.governance.eligible": "Eligible to sign",

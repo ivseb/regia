@@ -80,6 +80,10 @@ export type Phase = {
   waiver?: string;
   route?: DecisionRoute;
   /** Cancello previsto dal modello del piano: per spegnerlo serve una motivazione. */
+  gate_context?: string;
+  change_authorized?: boolean;
+  gate_step?: number;
+  gate_steps?: number;
   gate_from_model?: boolean;
   /** In approvazione: da quando aspetta, l'organo che decide con i suoi membri e la prossima seduta in cui il progetto è all'ordine del giorno. */
   gate_since?: string;

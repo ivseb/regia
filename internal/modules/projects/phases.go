@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 )
 
@@ -160,7 +161,7 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update plan_phases set name = coalesce($2, name), gate_enabled = coalesce($3, gate_enabled),
+	if _, err := tx.Exec(ctx, `update plan_phases set gate_context = coalesce(gate_context,name), name = coalesce($2, name), gate_enabled = coalesce($3, gate_enabled),
 		waiver = case when $3 = false and gate_status = 'pending' then '' else waiver end,
  gate_request_id = case when $3 = false and gate_status = 'pending' then null else gate_request_id end,
 		gate_status = case when $3 = false and gate_status = 'pending' then 'open' else gate_status end
@@ -227,7 +228,7 @@ func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 // RequestGate chiede l'approvazione del cancello della fase nel motore delle approvazioni
-// (politica «Cancello di fase» del tipo project; senza politica decide lo sponsor del progetto).
+// (politica «Cancello di fase» del tipo project, selezionata per fase).
 func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) (*Phase, error) {
 	return s.requestPhase(ctx, tx, actor, phaseID, "")
 }
@@ -251,9 +252,9 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if s.ap == nil {
 		return nil, engine.InvalidCode("validation.projects.no_approvals", "gate", "il motore delle approvazioni non è disponibile")
 	}
-	var name, status string
+	var name, status, gateContext string
 	var enabled bool
-	if err := tx.QueryRow(ctx, "select name, gate_status, gate_enabled from plan_phases where id::text = $1 for update", phaseID).Scan(&name, &status, &enabled); err != nil {
+	if err := tx.QueryRow(ctx, "select name, gate_status, gate_enabled, coalesce(gate_context,name) from plan_phases where id::text = $1 and project_id=$2 for update", phaseID, p.ID).Scan(&name, &status, &enabled, &gateContext); err != nil {
 		return nil, err
 	}
 	if !engine.ActsAsAdmin(actor) {
@@ -304,7 +305,11 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if waiver != "" {
 		label = "Deroga · " + name + " — " + waiver
 	}
-	reqID, err := s.ap.OpenSubject(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, 0)
+	facts, err := phaseFacts(ctx, tx, p.ID, gateContext)
+	if err != nil {
+		return nil, err
+	}
+	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, facts)
 	if err != nil {
 		return nil, err
 	}
@@ -413,36 +418,87 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
 		return nil
 	}
-	path, err := s.ap.Preview(ctx, tx, actor, el, GatePolicyStage, 0)
-	if err != nil || path == nil || len(path.Entries) == 0 {
-		return err
-	}
-	first := path.Entries[0]
-	for i := range phases {
-		if ask(phases[i]) {
-			phases[i].Route = path
-			// Compatibilità con i client precedenti. Sono sempre i destinatari del primo passo.
-			phases[i].GateSponsors = append(slices.Clone(first.Names), first.Substitutes...)
+	cases := map[string]approval.Facts{}
+	for _, ph := range phases {
+		if !ask(ph) {
+			continue
 		}
+		if _, ok := cases[ph.GateContext]; ok {
+			continue
+		}
+		facts, e := phaseFacts(ctx, tx, el.ID, ph.GateContext)
+		if e != nil {
+			return e
+		}
+		cases[ph.GateContext] = facts
 	}
-	id, body := first.BodyID, first.Label
-	if id == "" {
-		return nil
-	}
-	members, err := bodyMembers(ctx, tx, id)
+	paths, err := s.ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
 	if err != nil {
 		return err
 	}
-	var meeting *time.Time
-	if err := tx.QueryRow(ctx, `select min(scheduled_at) from meetings where body_id::text = $1 and status = 'planned' and scheduled_at >= now()`, id).Scan(&meeting); err != nil {
-		return err
+	type agenda struct {
+		members []string
+		meeting *time.Time
 	}
+	bodies := map[string]agenda{}
 	for i := range phases {
-		if ask(phases[i]) {
-			phases[i].GateBody, phases[i].GateBodyMembers, phases[i].GateMeetingAt = body, members, meeting
+		ph := &phases[i]
+		if !ask(*ph) {
+			continue
 		}
+		ph.ChangeAuthorized, _ = cases[ph.GateContext].Extra["change_autorizzato"].(bool)
+		ph.Route = paths[ph.GateContext]
+		if ph.Route == nil || len(ph.Route.Entries) == 0 {
+			continue
+		}
+		first := ph.Route.Entries[0]
+		ph.GateSponsors = append(slices.Clone(first.Names), first.Substitutes...)
+		if first.BodyID == "" {
+			continue
+		}
+		a, ok := bodies[first.BodyID]
+		if !ok {
+			a.members, err = bodyMembers(ctx, tx, first.BodyID)
+			if err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `select min(scheduled_at) from meetings where body_id::text=$1 and status='planned' and scheduled_at>=now()`, first.BodyID).Scan(&a.meeting); err != nil {
+				return err
+			}
+			bodies[first.BodyID] = a
+		}
+		ph.GateBody, ph.GateBodyMembers, ph.GateMeetingAt = first.Label, a.members, a.meeting
 	}
 	return nil
+}
+
+// La presenza di un change autorizzato è un fatto per l'iter del Deployment.
+// Si richiede una corrispondenza univoca progetto → domanda → change → rilascio
+// di produzione pianificato. Non equivale alla firma del cancello di progetto.
+func phaseFacts(ctx context.Context, tx pgx.Tx, projectID, phase string) (approval.Facts, error) {
+	authorized := false
+	if strings.EqualFold(strings.TrimSpace(phase), "Deployment") {
+		err := tx.QueryRow(ctx, `with linked as (
+			select pr.request_id from project_requests pr where pr.project_id=$1
+		), candidates as (
+			select c.id, c.authorized_at,c.element_id from changes c
+			join linked l on l.request_id=c.request_element_id
+			where c.kind='change'
+		)
+		select (select count(*)=1 from linked)
+		and (select count(*)=1 from candidates)
+		and count(*)=1 and coalesce(bool_and(c.authorized_at is not null
+			and (p.window_end is null or p.window_end>=now())
+			and (p.planned_for>=current_date or p.window_end>=now())
+			and not exists(select 1 from approval_conditions ac join approval_requests ar on ar.id=ac.request_id
+				where ar.element_id=c.element_id and ac.status='open')),false)
+		from candidates c join release_plans p on p.change_id=c.id and p.status='planned'
+		join environments e on lower(e.name)=p.environment and e.is_production`, projectID).Scan(&authorized)
+		if err != nil {
+			return approval.Facts{}, err
+		}
+	}
+	return approval.Facts{Extra: map[string]any{"fase_piano": phase, "change_autorizzato": authorized}}, nil
 }
 
 // bodyMembers: chi fa parte dell'organo, chi vota prima.
@@ -459,7 +515,9 @@ func bodyMembers(ctx context.Context, tx pgx.Tx, bodyID string) ([]string, error
 // gateWaiting dice da quando aspetta il cancello in approvazione e, se decide un organo, quale, chi ne fa
 // parte e la prossima seduta in cui il progetto è all'ordine del giorno (verifica di usabilità, L3).
 func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) error {
-	if err := tx.QueryRow(ctx, "select requested_at from approval_requests where id::text = $1", *ph.GateRequestID).Scan(&ph.GateSince); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `select r.requested_at, coalesce(min(s.ordinal) filter(where s.decision='pending'),0), coalesce(max(s.ordinal),0)
+		from approval_requests r left join approval_steps s on s.request_id=r.id and s.tenant_id=r.tenant_id
+		where r.id::text = $1 group by r.id,r.requested_at`, *ph.GateRequestID).Scan(&ph.GateSince, &ph.GateStep, &ph.GateSteps); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	var bodyID string

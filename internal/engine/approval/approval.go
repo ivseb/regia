@@ -464,7 +464,12 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // match sceglie la prima regola la cui condizione è vera. I fatti dell'elemento per le condizioni libere (If)
 // si calcolano una volta sola e solo se qualche regola ne ha una.
 func (s *Service) match(ctx context.Context, tx pgx.Tx, el *engine.Element, rules []Rule, f Facts) (Rule, bool, error) {
-	var ef engine.Facts
+	return s.matchUsing(ctx, tx, el, rules, f, nil)
+}
+
+// matchUsing riusa i fatti della stessa lettura di un piano. Extra viene unito
+// su una copia per ciascun cancello e non può propagarsi alla fase successiva.
+func (s *Service) matchUsing(ctx context.Context, tx pgx.Tx, el *engine.Element, rules []Rule, f Facts, ef engine.Facts) (Rule, bool, error) {
 	for _, r := range rules {
 		if !matches(r.When, f) {
 			continue

@@ -1936,6 +1936,8 @@ export const queryApi = {
 // ---------------------------------------------------------------------
 
 export type FactInfo = {
+  /** L’elenco suggerisce valori comuni ma sono ammessi anche nomi personalizzati. */
+  openValues?: boolean;
   key: string;
   name: string;
   kind: "text" | "number" | "bool" | "date" | "presence";

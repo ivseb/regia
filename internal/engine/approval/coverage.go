@@ -2,6 +2,7 @@ package approval
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -31,7 +32,7 @@ type Destination struct {
 	eligible    []string
 }
 
-// selectSubject è l'unico selettore per l'anteprima e per l'invio.
+// selectSubject sceglie la regola per anteprima e invio dei soggetti con importo.
 func (s *Service) selectSubject(ctx context.Context, tx pgx.Tx, el *engine.Element, stage string, amount int64) (string, Rule, bool, error) {
 	id, p, err := policyFor(ctx, tx, stage, el.TypeID)
 	if err != nil || p == nil {
@@ -59,6 +60,48 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 		route.Limit = r.When.AmountLTE
 	}
 	return route, err
+}
+
+// PreviewCases usa lo stesso selettore di OpenSubjectWith. La politica e i fatti
+// del progetto sono letti una volta per piano, i destinatari una volta per iter.
+func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, stage string, cases map[string]Facts) (map[string]*Route, error) {
+	_, p, err := policyFor(ctx, tx, stage, el.TypeID)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	var base engine.Facts
+	if slices.ContainsFunc(p.Rules, func(r Rule) bool { return r.When.If != "" }) {
+		base, err = s.eng.ElementFacts(ctx, tx, el)
+		if err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[string]*Route, len(cases))
+	cache := map[string]*Route{}
+	for key, facts := range cases {
+		rule, ok, e := s.matchUsing(ctx, tx, el, p.Rules, facts, base)
+		if e != nil {
+			return nil, e
+		}
+		if !ok {
+			continue
+		}
+		// In una politica la prima condizione che corrisponde è quella applicata.
+		encoded, e := json.Marshal(rule.Steps)
+		if e != nil {
+			return nil, e
+		}
+		path := cache[string(encoded)]
+		if path == nil {
+			path, e = inspectRule(ctx, tx, el.ID, actor.MemberID, rule)
+			if e != nil {
+				return nil, e
+			}
+			cache[string(encoded)] = path
+		}
+		out[key] = path
+	}
+	return out, nil
 }
 
 func inspectRule(ctx context.Context, tx pgx.Tx, element, requester string, r Rule) (*Route, error) {

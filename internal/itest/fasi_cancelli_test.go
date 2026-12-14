@@ -248,4 +248,102 @@ func TestFasiCancelli(t *testing.T) {
 	// Un cancello aggiunto a mano non lo chiede.
 	hand := admin.do("POST", "/api/v1/projects/"+wf["key"].(string)+"/phases", map[string]any{"name": "A mano", "gate_enabled": true}, http.StatusCreated)
 	admin.do("PATCH", "/api/v1/plan-phases/"+hand["id"].(string), map[string]any{"gate_enabled": false}, http.StatusOK)
+
+	// Il routing usa il contesto iniziale e le condizioni del progetto. Anche la
+	// deroga risolve lo stesso iter. Le modifiche non cambiano richieste aperte.
+	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "tech@" + slug + ".test", Name: "Tecnico", Password: testPassword, Roles: []string{"viewer"}}); err != nil {
+		t.Fatal(err)
+	}
+	tech := login(t, srv.URL, "tech@"+slug+".test", testPassword)
+	var policy, group string
+	run(func(tx pgx.Tx) error {
+		if e := tx.QueryRow(ctx, `select id::text from approval_policies where stage=$1`, projects.GatePolicyStage).Scan(&policy); e != nil {
+			return e
+		}
+		if e := tx.QueryRow(ctx, `insert into groups(tenant_id,id,name) values(app_tenant(),gen_random_uuid(),'Test team') returning id::text`).Scan(&group); e != nil {
+			return e
+		}
+		_, e := tx.Exec(ctx, `insert into group_members(tenant_id,group_id,member_id) values(app_tenant(),$1,$2)`, group, tech.member)
+		return e
+	})
+	path := "/api/v1/approval-policies/" + policy
+	rule := func(condition string, approvers ...map[string]any) map[string]any {
+		steps := []any{}
+		for _, a := range approvers {
+			steps = append(steps, map[string]any{"approvers": []any{a}, "mode": "any"})
+		}
+		return map[string]any{"when": map[string]any{"if": condition}, "steps": steps}
+	}
+	save := func(rules ...map[string]any) {
+		t.Helper()
+		det := admin.do("GET", path, nil, 200)
+		admin.do("PUT", path, map[string]any{"version": det["version"], "rules": map[string]any{"rules": rules}}, 200)
+	}
+	role := map[string]any{"role": "sponsor"}
+	member := map[string]any{"member": tech.member}
+	save(rule(`fase_piano: "Analisi tecnica" modello: mixed`, member), rule(`fase_piano: "Test e accettazione"`, map[string]any{"group": group}, role), rule(`fase_piano: Deployment change_autorizzato: si`, member), rule("", role))
+	newGate := func(name string) string {
+		t.Helper()
+		return "/api/v1/plan-phases/" + admin.do("POST", "/api/v1/projects/"+key+"/phases", map[string]any{"name": name, "gate_enabled": true}, 201)["id"].(string)
+	}
+	gTech := newGate("Analisi tecnica")
+	gTest := newGate("Test e accettazione")
+	newGate("Deployment")
+	admin.do("PATCH", gTech, map[string]any{"name": "Fase rinominata"}, 200)
+	destinations := func(name string) []any {
+		t.Helper()
+		return byName(name)["route"].(map[string]any)["entries"].([]any)
+	}
+	if ds := destinations("Fase rinominata"); len(ds) != 1 || ds[0].(map[string]any)["label"] != "Tecnico" {
+		t.Fatalf("iter tecnico: %v", ds)
+	}
+	if ds := destinations("Test e accettazione"); len(ds) != 2 || ds[0].(map[string]any)["label"] != "Test team" || ds[1].(map[string]any)["role"] != "sponsor" {
+		t.Fatalf("iter test: %v", ds)
+	}
+	if ds := destinations("Deployment"); ds[0].(map[string]any)["role"] != "sponsor" {
+		t.Fatal("manca il caso generale")
+	}
+	// Un'autorizzazione del change è riutilizzabile solo con perimetro univoco
+	// e una finestra di produzione valida. L'anteprima non chiude il cancello.
+	var cid string
+	run(func(tx pgx.Tx) error {
+		if _, e := tx.Exec(ctx, `insert into project_requests(tenant_id,project_id,request_id) values(app_tenant(),$1,$2)`, prj["id"], wf["id"]); e != nil {
+			return e
+		}
+		if _, e := tx.Exec(ctx, `insert into environments(tenant_id,name,is_production) values(app_tenant(),'produzione',true)`); e != nil {
+			return e
+		}
+		if e := tx.QueryRow(ctx, `insert into changes(tenant_id,number,kind,request_element_id,authorized_at,authorized_via) values(app_tenant(),'CHG004','change',$1,now(),'cab') returning id::text`, wf["id"]).Scan(&cid); e != nil {
+			return e
+		}
+		_, e := tx.Exec(ctx, `insert into release_plans(tenant_id,version,change_id,environment,planned_for,application_id) values(app_tenant(),'1.0',$1,'produzione',current_date+1,$2)`, cid, prj["id"])
+		return e
+	})
+	if ds := destinations("Deployment"); ds[0].(map[string]any)["label"] != "Tecnico" || byName("Deployment")["gate_status"] != "open" {
+		t.Fatalf("evidenza del change: %v", ds)
+	}
+	run(func(tx pgx.Tx) error {
+		_, e := tx.Exec(ctx, `update changes set authorized_at=null,authorized_via=null where id=$1`, cid)
+		return e
+	})
+	if ds := destinations("Deployment"); ds[0].(map[string]any)["role"] != "sponsor" {
+		t.Fatal("autorizzazione revocata usata nella scelta")
+	}
+	waiver := admin.do("POST", gTech+"/waiver", map[string]any{"reason": "Eccezione limitata al passaggio"}, 200)
+	if !strings.Contains(jsonString(waiver["gate_deciders"]), "Tecnico") {
+		t.Fatalf("deroga: %v", waiver)
+	}
+	testGate := admin.do("POST", gTest+"/gate", nil, 200)
+	if testGate["gate_step"] != float64(1) || testGate["gate_steps"] != float64(2) || !strings.Contains(jsonString(testGate["gate_deciders"]), "Test team") {
+		t.Fatalf("primo passo: %v", testGate)
+	}
+	save(rule("", role))
+	var step string
+	run(func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select id::text from approval_steps where request_id=$1 and ordinal=1`, testGate["gate_request_id"]).Scan(&step)
+	})
+	tech.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, 204)
+	if p := byName("Test e accettazione"); p["gate_step"] != float64(2) || !strings.Contains(jsonString(p["gate_deciders"]), "Sara Sponsor") {
+		t.Fatalf("secondo passo: %v", p)
+	}
 }

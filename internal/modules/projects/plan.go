@@ -58,18 +58,22 @@ type Ref struct {
 
 // Phase è una fase del piano, con le date dell'inviluppo delle sue voci.
 type Phase struct {
-	Route           *approval.Route `json:"route,omitempty"`
-	Waiver          string          `json:"waiver,omitempty"`
-	StructureLocked bool            `json:"structure_locked,omitempty"`
-	NoMandate       bool            `json:"no_mandate,omitempty"`
-	Frozen          bool            `json:"frozen,omitempty"`
-	Administrative  bool            `json:"administrative,omitempty"`
-	ID              string          `json:"id"`
-	Name            string          `json:"name"`
-	Ordinal         int             `json:"ordinal"`
-	GateEnabled     bool            `json:"gate_enabled"`
-	GateStatus      string          `json:"gate_status"` // open | pending | approved | rejected
-	GateRequestID   *string         `json:"gate_request_id"`
+	GateStep         int             `json:"gate_step,omitempty"`
+	GateSteps        int             `json:"gate_steps,omitempty"`
+	GateContext      string          `json:"gate_context,omitempty"`
+	ChangeAuthorized bool            `json:"change_authorized,omitempty"`
+	Route            *approval.Route `json:"route,omitempty"`
+	Waiver           string          `json:"waiver,omitempty"`
+	StructureLocked  bool            `json:"structure_locked,omitempty"`
+	NoMandate        bool            `json:"no_mandate,omitempty"`
+	Frozen           bool            `json:"frozen,omitempty"`
+	Administrative   bool            `json:"administrative,omitempty"`
+	ID               string          `json:"id"`
+	Name             string          `json:"name"`
+	Ordinal          int             `json:"ordinal"`
+	GateEnabled      bool            `json:"gate_enabled"`
+	GateStatus       string          `json:"gate_status"` // open | pending | approved | rejected
+	GateRequestID    *string         `json:"gate_request_id"`
 	// Chi decide il cancello: gli approvatori in attesa (in approvazione); chi ha deciso, quando e con
 	// quale commento (approvato o respinto); l’iter effettivo (da chiedere).
 	GateDeciders  []string   `json:"gate_deciders"`
@@ -367,14 +371,14 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	if h.Deadline != nil {
 		h.Target, h.TargetKind = h.Deadline, "project"
 	}
-	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model,waiver
+	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model,waiver,coalesce(gate_context,name)
 		from plan_phases where project_id = $1 order by ordinal, created_at`, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	if p.Phases, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Phase, error) {
 		var ph Phase
-		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel, &ph.Waiver)
+		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel, &ph.Waiver, &ph.GateContext)
 		return ph, err
 	}); err != nil {
 		return nil, err

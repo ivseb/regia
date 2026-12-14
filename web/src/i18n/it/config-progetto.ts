@@ -24,7 +24,7 @@ export default {
   "config.progetto.fasi.impostazioni": "Impostazioni dei progetti",
   "config.progetto.approva.title": "Chi approva",
   "config.progetto.approva.nessuna": "Nessuna regola di approvazione per i cancelli di fase e le change request dei progetti.",
-  "config.progetto.approva.cancelloNota": "Vale per ogni fase che ha un cancello.",
+  "config.progetto.approva.cancelloNota": "La prima regola applicabile alla fase e al progetto determina l’ordine delle firme. Le decisioni già aperte mantengono il proprio iter.",
   "config.progetto.approva.passo": "Passo {n}",
   "config.progetto.approva.entro": { zero: "Senza scadenza", one: "Si decide entro 1 giorno lavorativo", other: "Si decide entro {count} giorni lavorativi" },
   "config.progetto.approva.senzaScadenza": "Nessuna scadenza per decidere",

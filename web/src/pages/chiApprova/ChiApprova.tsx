@@ -21,6 +21,7 @@ import { useBozza } from "../../casa/Bozza";
 import { UltimeModifiche } from "../../casa/UltimeModifiche";
 import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/ripristino";
 import { parseSteps, stepsText } from "../riskConfig/model";
+import type { FactInfo } from "../../api";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCommonFacts } from "./commonFacts";
 import { humanFact } from "../processEditor/model";
@@ -28,6 +29,7 @@ import { phrase } from "../../casa/gruppi";
 import { useTypeFacts } from "../../casaApi";
 import {
   addConditionRule,
+  addPhaseRule, changeOrder, planPhaseNames,
   addThreshold,
   approverKey,
   boundsOf,
@@ -262,10 +264,18 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate, chiudibile = false,
   // Senza un tipo solo (budget, trasferimenti) la condizione usa i dati comuni ai tipi coinvolti.
   const factTypes = factType ? [] : p?.fact_types ?? [];
   const common = useCommonFacts(factTypes);
-  const allFacts = factType ? typeFacts.facts : common.facts;
+  const area = p?.area ?? areaOfStage(stage);
+  const allFacts = useMemo<FactInfo[]>(() => {
+    const standard = factType ? typeFacts.facts : common.facts;
+    if (area !== "project_gate") return standard;
+    return [
+      { key: "fase_piano", kind: "text", name: t("progetti.governance.phase"), source: "modulo", values: planPhaseNames, openValues: true },
+      { key: "change_autorizzato", kind: "bool", name: t("progetti.governance.authorized"), source: "modulo" },
+      ...standard.filter((f) => !["fase_piano", "change_autorizzato"].includes(f.key)),
+    ];
+  }, [factType, typeFacts.facts, common.facts, area, t]);
   const factNames = useMemo(() => Object.fromEntries(allFacts.map((f) => [f.key, f.name || humanFact(f.key)])), [allFacts]);
   const ifText = (src: string) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) });
-  const area = p?.area ?? areaOfStage(stage);
   const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText, area };
   const names = useMemo(() => {
     const m: Record<string, string> = { ...(p?.names ?? {}) };
@@ -370,6 +380,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate, chiudibile = false,
         edit={edit}
         fmt={fmt}
         needsSteps={p?.needs_steps ?? true}
+        gateFacts={area === "project_gate" ? allFacts : undefined}
         factType={factType}
         factTypes={factTypes}
         nameOf={nameOf}
@@ -490,6 +501,7 @@ type TableProps = {
   fmt: Fmt;
   needsSteps: boolean;
   /** Tipo i cui dati si usano nella condizione libera; senza, la condizione non si scrive qui. */
+  gateFacts?: FactInfo[];
   factType?: string;
   /** Senza tipo unico: i tipi coinvolti, di cui si usano i dati comuni. */
   factTypes?: string[];
@@ -504,7 +516,7 @@ type TableProps = {
 };
 
 /** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
-function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = [], nameOf, names, roles, bodies, groups, ambiguous, onChange }: TableProps) {
+function ThresholdTable({ rules, edit, fmt, needsSteps, gateFacts, factType, factTypes = [], nameOf, names, roles, bodies, groups, ambiguous, onChange }: TableProps) {
   const t = useT();
   const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
@@ -512,6 +524,20 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = []
   const canIf = !!factType || factTypes.length > 0;
   return (
     <div className="flex min-w-0 flex-col gap-2">
+      {gateFacts && (
+        <div className="flex flex-col gap-2 rounded-md border border-hair bg-sel/40 p-3 text-[13px]" data-testid="gate-policy">
+          <span>{t("progetti.governance.policyHint")}</span>
+          {edit && <>
+            <label className="flex flex-wrap items-center gap-2 font-semibold">{t("progetti.governance.addPhase")}
+              <Select className="field max-w-full" value="" onChange={(e) => onChange(addPhaseRule(rules, e.target.value))}>
+                <option value="">{t("progetti.governance.newPhase")}</option>
+                {planPhaseNames.map((name) => <option value={name} key={name}>{name}</option>)}
+              </Select>
+            </label>
+            <span className="text-muted">{t("progetti.governance.evidence")}</span>
+          </>}
+        </div>
+      )}
       <table className="block w-full border-collapse text-[13px] md:table">
         <thead className="hidden md:table-header-group">
           <tr>
@@ -527,7 +553,16 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = []
                 <th scope="row" className="block text-left align-top font-semibold md:table-cell md:py-2.5 md:pr-3">
                   {edit && thresholds && !isBare(r.when) ? <BoundEditor rule={r} n={i + 1} fmt={fmt} onChange={(w) => set(i, { ...r, when: w })} /> : edit && hasIf(r.when) ? null : <span>{label}</span>}
                   {edit && canIf && (i < rules.length - 1 || !isBare(r.when)) && (
-                    <IfEditor rule={r} n={i + 1} type={factType} types={factTypes} onChange={(w) => set(i, { ...r, when: w })} />
+                    <IfEditor gateFacts={gateFacts} rule={r} n={i + 1} type={factType} types={factTypes} onChange={(w) => set(i, { ...r, when: w })} />
+                  )}
+                  {edit && gateFacts && hasIf(r.when) && rules.length > 2 && (
+                    <span className="flex gap-2">
+                      {([-1, 1] as const).map((dir) => (
+                        <button key={dir} type="button" className="btn min-h-11 min-w-11" disabled={!r.when.if?.trim() || !rules[i + dir]?.when.if?.trim()}
+                          aria-label={t(dir < 0 ? "progetti.governance.up" : "progetti.governance.down", {n: i + 1})}
+                          onClick={() => onChange(changeOrder(rules, i, dir))}>{dir < 0 ? "↑" : "↓"}</button>
+                      ))}
+                    </span>
                   )}
                   {edit && (thresholds || hasIf(r.when)) && rules.length > 1 && (
                     <button type="button" className="touch-44 mt-1 block text-[12px] font-normal text-muted underline hover:text-danger" onClick={() => onChange(rules.filter((_, j) => j !== i))}>
@@ -573,7 +608,7 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = []
  * La condizione libera di una regola («Solo se la dimensione è grande»): un pulsante la apre, poi si scrive con
  * le frasi del costruttore di condizioni, gli stessi dati delle regole di processo. Si combina con le soglie: tutte vere.
  */
-function IfEditor({ rule, n, type, types = [], onChange }: { rule: Rule; n: number; type?: string; types?: string[]; onChange: (w: Rule["when"]) => void }) {
+function IfEditor({ gateFacts, rule, n, type, types = [], onChange }: { gateFacts?: FactInfo[]; rule: Rule; n: number; type?: string; types?: string[]; onChange: (w: Rule["when"]) => void }) {
   const t = useT();
   const common = useCommonFacts(type ? [] : types);
   if (!hasIf(rule.when)) {
@@ -589,7 +624,7 @@ function IfEditor({ rule, n, type, types = [], onChange }: { rule: Rule; n: numb
         label={t("chi.approva.condizione.titolo", { n })}
         value={rule.when.if ?? ""}
         onChange={(v) => onChange({ ...rule.when, if: v })}
-        {...(type ? { type } : { facts: common.facts, count: common.count })}
+        {...(gateFacts ? { facts: gateFacts } : type ? { type } : { facts: common.facts, count: common.count })}
         empty={t("chi.approva.condizione.vuota")}
       />
       <button

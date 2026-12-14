@@ -2,7 +2,7 @@
 // (web/src/pages/chiApprova/model.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addConditionRule, addThreshold, cleanRules, hasEmptyIf, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
+import { addPhaseRule, changeOrder, addConditionRule, addThreshold, cleanRules, hasEmptyIf, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
 import type { Rule } from "../src/chiApprovaApi.ts";
 
 // Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
@@ -97,4 +97,17 @@ test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza i
   const filled: Rule[] = [{ when: { if: "dimensione: grande" }, steps: [] }, out[1]];
   assert.equal(thresholdLabel(filled, 0, f), "Se dimensione: grande");
   assert.equal(thresholdLabel(filled, 1, f), "chi.approva.soglia.altrimenti");
+});
+
+test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre valida", () => {
+  const base = [{when: {}, steps: [step("sponsor")]}];
+  const first = addPhaseRule(base, "Analisi tecnica");
+  const second = addPhaseRule(first, "Deployment");
+  assert.equal(first[0].when.if, 'fase_piano: "Analisi tecnica"');
+  second[0].steps[0].approvers[0].role = "operations_manager";
+  assert.deepEqual(base[0].steps, [step("sponsor")]);
+  assert.equal(changeOrder(second, 1, -1)[0].when.if, first[0].when.if);
+  assert.equal(changeOrder(second, 1, 1), second);
+  assert.equal(changeOrder(second, 0, -1), second);
+  assert.deepEqual(cleanRules(second).at(-1)?.when, {});
 });

@@ -69,7 +69,9 @@ export function unknownValues(groups: CondGroups, facts: FactInfo[], extra?: Rec
   for (const g of groups)
     for (const r of g) {
       if (r.op !== "is" && r.op !== "isnot") continue;
-      const known = [...(facts.find((f) => f.key === r.fact)?.values ?? []), ...(extra?.[r.fact] ?? [])];
+      const info = facts.find((f) => f.key === r.fact);
+      if (info?.openValues) continue;
+      const known = [...(info?.values ?? []), ...(extra?.[r.fact] ?? [])];
       if (known.length === 0) continue;
       const low = new Set(known.map((k) => k.toLowerCase()));
       for (const v of r.values) if (v.trim() && !low.has(v.trim().toLowerCase())) out.push({ fact: r.fact, value: v.trim(), known });

@@ -40,6 +40,7 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
   const first = phase.route?.entries[0];
+  const preview = (s === "open" || s === "rejected") && !!phase.route?.entries.length;
   const sponsorOnly = phase.route?.entries.length === 1 && first?.role === "sponsor" && !first.excluded && !first.substitutes.length;
   let text: string;
   if (s === "pending") text = deciders.length ? t("progetti.fasi.gate.pendingBy", { names: deciders.join(", ") }) : t("progetti.fasi.gate.pending");
@@ -65,17 +66,27 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
     });
   return (
     <span className="flex flex-col gap-1.5 text-[12.5px]" data-gate={s}>
-      <span className={s === "rejected" ? "text-flag" : s === "approved" ? "" : "text-muted"}>
+      {(!preview || !after || s === "rejected" || sponsorOnly) && <span className={s === "rejected" ? "text-flag" : s === "approved" ? "" : "text-muted"}>
         <span className="font-semibold text-fg">{t("progetti.fasi.gate.label")}:</span> {text}
-      </span>
+      </span>}
+      {phase.gate_context && phase.gate_context !== phase.name && <span className="text-muted">{t("progetti.governance.original", {name: phase.gate_context})}</span>}
+      {phase.change_authorized && <span className="text-ok">{t("progetti.governance.approvedChange")}</span>}
+      {s === "pending" && (phase.gate_steps ?? 0) > 1 && <span>{t("progetti.governance.stage", {n: phase.gate_step ?? 1, total: phase.gate_steps ?? 1})}</span>}
       {phase.gate_comment && (s === "approved" || s === "rejected") && <span className="text-muted">{t("progetti.fasi.gate.comment", { text: phase.gate_comment })}</span>}
       {s === "pending" && <GateWaiting phase={phase} />}
       {phase.waiver && <span>{t("progetti.governance.waiver")} · {phase.waiver}</span>}
       {(s === "open" || s === "rejected") && (sponsorOnly
         ? <span className="text-muted">{first.names.length ? t("progetti.fasi.gate.sponsor", { names: first.names.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
-        : !after || phase.route?.gap
+        : !after || phase.route?.gap || !preview
         ? <DecisionPath route={phase.route} />
-        : <span>{phase.route?.entries.map((d) => d.label).join(" → ") || t("progetti.governance.missing")}</span>)}
+        : <details data-testid="phase-signers" className="min-w-0">
+            <summary className="cursor-pointer py-1 font-semibold text-accent [overflow-wrap:anywhere] max-md:min-h-11" aria-label={t("progetti.governance.details", {name:phase.name})}>
+              {phase.route?.entries.map((d, i, steps) => (
+                <span key={i}>{i > 0 && (steps[i-1].step !== d.step ? " → " : d.mode === "any" ? ` ${t("progetti.governance.or")} ` : " + ")}{d.label}</span>
+              ))}
+            </summary>
+            <DecisionPath route={phase.route} />
+          </details>)}
       {/* L3: l'organo che deciderebbe, la sua prossima seduta e chi ne fa parte, già prima di chiedere il cancello. */}
       {(s === "open" || s === "rejected") && phase.gate_body && (
         <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-organo">

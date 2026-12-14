@@ -2,6 +2,20 @@
 import type { Source } from "../types";
 
 export default {
+  "progetti.governance.phase": "Fase del piano",
+  "progetti.governance.authorized": "Change di produzione già autorizzato",
+  "progetti.governance.approvedChange": "Il change associato al rilascio in produzione è già autorizzato. Resta la verifica di questa fase.",
+  "progetti.governance.policyHint": "La prima regola applicabile decide chi firma. Metti i casi specifici prima di quelli generali. Una fase rinominata mantiene il nome originale per la scelta della regola.",
+  "progetti.governance.addPhase": "Aggiungi una regola per fase",
+  "progetti.governance.newPhase": "Scegli una fase",
+  "progetti.governance.up": "Sposta prima la regola {n}",
+  "progetti.governance.down": "Sposta dopo la regola {n}",
+  "progetti.governance.original": "Regola della fase originale «{name}»",
+  "progetti.governance.details": "Vedi chi firma per {name}",
+  "progetti.governance.evidence": "Per il Deployment il change risulta autorizzato solo con un’unica richiesta collegata, un solo change autorizzato senza condizioni aperte e un unico rilascio in produzione pianificato e valido.",
+  "progetti.governance.groupOne": "Basta una firma del gruppo",
+  "progetti.governance.stage": "Passo {n} di {total}",
+
   "progetti.governance.or": "oppure",
 
   "progetti.governance.eligible": "Può firmare",

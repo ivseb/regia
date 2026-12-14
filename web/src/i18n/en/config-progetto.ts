@@ -23,7 +23,7 @@ export default {
   "config.progetto.fasi.impostazioni": "Project settings",
   "config.progetto.approva.title": "Who approves",
   "config.progetto.approva.nessuna": "No approval rule for project phase gates and change requests.",
-  "config.progetto.approva.cancelloNota": "Applies to every phase that has a gate.",
+  "config.progetto.approva.cancelloNota": "The first matching phase and project rule determines the order of approval. Pending decisions keep their original steps.",
   "config.progetto.approva.passo": "Step {n}",
   "config.progetto.approva.entro": { zero: "No deadline", one: "Decided within 1 working day", other: "Decided within {count} working days" },
   "config.progetto.approva.senzaScadenza": "No deadline to decide",

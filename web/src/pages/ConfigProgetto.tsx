@@ -179,7 +179,13 @@ function Approva({ v, entries }: { v: ProgettoView; entries: Entries }) {
 
 function Iter({ p }: { p: PolicyDetail }) {
   const t = useT();
-  const fmt: Fmt = { say, money: (c) => moneyExact(c), kind: p.thresholds, context: p.rules.rules };
+  const { facts } = useTypeFacts(p.fact_type || undefined);
+  const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
+  if (p.area === "project_gate") {
+    names.fase_piano = t("progetti.governance.phase");
+    names.change_autorizzato = t("progetti.governance.authorized");
+  }
+  const fmt: Fmt = { say, money: (c) => moneyExact(c), kind: p.thresholds, context: p.rules.rules, ifText: (src) => phrase(src, names) };
   const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("chi.approva.nonTrovato");
   return (
     <div className="flex flex-col gap-1.5" data-testid={`progetto-iter-${p.area}`}>

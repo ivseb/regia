@@ -280,3 +280,22 @@ export function addConditionRule(rules: Rule[]): Rule[] {
   out.splice(Math.max(out.length - 1, 0), 0, { when: { if: "" }, steps });
   return out;
 }
+
+// La regola è inserita prima dei casi generali. Le firme della regola di
+// chiusura vengono copiate nella bozza e restano modificabili.
+export const planPhaseNames = ["Requisiti", "Analisi funzionale", "Analisi tecnica", "Sviluppo", "Test e accettazione", "Deployment", "Verifiche post-deployment"];
+export function addPhaseRule(rules: Rule[], phase: string): Rule[] {
+  if (!planPhaseNames.includes(phase)) return rules;
+  const next = addConditionRule(rules);
+  const [created] = next.splice(Math.max(0, next.length - 2), 1);
+  created.when.if = `fase_piano: "${phase}"`;
+  return [created, ...next];
+}
+
+export function changeOrder(rules: Rule[], at: number, by: -1 | 1): Rule[] {
+  const to = at + by;
+  if (!rules[at]?.when.if?.trim() || !rules[to]?.when.if?.trim()) return rules;
+  const next = [...rules];
+  [next[at], next[to]] = [next[to], next[at]];
+  return next;
+}
