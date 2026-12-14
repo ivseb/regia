@@ -18,9 +18,12 @@ import (
 )
 
 type DiagramNode struct {
-	ID string  `json:"id"`
-	X  float64 `json:"x"`
-	Y  float64 `json:"y"`
+	Title string  `json:"title,omitempty"`
+	Shape string  `json:"shape,omitempty"`
+	Group string  `json:"group,omitempty"`
+	ID    string  `json:"id"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
 }
 
 type DiagramNote struct {
@@ -32,8 +35,9 @@ type DiagramNote struct {
 }
 
 type DiagramLayout struct {
-	Nodes []DiagramNode `json:"nodes"`
-	Notes []DiagramNote `json:"notes"`
+	Proposals []DraftEdge   `json:"proposals,omitempty"`
+	Nodes     []DiagramNode `json:"nodes"`
+	Notes     []DiagramNote `json:"notes"`
 	// EdgeTypes: tipi di relazione da mostrare (vuoto = tutti).
 	EdgeTypes []string `json:"edge_types,omitempty"`
 	// C4: specifica dei diagrammi C4 generati (c4.go); in quel caso i nodi vengono dal modello.
@@ -62,6 +66,8 @@ type Diagram struct {
 
 // DiagramView è il diagramma con i dati attuali dei suoi nodi e gli archi tra di loro.
 type DiagramView struct {
+	Revisions []Revision   `json:"revisions,omitempty"`
+	Refs      []DiagramRef `json:"refs,omitempty"`
 	Diagram
 	Nodes     []Node     `json:"nodes"`
 	Edges     []Edge     `json:"edges"`
@@ -128,6 +134,9 @@ func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.ErrNotFound
 	}
 	v := &DiagramView{Diagram: list[0]}
+	if err := s.additions(ctx, tx, actor, v); err != nil {
+		return nil, err
+	}
 	if c := v.Layout.C4; c != nil {
 		v.Nodes, v.Edges, v.EdgeTypes = []Node{}, []Edge{}, []EdgeType{}
 		if v.C4, err = s.c4Model(ctx, tx, c); err != nil {
@@ -135,10 +144,7 @@ func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return v, nil
 	}
-	ids := make([]string, 0, len(v.Layout.Nodes))
-	for _, n := range v.Layout.Nodes {
-		ids = append(ids, n.ID)
-	}
+	ids := v.Layout.catalogueIDs()
 	g, err := loadGraph(ctx, tx, ids)
 	if err != nil {
 		return nil, err
@@ -168,6 +174,7 @@ func errC4Generate() error {
 }
 
 type DiagramInput struct {
+	Ref         string         `json:"ref"` // solo alla creazione, per collegare il lavoro nella stessa transazione
 	Name        *string        `json:"name"`
 	Kind        *string        `json:"kind"`
 	Description *string        `json:"description"`
@@ -205,7 +212,15 @@ func (in *DiagramInput) validate() error {
 		nodes := l.Nodes[:0]
 		for _, n := range l.Nodes {
 			n.ID = strings.ToLower(n.ID)
-			if !uuidRe.MatchString(n.ID) {
+			n.Title = strings.TrimSpace(n.Title)
+			if len(n.Group) > 80 {
+				return engine.InvalidValue("group", "gruppo troppo lungo")
+			}
+			if strings.HasPrefix(n.ID, "p-") {
+				if !uuidRe.MatchString(n.ID[2:]) || n.Title == "" || len(n.Title) > 180 || (n.Shape != "application" && n.Shape != "database" && n.Shape != "service" && n.Shape != "actor" && n.Shape != "process") {
+					return engine.InvalidValue("layout", "controlla la forma proposta")
+				}
+			} else if !uuidRe.MatchString(n.ID) || n.Shape != "" || n.Title != "" {
 				return engine.InvalidValue("layout", "nodo %q non valido", n.ID)
 			}
 			if seen[n.ID] {
@@ -218,6 +233,9 @@ func (in *DiagramInput) validate() error {
 			nodes = append(nodes, n)
 		}
 		l.Nodes = nodes
+		if err := l.validateProposals(seen); err != nil {
+			return err
+		}
 		for i := range l.Notes {
 			nt := &l.Notes[i]
 			nt.Text = strings.TrimSpace(nt.Text)
@@ -262,9 +280,9 @@ func checkNodes(ctx context.Context, tx pgx.Tx, l *DiagramLayout) error {
 	if l == nil || len(l.Nodes) == 0 {
 		return nil
 	}
-	ids := make([]string, len(l.Nodes))
-	for i, n := range l.Nodes {
-		ids[i] = n.ID
+	ids := l.catalogueIDs()
+	if len(ids) == 0 {
+		return nil
 	}
 	var found int
 	if err := tx.QueryRow(ctx, `select count(*) from elements where id = any($1::uuid[]) and deleted_at is null`, ids).Scan(&found); err != nil {
@@ -293,7 +311,7 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
-	if isC4Kind(*in.Kind) && in.Layout.C4 == nil {
+	if isC4Kind(*in.Kind) != (in.Layout.C4 != nil) {
 		return nil, errC4Generate()
 	}
 	if err := checkNodes(ctx, tx, in.Layout); err != nil {
@@ -308,6 +326,9 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, map[string]any{"nodes": len(in.Layout.Nodes)}); err != nil {
 		return nil, err
+	}
+	if in.Ref != "" {
+		return s.ActOnDiagram(ctx, tx, actor, id, DiagramAction{Action: "link", Version: 1, Ref: in.Ref})
 	}
 	return s.DiagramView(ctx, tx, actor, id)
 }
@@ -338,8 +359,12 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrConflict
 	}
 	// Un diagramma libero non diventa C4 cambiando il tipo: il C4 si genera dall'elemento.
-	if in.Kind != nil && *in.Kind != kind && isC4Kind(*in.Kind) {
+	if (in.Kind != nil && *in.Kind != kind && (isC4Kind(*in.Kind) || isC4Kind(kind))) || (in.Layout != nil && (in.Layout.C4 != nil) != isC4Kind(kind)) {
 		return nil, errC4Generate()
+	}
+	if _, err = tx.Exec(ctx, `insert into diagram_revisions (tenant_id,diagram_id,version,name,kind,description,layout,updated_at,updated_by)
+ select tenant_id,id,version,name,kind,coalesce(description,''),layout,updated_at,updated_by from diagrams where id=$1`, id); err != nil {
+		return nil, err
 	}
 	var layout any
 	if in.Layout != nil {

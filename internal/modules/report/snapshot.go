@@ -242,7 +242,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	rows, err = tx.Query(ctx, `
 		with imp as (
 			select e.id, coalesce(e.ref, '') as key, ap.title as app
-			from ext_impact x
+			from delivery_impacts x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -441,7 +441,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	b.Reset()
 	rows, err := tx.Query(ctx, `
 		select '- ' || coalesce(e.ref, '') || ' ' || ap.title || ': ' || coalesce(o.name, '')
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -466,7 +466,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 		select '- ' || coalesce(e.ref, '') || ' ' || ap.title
 		       || case when e.start_at > $2 then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
 		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id

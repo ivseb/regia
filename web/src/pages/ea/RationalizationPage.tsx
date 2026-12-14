@@ -55,7 +55,7 @@ export function RationalizationPage() {
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   return (
     <EaPage active="razionalizzazione" title={t("altro.ea.rat.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.ea.rat.intro")}</p>
+      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.ratMsg")}</p>
       <ErrorNote error={r.error} />
       {d && (
         <>

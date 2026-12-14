@@ -66,7 +66,7 @@ func normCriticality(s string) (string, bool) {
 	return "", s == ""
 }
 
-var changeKinds = map[string]string{"new": "nuova", "change": "modifica", "config": "configurazione", "decommission": "dismissione", "none": "nessuna"}
+var changeKinds = map[string]string{"new": "nuova", "change": "modifica", "config": "configurazione", "decommission": "dismissione", "none": "nessuna", "verify": "solo verifica", "pending": "da valutare"}
 
 // ---------------------------------------------------------------------------
 // Team

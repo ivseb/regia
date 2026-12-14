@@ -381,6 +381,7 @@ export function NewDependency({ types, from, onDone }: { types: RelationType[]; 
           </Select>
         </label>
       </div>
+      {source&&target&&<div className="rounded border border-hair p-3 text-[13px]"><strong>{nodes.find(n=>n.id===source)?.name} · {rt.outward_name} · {nodes.find(n=>n.id===target)?.name}</strong><div>{DIRECTIONS[rt.impact_direction]} · {t("altro.regia.registerEffect")}</div></div>}
       {rt.attrs_schema && rt.attrs_schema.fields.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
           <AttrInputs fields={rt.attrs_schema.fields} value={attrs} onChange={setAttrs} idPrefix={`nuova-${rt.key}`} />

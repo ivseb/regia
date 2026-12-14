@@ -29,6 +29,9 @@ import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { AnnullaRegistrazione, CollegaChange, RegistrazioneAnnullata } from "./devsecops/CorreggiRilascio";
 import { ReleaseChangesSection } from "./RilascioCosa";
+import { RelatedDiagrams } from "./ea/Proposal";
+import { useMe } from "../shell";
+import { moduleOn } from "../modules";
 import { ManualNote, NextStepBox } from "./RilascioPianificato";
 
 const GROUPS = NOTE_GROUPS;
@@ -72,6 +75,8 @@ export function ReleasePage({ id }: { id: string }) {
   const t = useT();
   const q = useQuery({ queryKey: ["release", id], queryFn: () => rilasciApi.release(id), retry: false });
   const d = q.data;
+  const me = useMe();
+  const source = d?.release.change ?? d?.plan?.change;
   const planned = d?.plan && d.plan.status !== "released";
   const title = d ? releaseName(d.release.service, d.release.version) : t("rilasci.titolo");
   return (
@@ -81,6 +86,8 @@ export function ReleasePage({ id }: { id: string }) {
         <Link to="/rilasci" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">{t("ondata.rilasci.tutti")}</Link>
         {q.isPending && <Loading className="m-0 text-muted" />}
         {q.error != null && <ErrorNote error={q.error} />}
+        {source && moduleOn(me.data, "architecture") &&
+          [source.request_key, source.element_key].map(ref => ref && <RelatedDiagrams key={ref} refKey={ref} via />)}
         {d && <ReleaseBody d={d} id={id} />}
       </div>
     </>

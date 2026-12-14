@@ -134,7 +134,7 @@ func (s *Service) eaAppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 
 func (s *Service) eaImpactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	var appID string
-	err := tx.QueryRow(ctx, `select application_id from ext_impact where element_id = $1`, el.ID).Scan(&appID)
+	err := tx.QueryRow(ctx, `select application_id from scope_impacts where element_id = $1`, el.ID).Scan(&appID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}

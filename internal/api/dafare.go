@@ -885,7 +885,7 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, full bool) ([]todoImpact, error) {
 	// Se il membro non ha impatti, evitiamo di pianificare i join sul catalogo e
 	// sulle richieste. La verifica riguarda sia i referenti che i gruppi e i team.
-	const impactRoles = `from ext_impact x
+	const impactRoles = `from delivery_impacts x
         left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
         where (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		               where sh.element_id = x.element_id and sh.tenant_id=x.tenant_id and ro.key in ('team_lead', 'technical_analyst')

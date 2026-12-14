@@ -198,6 +198,7 @@ function wrap(s: string, max: number, lines: number): string[] {
   return out;
 }
 
+import { RecordPanel, useDiagramAction } from "./Proposal";
 export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload: () => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -209,6 +210,9 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
   const [name, setName] = useState(diagram.name);
   const [description, setDescription] = useState(diagram.description);
   const [version, setVersion] = useState(diagram.version);
+ const action=useDiagramAction(diagram,version,onReload);
+ const fork=useMutation({mutationFn:()=>eaApi.createDiagram({name:t("altro.regia.variant")+" · "+diagram.name,kind:"free",layout:{notes:[],nodes:model.nodes.filter(n=>n.id.startsWith("e:")).map(n=>({id:n.id.slice(2),...posOf(n.id)}))}}),
+ onSuccess:d=>{qc.invalidateQueries({queryKey:["ea","diagrams"]});nav({to:"/architettura/diagrammi/$id",params:{id:d.id}})}});
   const [dirty, setDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState<"link" | "tech" | null>(null);
@@ -268,7 +272,7 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
     mutationFn: (next?: DiagramLayout) => eaApi.updateDiagram(diagram.id, { name, description, layout: next ?? layout, version }),
     onSuccess: (d) => {
       setDirty(false);
-      setVersion(d.version);
+      setVersion(d.version);qc.setQueryData(["ea","diagram",d.id],d);
       if (d.c4) setModel(d.c4);
       setLayout(d.layout);
       setActors(d.layout.c4?.actors ?? []);
@@ -361,7 +365,9 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
           </p>
         )}
         {!conflict && <ErrorNote error={save.error} />}
-        <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7"><span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
+ {canWrite&&<button className="btn" title={t("altro.regia.forkHelp")} disabled={dirty||save.isPending||fork.isPending} onClick={()=>fork.mutate()}>{t("altro.regia.clone")}</button>}<ErrorNote error={fork.error}/></div>
+ <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
           <svg
             ref={vp.svgRef}
@@ -419,6 +425,7 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
         {model.missing && <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("altro.ea.c4.rootMissing")}</p>}
       </div>
       <aside className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5" aria-label={t("altro.ea.c4.panel")}>
+ <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty||save.isPending}/>
         <SectionTitle>{t("altro.ea.c4.title")}</SectionTitle>
         {canWrite ? (
           <>

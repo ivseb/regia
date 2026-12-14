@@ -1,6 +1,7 @@
 // Diagrammi (replica/architettura-ea.md §6): viste salvate del grafo con le posizioni
 // fissate dall'utente e le annotazioni. Nomi, dati e collegamenti arrivano sempre dal
 // grafo: se un'applicazione cambia nome, il diagramma lo mostra. Export SVG e PNG.
+import { nextPosition, Proposal, RecordPanel, useDiagramAction } from "./Proposal";
 import { Select } from "../../select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -9,9 +10,30 @@ import { ApiError } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
 import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../../ui";
-import { canWriteEA, eaApi, type C4Level, type DiagramLayout, type DiagramNote, type DiagramView, type EdgeType, type GraphNode } from "../../eaApi";
+import {
+  canWriteEA,
+  eaApi,
+  type C4Level,
+  type DiagramLayout,
+  type DiagramNote,
+  type DiagramView,
+  type EdgeType,
+  type GraphNode,
+} from "../../eaApi";
 import { forceLayout, short, type Pos } from "./graphModel";
-import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, fileName, nodeFill, shapePath, useViewport, type ColorMode } from "./canvas";
+import {
+  COLOR_MODES,
+  LEGENDS,
+  NODE_R,
+  edgeDash,
+  exportPNG,
+  exportSVG,
+  fileName,
+  nodeFill,
+  shapePath,
+  useViewport,
+  type ColorMode,
+} from "./canvas";
 import { EaPage } from "./tabs";
 import { C4Editor } from "./c4";
 import { useT } from "../../i18n/react";
@@ -72,7 +94,9 @@ export function DiagramsPage() {
   const [genLevel, setGenLevel] = useState<C4Level>("context");
   const [genError, setGenError] = useState<"element" | null>(null);
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
-  const roots = (graph.data?.nodes ?? []).filter((n) => n.type === "application" || n.type === "logical_asset").sort((a, b) => a.name.localeCompare(b.name));
+  const roots = (graph.data?.nodes ?? [])
+    .filter((n) => n.type === "application" || n.type === "logical_asset")
+    .sort((a, b) => a.name.localeCompare(b.name));
   const rootNode = roots.find((n) => n.id === root);
   const allowed = (l: C4Level) => !rootNode || C4_ROOTS[l].includes(rootNode.type);
   const onDone = (d: { id: string }) => {
@@ -94,7 +118,7 @@ export function DiagramsPage() {
   };
   return (
     <EaPage active="diagrammi" title={t("altro.ea.diag.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.ea.diag.intro")}</p>
+      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.intro")}</p>
       {canWrite && (
         <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
           <form
@@ -141,7 +165,15 @@ export function DiagramsPage() {
                 const ok = allowed(l);
                 return (
                   <label key={l} className={`flex items-start gap-2 ${ok ? "cursor-pointer" : "cursor-not-allowed text-muted"}`}>
-                    <input type="radio" name="c4-livello" className="mt-1" value={l} checked={genLevel === l} disabled={!ok} onChange={() => setGenLevel(l)} />
+                    <input
+                      type="radio"
+                      name="c4-livello"
+                      className="mt-1"
+                      value={l}
+                      checked={genLevel === l}
+                      disabled={!ok}
+                      onChange={() => setGenLevel(l)}
+                    />
                     <span className="min-w-0">
                       <span className="font-medium">{LEVEL_TEXT[l].name}</span>
                       {!ok && <span className="text-[12.5px]"> · {LEVEL_TEXT[l].only}</span>}
@@ -173,10 +205,16 @@ export function DiagramsPage() {
             <h2 id="diag-mano" className="m-0 text-[15px] font-bold">
               {t("altro.c4g.hand.title")}
             </h2>
-            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.c4g.hand.intro")}</p>
+            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.regia.freeHelp")}</p>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("altro.c4g.hand.name")}</span>
-              <input className="field" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("altro.c4g.hand.namePh")} />
+              <input
+                className="field"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("altro.c4g.hand.namePh")}
+              />
             </label>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("altro.c4g.hand.kind")}</span>
@@ -203,10 +241,18 @@ export function DiagramsPage() {
       <table className="w-full max-w-4xl border-collapse">
         <thead>
           <tr className="label h-9 text-left">
-            <th scope="col" className="border-b-2 border-rule pr-3">{t("altro.ea.diag.colDiagram")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.diag.kind")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3 text-right">{t("altro.ea.diag.colItems")}</th>
-            <th scope="col" className="border-b-2 border-rule pl-3">{t("altro.ea.diag.colUpdated")}</th>
+            <th scope="col" className="border-b-2 border-rule pr-3">
+              {t("altro.ea.diag.colDiagram")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("altro.ea.diag.kind")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3 text-right">
+              {t("altro.ea.diag.colItems")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule pl-3">
+              {t("altro.ea.diag.colUpdated")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -283,12 +329,25 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
-  const [draft, setDraft] = useState<Draft>({ layout: diagram.layout, name: diagram.name, description: diagram.description, kind: diagram.kind });
+  const [draft, setDraft] = useState<Draft>({
+    layout: diagram.layout,
+    name: diagram.name,
+    description: diagram.description,
+    kind: diagram.kind,
+  });
   const [dirty, setDirty] = useState(false);
+  const latest = useRef(draft);
+  latest.current = draft;
   const [selected, setSelected] = useState<string | null>(null);
   const [colorMode, setColorMode] = useState<ColorMode>("criticita");
   const [adding, setAdding] = useState("");
   const [version, setVersion] = useState(diagram.version);
+  const [mode, setMode] = useState(
+    diagram.layout.nodes.length && !diagram.layout.proposals?.length && !diagram.layout.nodes.some((n) => n.shape) ? "catalog" : "draft",
+  );
+  const action = useDiagramAction(diagram, version, onReload);
+  const shownNodes = draft.layout.nodes.filter((n) => mode !== "catalog" || !n.shape);
+  const proposals = mode === "catalog" ? [] : (draft.layout.proposals ?? []);
 
   // Dati dei nodi: quelli del diagramma, più quelli del grafo per i nodi appena aggiunti.
   const nodeData = useMemo(() => {
@@ -296,7 +355,10 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
     for (const n of graph.data?.nodes ?? []) if (!m.has(n.id)) m.set(n.id, n);
     return m;
   }, [diagram.nodes, graph.data]);
-  const edgeTypes = useMemo(() => new Map<string, EdgeType>((graph.data?.edge_types ?? diagram.edge_types).map((et) => [et.key, et])), [graph.data, diagram.edge_types]);
+  const edgeTypes = useMemo(
+    () => new Map<string, EdgeType>((graph.data?.edge_types ?? diagram.edge_types).map((et) => [et.key, et])),
+    [graph.data, diagram.edge_types],
+  );
   const pos = useMemo(() => new Map(draft.layout.nodes.map((n) => [n.id, { x: n.x, y: n.y }])), [draft.layout.nodes]);
   const shownTypes = draft.layout.edge_types ?? [];
   const edges = useMemo(() => {
@@ -305,7 +367,11 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
   }, [graph.data, diagram.edges, pos, shownTypes]);
 
   const update = (fn: (l: DiagramLayout) => DiagramLayout) => {
-    setDraft((d) => ({ ...d, layout: fn(d.layout) }));
+    setDraft((d) => {
+      const layout = fn(d.layout);
+      const ids = new Set(layout.nodes.map((n) => n.id));
+      return { ...d, layout: { ...layout, proposals: layout.proposals?.filter((e) => ids.has(e.source) && ids.has(e.target)) } };
+    });
     setDirty(true);
   };
   const moving = useRef<{ id: string; p: Pos } | null>(null);
@@ -337,10 +403,11 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
   }, [pos, draft.layout.notes, vp]);
 
   const save = useMutation({
-    mutationFn: () => eaApi.updateDiagram(diagram.id, { ...draft, version }),
-    onSuccess: (d) => {
-      setDirty(false);
+    mutationFn: (sent: Draft) => eaApi.updateDiagram(diagram.id, { ...sent, version }),
+    onSuccess: (d, sent) => {
+      setDirty(latest.current !== sent);
       setVersion(d.version);
+      qc.setQueryData(["ea", "diagram", d.id], d);
       qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
     },
   });
@@ -360,7 +427,7 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
   const addNode = (id: string) => {
     if (pos.has(id)) return;
     const c = center();
-    update((l) => ({ ...l, nodes: [...l.nodes, { id, x: Math.round(c.x + (l.nodes.length % 5) * 30), y: Math.round(c.y) }] }));
+    update((l) => ({ ...l, nodes: [...l.nodes, { id, ...nextPosition(l.nodes, c) }] }));
   };
   const addNeighbors = (id: string) => {
     const p = pos.get(id) ?? center();
@@ -383,15 +450,15 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
     const ids = draft.layout.nodes.map((n) => n.id).sort();
     const p = forceLayout(
       ids,
-      edges.map((e) => [e.source, e.target] as [string, string]),
-      { k: 110 },
+      [...edges, ...(draft.layout.proposals ?? [])].map((e) => [e.source, e.target] as [string, string]),
+      { k: draft.layout.nodes.some((n) => n.shape) ? 235 : 110 },
     );
     update((l) => ({ ...l, nodes: l.nodes.map((n) => ({ ...n, ...(p.get(n.id) ?? {}) })) }));
     requestAnimationFrame(() => vp.fit(p.values(), 1.2));
   };
   const selNode = selected && !selected.startsWith("nota:") ? nodeData.get(selected) : undefined;
   const selNote = selected?.startsWith("nota:") ? draft.layout.notes.find((n) => n.id === selected.slice(5)) : undefined;
-  const missing = draft.layout.nodes.filter((n) => !nodeData.has(n.id)).length;
+  const missing = draft.layout.nodes.filter((n) => !n.shape && !nodeData.has(n.id)).length;
 
   return (
     <div className="flex min-w-0 flex-col lg:flex-row">
@@ -420,14 +487,24 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(extent(pos, draft.layout.notes), 1.2)}>
               {t("altro.ea.diag.fit")}
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+            >
               SVG
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+            >
               PNG
             </button>
             {canWrite && (
-              <button className="btn btn-primary px-3 py-1" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              <button
+                className="btn btn-primary px-3 py-1"
+                disabled={!dirty || save.isPending || action.isPending}
+                onClick={() => save.mutate(draft)}
+              >
                 {dirty ? t("altro.ea.diag.save") : t("altro.ea.diag.saved")}
               </button>
             )}
@@ -448,12 +525,32 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
           </p>
         )}
         {!conflict && <ErrorNote error={save.error} />}
+        <div className="px-4 pb-2 md:px-7">
+          <div role="group" aria-label={t("altro.regia.modes")} className="flex flex-wrap gap-1">
+            {(["catalog", "draft", "compare"] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                className={mode === m ? "btn btn-primary" : "btn"}
+                onClick={() => {
+                  setSelected(null);
+                  setMode(m);
+                }}
+              >
+                {t(m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare")}
+              </button>
+            ))}
+          </div>
+          <p className="mb-0 mt-1 text-[13px] text-muted">
+            {t(mode === "catalog" ? "altro.regia.liveExplain" : mode === "draft" ? "altro.regia.designExplain" : "altro.regia.compareExplain")}
+          </p>
+        </div>
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)]">
           <svg
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans"
             role="img"
-            aria-label={t("altro.ea.diag.ariaDiagram", { name: draft.name, count: draft.layout.nodes.length })}
+            aria-label={t("altro.ea.diag.ariaDiagram", { name: draft.name, count: shownNodes.length })}
             {...vp.bind}
           >
             <g ref={vp.gRef}>
@@ -471,7 +568,15 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                 const label = e.type === "_parent" ? t("altro.ea.diag.partOf") : (et?.outward_name ?? e.type);
                 return (
                   <g key={e.id}>
-                    <line x1={a.x} y1={a.y} x2={ex} y2={ey} className={hot ? "stroke-accent" : "stroke-muted"} strokeWidth={hot ? 2 : 1.2} strokeDasharray={edgeDash(et?.category)} />
+                    <line
+                      x1={a.x}
+                      y1={a.y}
+                      x2={ex}
+                      y2={ey}
+                      className={hot ? "stroke-accent" : "stroke-muted"}
+                      strokeWidth={hot ? 2 : 1.2}
+                      strokeDasharray={edgeDash(et?.category)}
+                    />
                     <polygon
                       points={`${ex},${ey} ${ex - (dx / len) * 9 - (dy / len) * 4.5},${ey - (dy / len) * 9 + (dx / len) * 4.5} ${ex - (dx / len) * 9 + (dy / len) * 4.5},${ey - (dy / len) * 9 - (dx / len) * 4.5}`}
                       className={hot ? "fill-accent" : "fill-muted"}
@@ -484,12 +589,85 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                   </g>
                 );
               })}
-              {draft.layout.nodes.map((dn) => {
+              {proposals.map((e) => {
+                const a = posOf(e.source),
+                  b = posOf(e.target);
+                if (!a || !b) return null;
+                const theta = Math.atan2(b.y - a.y, b.x - a.x);
+                const end = e.target.startsWith("p-") ? Math.min(65 / Math.abs(Math.cos(theta)), 30 / Math.abs(Math.sin(theta))) : NODE_R + 6;
+                const len = Math.max(0, Math.hypot(b.x - a.x, b.y - a.y) - end);
+                return (
+                  <g key={e.source + "-" + e.target}>
+                    <g transform={`translate(${a.x} ${a.y}) rotate(${(theta * 180) / Math.PI})`}>
+                      <line x2={len} strokeWidth={2} strokeDasharray="7 4" className="stroke-flag" />
+                      <path d={`M${len} 0 l-10 -5 v10 Z`} className="fill-flag" />
+                    </g>
+                    <text
+                      x={(a.x + b.x) / 2 + (Math.abs(b.x - a.x) < 145 ? 9 : 0)}
+                      y={(a.y + b.y) / 2 - 7}
+                      textAnchor={Math.abs(b.x - a.x) < 145 ? "start" : "middle"}
+                      className="fill-flag text-[12px] font-semibold"
+                    >
+                      {short(e.label, 25)}
+                    </text>
+                  </g>
+                );
+              })}
+              {shownNodes.map((dn) => {
                 const n = nodeData.get(dn.id);
                 const p = posOf(dn.id)!;
                 const isSel = selected === dn.id;
+                if (dn.shape)
+                  return (
+                    <g
+                      key={dn.id}
+                      data-id={dn.id}
+                      data-pos={`${p.x},${p.y}`}
+                      transform={`translate(${p.x} ${p.y})`}
+                      className={canWrite ? "cursor-move" : "cursor-pointer"}
+                    >
+                      <title>{dn.title}</title>
+                      <rect
+                        x={-64}
+                        y={-29}
+                        width={128}
+                        height={58}
+                        rx={dn.shape === "actor" ? 29 : dn.shape === "service" ? 16 : 6}
+                        strokeWidth={isSel ? 3 : 2}
+                        strokeDasharray="6 3"
+                        className={isSel ? "fill-bg stroke-accent" : "fill-bg stroke-flag"}
+                      />
+                      {dn.shape === "database" && <path d="M-61 -20 Q0 -10 61 -20" className="fill-none stroke-flag" />}
+                      <text textAnchor="middle" y={-2} className="fill-fg text-[12px] font-semibold">
+                        {short(dn.title ?? "", 18)}
+                      </text>
+                      <text textAnchor="middle" y={15} className="fill-muted text-[10px]">
+                        {short(
+                          dn.group ||
+                            t(
+                              dn.shape === "actor"
+                                ? "altro.regia.role"
+                                : dn.shape === "service"
+                                  ? "altro.regia.service"
+                                  : dn.shape === "process"
+                                    ? "altro.regia.process"
+                                    : dn.shape === "database"
+                                      ? "altro.regia.db"
+                                      : "altro.regia.app",
+                            ),
+                          21,
+                        )}
+                      </text>
+                    </g>
+                  );
                 return (
-                  <g key={dn.id} data-id={dn.id} data-pos={`${p.x},${p.y}`} transform={`translate(${p.x} ${p.y})`} className={canWrite ? "cursor-move" : "cursor-pointer"}>
+                  <g
+                    key={dn.id}
+                    data-id={dn.id}
+                    data-pos={`${p.x},${p.y}`}
+                    transform={`translate(${p.x} ${p.y})`}
+                    className={canWrite ? "cursor-move" : "cursor-pointer"}
+                  >
                     <circle r={NODE_R * 2} className="fill-transparent" />
                     {n?.dora && <path d={shapePath(n.type, NODE_R + 4)} className="fill-none stroke-flag" strokeWidth={2} />}
                     <path
@@ -497,7 +675,11 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                       className={`${n ? nodeFill(n, colorMode) : "fill-hair"} ${isSel ? "stroke-accent" : "stroke-bg"}`}
                       strokeWidth={isSel ? 4 : 1.5}
                     />
-                    <text y={NODE_R + 15} textAnchor="middle" className={`text-[12px] ${n ? "fill-fg" : "fill-danger"} ${isSel ? "font-bold" : "font-medium"}`}>
+                    <text
+                      y={NODE_R + 15}
+                      textAnchor="middle"
+                      className={`text-[12px] ${n ? "fill-fg" : "fill-danger"} ${isSel ? "font-bold" : "font-medium"}`}
+                    >
                       {n ? short(n.name, 30) : t("altro.ea.diag.gone")}
                     </text>
                     {n && (
@@ -510,7 +692,13 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                 );
               })}
               {draft.layout.notes.map((nt) => (
-                <NoteShape key={nt.id} note={nt} pos={posOf(`nota:${nt.id}`) ?? nt} selected={selected === `nota:${nt.id}`} canWrite={canWrite} />
+                <NoteShape
+                  key={nt.id}
+                  note={nt}
+                  pos={posOf(`nota:${nt.id}`) ?? nt}
+                  selected={selected === `nota:${nt.id}`}
+                  canWrite={canWrite}
+                />
               ))}
             </g>
           </svg>
@@ -525,8 +713,10 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
             ))}
           </div>
         </div>
-        {draft.layout.nodes.length === 0 && (
-          <p className="m-0 px-4 py-2 text-muted md:px-7">{canWrite ? t("altro.ea.diag.emptyDiagram") : t("altro.ea.diag.emptyDiagramNoPerm")}</p>
+        {shownNodes.length === 0 && (
+          <p className="m-0 px-4 py-2 text-muted md:px-7">
+            {mode === "catalog" ? t("altro.regia.noSaved") : canWrite ? t("altro.regia.emptyManual") : t("altro.ea.diag.emptyDiagramNoPerm")}
+          </p>
         )}
         {(missing > 0 || diagram.missing > 0) && (
           <p className="m-0 px-4 py-2 text-[12.5px] text-flag md:px-7">
@@ -534,8 +724,24 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
           </p>
         )}
       </div>
-      <aside className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5" aria-label={t("altro.ea.diag.panel")}>
-        {canWrite ? (
+      <aside
+        className="flex w-full min-w-0 shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5 lg:max-h-[calc(100vh-160px)] lg:overflow-y-auto"
+        aria-label={t("altro.ea.diag.panel")}
+      >
+        <Proposal
+          layout={draft.layout}
+          update={update}
+          center={center}
+          nodeData={nodeData}
+          selected={selected}
+          select={setSelected}
+          edit={canWrite}
+          action={action}
+          mode={mode}
+          dirty={dirty || save.isPending}
+        />
+        <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty || save.isPending} />
+        {canWrite && mode !== "compare" ? (
           <>
             <SectionTitle>{t("altro.ea.diag.single")}</SectionTitle>
             <label className="flex flex-col gap-1">
@@ -582,7 +788,9 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
               onSubmit={(e) => {
                 e.preventDefault();
                 const q = adding.trim().toLowerCase();
-                const n = [...(graph.data?.nodes ?? [])].find((x) => x.name.toLowerCase() === q || x.key.toLowerCase() === q || x.code?.toLowerCase() === q);
+                const n = [...(graph.data?.nodes ?? [])].find(
+                  (x) => x.name.toLowerCase() === q || x.key.toLowerCase() === q || x.code?.toLowerCase() === q,
+                );
                 if (n) {
                   addNode(n.id);
                   setSelected(n.id);
@@ -594,7 +802,14 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                 {t("altro.ea.diag.addItem")}
               </label>
               <div className="flex gap-2">
-                <input id="ea-aggiungi" className="field min-w-0 flex-1" list="ea-diag-nodi" value={adding} onChange={(e) => setAdding(e.target.value)} placeholder={t("altro.ea.diag.addPlaceholder")} />
+                <input
+                  id="ea-aggiungi"
+                  className="field min-w-0 flex-1"
+                  list="ea-diag-nodi"
+                  value={adding}
+                  onChange={(e) => setAdding(e.target.value)}
+                  placeholder={t("altro.ea.diag.addPlaceholder")}
+                />
                 <button className="btn">{t("altro.ea.diag.add")}</button>
               </div>
               <datalist id="ea-diag-nodi">
@@ -614,7 +829,10 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                 onClick={() => {
                   const c = center();
                   const id = `n${Date.now().toString(36)}`;
-                  update((l) => ({ ...l, notes: [...l.notes, { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("altro.ea.diag.defaultNote") }] }));
+                  update((l) => ({
+                    ...l,
+                    notes: [...l.notes, { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("altro.ea.diag.defaultNote") }],
+                  }));
                   setSelected(`nota:${id}`);
                 }}
               >
@@ -655,7 +873,11 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
             <SectionTitle>{t("altro.ea.diag.single")}</SectionTitle>
             {diagram.description && <Markdown text={diagram.description} />}
             <p className="m-0 text-[12.5px] text-muted">
-              {t("altro.ea.diag.summary", { kind: KINDS[diagram.kind] ?? diagram.kind, count: diagram.layout.nodes.length, when: ago(diagram.updated_at) })}
+              {t("altro.ea.diag.summary", {
+                kind: KINDS[diagram.kind] ?? diagram.kind,
+                count: diagram.layout.nodes.length,
+                when: ago(diagram.updated_at),
+              })}
             </p>
           </>
         )}
@@ -692,7 +914,7 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
             </span>
           </section>
         )}
-        {selected && !selNode && !selNote && canWrite && (
+        {selected && !selected.startsWith("p-") && !selNode && !selNote && canWrite && (
           <button
             className="btn btn-danger self-start"
             onClick={() => {
@@ -710,7 +932,9 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
               <textarea
                 className="field min-h-20"
                 value={selNote.text}
-                onChange={(e) => update((l) => ({ ...l, notes: l.notes.map((n) => (n.id === selNote.id ? { ...n, text: e.target.value } : n)) }))}
+                onChange={(e) =>
+                  update((l) => ({ ...l, notes: l.notes.map((n) => (n.id === selNote.id ? { ...n, text: e.target.value } : n)) }))
+                }
               />
             </label>
             <button
@@ -726,7 +950,11 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
         )}
         {canWrite && (
           <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">
-            <button className="btn btn-danger self-start" disabled={remove.isPending} onClick={() => confirm(t("altro.ea.diag.confirmDelete", { name: diagram.name })) && remove.mutate()}>
+            <button
+              className="btn btn-danger self-start"
+              disabled={remove.isPending}
+              onClick={() => confirm(t("altro.ea.diag.confirmDelete", { name: diagram.name })) && remove.mutate()}
+            >
               {t("altro.ea.diag.delete")}
             </button>
             <ErrorNote error={remove.error} />
@@ -762,7 +990,12 @@ function NoteShape({ note, pos, selected, canWrite }: { note: DiagramNote; pos: 
   const shown = lines.slice(0, 8);
   const h = 14 + shown.length * 15;
   return (
-    <g data-id={`nota:${note.id}`} data-pos={`${pos.x},${pos.y}`} transform={`translate(${pos.x} ${pos.y})`} className={canWrite ? "cursor-move" : ""}>
+    <g
+      data-id={`nota:${note.id}`}
+      data-pos={`${pos.x},${pos.y}`}
+      transform={`translate(${pos.x} ${pos.y})`}
+      className={canWrite ? "cursor-move" : ""}
+    >
       <rect width={w} height={h} className={`fill-sel ${selected ? "stroke-accent" : "stroke-hair"}`} strokeWidth={selected ? 2 : 1} />
       <rect width={3} height={h} className="fill-flag" />
       {shown.map((l, i) => (

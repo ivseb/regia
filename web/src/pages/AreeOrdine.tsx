@@ -16,7 +16,7 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
   // Dopo lo spostamento il fuoco resta sul pulsante usato (o sull'altro, se quello è arrivato in cima o in fondo).
   const focusNext = useRef<{ id: string; dir: Dir } | null>(null);
   // Un'area annullata non ha un posto e non si sposta.
-  const movable = impacts.filter((i) => i.state_category !== "cancelled");
+  const movable = impacts.filter((i) => i.state_category !== "cancelled" && !["none","verify","pending"].includes(i.change_kind));
   const ordered = movable.some((i) => i.priority != null);
   const canMove = canEdit && movable.length >= 2;
 

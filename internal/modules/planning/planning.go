@@ -113,9 +113,9 @@ func (s *Service) canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 const windowSelect = `
 	select r.id, r.ref, r.title, coalesce(o.name, ''), coalesce(o.category, ''),
 	       r.start_at, r.due_at, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false), d.driver,
-	       (select count(*) from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
+	       (select count(*) from delivery_impacts x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
 	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = r.id),
-	       (select count(*) from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
+	       (select count(*) from delivery_impacts x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
 	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.start_at is not null where x.request_id = r.id),
 	       coalesce(o.ordinal, 0),
 	       exists (select 1 from project_requests pr join elements pe on pe.tenant_id = pr.tenant_id and pe.id = pr.project_id
@@ -148,7 +148,7 @@ func (s *Service) tasks(ctx context.Context, tx pgx.Tx, requestID string) ([]Tas
 		                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
 		                 where rel.source_id = e.id), '{}'),
 		       coalesce(t.weekly_capacity_hours::float8 / 8, 0)
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -224,7 +224,7 @@ func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, engine.InvalidCode("validation.planning.duration_too_long", "end", "durata eccessiva (massimo 5 anni)")
 	}
 	var requestID string
-	err := tx.QueryRow(ctx, `select x.request_id from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
+	err := tx.QueryRow(ctx, `select x.request_id from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		where x.element_id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, impactID).Scan(&requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -307,7 +307,10 @@ func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			}
 		}
 		days := defaultDurationDays
-		if n.t.EffortDays != nil && *n.t.EffortDays > 0 {
+		if n.t.EffortDays != nil && *n.t.EffortDays == 0 {
+			// Una stima esplicita di zero non è una stima mancante.
+			days = 1
+		} else if n.t.EffortDays != nil {
 			days = int(math.Ceil(*n.t.EffortDays / (n.t.Capacity / 5)))
 		}
 		g.set(id, start, calendar.EndAfter(start, days))
@@ -384,7 +387,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, reque
 		}
 	}
 	if _, err := tx.Exec(ctx, `update elements r set start_at = w.s, due_at = w.e from (
-			select min(e.start_at) s, max(e.due_at) e from ext_impact x
+			select min(e.start_at) s, max(e.due_at) e from delivery_impacts x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.start_at is not null
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled') w
@@ -507,7 +510,7 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	}
 	rows, err = tx.Query(ctx, `
 		select x.team_id, e.start_at, e.due_at, x.estimate_effort_days::float8
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0

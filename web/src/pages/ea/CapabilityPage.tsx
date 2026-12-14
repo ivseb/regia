@@ -47,6 +47,7 @@ const STATUS: Record<Coverage["status"], { border: string; text: string; label: 
 };
 const CRIT_BORDER: Record<string, string> = { critical: "border-danger", high: "border-flag", medium: "border-accent", low: "border-muted" };
 
+import { Matrix } from "./Coverage";
 export function CapabilityPage() {
   const t = useT();
   useCriticalityLabels();
@@ -89,7 +90,8 @@ export function CapabilityPage() {
 
   return (
     <EaPage active="capability" title={t("altro.ea.cap.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.ea.cap.intro")}</p>
+      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.capMsg")}</p>
+      {list.length>0&&<Matrix list={list} pick={id=>{setCreating(null);setSelected(id)}}/>}
       {empty && creating === null && (
         <Starter
           title={t("altro.eaordine.cap.vuotaTitolo")}

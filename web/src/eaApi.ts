@@ -185,7 +185,8 @@ export type Profile = {
   relation_types: RelationType[];
 };
 
-export type DiagramNode = { id: string; x: number; y: number };
+export type DraftEdge = {source:string;target:string;label:string};
+export type DiagramNode = {title?:string;group?:string;shape?:string; id: string; x: number; y: number };
 export type DiagramNote = { id: string; x: number; y: number; w?: number; text: string };
 export type C4Level = "context" | "container" | "component";
 export type C4Actor = { id: string; name: string; kind: "person" | "role"; description?: string; member_id?: string; label?: string };
@@ -207,6 +208,7 @@ export type C4Edge = { id: string; source: string; target: string; label: string
 export type C4Sources = { dependencies: number; technologies: number; databases: number; services: number; modules: number; assets: number };
 export type C4Model = { level: C4Level; root_id: string; root_name: string; nodes: C4Node[]; edges: C4Edge[]; boundary?: string; missing?: boolean; sources: C4Sources };
 export type DiagramLayout = {
+  proposals?:DraftEdge[];
   nodes: DiagramNode[];
   notes: DiagramNote[];
   edge_types?: string[];
@@ -225,8 +227,9 @@ export type Diagram = {
   updated_by: string | null;
   updated_at: string;
 };
-export type DiagramView = Diagram & { nodes: GraphNode[]; edges: GraphEdge[]; edge_types: EdgeType[]; missing: number; c4?: C4Model };
-export type DiagramInput = Partial<{ name: string; kind: string; description: string; layout: DiagramLayout; version: number }>;
+export type DiagramView = Diagram & { revisions?:{version:number;name:string;updated_by:string|null;updated_at:string}[]; refs?:{key:string;title:string;type:string}[]; nodes: GraphNode[]; edges: GraphEdge[]; edge_types: EdgeType[]; missing: number; c4?: C4Model };
+export type DiagramAction={action:"link"|"unlink"|"restore"|"application"|"match"|"relation";version:number;revision?:number;ref?:string;node?:string;code?:string;edge?:DraftEdge;relation?:string};
+export type DiagramInput = Partial<{ ref:string; name: string; kind: string; description: string; layout: DiagramLayout; version: number }>;
 
 export type EAImportReport = {
   dry_run: boolean;
@@ -268,6 +271,8 @@ export const eaApi = {
   settings: () => call<Settings>("GET", `${B}/settings`),
   updateSettings: (s: Settings) => call<Settings>("PUT", `${B}/settings`, s),
 
+  relatedDiagrams:(ref:string)=>call<{items:Diagram[]}>("GET",`${B}/related-diagrams/${q(ref)}`),
+  diagramAction:(id:string,action:DiagramAction)=>call<DiagramView>("POST",`${B}/diagrams/${q(id)}/actions`,action),
   diagrams: () => call<{ items: Diagram[] }>("GET", `${B}/diagrams`),
   diagram: (id: string) => call<DiagramView>("GET", `${B}/diagrams/${q(id)}`),
   generateC4: (root_id: string, level: C4Level, name?: string) => call<DiagramView>("POST", `${B}/diagrams/c4`, { root_id, level, name }),

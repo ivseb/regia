@@ -109,10 +109,10 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   // Evidenza: il nodo scelto e i vicini fino a depth livelli nel verso scelto.
   const highlight = useMemo(() => {
     if (!selected || !byID.has(selected)) return null;
-    const d = direction === "dependencies" ? new Map<string, number>() : reach(adj.dependents, selected, depth, visible);
-    const u = direction === "dependents" ? new Map<string, number>() : reach(adj.dependencies, selected, depth, visible);
+    const d = direction === "dependencies" ? new Map<string, number>() : reach(adj.dependents, selected, depth);
+    const u = direction === "dependents" ? new Map<string, number>() : reach(adj.dependencies, selected, depth);
     return { dependents: d, dependencies: u };
-  }, [selected, direction, depth, adj, visible, byID]);
+  }, [selected, direction, depth, adj, byID]);
 
   // Tocco: il nodo visibile più vicino entro un raggio che non scende sotto il dito.
   const vp = useViewport({
@@ -169,14 +169,16 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     if (p) vp.center(p);
   };
 
-  const saveDiagram = useInvioUnico({
+  const ids = highlight ? [...new Set([...highlight.dependents.keys(), ...highlight.dependencies.keys()])] : nodes.map((n) => n.id);
+      const bottom=Array.from(positions.values()).reduce((bottom,p)=>Math.max(bottom,p.y),0);
+ const hidden=ids.filter(id=>!visible.has(id)).length;
+ const saveDiagram = useInvioUnico({
     mutationFn: () => {
-      const ids = highlight ? [...new Set([...highlight.dependents.keys(), ...highlight.dependencies.keys()])] : nodes.map((n) => n.id);
       const name = sel ? t("altro.ea.map.around", { name: sel.name }) : t("altro.ea.map.mapView");
       return eaApi.createDiagram({
         name,
         kind: "dependency",
-        layout: { nodes: ids.slice(0, 2000).map((id) => ({ id, x: positions.get(id)?.x ?? 0, y: positions.get(id)?.y ?? 0 })), notes: [] },
+        layout: { nodes: ids.map((id,i) => ({ id, x: positions.get(id)?.x ?? 175*(i%6), y: positions.get(id)?.y ?? 150+bottom+110*Math.floor(i/6) })), notes: [] },
       });
     },
     onSuccess: (d) => nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } }),
@@ -364,9 +366,11 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             onClose={() => setSelected(null)}
           />
         )}
+        {hidden>0&&<p role="status" className="m-0 text-[13px] text-flag">{t("altro.regia.scopeNote")} · {hidden}</p>}
         {canWrite && (
           <div className="flex flex-col gap-1">
-            <button className="btn self-start" disabled={saveDiagram.isPending || nodes.length === 0} onClick={() => saveDiagram.mutate()}>
+            {ids.length>2000&&<p className="text-flag">{t("altro.regia.tooMany")}</p>}
+            <button className="btn self-start" disabled={saveDiagram.isPending || ids.length === 0 || ids.length>2000} onClick={() => saveDiagram.mutate()}>
               {sel ? t("altro.ea.map.saveAround") : t("altro.ea.map.saveView")}
             </button>
             <ErrorNote error={saveDiagram.error} />
@@ -592,8 +596,8 @@ function SelectionPanel({
       </fieldset>
       <ImpactList
         title={t("altro.ea.map.listDependentsTitle")}
-        hint={t("altro.ea.map.listDependentsHint")}
-        levels={dependents}
+        hint={t("altro.regia.impactHint")}
+        levels={dependents} next={adj.dependencies}
         byID={byID}
         onPick={onPick}
         csv={eaApi.impactCsvUrl(node.key || node.id, "dependents", depth)}
@@ -601,7 +605,7 @@ function SelectionPanel({
       <ImpactList
         title={t("altro.ea.map.listDependenciesTitle")}
         hint={t("altro.ea.map.listDependenciesHint")}
-        levels={dependencies}
+        levels={dependencies} next={adj.dependents}
         byID={byID}
         onPick={onPick}
         csv={eaApi.impactCsvUrl(node.key || node.id, "dependencies", depth)}
@@ -611,6 +615,7 @@ function SelectionPanel({
 }
 
 function ImpactList({
+  next,
   title,
   hint,
   levels,
@@ -621,13 +626,15 @@ function ImpactList({
   title: string;
   hint: string;
   levels: Map<string, number>;
+  next:Map<string,string[]>;
   byID: Map<string, GraphNode>;
   onPick: (id: string) => void;
   csv: string;
 }) {
   const t = useT();
   const norme = useNorme();
-  const rows = [...levels.entries()].filter(([, l]) => l > 0).sort((a, b) => a[1] - b[1] || (byID.get(a[0])?.name ?? "").localeCompare(byID.get(b[0])?.name ?? "", loc()));
+  const [limit,setLimit]=useState(100);
+ const rows = [...levels.entries()].filter(([, l]) => l > 0).sort((a, b) => a[1] - b[1] || (byID.get(a[0])?.name ?? "").localeCompare(byID.get(b[0])?.name ?? "", loc()));
   const apps = rows.filter(([id]) => byID.get(id)?.type === "application").length;
   return (
     <section className="flex flex-col gap-1.5">
@@ -643,11 +650,11 @@ function ImpactList({
         {title}
       </SectionTitle>
       <p className="m-0 text-[12px] text-muted">
-        {hint} {rows.length === 0 ? t("altro.ea.map.noneMasc") : t("altro.ea.map.itemsSummary", { count: rows.length, apps })}
+        {hint} {rows.length === 0 ? t("altro.regia.noneFound") : t("altro.ea.map.itemsSummary", { count: rows.length, apps })}
       </p>
       {rows.length > 0 && (
         <ol className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0">
-          {rows.slice(0, 300).map(([id, l]) => {
+          {rows.slice(0,limit).map(([id, l]) => {
             const n = byID.get(id)!;
             return (
               <li key={id} className="flex items-baseline gap-2 border-b border-hair py-1 text-[12.5px]">
@@ -656,6 +663,7 @@ function ImpactList({
                 </span>
                 <button className="min-w-0 flex-1 break-words text-left hover:text-accent" onClick={() => onPick(id)}>
                   {n.name}
+                  {l>1&&<span className="block text-[11px] text-muted">{t("altro.regia.via")} {byID.get(next.get(id)?.find(p=>levels.get(p)===l-1)??"")?.name}</span>}
                 </button>
                 <span className="shrink-0 text-[11px] text-muted">{n.type_name}</span>
                 {n.dora && <span className="shrink-0 border border-flag px-1 text-[10px] font-semibold text-flag">{norme.etichettaCritica()}</span>}
@@ -664,6 +672,7 @@ function ImpactList({
           })}
         </ol>
       )}
+      {rows.length>limit&&<button className="text-accent underline" onClick={()=>setLimit(n=>n+100)}>{t("altro.regia.further")} · {limit}/{rows.length}</button>}
     </section>
   );
 }

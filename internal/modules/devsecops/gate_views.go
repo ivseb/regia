@@ -430,7 +430,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		appIDs = []string{el.ID}
 		f.Application = el.ID
 	case "business_request":
-		rows, err := tx.Query(ctx, `select distinct application_id::text from ext_impact where request_id = $1 and application_id is not null limit 6`, el.ID)
+		rows, err := tx.Query(ctx, `select distinct application_id::text from scope_impacts where request_id = $1 and application_id is not null limit 6`, el.ID)
 		if err != nil {
 			return nil, err
 		}

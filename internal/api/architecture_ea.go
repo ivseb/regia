@@ -44,6 +44,8 @@ func (s *Server) eaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+base+"/technologies/{id}", inTenant(s.eaSaveTechnology))
 	mux.HandleFunc("DELETE "+base+"/technologies/{id}", inTenant(s.eaDeleteTechnology))
 	mux.HandleFunc("GET "+base+"/rationalization", inTenant(s.eaRationalization))
+	mux.HandleFunc("GET "+base+"/related-diagrams/{ref}", inTenant(s.relatedDiagrams))
+	mux.HandleFunc("POST "+base+"/diagrams/{id}/actions", inTenant(s.diagramAction))
 	mux.HandleFunc("GET "+base+"/diagrams", inTenant(s.eaDiagrams))
 	mux.HandleFunc("POST "+base+"/diagrams", inTenant(s.eaCreateDiagram))
 	mux.HandleFunc("POST "+base+"/diagrams/c4", inTenant(s.eaGenerateC4))
@@ -375,4 +377,20 @@ func (s *Server) eaImport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		return
 	}
 	writeJSON(w, http.StatusOK, rep)
+}
+
+func (s *Server) relatedDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.arch.RelatedDiagrams(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		return map[string]any{"items": items}, err
+	})
+}
+func (s *Server) diagramAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in architecture.DiagramAction
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*architecture.DiagramView, error) {
+		return s.arch.ActOnDiagram(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
 }

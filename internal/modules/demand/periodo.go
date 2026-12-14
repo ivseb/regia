@@ -102,7 +102,7 @@ func (d Data) periodChanges(el *engine.Element) bool {
 // plannedByImpacts: almeno un impatto non annullato della richiesta ha le sue date. Da lì la finestra è del piano.
 func plannedByImpacts(ctx context.Context, tx pgx.Tx, requestID string) (bool, error) {
 	var planned bool
-	err := tx.QueryRow(ctx, `select exists(select 1 from ext_impact x
+	err := tx.QueryRow(ctx, `select exists(select 1 from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and e.start_at is not null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled')`, requestID).Scan(&planned)

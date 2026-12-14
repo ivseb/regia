@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/planning"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 )
@@ -430,7 +431,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		x.estimate_effort_days::float8, e.start_at, e.due_at, coalesce(o.category, ''),
 		exists (select 1 from elements c join element_types ct on ct.tenant_id = c.tenant_id and ct.id = c.type_id and ct.key = 'epic'
 		         where c.tenant_id = e.tenant_id and c.parent_id = e.id and c.deleted_at is null)
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -499,7 +500,19 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		join unnest($1::uuid[], $2::uuid[]) s(imp, wp) on s.imp = r.source_id
 		join unnest($1::uuid[], $2::uuid[]) t(imp, wp) on t.imp = r.target_id
 		on conflict do nothing`, keysOf(wpOf), valuesOf(wpOf), nullable(actor.MemberID))
-	return err
+	if err != nil || len(wpOf) < 2 {
+		return err
+	}
+	// Verifica anche le relazioni storiche, prima di confermare la conversione.
+	el, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
+	if err != nil {
+		return err
+	}
+	p, err := s.loadPlan(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	return planning.NewScheduler(p.tasks()).CheckCycle()
 }
 
 func buildPhaseNames() []string {

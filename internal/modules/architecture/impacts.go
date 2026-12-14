@@ -239,7 +239,7 @@ type ImpactInput struct {
 func (in ImpactInput) validate() error {
 	if in.ChangeKind != nil {
 		if _, ok := changeKinds[*in.ChangeKind]; !ok {
-			return engine.InvalidValue("change_kind", "tipo di intervento non ammesso (new, change, config, decommission, none)")
+			return engine.InvalidValue("change_kind", "tipo di intervento non ammesso (new, change, config, decommission, none, pending, verify)")
 		}
 	}
 	for _, name := range in.Clear {
@@ -303,6 +303,16 @@ func (s *Service) impactWithdrawn(ctx context.Context, tx pgx.Tx, ev engine.Tran
 func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, in ImpactInput) (*Impact, error) {
 	if err := in.validate(); err != nil {
 		return nil, err
+	}
+	if in.ChangeKind != nil && !operational(*in.ChangeKind) {
+		if err := decisionNote(*in.ChangeKind, in.TechnicalNote); err != nil {
+			return nil, err
+		}
+		if err := nonDeliveryInput(in); err != nil {
+			return nil, err
+		}
+		in.EffortDays = nil
+		in.CostCents = nil
 	}
 	app, err := s.Application(ctx, tx, in.ApplicationID)
 	if err != nil {
@@ -394,7 +404,7 @@ func (s *Service) setDependencies(ctx context.Context, tx pgx.Tx, actor engine.A
 	for _, ref := range refs {
 		var depID string
 		err := tx.QueryRow(ctx, `select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
+			join delivery_impacts x on x.tenant_id = e.tenant_id and x.element_id = e.id
 			where (e.id::text = $1 or e.id = element_ref_id($1)) and x.request_id = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,
 			strings.TrimSpace(ref), requestID).Scan(&depID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -406,9 +416,37 @@ func (s *Service) setDependencies(ctx context.Context, tx pgx.Tx, actor engine.A
 		if depID == impactID {
 			return engine.InvalidCode("validation.architecture.depends_on_self", "depends_on", "un impatto non può dipendere da sé stesso")
 		}
+		var cycle bool
+		if err := tx.QueryRow(ctx, `with recursive ancestors(id) as (
+            select $1::uuid union
+            select r.target_id from ancestors a join relations r on r.source_id=a.id
+            join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id and rt.key='depends_on'
+            join delivery_impacts i on i.element_id=r.target_id and i.tenant_id=r.tenant_id and i.request_id=$2
+        ) select exists(select 1 from ancestors where id=$3)`, depID, requestID, impactID).Scan(&cycle); err != nil {
+			return err
+		}
+		if cycle {
+			return engine.InvalidParams("validation.planning.dependency_cycle", "depends_on", map[string]any{"key": ref}, "il legame con %s chiude un ciclo", ref)
+		}
 		if _, err := relate(ctx, tx, actor, RelDependsOn, impactID, depID); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func operational(kind string) bool { return kind != "none" && kind != "verify" && kind != "pending" }
+
+func decisionNote(kind string, note *string) error {
+	if (kind == "none" || kind == "verify") && (note == nil || strings.TrimSpace(*note) == "") {
+		return engine.InvalidValue("technical_note", "indica il motivo dell’esclusione o la verifica richiesta")
+	}
+	return nil
+}
+
+func nonDeliveryInput(in ImpactInput) error {
+	if len(in.DependsOn) > 0 || (in.EffortDays != nil && *in.EffortDays > 0) || (in.CostCents != nil && *in.CostCents > 0) {
+		return engine.InvalidValue("change_kind", "solo un intervento operativo può avere stime e dipendenze di piano")
 	}
 	return nil
 }
@@ -438,6 +476,52 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := in.validate(); err != nil {
 		return nil, err
+	}
+	if err := lockRequestAreas(ctx, tx, req.ID); err != nil {
+		return nil, err
+	}
+	cur, err = s.ImpactView(ctx, tx, impactID)
+	if err != nil {
+		return nil, err
+	}
+	if cur == nil {
+		return nil, engine.ErrNotFound
+	}
+	kind := cur.ChangeKind
+	if in.ChangeKind != nil {
+		kind = *in.ChangeKind
+	}
+	changed := kind != cur.ChangeKind
+	if changed || in.TeamID != nil || (in.DependsOn != nil && !slices.Equal(in.DependsOn, cur.DependsOn)) {
+		if err := s.eng.CheckContent(ctx, tx, actor, req); err != nil {
+			return nil, err
+		}
+	}
+	if !operational(kind) {
+		if changed || in.TechnicalNote != nil {
+			if err := decisionNote(kind, in.TechnicalNote); err != nil {
+				return nil, err
+			}
+		}
+		if err := nonDeliveryInput(in); err != nil {
+			return nil, err
+		}
+		if changed && operational(cur.ChangeKind) {
+			var linked bool
+			if err := tx.QueryRow(ctx, `select exists(select 1 from relations r
+                join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id and rt.key='depends_on'
+                join delivery_impacts x on x.element_id=r.source_id and x.tenant_id=r.tenant_id
+                where r.target_id=$1 and x.request_id=$2)`, impactID, req.ID).Scan(&linked); err != nil {
+				return nil, err
+			}
+			if linked {
+				return nil, engine.InvalidValue("depends_on", "rivedi prima le attività che dipendono da questo impatto")
+			}
+		}
+		in.DependsOn = []string{}
+		in.EffortDays = nil
+		in.CostCents = nil
+		in.Clear = []string{"estimate_effort_days", "estimate_cost_cents"}
 	}
 	// Una stima che il processo dell'impatto chiede per una fase già raggiunta si cambia, non si toglie.
 	clear := []string{}
@@ -469,6 +553,22 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
 		return nil, err
+	}
+	if !operational(kind) {
+		var scheduled bool
+		if err := tx.QueryRow(ctx, `select start_at is not null or due_at is not null from elements where id=$1`, impactID).Scan(&scheduled); err != nil {
+			return nil, err
+		}
+		if scheduled {
+			if _, err := tx.Exec(ctx, `update elements set start_at=null,due_at=null where id=$1`, impactID); err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(ctx, `update elements set (start_at,due_at)=(select min(e.start_at),max(e.due_at)
+              from delivery_impacts i join elements e on e.id=i.element_id and e.tenant_id=i.tenant_id
+              where i.request_id=$1) where id=$1`, req.ID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if in.TeamID != nil {
 		if err := setTeamLead(ctx, tx, actor, impactID, in.TeamID); err != nil {
@@ -527,14 +627,14 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		          filter (where a.criticality is not null))[1],
 		       coalesce(bool_or(a.supports_critical_function), false),
 		       count(*),
-		       count(*) filter (where x.estimate_effort_days is null and coalesce(o.category, '') not in ('done', 'cancelled'))
+		       count(*) filter (where x.change_kind <> 'verify' and (x.estimate_effort_days is null or x.change_kind='pending') and coalesce(o.category, '') not in ('done', 'cancelled'))
 		from ext_impact x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join ext_application a on a.tenant_id = ap.tenant_id and a.element_id = ap.id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled'`, el.ID).
+		where x.request_id = $1 and x.change_kind <> 'none' and coalesce(o.category, '') <> 'cancelled'`, el.ID).
 		Scan(&apps, &teams, &classes, &crit, &critical, &total, &toEstimate)
 	if err != nil {
 		return err

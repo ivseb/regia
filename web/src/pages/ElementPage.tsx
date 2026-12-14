@@ -1,3 +1,4 @@
+import { RelatedDiagrams } from "./ea/Proposal";
 import { PlanField } from "./Scope";
 // Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /richieste/CHIAVE), valida
 // per tutti i tipi. Desktop: intestazione con titolo modificabile, fase e passaggi; colonna
@@ -348,6 +349,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
           {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
+          {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
           {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
           {(req || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni" || (req && active !== "sintesi")} />}
           {(d.element.type === "epic" || d.element.type === "work_package") && (

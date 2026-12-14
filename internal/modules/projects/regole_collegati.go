@@ -119,7 +119,7 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
 		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'
 		union all
-		select x.estimate_cost_cents from ext_impact x
+		select x.estimate_cost_cents from delivery_impacts x
 		join project_requests pr on pr.tenant_id = x.tenant_id and pr.request_id = x.request_id and pr.project_id = $1
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

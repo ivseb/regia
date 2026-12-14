@@ -639,7 +639,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	default:
 		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
 			select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-			from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			from scope_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
 			on conflict do nothing`, el.ID, sub.req.ID); err != nil {

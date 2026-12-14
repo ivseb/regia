@@ -62,7 +62,7 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		cancelled bool
 		placed    bool
 	}
-	rows, err := tx.Query(ctx, `select x.element_id::text, ap.title, coalesce(o.category, '') = 'cancelled', impact_priority(x.element_id) is not null
+	rows, err := tx.Query(ctx, `select x.element_id::text, ap.title, coalesce(o.category, '') = 'cancelled' or x.change_kind in ('none','verify','pending'), impact_priority(x.element_id) is not null
 		from ext_impact x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id

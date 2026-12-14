@@ -82,7 +82,7 @@ func epicsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, erro
 		sql = `select ep.id::text from elements ep join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
 			where ep.parent_id = $1 and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))`
 	case RequestType:
-		sql = `select ep.id::text from ext_impact x
+		sql = `select ep.id::text from delivery_impacts x
 			join elements ep on ep.tenant_id = x.tenant_id and ep.parent_id = x.element_id and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))
 			join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
 			where x.request_id = $1`
@@ -167,7 +167,7 @@ func (s *Service) actionCreateEpic(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		return "epic " + ep.Key + " nello spazio " + ep.SpaceKey, nil
 	case RequestType:
-		rows, err := tx.Query(ctx, `select x.element_id::text from ext_impact x
+		rows, err := tx.Query(ctx, `select x.element_id::text from delivery_impacts x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and x.team_id is not null and coalesce(o.category, '') <> 'cancelled'
@@ -272,7 +272,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	err := tx.QueryRow(ctx, `
 		select e.title, r.ref, r.title, ap.title, x.technical_note, x.team_id, t.name, t.lead_id,
 		       x.estimate_effort_days::float8, x.estimate_cost_cents
-		from ext_impact x
+		from delivery_impacts x
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join elements r on (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and r.tenant_id = x.tenant_id and r.id = x.request_id
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id

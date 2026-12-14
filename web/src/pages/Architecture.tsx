@@ -1,3 +1,4 @@
+import { Quality } from "./ea/Coverage";
 import { EntitySelect, Select } from "../select";
 import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
@@ -41,7 +42,7 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
       <AreaTabs catalog={tab} />
       <div className="flex flex-col gap-8 px-4 md:px-7 py-6">
         {tab === "asset" && <Assets canWrite={canWrite} />}
-        {tab === "applicazioni" && <Applications canWrite={canWrite} />}
+        {tab === "applicazioni" && <><Quality/><Applications canWrite={canWrite} /></>}
         {tab === "team" && <Teams />}
       </div>
     </>
