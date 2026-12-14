@@ -22,7 +22,7 @@ export function FavoriteViews({ enabled }: { enabled: boolean }) {
           key={f.id}
           to={listHref(f.page)}
           search={{ v: f.id } as never}
-          className="flex items-center gap-2 py-1 pl-4 text-fg no-underline hover:text-accent"
+          className="flex items-center gap-2 py-1 pl-4 text-fg no-underline hover:text-accent max-md:min-h-11"
           activeOptions={{ exact: true, includeSearch: true }}
           activeProps={{ className: "font-semibold !text-accent" }}
         >

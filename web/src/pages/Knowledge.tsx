@@ -647,7 +647,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
         >
           <button
             type="button"
-            className={`flex size-6 shrink-0 items-center justify-center text-muted hover:text-fg ${kids.length ? "" : "invisible"}`}
+            className={`flex size-6 shrink-0 items-center justify-center text-muted hover:text-fg max-md:size-11 ${kids.length ? "" : "invisible"}`}
             aria-label={isOpen ? t("knowledge.main.tree.close", { title: p.title }) : t("knowledge.main.tree.open", { title: p.title })}
             onClick={() => toggle(p.id)}
             tabIndex={kids.length ? 0 : -1}
@@ -658,7 +658,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
             to="/documenti/$key"
             params={{ key: p.key }}
             onClick={onPick}
-            className={`flex min-w-0 flex-1 items-baseline gap-1.5 py-1 pr-2 no-underline ${active ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
+            className={`flex min-w-0 flex-1 items-baseline gap-1.5 py-1 pr-2 no-underline max-md:min-h-11 max-md:items-center ${active ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
             aria-current={active ? "page" : undefined}
           >
             <span aria-hidden="true" className="m-knowledge relative top-px inline-block size-2 shrink-0 bg-mc" />
@@ -682,7 +682,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("knowledge.main.tree.found")}>
           {matches.map((p) => (
             <li key={p.id}>
-              <Link to="/documenti/$key" params={{ key: p.key }} onClick={onPick} className="flex min-w-0 flex-col py-1 text-fg no-underline hover:text-accent">
+              <Link to="/documenti/$key" params={{ key: p.key }} onClick={onPick} className="flex min-w-0 flex-col py-1 text-fg no-underline hover:text-accent max-md:min-h-11 max-md:justify-center">
                 <span className="min-w-0 break-words">{p.title}</span>
                 <span className="font-mono text-[11px] text-muted">{p.key}</span>
               </Link>
@@ -698,7 +698,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
             const isOpen = open.has(id);
             return (
               <li key={id} role="treeitem" aria-expanded={isOpen} aria-selected={false} className="flex flex-col" data-testid="albero-progetto">
-                <button type="button" className="flex min-w-0 items-baseline gap-1.5 border-0 bg-transparent py-1 pr-2 text-left text-fg hover:text-accent" onClick={() => toggle(id)}>
+                <button type="button" className="flex min-w-0 items-baseline gap-1.5 border-0 bg-transparent py-1 pr-2 text-left text-fg hover:text-accent max-md:min-h-11 max-md:items-center" onClick={() => toggle(id)}>
                   <span aria-hidden="true" className={`inline-block w-6 shrink-0 text-center text-muted transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
                   <span className="min-w-0 flex-1 break-words">
                     <span className="font-mono text-[11.5px] text-muted">{x.key}</span> {x.title}
@@ -727,6 +727,11 @@ function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; 
   const tn = useTypeNames();
   const view = useQuery({ queryKey: ["kb", "tree", spaceKey], queryFn: () => kb.tree(spaceKey) });
   const [drawer, setDrawer] = useState(false);
+  const treeTrigger = useRef<HTMLButtonElement>(null);
+  function closeTree() {
+    setDrawer(false);
+    treeTrigger.current?.focus({ preventScroll: true });
+  }
   const [creating, setCreating] = useState(false);
   const v = view.data;
   useEffect(() => setDrawer(false), [current]);
@@ -753,15 +758,33 @@ function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; 
         {nav ?? <Loading className="m-0 text-muted" />}
       </aside>
       <div className="flex items-center gap-2 border-b border-hair px-4 py-2 md:hidden">
-        <button className="btn py-1" aria-expanded={drawer} aria-controls="albero-mobile" onClick={() => setDrawer(true)}>
+        <button ref={treeTrigger} className="btn py-1" aria-expanded={drawer} aria-controls="albero-mobile" onClick={() => setDrawer(true)}>
           {t("knowledge.main.shell.pages")}
         </button>
         <span className="min-w-0 flex-1 break-words text-[12.5px] text-muted">{v?.space.name}</span>
       </div>
       {drawer && (
-        <div className="fixed inset-0 z-[55] flex bg-fg/30 md:hidden" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
-          <div id="albero-mobile" role="dialog" aria-modal="true" aria-label={t("knowledge.main.shell.pagesOfSpace")} className="flex h-full w-[86%] max-w-[340px] flex-col gap-3 overflow-y-auto border-r-2 border-rule bg-bg p-4">
-            <button className="self-end text-[12px] text-muted underline" onClick={() => setDrawer(false)}>{t("knowledge.main.close")}</button>
+        <div className="fixed inset-0 z-[55] flex bg-fg/30 md:hidden" onMouseDown={(e) => {
+          if (e.target === e.currentTarget) { e.preventDefault(); closeTree(); }
+        }}>
+          <div id="albero-mobile" role="dialog" aria-modal="true" aria-label={t("knowledge.main.shell.pagesOfSpace")}
+            className="flex h-full w-[86%] max-w-[340px] flex-col gap-3 overflow-y-auto border-r-2 border-rule bg-bg p-4"
+            onKeyDown={e => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || creating) return;
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                closeTree();
+              }
+              if (e.key !== "Tab") return;
+              const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:enabled, a[href], input:enabled"))
+                .filter(el => el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+              if (items.length && e.target === (e.shiftKey ? items[0] : items.at(-1))) {
+                e.preventDefault();
+                (e.shiftKey ? items.at(-1) : items[0])?.focus();
+              }
+            }}>
+            <button type="button" autoFocus className="btn touch-44 shrink-0 self-end" onClick={closeTree}>{t("knowledge.main.close")}</button>
             {nav}
           </div>
         </div>

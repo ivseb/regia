@@ -113,7 +113,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       >
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-[17px] font-bold">{title}</h2>
-          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={onClose}>
+          <button type="button" className="touch-44 shrink-0 text-[12px] text-muted underline hover:text-fg" onClick={onClose}>
             {t("lavoro.workui.close")}
           </button>
         </div>

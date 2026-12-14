@@ -75,3 +75,30 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   await expect(inline).toContainText("Vista non disponibile. Copia salvata · v2");
   await expect(inline.getByRole("img")).toBeVisible();
 });
+
+test("Pagine sul telefono mantiene il focus nel pannello e lo restituisce alla chiusura", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, "admin");
+  await page.goto("/documenti/DOC-6");
+  const open = page.getByRole("button", { name: "Pagine", exact: true });
+  await open.click();
+  const panel = page.getByRole("dialog", { name: "Pagine dello spazio" });
+  const close = panel.getByRole("button", { name: "Chiudi", exact: true });
+  await expect(close).toBeFocused();
+  const link = panel.locator('[role="treeitem"] a[href]').first();
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press("Shift+Tab");
+  await expect(panel.locator(":focus")).toHaveCount(1);
+  await expect(close).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await close.click();
+  await expect(open).toBeFocused();
+  await expectNoHorizontalScroll(page);
+});

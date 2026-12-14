@@ -1208,7 +1208,7 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
     <Select
       aria-label={t("shell.organization")}
       ellipsis
-      className={`min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg ${className}`}
+      className={`min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg max-md:min-h-11 ${className}`}
       value={me.active_tenant?.tenant_id ?? ""}
       onChange={(e) => onPick(e.target.value)}
     >
