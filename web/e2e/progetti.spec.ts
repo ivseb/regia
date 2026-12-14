@@ -79,6 +79,9 @@ test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
 
   await page.goto("/progetti");
   await expect(page.getByRole("table", { name: "Progetti" }).getByText(title)).toBeVisible();
+  await page.setViewportSize({ width: 790, height: 900 });
+  await expect(page.getByRole("list", { name: "Progetti" }).getByText(title)).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });
 
 test("telefono: Panoramica e tabella senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {

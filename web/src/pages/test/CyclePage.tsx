@@ -57,7 +57,7 @@ export function CyclePage({ id }: { id: string }) {
           ) : undefined
         }
       />
-      <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
+      <div className="@container/ciclo flex min-w-0 flex-col gap-5 px-4 pb-8 md:px-7">
         <TestNav active="cicli" />
         {c.isPending && <Loading />}
         <ErrorNote error={c.error ?? close.error} />
@@ -195,8 +195,8 @@ function CycleFacts({ d }: { d: CycleView }) {
     [t("testing.cycle.state"), d.origin === "import" ? t("testing.origin.import") : d.status === "open" ? t("testing.cycles.openTag") : t("testing.cycles.closedTag")],
   ];
   return (
-    <section className="grid gap-4 md:grid-cols-[minmax(0,1fr)_18rem]" aria-label={t("testing.cycle.facts")}>
-      <dl className="m-0 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
+    <section className="grid grid-cols-1 gap-4 @min-[42rem]/ciclo:grid-cols-[minmax(0,1fr)_18rem]" aria-label={t("testing.cycle.facts")}>
+      <dl className="m-0 grid grid-cols-[min(9rem,39%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted">{k}</dt>

@@ -118,6 +118,13 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
   const cycles = await call(page.request, "GET", "/api/v1/testing/cycles?status=open");
   const demo = cycles.items.find((c: { name: string }) => c.name === "Regressione area riservata 3.2");
   const cy = await call(page.request, "GET", `/api/v1/testing/cycles/${demo.id}`);
+  await page.setViewportSize({ width: 790, height: 900 });
+  await page.goto(`/test/cicli/${demo.id}`);
+  const value = page.getByRole("region", { name: "Dati del ciclo" }).locator("dd").first();
+  await expect(value).toBeVisible();
+  expect((await value.boundingBox())!.width).toBeGreaterThan(150);
+  await expectNoHorizontalScroll(page);
+  await page.setViewportSize({ width: 375, height: 800 });
   const it = cy.items.find((x: { steps: number; open_run_id: string | null }) => x.steps > 0);
   const run = await call(page.request, "POST", `/api/v1/testing/items/${it.id}/runs`);
   await page.goto(`/test/esecuzioni/${run.id}`);

@@ -238,7 +238,7 @@ export function DiagramsPage() {
         </div>
       )}
       <ErrorNote error={list.error} />
-      <table className="w-full max-w-4xl border-collapse">
+      <table className="tab-schede ux-catalog w-full max-w-4xl border-collapse">
         <thead>
           <tr className="label h-9 text-left">
             <th scope="col" className="border-b-2 border-rule pr-3">
@@ -258,15 +258,15 @@ export function DiagramsPage() {
         <tbody>
           {list.data?.items.map((d) => (
             <tr key={d.id} className="border-b border-hair hover:bg-sel/50">
-              <td className="py-2 pr-3">
-                <Link to="/architettura/diagrammi/$id" params={{ id: d.id }} className="font-medium text-fg no-underline hover:underline">
+              <td className="intera py-2 pr-3">
+                <Link to="/architettura/diagrammi/$id" params={{ id: d.id }} className="font-medium text-fg no-underline hover:underline max-md:text-[15px] max-md:font-semibold max-md:text-accent">
                   {d.name}
                 </Link>
                 {d.description && <span className="block text-[12px] text-muted">{short(d.description, 120)}</span>}
               </td>
-              <td className="px-3 py-2 text-[12.5px]">{KINDS[d.kind] ?? d.kind}</td>
-              <td className="px-3 py-2 text-right font-mono text-[12px]">{d.layout.c4 ? t("altro.ea.diag.fromData") : d.node_count}</td>
-              <td className="py-2 pl-3 text-[12.5px] text-muted">
+              <td data-l={t("altro.ea.diag.kind")} className="px-3 py-2 text-[12.5px]">{KINDS[d.kind] ?? d.kind}</td>
+              <td data-l={t("altro.ea.diag.colItems")} className="px-3 py-2 md:text-right font-mono text-[12px]">{d.layout.c4 ? t("altro.ea.diag.fromData") : d.node_count}</td>
+              <td data-l={t("altro.ea.diag.colUpdated")} className="py-2 pl-3 text-[12.5px] text-muted">
                 {ago(d.updated_at)}
                 {d.updated_by && ` · ${d.updated_by}`}
               </td>

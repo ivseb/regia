@@ -105,7 +105,7 @@ export function ProjectsPage() {
         </div>
       )}
       {!onPrograms && !onMap && <MyParts />}
-      {!onPrograms && !onMap && <div id="prj-panel-progetti" role="tabpanel" aria-labelledby="prj-tab-progetti" className="flex flex-col gap-4 px-4 py-5 md:px-7">
+      {!onPrograms && !onMap && <div id="prj-panel-progetti" role="tabpanel" aria-labelledby="prj-tab-progetti" className="@container/elenco flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7">
         <div className="ux-project-filter flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
           <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
             aria-label={t("progetti.list.filter")} placeholder={t("progetti.list.filter")} className="field w-full min-w-0 sm:w-80" />
@@ -140,7 +140,7 @@ export function ProjectsPage() {
         )}
         {items.length > 0 && (
           <>
-            <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={t("progetti.list.title")}>
+            <table className="hidden w-full border-collapse text-[13px] @min-[52rem]/elenco:table" aria-label={t("progetti.list.title")}>
               <thead>
                 <tr>
                   <th className={th}>{t("progetti.list.project")}</th>
@@ -191,9 +191,9 @@ export function ProjectsPage() {
                 ))}
               </tbody>
             </table>
-            <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.list.title")}>
+            <ul className="m-0 flex list-none flex-col p-0 @min-[52rem]/elenco:hidden" aria-label={t("progetti.list.title")}>
               {items.map((p) => (
-                <li key={p.id} className="ux-project-row flex flex-col gap-1.5 border-b border-hair py-3">
+                <li key={p.id} className="ux-project-row flex flex-col gap-1.5 [overflow-wrap:anywhere] border-b border-hair py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <ItemLink itemKey={p.key} />
                     {ended(p) ? <span className="text-[12.5px] text-muted">{p.state}</span> : <SignalName value={p.signal} className="text-[12.5px]" />}
@@ -247,7 +247,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
   const lateCell = (p: ProgramSummary) =>
     p.late > 0 ? <span className="font-semibold text-danger">{t("progetti.programmi.lateCount", { count: p.late })}</span> : <span className="text-muted">{t("progetti.programmi.onTime")}</span>;
   return (
-    <div id="prj-panel-programmi" role="tabpanel" aria-labelledby="prj-tab-programmi" className="flex flex-col gap-4 px-4 py-5 md:px-7">
+    <div id="prj-panel-programmi" role="tabpanel" aria-labelledby="prj-tab-programmi" className="@container/elenco flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7">
       {canWrite && !open && (
         <button type="button" className="btn btn-primary self-start touch-44" onClick={() => setOpen(true)}>
           {newLabel}
@@ -283,7 +283,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
       {loaded && items.length === 0 && <EmptyState title={t("progetti.programmi.emptyTitle")} text={t("progetti.programmi.emptyText")} />}
       {items.length > 0 && (
         <>
-          <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={listLabel}>
+          <table className="hidden w-full border-collapse text-[13px] @min-[52rem]/elenco:table" aria-label={listLabel}>
             <thead>
               <tr>
                 <th className={th}>{t("progetti.programmi.program")}</th>
@@ -329,9 +329,9 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
               ))}
             </tbody>
           </table>
-          <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={listLabel}>
+          <ul className="m-0 flex list-none flex-col p-0 @min-[52rem]/elenco:hidden" aria-label={listLabel}>
             {items.map((p) => (
-              <li key={p.id} className="ux-project-row flex flex-col gap-1.5 border-b border-hair py-3">
+              <li key={p.id} className="ux-project-row flex flex-col gap-1.5 [overflow-wrap:anywhere] border-b border-hair py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <ItemLink itemKey={p.key} />
                   <SignalName value={p.signal} className="text-[12.5px]" />

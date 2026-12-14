@@ -61,6 +61,10 @@ test.describe("Diagrammi C4", () => {
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
     await expect(page).toHaveURL(/\/architettura\/diagrammi\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("img", { name: /Diagramma C4 Container/ })).toBeVisible();
+    await page.setViewportSize({ width: 350, height: 800 });
+    await page.goto("/architettura/diagrammi");
+    await expect(page.locator("table a[href*='/architettura/diagrammi/']").first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 
   test("senza elemento non si genera; un asset disattiva il container", async ({ page }) => {
