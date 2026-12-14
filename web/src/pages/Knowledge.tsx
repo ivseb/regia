@@ -1341,7 +1341,7 @@ export function KnowledgePage({ pageKey, search, onSearch }: { pageKey: string; 
   if (search.vista === "modifica" && d.rights.write) {
     return (
       <Suspense fallback={<p className="px-4 py-6 text-muted md:px-7">{t("knowledge.main.page.loadingEditor")}</p>}>
-        <PageEditor detail={d} onDone={() => onSearch({})} />
+        <PageEditor key={d.page.id} detail={d} onDone={() => onSearch({})} />
       </Suspense>
     );
   }

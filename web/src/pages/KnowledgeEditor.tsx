@@ -98,19 +98,29 @@ export function PrivateEditor({ id }: { id: string }) {
 }
 
 export function PageEditor({ detail, onDone }: { detail: PageDetail; onDone: () => void }) {
-  const list = useQuery({ queryKey: ["kb", "private-list"], queryFn: kb.drafts, staleTime: 0, refetchOnWindowFocus: false });
-  const id = list.data?.find((x) => x.page === detail.page.key)?.id;
-  const draft = useQuery({
-    queryKey: ["kb", "private", id],
-    queryFn: () => kb.draft(id!),
-    enabled: !!id,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-  });
-  if (list.error || draft.error) return <ErrorNote error={list.error || draft.error} />;
-  if (!list.data || (list.isFetching && !list.isFetchedAfterMount) || (id && (!draft.data || (draft.isFetching && !draft.isFetchedAfterMount))))
-    return <Loading />;
-  return <Editor changes={(detail.links??[]).filter(l=>l.type==="change").map(l=>l.key)} key={detail.page.id} p={detail.page} initial={draft.data} onDone={onDone} />;
+  const qc = useQueryClient();
+  const key = detail.page.key;
+  // La bozza inizializza una sola volta la sessione. Dopo il primo salvataggio
+  // automatico l'elenco acquista un id: ricaricarlo a ogni evento smontava
+  // l'editor, perdendo selezione, cronologia e finestre di modifica aperte.
+  const [session, setSession] = useState<{ page: string; initial?: PrivateDraft; error?: unknown }>();
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      const list = await qc.fetchQuery({ queryKey: ["kb", "private-list"], queryFn: kb.drafts, staleTime: 0 });
+      const id = list.find(x => x.page === key)?.id;
+      if (!current) return;
+      const initial = id ? await qc.fetchQuery({
+        queryKey: ["kb", "private", id], queryFn: () => kb.draft(id), staleTime: 0,
+      }) : undefined;
+      if (current) setSession({ page: key, initial });
+    };
+    void load().catch(error => { if (current) setSession({ page: key, error }); });
+    return () => { current = false; };
+  }, [qc, key]);
+  if (session?.page !== key) return <Loading />;
+  if (session.error) return <ErrorNote error={session.error} />;
+  return <Editor changes={(detail.links ?? []).filter(l => l.type === "change").map(l => l.key)} key={detail.page.id} p={detail.page} initial={session.initial} onDone={onDone} />;
 }
 
 // La lettura non genera certificazioni. Il documento identifica sempre il dato scelto.

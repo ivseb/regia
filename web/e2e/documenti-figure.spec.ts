@@ -44,6 +44,15 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   await expect(dialog.getByLabel("Valore 1", { exact: true })).toHaveValue("22,5");
   await btn("Linea").click();
   await dialog.getByLabel("Valore 1", { exact: true }).fill("24");
+  // Fai arrivare l'autosalvataggio mentre si disegna il secondo blocco.
+  // La prima bozza remota e l'evento di aggiornamento non devono chiudere il dialogo.
+  let resume!: () => void;
+  const drawing = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/api/v1/kb/drafts", async route => {
+    if (route.request().method() === "POST") await drawing;
+    await route.continue();
+  });
+  const synced = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/kb/drafts"));
   await btn("Aggiorna figura").click();
   await expect(dialog).toHaveCount(0);
   await btn("Grafico o disegno").click();
@@ -61,6 +70,11 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   };
   await stroke();
   await expect(insert).toBeEnabled();
+  resume();
+  expect((await synced).ok()).toBe(true);
+  const updated = page.waitForResponse(r => r.request().method() === "GET" && r.url().endsWith("/kb/pages/" + doc.key));
+  await call(page.request, "POST", space + "/pages", { title: uniq("Altra verifica"), body: "Controllo parallelo." });
+  await updated;
   await btn("Annulla tratto").click();
   await expect(insert).toBeDisabled();
   await stroke();
