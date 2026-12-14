@@ -55,6 +55,8 @@ type GateRecorded struct {
 
 // ReleaseGate è lo stato del gate di una versione nell'ambiente di produzione.
 type ReleaseGate struct {
+	Production  bool          `json:"production"`
+	Installed   bool          `json:"installed"`
 	Application GateRef       `json:"application"`
 	Version     string        `json:"version"`
 	Environment string        `json:"environment"`
@@ -84,21 +86,35 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, false, err
 	}
-	rows, err := tx.Query(ctx, "select name from environments where is_production and not ignored order by ordinal, name")
+	rows, err := tx.Query(ctx, "select name, is_production from environments where not ignored order by ordinal, name")
 	if err != nil {
 		return nil, false, err
 	}
-	prod, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	type envInfo struct {
+		Name       string
+		Production bool
+	}
+	environments, err := pgx.CollectRows(rows, pgx.RowToStructByPos[envInfo])
 	if err != nil {
 		return nil, false, err
+	}
+	// Come nella configurazione del gate, il prefisso vale solo per un
+	// ambiente ancora assente dal catalogo.
+	production := func(name string) bool {
+		for _, e := range environments {
+			if strings.EqualFold(name, e.Name) {
+				return e.Production
+			}
+		}
+		return strings.HasPrefix(strings.ToLower(name), "prod")
 	}
 	pickEnv := func(want string) string {
 		if want != "" {
 			return want
 		}
-		for _, e := range prod {
-			if policyFor(policies, e) != nil {
-				return e
+		for _, e := range environments {
+			if e.Production && policyFor(policies, e.Name) != nil {
+				return e.Name
 			}
 		}
 		return ""
@@ -117,7 +133,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 			return nil, false, err
 		}
-		g := ReleaseGate{Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
+		g := ReleaseGate{Installed: it.Installed, Production: production(env), Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
 			Blocked: o.Result == "fail" && !o.Overridden, Summary: o.Summary, Reasons: []GateReason{}}
 		for _, r := range o.Reasons {
 			if r.Status != "pass" {
@@ -135,9 +151,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				g.Result = g.Recorded.Outcome
 			}
 		}
-		if g.Accepted, err = s.acceptedBy(ctx, tx, o, it); err != nil {
-			return nil, false, err
-		}
+		g.Accepted = acceptedBy(o, it.Installed, g.Recorded)
 		if g.Blocked && !it.Installed {
 			ab, err := s.abilityOf(ctx, tx, actor, policies, o.Application.ID, o)
 			if err != nil {
@@ -159,32 +173,31 @@ func (g *ReleaseGate) localized(ctx context.Context) *ReleaseGate {
 }
 
 // acceptedBy: se la versione va avanti senza il via libera pieno del gate, in che modo e chi l'ha accettato.
-func (s *Service) acceptedBy(ctx context.Context, tx pgx.Tx, o *GateOutcome, it ReleaseGateItem) (*GateAccepted, error) {
+func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAccepted {
+	// Una modifica alle regole di oggi non riscrive l'esito di ieri. Usa lo
+	// stesso record mostrato dall'interfaccia, senza una seconda lettura.
+	if installed {
+		switch {
+		case recorded == nil:
+			return &GateAccepted{How: AcceptedNoDecision}
+		case recorded.Overridden:
+			// Se mancano i dati della deroga originale si mostra solo l'esito registrato.
+			if o.Override == nil || o.Override.DecidedAt == nil || o.Override.DecidedAt.After(recorded.At) {
+				return nil
+			}
+		case recorded.Outcome == "fail":
+			return &GateAccepted{How: AcceptedIgnored, At: &recorded.At}
+		default:
+			return nil
+		}
+	}
 	if o.Overridden && o.Override != nil {
-		return &GateAccepted{How: AcceptedOverride, By: o.Override.RequestedBy, ApprovedBy: o.Override.ApprovedBy, At: o.Override.DecidedAt, Reason: o.Override.Reason}, nil
+		return &GateAccepted{How: AcceptedOverride, By: o.Override.RequestedBy, ApprovedBy: o.Override.ApprovedBy, At: o.Override.DecidedAt, Reason: o.Override.Reason}
 	}
-	if o.RawResult == "fail" && o.Mode == "warn" {
-		return &GateAccepted{How: AcceptedWarn}, nil
+	if !installed && o.RawResult == "fail" && o.Mode == "warn" {
+		return &GateAccepted{How: AcceptedWarn}
 	}
-	if !it.Installed {
-		return nil, nil
-	}
-	// Già in esercizio: la pipeline ha chiesto il gate prima di installare? E che cosa ha risposto?
-	var outcome string
-	var overridden bool
-	var at time.Time
-	err := tx.QueryRow(ctx, `select outcome, overridden, created_at from gate_decisions g
-		where `+decisionAtInstall+` order by created_at desc limit 1`, o.Application.ID, o.Environment, it.Version).Scan(&outcome, &overridden, &at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return &GateAccepted{How: AcceptedNoDecision}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if outcome == "fail" && !overridden {
-		return &GateAccepted{How: AcceptedIgnored, At: &at}, nil
-	}
-	return nil, nil
+	return nil
 }
 
 // decisionAtInstall sceglie le decisioni del gate ($1 applicazione, $2 ambiente, $3 versione) prese prima dell'ultima

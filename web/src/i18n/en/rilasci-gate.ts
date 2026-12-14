@@ -2,6 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/rilasci-gate";
 
 export default {
+  "rilasci.gate.preview": "Pre-release gate",
+  "rilasci.gate.previewWarn": "Under the current rules, the gate reports issues but allows the release to proceed.",
+  "rilasci.gate.environmentBlock": "Release blocked by the gate",
   "rilasci.gate.bloccato": "Blocked by the production gate: why",
   "rilasci.gate.in": "in {env}",
   "rilasci.gate.modo": "gate in \"{mode}\" mode",

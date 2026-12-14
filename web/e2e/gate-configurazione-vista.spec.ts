@@ -104,6 +104,11 @@ test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produ
     await expect(box).toContainText("Change autorizzato");
     await expect(box.getByTestId("gate-apri-regola")).toBeVisible();
     await page.screenshot({ path: "test-results/gate-rilascio-bloccato.png", fullPage: true });
+    // Con la regola in avviso il rilascio resta pianificato.
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "warn", rules: [regola], override_enabled: true, override_hours: 24 });
+    await page.reload();
+    await expect(page.getByTestId("gate-anteprima")).toContainText("Change autorizzato");
+    await expect(page.getByTestId("gate-andato-avanti")).toHaveCount(0);
   } finally {
     await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
   }

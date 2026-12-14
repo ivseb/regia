@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { grantorNames, rilasciApi, type ReleaseDetail } from "../rilasciApi";
+import { changeLabel } from "../releaseNotes";
 import type { ManualDecl } from "../devsecopsApi";
 import { EntitySelect, Select } from "../select";
 import { ErrorNote, date } from "../ui";
@@ -49,6 +50,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
   const open = p.status === "planned";
   const manager = grantorNames(d.grantors, t("ondata.rilasci.ruolo.amministratore"));
   const who = n.who.join(", ");
+  const reference = d.release.change ? changeLabel(d.release.change) : n.change_number ?? "";
   let text = "";
   switch (n.kind) {
     case "change":
@@ -56,9 +58,9 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
       break;
     case "authorize":
       text = n.pending
-        ? t("rilasci.pianificato.passo.in_autorizzazione", { numero: n.change_number ?? "", chi: who || t("rilasci.pianificato.passo.chi_approva") })
+        ? t("rilasci.pianificato.passo.in_autorizzazione", { numero: reference, chi: who || t("rilasci.pianificato.passo.chi_approva") })
         : t("rilasci.pianificato.passo.autorizza", {
-            numero: n.change_number ?? "",
+            numero: reference,
             fase: n.change_state || "—",
             chi: who ? t("rilasci.pianificato.passo.chi_change_manager", { nomi: who }) : t("rilasci.pianificato.passo.il_change_manager"),
             ambiente: nomeAmbiente(p.environment),
@@ -68,7 +70,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
       text = t("rilasci.pianificato.passo.pipeline", { versione: p.version, ambiente: nomeAmbiente(p.environment) });
       break;
     case "certify":
-      text = t("rilasci.pianificato.passo.certifica", { numero: n.change_number ?? "" });
+      text = t("rilasci.pianificato.passo.certifica", { numero: reference });
       break;
   }
   return (

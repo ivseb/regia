@@ -29,18 +29,21 @@ export const bloccato = (gates: ReleaseGate[] | undefined): boolean => !!gates?.
 export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gates: ReleaseGate[]; canConfigure: boolean; showApp?: boolean }) {
   const t = useT();
   const stop = gates.filter((g) => g.blocked);
-  const avanti = gates.filter((g) => g.accepted);
+  const planned = gates.filter(g => !g.installed && g.accepted);
+  const avanti = gates.filter(g => g.installed && g.accepted);
+  const blockedTitle = stop.every(g => g.production)
+    ? t("rilasci.gate.bloccato") : t("rilasci.gate.environmentBlock");
   // L28: una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
   const installate = gates.filter((g) => g.recorded && !g.accepted);
-  if (stop.length === 0 && avanti.length === 0 && installate.length === 0) return null;
+  if (stop.length === 0 && planned.length === 0 && avanti.length === 0 && installate.length === 0) return null;
   const nome = (g: ReleaseGate) => (showApp ? `${g.application.title} ${g.version}` : g.version);
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="gate-rilascio">
       {stop.length > 0 && (
-        <section className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("rilasci.gate.bloccato")} data-testid="gate-bloccato">
-          <h3 className="m-0 text-[15px] font-bold text-flag">{t("rilasci.gate.bloccato")}</h3>
+        <section className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3" aria-label={blockedTitle} data-testid="gate-bloccato">
+          <h3 className="m-0 text-[15px] font-bold text-flag">{blockedTitle}</h3>
           {stop.map((g) => (
-            <div key={`${g.application.id}|${g.version}`} className="flex min-w-0 flex-col gap-1.5">
+            <div key={`${g.application.id}|${g.version}|${g.environment}`} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
                 <span className="text-muted"> · {t("rilasci.gate.in", { env: nomeAmbiente(g.environment) })}</span>
@@ -55,12 +58,25 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
           ))}
         </section>
       )}
+      {planned.length > 0 && (
+        <section className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3" aria-label={t("rilasci.gate.preview")} data-testid="gate-anteprima">
+          <h3 className="m-0 text-[14px] font-semibold">{t("rilasci.gate.preview")}</h3>
+          {planned.map(g => (
+            <div key={`${g.application.id}|${g.version}|${g.environment}`} className="flex flex-col gap-1 text-[13px]">
+              <p className="m-0"><strong>{nome(g)} · {nomeAmbiente(g.environment)}</strong>{" "}
+                {g.accepted!.how === "warn" ? t("rilasci.gate.previewWarn") : <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />}
+              </p>
+              {g.reasons.length > 0 && <MotiviDelGate reasons={g.reasons} />}
+            </div>
+          ))}
+        </section>
+      )}
       {avanti.length > 0 && (
         <section className="flex min-w-0 flex-col gap-1.5" aria-label={t("rilasci.gate.avanti")} data-testid="gate-andato-avanti">
           <h3 className="m-0 text-[13px] font-semibold">{t("rilasci.gate.avanti")}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {avanti.map((g) => (
-              <li key={`${g.application.id}|${g.version}`} data-how={g.accepted!.how}>
+              <li key={`${g.application.id}|${g.version}|${g.environment}`} data-how={g.accepted!.how}>
                 <span className="font-semibold">{nome(g)}</span>: <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />
               </li>
             ))}
@@ -70,7 +86,7 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
       {installate.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label={t("rilasci.gate.installata.titolo")} data-testid="gate-installata">
           {installate.map((g) => (
-            <li key={`${g.application.id}|${g.version}`}>
+            <li key={`${g.application.id}|${g.version}|${g.environment}`}>
               <span className="font-semibold">{nome(g)}</span>: <Registrata g={g} />
             </li>
           ))}

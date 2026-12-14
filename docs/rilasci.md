@@ -41,6 +41,12 @@ In cima alla pagina di un rilascio pianificato c'è il riquadro **Prossimo passo
 3. **Si aspetta la versione.** Il riquadro dice quale versione e in quale ambiente. Il rilascio avanza da solo quando la pipeline la dichiara. Dove non c'è una pipeline, il release manager usa **Registra a mano**.
 4. **Il rilascio è arrivato.** **Prepara la certificazione** apre la certificazione del change.
 
+### Leggere il gate di un rilascio pianificato
+
+**Gate prima del rilascio** mostra l’effetto delle regole correnti sulla versione prevista per l’ambiente. Un avviso permette di procedere e lascia visibili i motivi. Per sapere se la versione è già installata, verifica lo stato del rilascio. Per le installazioni Regia distingue la decisione registrata al momento del rilascio dai dati mancanti.
+
+Se il numero del change coincide con il codice della richiesta, il prossimo passo e le note mostrano la chiave della scheda del change quando disponibile. Il collegamento alla certificazione continua a usare il numero registrato.
+
 ### Modificare un rilascio pianificato
 Finché un rilascio è «Pianificato», il release manager lo cambia sul posto con **Modifica**: versione, data prevista, change o richiesta. Non serve annullarlo e pianificarlo di nuovo.
 - **Change e richiesta:** vuoti tutti e due, il rilascio resta senza change.

@@ -17,13 +17,19 @@ export function releaseName(service: string, version: string): string {
   return nome ? `${service}, ${version}` : `${service} ${version}`;
 }
 
+// Il numero può coincidere con il codice della richiesta. In quel caso il
+// riferimento operativo del change è la chiave della sua scheda.
+export function changeLabel(change: NonNullable<ReleaseDetail["release"]["change"]>) {
+  return change.number === change.request_key && change.element_key ? change.element_key : change.number;
+}
+
 export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string) => string): string {
   const r = d.release;
   const planned = d.plan && d.plan.status !== "released";
   const lines = [`# ${releaseName(r.service, r.version)}`, "", t(planned ? "ondata.rilasci.note_pianificato" : r.environment ? "rilasci.note.meta" : "ambienti.pubblicata.note", { ambiente: r.environment, data: day(r.at) })];
   // Dichiarato a mano, senza pipeline: resta scritto anche nelle note (devsecops/plans_manual.go).
   if (r.manual) lines.push("", t("rilasci.pianificato.note_a_mano", { nome: r.manual.by ?? "—", quando: day(r.manual.at), motivo: r.manual.reason.replace(/\s+/g, " ").trim() }));
-  if (r.change) lines.push("", t("rilasci.note.change", { change: r.change.number }));
+  if (r.change) lines.push("", t("rilasci.note.change", { change: changeLabel(r.change) }));
   for (const g of NOTE_GROUPS) {
     const items = d.items.filter((i) => i.group === g && (planned || i.proof === "manifest" || i.proof === "attested"));
     if (items.length === 0) continue;

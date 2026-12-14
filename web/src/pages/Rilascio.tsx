@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GateDelRilascio, useGateRilascio } from "./GateRilascio";
 import { grantorNames, rilasciApi, type ReleaseDetail, type ReleaseItem, type VersionScan } from "../rilasciApi";
 import { tr } from "../i18n/core";
-import { NOTE_GROUPS, notesFileName, releaseName, releaseNotesMarkdown } from "../releaseNotes";
+import { changeLabel, NOTE_GROUPS, notesFileName, releaseName, releaseNotesMarkdown } from "../releaseNotes";
 import { aiApi } from "../aiApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
@@ -103,7 +103,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
       <p className="m-0 text-[13px]">
         {/* Quando il numero della change è la chiave della richiesta (change legata per chiave),
             si mostra una volta sola, come link alla richiesta. */}
-        {(d.can_link_request || r.change.request_key !== r.change.number) && <span className="font-mono">{r.change.number}</span>}
+        {((d.can_link_request && !r.change.element_key) || r.change.request_key !== r.change.number) && <span className="font-mono">{r.change.number}</span>}
         {r.change.request_key && !d.can_link_request && (
           <>
             {r.change.request_key !== r.change.number && " · "}
@@ -114,9 +114,9 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
         )}
         {r.change.element_key && (
           <>
-            {" · "}
+            {(!d.can_link_request || r.change.request_key !== r.change.number) && " · "}
             <Link to="/e/$key" params={{ key: r.change.element_key }} data-testid="link-change-elemento">
-              {t("change.open")}
+              {t("rilasci.pianificato.passo.apri_change", { numero: r.change.element_key })}
             </Link>
           </>
         )}
@@ -155,7 +155,7 @@ function Finestra({ d }: { d: ReleaseDetail }) {
         <span className="text-muted">
           {change?.element_key ? (
             <>
-              {t("rilasci.finestra.nessuna_change", { change: change.number })}{" "}
+              {t("rilasci.finestra.nessuna_change", { change: changeLabel(change) })}{" "}
               <Link to="/e/$key" params={{ key: change.element_key }} data-testid="compila-finestra-change">{t("rilasci.finestra.compila_change")}</Link>
             </>
           ) : d.can_manage ? t("rilasci.finestra.nessuna_modifica") : t("rilasci.finestra.nessuna")}

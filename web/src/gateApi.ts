@@ -255,6 +255,8 @@ export type GateAccepted = { how: "override" | "warn" | "ignored" | "no_decision
 /** La decisione registrata per una versione già installata: che cosa rispose il gate, per quale change, quando. */
 export type GateRecorded = { outcome: GateResult; overridden?: boolean; change?: string; at: string };
 export type ReleaseGate = {
+  production: boolean;
+  installed: boolean;
   application: GateRef;
   version: string;
   environment: string;

@@ -2,6 +2,9 @@ import type { Source } from "../types";
 
 // Il gate nei rilasci: «Bloccato dal gate» e «Andato avanti senza il via libera pieno» (K12, L31).
 export default {
+  "rilasci.gate.preview": "Gate prima del rilascio",
+  "rilasci.gate.previewWarn": "Con le regole attuali il gate segnala problemi, ma consente di procedere.",
+  "rilasci.gate.environmentBlock": "Rilascio bloccato dal gate",
   "rilasci.gate.bloccato": "Bloccato dal gate di produzione: perché",
   "rilasci.gate.in": "in {env}",
   "rilasci.gate.modo": "gate in modalità «{mode}»",

@@ -54,3 +54,13 @@ test("una correlazione temporale o un piano non prova la consegna", () => {
   assert.ok(text.includes("WEB-1") && text.includes("WEB-4"))
   assert.doesNotMatch(text,/WEB-2|WEB-3/)
 });
+
+test("nelle note il change si distingue dal codice della richiesta", () => {
+  const d = detail([]);
+  const change = d.release.change!;
+  change.number = change.request_key = "DEM-21";
+  change.element_key = "CHG-10";
+  assert.ok(releaseNotesMarkdown(d, t, day).includes("Change CHG-10."));
+  change.number = "CHG00397";
+  assert.ok(releaseNotesMarkdown(d, t, day).includes("Change CHG00397."));
+});
