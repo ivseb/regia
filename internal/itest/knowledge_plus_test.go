@@ -341,7 +341,7 @@ func TestKnowledgePlus(t *testing.T) {
 	child := autore.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Ripristino dei dati", "parent": key,
 		"body": "Torna al [backup](" + key + ").\n"}, http.StatusCreated)["page"].(map[string]any)["key"].(string)
 	// La pagina madre è un documento controllato approvato: per scriverla si torna in bozza.
-	save(autore, "# Procedura di backup\n\n![schema]("+attURL+")\n\nVedi [il ripristino]("+child+") e l'[allegato]("+attURL+"?download=1).", "Con schema", version())
+	save(autore, "# Procedura di backup\n\n![schema]("+attURL+")\n\n![vista]("+attURL+"#regia-00000000-0000-4000-8000-000000000001-v2-live)\n\nVedi [il ripristino]("+child+") e l'[allegato]("+attURL+"?download=1).", "Con schema", version())
 	code, hdr, zipRaw := autore.get("/api/v1/kb/spaces/DOC/export")
 	if code != http.StatusOK || hdr.Get("Content-Type") != "application/zip" {
 		t.Fatalf("export: %d %s", code, hdr.Get("Content-Type"))
@@ -359,6 +359,7 @@ func TestKnowledgePlus(t *testing.T) {
 	}
 	root := "procedura-di-backup.md"
 	if !strings.Contains(entries[root], "titolo: \"Procedura di backup\"") || !strings.Contains(entries[root], "chiave: "+key) ||
+		!strings.Contains(entries[root], "![vista](_allegati/"+key+"/schema_backup.png)") ||
 		!strings.Contains(entries[root], "![schema](_allegati/"+key+"/schema_backup.png)") ||
 		!strings.Contains(entries[root], "(procedura-di-backup/ripristino-dei-dati.md)") {
 		t.Fatalf("pagina esportata:\n%s\nfile: %v", entries[root], keysOfMap(entries))

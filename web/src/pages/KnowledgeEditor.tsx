@@ -315,6 +315,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   );
 }
 
+const FigureEditor = lazy(() => import("./KnowledgeFigure"));
 const DiagramPicker=lazy(()=>import("./KnowledgeDiagram").then(m=>({default:m.DiagramPicker})));
 type EditingPage = {controlled?:boolean} & Pick<PageDetail["page"], "id" | "key" | "title" | "body" | "space_key" | "version">;
 
@@ -327,6 +328,7 @@ function Editor({p,initial,onDone,changes=[]}:{p:EditingPage;initial?:PrivateDra
   const me=useMe().data;
   const member=me?.active_tenant;
   const diagrams=!!p.key&&pathVisible(me,"/architettura");
+  const [figure, setFigure] = useState(false);
   const [pickDiagram,setPickDiagram]=useState(false);
   const cacheID=[member?.tenant_id,member?.member_id,p.id].join(".");
   const fresh=!p.key;
@@ -636,6 +638,7 @@ function Editor({p,initial,onDone,changes=[]}:{p:EditingPage;initial?:PrivateDra
     { label: tr("knowledge.blocks.tool.link"), run: () => wrap("[", "](https://)", tr("knowledge.editor.placeholderText")) },
     { label: tr("knowledge.blocks.tool.mention"), run: () => { insert("@"); setMention({ q: "", at: (area.current?.selectionStart ?? body.length) }); } },
     { label: tr("knowledge.blocks.type.ref"), run: () => setElSearch("") },
+    ...(!fresh ? [{ label: tr("knowledge.blocks.type.figure"), run: () => setFigure(true) }] : []),
     ...(diagrams?[{ label: tr("knowledge.blocks.type.diagram"),run:()=>setPickDiagram(true)}]:[]),
     { label: tr("knowledge.blocks.type.image"), run: () => fileInput.current?.click() },
     { label: tr("knowledge.blocks.type.divider"), run: () => insert("\n---\n") },
@@ -754,6 +757,10 @@ function Editor({p,initial,onDone,changes=[]}:{p:EditingPage;initial?:PrivateDra
           <SourcePicker page={p.key} insert={insertSource}/>
           <ReleaseSource suggestions={[...new Set([...changes,...keys.filter(k=>/^CHG-/.test(k))])]} insert={insertSource}/>
         </div>}
+        {figure && !fresh && <Suspense fallback={null}>
+          <FigureEditor upload={uploadOne} close={() => setFigure(false)}
+            insert={img => insert("\n\n![" + img.name + "](" + img.url + ")\n\n")} />
+        </Suspense>}
         {pickDiagram && diagrams && <Suspense fallback={null}>
           <DiagramPicker controlled={p.controlled} upload={uploadOne} close={()=>setPickDiagram(false)}
            insert={img=>insert("\n\n!["+img.name+"]("+img.url+")\n\n")}/>

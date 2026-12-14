@@ -1,3 +1,4 @@
+import { isFigure } from "../kbFigure";
 import { diagramRef } from "../kbDiagram";
 import { lazy, Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -20,6 +21,7 @@ import type { Key } from "../i18n/core";
 
 export type Uploaded = { image: boolean; name: string; url: string };
 export type Member = { id: string; name: string };
+const FigureEditor = lazy(() => import("./KnowledgeFigure"));
 const DiagramPicker=lazy(()=>import("./KnowledgeDiagram").then(m=>({default:m.DiagramPicker})));
 type Props = {
   diagrams?:boolean;
@@ -88,6 +90,8 @@ function onEdgeLine(el: HTMLElement, edge: "first" | "last"): boolean {
 }
 
 export function BlockEditor({ value, onChange, members, refs, upload, onSave, plain, canAttach = true, append, diagrams, controlled }: Props) {
+  const [figure, pickFigure] = useState<string | null>(null);
+  const allowFigure = canAttach && !plain;
   const [picker, pick] = useState<string|null>(null);
   const allowDiagram=!!diagrams&&canAttach&&!plain;
   const t = useT();
@@ -229,6 +233,13 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       const cur = blocksNow().find((b) => b.id === id);
       if (!cur) return;
       const empty = cur.text === "" || /^\//.test(cur.text);
+      if (c.id === "figure") {
+        if (allowFigure) {
+          if (empty) patch(id, { text: "", rev: (cur.rev ?? 0) + 1 });
+          pickFigure(id);
+        }
+        return;
+      }
       if (c.id === "diagram") {
         if (allowDiagram) {
           if (empty) patch(id,{text:"",rev:(cur.rev??0)+1});
@@ -262,7 +273,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       const blocks = blocksNow().map((b) => (b.id === id ? { ...conv, level: c.kind === "heading" ? (c.level ?? 2) : isList(c.kind) ? cur.level : 0 } : b));
       commit(renumber(blocks), { id, at: "end" });
     },
-    [commit, patch, putAfter,allowDiagram],
+    [commit, patch, putAfter, allowFigure, allowDiagram],
   );
 
   // ---- Testo: scrittura, scorciatoie, «/», menzioni ----
@@ -520,6 +531,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       move: (id, delta) => commit(moveBlock(blocksNow(), indexOf(id), delta), { id, at: "start" }),
       toParagraph: (id) => commit(renumber(blocksNow().map((x) => (x.id === id ? convertBlock(x, "paragraph") : x))), { id, at: "start" }),
       patch,
+      pickFigure: allowFigure ? pickFigure : undefined,
       pickDiagram:allowDiagram?pick:undefined,
       commit,
       setMenuFor,
@@ -527,7 +539,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     }),
     // i gestori leggono sempre lo stato corrente tramite i ref: l'oggetto resta lo stesso e le righe non si ridisegnano
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [commit, patch,allowDiagram],
+    [commit, patch, allowFigure, allowDiagram],
   );
 
   const refMap = useMemo(() => new Map((refs ?? []).map((r) => [r.key, r])), [refs]);
@@ -559,7 +571,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       aria-label={t("knowledge.blocks.editor")}
       className="relative flex min-w-0 flex-col gap-0.5"
       onKeyDownCapture={e=>{
-        if (!(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing || e.target instanceof HTMLInputElement && !e.target.closest("[data-block]")) return;
+        if (figure || picker || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing || e.target instanceof HTMLInputElement && !e.target.closest("[data-block]")) return;
         const key = e.key.toLowerCase();
         if (key === "z" || key==="y") {
           e.preventDefault(); e.stopPropagation();
@@ -574,10 +586,21 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
         <button type="button" className={tool} title={t("knowledge.blocks.sel.bold")} aria-label={t("knowledge.blocks.sel.bold")} onClick={()=>format("bold")}><strong>B</strong></button>
         <button type="button" className={tool} title={t("knowledge.blocks.sel.italic")} aria-label={t("knowledge.blocks.sel.italic")} onClick={()=>format("italic")}><em>I</em></button>
         <button type="button" className={tool} onClick={()=>requestLink.current?.()}>{t("knowledge.blocks.tool.link")}</button>
-        {CHOICES.filter(c=>["h2","bullet","task","table",...(plain?[]:canAttach?["ref","image"]:["ref"]),...(allowDiagram?["diagram"]:[])].includes(c.id)).map(c=>
+        {CHOICES.filter(c=>["h2","bullet","task","table",...(plain?[]:canAttach?["ref","image","figure"]:["ref"]),...(allowDiagram?["diagram"]:[])].includes(c.id)).map(c=>
           <button type="button" className={tool} key={c.id} onClick={()=>toolbarChoice(c)}>{label(c.id)}</button>
         )}
       </div>
+      {figure && allowFigure && <Suspense fallback={null}>
+        <FigureEditor upload={upload} close={() => pickFigure(null)}
+          previous={blocksNow().find(b => b.id === figure)?.url}
+          alt={blocksNow().find(b => b.id === figure)?.text}
+          insert={img => {
+            const block = blocksNow().find(b => b.id === figure);
+            if (!block) return;
+            if (block.kind === "image") patch(figure, { text: img.name, url: img.url });
+            else putAfter(figure, [newBlock("image", { text: img.name, url: img.url })]);
+          }} />
+      </Suspense>}
       {picker && allowDiagram && <Suspense fallback={null}><DiagramPicker controlled={controlled}
         upload={upload} previous={blocksNow().find(b=>b.id===picker)?.url} close={()=>pick(null)}
         insert={img=>{
@@ -677,6 +700,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
 // ------------------------------------------------------------------ riga di un blocco
 
 type RowApi = {
+  pickFigure?: (id: string) => void;
   pickDiagram?:(id:string)=>void;
   onKey: (e: KeyboardEvent<HTMLElement>, b: Block) => void;
   onText: (b: Block, el: HTMLElement) => void;
@@ -874,6 +898,7 @@ function BlockBody({ b, n, name, api, refInfo }: { b: Block; n: number; name: st
           ) : (
             <span className="text-[13px] text-muted">{t("knowledge.md.externalImage", { name: b.text || b.url || "" })}</span>
           )}
+          {isFigure(b.url) && api.pickFigure && <button type="button" className="btn self-start" onClick={() => api.pickFigure?.(b.id)}>{t("knowledge.figure.edit")}</button>}
           {diagramRef(b.url)&&api.pickDiagram&&<button type="button" className="btn self-start" onClick={()=>api.pickDiagram?.(b.id)}>{t("knowledge.diag.change")}</button>}
           <input className="field max-w-md py-1 text-[12.5px]" value={b.text} aria-label={t("knowledge.blocks.image.alt")} placeholder={t("knowledge.blocks.image.alt")} onChange={(e) => api.patch(b.id, { text: e.target.value.replace(/[\]\n]/g, "") })} />
         </div>

@@ -44,8 +44,13 @@ const (
 	maxExportPages = 5000
 )
 
+const fileUUID = `[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`
+const figureMarker = "#regia-figure"
+
 var (
-	attachmentURLRe = regexp.MustCompile(`^/api/v1/attachments/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/content(\?download=1)?$`)
+	// I diagrammi di architettura escono come copie statiche. Solo le figure
+	// autonome possono essere modificate anche dopo l'import in un altro spazio.
+	attachmentURLRe = regexp.MustCompile(`^/api/v1/attachments/(` + fileUUID + `)/content(?:\?download=1|#regia-figure|#regia-` + fileUUID + `-v[1-9][0-9]{0,8}-(?:fixed|live))?$`)
 	mdLinkRe        = regexp.MustCompile(`(!?)\[([^\]\n]*)\]\(([^)\s]+)\)`)
 	pageKeyRe       = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,17}$`)
 )
@@ -389,10 +394,11 @@ func (p *ExportPlan) rewrite(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				}
 				entry, ok := seen[am[1]]
 				if !ok {
-					name, _, err := p.s.files.Open(ctx, tx, actor, am[1])
+					name, file, err := p.s.files.Open(ctx, tx, actor, am[1])
 					if err != nil {
 						return m // allegato non leggibile: il collegamento resta com'è
 					}
+					_ = file.Close() // Il contenuto si riapre in copyAttachment.
 					base := safeFileName(name)
 					entry = path.Join(assetsDir, n.Key, base)
 					for i := 2; used[entry]; i++ {
@@ -403,7 +409,11 @@ func (p *ExportPlan) rewrite(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 					seen[am[1]] = entry
 					atts = append(atts, exportAttachment{id: am[1], entry: entry})
 				}
-				return bang + "[" + label + "](" + relPath(n.file, entry) + ")"
+				target := relPath(n.file, entry)
+				if bang == "!" && strings.HasSuffix(href, figureMarker) {
+					target += figureMarker
+				}
+				return bang + "[" + label + "](" + target + ")"
 			}
 			if pageKeyRe.MatchString(href) {
 				if t := p.byKey[href]; t != nil && !t.skip {

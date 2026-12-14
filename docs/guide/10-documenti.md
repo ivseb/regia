@@ -216,6 +216,15 @@ Dall’editor scegli **Inserisci nota di rilascio**, digita il codice del change
 
 Nel piano documentale puoi riportare anche gli esiti dei [cicli di test](07-test.md) del progetto. Il riepilogo è datato. Una nuova esecuzione non riscrive il verbale salvato. Controlla chi può leggere la pagina prima di condividerla.
 
+## Creare un grafico o un disegno
+
+Dopo il primo salvataggio, apri la pagina in modifica e scegli **Grafico o disegno**. In un blocco vuoto puoi anche digitare `/grafico`. La figura viene allegata alla pagina con i dati necessari per modificarla. Inserisci solo informazioni che i lettori della pagina possono consultare.
+
+- Per confrontare quantità scegli **Barre**. Per mostrare un andamento scegli **Linea** e ordina i punti nel tempo. Inserisci il titolo, l’unità di misura nel titolo e da due a otto coppie di etichette e valori. Puoi usare la virgola per i decimali.
+- Per uno schema scegli **Disegno**. Trascina per disegnare a mano, tracciare un riquadro o una freccia. Con **Testo** scrivi l’etichetta e tocca il punto in cui vuoi inserirla. **Annulla tratto** rimuove l’ultimo elemento.
+
+Scegli **Inserisci nel documento**, descrivi la figura nel testo alternativo e salva la versione. Per correggerla, usa **Modifica figura** nell’editor a blocchi. Lo storico, il PDF e il DOCX mantengono la copia della versione scelta. Lo ZIP con allegati conserva i dati modificabili di queste figure. Un diagramma collegato ad Architettura viene esportato nello ZIP come copia statica.
+
 ## Inserire un diagramma
 
 Salva la pagina una prima volta. In modifica scegli **Diagramma** oppure digita `/diagramma` in un blocco vuoto. Cerca il disegno per nome, controlla l’anteprima e verifica che tutti i lettori della pagina possano vedere le informazioni nella copia.

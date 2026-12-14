@@ -570,6 +570,8 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			u := "/api/v1/attachments/" + id + "/content"
 			if img == "" {
 				u += "?download=1"
+			} else if strings.HasSuffix(href, figureMarker) {
+				u += figureMarker
 			}
 			return img + "[" + label + "](" + u + ")"
 		}, n.body)
