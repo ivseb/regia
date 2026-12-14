@@ -96,11 +96,11 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   const cite = useMutation({ mutationFn: (id: string) => api.citeAsset(key, id), onSuccess: refresh });
   const uncite = useMutation({ mutationFn: (id: string) => api.unciteAsset(key, id), onSuccess: refresh });
   const createImpact = useInvioUnico({
-    mutationFn: (application_id: string) =>
+    mutationFn: ({ application_id, proposed }: { application_id: string; proposed?: boolean }) =>
       api.createImpact(key, {
         application_id,
-        change_kind: appId === application_id ? kind : "pending",
-        technical_note: appId === application_id ? reason.trim() : undefined,
+        change_kind: proposed ? "pending" : kind,
+        technical_note: proposed || deliveryKind(kind) ? undefined : reason.trim(),
       }),
     onSuccess: () => {
       setAppId("");
@@ -122,9 +122,10 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
     (n, i) => n + (!deliveryKind(i.change_kind) || i.state_category === "cancelled" ? 0 : (i.estimate_effort_days ?? 0)),
     0,
   );
+  const pending = a.impacts.filter(i => i.change_kind === "pending" && !["done","cancelled"].includes(i.state_category)).length;
   const missing = a.impacts.filter(
     (i) =>
-      (i.change_kind === "pending" || (deliveryKind(i.change_kind) && i.estimate_effort_days == null)) &&
+      deliveryKind(i.change_kind) && i.estimate_effort_days == null &&
       i.state_category !== "cancelled" &&
       i.state_category !== "done",
   ).length;
@@ -135,6 +136,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           a.impacts.length > 0 && (
             <span className="text-[12px] text-muted tabular">
               {t("lavoro.analysis.estimatedDays", { n: totalDays })}
+              {pending > 0 && <span className="text-flag"> · {t("altro.regia.pending")} {pending}</span>}
               {missing > 0 && <span className="text-flag"> · {t("lavoro.analysis.toEstimate", { n: missing })}</span>}
             </span>
           )
@@ -222,7 +224,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                 {t(p.relation === "uses" ? "lavoro.analysis.usedBy" : "lavoro.analysis.partOf")} {p.via} ·{" "}
                 {p.team ?? t("lavoro.analysis.noTeam")}
               </span>
-              <button className="text-accent underline" disabled={createImpact.isPending} onClick={() => createImpact.mutate(p.application_id)}>
+              <button className="text-accent underline" disabled={createImpact.isPending} onClick={() => createImpact.mutate({ application_id: p.application_id, proposed: true })}>
                 {t("lavoro.analysis.openImpactLower")}
               </button>
             </div>
@@ -347,7 +349,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             data-rimedio="add_impact"
             onSubmit={(e) => {
               e.preventDefault();
-              createImpact.mutate(appId);
+              createImpact.mutate({ application_id: appId });
             }}
           >
             {/* Etichette visibili sopra i due selettori: chi arriva da «Coinvolgi un team» sa cosa scegliere. */}

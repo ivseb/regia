@@ -488,7 +488,7 @@ func appIDs(a []reqApp) []string {
 // requestApps: le applicazioni degli impatti della richiesta (quelle che l'attore può leggere).
 func (s *Server) requestApps(ctx context.Context, tx pgx.Tx, requestID string) ([]reqApp, error) {
 	rows, err := tx.Query(ctx, `select distinct a.id::text, a.ref
-		from ext_impact x
+		from scope_impacts x
 		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 		join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
@@ -881,7 +881,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	// Richieste e impatti aperti sull'applicazione.
 	rows, err := tx.Query(ctx, `select ie.id::text, ie.ref, ie.title, coalesce(io.name, ''), coalesce(io.category, ''),
 		rq.ref, rq.title, coalesce(ro.name, ''), coalesce(ro.category, '')
-		from ext_impact x
+		from scope_impacts x
 		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and not ie.is_draft
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id

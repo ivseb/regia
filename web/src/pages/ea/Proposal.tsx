@@ -305,7 +305,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
       ) : null}
       <b>{t("altro.regia.delta")}</b>
       <p className="m-0 text-muted">
-        {proposals.length} {t("altro.regia.newNodes")} · {edges.length} {t("altro.regia.newEdges")}
+        {t("altro.regia.newNodes")} <strong>{proposals.length}</strong> · {t("altro.regia.newEdges")} <strong>{edges.length}</strong>
       </p>
       {proposals.map((n) => (
         <button

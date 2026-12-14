@@ -571,7 +571,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if el.TypeKey == RequestType {
-		rows, err := tx.Query(ctx, `select e.id, e.ref, ap.title from ext_impact x
+		rows, err := tx.Query(ctx, `select e.id, e.ref, ap.title from scope_impacts x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

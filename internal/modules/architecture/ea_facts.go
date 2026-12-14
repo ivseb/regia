@@ -151,7 +151,7 @@ func (s *Service) eaImpactFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 }
 
 func (s *Service) eaRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	rows, err := tx.Query(ctx, `select i.application_id from ext_impact i
+	rows, err := tx.Query(ctx, `select i.application_id from scope_impacts i
 		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) where i.request_id = $1`, el.ID)
 	if err != nil {
 		return err

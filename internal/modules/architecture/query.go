@@ -11,7 +11,7 @@ func registerQueryFields(eng *engine.Service) {
 		Kind:  "ref", Types: []string{RequestType, ImpactType, AppType},
 		Source: `select element_id, team_id as v from ext_impact
 			union all select element_id, owner_team_id from ext_application
-			union all select request_id, team_id from ext_impact`,
+			union all select request_id, team_id from scope_impacts`,
 		Lookup:  `select id::text, lower(name) from teams where lower(name) = any($1)`,
 		Suggest: `select name, case when archived then 'archiviato' else 'team' end from teams where name ilike $1 order by archived, name limit $2`,
 	})
@@ -20,7 +20,7 @@ func registerQueryFields(eng *engine.Service) {
 		Label: "Applicazione (chiave, codice o nome): impatti e richieste che la toccano",
 		Kind:  "ref", RefType: AppType, RefTitles: true, Types: []string{RequestType, ImpactType},
 		Source: `select element_id, application_id as v from ext_impact
-			union all select request_id, application_id from ext_impact`,
+			union all select request_id, application_id from scope_impacts`,
 		Lookup: `select element_id::text, lower(code) from ext_application where lower(code) = any($1)`,
 	})
 	eng.QueryField(engine.QueryField{

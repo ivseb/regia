@@ -190,8 +190,8 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		out.Actual = map[string]string{}
 		deps, err := tx.Query(ctx, `select distinct coalesce(x.request_id,r.source_id)::text,coalesce(y.request_id,r.target_id)::text
  from relations r join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id and rt.key='depends_on'
- left join ext_impact x on x.tenant_id=r.tenant_id and x.element_id=r.source_id
- left join ext_impact y on y.tenant_id=r.tenant_id and y.element_id=r.target_id
+ left join delivery_impacts x on x.tenant_id=r.tenant_id and x.element_id=r.source_id
+ left join delivery_impacts y on y.tenant_id=r.tenant_id and y.element_id=r.target_id
  join elements a on a.tenant_id=r.tenant_id and a.id=r.source_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
  join elements b on b.tenant_id=r.tenant_id and b.id=r.target_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
  where coalesce(x.request_id,r.source_id)=any($1::uuid[]) and coalesce(y.request_id,r.target_id)=any($1::uuid[])`, ids)

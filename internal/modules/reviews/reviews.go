@@ -188,7 +188,7 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	case RequestType, ProjectType:
 		rootID = el.ID
 		if perItem {
-			q := `select x.element_id from ext_impact x
+			q := `select x.element_id from scope_impacts x
 				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 				where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`

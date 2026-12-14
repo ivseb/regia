@@ -118,12 +118,14 @@ type relSpec struct {
 //	tipo: application impatti: (tipo: impact fase: Stimato)
 //
 // Valgono solo se il tenant non ha un tipo di relazione con lo stesso nome.
+// «impatta»/«impattata da» descrivono il perimetro corrente. «impatti» cerca
+// i record e ne conserva lo storico, incluse le esclusioni motivate.
 var impactRels = map[string][]relEnd{
-	"impatta":      {{table: "ext_impact", self: "r.request_id", other: "r.application_id"}},
-	"impacts":      {{table: "ext_impact", self: "r.request_id", other: "r.application_id"}},
-	"impattata_da": {{table: "ext_impact", self: "r.application_id", other: "r.request_id"}},
-	"impattato_da": {{table: "ext_impact", self: "r.application_id", other: "r.request_id"}},
-	"impacted_by":  {{table: "ext_impact", self: "r.application_id", other: "r.request_id"}},
+	"impatta":      {{table: "scope_impacts", self: "r.request_id", other: "r.application_id"}},
+	"impacts":      {{table: "scope_impacts", self: "r.request_id", other: "r.application_id"}},
+	"impattata_da": {{table: "scope_impacts", self: "r.application_id", other: "r.request_id"}},
+	"impattato_da": {{table: "scope_impacts", self: "r.application_id", other: "r.request_id"}},
+	"impacted_by":  {{table: "scope_impacts", self: "r.application_id", other: "r.request_id"}},
 	"impatti": {{table: "ext_impact", self: "r.application_id", other: "r.element_id"},
 		{table: "ext_impact", self: "r.request_id", other: "r.element_id"}},
 	"impact_items": {{table: "ext_impact", self: "r.application_id", other: "r.element_id"},

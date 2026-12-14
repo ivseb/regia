@@ -9,6 +9,7 @@ import { portaleDocumentiApi } from "../portaleDocumentiApi";
 import { kb, type Comparison, type Home, type PageDetail, type Recent, type SearchHit, type Space, type SpaceView, type TreeNode, type VersionInfo } from "../knowledgeApi";
 import { headingsOf, PageMarkdown, citedKeys } from "../kbMarkdown";
 import { PageHeader, useMe } from "../shell";
+import { RelatedDiagrams } from "./ea/Proposal";
 import { pathVisible } from "../modules";
 import { testingApi } from "../testingApi";
 import { ModuleChip } from "../moduleIcon";
@@ -1413,6 +1414,7 @@ function ProjectSources({ project }: { project: string }) {
 function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch; onSearch: (s: PageSearch) => void }) {
   const t = useT();
   const p = d.page;
+  const archVisible = pathVisible(useMe().data, "/architettura");
   const personal = usePersonalPages();
   useEffect(()=>{ personal.update(p.key,false); },[p.key]);
   const favorite = personal.favorites.includes(p.key);
@@ -1505,6 +1507,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
           </button>}
           {openThreads.length>0 && <a href={"#thread-"+openThreads[0].id}>{t("knowledge.source.pending",{n:openThreads.length})}</a>}
         </section>}
+        {archVisible && !history && <RelatedDiagrams refKey={p.key} />}
         {project && !history && <ProjectSources project={project.key}/>}
         {d.lock && !d.lock.mine && (
           <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">

@@ -743,7 +743,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	q := `select ie.id::text from ext_impact x
+	q := `select ie.id::text from scope_impacts x
 		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 		join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))

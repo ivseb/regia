@@ -412,7 +412,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return proj, created, nil
 }
 
-// impactsToWorkPackages: ogni impatto della richiesta diventa un work package agile del
+// impactsToWorkPackages: ogni intervento operativo della richiesta diventa un work package agile del
 // progetto, con applicazione, team, stima, date e dipendenze; l'impatto resta (ext_impact) e
 // il work package lo cita, così l'epic del team (figlio dell'impatto) ne porta l'avanzamento.
 // Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_ordine.go): prima quelle che hanno
