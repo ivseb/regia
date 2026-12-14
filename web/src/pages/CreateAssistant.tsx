@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Assistente alla creazione (replica/ai.md §2 punto 2, ondata 3): duplicati probabili e
 // classificazione proposta per l'elemento che la persona sta scrivendo. La ricerca testuale trova i
 // candidati, il modello li rilegge; la persona accetta ogni proposta campo per campo e sceglie gli
@@ -69,7 +70,7 @@ export function CreateAssistant({
     <section aria-labelledby="assistente-creazione" className="flex min-w-0 flex-col gap-3 border border-hair bg-side p-3 md:col-span-2" data-testid="assistente-creazione">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="assistente-creazione" className="label m-0">
-          {t("ai.triage.title")}
+          <AiMark busy={run.isPending} /> {t("ai.triage.title")}
         </h2>
         <button type="button" className="btn touch-44" disabled={blocked || run.isPending || title.trim().length < 3} onClick={() => run.mutate()}>
           {run.isPending ? t("ai.card.working") : onAccept ? t("ai.triage.run") : t("ai.triage.runDuplicates")}

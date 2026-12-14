@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 import { GenerationProgress, useBriefGeneration, type Output } from "./BriefGeneration";
 import { BriefScan } from "./BriefScan";
 import { ProjectImport } from "./progetti/ProjectImport";
@@ -293,7 +294,7 @@ export default function BriefPanel(props: Props) {
                     {t("lavoro.br.consent")}
                   </label>
                   <button type="button" disabled={!consent || busy} className="btn btn-primary self-start" onClick={generate}>
-                    {t("lavoro.br.send")}
+                    <AiMark /> {t("lavoro.br.send")}
                   </button>
                 </>
               )}

@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { readAIStream, type AIStatus } from "../aiApi";
@@ -100,6 +101,7 @@ export function GenerationProgress({ stage, cancel }: { stage: Stage; cancel: ()
     <div className="flex flex-col gap-2 rounded-lg border border-accent bg-sel p-3" data-testid="brief-progress">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong role="status">{t(`lavoro.br.gen.${stage}`)}</strong>
+        <AiMark busy />
         <span className="tabular-nums" role="timer">{t("lavoro.br.gen.elapsed", { n: elapsed })}</span>
       </div>
       <progress className="w-full" aria-label={t(`lavoro.br.gen.${stage}`)} />

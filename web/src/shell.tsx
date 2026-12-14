@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
 import { api, ApiError, collab, type Me } from "./api";
 import { dafareApi } from "./dafareApi";
+import { AiActivity, AiMark } from "./AiMark";
 import { aiApi } from "./aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { ErrorNote } from "./ui";
@@ -137,7 +138,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, []);
   usePaletteShortcut(togglePalette);
   // Assistente (replica/ai.md, ondata 1): solo con l'AI accesa e un modello pronto.
-  const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant, staleTime: 60_000 });
+  const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant, staleTime: 60_000, refetchInterval: (q) => q.state.data?.intake_running ? 4000 : false });
   const aiReady = !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
   const [assistantOpen, setAssistantOpen] = useState(false);
   useEffect(() => setAssistantOpen(false), [me.active_tenant?.tenant_id]);
@@ -350,7 +351,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </div>
         {aiReady && (
           <button className="btn justify-center" aria-haspopup="dialog" aria-expanded={assistantOpen} data-testid="apri-assistente" onClick={() => setAssistantOpen(true)}>
-            {t("ai.panel.open")}
+            <AiMark /> {t("ai.panel.open")}
           </button>
         )}
         <FavoriteViews enabled={!!me.active_tenant} />
@@ -412,6 +413,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
         </button>
       </div>}
+      {aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
       <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className="flex min-w-0 flex-1 flex-col outline-none">
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
@@ -453,7 +455,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       )}
       {aiReady && assistantOpen && (
         <Suspense fallback={null}>
-          <AssistantPanel onClose={() => setAssistantOpen(false)} />
+          <AssistantPanel me={me} onClose={() => setAssistantOpen(false)} />
         </Suspense>
       )}
       {me.active_tenant && (helpOpen || creating) && (

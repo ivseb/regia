@@ -73,6 +73,7 @@ export function NewRequest() {
       return api.createRequest(body);
     },
     onSuccess: async (el) => {
+      qc.invalidateQueries({ queryKey: ["ai-status"] });
       // Un collegamento che non riesce non ferma la creazione: la richiesta esiste già.
       if (links.length) await aiApi.cardLinks(el.key, links).catch(() => null);
       qc.invalidateQueries({ queryKey: ["search"] });

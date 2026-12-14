@@ -198,6 +198,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
       switch (current) {
         case "request": {
           const el = await api.createRequest({ title: name, description: text });
+          qc.invalidateQueries({ queryKey: ["ai-status"] });
           return { key: el.key };
         }
         case "document": {

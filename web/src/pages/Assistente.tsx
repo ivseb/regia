@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Pannello «Assistente» (replica/ai.md, ondata 1: primo uso). La persona fa una domanda,
 // l'assistente legge con gli strumenti e con i permessi della persona e risponde con i link
 // agli elementi; le scritture arrivano come proposte da confermare o rifiutare qui. Compare
@@ -6,7 +7,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi, askStream, type AskEvent, type AskResult, type ChatMessage, type GraphResult, type Proposal, type Ref } from "../aiApi";
-import { api } from "../api";
+import { api, type Me } from "../api";
+import { pathVisible } from "../modules";
 import { viewsApi } from "../views/viewsApi";
 import { Select } from "../select";
 import { WikiAdd } from "./WikiAdd";
@@ -258,7 +260,7 @@ function Progress({ d }: { d: Draft }) {
   );
 }
 
-export function AssistantPanel({ onClose }: { onClose: () => void }) {
+export function AssistantPanel({ onClose, me }: { onClose: () => void; me?: Me }) {
   const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status });
@@ -384,10 +386,26 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       data-testid="assistente"
     >
       <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
-        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold">{t("ai.panel.title")}</h2>
+        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold"><AiMark busy={ask.isPending || !!graphPending} /> {t("ai.panel.title")}</h2>
         <button className="btn py-1" onClick={onClose}>{t("ai.panel.close")}</button>
       </div>
       <div className="flex flex-col gap-2 border-b border-hair px-4 py-2 text-[12.5px] text-muted">
+        <details className="max-h-[36vh] overflow-y-auto" data-testid="ai-guide">
+          <summary className="cursor-pointer font-semibold text-accent">{t("ai.live.guide")}</summary>
+          <p className="my-2">{t("ai.live.explain")}</p>
+          <ul className="m-0 flex list-disc flex-col gap-2 pl-4 pb-2">
+            {status.data?.features?.riassunti && <li>{t("ai.live.cards")}</li>}
+            {([
+              ["/richieste", "ai.live.demand", status.data?.features?.impatti],
+              ["/progetti", "ai.live.projects", status.data?.features?.piano],
+              ["/delivery/board", "ai.live.work", status.data?.features?.story],
+              ["/conformita", "ai.live.grc", status.data?.features?.grc],
+              ["/profilo/wiki", "ai.live.wiki", status.data?.features?.wiki],
+            ] as const).map(([to, label, on]) => on && pathVisible(me, to) && <li key={to}>
+              <Link to={to} onClick={onClose} className="text-accent underline">{t(label)}</Link>
+            </li>)}
+          </ul>
+        </details>
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t("ai.graph.mode")}>
           {(["chat", "graph"] as const).map((m) => (
             <button

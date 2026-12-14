@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Questionari precompilati dall'AI (funzione «questionari», docs/ai.md §11): in testa alla sezione
 // «Proponi le risposte» e «Accetta le proposte della sezione», sotto la domanda la proposta con la
 // fonte, la confidenza e i pulsanti Accetta, Modifica, Scarta. Compare solo con l'AI accesa e la
@@ -63,7 +64,7 @@ export function SectionAI({
     <div className="flex flex-col gap-2 pt-1" data-testid="questionari-ai">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn touch-44 whitespace-normal" disabled={propose.isPending || blocked} onClick={() => propose.mutate()}>
-          {t("ai.questionari.propose")}
+          <AiMark busy={propose.isPending} /> {t("ai.questionari.propose")}
         </button>
         {pending.length > 0 && !confirming && (
           <button

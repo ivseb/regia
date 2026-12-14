@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Analisi all'invio della richiesta nella scheda Analisi (internal/ai/submit.go): la categoria di
 // rischio proposta, da accettare (il valore entra nel campo «categoria_rischio») o scartare, e il
 // rimando alle applicazioni proposte all'invio, che stanno fra gli impatti proposti. Compare solo a
@@ -45,7 +46,7 @@ export function AiSubmitAnalysis({ request, canEdit, onChanged }: { request: str
   return (
     <section className="flex flex-col gap-2 border border-hair p-3" aria-labelledby="analisi-invio" data-testid="analisi-invio">
       <h3 id="analisi-invio" className="label m-0">
-        {t("ai.intake.title")}
+        <AiMark busy={a.state === "running"} /> {t("ai.intake.title")}
       </h3>
       {a.state === "running" ? (
         <p className="m-0 text-muted" role="status">

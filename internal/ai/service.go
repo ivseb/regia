@@ -120,6 +120,9 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, feature string) (*Targ
 	}
 	t := &Target{Feature: feature, Tier: f.Tier}
 	r := st.Routes[feature]
+	if r.Disabled {
+		return nil, st, ErrDisabled
+	}
 	t.RouteEffort = r.Reasoning
 	var choice, other TierChoice
 	switch {
@@ -405,7 +408,7 @@ func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 	}
 	out.Features = map[string]bool{}
 	if st.Enabled {
-		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories) {
+		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories, FeaturePlan) {
 			if ft, _, ferr := s.Resolve(ctx, tx, f); ferr == nil && ft != nil && (f != FeatureWiki || ft.Tools) {
 				out.Features[f] = true
 			} else if ferr != nil && !errors.As(ferr, &ae) {

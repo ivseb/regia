@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story»): la persona chiede
 // le proposte, sceglie quali creare (anche cambiando titolo, criteri, descrizione e punti) e scarta
 // le altre. Compare solo con l'AI accesa, la funzione pronta, il modulo «work» acceso e il
@@ -74,7 +75,7 @@ export function AiStoryProposals({ epic }: { epic: string }) {
         <h3 className="label m-0 flex-1">{t("ai.story.title")}</h3>
         {featureReady && (
           <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-            {props.length > 0 ? t("ai.story.again") : t("ai.story.propose")}
+            <AiMark busy={propose.isPending} /> {props.length > 0 ? t("ai.story.again") : t("ai.story.propose")}
           </button>
         )}
       </div>

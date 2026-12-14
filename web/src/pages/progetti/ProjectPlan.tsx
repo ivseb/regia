@@ -4,6 +4,7 @@
 // server (plan-logic.ts). Sul telefono c'è l'elenco per fase: il Gantt si guarda e non si modifica.
 // Con una baseline, sotto ogni barra c'è in trasparenza la sua posizione nella baseline in vigore;
 // sotto il Gantt, baseline e change request (ProjectBaseline.tsx).
+import { PlanScenario } from "./PlanScenario";
 import { takeRemedy, remedyTarget } from "../Rimedio";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -117,6 +118,7 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
   const phone = narrow ? <PhoneRows plan={plan} /> : null;
   return (
     <div className="flex flex-col gap-4">
+      <PlanScenario key={refKey} plan={plan} refKey={refKey} invalidate={invalidate} />
       <PhasesPanel phases={plan.phases} refKey={refKey} canEdit={plan.can_edit} run={run} busy={busy} always={narrow && plan.phases.length > 0} extra={narrow ? (ph) => <PhoneItems plan={plan} phaseId={ph.id} /> : undefined} />
       {narrow && plan.phases.length > 0 && phone}
       <div className="flex flex-wrap items-center gap-2">

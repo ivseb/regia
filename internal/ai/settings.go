@@ -72,6 +72,7 @@ var Features = []Feature{
 	// Story dall'epic: fino a dieci story con criteri di accettazione da epic, origine (impatto e
 	// richiesta o work package e progetto), applicazioni e story esistenti. Non chiama strumenti.
 	{Key: "story", Tier: TierDeep, Active: true},
+	{Key: FeaturePlan, Tier: TierDeep, Active: true, DeepEffort: EffortMedium},
 }
 
 func featureByKey(key string) (Feature, bool) {
@@ -119,6 +120,7 @@ type TierChoice struct {
 
 // Route sposta una funzione su un altro livello o su un modello preciso (anche di un altro fornitore).
 type Route struct {
+	Disabled   bool   `json:"disabled,omitempty"`
 	Tier       string `json:"tier,omitempty"`
 	ProviderID string `json:"provider_id,omitempty"`
 	Model      string `json:"model,omitempty"`
@@ -295,6 +297,8 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return Settings{}, invalid("routes", "ai.reasoning_invalid", "ragionamento sconosciuto per la funzione "+key)
 		}
 		switch {
+		case key == FeaturePlan && r.Disabled:
+			routes[key] = Route{Disabled: true}
 		case r.ProviderID != "":
 			if !has(r.ProviderID) || r.Model == "" || utf8.RuneCountInString(r.Model) > 200 {
 				return Settings{}, invalid("routes", "ai.route_invalid", "per la funzione "+key+" scegli fornitore e modello")

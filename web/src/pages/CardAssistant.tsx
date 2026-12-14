@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Assistente nella scheda (replica/ai.md §2 punto 2, ondata 3): riassunto, «cosa manca per
 // decidere» con i link a campi, commenti ed elementi, bozze di testo che la persona rilegge e
 // inserisce con un clic. Compare solo con l'AI accesa e le funzioni pronte: senza AI la scheda non
@@ -164,7 +165,7 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
       {/* Titolo, pulsanti e nota su una riga sola: l'assistente c'è ma non spinge giù il lavoro. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={`assistente-scheda-${refKey}`} className="m-0 text-[13px] font-semibold text-muted">
-          {t("ai.card.title")}
+          <AiMark busy={run.isPending} /> {t("ai.card.title")}
         </h2>
         {blocked ? (
           <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>

@@ -1,3 +1,4 @@
+import { AiMark } from "../../AiMark";
 // Casi di test proposti dall'AI nella scheda «Test» di una story (funzione «casi_test»): la
 // persona chiede le proposte, sceglie quali creare (anche cambiando titolo, precondizioni e passi)
 // e scarta le altre.
@@ -64,7 +65,7 @@ export function AiCaseProposals({ story }: { story: string }) {
         <h3 className="label m-0 flex-1">{t("ai.casiTest.title")}</h3>
         {featureReady && (
           <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-            {props.length > 0 ? t("ai.casiTest.again") : t("ai.casiTest.propose")}
+            <AiMark busy={propose.isPending} /> {props.length > 0 ? t("ai.casiTest.again") : t("ai.casiTest.propose")}
           </button>
         )}
       </div>

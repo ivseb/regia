@@ -172,11 +172,16 @@ func (s *Server) aiTx(w http.ResponseWriter, r *http.Request, p *auth.Principal,
 func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		st, err := s.ai.StatusFor(r.Context(), tx)
+		var running bool
+		if err == nil && st.Enabled && st.SubmitAnalysis && p.MemberID != "" && p.TokenID == "" {
+			err = tx.QueryRow(r.Context(), `select exists(select 1 from request_ai_intake where created_by=$1 and state='running' and created_at>now()-interval '15 minutes')`, p.MemberID).Scan(&running)
+		}
 		return struct {
 			ai.Status
-			OCR        bool `json:"ocr,omitempty"`
-			LocalBrief bool `json:"local_brief,omitempty"`
-		}{st, s.ocr.allowed(p), p.TokenID == "" && slices.Contains(s.localBriefTenants, p.TenantID)}, err
+			IntakeRunning bool `json:"intake_running,omitempty"`
+			OCR           bool `json:"ocr,omitempty"`
+			LocalBrief    bool `json:"local_brief,omitempty"`
+		}{st, running, s.ocr.allowed(p), p.TokenID == "" && slices.Contains(s.localBriefTenants, p.TenantID)}, err
 	})
 }
 

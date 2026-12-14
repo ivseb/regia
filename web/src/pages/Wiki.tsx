@@ -1,6 +1,7 @@
 // Wiki personale (replica/ai.md §2 punto 1, ondata 4): pagine private della persona in Markdown,
 // con i link agli elementi, la storia di ogni modifica (autore, differenze, annullamento) e il
 // registro. Con l'AI accesa l'assistente le tiene aggiornate; senza, si scrivono a mano.
+import { AiMark } from "../AiMark";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,7 +131,7 @@ function AssistantBox({ h }: { h: Home }) {
       {h.ai.masked && <p className="m-0 text-[12.5px] text-muted">{t("ai.wiki.ai.masked")}</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className="btn touch-44" disabled={running} onClick={() => refresh.mutate()}>
-          {t("ai.wiki.ai.refresh")}
+          <AiMark busy={running} /> {t("ai.wiki.ai.refresh")}
         </button>
         <p className="m-0 min-w-0 flex-1 basis-60 text-[13px]" role="status" data-testid="wiki-stato">
           {running ? t("ai.wiki.ai.running") : lastRun(t, st)}

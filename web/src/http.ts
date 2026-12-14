@@ -23,12 +23,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function call<T>(method: string, path: string, body?: unknown, reason?: string): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, reason?: string, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
   if (reason) headers[REASON_HEADER] = encodeURIComponent(reason);
   const res = await fetch(`/api/v1${path}`, {
     method,
     credentials: "same-origin",
+    signal,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -37,7 +38,7 @@ export async function call<T>(method: string, path: string, body?: unknown, reas
   // Azione d'ufficio senza motivazione (ufficio.ts): il dialogo unico la chiede e la chiamata si ripete.
   if (res.status === 422 && data.code === BY_ADMIN_REASON && !reason) {
     const given = await askByAdminReason(String(data.params?.who ?? ""));
-    if (given) return call<T>(method, path, body, given);
+    if (given) return call<T>(method, path, body, given, signal);
   }
   if (!res.ok)
     throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems,

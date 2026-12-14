@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // Impatti proposti dall'AI nella sezione «Analisi tecnica» della richiesta (funzione «impatti»):
 // la persona chiede le proposte, sceglie quali creare (anche cambiando il tipo di intervento) e
 // scarta le altre. Compare solo con l'AI accesa, la funzione pronta, l'architettura accesa e il
@@ -85,7 +86,7 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
         <h3 className="label m-0 flex-1">{t("ai.impatti.title")}</h3>
         {featureReady && (
           <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-            {props.length > 0 ? t("ai.impatti.again") : t("ai.impatti.propose")}
+            <AiMark busy={propose.isPending} /> {props.length > 0 ? t("ai.impatti.again") : t("ai.impatti.propose")}
           </button>
         )}
       </div>

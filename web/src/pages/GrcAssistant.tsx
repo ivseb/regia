@@ -1,3 +1,4 @@
+import { AiMark } from "../AiMark";
 // GRC assistito (replica/ai.md §2 punto 5, ondata 5): collegamento evidenza → controllo nei due
 // versi, bozze di policy e runbook, bozza della notifica DORA. Compare solo con l'AI accesa e la
 // funzione «grc» pronta: senza AI le schede e le notifiche restano identiche. Ogni proposta si
@@ -149,7 +150,7 @@ function MapAssist({ subject, mode }: { subject: string; mode: "evidenza" | "con
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
       ) : (
         <div>
-          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}>
+          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}><AiMark busy={run.isPending} />
             {t(mode === "evidenza" ? "ai.grc.map.evidenceGo" : "ai.grc.map.controlGo")}
           </button>
         </div>
@@ -256,7 +257,7 @@ export function DraftAssist({ source }: { source: string }) {
             <input className="field" maxLength={500} value={hint} onChange={(e) => setHint(e.target.value)} placeholder={t("ai.grc.draft.hintPh")} />
           </label>
           <div>
-            <button className="btn btn-primary touch-44" disabled={run.isPending}>
+            <button className="btn btn-primary touch-44" disabled={run.isPending}><AiMark busy={run.isPending} />
               {t("ai.card.write")}
             </button>
           </div>
@@ -433,7 +434,7 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
       ) : (
         <div>
-          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}>
+          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}><AiMark busy={run.isPending} />
             {t(r ? "ai.grc.notice.again" : "ai.grc.notice.go")}
           </button>
         </div>

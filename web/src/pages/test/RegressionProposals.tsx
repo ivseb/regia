@@ -1,3 +1,4 @@
+import { AiMark } from "../../AiMark";
 // Regressione per rischio nella pagina del ciclo: Regia propone i casi da aggiungere con il
 // punteggio e i motivi calcolati (elementi cambiati, file in comune, fallimenti recenti, bug
 // aperti, applicazioni dipendenti); con la funzione «regressione» dell'AI pronta, l'ordine e una
@@ -72,7 +73,7 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.regressione.title")}</h3>
         <button type="button" className="btn py-1.5" disabled={busy || noApp} onClick={() => propose.mutate()}>
-          {props.length > 0 ? t("ai.regressione.again") : t("ai.regressione.propose")}
+          {aiReady && <AiMark busy={propose.isPending} />} {props.length > 0 ? t("ai.regressione.again") : t("ai.regressione.propose")}
         </button>
       </div>
       {noApp ? (

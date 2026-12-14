@@ -496,6 +496,9 @@ func rules(req ai.Request) Step {
 	if strings.Contains(req.System, ai.RiskSystemMarker) {
 		return riskRules(req.Messages[len(req.Messages)-1].Text)
 	}
+	if strings.Contains(req.System, ai.PlanMarker) {
+		return Step{Text: `{"advice":"Verificare la disponibilità del team e anticipare la preparazione dei test.","steps":[{"title":"Verificare i requisiti del progetto","effort":2,"after":0,"milestone":false,"reason":"Verifica del perimetro"},{"title":"Predisporre la soluzione","effort":4,"after":1,"milestone":false,"reason":"Realizzazione e collaudo"},{"title":"Consegna per verifica","milestone":true,"after":2}]}`}
+	}
 	if strings.Contains(req.System, ai.StoriesSystemMarker) {
 		return storiesRules(req.Messages[len(req.Messages)-1].Text)
 	}

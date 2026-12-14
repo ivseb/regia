@@ -9,7 +9,7 @@ export type TierKey = "rapido" | "approfondito";
 export type Reasoning = "" | "low" | "medium" | "high";
 export const REASONINGS: Reasoning[] = ["", "low", "medium", "high"];
 export type TierChoice = { provider_id: string; model: string; reasoning?: Reasoning };
-export type Route = { tier?: TierKey; provider_id?: string; model?: string; reasoning?: Reasoning };
+export type Route = { disabled?: boolean; tier?: TierKey; provider_id?: string; model?: string; reasoning?: Reasoning };
 
 export type AISettings = {
   enabled: boolean;
@@ -82,6 +82,7 @@ export type AISettingsView = {
 };
 
 export type AIStatus = {
+  intake_running?: boolean;
   ocr?: boolean;
   local_brief?: boolean;
   enabled: boolean;

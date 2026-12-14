@@ -31,6 +31,24 @@ Nella **conformità** (sezione 10) l'assistente propone i collegamenti fra evide
 
 ![Il pannello dell'assistente: la domanda e la risposta con l'elenco degli elementi trovati, ognuno con il suo link](img/assistente.webp)
 
+## Come riconoscere una funzione AI
+
+Apri **Chiedi all’assistente → Dove usare l’AI** per trovare le funzioni disponibili. Il simbolo con la stella e la scritta **AI** identifica le azioni assistite. Durante un’elaborazione compare un indicatore. Se l’organizzazione ha attivato l’analisi all’invio, Regia mostra anche l’analisi in corso sulle richieste inviate da te. Le proposte sono visibili a chi può esaminare la richiesta.
+
+## Dal BR al Gantt
+
+1. Apri **Progetti**, scegli un progetto aperto di cui puoi gestire il piano ed entra in **Piano → Proponi piano**.
+2. Scegli se aggiungere nuovi work package a cascata e milestone oppure attività e milestone dentro un work package a cascata. Scegli la prima data utile e descrivi i vincoli. Prima della generazione conferma l’invio al modello dell’organizzazione.
+3. Controlla titoli, motivazioni e giorni persona. Puoi cambiare le dipendenze o eliminare una riga. Una voce che dipendeva dalla riga rimossa ne eredita il predecessore.
+4. Con **Calcola anteprima** confronta le barre e le date, il termine previsto e la scadenza. Il calcolo usa i giorni lavorativi e, se presente, la capacità settimanale nominale del team del work package. In assenza di capacità usa una persona a tempo pieno. Verifica le sovrapposizioni, le assenze e gli impegni su altri progetti.
+5. Solo **Conferma e applica al piano** salva le voci e le dipendenze nel Gantt. Se il piano è cambiato ricalcola l’anteprima. Restano valide le normali regole sulle approvazioni e sulla baseline.
+
+Regia invia al modello l’obiettivo, il titolo, la scadenza e una sintesi dell’ultima revisione importata con un massimo di 18 requisiti. In assenza di BR usa la descrizione del progetto. Il contesto include fino a 40 voci visibili e l’ambito scelto. Per i progetti più grandi verifica possibili duplicati e integrazioni con il resto del piano.
+
+Con **Simula ritardo** scegli una voce con date e indica i giorni lavorativi di slittamento. L’anteprima usa lo stesso calcolo del Gantt e funziona anche con AI spenta. Se l’AI è disponibile, **Suggerisci come recuperare** invia al modello anche i primi 24 effetti della simulazione e propone alternative da valutare. La conferma applica esclusivamente gli spostamenti di data visibili nell’anteprima.
+
+Per spegnere le proposte sul piano lasciando attive le altre funzioni, in **Configurazione → Intelligenza artificiale → Funzioni** scegli **Pianificazione di progetto → Disattivata per questa organizzazione** e salva. L’analisi automatica all’invio ha un interruttore separato.
+
 ## Da un documento alla richiesta
 
 In **Nuova richiesta** apri **Parti da un documento**. Nel portale lo trovi al primo passo delle nuove richieste di business. Se hai già una richiesta modificabile, apri **Analisi → Confronta il documento con l’architettura**.
@@ -144,6 +162,7 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Casi di test dalla story | approfondito | story, scheda «Test»: «Proponi casi di test» (sezione 12) |
 | Regressione per rischio | rapido | ciclo di test: «Proponi la regressione» (sezione 13) |
 | Impatti dalla richiesta | approfondito | richiesta, scheda «Analisi»: «Proponi gli impatti» (sezione 14) |
+| Pianificazione di progetto | approfondito | progetto → Piano → Proponi piano o Simula ritardo |
 | Story dall'epic | approfondito | epic, sotto la descrizione: «Proponi le story» (sezione 15) |
  Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test, regressione, impatti e story non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
 

@@ -246,6 +246,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pg+"/{ref}", inTenant(s.programView))
 	mux.HandleFunc("PUT "+b+"/{ref}/program", inTenant(s.setProjectProgram))
 	mux.HandleFunc("GET "+b+"/{ref}/plan", inTenant(s.projectPlan))
+	mux.HandleFunc("POST "+b+"/{ref}/plan/scenario", inTenant(s.projectScenario))
+	mux.HandleFunc("POST "+b+"/{ref}/plan/suggest", inTenant(s.suggestProjectPlan))
 	mux.HandleFunc("GET "+b+"/{ref}/overview", inTenant(s.projectOverview))
 	mux.HandleFunc("POST "+b+"/{ref}/documentation-sheet", inTenant(s.projectDocumentationSheet))
 	mux.HandleFunc("POST "+b+"/{ref}/plan/auto", inTenant(s.projectAutoPlan))

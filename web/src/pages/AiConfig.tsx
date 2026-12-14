@@ -419,7 +419,7 @@ function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AI
 
 function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["features"][number]; route: Route | undefined; view: AISettingsView; loaded: Record<string, AIModel[]>; onChange: (r: Route | undefined) => void }) {
   const t = useT();
-  const mode = route?.provider_id !== undefined && route.provider_id !== "" ? "model" : route?.model !== undefined ? "model" : (route?.tier ?? "");
+  const mode = route?.disabled ? "off" : route?.provider_id !== undefined && route.provider_id !== "" ? "model" : route?.model !== undefined ? "model" : (route?.tier ?? "");
   const choice: TierChoice = { provider_id: route?.provider_id ?? "", model: route?.model ?? "" };
   const reasoning = route?.reasoning || undefined;
   // Il ragionamento della funzione resta anche quando si cambia livello o modello.
@@ -438,11 +438,13 @@ function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["fea
           value={mode}
           onChange={(e) => {
             const v = e.target.value;
-            if (v === "") onChange(keep(undefined));
+            if (v === "off") onChange({ disabled: true });
+            else if (v === "") onChange(keep(undefined));
             else if (v === "model") onChange(keep({ provider_id: "", model: "" }));
             else onChange(keep({ tier: v as TierKey }));
           }}
         >
+          {f.key === "piano" && <option value="off">{t("ai.plan.off")}</option>}
           <option value="">{t("ai.cfg.routeDefault", { tier: tierName(f.tier) })}</option>
           <option value="rapido">{tierName("rapido")}</option>
           <option value="approfondito">{tierName("approfondito")}</option>
@@ -453,13 +455,13 @@ function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["fea
         <TierPicker id={`f-${f.key}`} label={t("ai.cfg.routeModel")} help={t("ai.cfg.routeModelHelp")} value={choice} view={view} loaded={loaded}
           onChange={(c) => onChange(keep({ provider_id: c.provider_id, model: c.model }))} />
       )}
-      <ReasoningSelect id={`f-${f.key}`} srOnly label={t("ai.cfg.reasoningFor", { name: featureName(f.key) })} value={reasoning} emptyLabel={t("ai.cfg.reasoningTier")}
+      {mode !== "off" && <ReasoningSelect id={`f-${f.key}`} srOnly label={t("ai.cfg.reasoningFor", { name: featureName(f.key) })} value={reasoning} emptyLabel={t("ai.cfg.reasoningTier")}
         onChange={(r) => {
           const base: Route = { ...(route ?? {}) };
           delete base.reasoning;
           const next: Route = r ? { ...base, reasoning: r } : base;
           onChange(Object.keys(next).length ? next : undefined);
-        }} />
+        }} />}
     </li>
   );
 }
