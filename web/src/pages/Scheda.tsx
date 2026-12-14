@@ -710,7 +710,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
       <Suspense fallback={null}>
         <ContinuityBlock kind="application" refKey={s.key} />
       </Suspense>
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">{ordered.map((b) => b.node)}</div>
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">{ordered.map((b) => b.node)}</div>
     </div>
   );
 }
@@ -729,7 +729,7 @@ function DepsBlock({ name, deps }: { name: string; deps: NonNullable<App360["dep
             </Link>
             <span className="text-[12px] text-muted">
               {n.via}
-              {n.criticality && <> · <Criticality value={n.criticality} /></>}
+              {n.criticality && <> · <Criticality value={n.criticality} wrap /></>}
             </span>
           </li>
         ))}
@@ -743,13 +743,13 @@ function DepsBlock({ name, deps }: { name: string; deps: NonNullable<App360["dep
       {empty ? (
         <p className="m-0 text-muted">{t("scheda.app.depsNone")}</p>
       ) : (
-        <div role="group" aria-label={t("scheda.app.depsMap", { name })} className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center">
-          <div className="flex min-w-0 flex-col gap-1">
+        <div role="group" aria-label={t("scheda.app.depsMap", { name })} className="@container/dipendenze grid auto-cols-fr gap-3">
+          <div className="flex min-w-0 flex-col gap-1 @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">
             <span className="label">{t("scheda.app.depsUses")}</span>
             {deps.dependencies.length > 0 ? list(deps.dependencies) : <span className="text-muted">{tr("scheda.none")}</span>}
           </div>
-          <div className="border-2 border-fg px-3 py-2 text-center font-semibold break-words">{name}</div>
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className="min-w-0 border-2 border-fg px-3 py-2 text-center font-semibold break-words @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">{name}</div>
+          <div className="flex min-w-0 flex-col gap-1 @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">
             <span className="label">{t("scheda.app.depsUsedBy")}</span>
             {deps.dependents.length > 0 ? list(deps.dependents) : <span className="text-muted">{tr("scheda.none")}</span>}
           </div>

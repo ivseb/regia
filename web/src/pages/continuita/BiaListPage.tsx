@@ -25,7 +25,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
       {list.isPending && <Loading />}
       <ContinuityError error={list.error} />
       {list.data && (
-        <section className="flex flex-col gap-2" aria-label={t("continuita.bia.title")}>
+        <section className="@container/bia flex min-w-0 flex-col gap-2" aria-label={t("continuita.bia.title")}>
           <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.bia.count", { n: withBia, total: items.length })}</span>}>
             {t("continuita.bia.tree")}
           </SectionTitle>
@@ -36,7 +36,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
               <Link to="/architettura/capability">{t("lavoro.minori.bia.creaCapability")}</Link>
             </p>
           )}
-          <div className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted md:grid" aria-hidden="true">
+          <div className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted @min-[56rem]/bia:grid" aria-hidden="true">
             <span>{t("continuita.bia.colCapability")}</span>
             <span>{t("continuita.bia.colState")}</span>
             <span>{t("continuita.bia.colRto")}</span>
@@ -76,7 +76,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
   return (
     <li
       ref={ref}
-      className={`grid grid-cols-1 items-baseline gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] ${highlight ? "bg-sel" : ""}`}
+      className={`grid grid-cols-1 items-baseline gap-x-3 gap-y-1 border-b border-hair py-2 @min-[56rem]/bia:grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] ${highlight ? "bg-sel" : ""}`}
     >
       <span className="min-w-0 break-words" style={{ paddingLeft: `${Math.min(c.depth, 6) * 16}px` }}>
         <Link to="/e/$key" params={{ key: c.key }} className={`text-fg no-underline hover:underline ${c.depth === 0 ? "font-semibold" : ""}`}>
@@ -85,7 +85,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
         {c.code && <span className="ml-1.5 font-mono text-[11.5px] text-muted">{c.code}</span>}
         {b?.critical && <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("continuita.bia.critical")}</span>}
       </span>
-      <span className="text-[12.5px]" style={{ paddingLeft: `${Math.min(c.depth, 6) * 16}px` }}>
+      <span className="text-[12.5px] [overflow-wrap:anywhere]" style={{ paddingInlineStart: `min(${Math.min(c.depth, 6) * 16}px, 12%)` }}>
         {b ? (
           <Link to="/e/$key" params={{ key: b.key }} className="no-underline hover:underline">
             <span className="font-mono text-[11.5px] text-muted">{b.key}</span> {stateName(b.state)}
@@ -96,11 +96,11 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
         {b?.review_due && <span className="block text-[11.5px] text-muted">{t("continuita.bia.reviewDue", { date: date(b.review_due) })}</span>}
       </span>
       <span className="text-[12.5px]">
-        <span className="text-muted md:hidden">{t("continuita.bia.colRto")} </span>
+        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuita.bia.colRto")} </span>
         <Minutes m={b?.rto_minutes} />
       </span>
       <span className="text-[12.5px]">
-        <span className="text-muted md:hidden">{t("continuita.bia.colMtpd")} </span>
+        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuita.bia.colMtpd")} </span>
         <Minutes m={b?.mtpd_minutes} />
       </span>
       <span className="text-[12.5px] tabular">

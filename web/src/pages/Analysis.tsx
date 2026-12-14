@@ -247,8 +247,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       {ordine.note}
       {ordine.live}
       {a.impacts.length > 0 && (
-        // Su un telefono la tabella scorre dentro il suo riquadro, non la pagina.
-        <div className="overflow-x-auto">
+        <div className="@container/impatti min-w-0 overflow-x-auto">
           <table className="ux-impacts w-full border-collapse text-[13px]">
             <thead>
               <tr className="label h-8 text-left">
@@ -325,11 +324,11 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                     )}
                   </td>
                   <td className="ux-impact-team px-2 py-1.5">
-                    <span className="text-muted md:hidden">{t("lavoro.analysis.colTeam")} · </span>
+                    <span className="text-muted @min-[40rem]/impatti:hidden">{t("lavoro.analysis.colTeam")} · </span>
                     {i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}
                   </td>
                   <td className="ux-impact-days px-2 py-1.5 text-right tabular">
-                    <span className="text-muted md:hidden">{t("ux.days")} · </span>
+                    <span className="text-muted @min-[40rem]/impatti:hidden">{t("ux.days")} · </span>
                     {!deliveryKind(i.change_kind) ? "—" : (i.estimate_effort_days ?? <span className="text-flag">—</span>)}
                   </td>
                   <td className="ux-impact-state py-1.5 pl-2">

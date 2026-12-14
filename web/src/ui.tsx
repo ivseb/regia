@@ -277,12 +277,12 @@ export const CHANGE_KINDS: Record<string, string> = {
 };
 
 /** Criticità con il segnale arancione per le applicazioni critiche (regolamentate). */
-export function Criticality({ value, critical }: { value: string | null | undefined; critical?: boolean }) {
+export function Criticality({ value, critical, wrap }: { value: string | null | undefined; critical?: boolean; wrap?: boolean }) {
   const t = useT();
   useCriticalityLabels();
   const norme = useNorme();
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <span className={`inline-flex items-center gap-1.5 ${wrap ? "flex-wrap [overflow-wrap:anywhere]" : "whitespace-nowrap"}`}>
       <span className={value === "critical" || value === "high" ? "font-semibold" : ""}>{value ? CRITICALITY[value] ?? value : "—"}</span>
       {/* «DORA» solo se la norma vale per l'organizzazione, altrimenti «Funzione critica» (norme.ts). */}
       {critical && <EtichettaCritica title={norme.dora ? t("common.doraTitle") : t("common.criticaTitle")} />}

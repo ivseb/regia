@@ -213,8 +213,8 @@ function Applications({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
       <ErrorNote error={apps.error} />
-      <div className="overflow-x-auto">
-        <table className="tab-schede ux-catalog md:min-w-[760px]">
+      <div className="@container/catalogo min-w-0 overflow-x-auto">
+        <table className="tab-schede ux-catalog">
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.architecture.codice")}</th>
@@ -240,9 +240,9 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 </td>
                 <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">{a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
                 <td data-l={tr("governance.riskdetail.criticita")} className="px-3 py-2">
-                  <Criticality value={a.criticality} critical={a.supports_critical_function} />
+                  <Criticality value={a.criticality} critical={a.supports_critical_function} wrap />
                 </td>
-                <td data-l={tr("governance.architecture.dati")} className="px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
+                <td data-l={tr("governance.architecture.dati")} className="corta px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
                 <td data-l={tr("governance.devsecops.asset")} className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
                 <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.joined_into ? <span className="text-muted">{tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}</span> : a.state}</td>
               </tr>

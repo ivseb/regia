@@ -153,7 +153,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
   const stato = statoDi(g);
   const att = attenzioni(g);
   return (
-    <div className="flex flex-col gap-5 pt-4 pb-7">
+    <div className="@container/rilascio flex min-w-0 flex-col gap-5 pt-4 pb-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong>{tr("testing.qa.live")}</strong>
         <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>
@@ -173,7 +173,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
           </li>
         ))}
       </ol>
-      <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-5 @min-[60rem]/rilascio:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
         {g.assets.length > 0 && <p className="m-0">{tr("pannelli.ril.asset.asset")}: {g.assets.map((a, i) => <span key={a.id}>{i > 0 && ", "}<Link to="/e/$key" params={{ key: a.key }} className="font-semibold">{a.title}</Link></span>)}</p>}
         <table className="tab-schede">
@@ -193,7 +193,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
               return (
                 <tr key={c.service_id}>
                   <td className="intera"><NomeServizio name={c.service} app={c.application_ref} title={c.application} /></td>
-                  <td data-l={tr("pannelli.ril.col.da")}>{c.from ? <Mono>{c.from}</Mono> : <span className="text-muted">{tr("pannelli.ril.prima_volta")}</span>}</td>
+                  <td data-l={tr("pannelli.ril.col.da")}>{c.from ? <Mono>{c.from}</Mono> : <span className="text-muted whitespace-nowrap">{tr("pannelli.ril.prima_volta")}</span>}</td>
                   <td data-l={tr("pannelli.ril.col.a")}>
                     <div>
                       {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}

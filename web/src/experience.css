@@ -44,6 +44,7 @@
 .ux-wp-link:hover, .ux-wp-link:focus-visible { text-decoration: underline; }
 .ux-impacts td { padding-block: 10px; }
 .ux-impacts th { color: var(--muted); }
+.ux-impact-state .ux-tag { overflow-wrap: break-word; }
 .area-work a { min-height: 32px; }
 .ux-tabs { min-width: 0; }
 .ux-tabs [aria-selected="true"] { color: var(--accent); }
@@ -88,7 +89,10 @@
   .ux-tabs > :is(nav,[role="tablist"]) { margin: 0; padding: 0; min-width: 0; flex: 1; }
   .ux-tabs [role="tab"], .ux-tabs [data-gruppo] { min-height: 44px; padding-bottom: 0; }
   .ux-tabs .ux-picker { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; min-width: 44px; padding: 0; }
-  /* Su telefono le celle restano in un unico ordine anche con i comandi di priorità attivi. */
+}
+
+/* Anche su desktop il pannello laterale può lasciare poco spazio agli impatti. */
+@container impatti (width < 40rem) {
   .ux-impacts, .ux-impacts tbody { display: block; }
   .ux-impacts thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .ux-impacts tbody tr {
@@ -286,4 +290,19 @@
   .approval-filter { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .approval-filter input, .approval-filter .btn-quiet { grid-column: 1 / -1; }
   .approval-filter .btn { min-height: 44px; height: auto; white-space: normal; }
+}
+
+/* Catalogo applicazioni con la navigazione laterale aperta. */
+@container catalogo (40rem <= width < 56rem) {
+  .ux-catalog tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+  .ux-catalog td { align-content: start; }
+}
+@container catalogo (width < 56rem) {
+  .ux-catalog, .ux-catalog tbody { display: block; }
+  .ux-catalog thead { display: none; }
+  .ux-catalog tbody tr { display: grid; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: var(--radius); }
+  .ux-catalog td { display: grid; grid-template-columns: min(36%, 112px) minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; border: 0; white-space: normal; }
+  .ux-catalog td::before { content: attr(data-l); color: var(--muted); font-size: 12.5px; }
+  .ux-catalog td[colspan] { display: block; }
+  .ux-catalog td[colspan]::before { content: none; }
 }

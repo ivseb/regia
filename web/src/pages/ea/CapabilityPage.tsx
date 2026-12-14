@@ -375,7 +375,7 @@ function CapDetail({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <span className="font-mono text-[11.5px] text-muted">{cap.path.slice(0, -1).join(" / ") || t("altro.ea.cap.topLevelShort")}</span>
-          <h2 className="m-0 text-[20px] leading-tight font-bold">{cap.name}</h2>
+          <h2 className="m-0 text-[20px] leading-tight font-bold [overflow-wrap:anywhere]">{cap.name}</h2>
           <span className="flex gap-3 text-[12px]">
             <Link to="/e/$key" params={{ key: cap.key }} className="font-mono text-accent no-underline hover:underline">
               {cap.key}
@@ -398,23 +398,27 @@ function CapDetail({
       {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.cap.noApps")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {cap.applications.map((a) => (
-          <li key={a.id} className="flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
-            <Link to="/e/$key" params={{ key: a.key }} className={`min-w-0 flex-1 break-words font-medium text-fg no-underline hover:underline ${a.retired ? "line-through" : ""}`}>
-              {a.name}
-            </Link>
-            <CatalogId code={a.code} itemKey={a.key} className="shrink-0 text-[11.5px]" />
-            <Criticality value={a.criticality} critical={a.dora} />
-            <span className="w-16 shrink-0 text-right text-muted">{a.time ? TIME[a.time] : "—"}</span>
-            {canWrite && (
-              <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
-                {t("altro.ea.cap.unlink")}
-              </button>
-            )}
+          <li key={a.id} className="flex min-w-0 flex-col gap-1 border-b border-hair py-2 text-[12.5px] [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <Link to="/e/$key" params={{ key: a.key }} className={`min-w-0 flex-[1_1_12rem] text-[14px] font-semibold text-accent no-underline hover:underline ${a.retired ? "line-through" : ""}`}>
+                {a.name}
+              </Link>
+              {canWrite && (
+                <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
+                  {t("altro.ea.cap.unlink")}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <CatalogId code={a.code} itemKey={a.key} className="text-[11.5px] text-muted" />
+              <span className="text-muted">{a.time ? `TIME · ${TIME[a.time]}` : t("altro.ea.rat.timeToRate")}</span>
+            </div>
+            <Criticality value={a.criticality} critical={a.dora} wrap />
           </li>
         ))}
         {cap.assets.map((a) => (
           <li key={a.id} className="flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
-            <span className="min-w-0 flex-1 break-words">
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {a.name} <span className="text-muted">· {t("altro.ea.cap.logicalAsset")}</span>
             </span>
             {canWrite && (

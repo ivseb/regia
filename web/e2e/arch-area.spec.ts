@@ -91,6 +91,39 @@ test.describe("Area Architettura", () => {
     await expect(page.getByTestId("stato-vuoto")).toHaveCount(0);
   });
 
+  test("Capability con applicazioni critiche: nome leggibile e comandi dentro al pannello", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    const name = "Frazionamento e incasso premi";
+    const app = { id: "a1", key: "ARC-5", code: "PAG-GW", name: "Gateway pagamenti", criticality: "critical", dora: true, time: "invest" };
+    await page.route("**/api/v1/architecture/capabilities", (route) =>
+      route.fulfill({ json: { items: [{
+        id: "c1", key: "CAP-8", code: "POL", level: 1, name, path: [name], assets: [], description: "",
+        applications: [app, { ...app, id: "a2", key: "ARC-3", code: "POL-CORE", name: "Gestione delle polizze con frazionamento del premio" }],
+      }] } }),
+    );
+    await page.goto("/architettura/capability");
+    await page.getByRole("button", { name: new RegExp(name) }).click();
+    const panel = page.getByRole("complementary", { name: new RegExp(name) });
+    const link = panel.getByRole("link", { name: app.name });
+    await expect(link).toHaveAttribute("href", "/e/ARC-5");
+    await expect(panel.getByRole("button", { name: /scollega/i })).toHaveCount(2);
+    for (const width of [1474, 1024, 390, 350]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(link).toBeVisible();
+      const bounds = await link.evaluate((a) => {
+        const range = document.createRange();
+        range.selectNodeContents(a);
+        const row = a.closest("li")!;
+        return { width: a.clientWidth, lines: range.getClientRects().length, overflow: row.scrollWidth - row.clientWidth };
+      });
+      expect(bounds.width).toBeGreaterThan(160);
+      expect(bounds.lines).toBe(1);
+      expect(bounds.overflow).toBeLessThanOrEqual(1);
+      await expectNoHorizontalScroll(page);
+    }
+  });
+
+
   test("Razionalizzazione: dove si valuta, applicazioni cliccabili, tecnologie rimandate alle impostazioni", async ({ page }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/razionalizzazione");
