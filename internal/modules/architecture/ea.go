@@ -226,28 +226,35 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($2::text[] is null or t.key = any($2)) and `
-	var rows pgx.Rows
-	var err error
+	byCode := `(exists (select 1 from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id and lower(a.code) = $1)
+		or exists (select 1 from ext_capability c where c.tenant_id = e.tenant_id and c.element_id = e.id and lower(c.code) = $1))`
+	lookup := func(condition, value string) ([]nodeRef, error) {
+		rows, err := tx.Query(ctx, base+condition+` limit 3`, value, nilIfEmpty(types))
+		if err != nil {
+			return nil, err
+		}
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (nodeRef, error) {
+			var n nodeRef
+			err := r.Scan(&n.ID, &n.Key, &n.Title, &n.TypeID, &n.TypeKey, &n.TypeName)
+			return n, err
+		})
+	}
 	low := strings.ToLower(ref)
+	var list []nodeRef
+	var err error
 	switch {
 	case uuidRe.MatchString(low):
-		rows, err = tx.Query(ctx, base+`e.id = $1::uuid`, low, nilIfEmpty(types))
+		list, err = lookup(`e.id = $1::uuid`, low)
 	case elementKeyRe.MatchString(strings.ToUpper(ref)):
-		rows, err = tx.Query(ctx, base+`e.id = element_ref_id($1)`, ref, nilIfEmpty(types))
+		// Precede la chiave reale. In sua assenza, SIN-01 può essere un codice
+		// di catalogo: cercalo nello stesso perimetro, senza confonderlo con un titolo.
+		list, err = lookup(`e.id = element_ref_id($1)`, ref)
+		if err == nil && len(list) == 0 {
+			list, err = lookup(byCode, low)
+		}
 	default:
-		rows, err = tx.Query(ctx, base+`(lower(e.title) = $1
-			or exists (select 1 from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id and lower(a.code) = $1)
-			or exists (select 1 from ext_capability c where c.tenant_id = e.tenant_id and c.element_id = e.id and lower(c.code) = $1))
-			limit 3`, low, nilIfEmpty(types))
+		list, err = lookup(`(lower(e.title) = $1 or `+byCode+`)`, low)
 	}
-	if err != nil {
-		return nil, err
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (nodeRef, error) {
-		var n nodeRef
-		err := r.Scan(&n.ID, &n.Key, &n.Title, &n.TypeID, &n.TypeKey, &n.TypeName)
-		return n, err
-	})
 	if err != nil {
 		return nil, err
 	}

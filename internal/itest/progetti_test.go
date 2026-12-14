@@ -224,6 +224,17 @@ func TestProjects(t *testing.T) {
 	// Fine→fine: la milestone «Collaudo» non chiude prima della fine dell'App.
 	coll := item(map[string]any{"kind": "milestone", "title": "Fine collaudo", "date": "2027-01-29"})
 	admin.do("PUT", "/api/v1/plan-items/"+coll["id"].(string)+"/dependencies", map[string]any{"depends_on": []map[string]any{{"ref": app["id"], "kind": "ff", "lag": 1}}}, http.StatusOK)
+	// Le precedenze del piano usano depends_on, ma non sono dipendenze del catalogo.
+	for _, path := range []string{"relations?category=dependency", "catalog/export?format=json"} {
+		result := admin.do("GET", "/api/v1/architecture/"+path, nil, http.StatusOK)
+		for _, field := range []string{"items", "dependencies"} {
+			for _, dep := range eaList(result[field]) {
+				if dep["source"] == coll["key"] || dep["source_key"] == coll["key"] {
+					t.Fatalf("vincolo di piano in %s: %v", path, dep)
+				}
+			}
+		}
+	}
 	ch = admin.do("PUT", "/api/v1/plan-items/"+app["id"].(string)+"/schedule", map[string]any{"start": "2027-01-25", "end": "2027-02-05"}, http.StatusOK)["changes"].([]any)
 	ok := false
 	for _, c := range ch {

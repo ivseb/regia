@@ -465,6 +465,16 @@ func TestArchitetturaEnterprise(t *testing.T) {
 	}
 	e2.arch.do("POST", base+"/catalog/import", map[string]any{"kind": "capabilities", "csv": "colore;nome\nx;y\n"}, http.StatusUnprocessableEntity)
 
+	// I codici di catalogo con suffisso numerico somigliano a chiavi di elementi.
+	// La figlia deve ritrovare il padre anche al primo import, poi entrambi si aggiornano.
+	numerici := map[string]any{"kind": "capabilities", "csv": "codice;nome;padre\nSIN-01;Denunce;\nSIN-02;Apertura;SIN-01\n"}
+	for _, created := range []float64{2, 0} {
+		result := e2.arch.do("POST", base+"/catalog/import", numerici, http.StatusOK)
+		if result["errors"].(float64) != 0 || result["created"].(float64) != created {
+			t.Fatalf("codici numerici delle capability: %v", result)
+		}
+	}
+
 	// --- Isolamento tra tenant ---------------------------------------------------
 	e2.view.do("GET", base+"/diagrams/"+dgID, nil, http.StatusNotFound)
 	e2.view.do("GET", base+"/impact/"+e.id("D"), nil, http.StatusNotFound)

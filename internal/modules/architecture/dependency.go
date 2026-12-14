@@ -377,10 +377,17 @@ func (s *Service) Relations(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		elementID = n.ID
 	}
+	// depends_on è condivisa con le precedenze del piano. In elenco e
+	// nell'export contano le dipendenze tra i tipi della mappa aziendale.
+	st, err := settings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, selectRelation+`
 		where rt.ea_category is not null and ($1 = '' or rt.ea_category = $1)
 		  and ($2 = '' or r.source_id::text = $2 or r.target_id::text = $2)
-		order by se.title, rt.outward_name, te.title limit 5000`, category, elementID)
+		  and (rt.key <> 'depends_on' or (st.key = any($3::text[]) and tt.key = any($3::text[])))
+		order by se.title, rt.outward_name, te.title limit 5000`, category, elementID, st.NodeTypes)
 	if err != nil {
 		return nil, err
 	}
