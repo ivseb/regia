@@ -82,6 +82,7 @@ export type AISettingsView = {
 };
 
 export type AIStatus = {
+  ocr?: boolean;
   enabled: boolean;
   ready: boolean;
   tools: boolean;

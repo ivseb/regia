@@ -139,8 +139,13 @@ func cmdServe(ctx context.Context, args []string) error {
 		Password: cfg.Collab.SMTPPassword, From: cfg.Collab.SMTPFrom}); mc.Enabled() {
 		inviteMail = notify.SMTPSender{Cfg: mc}
 	}
+	ocr, err := api.NewOCR(os.Getenv("REGIA_OCR_URL"), os.Getenv("REGIA_OCR_TENANT"), os.Getenv("REGIA_OCR_DIR"))
+	if err != nil {
+		log.Warn("OCR non disponibile, lettura locale invariata", "err", err)
+	}
 	apiSrv := api.New(api.Options{
-		DB: rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),
+		OCR: ocr,
+		DB:  rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),
 		Version: version, Commit: commit, SourceURL: cfg.SourceURL, Dev: cfg.Dev, SessionTTL: cfg.SessionTTL, TrustedProxies: cfg.TrustedProxies,
 		FilesDir: filepath.Join(cfg.DataDir, "files"), MaxUploadBytes: int64(cfg.Collab.MaxUploadMB) << 20,
 		OIDC: oidcClient, StateKey: stateKey,

@@ -84,6 +84,9 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/card", inTenant(s.aiCard))
 	mux.HandleFunc("POST "+b+"/card/insert", inTenant(s.aiCardInsert))
 	mux.HandleFunc("POST "+b+"/brief", inTenant(s.aiBrief))
+	mux.HandleFunc("POST "+b+"/ocr/{tenant}", inTenant(s.aiOCR))
+	mux.HandleFunc("GET "+b+"/ocr/{tenant}/{id}", inTenant(s.aiOCR))
+	mux.HandleFunc("DELETE "+b+"/ocr/{tenant}/{id}", inTenant(s.aiOCR))
 	mux.HandleFunc("POST "+b+"/card/triage", inTenant(s.aiCardTriage))
 	mux.HandleFunc("POST "+b+"/card/links", inTenant(s.aiCardLinks))
 	// Questionari precompilati.
@@ -165,7 +168,13 @@ func (s *Server) aiTx(w http.ResponseWriter, r *http.Request, p *auth.Principal,
 }
 
 func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return s.ai.StatusFor(r.Context(), tx) })
+	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		st, err := s.ai.StatusFor(r.Context(), tx)
+		return struct {
+			ai.Status
+			OCR bool `json:"ocr,omitempty"`
+		}{st, s.ocr.allowed(p)}, err
+	})
 }
 
 type aiKindView struct {

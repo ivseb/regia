@@ -121,7 +121,7 @@ test("portale senza accesso al catalogo e senza invio automatico", async ({ page
   await box.getByText("Incolla testo o trascrizione").click();
   await box.getByRole("textbox", { name: "Incolla testo o trascrizione" }).fill("bozza riservata");
   await box.getByRole("button", { name: "Leggi il testo" }).click();
-  await expect(box.getByText("Anteprima locale")).toBeVisible();
+  await expect(box.getByText("Anteprima degli estratti")).toBeVisible();
   await expect(box.getByTestId("brief-impacts")).toHaveCount(0);
   expect(sent).toEqual([]);
 });

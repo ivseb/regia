@@ -1,3 +1,4 @@
+import { BriefScan } from "./BriefScan";
 import { ProjectImport } from "./progetti/ProjectImport";
 import { Select } from "../select";
 import { useRef, useState } from "react";
@@ -15,8 +16,10 @@ import {
   plainText,
   readBrief,
   readPacket,
+  wordPictures,
   review,
   type Catalog,
+  type DocumentText,
   type Draft,
   type Packet,
   type Requirement,
@@ -60,6 +63,8 @@ export default function BriefPanel(props: Props) {
   const { tenant, internal, analysis } = props;
   const t = useT();
   const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 60000, retry: false });
+  const [includePictures, setPictures] = useState(false);
+  const [scan, setScan] = useState<{ file: File; word?: { doc: DocumentText; images: File[] } }>();
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview>();
   const [consent, setConsent] = useState(false);
@@ -69,8 +74,15 @@ export default function BriefPanel(props: Props) {
     result = useRef<HTMLInputElement>(null);
   const data = preview?.data;
   const online = status.data?.enabled && status.data.features?.bozze && (!data?.apps.length || status.data.features.impatti);
-  async function prepare(file?: File, local = false) {
+  const canScan = status.data?.ocr === true;
+  async function prepare(file?: File, local = false, extracted?: DocumentText, highlighted?: number[]) {
     if (busy) return;
+    if (file && !local && !extracted && /\.(pdf|jpe?g|png)$/i.test(file.name)) {
+      if (!canScan || !file.size || file.size > 16 * 1024 * 1024) return setFailure("invalid");
+      setFailure(undefined);
+      setScan({ file });
+      return;
+    }
     setBusy(true);
     setFailure(undefined);
     setConsent(false);
@@ -100,8 +112,13 @@ export default function BriefPanel(props: Props) {
           result: { answer: value.answer, usage: value.usage },
         });
       } else {
-        const parsed = file ? await readBrief(file) : plainText(text);
-        const data = packet(parsed, tenant, catalog);
+        const parsed = extracted ?? (file ? await readBrief(file) : plainText(text));
+        if (canScan && file && !extracted && parsed.media && (includePictures || !parsed.lines.length)) {
+          const images = await wordPictures(file);
+          setScan({ file, word: { doc: parsed, images } });
+          return;
+        }
+        const data = packet(parsed, tenant, catalog, highlighted);
         let fingerprint: string | undefined;
         if (props.project && crypto.subtle) {
           const content = parsed.lines.map((l) => l.text).join(" ").normalize("NFC");
@@ -110,7 +127,9 @@ export default function BriefPanel(props: Props) {
         }
         setPreview({ data, visible, partial, draft: review(data), fingerprint, filename: file?.name });
       }
+      setPictures(false);
       setText("");
+      setScan(undefined);
     } catch {
       setFailure(error);
     } finally {
@@ -139,7 +158,7 @@ export default function BriefPanel(props: Props) {
       type="file"
       hidden
       ref={local ? result : doc}
-      accept={local ? ".json" : ".docx,.txt,.md"}
+      accept={local ? ".json" : canScan ? ".docx,.txt,.md,.pdf,.png,.jpg,.jpeg" : ".docx,.txt,.md"}
       aria-label={local ? t("lavoro.br.import") : t("lavoro.br.read")}
       onChange={(e) => {
         const f = e.currentTarget.files?.[0];
@@ -148,21 +167,59 @@ export default function BriefPanel(props: Props) {
       }}
     />
   );
+  const alternatives = (
+    <div className="flex flex-col gap-2">
+      {!props.project && !online && <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" disabled={busy} onClick={() => download(data, "brief.regia-input.json")}>
+          {t("lavoro.br.download")}
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
+          {t("lavoro.br.import")}
+        </button>
+      </div>
+      <span className="text-[13px] text-muted">{t("lavoro.br.sensitive")}</span>
+    </div>
+  );
   return (
     <div className="mt-4 flex min-w-0 flex-col gap-3 border-t border-hair pt-4">
       {input(false)}
       {input(true)}
-      {!preview && (
+      {scan && (
+        <BriefScan tenant={tenant} {...scan} busy={busy} onUse={(value, ids) => prepare(scan.file, false, value, ids)}
+          onClose={() => {
+            setScan(undefined);
+            setFailure(undefined);
+          }} />
+      )}
+      {!preview && !scan && (
         <>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => doc.current?.click()}>
               {t("lavoro.br.read")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
-              {t("lavoro.br.import")}
-            </button>
+            {!online && (
+              <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
+                {t("lavoro.br.import")}
+              </button>
+            )}
           </div>
-          <p className="m-0 text-muted">{t("lavoro.br.supported")}</p>
+          <p className="m-0 text-muted">{t(canScan ? "lavoro.br.scan.supported" : "lavoro.br.supported")}</p>
+          {canScan && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={includePictures} disabled={busy}
+                onChange={(e) => setPictures(e.target.checked)} />
+              {t("lavoro.br.scan.include")}
+            </label>
+          )}
+          {online && (
+            <details>
+              <summary className="cursor-pointer font-semibold">{t("lavoro.br.scan.alternative")}</summary>
+              <button type="button" className="btn mt-2" disabled={busy} onClick={() => result.current?.click()}>
+                {t("lavoro.br.import")}
+              </button>
+            </details>
+          )}
           <details>
             <summary className="cursor-pointer font-semibold">{t("lavoro.br.paste")}</summary>
             <textarea
@@ -215,17 +272,7 @@ export default function BriefPanel(props: Props) {
           </div>
           {!preview.result && (
             <>
-              {!props.project && <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn" disabled={busy} onClick={() => download(data, "brief.regia-input.json")}>
-                  {t("lavoro.br.download")}
-                </button>
-                <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
-                  {t("lavoro.br.import")}
-                </button>
-              </div>
-              <span className="text-[13px] text-muted">{t("lavoro.br.sensitive")}</span>
-              {online && (
+              {online ? (
                 <>
                   <label className="flex items-start gap-2">
                     <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
@@ -234,8 +281,12 @@ export default function BriefPanel(props: Props) {
                   <button type="button" disabled={!consent || busy} className="btn btn-primary self-start" onClick={generate}>
                     {t("lavoro.br.send")}
                   </button>
+                  <details>
+                    <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
+                    {alternatives}
+                  </details>
                 </>
-              )}
+              ) : alternatives}
             </>
           )}
           {props.project ? (

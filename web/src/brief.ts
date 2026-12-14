@@ -119,6 +119,27 @@ export async function readBrief(file: File): Promise<DocumentText> {
   };
 }
 
+// Opt-in only. Do not follow Word relationships or decode active/vector formats.
+export async function wordPictures(file: File): Promise<File[]> {
+  if (file.size > 16 * 1024 * 1024) throw Error("size");
+  let size = 0, count = 0, entries = 0;
+  const images = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter: (f) => {
+      if (++entries > 5000) throw Error("size");
+      if (!/^word\/media\/[^/]+\.(png|jpe?g)$/i.test(f.name)) return false;
+      if (++count > 300 || (size += f.originalSize) > 32 * 1024 * 1024) throw Error("size");
+      return true;
+    },
+  });
+  const result: File[] = [];
+  for (const [name, data] of Object.entries(images)) {
+    const png = data[0] === 137 && data[1] === 80 && data[2] === 78 && data[3] === 71;
+    const jpeg = data[0] === 255 && data[1] === 216 && data[2] === 255;
+    if (png || jpeg) result.push(new File([data.slice()], name.slice(11), { type: png ? "image/png" : "image/jpeg" }));
+  }
+  return result;
+}
+
 export const liveApps = (catalog: Catalog) =>
   catalog.apps.filter((a) => !a.joined_into && !["cancelled", "done", "retired"].includes(a.state_category));
 const doubt = /\?{1,}|\.{3}|…|xx+|(?:sarà definita|tbc)|da (?:definire|verificare|confermare|chiarire)|\btbd\b|\bto be confirmed\b/i;
@@ -144,7 +165,7 @@ function weight(l: Passage) {
 
 // Sparse index over the document. Intersect the catalog with it before asking the model.
 // A dependency is supporting context only, never evidence for a change.
-export function packet(doc: DocumentText, tenant: string, catalog?: Catalog): Packet {
+export function packet(doc: DocumentText, tenant: string, catalog?: Catalog, highlighted: number[] = []): Packet {
   const { lines, ...info } = doc;
   if (!tenant || !lines.length || lines.length > 30000) throw Error("empty");
   const byID = new Map(lines.map((l) => [l.id, l]));
@@ -175,6 +196,9 @@ export function packet(doc: DocumentText, tenant: string, catalog?: Catalog): Pa
     selected.set(id, { id, text });
     size += text.length;
   };
+  // Reserve some space for material explicitly selected by the reader.
+  // Keep the same overall limits and avoid displacing the project title.
+  for (const id of highlighted.slice(0, 12)) take(id);
   const intro = lines.findIndex((l) => l.text.match(law) || /\b(?:scopo|obiettivo|purpose|objective)\b/i.test(l.text));
   if (intro >= 0) for (const l of lines.slice(intro, intro + 20)) take(l.id);
   else for (const l of lines.slice(0, 4)) take(l.id);

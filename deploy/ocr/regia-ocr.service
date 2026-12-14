@@ -1,0 +1,25 @@
+[Unit]
+Description=Regia - lettura interna PDF e immagini
+After=network.target
+
+[Service]
+User=regia-ocr
+Group=regia-ocr
+WorkingDirectory=/opt/regia-ocr
+Environment=HOME=/var/lib/regia-ocr OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1
+Environment=PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/regia-ocr/venv/bin/uvicorn service:app --workers 1 --host 0.0.0.0 --port 8443 --no-access-log --no-proxy-headers --ssl-certfile /etc/regia-ocr/server.crt --ssl-keyfile /etc/regia-ocr/server.key --ssl-ca-certs /etc/regia-ocr/client.crt --ssl-cert-reqs 2
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=45
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+LimitCORE=0
+MemoryMax=3500M
+
+[Install]
+WantedBy=multi-user.target

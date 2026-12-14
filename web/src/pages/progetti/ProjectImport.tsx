@@ -79,7 +79,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
   const panel = useRef<HTMLDivElement>(null);
   const [doc, update] = useState<ProjectDoc>(() => {
     const base = filename
-      ?.replace(/\.(?:docx|txt|md)$/i, "")
+      ?.replace(/\.(?:docx|txt|md|pdf|png|jpe?g)$/i, "")
       .replace(/^(?:BRD?|Business Requirements?)\s*[-_–:]\s*/i, "")
       .replace(/_/g, " ");
     const excerpts = data.sources;
