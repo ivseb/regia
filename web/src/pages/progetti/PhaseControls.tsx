@@ -80,10 +80,11 @@ export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; c
         : !after || phase.route?.gap || !preview
         ? <DecisionPath route={phase.route} />
         : <details data-testid="phase-signers" className="min-w-0">
-            <summary className="cursor-pointer py-1 font-semibold text-accent [overflow-wrap:anywhere] max-md:min-h-11" aria-label={t("progetti.governance.details", {name:phase.name})}>
+            <summary className="cursor-pointer py-1 font-semibold text-accent [overflow-wrap:anywhere] max-md:min-h-11">
               {phase.route?.entries.map((d, i, steps) => (
                 <span key={i}>{i > 0 && (steps[i-1].step !== d.step ? " → " : d.mode === "any" ? ` ${t("progetti.governance.or")} ` : " + ")}{d.label}</span>
               ))}
+              <span className="sr-only"> · {t("progetti.governance.details", { name: phase.name })}</span>
             </summary>
             <DecisionPath route={phase.route} />
           </details>)}
