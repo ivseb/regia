@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,19 +29,34 @@ import (
 // Il filtro sta negli stessi punti della riservatezza: CanRead per il singolo elemento, visibleWhere
 // per le ricerche del motore (viste, ricerca, ⌘K, collegamenti).
 
-var typeReads = map[string]string{}
+// Anche la creazione di un'organizzazione registra i tipi dei moduli. Più
+// organizzazioni possono essere create mentre altre richieste leggono il registro.
+var (
+	typeReadsMu sync.RWMutex
+	typeReads   = map[string]string{}
+)
 
-// ProtectType dichiara che gli elementi del tipo si leggono con il permesso indicato. Si chiama
-// all'avvio, prima di servire richieste.
-func ProtectType(typeKey, perm string) { typeReads[typeKey] = perm }
+// ProtectType dichiara che gli elementi del tipo si leggono con il permesso indicato.
+func ProtectType(typeKey, perm string) {
+	typeReadsMu.Lock()
+	defer typeReadsMu.Unlock()
+	typeReads[typeKey] = perm
+}
 
 // ReadPermissionOf è il permesso di lettura del tipo ("" se basta element.read).
-func ReadPermissionOf(typeKey string) string { return typeReads[typeKey] }
+func ReadPermissionOf(typeKey string) string {
+	typeReadsMu.RLock()
+	defer typeReadsMu.RUnlock()
+	return typeReads[typeKey]
+}
 
 // CanReadType dice se l'attore legge per permesso tutti gli elementi del tipo. Falso non vuol dire
 // «nessuno»: restano quelli in cui è coinvolto.
 func CanReadType(actor Actor, typeKey string) bool {
-	perm := typeReads[typeKey]
+	return canReadWith(actor, ReadPermissionOf(typeKey))
+}
+
+func canReadWith(actor Actor, perm string) bool {
 	return perm == "" || !actor.Person || actor.Has(perm) || actor.Has(permTenantAdminKey)
 }
 
@@ -50,9 +66,11 @@ func HiddenTypes(actor Actor) []string {
 	if !actor.Person {
 		return nil
 	}
+	typeReadsMu.RLock()
+	defer typeReadsMu.RUnlock()
 	var out []string
-	for k := range typeReads {
-		if !CanReadType(actor, k) {
+	for k, perm := range typeReads {
+		if !canReadWith(actor, perm) {
 			out = append(out, k)
 		}
 	}
@@ -151,6 +169,8 @@ func hiddenTypeIDs(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error
 
 // ProtectedTypes elenca i tipi con un permesso di lettura proprio (per le prove e la configurazione).
 func ProtectedTypes() []string {
+	typeReadsMu.RLock()
+	defer typeReadsMu.RUnlock()
 	out := make([]string, 0, len(typeReads))
 	for k := range typeReads {
 		out = append(out, k)
