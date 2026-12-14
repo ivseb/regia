@@ -71,6 +71,7 @@ export default {
   "configurazione.audit.action.plan.deliverable.accepted": "Supplier deliverable accepted",
   "configurazione.audit.action.plan.deliverable.rejected": "Supplier deliverable rejected",
   "configurazione.audit.action.project.create": "Project created",
+  "configurazione.audit.action.project.import_document": "Document imported into project",
   "configurazione.audit.action.project.from_request": "Project created from a request",
   "configurazione.audit.action.project.ev": "Project earned value calculated",
   "configurazione.audit.action.project.ev_snapshot": "Earned value snapshot saved",
