@@ -1,0 +1,121 @@
+package ai
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"regia/internal/engine"
+	"regia/internal/platform/db"
+)
+
+//go:embed brief.txt
+var briefPrompt string
+
+// BriefInput contains bounded excerpts supplied by the caller. No file, tool call,
+// database lookup by a model-generated key, or automatic write is involved.
+type BriefInput struct {
+	Tenant  string        `json:"tenant"`
+	Sources []BriefSource `json:"sources"`
+	Apps    []BriefApp    `json:"apps"`
+}
+type BriefSource struct {
+	ID   int    `json:"id"`
+	Text string `json:"text"`
+}
+type BriefApp struct {
+	Key   string `json:"key"`
+	Code  string `json:"code"`
+	Name  string `json:"name"`
+	About string `json:"about"`
+	Match string `json:"match"`
+	Via   string `json:"via,omitempty"`
+	Refs  []int  `json:"refs"`
+}
+
+func (in BriefInput) valid() bool {
+	if len(in.Sources) < 1 || len(in.Sources) > 68 || len(in.Apps) > 20 {
+		return false
+	}
+	ids := map[int]bool{}
+	total := 0
+	for _, s := range in.Sources {
+		n := utf8.RuneCountInString(s.Text)
+		total += n
+		if s.ID < 1 || ids[s.ID] || n > 482 || strings.TrimSpace(s.Text) == "" || total > 16800 {
+			return false
+		}
+		ids[s.ID] = true
+	}
+	keys := map[string]bool{}
+	for _, a := range in.Apps {
+		if a.Key == "" || keys[a.Key] || len(a.Key) > 64 || len(a.Code) > 128 || len(a.Via) > 64 || len(a.Match) > 10 || utf8.RuneCountInString(a.Name) > 500 || utf8.RuneCountInString(a.About) > 180 || len(a.Refs) < 1 || len(a.Refs) > 6 {
+			return false
+		}
+		for _, id := range a.Refs {
+			if !ids[id] {
+				return false
+			}
+		}
+		keys[a.Key] = true
+	}
+	return true
+}
+
+func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (any, error) {
+	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
+		return nil, ErrForbidden
+	}
+	if len(in.Apps) > 0 && !(actor.Has("element.read") && actor.Has("element.write")) {
+		return nil, ErrForbidden
+	}
+	if !in.valid() {
+		return nil, invalid("sources", "ai.brief_invalid", "Estratti o riferimenti non validi.")
+	}
+	var target *Target
+	var mask *Masker
+	err := s.o.DB.InTenant(ctx, tenant, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+		var err error
+		feature := FeatureDrafts
+		if len(in.Apps) > 0 {
+			if _, _, err = s.Resolve(ctx, tx, FeatureDrafts); err != nil {
+				return err
+			}
+			feature = FeatureImpacts
+		}
+		target, mask, err = s.cardTarget(ctx, tx, feature)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for i, s := range in.Sources {
+		in.Sources[i].Text = mask.Mask(s.Text)
+	}
+	for i, a := range in.Apps {
+		in.Apps[i].Name = mask.Mask(a.Name)
+		in.Apps[i].About = mask.Mask(a.About)
+		in.Apps[i].Code = mask.Mask(a.Code)
+	}
+	data, err := json.Marshal(map[string]any{"sources": in.Sources, "apps": in.Apps})
+	if err != nil {
+		return nil, err
+	}
+	start := time.Now()
+	resp, err := s.Call(ctx, target, Request{System: briefPrompt, Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: 3400}, CallMeta{TenantID: tenant, Actor: actor})
+	if err != nil {
+		return nil, err
+	}
+	var answer map[string]any
+	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &answer) != nil || answer["title"] == nil {
+		return nil, &Error{Status: 502, Code: "ai.brief_incomplete", Msg: "Proposta incompleta. Riduci il testo e riprova."}
+	}
+	return map[string]any{"answer": answer, "usage": map[string]any{
+		"input": resp.InputTokens, "output": resp.OutputTokens, "ms": time.Since(start).Milliseconds(),
+		"usd": CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens),
+	}}, nil
+}

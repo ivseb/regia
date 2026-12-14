@@ -83,6 +83,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	// Assistente nella scheda (ondata 3).
 	mux.HandleFunc("POST "+b+"/card", inTenant(s.aiCard))
 	mux.HandleFunc("POST "+b+"/card/insert", inTenant(s.aiCardInsert))
+	mux.HandleFunc("POST "+b+"/brief", inTenant(s.aiBrief))
 	mux.HandleFunc("POST "+b+"/card/triage", inTenant(s.aiCardTriage))
 	mux.HandleFunc("POST "+b+"/card/links", inTenant(s.aiCardLinks))
 	// Questionari precompilati.
@@ -460,4 +461,26 @@ func (s *Server) aiConfirm(w http.ResponseWriter, r *http.Request, p *auth.Princ
 
 func (s *Server) aiReject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.aiDecide(w, r, p, false)
+}
+
+func (s *Server) aiBrief(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in ai.BriefInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	off, err := s.modulesOff(r.Context(), p.TenantID)
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	if off["demand"] || (len(in.Apps) > 0 && off["architecture"]) {
+		s.aiError(w, r, ai.ErrForbidden)
+		return
+	}
+	res, err := s.ai.Brief(r.Context(), p.TenantID, actorOf(r, p), in)
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }

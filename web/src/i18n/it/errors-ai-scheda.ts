@@ -2,6 +2,8 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.ai.brief_invalid": "Estratti o riferimenti non validi.",
+  "errors.ai.brief_incomplete": "Proposta incompleta. Riduci il testo e riprova.",
   "errors.ai.budget_insufficient": "Il budget mensile dell'AI non basta per questa richiesta: prova con meno testo o aspetta il mese prossimo. Tutto il resto funziona come sempre.",
   "errors.ai.card_action_invalid": "Azione dell'assistente sconosciuta.",
   "errors.ai.draft_invalid": "Tipo di bozza sconosciuto: commento, risposta o descrizione.",

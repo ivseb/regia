@@ -468,3 +468,19 @@ curl -s http://127.0.0.1:8080/api/v1/mcp -H "Authorization: Bearer $REGIA_TOKEN"
 ```
 
 Oppure con l'ispettore ufficiale: `npx @modelcontextprotocol/inspector`, trasporto «Streamable HTTP», indirizzo `/api/v1/mcp` e l'intestazione `Authorization`.
+
+## Analisi di un documento
+
+`web/src/brief.ts` legge soltanto `word/document.xml` nei DOCX, oppure testo semplice. Limiti di 16 MiB per file, 8 MiB per la parte XML e 600.000 unità di testo. L’indice seleziona fino a 68 estratti, 16.800 caratteri e 20 applicazioni con le capability e i collegamenti visibili. Il confronto testuale rimane disponibile senza chiamare modelli. Il risultato è una selezione di indizi, con possibili omissioni e falsi positivi.
+
+`POST /api/v1/ai/brief` usa il tenant attivo, il modello configurato per bozze o impatti e la normale contabilizzazione del consumo. Riceve `tenant`, `sources` e `apps`. Il servizio restituisce una proposta senza usare strumenti o scrivere sugli elementi. La UI verifica riferimenti, identità delle applicazioni e coerenza minima delle proposte prima di mostrarle. Anche i risultati caricati dal disco sono dati da controllare. Il formato non certifica l’autore. Solo la selezione della persona nel pannello Analisi richiama il servizio ordinario di creazione degli impatti.
+
+### Esecuzione locale facoltativa
+
+Su Apple Silicon, in un ambiente Python 3.12 dedicato con `mlx-lm==0.32.2`, usare un modello di istruzioni MLX già disponibile in una directory locale attendibile. Servono un modello con chat template e una finestra di contesto adatta, per esempio 24.000 token. Il programma disattiva l’accesso a Hugging Face durante l’elaborazione. Con il file scaricato dalla schermata e un percorso di uscita libero, eseguire dalla radice del progetto
+
+```sh
+python3 scripts/brief-local.py /percorso/brief.regia-input.json --model /percorso/modello --out /percorso/esito.regia.json
+```
+
+Il programma condivide il prompt `internal/ai/brief.txt` con il servizio. Limita la richiesta a 16.384 token e la risposta a 3.400. Il JSON contiene estratti riservati in chiaro e si apre da **Apri risultato locale**. Per la gestione dei materiali locali seguire le regole aziendali. Riferimenti di prova in `web/test/brief.test.ts`, `web/e2e/brief.spec.ts` e `internal/ai/brief_test.go`.

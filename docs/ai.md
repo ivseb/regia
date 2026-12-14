@@ -31,6 +31,19 @@ Nella **conformità** (sezione 10) l'assistente propone i collegamenti fra evide
 
 ![Il pannello dell'assistente: la domanda e la risposta con l'elenco degli elementi trovati, ognuno con il suo link](img/assistente.webp)
 
+## Da un documento alla richiesta
+
+In **Nuova richiesta** apri **Parti da un documento**. Nel portale lo trovi al primo passo delle nuove richieste di business. Se hai già una richiesta modificabile, apri **Analisi → Confronta il documento con l’architettura**.
+
+1. Scegli un DOCX, TXT o MD oppure incolla il testo. Il browser legge il file sul dispositivo. Il normale comando per allegare documenti alla richiesta rimane separato.
+2. Controlla la copertura e apri **Controlla estratti e contesto**. Le fonti numerate corrispondono ai paragrafi Word o ai blocchi di testo, comprese le celle delle tabelle. Le fonti possono essere abbreviate. Immagini, commenti, documenti incorporati, intestazioni, piè di pagina e caselle di testo richiedono un controllo separato. Per PDF e scansioni occorre prima ottenere il testo.
+3. Puoi usare gli estratti manualmente anche con AI disattivata. Per la generazione scegli una delle due modalità seguenti.
+   - **AI dell’organizzazione**. Se sono attive le funzioni richieste, controlla il contenuto, conferma l’invio degli estratti e scegli **Invia estratti all’AI e genera**. Con le applicazioni viene usato il modello per gli impatti e deve essere attiva anche la funzione bozze. Senza applicazioni viene usato il modello per le bozze. Valgono i limiti e il mascheramento configurati. Un fornitore esterno può ricevere informazioni riservate presenti negli estratti. Il mascheramento automatico è parziale.
+   - **Elaborazione su Mac**. Solo se l’organizzazione consente di esportare i dati, scegli **Scarica per il modello locale**. Elabora il file sul dispositivo con il programma descritto nella [guida tecnica](sviluppo/ai.md#analisi-di-un-documento). Scegli **Apri risultato locale** nella stessa organizzazione e nella stessa vista, interna o portale. Proteggi sia l’ingresso sia il risultato e cancellali quando non servono più. L’elaborazione locale non usa il fornitore o il budget di Regia.
+4. Verifica proposte, fonti e punti aperti. Seleziona requisiti e criteri da riportare nel testo. Correggi titolo, motivazione e descrizione. **Usa nella richiesta** mantiene il titolo e la motivazione già presenti e aggiunge il testo selezionato. Il portale salva la bozza. L’invio è una decisione separata.
+5. Il portale non riceve il catalogo. Nella vista interna le applicazioni citate compaiono con la squadra e le fonti. Una dipendenza o una somiglianza di argomento restano nel gruppo delle corrispondenze indirette. Il motivo di una proposta può essere sbagliato anche se la fonte esiste. Verificalo e correggilo.
+6. In creazione le applicazioni selezionate diventano note per l’analista. Per decidere gli impatti riapri il risultato o il documento in **Analisi**. Scegli le applicazioni e registrale **da decidere**. Restano da qualificare con il normale processo di analisi. Le proposte non creano automaticamente progetti, pacchetti di lavoro, test eseguibili o approvazioni.
+
 ## 1. Il fornitore
 
 **Aggiungi fornitore** e scegli il tipo. Puoi averne più d'uno (per esempio Ollama sulla tua rete per la wiki e Claude per l'analisi).

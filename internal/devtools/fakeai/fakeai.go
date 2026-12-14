@@ -469,6 +469,9 @@ func wikiRules(req ai.Request) Step {
 
 // rules è il comportamento a regole dei modelli non programmati.
 func rules(req ai.Request) Step {
+	if strings.Contains(req.System, "impacts: array di oggetti") {
+		return Step{Text: `{"title":"Riepilogo di prova","summary":"Sintesi da verificare","requirements":[],"questions":[],"impacts":[]}`}
+	}
 	if strings.Contains(req.System, ai.WikiMarker) {
 		return wikiRules(req)
 	}

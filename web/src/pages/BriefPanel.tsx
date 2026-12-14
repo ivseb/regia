@@ -1,0 +1,501 @@
+import { Select } from "../select";
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, call, type Application } from "../api";
+import { aiApi } from "../aiApi";
+import { eaApi } from "../eaApi";
+import { DRIVERS } from "../ui";
+import { useT } from "../i18n/react";
+import type { BriefProps } from "./BriefEntry";
+import {
+  laws,
+  liveApps,
+  packet,
+  plainText,
+  readBrief,
+  readPacket,
+  review,
+  type Catalog,
+  type Draft,
+  type Packet,
+  type Requirement,
+  type Suggestion,
+} from "../brief";
+
+type Props = BriefProps & { tenant: string; internal: boolean; done: () => void };
+type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
+type Preview = { data: Packet; draft: Draft; visible: Map<string, Application>; partial: boolean; result?: Output; remote?: boolean };
+type Failure = "invalid" | "invalidResult" | "error" | "failed" | "eaError";
+
+function download(data: unknown, name: string) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+async function loadCatalog() {
+  const [apps, caps, graph] = await Promise.all([
+    api.applications(),
+    eaApi.capabilities().catch(() => null),
+    eaApi.graph().catch(() => null),
+  ]);
+  return { catalog: { apps: apps.items, capabilities: caps?.items ?? [], edges: graph?.edges ?? [] }, partial: !caps || !graph };
+}
+
+export default function BriefPanel(props: Props) {
+  const { tenant, internal, analysis } = props;
+  const t = useT();
+  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 60000, retry: false });
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<Preview>();
+  const [consent, setConsent] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+  const [busy, setBusy] = useState(false);
+  const doc = useRef<HTMLInputElement>(null),
+    result = useRef<HTMLInputElement>(null);
+  const data = preview?.data;
+  const online = status.data?.enabled && status.data.features?.bozze && (!data?.apps.length || status.data.features.impatti);
+  async function prepare(file?: File, local = false) {
+    if (busy) return;
+    setBusy(true);
+    setFailure(undefined);
+    setConsent(false);
+    let error: Failure = local ? "invalidResult" : "invalid";
+    try {
+      let catalog: Catalog | undefined,
+        partial = false;
+      if (internal) {
+        error = "eaError";
+        ({ catalog, partial } = await loadCatalog());
+        error = local ? "invalidResult" : "invalid";
+      }
+      const visible = new Map((catalog ? liveApps(catalog) : []).map((a) => [a.key, a]));
+      if (file && local) {
+        if (file.size > 512000) throw Error();
+        const value = JSON.parse(await file.text());
+        const data = readPacket(value.packet, tenant, catalog);
+        if (!value.answer) throw Error();
+        setPreview({ data, visible, partial, draft: review(data, value.answer), result: { answer: value.answer, usage: value.usage } });
+      } else {
+        const data = packet(file ? await readBrief(file) : plainText(text), tenant, catalog);
+        setPreview({ data, visible, partial, draft: review(data) });
+      }
+      setText("");
+    } catch {
+      setFailure(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function generate() {
+    if (!online || !preview || !consent || busy) return;
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      const { sources, apps } = preview.data;
+      const result = await call<Output>("POST", "/ai/brief", { tenant, sources, apps });
+      if (!result.answer) throw Error();
+      const draft = review(preview.data, result.answer);
+      setPreview({ ...preview, result, draft, remote: true });
+    } catch {
+      setFailure("error");
+    } finally {
+      setBusy(false);
+      setConsent(false);
+    }
+  }
+  const input = (local: boolean) => (
+    <input
+      type="file"
+      hidden
+      ref={local ? result : doc}
+      accept={local ? ".json" : ".docx,.txt,.md"}
+      aria-label={local ? t("lavoro.br.import") : t("lavoro.br.read")}
+      onChange={(e) => {
+        const f = e.currentTarget.files?.[0];
+        e.currentTarget.value = "";
+        if (f) void prepare(f, local);
+      }}
+    />
+  );
+  return (
+    <div className="mt-4 flex min-w-0 flex-col gap-3 border-t border-hair pt-4">
+      {input(false)}
+      {input(true)}
+      {!preview && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => doc.current?.click()}>
+              {t("lavoro.br.read")}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
+              {t("lavoro.br.import")}
+            </button>
+          </div>
+          <p className="m-0 text-muted">{t("lavoro.br.supported")}</p>
+          <details>
+            <summary className="cursor-pointer font-semibold">{t("lavoro.br.paste")}</summary>
+            <textarea
+              disabled={busy}
+              className="field my-2 min-h-32"
+              aria-label={t("lavoro.br.paste")}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button type="button" disabled={busy || !text.trim()} onClick={() => prepare()} className="btn">
+              {t("lavoro.br.extract")}
+            </button>
+          </details>
+        </>
+      )}
+      {busy && <div role="status">{t("lavoro.br.busy")}</div>}
+      {failure && failure !== "failed" && (
+        <div role="alert" className="text-flag">
+          {t(`lavoro.br.${failure}`)}
+        </div>
+      )}
+      {data && preview && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="text-[16px]">{preview.result ? t("lavoro.br.result") : t("lavoro.br.preview")}</strong>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                setPreview(undefined);
+                setConsent(false);
+                setFailure(undefined);
+              }}
+            >
+              {t("lavoro.br.reset")}
+            </button>
+          </div>
+          {preview.partial && <div className="text-flag">{t("lavoro.br.partial")}</div>}
+          <div className="rounded-lg border border-hair bg-sel p-3">
+            <strong>{t("lavoro.br.counter", { n: data.sources.length, total: data.coverage.total, tables: data.coverage.tables })}</strong>
+            {!!(data.coverage.media + data.coverage.embedded + data.coverage.comments) && (
+              <p className="mb-0 mt-1 text-muted">
+                {t("lavoro.br.omitted", { media: data.coverage.media, embedded: data.coverage.embedded, comments: data.coverage.comments })}
+              </p>
+            )}
+            {laws(data.sources).length > 1 && (
+              <p className="mb-0 mt-2 font-semibold text-flag">{t("lavoro.br.warning", { refs: laws(data.sources).join(" · ") })}</p>
+            )}
+          </div>
+          {!preview.result && (
+            <>
+              <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn" disabled={busy} onClick={() => download(data, "brief.regia-input.json")}>
+                  {t("lavoro.br.download")}
+                </button>
+                <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
+                  {t("lavoro.br.import")}
+                </button>
+              </div>
+              <span className="text-[13px] text-muted">{t("lavoro.br.sensitive")}</span>
+              {online && (
+                <>
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                    {t("lavoro.br.consent")}
+                  </label>
+                  <button type="button" disabled={!consent || busy} className="btn btn-primary self-start" onClick={generate}>
+                    {t("lavoro.br.send")}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          <Review key={String(!!preview.result)} {...props} preview={preview} busy={busy} setBusy={setBusy} error={setFailure} />
+          {preview.remote && preview.result && (
+            <div>
+              <button type="button" className="btn" onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}>
+                {t("lavoro.br.export")}
+              </button>
+              <p className="text-muted">
+                {t("lavoro.br.exportHint")} {t("lavoro.br.sensitive")}
+              </p>
+            </div>
+          )}
+          {analysis && failure === "failed" && <div role="alert">{t("lavoro.br.failed")}</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+type ReviewProps = Props & { preview: Preview; busy: boolean; setBusy: (busy: boolean) => void; error: (v?: Failure) => void };
+function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error }: ReviewProps) {
+  const t = useT();
+  const { draft, data, visible, result } = preview;
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [title, setTitle] = useState(draft.title);
+  const [summary, setSummary] = useState(draft.summary);
+  const [driver, setDriver] = useState(draft.driver);
+  const sources = new Map(data.sources.map((s) => [s.id, s.text]));
+  const usage = result?.usage;
+  const indirect = data.apps.filter((a) => !draft.impacts.some((h) => h.key === a.key));
+  const select = (key: string, label: string, disabled = false) => (
+    <label className="flex min-h-10 items-center gap-2 font-semibold">
+      <input
+        type="checkbox"
+        className="size-4 shrink-0"
+        disabled={disabled || busy}
+        checked={picked.has(key) && !disabled}
+        onChange={(e) => {
+          const next = new Set(picked);
+          if (e.target.checked) next.add(key);
+          else next.delete(key);
+          setPicked(next);
+        }}
+      />
+      {label}
+    </label>
+  );
+  const source = (id: number) => (
+    <details className="mt-1 text-[13px] text-muted">
+      <summary className="cursor-pointer font-semibold">{t("lavoro.br.source", { id })}</summary>
+      <p className="my-1 border-l-2 border-rule pl-3">{sources.get(id)}</p>
+    </details>
+  );
+  const note = (h: Suggestion) => notes[h.key] ?? h.why;
+  const appLabel = (key: string) => [visible.get(key)?.code, visible.get(key)?.name].filter(Boolean).join(" · ");
+  const selected = draft.impacts.filter((h) => picked.has(h.key) && !saved.has(h.key) && !analysis?.existing.has(visible.get(h.key)!.id));
+  const kind = (h: Suggestion) => t(`lavoro.br.${h.kind}`);
+  const line = (h: Suggestion) =>
+    [h.generated ? t("lavoro.br.ai") : t("lavoro.br.rule"), kind(h), t("lavoro.br.source", { id: h.ref }), note(h).trim()]
+      .filter(Boolean)
+      .join(" · ");
+  const list = (key: "requirements" | "questions", rows: Requirement[]) =>
+    rows.length > 0 && (
+      <div>
+        <h4 className="mb-1 mt-2 text-[16px]">{t(`lavoro.br.${key}`)}</h4>
+        {rows.map((r, i) => (
+          <div className="border-t border-hair py-2" key={i}>
+            {select(key + i, r.text)}
+            {r.test && (
+              <p className="my-1 pl-6">
+                {t("lavoro.br.test")} · {r.test}
+              </p>
+            )}
+            <div className="pl-6">{source(r.ref)}</div>
+          </div>
+        ))}
+      </div>
+    );
+  const describe = (key: "requirements" | "questions") =>
+    draft[key].flatMap((r, i) =>
+      picked.has(key + i)
+        ? [`- ${r.text} (${t("lavoro.br.source", { id: r.ref })})${r.test ? "\n  " + t("lavoro.br.test") + " · " + r.test : ""}`]
+        : [],
+    );
+  const section = (name: string, lines: string[]) => (lines.length ? [name, ...lines].join("\n") : "");
+  const description = [
+    summary.trim(),
+    ...data.sources.filter((s) => picked.has("p" + s.id)).map((s) => s.text),
+    section(t("lavoro.br.requirements"), describe("requirements")),
+    section(t("lavoro.br.questions"), describe("questions")),
+    section(
+      t("lavoro.br.note"),
+      selected.map((h) => "- " + appLabel(h.key) + " · " + line(h)),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  async function save() {
+    if (!analysis || busy || !selected.length) return;
+    setBusy(true);
+    error();
+    const recorded = new Set(saved);
+    let failed = false;
+    try {
+      for (const h of selected) {
+        try {
+          await api.createImpact(analysis.request, {
+            application_id: visible.get(h.key)!.id,
+            change_kind: "pending",
+            technical_note: line(h),
+          });
+          recorded.add(h.key);
+        } catch {
+          failed = true;
+        }
+      }
+    } finally {
+      setSaved(recorded);
+      setBusy(false);
+      analysis.refresh();
+      if (failed) error("failed");
+    }
+  }
+  return (
+    <>
+      {result && (
+        <div className="flex flex-wrap gap-2 text-[13px] text-muted">
+          <strong>{preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}</strong>
+          {usage && [usage.input, usage.output, usage.ms].every(Number.isFinite) && (
+            <span>{t("lavoro.br.usage", { input: usage.input, output: usage.output, seconds: (usage.ms / 1000).toFixed(1) })}</span>
+          )}
+          {preview.remote && typeof usage?.usd === "number" && <span>{t("lavoro.br.cost", { usd: usage.usd.toFixed(4) })}</span>}
+        </div>
+      )}
+      {result && (
+        <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
+          {!analysis && <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countR", { n: draft.requirements.length })}</span>}
+          {!analysis && <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countQ", { n: draft.questions.length })}</span>}
+          {data.scope === "internal" && (
+            <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countI", { n: draft.impacts.length })}</span>
+          )}
+        </div>
+      )}
+      {draft.skipped > 0 && <div className="text-muted">{t("lavoro.br.skipped", { n: draft.skipped })}</div>}
+      <details>
+        <summary className="cursor-pointer font-semibold">{t("lavoro.br.view")}</summary>
+        <div className="mt-2 max-h-80 overflow-y-auto rounded-lg border border-hair px-3">
+          {data.sources.map((s) => (
+            <div key={s.id} className="border-b border-hair py-2">
+              <strong>{t("lavoro.br.source", { id: s.id })}</strong>
+              <p className="my-1">{s.text}</p>
+              {!analysis && select("p" + s.id, t("lavoro.br.pin"))}
+            </div>
+          ))}
+          {data.apps.map((a) => (
+            <p key={a.key}>
+              <strong>
+                {a.key} · {appLabel(a.key)}
+              </strong>{" "}
+              · {a.about}
+            </p>
+          ))}
+        </div>
+      </details>
+      {!analysis && (
+        <>
+          <div className="grid min-w-0 gap-3 md:grid-cols-[2fr_1fr]">
+            <label className="min-w-0 font-semibold">
+              {t("lavoro.br.title")}
+              <input className="field mt-1" maxLength={500} disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="min-w-0 font-semibold">
+              {t("lavoro.br.driver")}
+              <Select className="field mt-1" value={driver} onChange={(e) => setDriver(e.target.value)}>
+                <option value="">{t("lavoro.br.unknown")}</option>
+                {Object.entries(DRIVERS).map(([v, s]) => (
+                  <option key={v} value={v}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+          <label className="font-semibold">
+            {t("lavoro.br.summary")}
+            <textarea
+              className="field mt-1 min-h-24 font-normal"
+              disabled={busy}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+            />
+          </label>
+          {list("requirements", draft.requirements)}
+          {list("questions", draft.questions)}
+        </>
+      )}
+      {data.scope === "internal" && (
+        <div data-testid="brief-impacts">
+          <h4 className="m-0 text-[16px]">{t("lavoro.br.impacts", { count: draft.impacts.length })}</h4>
+          <p className="mt-1 mb-2 text-muted">
+            {!draft.impacts.length ? t("lavoro.br.empty") : analysis ? t("lavoro.br.review") : t("lavoro.br.handoff")}
+          </p>
+          {draft.impacts.map((h) => {
+            const app = visible.get(h.key)!;
+            const exists = analysis?.existing.has(app.id) || saved.has(h.key);
+            return (
+              <div key={h.key} data-app-key={h.key} className="border-t border-hair py-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                  {select(h.key, appLabel(h.key), exists)}
+                  <strong className={exists ? "text-muted" : "text-accent"}>
+                    {saved.has(h.key) ? t("lavoro.br.saved") : exists ? t("lavoro.br.already") : kind(h)}
+                  </strong>
+                </div>
+                <div className="pl-6">
+                  <div className="text-[13px] text-muted">
+                    {[
+                      app.team,
+                      h.generated ? t("lavoro.br.ai") : t("lavoro.br.rule"),
+                      h.basis === "exclusion"
+                        ? t("lavoro.br.exclusion")
+                        : h.basis === "action"
+                          ? t("lavoro.br.action")
+                          : t("lavoro.br.match"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                  {picked.has(h.key) && !exists ? (
+                    <label className="mt-2 block">
+                      {t("lavoro.br.explain")}
+                      <textarea
+                        disabled={busy}
+                        className="field"
+                        maxLength={1000}
+                        value={note(h)}
+                        onChange={(e) => setNotes({ ...notes, [h.key]: e.target.value })}
+                      />
+                    </label>
+                  ) : (
+                    note(h) && <p className="my-1">{note(h)}</p>
+                  )}
+                  {source(h.ref)}
+                </div>
+              </div>
+            );
+          })}
+          {!!indirect.length && (
+            <details className="border-t border-hair py-2">
+              <summary className="cursor-pointer font-semibold">{t("lavoro.br.indirect", { count: indirect.length })}</summary>
+              <p>{t("lavoro.br.indirectText")}</p>
+              {indirect.map((a) => (
+                <div className="py-2" key={a.key}>
+                  {appLabel(a.key)} {a.match === "link" && a.via && visible.has(a.via) ? t("lavoro.br.via", { key: a.via }) : ""}
+                  {source(a.refs[0])}
+                </div>
+              ))}
+            </details>
+          )}
+        </div>
+      )}
+      {analysis ? (
+        draft.impacts.length > 0 && (
+          <button type="button" className="btn btn-primary self-start" disabled={!selected.length || busy} onClick={save}>
+            {t("lavoro.br.save", { count: selected.length })}
+          </button>
+        )
+      ) : (
+        <>
+          <p className="m-0 text-muted">
+            {t("lavoro.br.keep")} {portal ? t("lavoro.br.portal") : ""}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary self-start"
+            disabled={busy || !(title.trim() || description)}
+            onClick={() => {
+              onApply?.({ title: title.trim(), description, driver });
+              done();
+            }}
+          >
+            {t("lavoro.br.apply")}
+          </button>
+        </>
+      )}
+    </>
+  );
+}

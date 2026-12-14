@@ -1,3 +1,4 @@
+import { BriefEntry } from "./BriefEntry";
 import { tr } from "../i18n/core";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useState } from "react";
@@ -341,6 +342,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         </div>
       )}
 
+      {a.can_edit && <BriefEntry analysis={{ request: key, existing: impacted, refresh }} />}
       <AiSubmitAnalysis request={key} canEdit={a.can_edit} onChanged={refresh} />
       <AiImpactProposals request={key} canEdit={a.can_edit} onCreated={refresh} />
 

@@ -1,3 +1,4 @@
+import { BriefEntry, appendBrief } from "./BriefEntry";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -96,6 +97,9 @@ export function NewRequest() {
   return (
     <>
       <PageHeader path={t("lavoro.newrequest.path")} title={tn.create("business_request", t("lavoro.newrequest.typeFallback"))} />
+      <div className="mb-5 max-w-4xl px-4 md:px-7">
+        <BriefEntry onApply={(value) => setF((x) => appendBrief(x, value))} />
+      </div>
       <form onSubmit={submit} className="grid max-w-4xl grid-cols-1 gap-x-8 gap-y-5 px-4 md:px-7 pb-10 md:grid-cols-2">
         <Field label={t("lavoro.newrequest.title")} wide>
           <input className="field text-[16px] font-semibold" required maxLength={500} value={f.title} onChange={set("title")} placeholder={t("lavoro.newrequest.titlePh")} />
