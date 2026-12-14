@@ -187,6 +187,8 @@ jq -n --slurpfile r grype.json --arg v "$VERSION" --arg d "$DIGEST" \
 
 Il registro del rilascio in un ambiente (di solito la produzione). Uno per servizio, ambiente e versione: lo stesso rilascio inviato di nuovo aggiorna la riga. Crea anche il deploy nell'ambiente.
 
+Per dichiarare il contenuto della versione usa il campo facoltativo `"included_keys": ["WEB-23", "WEB-41"]` nel messaggio di rilascio. La distinta deve essere completa e può contenere fino a 500 chiavi. Con `[]` dichiari una distinta vuota. Se il contenuto è ignoto ometti il campo. Le chiavi nei commit restano indicazioni da verificare. Per interpretare la consegna vedi [Rilasci](rilasci.md).
+
 `environment` è facoltativo. Senza, la versione è solo **pubblicata**: Regia la registra e non crea né l'ambiente né il deploy. Quando poi arriva un deploy di quella versione, o lo stesso rilascio con l'ambiente, risulta installata lì. Fino a questa versione un rilascio senza ambiente finiva in produzione: se la tua pipeline ci contava, ora deve scrivere `"environment": "prod"`.
 
 - `change_number`: il numero di change. Si collega alla richiesta di Regia se coincide con una chiave (`DEM-12`) o con il campo della richiesta scelto in Configurazione → DevSecOps.

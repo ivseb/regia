@@ -2,7 +2,11 @@
 
 *Capitolo 12 · 15 minuti · per chi vuole vedere tutto il percorso in un caso solo*
 
-Gli altri capitoli seguono un compito alla volta. Questo li mette in fila: un'azienda intera, un anno di richieste, e tutto quello che ne nasce fino alla produzione. Non ha un video: ha le schermate di un'organizzazione vera di prova, caricata a mano dall'interfaccia come farebbe un'azienda nei primi mesi.
+Le 14 schermate d’archivio raccontano un anno nella società fittizia Voltaria. Mostrano i dati del caso e il menu italiano di allora. Questo capitolo è illustrato. Per ripetere i passaggi nell’interfaccia attuale usa i rimandi ai video.
+
+- Parti da [Da fare e ricerca globale](01-primo-sguardo.md) per ritrovare una chiave nel tuo perimetro.
+- Confronta uno [scenario di portafoglio](03-portafoglio-budget.md) con il piano approvato. Nel [progetto](04-progetti.md) verifica chi può firmare e chi può svolgere la verifica indipendente.
+- Per i requisiti del business controlla l’autore nel piano documentale. Una [bozza privata](10-documenti.md) rimane visibile al solo autore fino alla condivisione.
 
 ## Il caso
 
@@ -122,6 +126,8 @@ Irene Palumbo pianifica il rilascio **Sito e-commerce 2.14.0** in produzione per
 ![Il rilascio 2.14.0: stato, change, elementi contenuti, note di rilascio](img/voltaria/rilascio.jpg)
 
 Approfondimento: [capitolo 7, Test](07-test.md) e [capitolo 6, Rilasci e sicurezza](06-rilasci-sicurezza.md).
+
+**Ripeti oggi la verifica.** In [Rilasci → Pianificazione](06-rilasci-sicurezza.md) cerca 2.14.0. Distingui il lavoro previsto da quello incluso nella consegna. Apri i [test di accettazione](07-test.md) della stessa versione e verifica l’esito di TC-1 e lo stato di WEB-10 prima di usare la certificazione.
 
 ## 9. L'incidente del Black Friday
 

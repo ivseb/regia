@@ -32,3 +32,9 @@ Preferiti e pagine recenti sono locali al browser e alla persona. Si conservano 
 La pagina e il fascicolo generano i file nel browser. `documentFile.ts` legge il contenuto preparato per l’esportazione e carica su richiesta `pdfmake` oppure `docx`. Il generatore riusa la versione scelta e la visibilità del fascicolo. Le immagini incorporate provengono dagli allegati accessibili. Se non è possibile ottenere un’immagine, l’esportazione segnala l’errore. I file allegati separatamente restano disponibili con l’opzione dedicata nell’archivio Markdown. La copia Word è modificabile e non certifica le modifiche successive al download.
 
 Le prove di regressione sono in `internal/itest/knowledge_test.go`, `web/e2e/ricerca-documenti.spec.ts` e `web/e2e/piano-documentale.spec.ts`.
+
+## Verifica con due profili
+
+Ripeti il [tutorial Documenti](../guide/10-documenti.md) con un autore e un lettore dello spazio. Prima della condivisione verifica che la bozza sia recuperabile solo dall’autore e assente dalla ricerca. Dopo la condivisione verifica la chiave e la prima versione. Cerca una frase del testo dalla pagina Documenti e dalla ricerca globale. Controlla separatamente che un autore del portale assegnato a un solo documento di progetto non ottenga accesso allo spazio.
+
+Per una pagina controllata prova anche `controlled_docs` nelle [regole dell’organizzazione](chi-approva.md). Con il vincolo attivo usa autore, revisore e firmatario distinti. Scarica PDF e DOCX per la stessa versione, controlla titolo e contenuto e verifica che non includano commenti o allegati separati.

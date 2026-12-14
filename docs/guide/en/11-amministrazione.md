@@ -1,8 +1,8 @@
 # People, roles and processes
 
-*Chapter 11 · 4 minutes · for whoever administers Regia*
+*Chapter 11 · Video 3:38 · for whoever administers Regia*
 
-[![Watch the video: People, roles and processes (4 min)](../video/11-amministrazione.en.jpg)](../video/11-amministrazione.en.mp4)
+[![Watch the video: People, roles and processes (3:38)](../video/11-amministrazione.en.jpg)](../video/11-amministrazione.en.mp4)
 
 ## In this chapter
 
@@ -33,8 +33,8 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 - Why: you look for what you want to achieve, not for the technical name of a page.
 
 **Step 2. People and access.**
-- Where: on the Configuration page, **People and access**. Tabs: **Members**, **Roles**, **Groups**, **Roles on items**, **Owners**, **Company identity**, **Security**.
-- The list shows each person's roles, access type and status.
+
+Under **Configuration**, open **People, roles and groups**. The **People and access** page shows the tabs available in your organisation. Check each person’s roles, access method and status.
 
 **Step 3. Add a person.**
 - Where: **Add person** on the right, above the list. Type the email (`matteo.rinaldi…@demo.test`) and the name, Matteo Rinaldi.
@@ -44,13 +44,17 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 - In the same panel tick **Editor** (the everyday role: works on requests, work packages and comments) and join the **Tecnologia** group.
 - If you choose no role, the person has no permissions.
 
-**Step 5. Invite.**
-- **Invite** creates the invitation link: valid for seven days, usable once, and not sent by email. Copy it (**Copy**) and hand it to the person; if it is lost, generate a new one.
-- Until Matteo accepts, the account stays dormant.
+**Step 5. Check before inviting.**
+
+Check the address, group and role. The video stops at **Invite** and closes the form without creating a link. For an actual invitation, give the single-use link only to its recipient.
 
 **Step 6. The Roles tab.**
 - System roles (Editor, Auditor, Process administrator, Finanza…) cannot be edited: duplicate them and change the copy. A role applies to a person or to a whole group.
 - Example: **Finanza** prepares budgets and sees rates. (Role names are organisation data and stay in Italian.)
+
+Use **Who does what** to check who can act in each module. If only Admin appears, check roles, groups and assignments before handing over the task.
+
+In **Roles** or **Groups**, open **Coverage and responsibilities** and check for signers without cover, empty groups and voting bodies that would lose quorum after one absence. Each organisation chooses its own separation of duties rules. A different administrator reviews flagged interventions after the action. Admin retains full authority.
 
 ### 2. Who approves
 
@@ -60,6 +64,8 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 
 **Step 8. Budget transfers.**
 - The «Budget transfers» flow is managed by Finanza. Up to €10,000 nobody signs; above it, the PMO does.
+
+Expand **Budget transfers** and check the active rule before choosing **Edit**.
 
 **Step 9. Add a threshold.**
 - **Edit** opens the selectors. **Add a threshold** inserts a row before «Above», with the same approvers as the last one. Type 50000 in the amount field.
@@ -79,6 +85,12 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 
 **Step 14. Publish again.**
 - Publish: a new version is born with the old rules and the earlier versions stay in the list ([Going back to a previous version](../../torna-versione.md), in Italian). In the end the configuration is as it was at the start.
+
+### Cover for a missing signer
+
+For a [protected project phase](04-progetti.md), read the steps in order. With **One is enough**, two eligible members of a group can cover for each other immediately. If both signatures are mandatory, choose **Everyone must sign**. For holiday cover use a delegation with start and end dates.
+
+For an independent check, separate delivery and review into two steps. In the second step require one signature and enable **Independent review**. Check the available names in the plan. Contributors can be excluded even if they belong to the review group. Admin can always intervene directly with a reason. The audit log records the intervention.
 
 ### 3. Processes
 
@@ -103,6 +115,16 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 
 **Step 20. What needs a second approval.**
 - Where: **Configuration** → **Changes awaiting approval**. In «What needs a second approval» you tick the kinds of change that someone who is not an administrator must have approved by a second owner; those without a tick are published right away.
+
+### 5. Check the portal as Luca
+
+In **View as a user**, find Luca Neri, read his profile and choose **Enter as Luca Neri**. Compare the [Business portal](02-richieste.md) menu and actions with his actual roles. The bar identifies the simulated person.
+
+**Actions are real.** Use demo data for testing. The audit log identifies both the operator and the simulated person. End the simulation to regain full Admin access.
+
+![Luca’s roles before starting simulation](../img/11-amministrazione.en.jpg)
+
+### 6. Check the audit log
 
 **Step 21. Audit log.**
 - Where: **Configuration** → **Audit log**. For each event: who, when and what, in words. Filter by action, area, author and dates; **Verify the chain** checks that no event was altered; **Export to CSV**. The changes just made show up here.

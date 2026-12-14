@@ -115,6 +115,7 @@ film(F, async (s) => {
   await s.step({ en: "Link the exposed application, so the risk shows up on the payments module too.", it: "Collega l'applicazione esposta, così il rischio compare anche sul modulo pagamenti." }, async () => {
     await pick(s, s.page.getByRole("combobox", { name: s.t("Exposed application", "Applicazione esposta") }), /Modulo pagamenti/);
     await s.click(s.page.getByRole("button", { name: s.t("Create risk", "Crea il rischio") }));
+    await s.page.getByText(riskTitle, { exact: true }).first().waitFor({ state: "visible" });
   });
   await s.step({ en: "The register ranks it: 16 out of 25, above the attention threshold, so it needs a decision.", it: "Il registro lo mette in classifica: 16 su 25, sopra la soglia d'attenzione, quindi serve una decisione." }, async () => {
     await s.spot(s.page.getByRole("link", { name: new RegExp(riskTitle.slice(0, 20)) }).first().or(s.page.getByText(riskTitle).first()));
@@ -132,7 +133,7 @@ film(F, async (s) => {
     await s.click(s.page.locator("form", { has: s.page.getByLabel(s.t("Treatment plan", "Piano di trattamento")) }).getByRole("button", { name: s.t("Save", "Salva"), exact: true }));
   });
   await s.step({ en: "To make the treatment real, link the control that implements it: business continuity of critical functions.", it: "Per rendere reale il trattamento collega il controllo che lo realizza: continuità delle funzioni critiche." }, async () => {
-    const link = s.page.getByRole("combobox", { name: s.t("Application, asset, supplier or control to link", "Applicazione, asset, fornitore o controllo da collegare") });
+    const link = s.page.getByRole("combobox", { name: /^(Application|Applicazione), asset,/ });
     await s.click(link);
     await s.page.getByRole("combobox", { name: /^(Search|Cerca)/ }).fill("GRC-6");
     await s.pause(800);
@@ -167,5 +168,14 @@ film(F, async (s) => {
     await norms.waitFor();
     await s.pause(800);
     await s.spot(norms);
+  });
+  await s.step({ en: "Preview how a threshold would affect open risks, without saving a change.", it: "Prova una soglia e leggi l’effetto sui rischi aperti senza salvare la modifica." }, async () => {
+    const matrix = s.page.getByRole("region", { name: /^(Matrice|Matrix) / }).first();
+    await s.click(matrix.getByRole("button", { name: s.t("Edit", "Modifica"), exact: true }));
+    const field = matrix.getByLabel(s.t("Attention threshold", "Soglia di attenzione"));
+    await s.click(field);
+    await field.fill((await field.inputValue()) === "1" ? "2" : "1");
+    await s.spot(matrix.getByTestId("anteprima-soglia"));
+    await s.photo();
   });
 });

@@ -1,8 +1,8 @@
 # Projects: from plan to work packages
 
-*Chapter 4 · 2 minutes · for project managers, the PMO and anyone who needs to see how a project reaches the teams*
+*Chapter 4 · Video 2:10 · for project managers, the PMO and anyone who needs to see how a project reaches the teams*
 
-[![Watch the video: Projects: from plan to work packages (2 min)](../video/04-progetti.en.jpg)](../video/04-progetti.en.mp4)
+[![Watch the video: Projects: from plan to work packages (2:10)](../video/04-progetti.en.jpg)](../video/04-progetti.en.mp4)
 
 ## In this chapter
 
@@ -13,16 +13,16 @@
 
 ## Before you start
 
-- You need a request approved by the sponsor (chapter 3): if the organisation has set it up that way, the project is created on its own.
+- Start with the [request decision](02-richieste.md) and check the [allocation](03-portafoglio-budget.md). Project creation can be automatic or manual.
 - In the example the people acting are Davide Costa, project manager (role "pmo"), and Paolo Riva, lead of the mobile app team.
-- The request must have at least one impact on an application: work packages come from the impacts.
+- In this exercise two impacts generate two work packages. If one is missing, check the request’s applications and teams before adding it manually.
 - Each application has a reference team: it is the one you will find as the work package's owner.
 - The project manager must be named on the project (in the example Davide Costa), otherwise the signal warns that a required role is missing.
 - The team receiving the work needs a lead (in the example Paolo Riva) and members.
 
 ## The case
 
-Demo S.p.A. wants **instant payments in the mobile app**. The request, estimated at 2 to 3 million euros, has two impacts: the customer mobile app (40 days of work) and the payments module (30 days). The sponsor, Marta Ferri, approved it.
+Demo S.p.A. wants **instant payments in the mobile app**. The request, estimated at €40,000–45,000, has two impacts: the customer mobile app (40 days of work) and the payments module (30 days). The sponsor, Marta Ferri, approved it.
 
 As soon as it was approved, Regia created the project "Instant payments in the mobile app" (with a PRJ-… key). The project manager is Davide Costa, the business owner Luca Neri. The bank wants the new app version, 3.2.0, on a fixed date, with acceptance testing before the release.
 
@@ -85,7 +85,7 @@ Davide has to turn the decision into a plan: phases, milestones, one work packag
     - *Who and where:* Davide again, **Work packages** tab.
     - *What he sees:* the next step is now "Work on the board", linking to the epic.
 12. **The first story**
-    - *What he does:* he opens the epic, types "Transfer confirmation screen" in "Add a story to this epic" and presses **Add the story**.
+    - *What he does:* he opens the epic, types "Transfer confirmation screen" in "Add story" and presses **Add story**.
     - *Why:* the PM can get the work started, but from here the detail belongs to the team (chapter 5).
 
 ### Execution and progress
@@ -100,9 +100,19 @@ Davide has to turn the decision into a plan: phases, milestones, one work packag
 
 ### Configuration
 
-15. **The project rules**
-    - *Where:* **Configuration → Projects**.
-    - *Why:* phases, roles and project rules are this organisation's own, not fixed in the product.
+15. **Check the project rules.** Open **Configuration → Project** to see the default template, gated phases, documents and signers. With permission, choose **Edit** beside **Who approves** to reach the rule.
+
+### Before closing a gated phase
+
+In **Plan**, expand the phase’s signer details. Check documents, conditions and available people. If one signature is enough, any eligible alternative can sign. Joint approval requires all signers. An arrow separates successive steps. If just one person is available, arrange cover with the rule owner or set up a time-limited delegation.
+
+To separate delivery from verification, add a second step with **Independent review**. Assignments and hours recorded against the phase can disqualify a reviewer, including a delegate. Team membership alone does not disqualify someone. **Admin retains full access** and can intervene with a reason recorded in the audit log. [Set up signing responsibilities](11-amministrazione.md).
+
+If you manage the policy, **Add a phase rule** copies the signers from the general case. Put exceptions before the unconditional rule. Check which row matches first in the preview.
+
+**Deployment.** If your organisation reuses change authorisation, operational confirmation may be sufficient. Check for a single request, one authorised change with no open conditions and one [planned production release](06-rilasci-sicurezza.md) with a valid date or open window. Ambiguous references use the ordinary process. You still need to complete the phase gate.
+
+![Project configuration showing phases, gates and the approval rule](../img/04-progetti.en.jpg)
 
 ## You can configure this
 
@@ -148,6 +158,10 @@ The project is the tool of whoever coordinates it and of the business: it shows 
 - **The deliverables of the part.** On a part not entrusted to a supplier, deliverables are added and delivered by whoever follows it; whoever coordinates the project accepts them. With a supplier they stay with contract and progress claims, in the data of the part.
 - **Inner milestones and baseline.** The milestones that whoever follows the part sets inside it do not change the scope of the project: born after the baseline they do not open a variation. A contractual milestone does.
 - **Whoever follows a part can ask for a variation too.** If the part needs more time or more budget than approved, whoever follows it opens the change request from the project plan (the plan of the part leads there); whoever approves the project decides.
+
+## Project documents
+
+Open **Documents** to check each required deliverable, deadline phase and author. Follow the page link to edit it. A controlled page is ready once the required version is approved. For an item without an approver, the author saves a version and marks it complete. Check the phase again before asking for signatures. [Write and share a document](10-documenti.md).
 
 ## Learn more
 

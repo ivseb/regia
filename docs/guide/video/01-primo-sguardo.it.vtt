@@ -1,93 +1,101 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.178
+00:00:00.000 --> 00:00:05.181
 Primo sguardo a Regia — Primo giorno per Sara, demand manager, e per Anna, sviluppatrice. Dove stanno le cose e come tutto si collega.
 
 2
-00:00:05.642 --> 00:00:12.182
+00:00:05.585 --> 00:00:12.125
 Sara Villa è demand manager. Regia si apre su «Da fare» e un riquadro dice chi è lei per Regia.
 
 3
-00:00:12.192 --> 00:00:18.607
-Sotto, ciò che aspetta lei: ogni scheda dice che cosa, da quando, e ha il pulsante per farlo.
+00:00:12.132 --> 00:00:18.734
+«Da dove iniziare» propone fino a tre priorità. Apri la spiegazione per capire cosa viene prima.
 
 4
-00:00:18.613 --> 00:00:25.464
-Per arrivare a un elemento basta ⌘K e la sua chiave. Lei cerca la richiesta dei bonifici istantanei.
+00:00:18.736 --> 00:00:25.149
+Sotto, ciò che aspetta lei: ogni scheda dice che cosa, da quando, e ha il pulsante per farlo.
 
 5
-00:00:25.470 --> 00:00:31.947
-Si apre la richiesta. In alto le sue fasi: oggi è in Pianificazione ed è già nato un progetto.
+00:00:25.153 --> 00:00:30.444
+Ctrl+K o ⌘K apre la ricerca globale. Sara digita il codice della richiesta.
 
 6
-00:00:31.968 --> 00:00:38.509
-«Cosa faccio adesso» dice che cosa tocca a te. Qui niente: il passo successivo spetta alla PMO.
+00:00:30.447 --> 00:00:37.612
+Apri risultati e filtri per restringere la ricerca ai contenuti che puoi vedere in questa organizzazione.
 
 7
-00:00:38.516 --> 00:00:44.930
-A destra, Persone e ruoli: chi è lo sponsor, chi segue la richiesta, quale gruppo c'è dietro.
+00:00:37.614 --> 00:00:44.092
+Si apre la richiesta. In alto le sue fasi: oggi è in Pianificazione ed è già nato un progetto.
 
 8
-00:00:46.623 --> 00:00:53.663
-Marta Ferri, lo sponsor, approva soltanto. Il suo menu mostra solo le aree che le servono, raggruppate.
+00:00:44.098 --> 00:00:50.638
+«Cosa faccio adesso» dice che cosa tocca a te. Qui niente: il passo successivo spetta alla PMO.
 
 9
-00:00:53.667 --> 00:01:00.770
-Il resto è a un clic: «Mostra tutto il menu». Le pagine nascoste si raggiungono comunque con la ricerca.
+00:00:50.659 --> 00:00:57.073
+A destra, Persone e ruoli: chi è lo sponsor, chi segue la richiesta, quale gruppo c'è dietro.
 
 10
-00:01:02.169 --> 00:01:10.020
-Ora Anna Moretti, sviluppatrice. Stessa pagina, persona diversa: Regia mostra i suoi ruoli e il lavoro del suo team.
+00:00:57.565 --> 00:01:02.729
+Marta Ferri firma come sponsor. Il suo menu riflette i ruoli che ricopre.
 
 11
-00:01:10.028 --> 00:01:15.435
-Ha una story assegnata. Preme ⌘K e scrive la chiave per andarci subito.
+00:01:02.731 --> 00:01:09.833
+Il resto è a un clic: «Mostra tutto il menu». Le pagine nascoste si raggiungono comunque con la ricerca.
 
 12
-00:01:15.439 --> 00:01:22.729
-La story ha le sue fasi e il suo assegnatario. Lo stesso schema vale per richieste, progetti, epic e altro.
+00:01:10.296 --> 00:01:18.148
+Ora Anna Moretti, sviluppatrice. Stessa pagina, persona diversa: Regia mostra i suoi ruoli e il lavoro del suo team.
 
 13
-00:01:22.735 --> 00:01:28.712
-In «Collegamenti» sta tutto ciò a cui la story è legata: qui, l'epic a cui appartiene.
+00:01:18.158 --> 00:01:23.198
+Ha una story assegnata. Preme ⌘K e scrive la chiave per andarci subito.
 
 14
-00:01:28.723 --> 00:01:38.649
-Segue i collegamenti verso l'alto: l'epic, il suo work package, il progetto.
+00:01:23.200 --> 00:01:30.490
+La story ha le sue fasi e il suo assegnatario. Lo stesso schema vale per richieste, progetti, epic e altro.
 
 15
-00:01:38.658 --> 00:01:45.448
-Dal progetto arriva alla richiesta da cui è partito tutto: l'intera catena è a un clic di distanza.
+00:01:30.492 --> 00:01:36.468
+In «Collegamenti» sta tutto ciò a cui la story è legata: qui, l'epic a cui appartiene.
 
 16
-00:01:45.468 --> 00:01:52.631
-Per iniziare qualcosa di nuovo c'è «+ Crea»: una richiesta, una story, un task o un bug. Ora non ne crea.
+00:01:36.472 --> 00:01:42.117
+Dalla story apre l’epic, che indica il work package e rimanda al progetto.
 
 17
-00:01:52.634 --> 00:02:00.861
-«Attività» raccoglie gli avvisi che la riguardano: menzioni, decisioni, cose da leggere. La campanella conta il «Da fare».
+00:01:42.122 --> 00:01:48.911
+Dal progetto arriva alla richiesta da cui è partito tutto: l'intera catena è a un clic di distanza.
 
 18
-00:02:00.874 --> 00:02:07.789
-Persi? «Come funziona Regia» racconta in pochi passi la storia di una richiesta, con un esempio vero.
+00:01:48.916 --> 00:01:56.081
+Per iniziare qualcosa di nuovo c'è «+ Crea»: una richiesta, una story, un task o un bug. Ora non ne crea.
 
 19
-00:02:07.793 --> 00:02:16.386
-In fondo al menu c'è il tema: chiaro, scuro o come il sistema. Ecco lo scuro, poi di nuovo il chiaro.
+00:01:56.085 --> 00:02:04.312
+«Attività» raccoglie gli avvisi che la riguardano: menzioni, decisioni, cose da leggere. La campanella conta il «Da fare».
 
 20
-00:02:16.387 --> 00:02:23.864
-Il suo profilo imposta la lingua dell'interfaccia per il suo account. Lei guarda soltanto: non si salva nulla.
+00:02:04.315 --> 00:02:11.230
+Persi? «Come funziona Regia» racconta in pochi passi la storia di una richiesta, con un esempio vero.
 
 21
-00:02:23.866 --> 00:02:29.282
-Subito sotto, l'aspetto: tema e font, per il suo account su ogni dispositivo.
+00:02:11.250 --> 00:02:18.165
+In fondo al menu c'è il tema: chiaro, scuro o come il sistema. Ecco lo scuro, poi di nuovo il chiaro.
 
 22
-00:02:29.292 --> 00:02:38.019
-Menu, moduli, viste salvate, ruoli, nomi delle fasi e portale sono quelli di questa organizzazione: si cambiano in Configurazione.
+00:02:18.167 --> 00:02:25.643
+Il suo profilo imposta la lingua dell'interfaccia per il suo account. Lei guarda soltanto: non si salva nulla.
 
 23
-00:02:38.032 --> 00:02:41.233
+00:02:25.652 --> 00:02:31.067
+Subito sotto, l'aspetto: tema e font, per il suo account su ogni dispositivo.
+
+24
+00:02:31.073 --> 00:02:39.800
+Menu, moduli, viste salvate, ruoli, nomi delle fasi e portale sono quelli di questa organizzazione: si cambiano in Configurazione.
+
+25
+00:02:39.840 --> 00:02:43.043
 Fine del capitolo. — Poi: dalla richiesta all'approvazione.

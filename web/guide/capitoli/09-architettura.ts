@@ -58,6 +58,16 @@ film(F, async (s) => {
     await s.spot(page.getByRole("table"));
   });
 
+  await s.step({ en: "Check the business capability and its supporting applications before assessing the impact.", it: "Controlla la capability e le applicazioni che la supportano prima di stimare l’impatto." }, async () => {
+    await goTab("Capability", "Capability");
+    await s.spot(page.getByRole("heading", { level: 1 }));
+  });
+  await s.step({ en: "A logical asset groups applications. Check that the catalogue reflects the actual services.", it: "Un asset logico raggruppa applicazioni. Verifica che il catalogo rispecchi i servizi effettivi." }, async () => {
+    await goTab("Logical assets", "Asset logici");
+    await s.spot(page.getByRole("heading", { level: 1 }));
+    await goTab("Applications", "Applicazioni");
+  });
+
   // 1. Il catalogo
   await s.step({ en: "She registers it: New application.", it: "Lo registra: Nuova applicazione." }, async () => {
     await s.click(page.getByRole("button", { name: t("New application", "Nuova applicazione"), exact: true }));
@@ -81,14 +91,15 @@ film(F, async (s) => {
   await s.step({ en: "Next, who depends on whom. Open Dependencies.", it: "Ora, chi dipende da chi. Apre Dipendenze." }, async () => {
     await goTab("Dependencies", "Dipendenze");
   });
-  const newDep = async (source: string, rel: string, target: string) => {
+  const newDep = async (source: string | RegExp, rel: string, target: string | RegExp) => {
     const open = page.getByRole("button", { name: t("New dependency", "Nuova dipendenza"), exact: true });
-    if (await open.isVisible().catch(() => false)) await s.click(open);
+    await s.click(open);
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: t("Add", "Aggiungi"), exact: true }) });
     await choose(form.getByRole("combobox", { name: t("Source", "Origine"), exact: true }), source);
     await choose(form.getByRole("combobox", { name: t("Relation", "Relazione"), exact: true }), rel);
     await choose(form.getByRole("combobox", { name: t("Target", "Destinazione"), exact: true }), target);
     await s.click(form.getByRole("button", { name: t("Add", "Aggiungi"), exact: true }));
+    await form.waitFor({ state: "hidden" });
   };
   await s.step({ en: "The customer mobile app calls the gateway's APIs: that is the first link.", it: "L'app mobile dei clienti chiama le API del gateway: è il primo legame." }, async () => {
     await newDep(/App mobile clienti/, "chiama le API di", new RegExp(NAME));
@@ -147,6 +158,7 @@ film(F, async (s) => {
   });
   await s.step({ en: "Now the diagram shows the gateway, IAM, the payments module and its database: the answer for the team.", it: "Ora il diagramma mostra gateway, IAM, modulo pagamenti e database: la risposta per il team." }, async () => {
     await s.spot(page.getByRole("img", { name: /C4/ }));
+    await s.photo();
   });
   await s.step({ en: "Relation types, technologies and thresholds are this organisation's own: you change them in Settings.", it: "Tipi di relazione, tecnologie e soglie sono quelli di questa organizzazione: si cambiano in Impostazioni." }, async () => {
     await s.click(page.getByTestId("link-impostazioni-architettura"));

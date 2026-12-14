@@ -1,69 +1,73 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.165
+00:00:00.000 --> 00:00:05.180
 Team work: board, sprints and time — The mobile app team received the work package for instant payments. Now it plans the sprint and does the work.
 
 2
-00:00:05.672 --> 00:00:12.898
+00:00:05.586 --> 00:00:12.813
 Paolo Riva leads the mobile app team. The epic «Instant payments» arrived with its stories in the backlog.
 
 3
-00:00:12.900 --> 00:00:21.237
-Two weeks to deliver the first slice. He creates a sprint and gives it a goal everyone can read.
+00:00:12.816 --> 00:00:18.669
+Target release links work to a plan. The sprint alone does not determine what ships.
 
 4
-00:00:21.243 --> 00:00:27.782
-The sprint runs from today for two weeks. Only then can the team commit to a number of stories.
+00:00:18.673 --> 00:00:25.274
+Two weeks to deliver the first slice. He creates a sprint and gives it a goal everyone can read.
 
 5
-00:00:27.795 --> 00:00:33.209
-The confirmation screen is what customers see first: it goes into the sprint.
+00:00:25.276 --> 00:00:31.816
+The sprint runs from today for two weeks. Only then can the team commit to a number of stories.
 
 6
-00:00:33.221 --> 00:00:39.698
-The daily limit and the outcome notification follow: eleven points, a load the team can carry.
+00:00:31.825 --> 00:00:37.240
+The confirmation screen is what customers see first: it goes into the sprint.
 
 7
-00:00:39.701 --> 00:00:44.927
-He starts the sprint: from now on the stories show up on the team's board.
+00:00:37.241 --> 00:00:43.718
+The daily limit and the outcome notification follow: eleven points, a load the team can carry.
 
 8
-00:00:44.935 --> 00:00:51.786
-Anna Moretti is a developer on the team. On the board the sprint's stories wait in the first column.
+00:00:43.724 --> 00:00:48.949
+He starts the sprint: from now on the stories show up on the team's board.
 
 9
-00:00:51.791 --> 00:00:58.768
-She starts with the confirmation screen: dragging the card to In corso tells everyone it is under way.
+00:00:48.956 --> 00:00:55.808
+Anna Moretti is a developer on the team. On the board the sprint's stories wait in the first column.
 
 10
-00:00:58.775 --> 00:01:04.940
-She opens the story: assignee, sprint and points are all there, and so is the time spent.
+00:00:55.810 --> 00:01:02.788
+She starts with the confirmation screen: dragging the card to In corso tells everyone it is under way.
 
 11
-00:01:04.949 --> 00:01:10.124
-After a morning on it she logs three hours, right on the story.
+00:01:02.798 --> 00:01:08.963
+She opens the story: assignee, sprint and points are all there, and so is the time spent.
 
 12
-00:01:10.125 --> 00:01:15.853
-«My work» gathers everything assigned to her, so she knows what comes next.
+00:01:08.974 --> 00:01:13.514
+After a morning on it she logs three hours, right on the story.
 
 13
-00:01:15.855 --> 00:01:22.769
-At the end of the week the hours go to the timesheet: the three hours on the story are already there.
+00:01:13.522 --> 00:01:18.812
+«My work» gathers everything assigned to her, so she knows what comes next.
 
 14
-00:01:22.772 --> 00:01:29.311
-She adds the daily limit story from her assigned items and types the two hours she spent on it.
+00:01:18.829 --> 00:01:25.744
+At the end of the week the hours go to the timesheet: the three hours on the story are already there.
 
 15
-00:01:29.313 --> 00:01:35.601
-She submits the week to the people who approve it. Until they decide, the hours are locked.
+00:01:25.745 --> 00:01:32.285
+She adds the daily limit story from her assigned items and types the two hours she spent on it.
 
 16
-00:01:35.607 --> 00:01:45.114
-Columns, limits and rules are this team's own: the board's Settings change them, no developer needed.
+00:01:32.294 --> 00:01:38.584
+She submits the week to the people who approve it. Until they decide, the hours are locked.
 
 17
-00:01:45.122 --> 00:01:48.324
+00:01:38.591 --> 00:01:45.507
+Columns, limits and rules are this team's own: the board's Settings change them, no developer needed.
+
+18
+00:01:45.523 --> 00:01:48.725
 That's it for this chapter. — Next: releases and security.

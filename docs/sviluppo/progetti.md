@@ -128,6 +128,12 @@ Il modulo si accende e si spegne per tenant (`projects`, prefissi API `projects`
 - Con un cancello acceso e non approvato, le voci delle fasi successive non passano a una fase `in_progress` o `done`: errore `validation.projects.gate_closed`, dal gancio sui passaggi.
 - `POST /plan-phases/{id}/gate` apre l'approvazione (soggetto `phase_gate`, politica «Cancello di fase»). L'esito torna con `OnClose`: approvato apre le fasi successive, respinto le blocca, rimandato torna da chiedere.
 
+### Origine della fase e decisione
+
+In `internal/modules/projects/phases.go`, `gate_from_model` distingue le protezioni previste dal modello. Per disattivarne una passa anche `reason`, incluso quando opera Admin. Se la firma è in corso, la disattivazione annulla la richiesta pendente, registra `gate_cancelled` e riporta il cancello a `open`. Alla prima rinomina `gate_context` conserva il nome originario usato da `fase_piano`.
+
+Per distinguere una fase ancora da autorizzare da una carenza di firmatari, confronta lo stato del cancello con il percorso risolto e le esclusioni del [motore di approvazione](chi-approva.md). Ripeti la verifica con un’assegnazione sull’epic collegato al work package e con la sola appartenenza al team. Solo la prima costituisce di per sé un contributo. La [guida al piano](../guide/04-progetti.md) mostra dove leggere il dettaglio.
+
 ## Baseline e change request (passo 3)
 
 - **Baseline:** `POST /projects/{ref}/baselines {note}` fissa la prima (chi pianifica il progetto); con una baseline già presente risponde `validation.projects.baseline_exists`. Le successive nascono solo da una change request approvata. `GET /projects/{ref}/baselines` le elenca, `GET /plan-baselines/{id}` ne dà le voci.

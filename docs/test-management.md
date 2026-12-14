@@ -84,6 +84,12 @@ Nella pagina del ciclo:
 
 In cima alla pagina dei cicli, **Da eseguire** elenca i casi assegnati a te nei cicli aperti.
 
+### Aprire i test di un rilascio
+
+Da [Rilasci](rilasci.md) segui **Verifica UAT** sul componente. Il collegamento a `/test/cicli` imposta `app`, `versione`, `change`, `tipo=accettazione` e `stato=all`. Include quindi anche i cicli conclusi. Se non trovi un ciclo verifica i filtri prima di crearne un altro.
+
+Nel ciclo di accettazione con casi pianificati espandi **Stato attuale dei casi**. Leggi lo stato e confronta la revisione eseguita con quella attuale. Se sono diverse, verifica cosa è cambiato e quali prove ripetere. La richiesta di firma conserva la revisione eseguita e lo stato rilevato. Vedi il [tutorial con esecuzione e apertura del difetto](guide/07-test.md).
+
 ### Regressione per rischio
 
 Nella pagina di un ciclo aperto, chi può scrivere casi trova **Proponi la regressione**. Serve l'applicazione del ciclo: da lì Regia sa quali servizi guardare. Regia cerca, con i tuoi permessi, i casi da rieseguire e per ognuno dà un **punteggio di rischio** con i motivi:

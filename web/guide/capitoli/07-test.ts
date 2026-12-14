@@ -29,14 +29,17 @@ film(F, async (s) => {
   await s.login("admin", "/");
   const change = `CHG00${Math.floor(10000 + Math.random() * 89999)}`;
   const folderName = s.t("Instant payments · Mobile app 3.2.0", "Bonifici istantanei · App mobile 3.2.0");
-  const plan = await api(s, "GET", "/api/v1/testing/plan?space=MOB");
+  const teams = await api(s, "GET", "/api/v1/work/teams");
+  const team = teams.items.find((item: { name: string }) => item.name === "Mobile");
+  const space = team.space_key ?? (await api(s, "POST", "/api/v1/work/spaces", { team_id: team.id, key: "MOB" })).key;
+  const plan = await api(s, "GET", `/api/v1/testing/plan?space=${space}`);
   const folder =
-    plan.folders.find((f: { name: string }) => f.name === folderName) ?? (await api(s, "POST", "/api/v1/testing/folders", { space: "MOB", name: folderName }));
+    plan.folders.find((f: { name: string }) => f.name === folderName) ?? (await api(s, "POST", "/api/v1/testing/folders", { space, name: folderName }));
   const mk = async (title: string, steps: { action: string; expected: string; data?: string }[]) => {
-    const found = await api(s, "GET", `/api/v1/testing/plan?space=MOB&q=${encodeURIComponent(title)}`);
+    const found = await api(s, "GET", `/api/v1/testing/plan?space=${space}&q=${encodeURIComponent(title)}`);
     const hit = found.items.find((c: { title: string }) => c.title === title);
     if (hit) return hit.key as string;
-    return (await api(s, "POST", "/api/v1/testing/cases", { space: "MOB", folder_id: folder.id, application: "APP-MOB", title, steps })).key as string;
+    return (await api(s, "POST", "/api/v1/testing/cases", { space, folder_id: folder.id, application: "APP-MOB", title, steps })).key as string;
   };
   const t1 = s.t("Instant transfer under the daily limit", "Bonifico istantaneo sotto il limite giornaliero");
   const t2 = s.t("Transfer over the limit: refusal with a clear message", "Bonifico oltre il limite: rifiuto con messaggio chiaro");
@@ -52,11 +55,12 @@ film(F, async (s) => {
     { action: s.t("Check the balance", "Controlla il saldo"), expected: s.t("The balance has not changed", "Il saldo non è cambiato") },
   ]);
   // Un giro precedente può aver lasciato il terzo caso nella cartella: si toglie, perché lo si crea in ripresa.
-  const old = await api(s, "GET", `/api/v1/testing/plan?space=MOB&q=${encodeURIComponent(t3)}`);
+  const old = await api(s, "GET", `/api/v1/testing/plan?space=${space}&q=${encodeURIComponent(t3)}`);
   for (const c of old.items) if (c.title === t3) await api(s, "PUT", `/api/v1/testing/cases/${c.key}`, { folder_id: "" });
+  const mobile = (await api(s, "GET", "/api/v1/architecture/applications?q=APP-MOB")).items.find((a: { code: string }) => a.code === "APP-MOB");
   const cycle = await api(s, "POST", "/api/v1/testing/cycles", {
     name: s.t("Instant payments acceptance", "Collaudo dei bonifici istantanei"),
-    application: "APP-MOB", version: "3.2.0", environment: s.t("acceptance", "collaudo"), change_number: change,
+    application: mobile.id, version: "3.2.0", environment: s.t("acceptance", "collaudo"), kind: "accettazione", change_number: change,
   });
   // Un collega ha già eseguito il primo caso: superato.
   await api(s, "POST", `/api/v1/testing/cycles/${cycle.id}/items`, { cases: [k1] });
@@ -74,7 +78,7 @@ film(F, async (s) => {
   });
   if (!rel.ok()) throw new Error("rilascio: " + (await rel.text()).slice(0, 200));
 
-  await s.login("admin", "/test?spazio=MOB");
+  await s.login("admin", `/test?spazio=${space}`);
   await opening(s, F);
   await s.step({ en: "The bank's test team opens Test. The plan keeps cases in folders, one folder for each release.", it: "Il team di test della banca apre «Test». Il piano tiene i casi in cartelle, una per ogni rilascio." }, async () => {
     await s.click(s.page.getByRole("complementary", { name: s.t("Folders", "Cartelle") }).getByRole("button", { name: new RegExp("^" + folderName.slice(0, 12)) }));
@@ -103,11 +107,9 @@ film(F, async (s) => {
     await s.click(steps.getByRole("button", { name: s.t("Save the steps", "Salva i passi") }));
   });
 
-  await s.step({ en: "To run the cases for the release, open Cycles. The cycle for 3.2.0 is already there.", it: "Per eseguire i casi del rilascio apri «Cicli». Il ciclo per la 3.2.0 c'è già." }, async () => {
-    await s.page.goto("/test");
-    await s.click(s.page.getByRole("link", { name: s.t("Cycles", "Cicli"), exact: true }).first());
-    await s.type(s.page.getByRole("searchbox"), change);
-    await s.press("Enter");
+  await s.step({ en: "From the release, open acceptance testing. Check the application, version 3.2.0 and change.", it: "Dal rilascio apri il collaudo. Controlla applicazione, versione 3.2.0 e change." }, async () => {
+    await s.page.goto(`/test/cicli?stato=all&app=${mobile.id}&versione=3.2.0&change=${encodeURIComponent(change)}&tipo=accettazione`);
+    await s.spot(s.page.getByTestId("release-test-scope"));
   });
   await s.step({ en: "Open it. The change number ties the cycle to the release certification.", it: "Aprilo. Il numero di change lega il ciclo alla certificazione del rilascio." }, async () => {
     await s.click(s.page.getByRole("link", { name: cycle.name }).first());
@@ -117,9 +119,9 @@ film(F, async (s) => {
     await s.click(s.page.getByRole("button", { name: s.t("Plan cases", "Pianifica casi") }));
     const dlg = s.page.getByRole("dialog");
     const sp = dlg.getByRole("combobox", { name: s.t("Space", "Spazio") });
-    if (!/MOB/.test((await sp.textContent()) ?? "")) {
+    if (!((await sp.textContent()) ?? "").includes(space)) {
       await s.click(sp);
-      await s.click(s.page.getByRole("option", { name: /\(MOB\)/ }));
+      await s.click(s.page.getByRole("option", { name: new RegExp(`\\(${space}\\)`) }));
     }
     await s.click(dlg.getByRole("combobox", { name: s.t(/^All the cases of a folder/, /^Tutti i casi di una cartella/) }));
     await s.click(s.page.getByRole("option", { name: folderName }));
@@ -127,6 +129,12 @@ film(F, async (s) => {
     await s.page.keyboard.press("Escape");
   });
   const items = s.page.getByRole("region", { name: s.t("Planned cases", "Casi pianificati") });
+  await s.step({ en: "Check the case revisions before running. A draft can still need review for this release.", it: "Controlla le revisioni dei casi prima di eseguirli. Una bozza può richiedere ancora un riesame." }, async () => {
+    const revisions = s.page.getByTestId("revisioni-collaudo");
+    if ((await revisions.getAttribute("open")) === null) await s.click(revisions.locator("summary"));
+    await s.spot(revisions);
+    await s.photo();
+  });
   await s.step({ en: "Now run the over-the-limit case. Run opens it step by step.", it: "Ora esegui il caso oltre il limite. «Esegui» lo apre passo per passo." }, async () => {
     await s.click(items.getByRole("listitem").filter({ hasText: t2 }).getByRole("button", { name: s.t("Run", "Esegui") }));
   });

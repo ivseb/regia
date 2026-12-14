@@ -1,73 +1,85 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.179
+00:00:00.000 --> 00:00:05.166
 Progetti: dal piano ai work package — Demo S.p.A. ha approvato i bonifici istantanei nell'app mobile. Ora il project manager trasforma la decisione in un piano.
 
 2
-00:00:05.642 --> 00:00:13.618
+00:00:05.573 --> 00:00:13.549
 Davide Costa è il project manager. Appena lo sponsor ha approvato la richiesta, il progetto è comparso nel suo elenco.
 
 3
-00:00:13.623 --> 00:00:19.725
+00:00:13.551 --> 00:00:19.652
 Ogni riga ha un semaforo, l'avanzamento e la prossima milestone. Apre il progetto nuovo.
 
 4
-00:00:19.731 --> 00:00:26.583
+00:00:19.654 --> 00:00:26.504
 La panoramica gli dice come sta il progetto: semaforo, avanzamento, date e cosa richiede attenzione.
 
 5
-00:00:26.591 --> 00:00:33.068
+00:00:26.508 --> 00:00:32.983
 Nella scheda Piano vede le fasi e i work package su una linea del tempo, pronti da aggiustare.
 
 6
-00:00:33.071 --> 00:00:40.524
+00:00:32.985 --> 00:00:39.835
 La banca vuole una data di rilascio fissa. Aggiunge la milestone del rilascio dell'app mobile 3.2.0.
 
 7
-00:00:40.525 --> 00:00:45.938
+00:00:39.838 --> 00:00:45.253
 Ora divide il lavoro in work package. La scheda Work package li elenca tutti.
 
 8
-00:00:45.945 --> 00:00:53.171
+00:00:45.254 --> 00:00:52.480
 Un work package per il team dell'app mobile, uno per quello dei pagamenti: ognuno con responsabile e date.
 
 9
-00:00:53.178 --> 00:01:01.098
+00:00:52.483 --> 00:00:58.605
 Il test di sicurezza lo farà un fornitore esterno: aggiunge un work package apposta.
 
 10
-00:01:01.099 --> 00:01:08.577
+00:00:58.610 --> 00:01:06.086
 Il work package dell'app mobile non ha ancora il team al lavoro. Segue il prossimo passo: coinvolgere il team.
 
 11
-00:01:08.584 --> 00:01:12.062
+00:01:06.090 --> 00:01:09.565
 Manda il work package al team dell'app mobile.
 
 12
-00:01:12.069 --> 00:01:18.670
+00:01:09.569 --> 00:01:16.170
 Ora come Paolo Riva, che guida il team dell'app mobile: accetta il work package per il suo team.
 
 13
-00:01:18.677 --> 00:01:25.715
+00:01:16.173 --> 00:01:23.211
 Di nuovo il project manager: l'accettazione ha creato l'epic sulla board del team. È il prossimo passo.
 
 14
-00:01:25.720 --> 00:01:32.946
+00:01:23.214 --> 00:01:28.752
 Il lavoro continua sulla board del team: apre l'epic e aggiunge la prima story.
 
 15
-00:01:32.947 --> 00:01:39.014
+00:01:28.762 --> 00:01:34.675
 Un work package è stato accettato: è il momento di avviare l'esecuzione del progetto.
 
 16
-00:01:39.016 --> 00:01:45.806
+00:01:34.678 --> 00:01:41.467
 Da ora l'avanzamento nasce dalle story che i team chiudono e il semaforo gli dice come sta andando.
 
 17
-00:01:45.809 --> 00:01:52.785
+00:01:41.474 --> 00:01:48.449
 Fasi, ruoli e regole dei progetti sono quelli di questa organizzazione: si cambiano in Configurazione.
 
 18
-00:01:52.801 --> 00:01:56.004
+00:01:48.452 --> 00:01:55.304
+Controlla chi firma le fasi protette. Può bastare una persona abilitata o servire la firma di tutti.
+
+19
+00:01:55.307 --> 00:02:00.784
+Per coprire le assenze prevedi due firmatari alternativi o una delega a tempo.
+
+20
+00:02:00.787 --> 00:02:07.951
+La verifica indipendente esclude chi ha lavorato alla fase. Admin può sempre intervenire con motivazione.
+
+21
+00:02:07.955 --> 00:02:11.156
 Fine del capitolo. — Poi: il lavoro dei team, con board, sprint e ore.

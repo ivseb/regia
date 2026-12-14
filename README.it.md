@@ -13,7 +13,7 @@ Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta al
 
 - **Demand e portafoglio:** richieste di business con processi versionati e stage-gate, valutazioni con questionari, approvazioni, graduatoria, cabina di portafoglio, budget gerarchico.
 - **Work e delivery:** spazi di team, backlog, board, sprint, epic collegati alle richieste, timesheet con approvazioni.
-- **Knowledge:** spazi di documentazione, pagine a blocchi, commenti in linea, conferme di lettura.
+- **Knowledge** comprende spazi documentali, bozze private, ricerca, versioni, commenti in linea, conferme di lettura ed esportazioni PDF e DOCX.
 - **DevSecOps:** connettori GitHub, GitLab e Gitea, API per le pipeline, cruscotto di ciò che gira, rilasci e certificazioni, SBOM, vulnerabilità governate, politiche della pipeline, gate di rilascio.
 - **Conformità e rischi:** cataloghi normativi, controlli, rischi ICT, fornitori, registro delle informazioni, incidenti, vista DPO.
 - **Architettura enterprise:** capacità, applicazioni, dipendenze e diagrammi.
@@ -49,7 +49,7 @@ Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md
 
 ## Documentazione
 
-- **Guide pratiche**, in italiano e in inglese: dodici capitoli brevi, uno per argomento, ognuno con un video con le didascalie. Seguono una richiesta dall'idea alla produzione e dicono chi fa che cosa: [docs/guide/](docs/guide/README.md) · [in English](docs/guide/en/README.md).
+- Le guide pratiche in [italiano](docs/guide/README.md) e [inglese](docs/guide/en/README.md) seguono una richiesta dall’idea alla produzione. Per ogni lingua trovi 12 capitoli, 12 video sottotitolati nei capitoli 1–11 e un caso illustrato nel capitolo 12.
 - **Come si collegano le cose**: gli oggetti, chi li usa e un glossario, in [docs/come-funziona.md](docs/come-funziona.md).
 - **Amministrazione, connettori e API**: installare, gestire e collegare Regia, in [`docs/`](docs/).
 - **Per chi sviluppa**: come è fatto il codice, modulo per modulo, da [docs/sviluppo.md](docs/sviluppo.md).

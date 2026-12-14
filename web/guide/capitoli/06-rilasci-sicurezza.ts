@@ -107,6 +107,7 @@ film(F, async (s) => {
     await s.click(scheda("Dashboard", "Cruscotto"));
     await expect(page.getByTestId("andamento-critical")).toBeVisible();
     await s.spot(page.getByTestId("numeri"));
+    await s.photo();
   });
   await s.step({ en: "One click on a number keeps only the services behind it. Here is the payments API.", it: "Un clic su un numero lascia solo i servizi che lo fanno salire. Ecco l'API dei pagamenti." }, async () => {
     await s.click(page.getByTestId("numero-critiche"));
@@ -123,7 +124,7 @@ film(F, async (s) => {
   });
   await s.step({ en: "The full list, from the bottom of the page, has them one by one. She looks for the service.", it: "L'elenco completo, dal fondo della pagina, le ha una per una. Cerca il servizio." }, async () => {
     await s.click(page.getByTestId("vulnerabilita-altro").getByRole("link", { name: t("Full list", "Elenco completo"), exact: true }));
-    await s.type(page.getByLabel(t("Search", "Cerca"), { exact: true }), svc);
+    await s.type(page.getByRole("searchbox", { name: t("Search", "Cerca"), exact: true }), svc);
     await expect(page.locator("#contenuto").getByText("pagamenti-gateway")).toHaveCount(0);
     await expect(row(cveCrit)).toBeVisible();
   });
@@ -151,7 +152,7 @@ film(F, async (s) => {
   await s.step({ en: "Why it blocks: before a release the pipeline asks Regia. A critical with a fix gets a no.", it: "Perché blocca: prima di un rilascio la pipeline chiede a Regia. Con una critica correggibile la risposta è no." }, async () => {
     await page.goto(`/e/${appKey}?scheda=gate`);
     await s.settle();
-    await mostra(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).nth(1));
+    await mostra(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).last());
   });
 
   // --- Eccezione per quella senza correzione
@@ -186,7 +187,11 @@ film(F, async (s) => {
     await card.scrollIntoViewIfNeeded();
     await s.click(card.getByRole("button", { name: t("Approve", "Approva"), exact: true }).first());
     await s.type(card.getByLabel(/^(Note|Nota)/), t("Fine: the gateway does not expose the library. Review at expiry.", "Va bene: il gateway non espone la libreria. Da rivedere alla scadenza."));
-    await s.click(card.getByRole("button", { name: t("Send", "Invia"), exact: true }));
+    const sendDecision = card.getByRole("button", { name: t("Send", "Invia"), exact: true });
+    const decision = s.page.waitForResponse((response) => response.url().endsWith("/decision") && response.request().method() === "POST");
+    await s.click(sendDecision);
+    if (!(await decision).ok()) throw new Error("Decisione non registrata");
+    await sendDecision.waitFor({ state: "hidden" });
   });
   await s.step({ en: "The risk manager signs next. Once both have, the exception is in force until the end date.", it: "Firma poi la responsabile dei rischi. Quando hanno firmato entrambi, l'eccezione vale fino alla data di fine." }, async () => {
     const fed = await request.newContext({ baseURL: BASE });
@@ -225,7 +230,7 @@ film(F, async (s) => {
     await page.goto("/devsecops/vulnerabilita?vista=elenco");
     await s.settle();
     await s.click(page.getByRole("button", { name: t("Closed and resolved", "Chiuse e risolte"), exact: true }));
-    await s.type(page.getByLabel(t("Search", "Cerca"), { exact: true }), cveCrit);
+    await s.type(page.getByRole("searchbox", { name: t("Search", "Cerca"), exact: true }), cveCrit);
     await expect(row(cveCrit)).toBeVisible();
     await mostra(row(cveCrit));
   });

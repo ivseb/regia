@@ -33,20 +33,19 @@ film(F, async (s) => {
   await page.getByRole("table", { name: s.t("Projects", "Progetti") }).getByRole("row").filter({ hasText: /Annullato|Prova esplora|Customer portal: e-signature|Portale clienti: firma/ }).evaluateAll((rows) => rows.forEach((r) => ((r as HTMLElement).style.display = "none")));
   await opening(s, F);
   const tab = (en: string, it: string) => page.getByRole("tab", { name: s.t(en, it), exact: true });
-  const progetto = d.T.richiesta;
 
   await s.step({ en: "Davide Costa is the project manager. Once the sponsor approved the request, the project appeared in his list.", it: "Davide Costa è il project manager. Appena lo sponsor ha approvato la richiesta, il progetto è comparso nel suo elenco." }, async () => {
     await s.spot(page.getByRole("table", { name: s.t("Projects", "Progetti") }));
   });
   await s.step({ en: "Each row carries a signal, the progress and the next milestone. He opens the new project.", it: "Ogni riga ha un semaforo, l'avanzamento e la prossima milestone. Apre il progetto nuovo." }, async () => {
-    await s.click(page.getByRole("link", { name: progetto }).first());
+    await s.click(page.locator(`a[href="/e/${d.key}"]`).first());
   });
   await s.step({ en: "The overview tells him how the project stands: signal, progress, dates and what needs attention.", it: "La panoramica gli dice come sta il progetto: semaforo, avanzamento, date e cosa richiede attenzione." }, async () => {
     await s.scroll(430);
     await s.spot(page.getByTestId("semaforo"));
   });
   await s.step({ en: "In the Plan tab he sees the phases and the work packages on a timeline, ready to be adjusted.", it: "Nella scheda Piano vede le fasi e i work package su una linea del tempo, pronti da aggiustare." }, async () => {
-    await s.click(tab("Plan", "Piano"));
+    await s.click(page.getByTestId("schede-gruppi").getByRole("button", { name: s.t("Plan", "Piano"), exact: true }));
     await s.scroll(200);
   });
   await s.step({ en: "The bank wants a fixed release date. He adds the milestone for the mobile app 3.2.0 release.", it: "La banca vuole una data di rilascio fissa. Aggiunge la milestone del rilascio dell'app mobile 3.2.0." }, async () => {
@@ -77,11 +76,15 @@ film(F, async (s) => {
     await s.click(vai);
   });
   await s.step({ en: "He sends the work package to the mobile app team.", it: "Manda il work package al team dell'app mobile." }, async () => {
-    await s.click(page.getByRole("button", { name: "Coinvolgi il team" }).first());
+    const propose = page.getByRole("button", { name: "Coinvolgi il team" }).first();
+    await s.click(propose);
+    await propose.waitFor({ state: "hidden" });
   });
   await s.step({ en: "Now as Paolo Riva, who leads the mobile app team: he accepts the work package for his team.", it: "Ora come Paolo Riva, che guida il team dell'app mobile: accetta il work package per il suo team." }, async () => {
     await s.login("lead", `/e/${d.wpM.key}`);
-    await s.click(page.getByRole("button", { name: "Accetta il work package" }));
+    const accept = page.getByRole("button", { name: "Accetta il work package" });
+    await s.click(accept);
+    await accept.waitFor({ state: "hidden" });
   });
   await s.step({ en: "Back as the project manager: accepting created the epic on the team's board. It is the next step.", it: "Di nuovo il project manager: l'accettazione ha creato l'epic sulla board del team. È il prossimo passo." }, async () => {
     await s.login("pmo", `/e/${d.key}?scheda=wp`);
@@ -92,8 +95,8 @@ film(F, async (s) => {
   });
   await s.step({ en: "The work now continues on the team's board: he opens the epic and adds the first story.", it: "Il lavoro continua sulla board del team: apre l'epic e aggiunge la prima story." }, async () => {
     await s.click(page.getByRole("link", { name: /^Work on the board|^Lavoro sulla board/ }).first());
-    await s.type(page.getByLabel(s.t("Add a story to this epic", "Aggiungi una story a questa epic")), d.nuovaStory);
-    await s.click(page.getByRole("button", { name: s.t("Add the story", "Aggiungi la story") }));
+    await s.type(page.getByRole("textbox", { name: /^(Add|Aggiungi) story$/i }), d.nuovaStory);
+    await s.click(page.getByRole("button", { name: /^(Add|Aggiungi) story$/i }));
   });
   await s.step({ en: "A work package is accepted, so it is time to start the project's execution.", it: "Un work package è stato accettato: è il momento di avviare l'esecuzione del progetto." }, async () => {
     await s.login("pmo", `/e/${d.key}`);
@@ -105,7 +108,17 @@ film(F, async (s) => {
     await s.spot(page.getByTestId("semaforo"));
   });
   await s.step({ en: "Phases, roles and the rules for projects are this organisation's own: you change them in Configuration.", it: "Fasi, ruoli e regole dei progetti sono quelli di questa organizzazione: si cambiano in Configurazione." }, async () => {
-    await s.login("admin", "/configurazione/progetti");
-    await s.pause(1500);
+    await s.login("admin", "/configurazione/progetto");
+    await s.spot(page.getByTestId("progetto-fasi"));
   });
+  await s.step({ en: "Check who signs each protected phase. One eligible signer may suffice, or everyone may be required.", it: "Controlla chi firma le fasi protette. Può bastare una persona abilitata o servire la firma di tutti." }, async () => {
+    await s.spot(page.getByTestId("progetto-iter-project_gate"));
+    await s.photo();
+  });
+  await s.step({ en: "For continuity, give a step two eligible alternatives or arrange a time-limited delegation.", it: "Per coprire le assenze prevedi due firmatari alternativi o una delega a tempo." }, async () => {
+    await s.click(page.getByTestId("progetto-approva-modifica"));
+    await page.waitForURL(/chi-approva#/);
+    await s.spot(page.locator(new URL(page.url()).hash).getByTestId("chi-approva-soglia").first());
+  });
+  await s.step({ en: "Independent review excludes contributors. Admin can always intervene with a recorded reason.", it: "La verifica indipendente esclude chi ha lavorato alla fase. Admin può sempre intervenire con motivazione." });
 });

@@ -38,6 +38,22 @@ La verifica è un’opzione del passo di una fase di progetto (`independent`). R
 
 Il motore salva le esclusioni all’invio e ricontrolla i contributi alla firma, inclusi quelli di chi opera per delega. La verifica dipende dalle assegnazioni e dalle ore registrate in Regia. Per i passi preesistenti `review_exclusions` rimane nullo. L’amministratore può sempre decidere d’ufficio con motivazione e traccia della decisione.
 
+### Modalità e controlli dell’organizzazione
+
+`approval.Step.Mode` ammette `all` e `any`. Se manca, il motore usa `all`. In `any` una decisione valida chiude il passo. In `all` verifica anche gli approvatori ancora in attesa. Rifiuto e rinvio non attendono gli altri assensi. Gli organi deliberano secondo le regole della seduta. In `coverage.go`, `Route.Entries` espone l’ordine dei destinatari, i nomi risolti, le supplenze, le esclusioni e l’eventuale quorum. `Gap` segnala la carenza di copertura.
+
+`GET /api/v1/admin/responsibilities` alimenta **Copertura e responsabilità** nelle schede Ruoli e Gruppi. Per le regole, `POST` usa `action=rules`, `rules` e una nota. `rbac.Governance` legge `responsibility_rules` per l’organizzazione corrente. Senza configurazione i flag sono falsi.
+
+| Flag | Controllo |
+|---|---|
+| `mandates` | Permessi espliciti su pianificazione globale, configurazione DevSecOps e amministrazione requisiti |
+| `coverage` | Destinatari fissi alla pubblicazione, indipendenza e quorum all’invio |
+| `independent_reviews`, `independent_bia`, `controlled_docs` | Separazione degli attori per valutazioni, versione della BIA e documenti controllati |
+| `benefits` | Invio delle nuove misure allo sponsor tramite `value_review` |
+| `config_reason` | Motivazione delle pubblicazioni amministrative dirette sensibili |
+
+Il riesame di un intervento da parte di un altro amministratore (`action=review`) è successivo. Admin mantiene piena operatività. Verifica sia regole disattivate sia regole attive con `internal/itest/mandati_test.go` e `internal/itest/approvazione_tutti_o_uno_test.go`. Per l’operatore vedi [Chi fa cosa](../chi-fa-cosa.md).
+
 ## Motore
 
 `internal/engine/approval/policies.go`:

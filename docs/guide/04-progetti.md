@@ -1,8 +1,8 @@
 # Progetti: dal piano ai work package
 
-*Capitolo 4 · 2 minuti · per project manager, PMO e chi deve capire come un progetto arriva ai team*
+*Capitolo 4 · Video 2:12 · per project manager, PMO e chi deve capire come un progetto arriva ai team*
 
-[![Guarda il video: Progetti: dal piano ai work package (2 min)](video/04-progetti.it.jpg)](video/04-progetti.it.mp4)
+[![Guarda il video: Progetti: dal piano ai work package (2:12)](video/04-progetti.it.jpg)](video/04-progetti.it.mp4)
 
 ## In questo capitolo
 
@@ -13,16 +13,16 @@
 
 ## Prima di cominciare
 
-- Serve una richiesta approvata dallo sponsor (capitolo 3): se l'organizzazione l'ha configurato, il progetto nasce da sola.
+- Parti dalla [decisione sulla richiesta](02-richieste.md) e controlla lo [stanziamento](03-portafoglio-budget.md). La creazione del progetto può essere automatica o manuale.
 - Nell'esempio chi agisce è Davide Costa, project manager (ruolo «pmo»), e Paolo Riva, responsabile del team dell'app mobile.
-- La richiesta deve avere almeno un impatto su un'applicazione: dagli impatti nascono i work package.
+- In questo esercizio due impatti generano due work package. Se ne manca uno, controlla le applicazioni e i team della richiesta prima di aggiungerlo a mano.
 - Ogni applicazione ha un team di riferimento: è quello che troverai come proprietario del work package.
 - Il project manager deve essere indicato sul progetto (nell'esempio Davide Costa), altrimenti il semaforo avvisa che manca un ruolo obbligatorio.
 - Il team che riceve il lavoro deve avere un responsabile (nell'esempio Paolo Riva) e dei membri.
 
 ## Il caso
 
-Demo S.p.A. vuole i **bonifici istantanei nell'app mobile**. La richiesta, valutata in 2-3 milioni di euro, ha due impatti: l'app mobile clienti (40 giorni di lavoro) e il modulo pagamenti (30 giorni). Lo sponsor, Marta Ferri, l'ha approvata.
+Demo S.p.A. vuole i **bonifici istantanei nell'app mobile**. La richiesta, valutata in 40.000–45.000 €, ha due impatti: l'app mobile clienti (40 giorni di lavoro) e il modulo pagamenti (30 giorni). Lo sponsor, Marta Ferri, l'ha approvata.
 
 Appena approvata, Regia ha creato il progetto «Bonifici istantanei nell'app mobile» (con un codice PRJ-…). Il project manager è Davide Costa, il referente business Luca Neri. La banca vuole la nuova versione dell'app, la 3.2.0, in una data fissa, e un collaudo prima del rilascio.
 
@@ -85,7 +85,7 @@ Davide deve trasformare la decisione in un piano: fasi, milestone, un work packa
     - *Chi e dove:* di nuovo Davide, scheda **Work package**.
     - *Che cosa vede:* il prossimo passo ora è «Lavoro sulla board», con il collegamento all'epic.
 12. **La prima story**
-    - *Che cosa fa:* apre l'epic, scrive «Schermata di conferma del bonifico» nel campo «Aggiungi una story a questa epic» e preme **Aggiungi la story**.
+    - *Che cosa fa:* apre l'epic, scrive «Schermata di conferma del bonifico» nel campo «Aggiungi story» e preme **Aggiungi story**.
     - *Perché:* il PM può far partire il lavoro, ma da qui il dettaglio è del team (capitolo 5).
 
 ### L'esecuzione e l'avanzamento
@@ -100,9 +100,19 @@ Davide deve trasformare la decisione in un piano: fasi, milestone, un work packa
 
 ### La configurazione
 
-15. **Le regole dei progetti**
-    - *Dove:* **Configurazione → Progetti**.
-    - *Perché:* fasi, ruoli e regole dei progetti sono quelli di questa organizzazione, non fissi nel prodotto.
+15. **Verifica le regole del progetto.** In **Configurazione → Progetto** leggi il modello di partenza, le fasi con cancello, i documenti e le firme. **Modifica** accanto a **Chi approva** porta alla regola, se sei autorizzato.
+
+### Prima di chiudere una fase protetta
+
+Nel **Piano** apri i dettagli delle firme della fase. Verifica documenti, condizioni e nominativi disponibili. La dicitura **Ne basta uno** permette la firma di una delle alternative. Con la firma congiunta occorrono tutti. La freccia separa passi successivi. Se resta una sola persona disponibile, concorda una copertura con chi gestisce la regola o usa una [delega a tempo](../approvazioni.md).
+
+Per separare realizzazione e verifica, prevedi un secondo passo con **Verifica indipendente**. Le assegnazioni e le ore registrate sulla fase possono escludere un candidato, anche quando firma per delega. La semplice appartenenza al team non basta a escluderlo. **Admin mantiene piena operatività** e può decidere d’ufficio con motivazione e traccia nel registro. [Come organizzare le firme](11-amministrazione.md).
+
+Se gestisci la regola, **Aggiungi una regola per fase** copia i firmatari del caso generale. Metti le eccezioni prima della regola senza condizioni. Nell’anteprima controlla quale riga si applica per prima.
+
+**Deployment.** Se la tua organizzazione riusa l’autorizzazione del change, può bastare la conferma operativa. Verifica che ci siano una sola richiesta, un unico change autorizzato senza condizioni aperte e un solo [rilascio pianificato](06-rilasci-sicurezza.md) in produzione con data valida o finestra aperta. Se i riferimenti sono ambigui si segue il percorso ordinario. Completa comunque il cancello di fase.
+
+![Configurazione del progetto con fasi, cancelli e regola di approvazione](img/04-progetti.it.jpg)
 
 ## Si può configurare
 

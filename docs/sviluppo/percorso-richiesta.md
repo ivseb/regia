@@ -27,3 +27,11 @@ API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projec
 
 ## Test
 `go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/semplicita-percorso.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).
+
+## Firma di progetto nel portale Business
+
+Per un utente di tipo `requester`, un collegamento a `/e/{chiave}` può arrivare al portale con la chiave di un progetto. Quando la ricerca della richiesta non lo trova e il tipo o la posta confermano il progetto, `Portal.tsx` mostra la scheda di firma nel portale. Evita un nuovo rinvio alla pagina interna.
+
+`PortalDecisioni.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portale/firma/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
+
+Nel collaudo con `web/e2e/portale-decisioni.spec.ts` e `web/e2e/portale-progetto.spec.ts` verifica sia la decisione dello sponsor sia il ritorno al portale senza passi aperti. Il riepilogo del progetto rimane raggiungibile dalla [richiesta](../guide/02-richieste.md).

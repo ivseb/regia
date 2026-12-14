@@ -1,73 +1,81 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.176
+00:00:00.000 --> 00:00:05.181
 Releases: planning, certification and metrics — The security issue is handled. Now Irene Fabbri plans the release of the mobile app 3.2.0 and checks how the pipelines behave.
 
 2
-00:00:05.636 --> 00:00:11.987
-Irene Fabbri is the release manager. From DevSecOps she opens «Releases and certifications».
+00:00:05.595 --> 00:00:10.573
+Irene Fabbri is the release manager. She opens Releases from the menu.
 
 3
-00:00:11.994 --> 00:00:18.783
+00:00:10.578 --> 00:00:17.368
 Each release has three moments: prepared, approved, installed. Next to them, what is still missing.
 
 4
-00:00:18.790 --> 00:00:24.954
+00:00:17.372 --> 00:00:23.537
 Releases come from the pipelines, or a person plans them. She plans the mobile app 3.2.0.
 
 5
-00:00:25.258 --> 00:00:31.421
+00:00:23.546 --> 00:00:29.710
 When several applications go out together, one release covers them all, under one change.
 
 6
-00:00:31.428 --> 00:00:37.466
+00:00:29.722 --> 00:00:35.762
 A name and a planned date: the release goes live in January, after the year-end freeze.
 
 7
-00:00:37.470 --> 00:00:49.174
+00:00:35.765 --> 00:00:44.937
 The application, and the request that asked for the change: this links code and business need.
 
 8
-00:00:49.179 --> 00:00:55.160
+00:00:44.939 --> 00:00:50.914
 Plan: the release exists, marked as planned, and its change is the key of the request.
 
 9
-00:00:55.174 --> 00:01:09.590
-Commits that mention an item's key add it by themselves. For the rest, she adds items by hand, with the reason.
+00:00:50.917 --> 00:01:01.508
+Add the first story to the plan. A commit mentioning its key is only a clue to check.
 
 10
-00:01:09.596 --> 00:01:22.193
+00:01:01.515 --> 00:01:10.555
 A second story joins the release. Each item keeps who added it, when and why.
 
 11
-00:01:22.212 --> 00:01:29.062
-The release notes are built from the items: what goes out, in words a customer-facing team can read.
+00:01:10.557 --> 00:01:16.408
+Compare planned items with work progress. Verify inclusion when the package arrives.
 
 12
-00:01:29.069 --> 00:01:35.420
-The change certification gathers items, tests and checks into one document for the approver.
+00:01:16.411 --> 00:01:23.262
+The release notes are built from the items: what goes out, in words a customer-facing team can read.
 
 13
-00:01:35.427 --> 00:01:42.403
-Generate certification: the version is kept as it is, with its fingerprint, and shows what is missing.
+00:01:23.264 --> 00:01:29.615
+The change certification gathers items, tests and checks into one document for the approver.
 
 14
-00:01:42.409 --> 00:01:48.386
-The releases page now has it under «Planned», until the pipeline reports that version.
+00:01:29.617 --> 00:01:36.594
+Generate certification: the version is kept as it is, with its fingerprint, and shows what is missing.
 
 15
-00:01:48.401 --> 00:01:54.315
-From there, the delivery metrics: how often you release, how fast, how many go wrong.
+00:01:36.596 --> 00:01:41.573
+Under Planning, find the version and compare it with the agreed scope.
 
 16
-00:01:54.322 --> 00:02:00.862
-In Configuration, the pipeline policy says which checks are required, and who really runs them.
+00:01:41.581 --> 00:01:47.869
+Open UAT for the reported component. Check its change and version before using the results.
 
 17
-00:02:00.871 --> 00:02:08.722
-Gate rules, release settings and the DevSecOps policy are this organisation's own: you change them in Configuration.
+00:01:47.871 --> 00:01:53.785
+From there, the delivery metrics: how often you release, how fast, how many go wrong.
 
 18
-00:02:08.732 --> 00:02:11.933
+00:01:53.787 --> 00:02:00.325
+In Configuration, the pipeline policy says which checks are required, and who really runs them.
+
+19
+00:02:00.330 --> 00:02:08.181
+Gate rules, release settings and the DevSecOps policy are this organisation's own: you change them in Configuration.
+
+20
+00:02:08.185 --> 00:02:11.385
 That's it for this chapter. — Next: tests.

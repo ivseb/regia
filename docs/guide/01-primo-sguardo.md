@@ -1,13 +1,13 @@
 # Primo sguardo a Regia
 
-*Capitolo 1 · 3 minuti · per chiunque usi Regia per la prima volta*
+*Capitolo 1 · Video 2:44 · per chiunque usi Regia per la prima volta*
 
-[![Guarda il video: Primo sguardo a Regia (3 min)](video/01-primo-sguardo.it.jpg)](video/01-primo-sguardo.it.mp4)
+[![Guarda il video: Primo sguardo a Regia (2:44)](video/01-primo-sguardo.it.jpg)](video/01-primo-sguardo.it.mp4)
 
 ## In questo capitolo
 
 - Capire da dove si parte: «Da fare» dice che cosa aspetta te, perché e con quale pulsante lo fai.
-- Trovare le cose: il menu per aree, «Mostra tutto il menu» e la ricerca «Cerca o vai a…» (⌘K).
+- Trovare le cose: il menu per aree, «Mostra tutto il menu» e la ricerca «Cerca in tutta Regia» (Ctrl+K o ⌘K).
 - Leggere la pagina di un elemento: fasi, «Cosa faccio adesso», persone e ruoli, collegamenti.
 - Conoscere gli aiuti: «+ Crea», «Attività», «Come funziona Regia», tema e lingua.
 
@@ -23,24 +23,19 @@
 
 Entrambe devono capire in fretta dove guardare. Il filo del video è la richiesta **«Bonifici istantanei nell'app mobile»**: i clienti la chiedono ogni settimana e i concorrenti hanno già il servizio. La richiesta è stata approvata, ne è nato un progetto e il team Mobile ha una story assegnata ad Anna: «Conferma del bonifico istantaneo».
 
-Nel video compare anche Marta Ferri, lo sponsor, che approva e basta: serve a far vedere che il menu cambia da persona a persona. Il punto da portare a casa è uno: **Regia ti mostra ciò che riguarda te**, e da ogni pagina puoi risalire alla richiesta da cui tutto è nato.
+Nel video compare anche Marta Ferri, lo sponsor, che in questo esempio decide sulla richiesta: serve a far vedere che il menu cambia da persona a persona. Il punto da portare a casa è uno: **Regia ti mostra ciò che riguarda te**, e da ogni pagina puoi risalire alla richiesta da cui tutto è nato.
 
 ## Che cosa si vede nel video, passo per passo
 
 ### 1. Sara: «Da fare» e la ricerca
 
-**Passo 1. Regia si apre su «Da fare».**
-- Chi: Sara Villa. Dove: **Da fare**, la prima voce del menu e la pagina di partenza.
-- In cima il riquadro «Per Regia sei: Demand manager e Membro del Comitato investimenti» dice che profilo ha Regia per lei, ricavato dai suoi ruoli veri, e per ogni profilo un link («Apri le richieste»).
-- Perché: una persona nuova non deve sapere dove andare; la pagina glielo dice.
+**Passo 1. Apri il profilo in Da fare.** Sara espande la riga dei ruoli. Ogni profilo rimanda al lavoro pertinente, per esempio alle richieste per il demand manager. Per gli utenti del solo portale il punto di partenza è il [portale Business](02-richieste.md).
 
-**Passo 2. Le schede di ciò che aspetta lei.**
-- Sotto, a sezioni («Richieste da far avanzare», «Valutazioni», «Impatti del mio team»…): ogni scheda ha il codice, il titolo, da quanto aspetta e il pulsante per agire, per esempio **Prendi in carico** accanto ad **Apri**. Se una mossa è bloccata, il pulsante è spento e dice che cosa manca.
-- Perché: chi decide o lavora non cerca il lavoro in giro, lo trova qui con il pulsante giusto.
+**Passo 2. Scegli da dove iniziare.** Il riquadro propone fino a tre priorità. Apri **Come scegliamo le priorità** per capire l’ordine. Le criticità e gli arretrati vengono prima delle attività di oggi. Le voci ferme presso altri rimangono separate. Apri la sezione delle richieste ed espandi **Mostra tutte** se manca quella che cerchi. Sara può prenderla in carico.
 
-**Passo 3. «Cerca o vai a…» (⌘K).**
-- Dove: il campo in alto a sinistra, o ⌘K. Sara scrive la chiave della richiesta (per esempio DEM-121) e il risultato compare con la fase accanto; **Invio** lo apre.
-- Perché: ogni elemento ha una chiave breve e la ricerca arriva anche a pagine e azioni (per esempio «Nuova richiesta»), senza passare dal menu.
+**Passo 3. Cerca in tutta Regia.** Digita una chiave o almeno due caratteri. Usa le frecce e **Invio** per aprire un risultato. **Maiusc+Invio** o **Apri risultati e filtri** apre la ricerca completa. Scegli l’ambito in **Cerca in** e apri il titolo della richiesta. **Esc** chiude la ricerca rapida. Se manca un risultato, controlla il filtro, l’organizzazione attiva e i permessi.
+
+![Ricerca globale per codice con il filtro di ambito e la richiesta trovata](img/01-primo-sguardo.it.jpg)
 
 **Passo 4. La pagina della richiesta: le fasi.**
 - La pagina si apre sul riquadro **Percorso**: le fasi del processo in fila (Bozza, Inviata, Triage…) e quella in cui si trova la richiesta, oggi «Pianificazione». Un riquadro dice che è già nato un progetto.
@@ -81,7 +76,7 @@ Nel video compare anche Marta Ferri, lo sponsor, che approva e basta: serve a fa
 - Dove: riquadro **Collegamenti** a destra. La story ha un genitore: l'epic «Bonifici istantanei nell'app mobile · App mobile clienti: bonifico istantaneo».
 
 **Passo 13. Risalire la catena.**
-- Anna clicca l'epic, poi il work package, poi il progetto: ogni pagina ha il collegamento verso l'alto.
+- Anna apre l’epic da **Collegamenti**. L’origine indica il work package e il link al progetto.
 - Perché: da una story si arriva al progetto e di lì alla richiesta, per capire perché si lavora a quella cosa.
 
 **Passo 14. Dal progetto alla richiesta.**

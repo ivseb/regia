@@ -9,7 +9,7 @@ Tu che amministri puoi fare tutto, ma il lavoro non deve dipendere da te. **Chi 
 
 ## Dove si trova
 
-**Configurazione** → **Persone** → **Chi fa cosa**.
+Da **Configurazione** apri **Persone, ruoli e gruppi**, quindi la scheda **Chi fa cosa** in **Persone e accessi**.
 
 Per ogni modulo acceso vedi le azioni di tutti i giorni. Per ogni azione:
 
@@ -17,6 +17,22 @@ Per ogni modulo acceso vedi le azioni di tutti i giorni. Per ogni azione:
 - con quale ruolo;
 - **Nessuno: il lavoro si ferma**, in arancione, quando nessuno a parte te la può fare;
 - **Nessuno: resta a chi amministra**, quando l'azione non ferma il lavoro ma resta a te.
+
+## Copertura e responsabilità
+
+Nelle schede **Ruoli** e **Gruppi**, chi amministra l’organizzazione trova **Copertura e responsabilità**. Prima di pubblicare un iter controlla i gruppi senza persone attive, le firme nominali senza supplenza e gli organi senza margine sul quorum. Il margine simula un’assenza. In seduta controlla le presenze effettive. Verifica anche le responsabilità di configurazione con meno di due titolari attivi.
+
+Apri **Regole dell’organizzazione**, seleziona i vincoli adatti e motiva il salvataggio. Le regole riguardano le nuove operazioni della sola organizzazione attiva.
+
+| Se attivi questa regola | Cosa verificare |
+|---|---|
+| Permessi espliciti | Chi può pianificare tutti i progetti, configurare DevSecOps e amministrare i requisiti |
+| Copertura | Destinatari fissi alla pubblicazione, firme indipendenti e quorum all’invio |
+| Separazione dei compiti | Per le valutazioni, chi compila e chi decide. Per la BIA, chi prepara e chi firma la singola versione. Per i documenti controllati, autore, revisore e firmatario distinti |
+| Benefici | Le nuove misure richiedono una decisione dello sponsor in **Approvazioni** |
+| Motivazione | La pubblicazione amministrativa diretta di modifiche sensibili richiede un motivo |
+
+Admin conserva piena operatività. In **Interventi da riesaminare** un altro amministratore può leggere l’operazione, scrivere l’esito e scegliere **Registra riesame**. Il riesame è successivo all’intervento. Vedi anche [continuità delle firme](approvazioni.md) e [simulazione](simula-utente.md).
 
 ## Assegnare un ruolo
 

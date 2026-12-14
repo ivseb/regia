@@ -17,6 +17,10 @@ Regia riparte dall'inizio come quella persona. In basso resta una barra: **Stai 
 
 Da **Configurazione → Persone e accessi**, nella scheda di una persona, **Entra come questa persona** apre la scelta già su di lei.
 
+## Collaudare il portale Business
+
+Con dati fittizi, scegli un richiedente e verifica che ritrovi la sua richiesta, lo stato dopo la firma dello sponsor e l’eventuale collegamento al progetto. Confronta il risultato con i ruoli nella scheda della persona. Le azioni eseguite in simulazione producono effetti reali. Per una verifica di sola visibilità fermati prima di salvare o decidere. Esci dalla simulazione e confronta [Chi fa cosa](chi-fa-cosa.md) con i permessi attesi. Il [tutorial di amministrazione](guide/11-amministrazione.md) mostra l’ingresso e il ritorno ad Admin.
+
 ## Che cosa dice la scheda
 
 Per ogni persona, prima di entrare, leggi:

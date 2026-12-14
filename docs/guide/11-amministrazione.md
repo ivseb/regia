@@ -1,8 +1,8 @@
 # Persone, ruoli e processi
 
-*Capitolo 11 · 4 minuti · per chi amministra Regia*
+*Capitolo 11 · Video 3:48 · per chi amministra Regia*
 
-[![Guarda il video: Persone, ruoli e processi (4 min)](video/11-amministrazione.it.jpg)](video/11-amministrazione.it.mp4)
+[![Guarda il video: Persone, ruoli e processi (3:48)](video/11-amministrazione.it.jpg)](video/11-amministrazione.it.mp4)
 
 ## In questo capitolo
 
@@ -33,7 +33,7 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 - Perché: si cerca ciò che si vuole ottenere, non il nome tecnico della pagina.
 
 **Passo 2. Persone e accessi.**
-- Dove: nella pagina Configurazione, **Persone e accessi**. Schede: **Persone**, **Ruoli**, **Gruppi**, **Ruoli sugli elementi**, **Responsabili**, **Identità dell'azienda**, **Sicurezza**.
+- In **Configurazione** segui **Persone, ruoli e gruppi**. In **Persone e accessi** trovi le schede disponibili nella tua organizzazione.
 - L'elenco mostra per ciascuno ruoli, tipo di accesso e stato.
 
 **Passo 3. Aggiungere una persona.**
@@ -44,13 +44,17 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 - Nello stesso pannello si spunta **Editor** (il ruolo di tutti i giorni: lavora su richieste, work package e commenti) e si entra nel gruppo **Tecnologia**.
 - Se non scegli nessun ruolo, la persona non ha permessi.
 
-**Passo 5. Invita.**
-- **Invita** crea il collegamento d'invito: vale sette giorni, si usa una volta sola e non viene spedito per email. Va copiato (**Copia**) e consegnato alla persona; se si perde, se ne genera uno nuovo.
-- Finché Matteo non accetta, l'account resta dormiente.
+**Passo 5. Verifica prima di invitare.**
+
+Controlla indirizzo, gruppo e ruolo. Il video si ferma su **Invita** e chiude il modulo senza generare un collegamento. Se devi davvero invitare una persona, consegna il collegamento monouso solo al destinatario.
 
 **Passo 6. La scheda Ruoli.**
 - I ruoli di sistema (Editor, Auditor, Amministratore di processo, Finanza…) non si modificano: si duplicano e si cambia la copia. Il ruolo vale per una persona o per un intero gruppo.
 - Esempio: **Finanza** prepara i budget e vede le tariffe.
+
+In **Chi fa cosa** verifica per ciascun modulo chi può intervenire. Se vedi solo Admin, controlla ruoli, gruppi e incarichi prima di affidare il compito.
+
+In **Ruoli** o **Gruppi** apri [Copertura e responsabilità](../chi-fa-cosa.md). Controlla firme senza supplenza, gruppi vuoti e margine sul quorum. Le regole di separazione dei compiti possono cambiare per organizzazione. In **Interventi da riesaminare** un altro amministratore registra l’esito dopo l’operazione. Admin mantiene tutti i poteri.
 
 ### 2. Chi approva
 
@@ -60,6 +64,8 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 **Passo 8. Trasferimenti di budget.**
 - Il flusso «Trasferimenti di budget» è gestito dalla Finanza. Fino a 10.000 € nessuno firma; sopra, firma la PMO.
+
+Espandi la riga **Trasferimenti di budget** e controlla la regola in vigore prima di scegliere **Modifica**.
 
 **Passo 9. Aggiungere una soglia.**
 - **Modifica** apre i selettori. **Aggiungi una soglia** inserisce una riga prima di «Oltre», con gli stessi approvatori dell'ultima. Si scrive 50000 nel campo dell'importo.
@@ -79,6 +85,12 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 **Passo 14. Pubblica di nuovo.**
 - Si pubblica: nasce una nuova versione con le vecchie regole e le versioni precedenti restano nell'elenco ([Tornare a una versione precedente](../torna-versione.md)). Alla fine la configurazione è come all'inizio.
+
+### Chi può sostituire chi firma
+
+Per una [fase protetta del progetto](04-progetti.md) controlla i passi in ordine. Con **Ne basta uno**, due persone abilitate nello stesso gruppo possono coprirsi da subito. Per richiedere entrambe le firme scegli **Devono firmare tutti**. Per coprire solo le ferie usa una delega con inizio e fine.
+
+Per una verifica indipendente separa consegna e verifica in due passi. Nel secondo scegli **Ne basta uno** e attiva **Verifica indipendente**. Verifica i nomi disponibili nel piano. Chi ha contribuito ai lavori può essere escluso anche se appartiene al gruppo dei verificatori. Admin può sempre intervenire d’ufficio con motivazione. Il registro conserva l’intervento.
 
 ### 3. Processi
 
@@ -103,6 +115,16 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 **Passo 20. Modifiche da approvare.**
 - Dove: **Configurazione** → **Modifiche da approvare**. In «Cosa passa dalla seconda approvazione» si spuntano i tipi di modifica che chi non è amministratore deve far approvare a un secondo responsabile; quelle senza spunta si pubblicano subito.
+
+### 5. Verifica il portale come Luca
+
+In **Simula un utente** cerca Luca Neri, leggi la scheda e scegli **Entra come Luca Neri**. Confronta il menu e le azioni del [portale Business](02-richieste.md) con i suoi ruoli effettivi. La barra identifica la persona simulata.
+
+**Le operazioni sono reali.** Usa dati di prova per il collaudo. Il registro distingue chi esegue la simulazione e chi è simulato. Con **Torna …** ritrovi la piena operatività di Admin.
+
+![Ruoli di Luca prima di entrare in simulazione](img/11-amministrazione.it.jpg)
+
+### 6. Verifica il registro di audit
 
 **Passo 21. Registro di audit.**
 - Dove: **Configurazione** → **Registro di audit**. Per ogni evento: chi, quando e che cosa, a parole. Si filtra per azione, area, autore e date; **Verifica la catena** controlla che nessun evento sia stato alterato; **Esporta in CSV**. Qui compaiono le modifiche appena fatte.

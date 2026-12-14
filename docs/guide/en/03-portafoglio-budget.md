@@ -1,8 +1,8 @@
 # Portfolio and budget
 
-*Chapter 3 · 2 minutes · for the PMO, for whoever manages finance, and for whoever decides which requests to fund*
+*Chapter 3 · Video 1:39 · for the PMO, for whoever manages finance, and for whoever decides which requests to fund*
 
-[![Watch the video: Portfolio and budget (2 min)](../video/03-portafoglio-budget.en.jpg)](../video/03-portafoglio-budget.en.mp4)
+[![Watch the video: Portfolio and budget (1:39)](../video/03-portafoglio-budget.en.jpg)](../video/03-portafoglio-budget.en.mp4)
 
 ## In this chapter
 
@@ -70,10 +70,14 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 
 ### 2. Scenarios: what if the bank wants it anyway?
 
+![Digital banking ranking with the cut line after the first two requests](../img/03-portafoglio-budget.en.jpg)
+
 **Step 5. Move the line.**
 - Where: the **Cut line** slider (it moves with the up and down arrows) or the buttons beside it. Davide moves it down one place: "after position 3".
 - After: Inside 3 of 3, To be covered 135 k EUR, **Remaining budget -35 k EUR** in red.
 - The panel shows what happens without changing anything saved: it is a simulation.
+
+Open **Simulate** in the budget panel to try a different amount. Expand **Scenarios** to name and compare alternatives.
 
 **Step 6. Save the first scenario.**
 - Where: **Scenarios** panel, **Scenario name** field: "With instant payments", button **Save the scenario (cut after 3)**.
@@ -105,6 +109,18 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 
 **Step 12. A closing sentence.**
 - The video ends by saying that criteria, weights, thresholds and approvers are the organisation's own and are changed in the settings, without programming. The next section covers it.
+
+### 4. Closing a project and returning uncommitted budget
+
+From the project, choose **Close and return the uncommitted budget**. Read the preview before giving a reason. Confirming cancels the project, closes the request and records each return in the same batch. This requires finance permission or the project manager or PMO role. Closed periods stay unchanged.
+
+The committed amount is the higher of open orders and recorded actuals. After accounting for allocations to lower levels, the remainder returns to the parent. The project budgets are unlinked from the allocations.
+
+## From comparing scenarios to measuring outcomes
+
+Open **Simulate a shift**, choose a request and enter the number of weeks earlier or later. Check dependencies, team capacity, conflicts and work with missing dates. **Save simulation** keeps the assumptions. Agree any new dates with the teams and update the live [project plan](04-progetti.md) separately.
+
+In the request summary, open **Benefits and outcomes**. The sponsor or portfolio manager defines the metric, source, unit, baseline, target and person responsible. For instant payments, the metric could be the percentage of completed orders. The first production delivery may be partial. Check the start date or set it manually before the first measurement. At 30, 60 and 90 days, record the value and evidence. If the organisation requires a sponsor signature on new measurements, follow the decision in **Approvals**. Otherwise the sponsor can record it on the request.
 
 ## You can configure this
 

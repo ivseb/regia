@@ -24,7 +24,7 @@ film(F, async (s) => {
   const t = (en: string, it: string) => s.t(en, it);
   const page = s.page;
   page.setDefaultTimeout(15_000);
-  const NAME = "App mobile 3.2.0";
+  const NAME = "3.2.0";
   const REQ = t("Instant transfers in the mobile app", "Bonifici istantanei nell'app mobile");
   const S1 = t("Confirm instant transfers with fingerprint", "Conferma con impronta dei bonifici istantanei");
   const S2 = t("Receipt of instant transfers in the app", "Ricevuta dei bonifici istantanei nell'app");
@@ -55,7 +55,7 @@ film(F, async (s) => {
   const choose = async (trigger: Locator, option: string | RegExp, search?: string) => {
     await s.click(trigger);
     if (search) await s.type(page.getByRole("combobox", { name: /^(Search|Cerca)/ }), search);
-    await s.click(page.getByRole("option", { name: option }).first());
+    await s.click(page.getByRole("option").filter({ hasText: option }).first());
   };
 
   /** Porta un elemento a metà schermo, così la didascalia non lo copre, e lo mette in evidenza. */
@@ -65,8 +65,8 @@ film(F, async (s) => {
     await s.spot(l);
   };
 
-  await s.step({ en: "Irene Fabbri is the release manager. From DevSecOps she opens «Releases and certifications».", it: "Irene Fabbri è la release manager. Da DevSecOps apre «Rilasci e certificazioni»." }, async () => {
-    await s.click(page.locator("#contenuto").getByRole("link", { name: t("Releases and certifications", "Rilasci e certificazioni"), exact: true }).first());
+  await s.step({ en: "Irene Fabbri is the release manager. She opens Releases from the menu.", it: "Irene Fabbri è la release manager. Apre «Rilasci» dal menu." }, async () => {
+    await s.click(page.getByRole("link", { name: t("Releases", "Rilasci"), exact: true }).first());
     await expect(page).toHaveURL(/\/rilasci$/);
     await expect(page.getByTestId("rilascio").first()).toBeVisible();
   });
@@ -88,7 +88,7 @@ film(F, async (s) => {
     await when.fill("2027-01-12");
   });
   await s.step({ en: "The application, and the request that asked for the change: this links code and business need.", it: "L'applicazione e la richiesta che ha chiesto la modifica: così si collegano codice e bisogno di business." }, async () => {
-    await choose(form.getByRole("combobox", { name: t("Application", "Applicazione") }), /APP-MOB/, "App mobile");
+    await choose(form.getByRole("combobox", { name: t("Application", "Applicazione") }), /App mobile clienti/, "App mobile");
     await choose(form.getByRole("combobox", { name: t("Linked request", "Richiesta collegata") }), new RegExp(rq.key), REQ);
   });
   await s.step({ en: "Plan: the release exists, marked as planned, and its change is the key of the request.", it: "Pianifica: il rilascio esiste, segnato come pianificato, e il suo change è la chiave della richiesta." }, async () => {
@@ -96,12 +96,12 @@ film(F, async (s) => {
     await expect(page).toHaveURL(/\/rilasci\/[0-9a-f-]{36}$/);
     await s.spot(page.getByTestId("rilascio-pianificato"));
   });
-  await s.step({ en: "Commits that mention an item's key add it by themselves. For the rest, she adds items by hand, with the reason.", it: "I commit che citano la chiave di un elemento lo aggiungono da soli. Per il resto, aggiunge elementi a mano, col motivo." }, async () => {
+  await s.step({ en: "Add the first story to the plan. A commit mentioning its key is only a clue to check.", it: "Aggiungi la prima story al piano. Un commit che cita il codice è un indizio da verificare." }, async () => {
     await s.click(page.getByTestId("aggiungi-elementi"));
     const add = page.getByTestId("form-aggiungi-elemento");
     await s.scroll(260);
     await choose(add.getByRole("combobox", { name: t("Item", "Elemento") }), new RegExp(K1), S1);
-    await s.type(add.getByLabel(t("Why it is part of the release", "Perché entra nel rilascio")), t("The commit did not mention the key", "Il commit non citava la chiave"));
+    await s.type(add.getByLabel(t("Why it is part of the release", "Perché entra nel rilascio")), t("Agreed with the team", "Concordato con il team"));
     await s.click(add.getByTestId("conferma-aggiungi"));
     await expect(page.getByTestId("voce-rilascio").first()).toBeVisible();
   });
@@ -112,10 +112,13 @@ film(F, async (s) => {
     await choose(add.getByRole("combobox", { name: t("Item", "Elemento") }), new RegExp(K2), S2);
     const why = add.getByLabel(t("Why it is part of the release", "Perché entra nel rilascio"));
     await why.fill("");
-    await s.type(why, t("The commit did not mention the key", "Il commit non citava la chiave"));
+    await s.type(why, t("Agreed with the team", "Concordato con il team"));
     await s.click(add.getByTestId("conferma-aggiungi"));
     await expect(page.getByTestId("voce-rilascio")).toHaveCount(2);
     await s.spot(page.getByTestId("elementi-rilascio"));
+  });
+  await s.step({ en: "Compare planned items with work progress. Verify inclusion when the package arrives.", it: "Confronta il contenuto previsto con l’avanzamento. Verifica l’inclusione quando arriva il pacchetto." }, async () => {
+    await mostra(page.getByText(t("Planned items", "Contenuto previsto"), { exact: true }).first().locator("../.."));
   });
   await s.step({ en: "The release notes are built from the items: what goes out, in words a customer-facing team can read.", it: "Le note di rilascio si costruiscono dagli elementi: che cosa esce, in parole leggibili da chi parla coi clienti." }, async () => {
     const note = page.getByTestId("note-rilascio");
@@ -135,12 +138,20 @@ film(F, async (s) => {
     await expect(main.getByText(/Irene Fabbri/).first()).toBeVisible();
   });
 
-  await s.step({ en: "The releases page now has it under «Planned», until the pipeline reports that version.", it: "La pagina dei rilasci ora lo ha tra quelli «In programma», finché la pipeline non dichiara quella versione." }, async () => {
+  await s.step({ en: "Under Planning, find the version and compare it with the agreed scope.", it: "In Pianificazione cerca la versione e confrontala con il perimetro concordato." }, async () => {
     await page.goto("/rilasci");
-    await s.settle();
-    await mostra(page.locator("section").filter({ has: page.getByRole("heading", { name: t("Planned", "In programma"), exact: true }) }).last());
+    await s.click(page.getByRole("button", { name: t("Planning", "Pianificazione"), exact: true }));
+    await s.type(page.getByRole("searchbox", { name: t("Search version, name or application", "Cerca versione, nome o applicazione") }), NAME);
+    await mostra(page.getByRole("article").filter({ hasText: NAME }).first());
+    await s.photo();
+  });
+  await s.step({ en: "Open UAT for the reported component. Check its change and version before using the results.", it: "Apri la verifica UAT del componente dichiarato. Confronta change e versione prima di usare gli esiti." }, async () => {
+    await page.goto("/rilasci");
+    await s.click(page.locator('a[href*="/test/cicli?"][href*="versione="]').first());
+    await s.spot(page.getByTestId("release-test-scope"));
   });
   await s.step({ en: "From there, the delivery metrics: how often you release, how fast, how many go wrong.", it: "Da lì si aprono le metriche di consegna: ogni quanto si rilascia, in quanto tempo, quanti vanno male." }, async () => {
+    await page.goto("/rilasci");
     await s.click(page.getByTestId("pannello-rilasci").getByRole("link", { name: t("Delivery metrics", "Metriche di consegna"), exact: true }));
     await expect(page).toHaveURL(/metriche/);
     await s.settle();

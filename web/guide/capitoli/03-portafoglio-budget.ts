@@ -55,6 +55,8 @@ film(F, async (s) => {
   const rq = await api("richiedente");
   const units = (await call(admin, "GET", "/api/v1/org/units")).items as { id: string; name: string }[];
   const unit = units.find((u) => u.name === AREA) ?? (await call(admin, "POST", "/api/v1/org/units", { name: AREA, kind: "business_unit" }));
+  if (!unit?.id) throw new Error("Area demo non disponibile");
+
   const marta = ((await call(admin, "GET", "/api/v1/members")).items as { id: string; display_name: string }[]).find((m) => m.display_name === "Marta Ferri")!.id;
   // Lo stanziamento di un'area lo vede chi lo gestisce: Davide ne è il responsabile.
   const davide = ((await call(admin, "GET", "/api/v1/members")).items as { id: string; display_name: string }[]).find((m) => m.display_name === "Davide Costa")!.id;
@@ -134,14 +136,16 @@ film(F, async (s) => {
   }, async () => {
     await mid(row);
     await s.spot(row);
+    await s.photo();
   });
 
   const slider = s.page.getByRole("slider", { name: s.t("Cut line", "Linea di taglio") });
   await s.step({
-    en: "What if the bank wants it anyway? Davide moves the line down one place: the budget goes negative and the panel says so.",
-    it: "E se la banca la vuole comunque? Davide sposta la linea giù di un posto: il budget va in negativo e il pannello lo dice.",
+    en: "Davide opens the simulation and moves the line down one place. The budget turns negative.",
+    it: "Davide apre «Simula» e sposta la linea di un posto. Il budget va in negativo.",
   }, async () => {
     await s.page.evaluate(() => window.scrollTo({ top: 0 }));
+    await s.click(s.page.getByTestId("cabina-simula-apri"));
     await slider.focus();
     await s.press("ArrowDown");
     await s.page.getByRole("region", { name: s.t("Available budget", "Budget disponibile") }).scrollIntoViewIfNeeded();
@@ -156,6 +160,7 @@ film(F, async (s) => {
     en: "He keeps this version as a scenario, “With instant payments”, to show the committee what it would cost.",
     it: "Tiene questa versione come scenario, «Con i bonifici istantanei», per mostrare al comitato quanto costerebbe.",
   }, async () => {
+    if (!await nome.isVisible()) await s.click(s.page.getByRole("heading", { name: s.t("Scenarios", "Scenari"), exact: true }));
     await mid(nome);
     await s.type(nome, nomeB);
     await s.click(salva);
@@ -239,8 +244,8 @@ film(F, async (s) => {
     await s.spot(s.page.getByRole("region", { name: s.t("Available budget", "Budget disponibile") }));
   });
   await s.step({
-    en: "The request is now inside the budget, and the PMO can take it to the project phase.",
-    it: "La richiesta è ora dentro il budget, e la PMO può portarla alla fase di progetto.",
+    en: "The allocation now covers the request. The scenario alone cannot approve it or fund it.",
+    it: "Lo stanziamento ora copre la richiesta. Lo scenario da solo non la approva né la finanzia.",
   }, async () => {
     await mid(row);
     await s.spot(row);

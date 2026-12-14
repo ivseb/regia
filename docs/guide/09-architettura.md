@@ -1,8 +1,8 @@
 # Architettura: catalogo, dipendenze e diagrammi
 
-*Capitolo 9 · 3 minuti · per architetti e responsabili tecnici che devono sapere «che cosa si rompe se si ferma questo sistema»*
+*Capitolo 9 · Video 2:14 · per architetti e responsabili tecnici che devono sapere «che cosa si rompe se si ferma questo sistema»*
 
-[![Guarda il video: Architettura: catalogo, dipendenze e diagrammi (3 min)](video/09-architettura.it.jpg)](video/09-architettura.it.mp4)
+[![Guarda il video: Architettura: catalogo, dipendenze e diagrammi (2:14)](video/09-architettura.it.jpg)](video/09-architettura.it.mp4)
 
 ## In questo capitolo
 
@@ -36,6 +36,8 @@ Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze,
 - Che cosa: La tabella del catalogo: codice, applicazione, team, criticità, dati, asset, fase. Il gateway non c'è.
 - Perché: Tutto parte dal catalogo: mappa e diagrammi lo leggono e non hanno dati propri.
 - Dopo: Niente cambia: è il punto di partenza.
+
+In **Capability** Elena individua la funzione aziendale e le applicazioni che la supportano. In **Asset logici** verifica quali applicazioni sono raggruppate nello stesso servizio. Prima di stimare una [richiesta](02-richieste.md) controlla con il responsabile che la scheda sia aggiornata e che i legami abbiano la direzione giusta. Se manca una dipendenza in mappa, lascia aperta la verifica di impatto.
 
 **2. Preme «Nuova applicazione».**
 
@@ -170,6 +172,10 @@ Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze,
 - Che cosa: Gateway, IAM, Modulo pagamenti e database.
 - Perché: È la risposta per il team e per chi la chiederà tra sei mesi.
 - Dopo: Il diagramma resta nel catalogo dei diagrammi.
+
+![Diagramma C4 del gateway e dei sistemi collegati](img/09-architettura.it.jpg)
+
+Usa la mappa per identificare i team da coinvolgere nel [progetto](04-progetti.md) e le applicazioni da verificare in caso di [incidente](08-rischi-conformita.md).
 
 ## Si può configurare
 

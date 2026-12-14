@@ -1,12 +1,13 @@
 # Documents and knowledge
 
-*Chapter 10 · 3 minutes · for people who write and people who must read project documentation*
+*Chapter 10 · Video 2:21 · for people who write and people who must read project documentation*
 
-[![Watch the video: Documents and knowledge (3 min)](../video/10-documenti.en.jpg)](../video/10-documenti.en.mp4)
+[![Watch the video: Documents and knowledge (2:21)](../video/10-documenti.en.jpg)](../video/10-documenti.en.mp4)
 
 ## In this chapter
 
 - Create a page in a space and write it in blocks.
+- Tell a private draft from the first shared version, find its text and export it to PDF or DOCX.
 - Cite requests and applications by their key: they become links with a title.
 - Ask the team to confirm they have read the page.
 - Find the page, read it, comment on a sentence and confirm.
@@ -59,13 +60,9 @@ Davide Costa, the project manager, writes the project page in the "PMO" document
 - Why: The title says what it is: it is what the team will search for. A blank page is enough: he writes the text himself.
 - After: Nothing yet.
 
-**5. He presses "Create and write".**
+**5. He chooses “Create private draft”.**
 
-- Who: Davide.
-- Where: The "Create and write" button.
-- What: The page is created and the block editor opens, ready for the first block.
-- Why: Writing in blocks does not require knowing Markdown; whoever prefers it switches to "Markdown" with the toggle at the top.
-- After: The page has its own key (in the PMO space) and a working version.
+Only Davide can see it. He can reopen it from his drafts. A private draft has no page key and does not appear in shared search.
 
 **6. He writes a section title with "/".**
 
@@ -91,13 +88,9 @@ Davide Costa, the project manager, writes the project page in the "PMO" document
 - Why: The release is the thing the team must not miss.
 - After: The block appears with a label and a coloured border.
 
-**9. He saves the version.**
+**9. He chooses “Share in space”.**
 
-- Who: Davide.
-- Where: The "Save version" button at the top (the version note is optional).
-- What: The page goes back to reading mode.
-- Why: Every save is a version: the history keeps them and they can be compared and restored.
-- After: The page shows the written text.
+Check the PMO space before confirming. Regia assigns a key and creates version 1 for people who can read the page. Formal approval, if required, is a separate step.
 
 **10. He looks at the keys that became links.**
 
@@ -107,15 +100,17 @@ Davide Costa, the project manager, writes the project page in the "PMO" document
 - Why: Readers understand at once what is meant, without searching.
 - After: Each link leads to the item's page.
 
+**Find and download the shared page.** In **Documents → Search documents**, Davide types “instant payments”. You can also search for words in the body. If the page is missing, check its space, sharing status and permissions.
+
+Open the page and choose **Export**. Check the version in the dialog. Choose **PDF** for a reading copy or **DOCX** to edit the text in Word. Both include text, tables, embedded images and links. Comments, separate attachments and private drafts stay out. Check the recipients before sending a copy. Editing a download leaves the version in Regia unchanged.
+
+![DOCX download confirmation with the page and version](../img/10-documenti.en.jpg)
+
 ### 2. Asking for a reading confirmation
 
-**11. He makes the page a controlled document.**
+**11. He chooses “Make it controlled”.**
 
-- Who: Davide.
-- Where: The "Make it controlled" button (in the "Draft" banner).
-- What: In the window he keeps "Controlled page", picks Andrea Fontana as reviewer and Chiara Russo as approver, then "Save". The periodic review stays "Every 12 months".
-- Why: A reading confirmation can only be asked for controlled documents, because it counts as audit evidence. At least one reviewer and one approver are needed, and whoever sends for review cannot approve.
-- After: The page shows "Controlled", the working version and "In effect: no approved version"; the "Reading confirmation" section appears.
+On the shared page Davide searches for Andrea Fontana under **Reviewers** and Chiara Russo under **Approvers**, then saves. Set a periodic review only if required. A reading confirmation records who read a version. Approval requires a separate decision.
 
 **12. He presses "New campaign".**
 
@@ -129,7 +124,7 @@ Davide Costa, the project manager, writes the project page in the "PMO" document
 
 - Who: Davide.
 - Where: The "Name (optional)" field, "Version to read", "Due by" (+7 days), "Who must read" > "People".
-- What: Name: "Read: instant payments project page". Version: working v2. Deadline: one week. Audience: Anna Moretti, the developer.
+- What: Name: "Read: instant payments project page". Version: shared v1. Deadline: one week. Audience: Anna Moretti, the developer.
 - Why: A deadline and a clear name tell readers what to do and by when. The audience can be people, groups or roles.
 - After: Under the audience, Regia says how many people will get the request (and who is left out because they cannot read the space).
 
@@ -200,6 +195,18 @@ The flow shown is the example's: in Regia the space, the permissions and the way
 - People who cannot read the space do not get the request either: the campaign preview says so.
 - A controlled document counts as evidence: the approved version stays in effect while the next one is written.
 - Some labels of the controlled-document interface (for example "Invia in revisione") stay in Italian even with the English interface.
+
+## Documents required by a project
+
+Open **Documents** in the [project](04-progetti.md) and check the phase, author and approval requirement. With an approver, follow the controlled document process. Otherwise the author marks the document complete. Check the documents and versions you can read before exporting the project file to PDF or DOCX. The same visibility rules apply.
+
+A Business user assigned as author can open the document from the portal, write and submit it, then use the reviewer's notes to revise it if returned. Access applies only to that assigned page while the plan requires it. It grants no access to the rest of the space or to approval decisions.
+
+## Including acceptance results in the minutes
+
+In the editor choose **Insert release note**, enter the change key and select **Check change**. Compare reported versions with planned ones. Use the preview for a provisional update. To document a decision, select the [certification](06-rilasci-sicurezza.md) you reviewed. Check its version and fingerprint before choosing **Insert release data**.
+
+In a project document you can also include results from the project’s [test cycles](07-test.md). The summary is dated. A new run leaves the saved minutes unchanged. Check who can read the page before sharing it.
 
 ## Learn more
 

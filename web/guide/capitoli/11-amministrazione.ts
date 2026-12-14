@@ -6,8 +6,8 @@ const F: Film = {
   chapter: 11,
   title: { en: "People, roles and processes", it: "Persone, ruoli e processi" },
   intro: {
-    en: "A new colleague joins the mobile team and, above a threshold, finance must sign too. How an administrator sets it up.",
-    it: "Una persona nuova entra nel team mobile e, sopra una soglia, serve anche la firma della finanza. Come lo imposta chi amministra.",
+    en: "Check roles, set a joint approval threshold and verify the portal through user simulation.",
+    it: "Verifica i ruoli, imposta una soglia per la firma congiunta e controlla il portale in simulazione.",
   },
   points: {
     en: ["Invite a person and give them a role", "Decide who approves, and above which amount", "Processes, fields and modules", "The audit log and going back to a version"],
@@ -68,16 +68,17 @@ film(F, async (s) => {
     await s.click(panel.getByRole("checkbox", { name: /^Tecnologia/ }));
   });
   await s.step({
-    en: "Invite sends him a link, valid for seven days. He joins once he accepts; until then the account stays dormant.",
-    it: "«Invita» gli manda un link, valido sette giorni. Entra quando lo accetta; fino ad allora l'account resta dormiente.",
+    en: "Invite creates a single-use link. Share it privately. We stop here before generating it.",
+    it: "«Invita» crea un link monouso da consegnare in privato. Qui ci fermiamo prima di generarlo.",
   }, async () => {
-    await s.click(s.page.getByRole("button", { name: s.t("Invite", "Invita"), exact: true }));
+    await s.spot(s.page.getByRole("button", { name: s.t("Invite", "Invita"), exact: true }));
     await s.settle();
   });
   await s.step({
     en: "The Roles tab lists the system roles, each with a sentence saying what it allows.",
     it: "La scheda «Ruoli» elenca i ruoli di sistema, ognuno con una frase che dice che cosa permette.",
   }, async () => {
+    await s.page.goto("/configurazione/persone");
     await s.click(s.page.getByRole("tab", { name: s.t("Roles", "Ruoli"), exact: true }));
     await s.settle();
   });
@@ -88,6 +89,11 @@ film(F, async (s) => {
     const row = s.page.getByText(/^Finanza$/).first();
     await mid(row);
     await s.spot(row.locator("xpath=ancestor::*[self::li or self::tr or self::div][2]"));
+  });
+
+  await s.step({ en: "Who does what shows who can work in each module and where only Admin can act.", it: "«Chi fa cosa» indica chi può operare in ciascun modulo e dove può intervenire solo Admin." }, async () => {
+    await s.click(s.page.getByRole("tab", { name: s.t("Who does what", "Chi fa cosa"), exact: true }));
+    await s.spot(s.page.getByTestId("compito-element_write"));
   });
 
   // ---- 2. Chi approva
@@ -105,6 +111,8 @@ film(F, async (s) => {
     it: "Prendiamo i trasferimenti di budget: fino a 10.000 € non firma nessuno, sopra firma la PMO. Lo gestisce la Finanza.",
   }, async () => {
     await mid(transfers);
+    const toggle = transfers.getByTestId("chi-approva-apri");
+    if (await toggle.getAttribute("aria-expanded") === "false") await s.click(toggle);
     await s.spot(transfers);
   });
   await s.step({
@@ -168,6 +176,8 @@ film(F, async (s) => {
     await s.click(cambia.getByRole("button", { name: s.t("Publish", "Pubblica"), exact: true }));
     await s.settle();
     await mid(transfers);
+    const toggle = transfers.getByTestId("chi-approva-apri");
+    if (await toggle.getAttribute("aria-expanded") === "false") await s.click(toggle);
     await s.spot(transfers);
   });
 
@@ -244,6 +254,23 @@ film(F, async (s) => {
     const h = s.page.getByRole("heading", { name: s.t("What needs a second approval", "Cosa passa dalla seconda approvazione") });
     await mid(h);
     await s.spot(h.locator("xpath=ancestor::section[1]"));
+  });
+  await s.step({ en: "To check the Business portal, Admin opens user simulation and checks Luca’s roles.", it: "Per verificare il portale Business, Admin apre la simulazione e controlla i ruoli di Luca." }, async () => {
+    await s.click(s.page.getByTestId("simula-apri"));
+    const panel = s.page.getByTestId("simula-finestra");
+    await s.type(panel.getByRole("searchbox"), "Luca Neri");
+    await s.click(panel.getByTestId("simula-persona").filter({ hasText: "Luca Neri" }));
+    await s.spot(panel.getByTestId("simula-scheda").filter({ visible: true }));
+    await s.photo();
+  });
+  await s.step({ en: "During simulation Luca’s permissions apply. Actions are real and the audit log records both people.", it: "In simulazione valgono i permessi di Luca. Le azioni sono reali e il registro identifica entrambi." }, async () => {
+    await s.click(s.page.getByTestId("simula-entra").filter({ visible: true }));
+    await s.page.waitForURL(/portale/);
+    await s.spot(s.page.getByTestId("simula-barra"));
+  });
+  await s.step({ en: "End simulation to return to full Admin access.", it: "Esci dalla simulazione per tornare alla piena operatività di Admin." }, async () => {
+    await s.click(s.page.getByTestId("simula-torna"));
+    await s.page.getByTestId("simula-apri").waitFor();
   });
   await s.step({
     en: "The audit log records who changed what and when, in plain sentences. Here are the changes just made.",

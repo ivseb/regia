@@ -1,13 +1,13 @@
 # A first look at Regia
 
-*Chapter 1 · 3 minutes · for anyone using Regia for the first time*
+*Chapter 1 · Video 2:38 · for anyone using Regia for the first time*
 
-[![Watch the video: A first look at Regia (3 min)](../video/01-primo-sguardo.en.jpg)](../video/01-primo-sguardo.en.mp4)
+[![Watch the video: A first look at Regia (2:38)](../video/01-primo-sguardo.en.jpg)](../video/01-primo-sguardo.en.mp4)
 
 ## In this chapter
 
 - Know where to start: To do tells you what is waiting for you, why, and which button does it.
-- Find things: the menu grouped by area, «Show the whole menu», and «Search or go to…» (⌘K).
+- Find things: the menu grouped by area, «Show the whole menu», and «Search all of Regia» (Ctrl+K or ⌘K).
 - Read the page of an item: phases, «What do I do now», people and roles, links.
 - Meet the helpers: «+ Create», Activity, «How Regia works», theme and language.
 
@@ -23,24 +23,19 @@ It is the first day on Regia for two people at Demo S.p.A. Sara Villa is a deman
 
 Both need to learn quickly where to look. The thread of the video is the request **"Instant payments in the mobile app"** (in the video, a request created for the demonstration): customers ask for it every week and competitors already offer it. The request has been approved, a project was born from it, and the Mobile team has a story assigned to Anna: "Conferma del bonifico istantaneo".
 
-Marta Ferri, the sponsor, also appears: she only approves, and shows that the menu changes from person to person. The one thing to take away: **Regia shows you what concerns you**, and from any page you can climb back to the request where it all began.
+Marta Ferri, the sponsor, also appears: she decides on this request, and shows that the menu changes from person to person. The one thing to take away: **Regia shows you what concerns you**, and from any page you can climb back to the request where it all began.
 
 ## What the video shows, step by step
 
 ### 1. Sara: To do and search
 
-**Step 1. Regia opens on To do.**
-- Who: Sara Villa. Where: **To do**, the first menu entry and the landing page.
-- At the top, a box reads "In Regia you are: Demand manager and Member of the Comitato investimenti". It says which profiles Regia sees for her, worked out from her real roles, with a link for each («Open requests»).
-- Why: a newcomer does not need to know where to go; the page tells them.
+**Step 1. Open your profiles in To do.** Sara expands the row showing her roles. Each profile links to the relevant work, such as requests for the demand manager. Portal-only users start in the [Business portal](02-richieste.md).
 
-**Step 2. The cards of what is waiting for her.**
-- Below, in sections («Requests to move forward», «Assessments», «My team's impacts»…): each card shows the key, the title, how long it has been waiting and the button to act, for example **Prendi in carico** next to **Open**. If a move is blocked the button is greyed out and says what is missing.
-- Why: people who decide or work do not hunt for work, they find it here with the right button.
+**Step 2. Choose where to start.** The panel suggests up to three priorities. Open **How we prioritise** to see how Regia ranks them. Critical and overdue items come before today’s work. Items waiting on other people remain separate. Expand the requests section and choose **Show all** if needed. Sara can take ownership from the card.
 
-**Step 3. «Search or go to…» (⌘K).**
-- Where: the field at the top left, or ⌘K. Sara types the key of the request (for example DEM-124) and the result appears with its phase; **Enter** opens it.
-- Why: every item has a short key, and search also reaches pages and actions (for example «New request»), with no menu in between.
+**Step 3. Search all of Regia.** Enter a key or at least two characters. Use the arrow keys and **Enter** to open a result. **Shift+Enter** or **Open results and filters** opens the full search. Narrow the scope and open the request title. **Esc** closes quick search. If an item is missing, check the filter, active organisation and access rights.
+
+![Global search by key with a scope filter and the matching request](../img/01-primo-sguardo.en.jpg)
 
 **Step 4. The request page: the phases.**
 - The page opens on the **Path** panel: the phases of the process in a row and the one the request is in, today «Pianificazione». A box says a project has already been born.
@@ -81,7 +76,7 @@ Marta Ferri, the sponsor, also appears: she only approves, and shows that the me
 - Where: the **Links** panel on the right. The story has a parent: the epic "Instant payments in the mobile app · App mobile clienti: bonifico istantaneo".
 
 **Step 13. Climbing the chain.**
-- Anna clicks the epic, then the work package, then the project: every page links upward.
+- Anna expands **Links** and opens the epic. Its origin names the work package and links to the project.
 - Why: from a story you reach the project and from there the request, to understand why you are working on it.
 
 **Step 14. From the project to the request.**

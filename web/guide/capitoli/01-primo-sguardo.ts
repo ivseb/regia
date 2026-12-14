@@ -89,7 +89,7 @@ async function prepare(title: string) {
   await call(admin, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Proposto" });
   await call(admin, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Accettato" });
   const epic = (await call(admin, "GET", `/api/v1/plan-items/${wp.key}`)).epics[0].key as string;
-  const story = await call(admin, "POST", `/api/v1/work/spaces/${team.space_key}/items`, { type: "story", title: "Conferma del bonifico istantaneo", parent: epic });
+  const story = await call(admin, "POST", `/api/v1/work/spaces/${epic.split("-")[0]}/items`, { type: "story", title: "Conferma del bonifico istantaneo", parent: epic });
   await call(admin, "PUT", `/api/v1/work/elements/${story.key}/assignee`, { member_id: id("Anna Moretti") });
   for (const c of [admin, dm, sp]) await c.dispose();
   return { request: req.key as string, project: prj.key, wp: wp.key as string, epic, story: story.key as string };
@@ -120,7 +120,17 @@ film(F, async (s) => {
     en: "Sara Villa is a demand manager. Regia opens on To do, and a box says who Regia thinks she is.",
     it: "Sara Villa è demand manager. Regia si apre su «Da fare» e un riquadro dice chi è lei per Regia.",
   }, async () => {
+    await s.click(s.page.getByTestId("chi-sei"));
     await s.spot(s.page.getByTestId("chi-sei"));
+  });
+  await s.step({
+    en: "Where to start suggests up to three priorities. Open the explanation to see what comes first.",
+    it: "«Da dove iniziare» propone fino a tre priorità. Apri la spiegazione per capire cosa viene prima.",
+  }, async () => {
+    const focus = s.page.getByRole("complementary", { name: s.t("Where to start", "Da dove iniziare") });
+    await s.click(focus.locator("summary"));
+    await mid(focus);
+    await s.spot(focus);
   });
   await s.step({
     en: "Below, what is waiting for her: each card says what, since when, and has the button to do it.",
@@ -131,20 +141,30 @@ film(F, async (s) => {
     await s.spot(first);
   });
   await s.step({
-    en: "To reach any item, press ⌘K and type its key. She wants the instant payments request.",
-    it: "Per arrivare a un elemento basta ⌘K e la sua chiave. Lei cerca la richiesta dei bonifici istantanei.",
+    en: "Open global search with Ctrl+K or ⌘K. Sara enters the request key.",
+    it: "Ctrl+K o ⌘K apre la ricerca globale. Sara digita il codice della richiesta.",
   }, async () => {
     await s.page.evaluate(() => window.scrollTo(0, 0));
-    await s.click(s.page.getByRole("button", { name: s.t("Search or go to…", "Cerca o vai a…") }).first());
+    await s.click(s.page.getByRole("button", { name: /Search all of Regia|Cerca in tutta Regia/ }).first());
     await s.type(palette().getByRole("combobox"), d.request);
     await palette().getByRole("option", { name: new RegExp(d.request) }).first().waitFor();
     await s.spot(palette().getByRole("option", { name: new RegExp(d.request) }).first());
   });
   await s.step({
+    en: "Open results and filters to narrow the search to content you can access in this organisation.",
+    it: "Apri risultati e filtri per restringere la ricerca ai contenuti che puoi vedere in questa organizzazione.",
+  }, async () => {
+    await s.click(s.page.getByRole("button", { name: /Open results and filters|Apri risultati e filtri/ }));
+    await s.page.waitForURL(/\/cerca/);
+    await s.page.getByRole("link", { name: title, exact: true }).first().waitFor();
+    await s.spot(s.page.locator("main").getByRole("combobox").first());
+    await s.photo();
+  });
+  await s.step({
     en: "The request opens. Its phases run across the top: today it is in Pianificazione, and a project was born.",
     it: "Si apre la richiesta. In alto le sue fasi: oggi è in Pianificazione ed è già nato un progetto.",
   }, async () => {
-    await s.press("Enter");
+    await s.click(s.page.getByRole("link", { name: title, exact: true }).first());
     await s.page.waitForURL(new RegExp(`/e/${d.request}`));
     await s.settle();
     await s.spot(s.page.getByRole("region", { name: s.t("Path", "Percorso"), exact: true }));
@@ -167,8 +187,8 @@ film(F, async (s) => {
   // ---- Marta, sponsor: un menu più corto
   await s.login("sponsor", "/da-fare");
   await s.step({
-    en: "Marta Ferri, the sponsor, only approves. Her menu shows just the areas she needs, grouped by area.",
-    it: "Marta Ferri, lo sponsor, approva soltanto. Il suo menu mostra solo le aree che le servono, raggruppate.",
+    en: "Marta Ferri signs as sponsor. Her menu reflects her roles.",
+    it: "Marta Ferri firma come sponsor. Il suo menu riflette i ruoli che ricopre.",
   }, async () => {
     await s.spot(nav);
   });
@@ -189,6 +209,7 @@ film(F, async (s) => {
     en: "Now Anna Moretti, a developer. Same page, different person: Regia shows her own roles and her team's work.",
     it: "Ora Anna Moretti, sviluppatrice. Stessa pagina, persona diversa: Regia mostra i suoi ruoli e il lavoro del suo team.",
   }, async () => {
+    await s.click(s.page.getByTestId("chi-sei"));
     await s.spot(s.page.getByTestId("chi-sei"));
   });
   await s.step({
@@ -196,7 +217,7 @@ film(F, async (s) => {
     it: "Ha una story assegnata. Preme ⌘K e scrive la chiave per andarci subito.",
   }, async () => {
     await s.page.evaluate(() => window.scrollTo(0, 0));
-    await s.click(s.page.getByRole("button", { name: s.t("Search or go to…", "Cerca o vai a…") }).first());
+    await s.click(s.page.getByRole("button", { name: /Search all of Regia|Cerca in tutta Regia/ }).first());
     await s.type(palette().getByRole("combobox"), d.story);
     await palette().getByRole("option", { name: new RegExp(d.story) }).first().waitFor();
     await s.press("Enter");
@@ -215,13 +236,15 @@ film(F, async (s) => {
   }, async () => {
     const links = s.page.getByRole("complementary").getByText(s.t("Links", "Collegamenti")).first();
     await mid(links);
-    await s.spot(links.locator("xpath=ancestor::details[1]"));
+    const box = links.locator("xpath=ancestor::details[1]");
+    if (!await box.evaluate((e) => (e as HTMLDetailsElement).open)) await s.click(box.locator("summary"));
+    await s.spot(box);
   });
   await s.step({
-    en: "She follows the links upward: the epic, its work package, the project.",
-    it: "Segue i collegamenti verso l'alto: l'epic, il suo work package, il progetto.",
+    en: "The epic names the work package and links back to the project.",
+    it: "Dalla story apre l’epic, che indica il work package e rimanda al progetto.",
   }, async () => {
-    for (const [key, pause] of [[d.epic, 900], [d.wp, 900], [d.project, 1200]] as const) {
+    for (const [key, pause] of [[d.epic, 900], [d.project, 1200]] as const) {
       await s.click(s.page.getByRole("link", { name: new RegExp(`^${key}`) }).first());
       await s.page.waitForURL(new RegExp(`/e/${key}`));
       await s.settle();
@@ -260,6 +283,7 @@ film(F, async (s) => {
   }, async () => {
     await s.page.goto("/da-fare");
     await s.settle();
+    if (await s.page.getByTestId("chi-sei").getAttribute("aria-expanded") === "false") await s.click(s.page.getByTestId("chi-sei"));
     await s.click(s.page.getByTestId("chi-sei").getByRole("button", { name: s.t("How Regia works", "Come funziona Regia") }));
     await s.spot(s.page.getByTestId("visita-guidata"));
   });

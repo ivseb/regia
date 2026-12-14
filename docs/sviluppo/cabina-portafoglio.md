@@ -18,6 +18,20 @@ L'origine, in ordine: stanziamento dell'area e del periodo (`allocation`), eserc
 
 Tabella `portfolio_scenarios` (migrazione 0059, RLS come le vicine). Uno scenario è nome + linea di taglio + budget (+ le chiavi delle richieste dentro al salvataggio). Il confronto rivaluta ogni linea sulla graduatoria di oggi. `POST/DELETE /api/v1/portfolio/scenarios` richiede `portfolio.admin`; al massimo 20 per tenant, un nome già usato sostituisce lo scenario.
 
+### Simulare uno spostamento
+
+`SimulaPortafoglio.tsx` parte dalle chiavi comprese nel taglio e aggiunge la richiesta scelta se esterna. `simulazione.ts` proietta lo spostamento in settimane e ne segue i successori nel perimetro. I conflitti e le dipendenze incerte vanno verificati prima di ripianificare. Il salvataggio passa `item_keys` e il riepilogo opzionale `simulation` di `internal/modules/portfolio/scenario.go`, con richiesta, scarto, sovraccarico, conflitti e date. La simulazione non scrive sulle richieste e non cambia la graduatoria.
+
+## Misurare il risultato
+
+La scheda **Benefici e risultati** usa `GET` e `POST /api/v1/elements/{id}/outcome`. Il percorso di prova riproduce le azioni di `Benefici.tsx`.
+
+1. Con `plan` registra indicatore, unità, fonte, valore iniziale, obiettivo e responsabile. Se manca una data manuale, verifica la prima consegna in produzione collegata. Può coprire solo parte della richiesta.
+2. Leggi i promemoria da `GET /api/v1/portfolio/checkpoints`. Con `measure` usa la revisione corrente del piano, una scadenza maturata a 30, 60 o 90 giorni, il valore e l’evidenza. Verifica anche il rifiuto di una misura anticipata.
+3. Controlla `approval_id` sulla rilevazione. Se presente, l’esito passa per **Approvazioni** e il percorso diretto `decide` viene respinto. La [regola sui benefici](chi-approva.md) riguarda le nuove rilevazioni.
+
+Per seguire l’esempio della demo vedi [Portafoglio e budget](../guide/03-portafoglio-budget.md).
+
 ## Pacchetto della seduta
 
 `GET /api/v1/portfolio/sedute/{id}/pacchetto`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/cabina-print.css`.

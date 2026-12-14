@@ -1,8 +1,8 @@
 # Il lavoro dei team: board, sprint e ore
 
-*Capitolo 5 · 2 minuti · per team lead, sviluppatori e chiunque debba segnare le ore*
+*Capitolo 5 · Video 1:51 · per team lead, sviluppatori e chiunque debba segnare le ore*
 
-[![Guarda il video: Il lavoro dei team (2 min)](video/05-lavoro-dei-team.it.jpg)](video/05-lavoro-dei-team.it.mp4)
+[![Guarda il video: Il lavoro dei team (1:51)](video/05-lavoro-dei-team.it.jpg)](video/05-lavoro-dei-team.it.mp4)
 
 ## In questo capitolo
 
@@ -82,7 +82,7 @@ Il team ha due settimane per consegnare la prima parte. Paolo deve decidere che 
     - *Perché:* sa che cosa viene dopo, senza cercare tra le board.
    - *Dopo:* ogni riga ha il collegamento **Ore** per segnare il tempo senza aprire la story.
 11. **Il foglio della settimana**
-    - *Dove:* **Delivery → Tempo**.
+    - *Dove:* **Delivery → Timesheet**.
     - *Che cosa vede:* la story «Schermata di conferma del bonifico» è già nel foglio, con le tre ore nel giorno in cui le ha registrate.
     - *Perché:* le ore segnate sulla story e quelle del foglio sono le stesse: non vanno scritte due volte.
 12. **Un'altra riga**
@@ -99,15 +99,23 @@ Il team ha due settimane per consegnare la prima parte. Paolo deve decidere che 
     - *Che cosa fa:* Paolo riapre la board e preme **Impostazioni**.
     - *Perché:* colonne, limiti e regole sono quelli di questo team, non sono fissi nel prodotto: da qui si regolano i limiti di lavoro in corso.
 
+## Che cosa uscirà con la versione
+
+Dal backlog o dalla board espandi **Rilascio previsto**. Se il controllo manca, verifica che il modulo sia visibile e che ci sia un piano aperto. Filtra le schede del piano di origine, seleziona quelle da spostare e scegli la destinazione. Trascinare una scheda su un piano aggiunge un collegamento. Se volevi rinviarla, controlla che non sia rimasta anche nel piano iniziale.
+
+Chiudere una story aggiorna il lavoro fatto. Per sapere se è uscita, segui il collegamento al [rilascio](06-rilasci-sicurezza.md) e controlla l’inclusione nella versione e l’ambiente di installazione.
+
+![Backlog del team Mobile con Rilascio previsto aperto](img/05-lavoro-dei-team.it.jpg)
+
 ## Si può configurare
 
 Il processo del video è **quello di questo esempio**: Regia lo lascia all'organizzazione. Ciò che è davvero configurabile, per questo argomento:
 
-- **Le colonne della board**: nome, colore, limite di lavoro in corso (WIP), quali fasi del processo ci stanno dentro, anche per tipo. Si cambiano per team in **Tempo → Team e capacità**, partendo da un modello (Scrum, Kanban, Supporto).
+- **Le colonne della board**: nome, colore, limite di lavoro in corso (WIP), quali fasi del processo ci stanno dentro, anche per tipo. Si cambiano per team in **Timesheet → Team e capacità**, partendo da un modello (Scrum, Kanban, Supporto).
 - **I limiti WIP**: le **Impostazioni** della board fissano il limite di ogni colonna; la colonna si evidenzia quando è superato.
 - **Le fasi di story, task e bug** (e quindi quali passaggi sono permessi e con quali regole): nell'editor dei processi, sotto **Configurazione → Tipi**.
 - **Con o senza sprint**: un team a flusso continuo non usa gli sprint e la board non li mostra.
-- **Le regole del tempo**: in **Tempo → Regole** si decide se ogni settimana va inviata e approvata, e da chi (il responsabile del team della persona, una persona precisa o un amministratore).
+- **Le regole del tempo**: in **Timesheet → Regole** si decide se ogni settimana va inviata e approvata, e da chi (il responsabile del team della persona, una persona precisa o un amministratore).
 - **I campi** delle story (per esempio i punti) e le **automazioni**: sotto **Configurazione → Campi** e **Configurazione → Automazioni**.
 
 Chi può cambiare che cosa dipende dai ruoli: le impostazioni dell'organizzazione sono dell'amministratore, quelle del team di chi lo gestisce.

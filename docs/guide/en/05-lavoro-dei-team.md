@@ -1,8 +1,8 @@
 # Team work: board, sprints and time
 
-*Chapter 5 · 2 minutes · for team leads, developers and anyone who logs hours*
+*Chapter 5 · Video 1:50 · for team leads, developers and anyone who logs hours*
 
-[![Watch the video: Team work (2 min)](../video/05-lavoro-dei-team.en.jpg)](../video/05-lavoro-dei-team.en.mp4)
+[![Watch the video: Team work (1:50)](../video/05-lavoro-dei-team.en.jpg)](../video/05-lavoro-dei-team.en.mp4)
 
 ## In this chapter
 
@@ -80,7 +80,7 @@ The team has two weeks to deliver the first slice. Paolo has to decide what goes
     - *Why:* she knows what comes next without searching the boards.
     - *What changes:* each row has an **Hours** link to log time without opening the story.
 11. **The weekly timesheet**
-    - *Where:* **Delivery → Time**.
+    - *Where:* **Delivery → Timesheet**.
     - *What she sees:* the story "Transfer confirmation screen" is already in the grid, with the three hours on the day she logged them.
     - *Why:* hours logged on the story and hours in the timesheet are the same thing: you never write them twice.
 12. **Another row**
@@ -97,15 +97,23 @@ The team has two weeks to deliver the first slice. Paolo has to decide what goes
     - *What he does:* Paolo opens the board again and presses **Settings**.
     - *Why:* columns, limits and rules are this team's own, not fixed in the product: this is where the work-in-progress limits are set.
 
+## What will ship with the version
+
+Expand **Target release** in the backlog or on the board. If it is missing, check module visibility and whether there is an open plan. Filter by the source plan, select the cards to move and choose the destination. Dragging a card onto a plan adds a link. If you meant to defer it, check whether it is still on the original plan.
+
+Closing a story updates work progress. To check delivery, open its [release](06-rilasci-sicurezza.md) and verify inclusion in the version and the installation environment.
+
+![Mobile team backlog with Target release expanded](../img/05-lavoro-dei-team.en.jpg)
+
 ## You can configure this
 
 The process in the video is **the one of this example**: Regia leaves it to the organisation to shape. What is really configurable for this topic:
 
-- **The board's columns**: name, colour, work-in-progress (WIP) limit, which process phases sit in each column, even by type. You change them per team in **Time → Teams and capacity**, starting from a model (Scrum, Kanban, Support).
+- **The board's columns**: name, colour, work-in-progress (WIP) limit, which process phases sit in each column, even by type. You change them per team in **Timesheet → Teams and capacity**, starting from a model (Scrum, Kanban, Support).
 - **WIP limits**: the board's **Settings** set each column's limit; the column is highlighted when it is exceeded.
 - **The phases of stories, tasks and bugs** (and so which transitions are allowed and under which rules): in the process editor, under **Configuration → Types**.
 - **With or without sprints**: a continuous-flow team does not use sprints and its board does not show them.
-- **Time rules**: in **Time → Rules** you decide whether every week must be submitted and approved, and by whom (the person's team lead, a specific person or an administrator).
+- **Time rules**: in **Timesheet → Rules** you decide whether every week must be submitted and approved, and by whom (the person's team lead, a specific person or an administrator).
 - **Story fields** (for example the points) and **automations**: under **Configuration → Fields** and **Configuration → Automations**.
 
 Who can change what depends on roles: organisation settings belong to the administrator, team ones to whoever manages the team.

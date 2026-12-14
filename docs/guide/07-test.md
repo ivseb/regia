@@ -1,8 +1,8 @@
 # Test: casi, piani ed esecuzione
 
-*Capitolo 7 · 10 minuti · per chi collauda e per chi coordina i test*
+*Capitolo 7 · Video 2:10 · per chi collauda e per chi coordina i test*
 
-[![Guarda il video: Test, casi, piani ed esecuzione (2 min)](video/07-test.it.jpg)](video/07-test.it.mp4)
+[![Guarda il video: Test, casi, piani ed esecuzione (2:10)](video/07-test.it.jpg)](video/07-test.it.mp4)
 
 Demo S.p.A. è una banca. Il rilascio «App mobile 3.2.0» porta i bonifici istantanei nell'app per i clienti. Prima che esca, il team di test deve provare che funzionano, e anche che si fermano nel modo giusto quando un cliente supera il limite giornaliero. In questo capitolo segui quel collaudo, dal caso di test scritto al difetto aperto.
 
@@ -44,11 +44,15 @@ Nel video agisce una sola persona, con l'accesso di amministrazione, che vale si
 
 ### Pianificare il ciclo
 
-7. **Apri la scheda «Cicli» e cerca il numero di change.** Si scrive nel campo di ricerca e si preme Invio: è l'identificativo più preciso, perché due cicli possono avere lo stesso nome. Il ciclo «Collaudo dei bonifici istantanei» (versione 3.2.0, ambiente «collaudo») c'è già. Se non ci fosse si crea con **Nuovo ciclo**: nome, applicazione, versione, ambiente e **Numero di change**.
-8. **Apri il ciclo.** Il **Numero di change** lega il ciclo alla certificazione del rilascio. *Perché:* è così che l'esito dei test arriva a chi approva la change, senza ricopiarlo a mano. La pagina mostra la percentuale eseguita e il caso già superato dal collega.
+7. **Apri il [rilascio](06-rilasci-sicurezza.md) e scegli «Verifica UAT · 3.2.0».** Il collegamento apre i cicli di accettazione filtrati per il componente. Se parti da **Test → Cicli**, controlla gli stessi filtri.
+8. **Apri il ciclo.** Verifica applicazione, versione, ambiente e numero di change. Una firma sulla 3.1.0 non copre la 3.2.0 dello stesso change. Per una versione diversa crea un ciclo e riusa il piano.
 9. **Premi «Pianifica casi».** Scegli lo spazio «App mobile», **Tutti i casi di una cartella**, la cartella del rilascio e **Aggiungi al ciclo**. Regia aggiunge anche le sottocartelle e salta i casi obsoleti e quelli già presenti: il caso del collega resta com'è, con il suo esito. Ora i **Casi pianificati** sono tre.
 
 ### Eseguire il caso e aprire il difetto
+
+**Controlla le revisioni prima di eseguire.** Espandi **Stato attuale dei casi**. Se il caso è in bozza o è cambiato, confronta i passi con il comportamento atteso per questa versione. Chiedi la revisione prevista dal team. Ogni esecuzione conserva i passi usati, anche dopo una modifica del caso.
+
+![Revisioni dei casi pianificati per il collaudo](img/07-test.it.jpg)
 
 10. **Premi «Esegui» sul caso oltre il limite.** L'esecuzione copia i passi della versione attuale e li presenta uno alla volta.
 11. **Segna il primo passo «Superato».** Il modulo del bonifico si apre come previsto. Per ogni passo gli esiti sono **Superato**, **Fallito**, **Bloccato** e **N/A**.

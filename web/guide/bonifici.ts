@@ -66,7 +66,7 @@ async function budgetGuide(admin: APIRequestContext, key: string) {
   let fy = ov.fiscal_years.find((f) => f.name === "Guide pratiche")?.id;
   if (!fy) fy = (await call<{ id: string }>(admin, "POST", "/api/v1/finance/fiscal-years", { name: "Guide pratiche", start_date: "9500-01-01", end_date: "9500-12-31" })).id;
   const cat = (ov.categories.find((c) => c.code === "CONS") ?? ov.categories[0]).id;
-  const b = await call<{ id: string }>(admin, "POST", "/api/v1/finance/budgets", { element: key, fiscal_year_id: fy, note: "Budget delle guide", lines: [{ cost_category_id: cat, amount_cents: 1_000_000 }] });
+  const b = await call<{ id: string }>(admin, "POST", "/api/v1/finance/budgets", { element: key, fiscal_year_id: fy, note: "Budget delle guide", lines: [{ cost_category_id: cat, amount_cents: 4_500_000 }] });
   const sent = await call<{ status: string }>(admin, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
   if (sent.status !== "approved") {
     const sp = (await apiAs(pw, BASE, "sponsor")).req;
@@ -96,7 +96,7 @@ export async function progettoBonifici(s: Studio) {
   await rich.dispose();
   const dm = (await apiAs(pw, BASE, "dm")).req;
   await advance(dm, id, "Triage", "Valutazione");
-  await call(dm, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 4_000_000, estimate_high_cents: 4_500_000 });
   await advance(dm, id, "Prioritizzazione");
   const app = async (code: string) => (await call<any>(dm, "GET", `/api/v1/architecture/applications?q=${code}`)).items.find((a: { code: string }) => a.code === code).id as string;
   await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("APP-MOB"), change_kind: "change", estimate_effort_days: 40 });

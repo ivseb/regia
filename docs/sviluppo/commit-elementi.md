@@ -63,12 +63,13 @@ ha ancora nessuna metrica (`RecomputeDoraIfEmpty`); un errore è solo un avviso 
 
 ## Rilascio → elementi
 `GET /api/v1/devsecops/releases/{id}` e la pagina `/rilasci/$id` (link da «Ultimi rilasci» in `/devsecops`
-e dal blocco «Codice»). File: `release_items.go`, `web/src/pages/Rilascio.tsx`.
+e dal blocco «Codice»). Dal menu apri **Rilasci → Pianificazione** e cerca la versione. Vedi `release_items.go`, `scope.go` e `web/src/pages/Rilascio.tsx`.
+
 - **Finestra** `(from, to]` sul servizio e sull'ambiente del rilascio. `to` è il primo deploy riuscito di
   questa versione nell'ambiente (o la data del rilascio, se viene prima): un gemello ridistribuito dopo
   non allarga la finestra. `from` è l'ultimo deploy riuscito (o rilascio) di un'**altra** versione prima
   di `to`; senza, la finestra è aperta (primo rilascio del servizio in quell'ambiente).
-- **Elementi**: quelli con commit di quel servizio nella finestra, con tipo, stato, numero di commit e
+- **Candidati** individuati dai commit del servizio nella finestra, con tipo, stato, numero di commit e
   `continues` (ha commit successivi: il lavoro prosegue). Tetto 500. Chi non legge un elemento
   (`CanRead`) non lo vede: resta solo il numero (`hidden`).
 - **Gruppi delle note** (`noteGroup`, dal tipo): novità (story, epic, feature, change_request,
@@ -78,6 +79,14 @@ e dal blocco «Codice»). File: `release_items.go`, `web/src/pages/Rilascio.tsx`
 - **Riscrivi per il business** (`POST /api/v1/ai/release-notes`, `internal/ai/release_notes.go`): con la
   funzione Bozze accesa. Il client manda solo l'id del rilascio e le indicazioni; gli elementi li legge il
   server con la visibilità di chi chiede. È una proposta: si copia, si scarica o si scarta, non si salva.
+
+### Contenuto dichiarato e prove
+
+`withInclusion` in `internal/modules/devsecops/scope.go` completa i candidati con la distinta e le attestazioni visibili per il contenuto corrente. In `contract.Release` il puntatore `IncludedKeys` distingue una lista esplicitamente vuota dall’assenza del campo. Mantieni questa distinzione nelle integrazioni con l’[API di rilascio](../devsecops-api.md).
+
+- `manifest` identifica una chiave dichiarata dalla pipeline. `attested` indica la conferma manuale riferita alla stessa impronta del contenuto.
+- Senza distinta, `commit` indica un candidato e `unknown` un elemento ancora da verificare. Con distinta, `absent` indica una chiave mancante senza conferma.
+- Verifica la differenza tra l’anteprima del piano e le note della consegna. Solo le voci dichiarate o confermate vanno nelle note del rilascio dichiarato. Il calcolo cronologico descritto sotto ha uno scopo diverso.
 
 ## «In produzione dal…»
 `GET /api/v1/elements/{ref}/production` (`ProductionOf`). Un elemento con commit è in produzione quando,

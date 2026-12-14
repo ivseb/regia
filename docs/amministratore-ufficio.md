@@ -4,6 +4,12 @@ Chi amministra l'organizzazione (il ruolo «Amministratore del tenant», permess
 
 La regola è una sola e vale ovunque: ogni controllo che direbbe di no a una persona (ruolo sull'elemento, team o gruppo, sezione assegnata, separazione dei compiti, cancello di un passaggio, campo bloccato per fase, scheda chiusa o in approvazione, decisione in seduta, firma di una correzione) lascia passare l'amministratore.
 
+## Firma, riesame e simulazione
+
+Anche per una fase protetta con verifica indipendente, Admin può decidere d’ufficio motivando l’intervento. Per verificare la copertura ordinaria apri [Copertura e responsabilità](chi-fa-cosa.md) nelle schede **Ruoli** o **Gruppi**. Un altro amministratore registra il riesame delle operazioni segnalate senza sospenderne l’effetto.
+
+Durante una [simulazione](simula-utente.md) i comandi seguono i permessi della persona scelta. Esci con **Torna …** prima di intervenire come Admin.
+
 ## Come si vede
 
 - **I pulsanti restano visibili** all'amministratore, invece di sparire. Accanto c'è la frase «Stai agendo d'ufficio, da amministratore, al posto di chi deve farlo» con il nome del team o della persona, per esempio «la compila il team Sicurezza: Giulia Sala».

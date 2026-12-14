@@ -1,8 +1,8 @@
 # Architecture: catalogue, dependencies and diagrams
 
-*Chapter 9 · 3 minutes · for architects and technical leads who need to know what breaks if a system stops*
+*Chapter 9 · Video 2:16 · for architects and technical leads who need to know what breaks if a system stops*
 
-[![Watch the video: Architecture: catalogue, dependencies and diagrams (3 min)](../video/09-architettura.en.jpg)](../video/09-architettura.en.mp4)
+[![Watch the video: Architecture: catalogue, dependencies and diagrams (2:16)](../video/09-architettura.en.jpg)](../video/09-architettura.en.mp4)
 
 ## In this chapter
 
@@ -36,6 +36,8 @@ The work has four moves: register the gateway, declare its dependencies, read th
 - What: The catalogue table: code, application, owner team, criticality, data, asset, stage. The gateway is not there.
 - Why: Everything starts from the catalogue: the map and the diagrams read it and have no data of their own.
 - After: Nothing changes yet: this is the starting point.
+
+In **Capability**, Elena finds the business function and its supporting applications. In **Logical assets** she checks which applications belong to the same service. Before estimating a [request](02-richieste.md), confirm with the owner that the record is current and the links point the right way. If the map lacks a dependency, keep the impact assessment open.
 
 **2. She presses "New application".**
 
@@ -170,6 +172,10 @@ The work has four moves: register the gateway, declare its dependencies, read th
 - What: Gateway, IAM, payments module and database.
 - Why: It is the answer for the team, and for whoever asks again in six months.
 - After: The diagram stays among the saved diagrams.
+
+![C4 diagram showing the gateway and connected systems](../img/09-architettura.en.jpg)
+
+Use the map to identify teams for the [project](04-progetti.md) and applications to check during an [incident](08-rischi-conformita.md).
 
 ## You can configure this
 

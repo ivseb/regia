@@ -1,8 +1,8 @@
 # Rischi, incidenti e conformità
 
-*Capitolo 8 · 12 minuti · per chi gestisce incidenti, rischi e conformità*
+*Capitolo 8 · Video 2:44 · per chi gestisce incidenti, rischi e conformità*
 
-[![Guarda il video: Rischi, incidenti e conformità (3 min)](video/08-rischi-conformita.it.jpg)](video/08-rischi-conformita.it.mp4)
+[![Guarda il video: Rischi, incidenti e conformità (2:44)](video/08-rischi-conformita.it.jpg)](video/08-rischi-conformita.it.mp4)
 
 Dopo il rilascio dell'App mobile 3.2.0, i bonifici istantanei di Demo S.p.A. si sono fermati per 40 minuti. Una storia in tre mani: Stefano Longo, incident manager, classifica l'incidente e legge le scadenze delle notifiche. Federica Gatti, risk manager, registra il rischio che l'incidente ha rivelato. Laura Greco, compliance officer, segue il controllo che lo tiene sotto controllo, e Franco Bassi, l'auditor, legge la revisione degli accessi che ne dà prova.
 
@@ -80,6 +80,14 @@ Dopo la classificazione l'incidente va avanti con i suoi passi: **Prendi in cari
 - **Laura** decide quali controlli sostengono le norme e quali evidenze mancano.
 - **Franco** non decide: legge, e può seguire ogni esito fino alla sua evidenza.
 - Il **titolare del rischio** è una persona precisa, che risponde della scadenza.
+
+### Prova una soglia prima di cambiarla
+
+In **Rischi e incidenti → Configurazione → Matrice**, chi può modificare la matrice sceglie **Modifica** e prova una soglia di attenzione. L’anteprima considera i rischi aperti visibili e usa il valore residuo quando esiste, altrimenti quello inerente. Nel video Federica esce senza salvare.
+
+Se un rischio cambia fascia, apri la scheda e controlla chi decide il trattamento. Conserva separatamente la decisione, l’eventuale scadenza dell’eccezione e la prova che il controllo è stato eseguito. Per esempio, la revisione degli accessi dimostra chi ha verificato i permessi. Per vedere chi può firmare in caso di assenza consulta [Chi approva](11-amministrazione.md).
+
+![Anteprima della soglia sui rischi aperti](img/08-rischi-conformita.it.jpg)
 
 ## Si può configurare
 

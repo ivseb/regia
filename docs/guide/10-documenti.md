@@ -1,12 +1,13 @@
 # Documenti e conoscenza
 
-*Capitolo 10 · 3 minuti · per chi scrive e per chi deve leggere la documentazione di progetto*
+*Capitolo 10 · Video 2:25 · per chi scrive e per chi deve leggere la documentazione di progetto*
 
-[![Guarda il video: Documenti e conoscenza (3 min)](video/10-documenti.it.jpg)](video/10-documenti.it.mp4)
+[![Guarda il video: Documenti e conoscenza (2:25)](video/10-documenti.it.jpg)](video/10-documenti.it.mp4)
 
 ## In questo capitolo
 
 - Creare una pagina in uno spazio e scriverla a blocchi.
+- Distinguere una bozza privata dalla prima versione condivisa, ritrovare il testo ed esportarlo in PDF o DOCX.
 - Citare richieste e applicazioni con la loro chiave: diventano link con titolo.
 - Chiedere al team di confermare di aver letto la pagina.
 - Trovare la pagina, leggerla, commentare una frase e confermare.
@@ -59,13 +60,9 @@ Davide Costa, il project manager, scrive la scheda di progetto nello spazio dei 
 - Perché: Il titolo dice che cos'è: è ciò che il team cercherà. Una pagina vuota basta: il testo lo scrive lui.
 - Dopo: Nulla ancora.
 
-**5. Preme «Crea e scrivi».**
+**5. Preme «Crea bozza privata».**
 
-- Chi: Davide.
-- Dove: Pulsante «Crea e scrivi».
-- Che cosa: La pagina nasce e si apre l'editor a blocchi, pronto per il primo blocco.
-- Perché: Scrivere a blocchi non richiede di conoscere Markdown; chi lo preferisce passa al modo «Markdown» con l'interruttore in alto.
-- Dopo: La pagina ha una chiave sua (nello spazio PMO) e una versione di lavoro.
+Solo Davide la vede. Può riprenderla dalle sue bozze. Finché resta privata non ha una chiave di pagina e non compare nella ricerca condivisa.
 
 **6. Scrive il titolo di sezione con «/».**
 
@@ -91,13 +88,9 @@ Davide Costa, il project manager, scrive la scheda di progetto nello spazio dei 
 - Perché: La data e il rilascio sono la cosa che il team non deve perdere.
 - Dopo: Il blocco appare con un'etichetta e un bordo colorato.
 
-**9. Salva la versione.**
+**9. Sceglie «Condividi nello spazio».**
 
-- Chi: Davide.
-- Dove: Pulsante «Salva la versione» in alto (nota di versione facoltativa).
-- Che cosa: Si torna alla lettura della pagina.
-- Perché: Ogni salvataggio è una versione: la storia le conserva e si possono confrontare e ripristinare.
-- Dopo: La pagina mostra il testo scritto.
+Controlla lo spazio PMO prima di confermare. Regia assegna una chiave e crea la versione 1, visibile a chi può leggere la pagina. L’eventuale approvazione formale resta un passaggio distinto.
 
 **10. Guarda le chiavi diventate link.**
 
@@ -107,15 +100,17 @@ Davide Costa, il project manager, scrive la scheda di progetto nello spazio dei 
 - Perché: Chi legge capisce subito a che cosa ci si riferisce, senza cercare.
 - Dopo: Ogni link porta alla scheda dell'elemento.
 
+**Cerca e scarica la pagina condivisa.** In **Documenti → Cerca nei documenti** Davide scrive «bonifici istantanei». Puoi usare anche parole del testo. Se il documento manca, verifica spazio, condivisione e permessi.
+
+Apri la pagina e scegli **Esporta**. Controlla la versione nella finestra. Usa **PDF** per una copia da leggere e **DOCX** per lavorare sul testo in Word. I file includono testo, tabelle, immagini incorporate e collegamenti. Commenti, allegati separati e bozze private restano fuori. Verifica i destinatari prima dell’invio. Le modifiche alla copia non aggiornano la versione in Regia.
+
+![Conferma del download DOCX con pagina e versione](img/10-documenti.it.jpg)
+
 ### 2. Chiedere la conferma di lettura
 
-**11. Rende la pagina un documento controllato.**
+**11. Preme «Rendilo controllato».**
 
-- Chi: Davide.
-- Dove: Pulsante «Rendilo controllato» (nel banner «Bozza»).
-- Che cosa: Nella finestra lascia «Pagina controllata», sceglie come revisore Andrea Fontana e come approvatore Chiara Russo, poi «Salva». La revisione periodica resta «Ogni 12 mesi».
-- Perché: La conferma di lettura si chiede solo per i documenti controllati, perché vale come prova per l'audit. Serve almeno un revisore e un approvatore, e chi invia in revisione non approva.
-- Dopo: La pagina mostra «Controllato», la versione di lavoro e «In vigore: nessuna versione approvata»; compare la sezione «Conferma di lettura».
+Nella pagina condivisa Davide cerca Andrea Fontana in **Revisori** e Chiara Russo in **Approvatori**, quindi salva. Configura la revisione periodica solo se prevista. Una conferma di lettura registra chi ha letto una versione e non vale come firma di approvazione.
 
 **12. Preme «Nuova campagna».**
 
@@ -129,7 +124,7 @@ Davide Costa, il project manager, scrive la scheda di progetto nello spazio dei 
 
 - Chi: Davide.
 - Dove: Campo «Nome (facoltativo)», «Versione da leggere», «Entro quando» (+7 giorni), «Chi deve leggere» → «Persone».
-- Che cosa: Nome: «Lettura: scheda di progetto dei bonifici». Versione: la v2 di lavoro. Scadenza: una settimana. Pubblico: Anna Moretti, la sviluppatrice.
+- Che cosa: Nome: «Lettura: scheda di progetto dei bonifici». Versione: la v1 condivisa. Scadenza: una settimana. Pubblico: Anna Moretti, la sviluppatrice.
 - Perché: Una scadenza e un nome chiaro fanno capire a chi legge che cosa deve fare e quando. Il pubblico può essere fatto di persone, gruppi o ruoli.
 - Dopo: Sotto il pubblico, Regia dice quante persone riceveranno la richiesta (e chi resta fuori perché non può leggere lo spazio).
 
@@ -203,7 +198,7 @@ Il flusso mostrato è quello dell'esempio: in Regia lo spazio, i permessi e il m
 
 ## I documenti richiesti dal piano di un progetto
 
-Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del progetto (vedi [Progetti](04-progetti.md)). Sono pagine normali dello spazio di documentazione, già collegate al progetto, con un autore e un approvatore facoltativo. Se c'è l'approvatore valgono le regole dei documenti controllati; se non c'è, il documento è finito quando l'autore lo segna completo dalla scheda Documenti del progetto. Il fascicolo del progetto raccoglie tutti i documenti richiesti e si stampa o si salva in PDF dal browser.
+Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del progetto (vedi [Progetti](04-progetti.md)). Sono pagine normali dello spazio di documentazione, già collegate al progetto, con un autore e un approvatore facoltativo. Se c'è l'approvatore valgono le regole dei documenti controllati; se non c'è, il documento è finito quando l'autore lo segna completo dalla scheda Documenti del progetto. Nel fascicolo del progetto controlla i documenti che puoi leggere e le loro versioni. Puoi esportare il fascicolo in PDF o DOCX con gli stessi limiti di visibilità.
 
 **L'autore che entra dal portale.** Chi il piano indica come autore scrive il suo documento anche se non legge lo spazio dei documenti. È il caso tipico della referente di business, che ha il solo ruolo «Richiedente» e scrive i requisiti di business. Nella casa del portale trova **Documenti da scrivere**: per ogni documento il progetto, la fase e lo stato.
 - Apre il documento e preme **Scrivi il documento**: l'editor è quello a blocchi, senza immagini e senza riferimenti ad altri elementi. Mentre scrive tiene il blocco della pagina, come nella Knowledge, e chi la apre dall'interno vede che sta scrivendo.
@@ -212,6 +207,12 @@ Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del pro
 - Se il documento non ha approvatori, quando è pronto lo segna completato.
 
 L'accesso vale per la sola pagina del suo documento, finché il piano la chiede. Non dà lo spazio, le altre pagine, revisori e approvatori né la decisione. Un link a `/documenti/<chiave>` (per esempio dal cancello) la porta al documento nel portale.
+
+## Riportare il collaudo nel verbale
+
+Dall’editor scegli **Inserisci nota di rilascio**, digita il codice del change e premi **Verifica change**. Confronta le versioni dichiarate con quelle pianificate. Per un aggiornamento provvisorio scegli l’anteprima. Per documentare una decisione scegli la [certificazione](06-rilasci-sicurezza.md) esaminata e controlla versione e impronta prima di premere **Inserisci dati del rilascio**.
+
+Nel piano documentale puoi riportare anche gli esiti dei [cicli di test](07-test.md) del progetto. Il riepilogo è datato. Una nuova esecuzione non riscrive il verbale salvato. Controlla chi può leggere la pagina prima di condividerla.
 
 ## Per approfondire
 

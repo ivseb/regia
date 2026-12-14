@@ -1,8 +1,8 @@
 # Dalla richiesta all'approvazione
 
-*Capitolo 2 · 4 minuti · per chi chiede, per il demand manager, per i team che danno un parere e per lo sponsor*
+*Capitolo 2 · Video 2:22 · per chi chiede, per il demand manager, per i team che danno un parere e per lo sponsor*
 
-[![Guarda il video: Dalla richiesta all'approvazione (4 min)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
+[![Guarda il video: Dalla richiesta all'approvazione (2:22)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
 
 ## In questo capitolo
 
@@ -46,7 +46,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 - Perché: chi chiede non deve conoscere processi, fasi o strumenti, deve solo dire che cosa gli serve.
 
 **Passo 2. Inizia una richiesta.**
-- Dove: **Nuova richiesta**. Se ha già una bozza dello stesso tipo il portale chiede se riprenderla: sceglie **Inizia una richiesta nuova** e la bozza vecchia resta dov'è.
+- Dal portale apri **Nuova richiesta**, poi **Inizia** sulla voce del catalogo adatta al bisogno. Se ha già una bozza dello stesso tipo il portale chiede se riprenderla: sceglie **Inizia una richiesta nuova** e la bozza vecchia resta dov'è.
 
 **Passo 3. Dice che cosa serve e perché.**
 - Dove: passo **Cosa ti serve**. Titolo: «Bonifici istantanei nell'app mobile». Bisogno: i clienti li chiedono ogni settimana, i concorrenti li hanno già, la banca perde i clienti più giovani.
@@ -56,7 +56,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 **Passo 4. Indica l'unità e invia.**
 - Dove: **Avanti**, passo **Tempi e contesto**, unità «Commerciale» (**Avanti** resta spento finché manca). Poi **Controlla e invia** e **Invia la richiesta**.
 - Perché: l'unità dice a chi competono costi e budget.
-- Dopo: la richiesta riceve un numero (per esempio DEM-41) e la fase «Inviata»; Luca la segue dal suo portale. Il portale non chiede lo sponsor: lo indicherà il demand manager.
+- Dopo: la richiesta riceve un numero (per esempio DEM-41) e la fase «Inviata»; Luca la segue dal suo portale. Qui Sara indicherà lo sponsor. Se il modulo presenta il campo Sponsor, cerca la persona e ricontrollala nel riepilogo.
 
 ### 2. Il demand manager: triage e percorso
 
@@ -74,6 +74,8 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 **Passo 8. Avvia la valutazione.**
 - Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
+
+**Dove raccogliere i pareri.** Nel percorso della demo Sara apre **Analisi** e registra un impatto per ogni applicazione che deve cambiare. Verifica team, tipo di modifica e stima prima di passare alle **Valutazioni dei team**. Con il modello **Dal demand al progetto**, sulla richiesta indica le aree toccate e la finestra prevista. I pareri tecnici si aprono nel progetto. Se manca la scheda, verifica prima quale modello usa la tua organizzazione.
 
 ### 3. Impatti e pareri
 
@@ -117,8 +119,9 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 - Dove: **Approva** (le altre scelte sono **Con condizioni**, **Rinvia**, **Respingi**; respingere chiede sempre la motivazione). Nota: «Via libera: è una priorità di quest'anno». Poi **Invia**.
 - Dopo: la richiesta passa a «Pianificazione». Il rinvio l'avrebbe riportata in «Prioritizzazione», il rifiuto l'avrebbe chiusa come «Respinta».
 
-**Passo 18. I numeri.**
-- La pagina della richiesta mostra «I numeri»: è in pianificazione, ma in graduatoria sta oltre il budget disponibile. Lo vediamo nel prossimo capitolo.
+**Passo 18. Luca controlla il risultato.** Torna in **Le mie richieste** e apri la domanda originale. Se il progetto è stato creato, nel riquadro **Il progetto** trovi fase, avanzamento e prossima milestone. Apri le eventuali decisioni a te assegnate nel portale. Se il percorso prevede la creazione manuale, spetta a chi coordina avviarla dalla richiesta approvata. [Segui il passaggio al progetto](04-progetti.md).
+
+![Il progetto visto dalla richiesta nel portale di Luca](img/02-richieste.it.jpg)
 
 **Passo 19. Una frase finale.**
 - Il video chiude ricordando che fasi, campi e chi approva sono quelli di questa organizzazione e si cambiano in Configurazione: ne parla la sezione che segue.
@@ -144,6 +147,12 @@ Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi h
 Un progetto chiuso o annullato non chiede più niente: i documenti ancora da scrivere escono dal portale (quelli già scritti restano leggibili), e le sue valutazioni e le sue change request non aspettano più nessuno. Se il progetto si riapre, tornano.
 
 Se il progetto viene annullato, la richiesta non resta appesa: passa nella fase **Progetto annullato** e torna a chi governa la domanda, che sceglie tra due passaggi, tutti e due con la motivazione. **Chiudi la richiesta**, se il bisogno non c'è più. **Rimetti in portafoglio**, se si riparte: nasce un progetto nuovo, e quello annullato resta tra i collegamenti della richiesta. Vale nel modello «Dal demand al progetto».
+
+### 7. Firmare da un collegamento al progetto
+
+Se accedi soltanto al portale, un collegamento diretto al progetto ti porta alla scheda di firma nel portale. Leggi la chiave e il titolo per verificare di essere sul progetto giusto. Vedi soltanto le decisioni assegnate a te. Per il [collaudo](07-test.md) scegli **Apri e decidi** e controlla la versione prima di firmare.
+
+Se compare «Al momento non hai decisioni da prendere per questo progetto», torna al portale. Le nuove firme compariranno in **Da decidere**. Per controllare come procede il lavoro apri la richiesta originale.
 
 ## Si può configurare
 

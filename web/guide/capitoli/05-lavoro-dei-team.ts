@@ -23,6 +23,10 @@ const iso = (n: number) => {
 async function prepara(s: Studio) {
   const d = await progettoBonifici(s);
   const e = await epicBonifici(s, d);
+  const plans = await call<{ plans: { version: string }[] }>(d.admin, "GET", "/api/v1/devsecops/scope");
+  if (!plans.plans.some((p) => p.version === "3.2.0")) {
+    await call(d.admin, "POST", "/api/v1/devsecops/release-plans", { version: "3.2.0", space: e.spazio });
+  }
   const anna = await memberId(d.admin, "Anna Moretti");
   // Paolo ha già assegnato le prime due story ad Anna.
   for (const k of e.stories.slice(0, 2)) await call(d.admin, "PUT", `/api/v1/work/elements/${k}/assignee`, { member_id: anna });
@@ -53,6 +57,13 @@ film(F, async (s) => {
 
   await s.step({ en: "Paolo Riva leads the mobile app team. The epic «Instant payments» arrived with its stories in the backlog.", it: "Paolo Riva guida il team dell'app mobile. L'epic «Bonifici istantanei» è arrivata con le sue story nel backlog." }, async () => {
     await s.spot(riga(t1));
+  });
+  await s.step({ en: "Target release links work to a plan. The sprint alone does not determine what ships.", it: "«Rilascio previsto» collega il lavoro a un piano. Lo sprint da solo non determina cosa uscirà." }, async () => {
+    const target = page.getByRole("button", { name: /Target release|Rilascio previsto/ }).first();
+    await s.click(target);
+    await s.spot(target.locator("xpath=ancestor::section[1]"));
+    await s.photo();
+    await s.click(target);
   });
   await s.step({ en: "Two weeks to deliver the first slice. He creates a sprint and gives it a goal everyone can read.", it: "Due settimane per consegnare la prima parte. Crea uno sprint e gli dà un obiettivo che tutti possano leggere." }, async () => {
     await s.click(page.getByRole("button", { name: s.t("New sprint", "Nuovo sprint") }));
@@ -102,7 +113,7 @@ film(F, async (s) => {
     await s.scroll(300);
   });
   await s.step({ en: "After a morning on it she logs three hours, right on the story.", it: "Dopo una mattina di lavoro segna tre ore, direttamente sulla story." }, async () => {
-    await s.click(page.getByRole("button", { name: s.t("Log hours", "Registra ore") }));
+    await s.click(page.getByTestId("registra-ore").getByRole("button", { name: s.t("Log hours", "Registra ore") }));
     await s.type(page.getByPlaceholder("1h 30m"), "3h");
     await s.click(page.getByRole("button", { name: s.t("Log time", "Registra"), exact: true }));
   });
@@ -111,7 +122,7 @@ film(F, async (s) => {
     await s.pause(2500);
   });
   await s.step({ en: "At the end of the week the hours go to the timesheet: the three hours on the story are already there.", it: "A fine settimana le ore vanno nel foglio: le tre ore sulla story ci sono già." }, async () => {
-    await s.click(page.getByRole("link", { name: s.t("Time", "Tempo"), exact: true }));
+    await s.click(page.getByRole("link", { name: "Timesheet", exact: true }));
     await page.getByRole("button", { name: s.t("Submit to", "Invia a") }).waitFor();
     await s.pause(800);
     await s.scroll(250);

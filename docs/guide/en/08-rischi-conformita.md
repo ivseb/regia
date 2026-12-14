@@ -1,8 +1,8 @@
 # Risks, incidents and compliance
 
-*Chapter 8 · 12 minutes · for incident, risk and compliance teams*
+*Chapter 8 · Video 2:38 · for incident, risk and compliance teams*
 
-[![Watch the video: Risks, incidents and compliance (3 min)](../video/08-rischi-conformita.en.jpg)](../video/08-rischi-conformita.en.mp4)
+[![Watch the video: Risks, incidents and compliance (2:38)](../video/08-rischi-conformita.en.jpg)](../video/08-rischi-conformita.en.mp4)
 
 After the Mobile app 3.2.0 release, instant payments at Demo S.p.A. stopped for 40 minutes. The story passes through three pairs of hands. Stefano Longo, the incident manager, classifies the incident and reads the notification deadlines. Federica Gatti, the risk manager, records the risk the incident revealed. Laura Greco, the compliance officer, follows the control that keeps it in check, and Franco Bassi, the auditor, reads the access review that gives the proof.
 
@@ -80,6 +80,14 @@ After classification the incident moves on through its stages: **Prendi in caric
 - **Laura** decides which controls support the regulations and which evidence is missing.
 - **Franco** does not decide: he reads, and can follow every result to its evidence.
 - The **risk owner** is a named person, who answers for the deadline.
+
+### Try a threshold before changing it
+
+In **Risks and incidents → Configuration → Matrix**, users with permission to edit the matrix can choose **Edit** and try an attention threshold. The preview counts visible open risks using residual risk when available and inherent risk otherwise. In the video Federica leaves without saving.
+
+If a risk changes band, open it and check who decides on treatment. Keep the decision, any exception expiry date and evidence of the control as separate records. For example, an access review shows who checked permissions. For cover during an absence, see [Who approves](11-amministrazione.md).
+
+![Threshold preview for open risks](../img/08-rischi-conformita.en.jpg)
 
 ## You can configure this
 

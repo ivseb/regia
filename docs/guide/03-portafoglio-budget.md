@@ -1,8 +1,8 @@
 # Portafoglio e budget
 
-*Capitolo 3 · 2 minuti · per la PMO, per chi gestisce la finanza e per chi decide quali richieste finanziare*
+*Capitolo 3 · Video 1:41 · per la PMO, per chi gestisce la finanza e per chi decide quali richieste finanziare*
 
-[![Guarda il video: Portafoglio e budget (2 min)](video/03-portafoglio-budget.it.jpg)](video/03-portafoglio-budget.it.mp4)
+[![Guarda il video: Portafoglio e budget (1:41)](video/03-portafoglio-budget.it.jpg)](video/03-portafoglio-budget.it.mp4)
 
 ## In questo capitolo
 
@@ -70,10 +70,14 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 
 ### 2. Scenari: e se la banca la vuole comunque?
 
+![Graduatoria della Banca digitale con la linea di taglio dopo le prime due richieste](img/03-portafoglio-budget.it.jpg)
+
 **Passo 5. Si sposta la linea.**
 - Dove: il cursore **Linea di taglio** (si muove con le frecce su e giù) o i pulsanti accanto. Davide la porta giù di un posto: «dopo la posizione 3».
 - Dopo: Dentro 3 di 3, Da coprire 135 k€, **Budget residuo −35 k€** in rosso.
 - Il pannello dice cosa succede senza cambiare nulla di salvato: è una simulazione.
+
+Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** per accedere al campo del nome e ai confronti.
 
 **Passo 6. Salva il primo scenario.**
 - Dove: riquadro **Scenari**, campo **Nome dello scenario**: «Con i bonifici istantanei», pulsante **Salva lo scenario (taglio dopo 3)**.
@@ -111,6 +115,12 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** mostra prima l'anteprima («tornano 74 k€ a Direzione Sinistri») e chiede la motivazione. Alla conferma il progetto si annulla, la richiesta si chiude e per ogni stanziamento nasce un movimento di tipo «restituzione», tutti nello stesso lotto, con la motivazione. Serve il permesso sulla finanza oppure il ruolo di project manager o PMO; i periodi già chiusi non si toccano.
 
 **Che cosa vuol dire «impegnato».** È il maggiore tra gli ordini aperti e il consuntivo già registrato sul progetto. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
+
+## Dal confronto alla verifica dei risultati
+
+Per verificare le date, apri **Simula uno spostamento**, scegli una richiesta e indica le settimane di anticipo o ritardo. Controlla precedenze, capacità dei team, conflitti e attività senza date. **Salva la simulazione** conserva le ipotesi. Prima di cambiare il piano, concorda il nuovo calendario con i team e aggiorna le date nel [progetto](04-progetti.md).
+
+In **Sintesi → Benefici e risultati** della richiesta, lo sponsor o chi gestisce il portafoglio definisce indicatore, fonte, unità, valore iniziale, obiettivo e responsabile. Per i bonifici si potrebbe misurare la percentuale di ordini completati. La prima consegna in produzione può essere parziale. Controlla la decorrenza o indica la data manuale prima della prima misurazione. A 30, 60 e 90 giorni registra il dato e il riscontro. Se l’organizzazione richiede la firma dello sponsor sulle nuove misure, segui la decisione in **Approvazioni**. Altrimenti lo sponsor può registrarla sulla scheda.
 
 ## Si può configurare
 

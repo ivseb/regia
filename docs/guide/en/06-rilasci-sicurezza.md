@@ -1,10 +1,10 @@
 # Releases and security: from a critical vulnerability to the release
 
-*Chapter 6 · 5 minutes (two videos) · for security staff, release managers and anyone who needs to know why a release is on hold*
+*Chapter 6 · Video 4:21 (two videos) · for security staff, release managers and anyone who needs to know why a release is on hold*
 
-[![Watch the video: From a critical vulnerability to the fix (2 min)](../video/06-rilasci-sicurezza.en.jpg)](../video/06-rilasci-sicurezza.en.mp4)
+[![Watch the video: From a critical vulnerability to the fix (2:09)](../video/06-rilasci-sicurezza.en.jpg)](../video/06-rilasci-sicurezza.en.mp4)
 
-[![Watch the video: Planning, certification and metrics (2 min)](../video/06b-rilasci.en.jpg)](../video/06b-rilasci.en.mp4)
+[![Watch the video: Planning, certification and metrics (2:12)](../video/06b-rilasci.en.jpg)](../video/06b-rilasci.en.mp4)
 
 ## In this chapter
 
@@ -40,6 +40,8 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 1. **Giulia opens DevSecOps.** The first page is "To decide": only what needs a decision from someone, most urgent first. The instant payments API is there: updating one library closes a vulnerability, and there is a date to do it by. Nobody typed anything: the data came from the pipeline.
 
 2. **She looks at the Dashboard.** It shows how everything running in production is doing. The numbers are at the top: critical and high vulnerabilities, services released with a blocking check not passed, services not released for a while, installations to scan. Next to them is the comparison with a week ago; below, the trend day by day.
+
+![Production dashboard and weekly changes](../img/06-rilasci-sicurezza.en.jpg)
 
 3. **She presses the number of critical ones.** The table further down keeps only the services behind it. One is `instant-payments-api`. The filter stays in the address, so the same view can be sent to a colleague.
 
@@ -77,25 +79,27 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 ### Part two: the release, its certification and the metrics
 
-20. **Irene opens Releases and certifications.** It is one of the DevSecOps tabs. A release gathers what goes out together, even a single component.
+20. **Irene opens Releases from the menu.** She can see deliveries reported by pipelines and open plans.
 
 21. **She reads where a release stands.** Prepared, approved and installed are three different moments. Below are the version it starts from and the one it moves to, the serious vulnerabilities and the evidence; next to them, "What is missing".
 
-22. **She plans "App mobile 3.2.0".** Releases come from the pipelines, or a person plans them. Irene presses "Plan a release" and fills in the form: name "App mobile 3.2.0", planned date 12 January 2027, application "App mobile clienti" and the request "Instant transfers in the mobile app". Why: to tie the code that goes out to the business need that asked for it. She presses "Plan". If several applications went out together she would choose "Several applications of an asset": one change and one date, with the version of each.
+22. **She plans version 3.2.0 of the mobile app.** She enters `3.2.0` in **Name or version**, sets the date after the year-end freeze and selects the application and request. A single change can cover several releases.
 
-23. **The release exists.** The page shows "(planned)", the date, who planned it and the change, which is the request's key. When the pipeline declares the same version, the release attaches to this one.
+23. **She checks the plan.** Here the change uses the request key. Agree on the application, environment and technical version with the team before delivery. You can edit the display name in the details.
 
-24. **She adds the items.** A release's items come from commits that mention their key. For those that did not, Irene presses "Add items", searches for the story "Confirm instant transfers with fingerprint", writes the reason ("The commit did not mention the key") and presses "Add". She does the same with "Receipt of instant transfers in the app". Each item keeps who added it, when and why.
+24. **She adds two stories to the scope.** Compare planned items with work progress. A completed story may still be missing from the package. Check declared contents on delivery. Without a manifest, a key in a commit is only a clue.
 
-25. **She reads the release notes.** Below the items, the notes are built from them: what goes out, in words that people who talk to customers can read. They can be copied or downloaded as Markdown.
+25. **She reads the release notes.** A plan shows a preview. After delivery, check items marked **Reported by pipeline** or **Manually confirmed**. Items marked **Commit to check** stay out of the notes until confirmed.
 
 26. **She opens the certification.** From the link on the release page. The certification gathers items, tests, checks and gate decisions in one document, for whoever approves the change.
 
 27. **She generates it.** She presses "Generate certification". If items are missing, or the change has no request, Regia asks for confirmation with "Generate anyway". The generated version stays as it is, with its fingerprint and the name of who generated it; the verdict also says what is missing (here, the test results).
 
-28. **She finds the release under "Planned".** On the Releases and certifications page the planned release has its own row, with the date, until the pipeline reports that version. Signed certifications stay below.
+28. **She searches for 3.2.0 in Planning.** Compare the plan with the delivery. A manager can freeze the scope as a baseline. Later changes require management permissions and a reason.
 
-29. **She looks at the delivery metrics.** The link is at the bottom of the same page. They are the four DORA measures: how often you release, how long a change takes to reach production, how many releases go wrong, how long it takes to restore. Each number explains what it counted, and what is missing when it cannot be computed.
+![Version search in Planning](../img/06b-rilasci.en.jpg)
+
+29. **She follows a component’s UAT link.** Check the application, version and change in the [test cycles](07-test.md) before attributing results to a release. Then return to delivery metrics for frequency, lead times and failures.
 
 30. **She sees who follows the policy.** In Configuration → DevSecOps → Policy, the "Who follows it" tab: which checks every pipeline should run (tests, quality, secrets, dependencies, static analysis, image) and which it really runs. Today's gaps become tomorrow's gate blocks.
 
@@ -123,6 +127,8 @@ The process shown is the one in the example. In Regia the organisation adapts it
 - **DevSecOps policy.** In Configuration → DevSecOps → Policy: which checks every pipeline must run; the "Who follows it" tab says who really runs them. In Configuration → DevSecOps also the certification sections and the closing keywords.
 - **Integrations.** GitHub, GitLab and Gitea to read repositories and pipelines; Sonar for code quality; ServiceNow for changes and incidents; ALM for tests: [GitHub](../../devsecops-github.md), [GitLab](../../devsecops-gitlab.md), [Gitea](../../devsecops-gitea.md), [Sonar](../../devsecops-sonar.md), [ServiceNow](../../devsecops-servicenow.md), [ALM](../../devsecops-alm.md) (all in Italian).
 - **Who configures.** The "Configure DevSecOps" permission (the "DevSecOps lead" role) lets someone change times, gate and policy without being an administrator: [Configuration owners](../../responsabili-configurazione.md) (in Italian).
+
+To include change data in the minutes, see [Insert release note](10-documenti.md). A certification identifies the version reviewed. For a [Deployment phase](04-progetti.md) decision, check the project gate as well.
 
 ## Good to know
 
@@ -152,7 +158,7 @@ After the video, repeat the path on your own data.
 2. In Vulnerabilities → Full list, search for that service. Take on the vulnerability closest to its deadline and assign it to the team that must fix it.
 3. Open the application's "Release gate" tab and read the reasons for the production environment.
 4. If a vulnerability has no fix, request an exception with a reason and an end date.
-5. In Releases and certifications, plan the next release and add the items that commits do not mention.
+5. In **Releases → Planning**, find the version, add the stories and check which ones are included.
 6. Generate the certification when the items and the request are the right ones.
 
 ## Learn more

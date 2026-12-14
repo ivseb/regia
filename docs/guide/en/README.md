@@ -1,23 +1,23 @@
 # Hands-on guides
 
-Learn Regia one topic at a time. Each chapter follows a real task from start to finish, with the people who do it: a short captioned video, and the same steps in writing if you prefer to read. Also available [in Italian](../README.md).
+The twelve chapters follow a request from idea to production. Start with the task you need. Chapters 1–11 include twelve captioned videos, with two on security and releases. The Voltaria case closes the series with fourteen screenshots. [Read in Italian](../README.md).
 
-The chapters follow a request from the idea to production. Read them in order, or open only the one your role needs.
+**Before trying a task**, check the organisation, role and enabled modules. Demo S.p.A. supplies its own process names and catalogue entries, some in Italian. Each recording uses a separate exercise. Use your own item keys even when titles match.
 
 ## Chapters
 
-1. [A first look](01-primo-sguardo.md): the menu, your to-do list and how things connect. For everyone.
-2. [From request to approval](02-richieste.md): the portal, triage, the teams' reviews, the sponsor's decision. For requesters and demand managers.
-3. [Portfolio and budget](03-portafoglio-budget.md): the ranking, the cut line, scenarios, the budget by area. For the PMO and finance.
-4. [Projects: from plan to work packages](04-progetti.md): the project born from a request, the plan, milestones, work packages. For project managers.
-5. [Team work: board, sprints and time](05-lavoro-dei-team.md): the board, the backlog, the sprint, the timesheet. For teams.
-6. [Releases and security](06-rilasci-sicurezza.md): what needs a decision, the dashboard, vulnerabilities and exceptions, releases and certification. For release and security people.
-7. [Testing: cases, plans and runs](07-test.md): test cases, the cycle, step-by-step results, the defect. For testers.
-8. [Risks, incidents and compliance](08-rischi-conformita.md): the risk register, an incident and its notifications, controls, the access review. For risk and compliance.
-9. [Architecture: catalogue, dependencies and diagrams](09-architettura.md): applications, who depends on whom, the map, C4 diagrams. For architects.
-10. [Documents and knowledge](10-documenti.md): spaces, pages, links to items, read confirmations. For everyone.
-11. [Administration: people, roles and processes](11-amministrazione.md): people and roles, who approves, processes and rules, the change log. For administrators.
-12. [A year of work: the Voltaria example](12-esempio-voltaria.md): the whole journey in one case, from twelve requests worth nine million to a release in production.
+1. [A first look](01-primo-sguardo.md) · Find your priorities in To do and search for a key with Ctrl+K or ⌘K.
+2. [From request to approval](02-richieste.md) · Submit from the Business portal, collect impact assessments and check the project after the sponsor signs.
+3. [Portfolio and budget](03-portafoglio-budget.md) · Compare scenarios, capacity and allocations. Measure benefits after delivery.
+4. [Projects: from plan to work packages](04-progetti.md) · Assign work packages from impacts. Check signer coverage and independent review.
+5. [Team work: board, sprints and time](05-lavoro-dei-team.md) · Plan stories from the epic, start the sprint and log time.
+6. [Releases and security](06-rilasci-sicurezza.md) · Follow security decisions, plan a version and check delivery and certification in two videos.
+7. [Testing: cases, plans and runs](07-test.md) · Follow a release to its UAT cycle, compare revisions and report a defect from a failed step.
+8. [Risks, incidents and compliance](08-rischi-conformita.md) · Classify an incident, preview a threshold and trace evidence for a control.
+9. [Architecture: catalogue, dependencies and diagrams](09-architettura.md) · Check capabilities, logical assets and dependencies before drawing a C4 diagram.
+10. [Documents and knowledge](10-documenti.md) · Draft privately, share, search, export to PDF or DOCX and track reading confirmations.
+11. [Administration: people, roles and processes](11-amministrazione.md) · Check roles, signatures and rules. View the portal as a user and return to Admin.
+12. [A year of work: the Voltaria example](12-esempio-voltaria.md) · Follow fifteen requests worth €9.5 million through acceptance testing and release.
 
 ## Follow along on your own machine
 

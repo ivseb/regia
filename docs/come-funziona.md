@@ -4,6 +4,19 @@ Regia segue una richiesta dall'idea alla produzione. Ogni oggetto nasce dal prec
 
 Nell'app la stessa storia si vede dal vivo: **Come funziona Regia**, in fondo al menu o nel pannello «?», avvia una visita guidata in undici passi su una richiesta vera della demo, DEM-3 «Portale clienti B2B, seconda fase».
 
+## Ritrovare il lavoro
+
+Apri [Da fare](guide/01-primo-sguardo.md). **Da dove iniziare** propone fino a tre priorità, dando precedenza alle criticità e agli arretrati. **Come scegliamo le priorità** spiega l’ordine. Le attività in attesa di altri rimangono distinguibili. Per rivedere la coda completa espandi **Mostra tutte** nella sezione che ti interessa.
+
+Con **Ctrl+K** o **⌘K** cerca una chiave o scrivi almeno due caratteri. Scegli un risultato con le frecce e **Invio**. Con **Maiusc+Invio** apri la pagina di ricerca e restringi l’ambito in **Cerca in**. Una persona che entra dal [portale Business](guide/02-richieste.md) può avere un menu e un insieme di risultati diversi. Controlla organizzazione, moduli e permessi.
+
+## Dalla decisione al risultato
+
+1. Nel [portafoglio](guide/03-portafoglio-budget.md) confronta budget e capacità. Una simulazione permette di valutare uno spostamento e le dipendenze prima di cambiare il piano. Salvare lo scenario conserva l’ipotesi.
+2. Dalla richiesta apri il [progetto](guide/04-progetti.md), controlla gli impatti e segui i work package fino agli epic dei [team](guide/05-lavoro-dei-team.md). Se la creazione automatica è disattivata, il responsabile può creare il progetto o collegarne uno esistente.
+3. Per il [rilascio](rilasci.md) confronta perimetro previsto, elementi inclusi, test della stessa versione e installazione in produzione. La prima consegna può essere parziale.
+4. In **Benefici e risultati** della richiesta confronta il dato iniziale con l’obiettivo e registra la fonte della misura a 30, 60 e 90 giorni. Controlla se la decorrenza è manuale o deriva dalla prima consegna. L’organizzazione può richiedere la firma dello sponsor sulle nuove misure.
+
 ## Lo schema
 
 ```text

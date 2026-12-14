@@ -1,10 +1,10 @@
 # Rilasci e sicurezza: dalla vulnerabilità critica al rilascio
 
-*Capitolo 6 · 5 minuti (due video) · per chi segue la sicurezza, per chi gestisce i rilasci e per chi deve capire perché un rilascio è fermo*
+*Capitolo 6 · Video 4:34 (due video) · per chi segue la sicurezza, per chi gestisce i rilasci e per chi deve capire perché un rilascio è fermo*
 
-[![Guarda il video: Dalla vulnerabilità critica alla correzione (2 min)](video/06-rilasci-sicurezza.it.jpg)](video/06-rilasci-sicurezza.it.mp4)
+[![Guarda il video: Dalla vulnerabilità critica alla correzione (2:13)](video/06-rilasci-sicurezza.it.jpg)](video/06-rilasci-sicurezza.it.mp4)
 
-[![Guarda il video: Pianificazione, certificazione e metriche (2 min)](video/06b-rilasci.it.jpg)](video/06b-rilasci.it.mp4)
+[![Guarda il video: Pianificazione, certificazione e metriche (2:21)](video/06b-rilasci.it.jpg)](video/06b-rilasci.it.mp4)
 
 ## In questo capitolo
 
@@ -40,6 +40,8 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 1. **Giulia apre DevSecOps.** La prima pagina è «Da decidere»: solo ciò che chiede una decisione a qualcuno, il più urgente per primo. C'è anche l'API dei pagamenti istantanei: aggiornare una libreria chiude una vulnerabilità, e c'è una data entro cui farlo. Nessuno ha scritto niente: i dati sono arrivati dalla pipeline.
 
 2. **Guarda il Cruscotto.** Dice come sta tutto ciò che gira in produzione. In cima ci sono i numeri: vulnerabilità critiche e alte, servizi usciti con un controllo bloccante non passato, servizi fermi da tempo, installazioni da analizzare. Accanto c'è il confronto con una settimana fa; sotto, l'andamento giorno per giorno.
+
+![Cruscotto di produzione e variazioni della settimana](img/06-rilasci-sicurezza.it.jpg)
 
 3. **Preme il numero delle critiche.** La tabella in fondo lascia solo i servizi che lo fanno salire. Uno è `api-pagamenti-istantanei`. Il filtro resta nell'indirizzo, quindi la stessa vista si può mandare a un collega.
 
@@ -77,25 +79,27 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 
 ### Seconda parte: il rilascio, la certificazione e le metriche
 
-20. **Irene apre Rilasci e certificazioni.** È una delle schede di DevSecOps. Un rilascio raccoglie ciò che esce insieme, anche un solo componente.
+20. **Irene apre Rilasci dal menu.** Qui ritrova sia le consegne ricevute dalle pipeline sia i piani ancora aperti.
 
 21. **Legge a che punto è un rilascio.** Preparato, approvato e installato sono tre momenti diversi. Sotto ci sono la versione di partenza e quella di arrivo, le vulnerabilità gravi e le prove; accanto, «Che cosa manca».
 
-22. **Pianifica «App mobile 3.2.0».** I rilasci arrivano dalle pipeline, o li pianifica una persona. Irene preme «Pianifica un rilascio» e compila il modulo: nome «App mobile 3.2.0», data prevista 12/01/2027, applicazione «App mobile clienti» e la richiesta «Bonifici istantanei nell'app mobile». Il motivo: legare il codice che esce al bisogno di business che l'ha chiesto. Preme «Pianifica». Se uscissero insieme più applicazioni sceglierebbe «Più applicazioni di un asset»: un solo change e una sola data, con la versione di ognuna.
+22. **Pianifica la versione 3.2.0 dell’app mobile.** Inserisce `3.2.0` in **Nome o versione**, sceglie la data dopo il blocco di fine anno e indica applicazione e richiesta. Per coordinare più applicazioni usa un unico change con più rilasci.
 
-23. **Il rilascio esiste.** La pagina mostra «(pianificato)», la data, chi l'ha pianificato e il change, che è la chiave della richiesta. Quando la pipeline dichiarerà la stessa versione, il rilascio si aggancerà a questo.
+23. **Controlla il piano.** Il change dell’esempio riprende la chiave della richiesta. Concorda con il team applicazione, ambiente e versione tecnica prima della consegna. Per un titolo più leggibile puoi cambiare il nome nel dettaglio.
 
-24. **Aggiunge gli elementi.** Gli elementi di un rilascio arrivano dai commit che citano la loro chiave. Per quelli che non la citavano Irene preme «Aggiungi elementi», cerca la storia «Conferma con impronta dei bonifici istantanei», scrive il motivo («Il commit non citava la chiave») e preme «Aggiungi». Fa lo stesso con «Ricevuta dei bonifici istantanei nell'app». Ogni elemento conserva chi l'ha aggiunto, quando e perché.
+24. **Aggiunge due storie al perimetro.** Confronta gli elementi previsti con l’avanzamento. Una storia conclusa può ancora mancare dal pacchetto. Quando arriva la consegna verifica l’inclusione dichiarata. Se manca la distinta, una chiave nel commit è solo un indizio.
 
-25. **Legge le note di rilascio.** Sotto gli elementi, le note sono costruite da quelli: che cosa esce, in parole leggibili da chi parla con i clienti. Si possono copiare o scaricare in Markdown.
+25. **Legge le note di rilascio.** Sul piano sono un’anteprima. Dopo la consegna controlla le voci **Incluso dalla pipeline** o **Confermato a mano**. Le voci **Commit da verificare** restano fuori dalle note finché manca una conferma.
 
 26. **Apre la certificazione.** Dal collegamento della pagina del rilascio. La certificazione raccoglie in un solo documento elementi, test, controlli e decisioni del gate per chi approva il change.
 
 27. **La genera.** Preme «Genera la certificazione». Se mancano elementi o la richiesta del change, Regia chiede conferma con «Genera lo stesso». La versione generata resta com'è, con la sua impronta e il nome di chi l'ha generata; il verdetto dice anche che cosa manca (qui, gli esiti dei test).
 
-28. **Ritrova il rilascio «In programma».** Nella pagina Rilasci e certificazioni il rilascio pianificato ha la sua riga, con la data, finché la pipeline non dichiara quella versione. Sotto restano le certificazioni firmate.
+28. **Cerca 3.2.0 in Pianificazione.** Confronta il piano con la consegna. Il responsabile può consolidare il perimetro per conservarne il riferimento. Le modifiche successive richiedono i permessi di gestione e un motivo.
 
-29. **Guarda le metriche di consegna.** Il collegamento è in fondo alla stessa pagina. Sono le quattro misure DORA: ogni quanto si rilascia, quanto tempo passa dalla modifica alla produzione, quanti rilasci vanno male, in quanto tempo si ripristina. Ogni numero spiega che cosa ha contato, e che cosa manca quando non si può calcolare.
+![Ricerca della versione in Pianificazione](img/06b-rilasci.it.jpg)
+
+29. **Segue il collegamento UAT di un componente.** Controlla applicazione, versione e change nei [cicli di test](07-test.md) prima di attribuire l’esito al rilascio. Poi torna alle metriche di consegna per leggere frequenza, tempi e problemi.
 
 30. **Guarda chi segue la politica.** In Configurazione → DevSecOps → Politica, scheda «Chi la segue»: quali controlli ogni pipeline dovrebbe eseguire (test, qualità, segreti, dipendenze, analisi statica, immagine) e quali esegue davvero. Le lacune di oggi diventano i blocchi del gate di domani.
 
@@ -123,6 +127,8 @@ Il processo mostrato è quello dell'esempio. In Regia l'organizzazione lo adatta
 - **Politica DevSecOps.** In Configurazione → DevSecOps → Politica: quali controlli deve eseguire ogni pipeline; la scheda «Chi la segue» dice chi li esegue davvero. In Configurazione → DevSecOps anche le sezioni della certificazione e le parole chiave di chiusura.
 - **Integrazioni.** GitHub, GitLab e Gitea per leggere repository e pipeline; Sonar per la qualità del codice; ServiceNow per change e incidenti; ALM per i test: [GitHub](../devsecops-github.md), [GitLab](../devsecops-gitlab.md), [Gitea](../devsecops-gitea.md), [Sonar](../devsecops-sonar.md), [ServiceNow](../devsecops-servicenow.md), [ALM](../devsecops-alm.md).
 - **Chi configura.** Il permesso «Configurare DevSecOps» (ruolo «Responsabile DevSecOps») permette di cambiare tempi, gate e politica senza essere amministratore: [Responsabili della configurazione](../responsabili-configurazione.md).
+
+Per allegare al verbale i dati del change, segui [Inserisci nota di rilascio](10-documenti.md). Una certificazione identifica la versione esaminata. Se la decisione riguarda una fase di [Deployment](04-progetti.md), verifica anche il cancello del progetto.
 
 ## Buono a sapersi
 
@@ -152,7 +158,7 @@ Dopo il video, ripeti il percorso sui tuoi dati.
 2. In Vulnerabilità → Elenco completo cerca quel servizio. Prendi in carico la vulnerabilità più vicina alla scadenza e assegnala al team che la deve correggere.
 3. Apri la scheda «Gate di rilascio» dell'applicazione e leggi i motivi dell'ambiente di produzione.
 4. Se una vulnerabilità non ha correzione, chiedi un'eccezione con motivazione e data di fine.
-5. In Rilasci e certificazioni, pianifica il prossimo rilascio e aggiungi gli elementi che i commit non citano.
+5. In **Rilasci → Pianificazione** cerca la versione, aggiungi le storie e verifica quali risultano incluse.
 6. Genera la certificazione quando gli elementi e la richiesta sono quelli giusti.
 
 ## Per approfondire

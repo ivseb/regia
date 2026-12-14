@@ -1,81 +1,85 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.172
+00:00:00.000 --> 00:00:05.175
 Test: casi, piani ed esecuzione — I bonifici istantanei sono pronti per l'App mobile 3.2.0. Prima del rilascio il team di test li prova: casi, ciclo, esecuzione e difetto.
 
 2
-00:00:05.630 --> 00:00:12.358
+00:00:05.588 --> 00:00:12.315
 Il team di test della banca apre «Test». Il piano tiene i casi in cartelle, una per ogni rilascio.
 
 3
-00:00:12.384 --> 00:00:18.424
+00:00:12.318 --> 00:00:18.357
 Nella cartella dell'App mobile 3.2.0 due casi sui bonifici istantanei sono già scritti.
 
 4
-00:00:18.427 --> 00:00:25.062
+00:00:18.363 --> 00:00:24.464
 Manca uno scenario: la banca del beneficiario non risponde. Aggiungilo con «Nuovo caso».
 
 5
-00:00:25.063 --> 00:00:29.353
+00:00:24.466 --> 00:00:28.754
 Crea il caso e scrivi i passi: si apre la scheda dei passi.
 
 6
-00:00:29.959 --> 00:00:42.419
+00:00:29.350 --> 00:00:38.760
 Scrivi cosa deve valere prima, poi l'azione e il risultato atteso.
 
 7
-00:00:42.421 --> 00:00:51.146
+00:00:38.762 --> 00:00:46.176
 Aggiungi un passo e salva. Ogni salvataggio è una versione nuova e le esecuzioni ricordano quale hanno usato.
 
 8
-00:00:51.192 --> 00:00:58.498
-Per eseguire i casi del rilascio apri «Cicli». Il ciclo per la 3.2.0 c'è già.
+00:00:46.179 --> 00:00:51.719
+Dal rilascio apri il collaudo. Controlla applicazione, versione 3.2.0 e change.
 
 9
-00:00:58.499 --> 00:01:03.789
+00:00:51.723 --> 00:00:57.012
 Aprilo. Il numero di change lega il ciclo alla certificazione del rilascio.
 
 10
-00:01:03.796 --> 00:01:11.267
+00:00:57.022 --> 00:01:03.372
 «Pianifica casi» aggiunge l'intera cartella. Il caso già eseguito da un collega resta com'è.
 
 11
-00:01:11.269 --> 00:01:16.185
-Ora esegui il caso oltre il limite. «Esegui» lo apre passo per passo.
+00:01:03.375 --> 00:01:09.913
+Controlla le revisioni dei casi prima di eseguirli. Una bozza può richiedere ancora un riesame.
 
 12
-00:01:16.193 --> 00:01:21.170
-Il modulo si apre come previsto: segna il primo passo come «Superato».
+00:01:09.915 --> 00:01:14.829
+Ora esegui il caso oltre il limite. «Esegui» lo apre passo per passo.
 
 13
-00:01:21.174 --> 00:01:27.402
-Oltre il limite l'app mostra un errore tecnico generico, non il messaggio atteso dal caso.
+00:01:14.832 --> 00:01:19.808
+Il modulo si apre come previsto: segna il primo passo come «Superato».
 
 14
-00:01:27.411 --> 00:01:33.951
-Crea il bug da questo passo: Regia compila caso, versione, dati, risultato atteso ed effettivo.
+00:01:19.811 --> 00:01:26.038
+Oltre il limite l'app mostra un errore tecnico generico, non il messaggio atteso dal caso.
 
 15
-00:01:33.957 --> 00:01:41.309
-L'ultimo passo è superato: nessun importo è uscito. Poi concludi: un passo fallito fa fallire tutto il caso.
+00:01:26.053 --> 00:01:32.592
+Crea il bug da questo passo: Regia compila caso, versione, dati, risultato atteso ed effettivo.
 
 16
-00:01:41.314 --> 00:01:47.603
-Di nuovo nel ciclo: un caso superato, uno fallito, uno da eseguire, e il bug è nell'elenco.
+00:01:32.598 --> 00:01:39.949
+L'ultimo passo è superato: nessun importo è uscito. Poi concludi: un passo fallito fa fallire tutto il caso.
 
 17
-00:01:47.606 --> 00:01:53.584
-L'esito segue il numero di change: lo ritrovi anche nella certificazione del rilascio.
+00:01:39.951 --> 00:01:46.239
+Di nuovo nel ciclo: un caso superato, uno fallito, uno da eseguire, e il bug è nell'elenco.
 
 18
-00:01:53.589 --> 00:02:00.317
-La certificazione raccoglie gli esiti del ciclo e il bug aperto, pronta da incollare nella change.
+00:01:46.241 --> 00:01:52.216
+L'esito segue il numero di change: lo ritrovi anche nella certificazione del rilascio.
 
 19
-00:02:00.322 --> 00:02:07.113
-Ruoli, tipi di caso e regole del gate sono di questa organizzazione: si cambiano in Configurazione.
+00:01:52.218 --> 00:01:58.945
+La certificazione raccoglie gli esiti del ciclo e il bug aperto, pronta da incollare nella change.
 
 20
-00:02:07.132 --> 00:02:10.333
+00:01:58.949 --> 00:02:05.739
+Ruoli, tipi di caso e regole del gate sono di questa organizzazione: si cambiano in Configurazione.
+
+21
+00:02:05.745 --> 00:02:08.945
 Fine del capitolo. — Poi: rischi, incidenti e conformità.

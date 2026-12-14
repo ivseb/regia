@@ -31,7 +31,8 @@ const OUT = resolve(import.meta.dirname, "..", "..", "docs", "guide", "video");
 const TMP = resolve(import.meta.dirname, "..", "test-results", "guide");
 const W = 1920;
 const H = 1080;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const check = process.env.GUIDE_CHECK === "1";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, check ? Math.min(ms, 35) : ms));
 /** Tempo di lettura: circa 16 caratteri al secondo, mai meno di due secondi e mezzo. */
 const readMs = (s: string) => Math.max(2500, Math.round((s.length / 16) * 1000) + 600);
 
@@ -91,6 +92,15 @@ export class Studio {
   private frames: { file: string; at: number }[] = [];
   private cues: Cue[] = [];
   private t0 = 0;
+  // Il browser invia solo le variazioni. Per i tempi di lettura prolunghiamo
+  // l’ultimo fotogramma stabile, mantenendo lo stesso orologio per i WebVTT.
+  private hold = 0;
+  private async still(ms: number) {
+    if (check) return;
+    const wait = Math.min(ms, 550);
+    await sleep(wait);
+    this.hold += ms - wait;
+  }
   private n = 0;
   private x = 640;
   private y = 360;
@@ -99,17 +109,19 @@ export class Studio {
     this.dir = join(TMP, `${id}.${lang}`);
   }
   /** Il testo nella lingua del video. */
-  t(en: string, it: string) {
+  t<T>(en: T, it: T) {
     return this.lang === "en" ? en : it;
   }
   private now() {
-    return Date.now() - this.t0;
+    return Date.now() + this.hold - this.t0;
   }
   private js(fn: string, ...args: unknown[]) {
+    if (check) return Promise.resolve();
     return this.page.evaluate(([f, a]) => (window as any).__studio?.[f as string](...(a as unknown[])), [fn, args] as const).catch(() => {});
   }
 
   async start() {
+    if (check) return;
     rmSync(this.dir, { recursive: true, force: true });
     mkdirSync(this.dir, { recursive: true });
     await this.page.addInitScript(OVERLAY);
@@ -117,12 +129,12 @@ export class Studio {
     this.cdp.on("Page.screencastFrame", (f) => {
       const file = join(this.dir, `f${String(this.n++).padStart(6, "0")}.jpg`);
       writeFileSync(file, Buffer.from(f.data, "base64"));
-      this.frames.push({ file, at: Date.now() });
+      this.frames.push({ file, at: Date.now() + this.hold });
       this.cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
     });
   }
   private async roll() {
-    if (this.t0) return;
+    if (check || this.t0) return;
     await this.cdp.send("Page.startScreencast", { format: "jpeg", quality: 93, everyNthFrame: 1 });
     this.t0 = Date.now();
   }
@@ -133,10 +145,10 @@ export class Studio {
     await this.page.goto(path);
     await this.settle();
   }
-  /** Aspetta che la pagina sia ferma: rete tranquilla (con un tetto) e un respiro per le animazioni. */
+  /** Attende il DOM e le animazioni iniziali. I singoli passi attendono i dati che usano. */
   async settle(ms = 500) {
-    await this.page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
-    await sleep(ms);
+    await this.page.waitForLoadState("domcontentloaded");
+    await sleep(Math.min(ms, 360));
   }
   async pause(ms: number) {
     await sleep(ms);
@@ -154,33 +166,44 @@ export class Studio {
     await this.js("card", html);
     await this.roll();
     const from = this.now();
-    await sleep(ms);
+    await this.still(ms);
     this.cues.push({ from, to: this.now(), text: [o.title, o.text].filter(Boolean).join(" — ") });
     await this.js("card", "");
     await this.js("pointer", true);
-    await sleep(450);
+    await sleep(400);
   }
 
   /** Un passo: la didascalia entra, lo script agisce, e la didascalia resta il tempo di leggerla. */
   async step(text: Text, act?: () => Promise<void>) {
     const cap = text[this.lang];
+    if (check) console.log(this.id, cap.slice(0, 40));
     await this.roll();
     await this.js("caption", cap);
     const from = this.now();
-    await sleep(700);
+    await sleep(350);
     if (act) await act();
     await this.settle(300);
     await this.js("caption", cap); // dopo un cambio di pagina la didascalia torna dov'era
     const left = readMs(cap) - (this.now() - from);
-    if (left > 0) await sleep(left);
+    if (left > 0) await this.still(left);
     this.cues.push({ from, to: this.now(), text: cap });
     await this.js("ring", null);
   }
 
+  /** Scatta le schermate solo durante la prova dei percorsi, senza cartelli né puntatore. */
+  async photo() {
+    if (!check || process.env.GUIDE_PHOTOS !== "1") return;
+    const dir = join(OUT, "..", "img");
+    mkdirSync(dir, { recursive: true });
+    await this.page.screenshot({ path: join(dir, `${this.id}.${this.lang}.jpg`), quality: 87, scale: "css", animations: "disabled", style: "#studio { display:none !important }" });
+  }
+
   /** Porta il puntatore su un elemento con un movimento morbido (senza premere). */
   async hover(target: Locator) {
+    // Nella prova veloce Playwright ritrova anche le opzioni ridisegnate durante la ricerca.
+    if (check) return target.hover();
     await target.scrollIntoViewIfNeeded();
-    await sleep(150);
+    await sleep(80);
     const b = await target.boundingBox();
     if (!b) throw new Error("elemento non visibile");
     const tx = b.x + Math.min(b.width / 2, 160);
@@ -195,24 +218,24 @@ export class Studio {
       const y = y0 + (ty - y0) * e;
       await this.page.mouse.move(x, y);
       await this.js("move", x, y);
-      await sleep(16);
+      await sleep(10);
     }
     this.x = tx;
     this.y = ty;
-    await sleep(180);
+    await sleep(90);
   }
   /** Clic come lo farebbe una persona: il puntatore arriva, si ferma un attimo, preme. */
   async click(target: Locator) {
     await this.hover(target);
     await this.js("ripple");
     await sleep(120);
-    await this.page.mouse.click(this.x, this.y);
+    await target.click();
     await this.settle(350);
   }
   /** Scrive in un campo, un carattere alla volta. */
   async type(target: Locator, text: string) {
     await this.click(target);
-    await target.pressSequentially(text, { delay: 42 });
+    await target.pressSequentially(text, { delay: check ? 5 : 33 });
     await sleep(250);
   }
   async press(key: string) {
@@ -222,10 +245,10 @@ export class Studio {
   /** Mette in evidenza un elemento (riquadro e resto della pagina attenuato) fino alla fine del passo. */
   async spot(target: Locator) {
     await target.scrollIntoViewIfNeeded();
-    await sleep(200);
+    await sleep(150);
     const b = await target.boundingBox();
     if (b) await this.js("ring", b);
-    await sleep(300);
+    await sleep(220);
   }
   /** Scorre la pagina (o un contenitore sotto il puntatore) con dolcezza. */
   async scroll(dy: number) {
@@ -242,7 +265,7 @@ export class Studio {
     await this.js("caption", "");
     await sleep(500);
     await this.cdp.send("Page.stopScreencast").catch(() => {});
-    const end = Date.now();
+    const end = Date.now() + this.hold;
     if (this.frames.length < 2) throw new Error("nessun fotogramma ripreso");
     // Ogni fotogramma dura fino al successivo: il browser ne manda uno solo quando la pagina cambia.
     const list = this.frames.map((f, i) => `file '${f.file}'\nduration ${(((this.frames[i + 1]?.at ?? end) - f.at) / 1000).toFixed(3)}`).join("\n") + `\nfile '${this.frames.at(-1)!.file}'\n`;
@@ -250,7 +273,7 @@ export class Studio {
     writeFileSync(concat, list);
     mkdirSync(OUT, { recursive: true });
     const base = join(OUT, `${this.id}.${this.lang}`);
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
     // Copertina: un fotogramma poco dopo il cartello d'apertura, quando si vede il prodotto.
     const poster = this.frames.find((f) => f.at - this.t0 > (this.cues[0]?.to ?? 0) + 1500) ?? this.frames.at(-1)!;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", poster.file, "-vf", "scale=1280:720:flags=lanczos", "-q:v", "3", `${base}.jpg`]);
@@ -274,9 +297,10 @@ export function film(f: Film, run: (s: Studio) => Promise<void>) {
     const s = new Studio(page, lang, f.id);
     await s.start();
     (s as any).film = f;
+    page.setDefaultTimeout(10_000);
     await run(s);
     await s.card({ kicker: "Regia", title: s.t("That's it for this chapter.", "Fine del capitolo."), text: f.next?.[lang], foot: "github.com/ivseb/regia" }, 3200);
-    await s.finish();
+    if (!check) await s.finish();
   });
 }
 

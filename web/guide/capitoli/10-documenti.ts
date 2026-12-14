@@ -60,8 +60,8 @@ film(F, async (s) => {
   await s.step({ en: "The title says what it is. A blank page is enough: he writes it himself.", it: "Il titolo dice che cos'è. Basta una pagina vuota: il testo lo scrive lui." }, async () => {
     await s.type(page.getByLabel(t("Title", "Titolo"), { exact: true }).first(), TITLE);
   });
-  await s.step({ en: "Create and write: the editor opens, ready for the first block.", it: "Crea e scrivi: si apre l'editor, pronto per il primo blocco." }, async () => {
-    await s.click(page.getByRole("button", { name: t("Create and write", "Crea e scrivi"), exact: true }));
+  await s.step({ en: "Create a private draft. Only Davide can see it until he shares it.", it: "Crea una bozza privata. Finché resta qui, la vede solo Davide." }, async () => {
+    await s.click(page.getByRole("button", { name: t("Create private draft", "Crea bozza privata"), exact: true }));
   });
 
   const ed = page.getByRole("group", { name: t("Block editor", "Editor a blocchi") });
@@ -86,20 +86,44 @@ film(F, async (s) => {
     await s.press("Enter");
     await typeAs(t("Release: App mobile 3.2.0, with the instant payments inside.", "Rilascio: App mobile 3.2.0, con i bonifici istantanei dentro."));
   });
-  await s.step({ en: "Save version: the page is written, and the history keeps every version.", it: "Salva la versione: la pagina è scritta e la storia conserva ogni versione." }, async () => {
-    await s.click(page.getByRole("button", { name: t("Save version", "Salva la versione"), exact: true }));
+  await s.step({ en: "Share in space creates version 1 for readers of PMO. Formal approval is a separate step.", it: "«Condividi nello spazio» crea la versione 1 per chi legge PMO. L’approvazione è un passo distinto." }, async () => {
+    await s.click(page.getByRole("button", { name: t("Share in space", "Condividi nello spazio"), exact: true }));
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   });
   await s.step({ en: "In the page the keys became links, with the title of the request and of the application.", it: "Nella pagina le chiavi sono diventate link, con il titolo della richiesta e dell'applicazione." }, async () => {
     await s.spot(page.getByText(reqKey!).first());
   });
 
+  await s.step({ en: "Find the shared page by searching for words in its text.", it: "Ritrova la pagina condivisa cercando parole del testo." }, async () => {
+    await page.goto("/documenti");
+    await s.type(page.getByRole("searchbox", { name: t("Search documents", "Cerca nei documenti") }), t("instant payments", "bonifici istantanei"));
+    await s.press("Enter");
+    await s.click(page.getByRole("link", { name: TITLE, exact: true }).first());
+  });
+  for (const format of ["PDF", "DOCX"]) {
+    await s.step({ en: `Export as ${format}. Check the version before downloading the file.`, it: `Esporta in ${format}. Verifica la versione prima di scaricare il file.` }, async () => {
+      await s.click(page.getByRole("button", { name: t("Export", "Esporta"), exact: true }));
+      const name = t("Download ", "Scarica ") + format;
+      await s.click(page.getByRole("menuitem", { name }));
+      const dialog = page.getByRole("dialog", { name });
+      await s.pause(900);
+      await s.photo();
+      const downloaded = page.waitForEvent("download");
+      await s.click(dialog.getByRole("button", { name }));
+      await (await downloaded).path();
+    });
+  }
+
   // Documento controllato e campagna di lettura
   await s.step({ en: "The team must read it, so he makes it a controlled document, with a reviewer and an approver.", it: "Il team deve leggerla: la rende un documento controllato, con un revisore e un approvatore." }, async () => {
     await s.click(page.getByRole("button", { name: t("Make it controlled", "Rendilo controllato"), exact: true }));
     const dlg = page.getByRole("dialog");
-    await s.click(dlg.getByRole("checkbox", { name: "Andrea Fontana" }).first());
-    await s.click(dlg.getByRole("checkbox", { name: "Chiara Russo" }).nth(1));
+    for (const [role, person] of [[t("Reviewers", "Revisori"), "Andrea Fontana"], [t("Approvers", "Approvatori"), "Chiara Russo"]]) {
+      await s.click(dlg.getByRole("combobox", { name: role }));
+      await s.type(page.getByRole("combobox", { name: /^(Cerca|Search)/ }), person);
+      await s.click(page.getByRole("option", { name: person }).first());
+      await s.press("Escape");
+    }
     await s.click(dlg.getByRole("button", { name: t("Save", "Salva"), exact: true }));
   });
   await s.step({ en: "Reading confirmation: a new campaign asks chosen people to confirm they have read the page.", it: "Conferma di lettura: una campagna chiede a persone scelte di confermare di aver letto la pagina." }, async () => {
@@ -124,9 +148,13 @@ film(F, async (s) => {
   });
   await s.step({ en: "She opens the page.", it: "Apre la pagina." }, async () => {
     await s.click(page.getByRole("link", { name: new RegExp(TITLE) }).first());
+    // La pagina arriva prima dei permessi di commento. Attendi l’indicazione
+    // che abilita la selezione, altrimenti il testo può ancora spostarsi.
+    await expect(page.getByText(t("To comment on a sentence, select it in the text.", "Per commentare una frase, selezionala nel testo."), { exact: true })).toBeVisible();
   });
   await s.step({ en: "She reads it. A sentence needs a question: she selects it to comment in the text.", it: "La legge. Una frase merita una domanda: la seleziona per commentarla nel testo." }, async () => {
     const par = page.getByText(t("Let customers send", "Far fare ai clienti")).first();
+    await par.evaluate(el => el.scrollIntoView({block: "center", behavior: "instant"}));
     await s.hover(par);
     // La prima frase del paragrafo: se ne misura lo spazio sulla pagina e la si trascina col mouse.
     const r = await par.evaluate((el) => {
@@ -136,7 +164,7 @@ film(F, async (s) => {
       const range = document.createRange();
       range.setStart(n, 0);
       range.setEnd(n, end);
-      const b = range.getBoundingClientRect();
+      const b = range.getClientRects()[0];
       return { x0: b.left + 1, x1: b.right - 1, y: b.top + b.height / 2 };
     });
     await page.mouse.move(r.x0, r.y);
@@ -148,7 +176,7 @@ film(F, async (s) => {
   });
   await s.step({ en: "The comment stays attached to that sentence, for everyone who reads it.", it: "Il commento resta legato a quella frase, per chiunque la legga." }, async () => {
     await s.type(page.getByLabel(t("Comment on the sentence", "Commento sulla frase")), t("Is the 3.2.0 date confirmed with the store review?", "La data della 3.2.0 è confermata con la revisione dello store?"));
-    await s.click(page.getByRole("button", { name: t("Comment", "Commenta"), exact: true }).last());
+    await s.click(page.getByRole("complementary").getByRole("button", { name: t("Comment", "Commenta"), exact: true }));
   });
   await s.step({ en: "At the end of the page she confirms: I have read and understood. Her name and the version stay on record.", it: "In fondo alla pagina conferma: ho letto e compreso. Restano registrati il suo nome e la versione." }, async () => {
     const ok = page.getByRole("button", { name: t("I have read and understood", "Ho letto e compreso"), exact: true });

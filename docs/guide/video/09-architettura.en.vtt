@@ -5,85 +5,93 @@ WEBVTT
 Architecture: catalogue, dependencies and diagrams — Before touching payments, the architect asks: if the instant payments gateway stops, who is affected?
 
 2
-00:00:05.634 --> 00:00:11.546
+00:00:05.581 --> 00:00:11.495
 Elena Conti, the architect, must answer one question before the payments work starts.
 
 3
-00:00:11.551 --> 00:00:17.652
+00:00:11.500 --> 00:00:17.601
 The catalogue lists every application. The new instant payments gateway is not here yet.
 
 4
-00:00:17.669 --> 00:00:20.396
-She registers it: New application.
+00:00:17.606 --> 00:00:23.832
+Check the business capability and its supporting applications before assessing the impact.
 
 5
-00:00:20.399 --> 00:00:25.941
-A name and a short code that everyone will recognise.
+00:00:23.837 --> 00:00:30.127
+A logical asset groups applications. Check that the catalogue reflects the actual services.
 
 6
-00:00:25.943 --> 00:00:31.626
-It moves customer money, so it is critical and supports a critical function.
+00:00:30.130 --> 00:00:32.856
+She registers it: New application.
 
 7
-00:00:31.629 --> 00:00:36.104
-Create: the gateway is now in the catalogue, with its own key.
+00:00:32.861 --> 00:00:36.971
+A name and a short code that everyone will recognise.
 
 8
-00:00:36.112 --> 00:00:39.526
-Next, who depends on whom. Open Dependencies.
+00:00:36.974 --> 00:00:42.324
+It moves customer money, so it is critical and supports a critical function.
 
 9
-00:00:39.529 --> 00:00:51.525
-The customer mobile app calls the gateway's APIs: that is the first link.
+00:00:42.329 --> 00:00:46.805
+Create: the gateway is now in the catalogue, with its own key.
 
 10
-00:00:51.532 --> 00:01:04.029
-And the gateway depends on the payments module to move the money.
+00:00:46.809 --> 00:00:50.223
+Next, who depends on whom. Open Dependencies.
 
 11
-00:01:04.033 --> 00:01:10.372
-Open the Map and look for the gateway.
+00:00:50.225 --> 00:00:59.180
+The customer mobile app calls the gateway's APIs: that is the first link.
 
 12
-00:01:10.374 --> 00:01:16.725
-Impact analysis: the mobile app, and everything behind it, would feel a stop of the gateway.
+00:00:59.182 --> 00:01:08.422
+And the gateway depends on the payments module to move the money.
 
 13
-00:01:16.734 --> 00:01:21.023
-The other way round: what the gateway itself needs to work.
+00:01:08.425 --> 00:01:13.118
+Open the Map and look for the gateway.
 
 14
-00:01:21.050 --> 00:01:25.214
-To show the team, she generates a diagram. Open Diagrams.
+00:01:13.119 --> 00:01:19.470
+Impact analysis: the mobile app, and everything behind it, would feel a stop of the gateway.
 
 15
-00:01:25.222 --> 00:01:33.082
-Pick the gateway and the Container level: its services and databases.
+00:01:19.472 --> 00:01:23.760
+The other way round: what the gateway itself needs to work.
 
 16
-00:01:33.088 --> 00:01:37.439
-Generate the diagram: Regia works it out from the catalogue.
+00:01:23.763 --> 00:01:27.927
+To show the team, she generates a diagram. Open Diagrams.
 
 17
-00:01:37.458 --> 00:01:43.622
-This box says where the boxes come from, and what the catalogue still lacks: no database.
+00:01:27.930 --> 00:01:33.788
+Pick the gateway and the Container level: its services and databases.
 
 18
-00:01:43.627 --> 00:01:54.001
-From the diagram she adds a linked system: the gateway signs customers in through IAM.
+00:01:33.792 --> 00:01:38.143
+Generate the diagram: Regia works it out from the catalogue.
 
 19
-00:01:54.007 --> 00:02:00.867
-And a database, picked from the technology catalogue. The diagram recalculates.
+00:01:38.147 --> 00:01:44.310
+This box says where the boxes come from, and what the catalogue still lacks: no database.
 
 20
-00:02:00.871 --> 00:02:07.847
-Now the diagram shows the gateway, IAM, the payments module and its database: the answer for the team.
+00:01:44.315 --> 00:01:51.890
+From the diagram she adds a linked system: the gateway signs customers in through IAM.
 
 21
-00:02:07.870 --> 00:02:14.783
-Relation types, technologies and thresholds are this organisation's own: you change them in Settings.
+00:01:51.894 --> 00:01:57.432
+And a database, picked from the technology catalogue. The diagram recalculates.
 
 22
-00:02:14.795 --> 00:02:17.997
+00:01:57.435 --> 00:02:04.410
+Now the diagram shows the gateway, IAM, the payments module and its database: the answer for the team.
+
+23
+00:02:04.415 --> 00:02:11.329
+Relation types, technologies and thresholds are this organisation's own: you change them in Settings.
+
+24
+00:02:11.339 --> 00:02:14.539
 That's it for this chapter. — Next: documents and knowledge.

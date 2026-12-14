@@ -9,6 +9,14 @@ Funziona con i commit che citano la chiave dell'elemento (per esempio `HL-12 cor
 
 Serve al release manager, a chi governa le change, ai product owner e all'auditor.
 
+Nel menu scegli **Rilasci**. Il [tutorial in due parti](guide/06-rilasci-sicurezza.md) mostra come arrivare alla pianificazione e alla certificazione. Se vedi soltanto alcune azioni, verifica i moduli attivi e il ruolo assegnato nell’organizzazione.
+
+## Dal componente al collaudo
+
+Con applicazione e change disponibili, il collegamento **Verifica UAT** apre i [cicli di test](test-management.md) della versione indicata sul componente. In un change con più applicazioni ripeti il controllo per ciascuna. Se manca il collegamento verifica i riferimenti del componente e cerca il ciclo in **Test → Cicli**.
+
+Controlla la versione e le revisioni dei casi prima di leggere la certificazione. Un’anteprima segue gli esiti correnti. Una certificazione già generata conserva la propria versione. Dopo un nuovo collaudo controlla la nuova anteprima e genera una nuova certificazione se necessario.
+
 ## Dalla pianificazione alla consegna
 
 1. In **Rilasci → Pianificazione** apri un piano o crealo con la versione che invierà la pipeline. Nel dettaglio puoi assegnare un nome leggibile senza cambiare la versione tecnica. Un change può coordinare più rilasci.
@@ -19,7 +27,7 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 Il messaggio di rilascio `regia.devsecops/v1` accetta la proprietà opzionale `"included_keys": ["WEB-23", "WEB-41"]` con al massimo 500 chiavi. Inviarla solo quando la distinta è completa. Una lista vuota indica che nessun elemento è dichiarato incluso. Senza questa proprietà, i commit nell'intervallo sono indizi da verificare. Per consegne manuali il responsabile può attestare un'inclusione indicando il riscontro. L'attestazione resta legata all'impronta di quella dichiarazione di rilascio.
 
 ## Chi crea un rilascio e da dove
-- **Dalla pipeline:** la pipeline di rilascio dichiara il deploy con un token del ruolo «Pipeline» ([guida](devsecops-api.md)). Il rilascio compare da solo, con gli elementi citati nei commit.
+- **Dalla pipeline:** la pipeline di rilascio dichiara il deploy con un token del ruolo «Pipeline» ([guida](devsecops-api.md)). Il rilascio compare con la distinta dichiarata, quando disponibile. Le chiavi nei commit suggeriscono quali elementi verificare.
 - **Dalla pagina Rilasci:** chi ha il ruolo **Release manager** pianifica il rilascio prima che arrivi. Indica la versione (o un nome), l'applicazione o lo spazio del team, il change o la richiesta, l'ambiente (di solito la produzione) e la data prevista. Con la sola richiesta, il numero del change è la chiave della richiesta.
 - **Dalla scheda del change:** vedi [Pianificare dal change](#pianificare-dal-change).
 - **L'aggancio:** quando la pipeline dichiara la stessa versione, nello stesso ambiente e per la stessa applicazione, il rilascio si aggancia a quello pianificato. Prende il change del piano, se la pipeline non ne indica uno, e tiene gli elementi aggiunti a mano. Il gate di rilascio legge anche il change del rilascio pianificato.
@@ -118,9 +126,21 @@ Si apre dalla pagina Rilasci e certificazioni o dal blocco «Codice» di un elem
 
 ![La pagina di un rilascio: gli elementi contenuti divisi in novità e correzioni, e sotto le note di rilascio pronte da copiare](img/rilascio.webp)
 
-- **Cosa contiene:** gli elementi che hanno commit su quel servizio fra il rilascio precedente in quell'ambiente e questo. Per ognuno vedi tipo, fase e numero di commit, e se il lavoro continua dopo il rilascio.
+- **Contenuto previsto** raccoglie gli elementi del piano. Confronta il lavoro terminato con la prova di inclusione riportata sulla consegna. Per i commit del servizio nella finestra di rilascio puoi vedere se il lavoro è proseguito.
 - **Riservatezza:** chi non può leggere un elemento non lo vede. Sa solo che ce ne sono altri.
 - **Gruppi:** novità (story, epic, richieste, requisiti…), correzioni (bug, incidenti, vulnerabilità…) e altro.
+
+### Come leggere la prova di inclusione
+
+| Stato | Come interpretarlo |
+|---|---|
+| Incluso dalla pipeline | La distinta della consegna cita la chiave |
+| Confermato a mano | Il responsabile ha attestato l’inclusione. Verifica autore e motivazione |
+| Commit da verificare | C’è un commit nell’intervallo e manca la distinta completa. Controlla il pacchetto |
+| Assente dal pacchetto | La chiave manca dalla distinta dichiarata. Verifica se l’elemento va rinviato |
+| Da verificare | Non c’è ancora una prova sufficiente |
+
+Per il passaggio dalla pianificazione al collaudo vedi la [ricerca per versione](guide/06-rilasci-sicurezza.md) e i [dettagli tecnici](sviluppo/commit-elementi.md).
 
 ## Note di rilascio
 Dalla pagina del rilascio, **Note di rilascio** prepara un testo in Markdown con gli elementi divisi per gruppo, nella tua lingua. Si copia o si scarica in `.md`. Per i piani è un'anteprima. Per i rilasci dichiarati le note contengono solo le inclusioni esplicite o confermate a mano e indicano il numero degli elementi esclusi. La certificazione conserva anche il lavoro previsto e le correlazioni, con il loro stato di verifica.

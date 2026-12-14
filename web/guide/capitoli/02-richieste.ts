@@ -106,6 +106,7 @@ film(F, async (s) => {
     it: "Avvia una nuova richiesta. Il portale chiede solo ciò che serve al team domanda per cominciare.",
   }, async () => {
     await s.click(s.page.getByRole("link", { name: s.t("New request", "Nuova richiesta"), exact: true }).first());
+    await s.click(s.page.locator('a[href="/portale/nuova?tipo=business_request"]').first());
     const again = s.page.getByRole("button", { name: s.t("Start a new request", "Inizia una richiesta nuova") });
     const cosa = s.page.getByRole("heading", { name: s.t("What you need", "Cosa ti serve"), level: 2 });
     await again.or(cosa).first().waitFor();
@@ -150,11 +151,17 @@ film(F, async (s) => {
   const admin = await api("admin");
   reqId = (await call(dm, "GET", `/api/v1/elements/${key}`)).element.id;
   await s.login("dm", "/da-fare");
+  const expand = async () => {
+    const more = s.page.getByRole("button", { name: /^(Mostra tutte|Show all) \(/ });
+    await s.page.waitForLoadState("networkidle");
+    for (let n = 0; n < 8 && await more.count(); n++) await s.click(more.first());
+  };
   const card = s.page.getByRole("listitem", { name: key, exact: true });
   await s.step({
     en: "Now as Sara Villa, the demand manager. The new request is waiting in her To do list.",
     it: "Ora Sara Villa, demand manager. La nuova richiesta aspetta nella sua lista «Da fare».",
   }, async () => {
+    if (!await card.isVisible()) await expand();
     await s.spot(card);
   });
   await s.step({
@@ -177,13 +184,13 @@ film(F, async (s) => {
   }, async () => {
     await s.page.evaluate(() => window.scrollTo(0, 0));
     await s.click(s.page.getByRole("button", { name: "Avvia la valutazione" }));
+    await s.page.getByRole("button", { name: "Passa alla prioritizzazione" }).waitFor();
   });
   const apps = (await call(dm, "GET", "/api/v1/architecture/applications?q=")).items as { id: string; code: string }[];
   await s.step({
     en: "Next she asks who is affected. The mobile app has to change, so she adds an impact on it.",
     it: "Poi chiede chi è coinvolto. L'app mobile deve cambiare: aggiunge un impatto su di essa.",
   }, async () => {
-    await s.page.reload();
     const tab = s.page.getByRole("tab", { name: s.t("Analysis", "Analisi") });
     const addBtn = s.page.getByRole("button", { name: s.t("Add an impact on another application", "Aggiungi un impatto su un'altra applicazione") });
     await s.click(tab);
@@ -290,7 +297,9 @@ film(F, async (s) => {
     en: "Everything is in place: reviews closed, impacts estimated, cost and budget set. Sara asks for approval.",
     it: "Tutto è a posto: pareri chiusi, impatti stimati, costo e budget definiti. Sara chiede l'approvazione.",
   }, async () => {
-    await s.click(s.page.getByRole("button", { name: /Chiedi l'approvazione/ }));
+    const ask = s.page.getByRole("button", { name: /Chiedi l'approvazione/ });
+    await s.click(ask);
+    await ask.waitFor({ state: "hidden" });
   });
 
   // ---- Marta, lo sponsor
@@ -300,6 +309,7 @@ film(F, async (s) => {
     en: "Now as Marta Ferri, the sponsor. The decision is in her To do list, with amount and ranking next to it.",
     it: "Ora Marta Ferri, lo sponsor. La decisione è nella sua lista «Da fare», con importo e posizione accanto.",
   }, async () => {
+    if (!await sc.isVisible()) await expand();
     await sc.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await s.spot(sc);
   });
@@ -310,15 +320,21 @@ film(F, async (s) => {
     await s.click(sc.getByRole("button", { name: s.t("Approve", "Approva"), exact: true }));
     await mid(sc);
     await s.type(sc.getByRole("textbox"), s.t("Go ahead: it is a priority for this year.", "Via libera: è una priorità di quest'anno."));
-    await s.click(sc.getByRole("button", { name: s.t("Send", "Invia"), exact: true }));
+    const send = sc.getByRole("button", { name: s.t("Send", "Invia"), exact: true });
+    const decision = s.page.waitForResponse((response) => response.url().endsWith("/decision") && response.request().method() === "POST");
+    await s.click(send);
+    if (!(await decision).ok()) throw new Error("Decisione non registrata");
+    await send.waitFor({ state: "hidden" });
   });
   await s.step({
-    en: "It is now in planning, but ranked beyond the available budget: that is the next chapter.",
-    it: "Ora è in pianificazione, ma in graduatoria sta oltre il budget disponibile: lo vediamo nel prossimo capitolo.",
+    en: "Back in the Business portal, Luca follows the project from his original request.",
+    it: "Luca torna nel portale Business e segue il progetto dalla richiesta iniziale.",
   }, async () => {
-    await s.page.goto(`/e/${key}`);
-    await s.settle();
-    await s.spot(s.page.getByRole("region", { name: s.t("The numbers", "I numeri") }));
+    await s.login("richiedente", `/portale/richieste/${key}`);
+    const project = s.page.getByTestId("portale-progetto");
+    await mid(project);
+    await s.spot(project);
+    await s.photo();
   });
   await s.step({
     en: "Phases, fields and approvers are this organisation's own: you change them in Configuration.",

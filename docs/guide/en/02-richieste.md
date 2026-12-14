@@ -1,8 +1,8 @@
 # From request to approval
 
-*Chapter 2 · 4 minutes · for requesters, demand managers, the teams that give opinions, and sponsors*
+*Chapter 2 · Video 2:22 · for requesters, demand managers, the teams that give opinions, and sponsors*
 
-[![Watch the video: From request to approval (4 min)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
+[![Watch the video: From request to approval (2:22)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
 
 ## In this chapter
 
@@ -46,7 +46,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 - Why: a requester should not have to know processes, stages or tools, only say what they need.
 
 **Step 2. He starts a request.**
-- Where: **New request**. If he already has a draft of the same kind, the portal asks whether to resume it: he chooses **Start a new request** and the old draft stays where it is.
+- Open **New request** in the portal, then choose **Start** on the appropriate catalogue entry. If he already has a draft of the same kind, the portal asks whether to resume it: he chooses **Start a new request** and the old draft stays where it is.
 
 **Step 3. He says what is needed and why.**
 - Where: step **What you need**. Title: "Instant payments in the mobile app". Need: customers ask for it every week, competitors already have it, the bank is losing its younger customers.
@@ -56,7 +56,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 **Step 4. He names the unit and sends.**
 - Where: **Next**, step **Timing and context**, unit "Commerciale" (**Next** stays disabled until he does). Then **Review and send** and **Send request**.
 - Why: the unit says who owns the costs and the budget.
-- After: the request gets a number (for example DEM-41) and the stage "Inviata"; Luca follows it from his portal. The portal does not ask for a sponsor: the demand manager will name one.
+- After: the request gets a number (for example DEM-41) and the stage "Inviata"; Luca follows it from his portal. In this example Sara names the sponsor later. If the form has a Sponsor field, search by name and check the selection in the summary.
 
 ### 2. The demand manager: triage and path
 
@@ -74,6 +74,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **Step 8. She starts the assessment.**
 - Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
+
+**Where to collect reviews.** In this demo Sara opens **Analysis** and records one impact per application that needs a change. Check the team, change type and estimate before opening **Team reviews**. With the **From demand to project** model, record the affected areas and expected time window on the request. Technical reviews open on the project. Check the organisation’s model if you cannot see a reviews tab.
 
 ### 3. Impacts and opinions
 
@@ -117,8 +119,9 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 - Where: **Approve** (the other choices are **With conditions**, **Defer**, **Reject**; rejecting always asks for a reason). Note: "Go ahead: it is a priority for this year." Then **Send**.
 - After: the request moves to "Pianificazione". Deferring would have sent it back to "Prioritizzazione", rejecting would have closed it as "Respinta".
 
-**Step 18. The numbers.**
-- The request page shows "The numbers": it is in planning, but ranked beyond the available budget. That is the next chapter.
+**Step 18. Luca checks the result.** Return to **My requests** and open the original request. Once the project exists, **The project** shows its phase, progress and next milestone. Open any decisions assigned to you in the portal. If project creation is manual, the coordinator starts it from the approved request. [Follow the handover to the project](04-progetti.md).
+
+![Project summary on Luca’s request in the portal](../img/02-richieste.en.jpg)
 
 **Step 19. A closing sentence.**
 - The video ends by saying that phases, fields and approvers are this organisation's own and are changed in Configuration: the next section covers it.
@@ -144,6 +147,12 @@ When a project is born from the request, who opened it (and the sponsor, and who
 A project that is closed or cancelled asks for nothing more: the documents still to be written leave the portal (those already written stay readable), and its reviews and change requests no longer wait for anyone. If the project is reopened, they come back.
 
 If the project is cancelled, the request is not left hanging: it moves to the **Progetto annullato** phase and goes back to whoever governs demand, who picks one of two transitions, both with a reason. **Chiudi la richiesta**, if the need is gone. **Rimetti in portafoglio**, to start again: a new project is born, and the cancelled one stays among the links of the request. This applies in the "From demand to project" model.
+
+### 7. Signing from a project link
+
+If you only have portal access, a direct project link opens the signature page in the portal. Read the key and title to confirm the project. Only decisions assigned to you appear here. For [acceptance testing](07-test.md), choose **Open and decide** and check the version before signing.
+
+If you see “You have no decisions pending for this project”, return to the portal. New signature requests will appear under **To decide**. Open the original request to check progress.
 
 ## You can configure this
 

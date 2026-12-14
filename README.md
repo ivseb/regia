@@ -29,7 +29,7 @@ Large organisations usually spread one change across many tools: requests in one
 | **Tests** | Test plan with step-by-step cases, cycles, JUnit from the pipeline, migration from ALM with history — or keep ALM and read it |
 | **Risk and compliance** | Risk register, controls with automatic evidence, regulatory catalogues, incidents, DPO view, auditor space, business continuity (BIA, RTO/RPO) |
 | **Enterprise architecture** | Capabilities, applications, dependencies as a graph, impact analysis, C4 diagrams |
-| **Knowledge** | Block editor, versions, inline comments, controlled documents with reviews |
+| **Knowledge** | Private drafts, search, versions, inline comments, controlled documents, PDF and DOCX exports |
 
 <table>
 <tr>
@@ -80,7 +80,7 @@ Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).
 
 ## Documentation
 
-- **Hands-on guides**, in English and Italian: twelve short chapters, one per topic, each with a captioned video. They follow a request from the idea to production and say who does what: [docs/guide/en/](docs/guide/en/README.md) · [in italiano](docs/guide/README.md).
+- The hands-on guides in [English](docs/guide/en/README.md) and [Italian](docs/guide/README.md) follow a request from idea to production. Each language includes 12 chapters, 12 captioned videos across chapters 1–11 and an illustrated case study in chapter 12.
 - **How things connect**: the objects, who uses them and a glossary, in [docs/come-funziona.md](docs/come-funziona.md).
 - **Administration, connectors and APIs**: installing, running and connecting Regia, in [`docs/`](docs/).
 - **For developers**: how the code is built, module by module, from [docs/sviluppo.md](docs/sviluppo.md).

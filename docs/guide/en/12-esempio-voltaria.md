@@ -2,7 +2,11 @@
 
 *Chapter 12 · 15 minutes · for anyone who wants the whole journey in a single case*
 
-The other chapters follow one task at a time. This one puts them in a row: a whole company, a year of requests, and everything that comes out of them, all the way to production. It has no video. It has screenshots from a real trial organisation, loaded by hand through the interface as a company would in its first months. The organisation works in Italian, so the screens are in Italian; the text explains each one.
+These 14 archive screenshots follow a year at Voltaria, a fictional company. They preserve the case data and the Italian menus used at the time. This is an illustrated chapter. Follow the linked videos to repeat the steps in the current interface.
+
+- Start with [To do and global search](01-primo-sguardo.md) to find a key within your permissions.
+- Compare a [portfolio scenario](03-portafoglio-budget.md) with the approved plan. In the [project](04-progetti.md), check who can sign and who can perform an independent review.
+- For business requirements, check the author in the document plan. A [private draft](10-documenti.md) stays visible only to its author until shared.
 
 ## The case
 
@@ -122,6 +126,8 @@ Irene Palumbo plans release **E-commerce site 2.14.0** to production for 15 Dece
 ![Release 2.14.0: status, change, items included, release notes](../img/voltaria/rilascio.jpg)
 
 More: [chapter 7, Testing](07-test.md) and [chapter 6, Releases and security](06-rilasci-sicurezza.md).
+
+**Repeat the check today.** In [Releases → Planning](06-rilasci-sicurezza.md), search for 2.14.0. Compare planned work with the declared contents. Open the [acceptance tests](07-test.md) for the same version and check TC-1 and WEB-10 before using the certification.
 
 ## 9. The Black Friday incident
 

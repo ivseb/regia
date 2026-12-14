@@ -1,23 +1,23 @@
 # Guide pratiche
 
-Per cominciare a usare Regia un argomento alla volta. Ogni capitolo racconta un compito vero, dall'inizio alla fine, con le persone che lo fanno: ha un video di pochi minuti con le didascalie e il testo passo per passo per chi preferisce leggere. Esistono anche [in inglese](en/README.md).
+I dodici capitoli seguono una richiesta dall’idea alla produzione. Puoi cominciare dal compito che ti interessa. I primi undici capitoli comprendono dodici filmati sottotitolati, due dei quali su sicurezza e rilasci. Il caso Voltaria chiude la serie con quattordici schermate. [Leggi in inglese](en/README.md).
 
-I capitoli seguono il percorso di una richiesta, dall'idea alla produzione. Si possono leggere in ordine oppure aprire solo quello che serve al proprio ruolo.
+**Prima di ripetere una prova**, controlla organizzazione, ruolo e moduli attivi. Nella demo i nomi dei processi e alcune voci di catalogo sono quelli scelti da Demo S.p.A. I video preparano i dati di ciascun esercizio separatamente. Usa le chiavi della tua prova, anche quando il titolo coincide.
 
 ## I capitoli
 
-1. [Primo sguardo](01-primo-sguardo.md): il menu, «Da fare» e come le cose si collegano. Per tutti.
-2. [Dalla richiesta all'approvazione](02-richieste.md): il portale, il triage, i pareri dei team, la decisione dello sponsor. Per chi chiede e per il demand manager.
-3. [Portafoglio e budget](03-portafoglio-budget.md): la graduatoria, la linea di taglio, gli scenari, il budget per area. Per PMO e finanza.
-4. [Progetti: dal piano ai work package](04-progetti.md): il progetto che nasce dalla richiesta, il piano, le milestone, i work package. Per i project manager.
-5. [Il lavoro dei team: board, sprint e ore](05-lavoro-dei-team.md): la board, il backlog, lo sprint, il foglio ore. Per i team.
-6. [Rilasci e sicurezza](06-rilasci-sicurezza.md): che cosa chiede una decisione, il cruscotto, le vulnerabilità e le eccezioni, i rilasci e la certificazione. Per chi rilascia e per la sicurezza.
-7. [Test: casi, piani ed esecuzione](07-test.md): i casi di test, il ciclo, l'esito passo per passo, il difetto. Per chi collauda.
-8. [Rischi, incidenti e conformità](08-rischi-conformita.md): il registro dei rischi, l'incidente e le notifiche, i controlli, la revisione degli accessi. Per rischi e conformità.
-9. [Architettura: catalogo, dipendenze e diagrammi](09-architettura.md): le applicazioni, chi dipende da chi, la mappa, i diagrammi C4. Per gli architetti.
-10. [Documenti e conoscenza](10-documenti.md): gli spazi, le pagine, i link agli elementi, le conferme di lettura. Per tutti.
-11. [Amministrazione: persone, ruoli e processi](11-amministrazione.md): le persone e i ruoli, chi approva, i processi e le regole, il registro delle modifiche. Per chi amministra.
-12. [Un anno di lavoro: l'esempio Voltaria](12-esempio-voltaria.md): tutto il percorso in un caso solo, da dodici richieste per nove milioni a un rilascio in produzione.
+1. [Primo sguardo](01-primo-sguardo.md) · Trova le priorità in Da fare e cerca una chiave con Ctrl+K o ⌘K.
+2. [Dalla richiesta all'approvazione](02-richieste.md) · Invia dal portale Business, raccogli i pareri sugli impatti e controlla il progetto dopo la firma dello sponsor.
+3. [Portafoglio e budget](03-portafoglio-budget.md) · Confronta scenari, capacità e stanziamenti. Misura i benefici dopo la consegna.
+4. [Progetti: dal piano ai work package](04-progetti.md) · Dagli impatti assegna i work package. Controlla copertura delle firme e verifica indipendente.
+5. [Il lavoro dei team: board, sprint e ore](05-lavoro-dei-team.md) · Dall’epic pianifica le storie, avvia lo sprint e registra le ore.
+6. [Rilasci e sicurezza](06-rilasci-sicurezza.md) · Segui le decisioni di sicurezza, pianifica una versione e verifica la consegna e la certificazione in due filmati.
+7. [Test: casi, piani ed esecuzione](07-test.md) · Dal rilascio trova il ciclo UAT, confronta le revisioni e apri un difetto dal passo fallito.
+8. [Rischi, incidenti e conformità](08-rischi-conformita.md) · Classifica un incidente, prova la soglia e risali alla prova di un controllo.
+9. [Architettura: catalogo, dipendenze e diagrammi](09-architettura.md) · Controlla capability, asset logici e dipendenze prima di disegnare il diagramma C4.
+10. [Documenti e conoscenza](10-documenti.md) · Scrivi in privato, condividi, cerca, esporta in PDF o DOCX e verifica le letture.
+11. [Amministrazione: persone, ruoli e processi](11-amministrazione.md) · Verifica ruoli, firme e regole. Simula il portale e torna al profilo Admin.
+12. [Un anno di lavoro: l'esempio Voltaria](12-esempio-voltaria.md) · Segui quindici richieste per 9,5 milioni di euro fino al rilascio e al collaudo.
 
 ## Per seguire i passi sul proprio computer
 

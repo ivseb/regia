@@ -1,8 +1,8 @@
 # Testing: cases, plans and runs
 
-*Chapter 7 · 10 minutes · for testers and test leads*
+*Chapter 7 · Video 2:06 · for testers and test leads*
 
-[![Watch the video: Testing, cases, plans and runs (2 min)](../video/07-test.en.jpg)](../video/07-test.en.mp4)
+[![Watch the video: Testing, cases, plans and runs (2:06)](../video/07-test.en.jpg)](../video/07-test.en.mp4)
 
 Demo S.p.A. is a bank. The release "Mobile app 3.2.0" brings instant payments to the customer app. Before it ships, the test team has to prove that payments work, and that they stop in the right way when a customer goes over the daily limit. In this chapter you follow that acceptance test, from a written test case to an open bug.
 
@@ -44,11 +44,15 @@ One person acts in the video, with administrator access, which counts as both Te
 
 ### Plan the cycle
 
-7. **Open the "Cycles" tab and search by change number.** Type it in the search box and press Enter: it is the most precise identifier, because two cycles can share a name. The cycle "Instant payments acceptance" (version 3.2.0, environment "acceptance") is already there. If it were not, you would create it with **New cycle**: name, application, version, environment and **Change number**.
-8. **Open the cycle.** The **Change number** ties the cycle to the release certification. *Why:* this is how the test result reaches whoever approves the change, without retyping. The page shows the percentage run and the case the colleague already passed.
+7. **Open the [release](06-rilasci-sicurezza.md) and choose “Review UAT · 3.2.0”.** The link filters acceptance cycles for that component. When starting from **Test → Cycles**, check the same filters.
+8. **Open the cycle.** Verify the application, version, environment and change number. A signature for 3.1.0 does not cover 3.2.0 under the same change. For another version, create a cycle and reuse the plan.
 9. **Press "Plan cases".** Choose the "App mobile" space, **All the cases of a folder**, the release folder and **Add to the cycle**. Regia includes subfolders and skips obsolete cases and cases already in the cycle: the colleague's case stays as it is, with its result. The **Planned cases** are now three.
 
 ### Run the case and open the bug
+
+**Check revisions before running.** Expand **Current case states**. If the case is a draft or has changed, compare its steps with the behaviour expected for this version. Ask for the review required by your team. Each run keeps the steps it used even after the case changes.
+
+![Revisions of the cases planned for acceptance testing](../img/07-test.en.jpg)
 
 10. **Press "Run" on the over-the-limit case.** The run copies the steps of the current version and shows them one at a time.
 11. **Mark the first step "Passed".** The transfer form opens as expected. For each step the results are **Passed**, **Failed**, **Blocked** and **N/A**.
