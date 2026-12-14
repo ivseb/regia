@@ -121,6 +121,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   useCriticalityLabels(!!me.active_tenant);
   // Sotto i 768 px il menu è a scomparsa: si apre dalla barra in alto e si chiude cambiando pagina.
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setMenuOpen(false), [path]);
   // Palette dei comandi ⌘K / Ctrl+K (piano, passo 16), disponibile in tutta l'app.
@@ -144,6 +145,19 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const navigate = useNavigate();
   const [helpOpen, setHelpOpen] = useState(false);
   const [creating, setCreating] = useState<{ kind?: CreateKind } | null>(null);
+  useEffect(() => {
+    if (!menuOpen || paletteOpen || helpOpen || creating || assistantOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      // Il primo Esc spetta al selettore o al dialogo sopra il menu.
+      if (Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]'))
+        .some(el => el.getClientRects().length > 0)) return;
+      setMenuOpen(false);
+      menuButton.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [menuOpen, paletteOpen, helpOpen, creating, assistantOpen]);
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notify = useCallback((text: string) => {
@@ -266,7 +280,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           </button>
         )}
         <Bell enabled={!!me.active_tenant} todo />
-        <button className="btn py-1" aria-expanded={menuOpen} aria-controls="menu-principale" onClick={() => setMenuOpen((o) => !o)}>
+        <button ref={menuButton} className="btn py-1" aria-expanded={menuOpen} aria-controls="menu-principale" onClick={() => setMenuOpen((o) => !o)}>
           {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
         </button>
       </header>

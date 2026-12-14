@@ -16,7 +16,7 @@ export type ContinuityView = "panoramica" | "bia" | "test";
 /** Sotto-navigazione della scheda Continuità: panoramica, BIA, piano dei test. */
 export function ContinuityNav({ active }: { active: ContinuityView }) {
   const t = useT();
-  const cls = (on: boolean) => `pb-1 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+  const cls = (on: boolean) => `touch-44 inline-flex items-center pb-1 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   return (
     <nav aria-label={t("continuita.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
       <Link to="/architettura/continuita" className={cls(active === "panoramica")} aria-current={active === "panoramica" ? "page" : undefined}>

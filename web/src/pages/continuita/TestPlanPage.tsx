@@ -34,11 +34,11 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       <ContinuityNav active="test" />
       <p className="m-0 max-w-3xl text-muted">{t("continuita.tests.intro")}</p>
       <div className="flex items-center gap-2" role="group" aria-label={t("continuita.tests.year")}>
-        <button type="button" className="btn px-2.5 py-1" aria-label={t("continuita.tests.prevYear")} onClick={() => go(year - 1)}>
+        <button type="button" className="btn touch-44 px-2.5 py-1" aria-label={t("continuita.tests.prevYear")} onClick={() => go(year - 1)}>
           ‹
         </button>
         <span className="font-mono text-[16px] font-bold tabular">{year}</span>
-        <button type="button" className="btn px-2.5 py-1" aria-label={t("continuita.tests.nextYear")} onClick={() => go(year + 1)}>
+        <button type="button" className="btn touch-44 px-2.5 py-1" aria-label={t("continuita.tests.nextYear")} onClick={() => go(year + 1)}>
           ›
         </button>
       </div>

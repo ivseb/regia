@@ -166,3 +166,28 @@ test("il CSV del registro di audit ha chiave e titolo dell'elemento", async ({ p
   expect(csv).toContain(`${key},${titolo}`);
   await admin.req.dispose();
 });
+
+test("a 375 px Esc chiude prima la ricerca e poi il menu, il piano di continuità ha comandi da 44 px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, "admin");
+  await page.goto("/architettura/continuita/test");
+  const menu = page.locator('header button[aria-controls="menu-principale"]');
+  await menu.click();
+  await page.locator("header.ux-mobile .ux-search").click();
+  const search = page.getByRole("combobox", { name: "Cerca elementi, pagine e azioni" });
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  const tabs = page.getByRole("navigation", { name: "Sezioni della continuità" }).getByRole("link");
+  await expect(tabs).toHaveCount(3);
+  for (const el of [...await tabs.all(), page.getByRole("button", { name: "Anno precedente" }), page.getByRole("button", { name: "Anno successivo" })]) {
+    const box = await el.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});

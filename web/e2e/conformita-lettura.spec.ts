@@ -27,3 +27,22 @@ for (const who of ["revisore", "admin"]) {
     await expect(page.getByRole("button", { name: /Nuovo controllo/i })).toHaveCount(who === "admin" ? 1 : 0);
   });
 }
+
+test("Evidenze e controlli distinguono una risposta in arrivo da un elenco vuoto", async ({ page }) => {
+  await login(page, "revisore");
+  for (const [tab, path, title] of [["evidenze", "evidence", "Evidenza"], ["controlli", "controls", "Controllo"]]) {
+    const pattern = new RegExp("/api/v1/grc/" + path + "(?:\\?|$)");
+    let resume!: () => void;
+    const pending = new Promise<void>(resolve => { resume = resolve; });
+    await page.route(pattern, async route => { await pending; await route.continue(); });
+    const requested = page.waitForRequest(pattern);
+    await page.goto("/conformita?tab=" + tab);
+    await requested;
+    const header = page.getByRole("columnheader", { name: title, exact: true });
+    try {
+      await expect(page.locator("main section").getByRole("status").filter({ hasText: "Caricamento" }).first()).toBeVisible();
+      await expect(header).toBeHidden();
+    } finally { resume(); }
+    await expect(header).toBeVisible();
+  }
+});

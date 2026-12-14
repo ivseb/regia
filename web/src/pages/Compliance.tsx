@@ -714,7 +714,8 @@ function Controls() {
       >{tr("governance.compliance.controlli_interni")}</SectionTitle>
       {creating && <NewControl onDone={() => setCreating(false)} />}
       <ErrorNote error={list.error} />
-      <div className="overflow-x-auto">
+      {list.isPending && <Loading />}
+      <div className="overflow-x-auto" hidden={!list.data}>
         <table className="tab-schede ux-catalog w-full md:min-w-[720px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
@@ -857,7 +858,8 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
         </Select>
       </label>
       <ErrorNote error={list.error} />
-      <div className="overflow-x-auto">
+      {list.isPending && <Loading />}
+      <div className="overflow-x-auto" hidden={!list.data}>
         <table className="tab-schede ux-catalog w-full md:min-w-[640px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
