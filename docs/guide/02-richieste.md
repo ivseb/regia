@@ -1,8 +1,8 @@
 # Dalla richiesta all'approvazione
 
-*Capitolo 2 · Video 2:22 · per chi chiede, per il demand manager, per i team che danno un parere e per lo sponsor*
+*Capitolo 2 · Video 2:34 · per chi chiede, per il demand manager, per i team che danno un parere e per lo sponsor*
 
-[![Guarda il video: Dalla richiesta all'approvazione (2:22)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
+[![Guarda il video: Dalla richiesta all'approvazione (2:34)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
 
 ## In questo capitolo
 
@@ -75,20 +75,31 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 **Passo 8. Avvia la valutazione.**
 - Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
 
-**Dove raccogliere i pareri.** Nel percorso della demo Sara apre **Analisi** e registra un impatto per ogni applicazione che deve cambiare. Verifica team, tipo di modifica e stima prima di passare alle **Valutazioni dei team**. Con il modello **Dal demand al progetto**, sulla richiesta indica le aree toccate e la finestra prevista. I pareri tecnici si aprono nel progetto. Se manca la scheda, verifica prima quale modello usa la tua organizzazione.
+**Dove raccogliere i pareri.** Nel percorso della demo Sara apre **Analisi** e distingue le applicazioni da verificare da quelle da modificare. Per gli interventi verifica team, tipo di modifica e stima prima di passare alle **Valutazioni dei team**. Con il modello **Dal demand al progetto**, sulla richiesta indica le aree toccate e la finestra prevista. I pareri tecnici si aprono nel progetto. Se manca la scheda, verifica prima quale modello usa la tua organizzazione.
 
 ### 3. Impatti e pareri
 
-**Passo 9. Primo impatto: l'app mobile.**
-- Chi: Sara. Dove: scheda **Analisi**, **Aggiungi un impatto su un'altra applicazione**, applicazione «App mobile clienti» (si cerca scrivendo «mobile»), tipo di modifica, **Apri impatto**.
-- Perché: l'ordine di bonifico parte dall'app, quindi l'app cambia.
+**Passo 9. Decidi se l’app mobile richiede lavoro.** In **Analisi** Sara sceglie **Aggiungi un impatto su un'altra applicazione**, cerca «mobile» e seleziona «App mobile clienti». In **Tipo di modifica** prova **Solo verifica**. Compare il campo **Motivo o verifica richiesta**. Prima di salvare, distingui i casi.
+
+| Se devi… | Scegli | Effetto |
+| --- | --- | --- |
+| Capire se l’applicazione è coinvolta | **Da valutare** | Resta in analisi senza work package. |
+| Verificare un comportamento esistente | **Solo verifica** | Scrivi cosa controllare. La verifica resta nella richiesta senza aprire lavoro nel progetto. |
+| Escludere l’applicazione dopo il controllo | **Escluso dal piano · nessun intervento** | Motiva la decisione. Resta nello storico ed esce dal perimetro attivo. |
+| Costruire, modificare, configurare o dismettere | Il tipo di intervento corrispondente | Il team può stimarlo e il progetto può includerlo nel piano. |
+
+Qui l’ordine di bonifico parte dall’app. Sara torna su **modifica** e preme **Apri impatto**. Se rivedi un intervento già pianificato, controlla prima le dipendenze. Portarlo fuori piano cancella stime e date operative. Riesamina con il PM gli eventuali [work package](04-progetti.md) già aperti.
+
+![Solo verifica richiede di descrivere il controllo sull’app mobile](img/02-richieste-perimetro.it.jpg)
+
+**Come chiudere una decisione in sospeso.** Sulla riga **Da valutare** seleziona **Apri per decidere**. Nella scheda dell’impatto scegli **Aggiorna l'analisi**. Indica l’intervento, la verifica da fare o il motivo dell’esclusione. Salva e torna alla richiesta. Nel percorso della demo una decisione in sospeso blocca la prioritizzazione. Il conteggio delle stime mancanti riguarda solo gli interventi.
 
 **Passo 10. Secondo impatto: il modulo pagamenti.**
 - Stesso gesto sul «Modulo pagamenti», che esegue il bonifico.
-- Perché: ogni impatto va al team che segue quell'applicazione, che lo stima e lo accetta dalla sua lista «Da fare». Il costo non lo indovina Sara: lo dicono i team.
+- I due team stimano il lavoro sulle rispettive applicazioni. Se l’organizzazione abilita Architettura e puoi creare viste, usa **Crea diagramma dalle aree coinvolte** per esaminare anche le aree ancora da valutare o da verificare. Il [diagramma](09-architettura.md) rimane collegato alla richiesta.
 
 **Passo 11. Le valutazioni aperte.**
-- Dove: scheda **Valutazioni**. Compaiono una *Security review* e una *Design review* per ogni applicazione, con team, scadenza e se sono obbligatorie; altre, come la DPIA preliminare, si aprono da sole secondo le regole del processo.
+- In **Valutazioni** Sara trova una *Security review* e una *Design review* per ciascuna delle due applicazioni della demo. Controlla il team, la scadenza e quali pareri sono obbligatori. Le regole del processo possono aprire anche altre valutazioni, come la DPIA preliminare.
 - Perché: un bonifico istantaneo non si annulla, quindi sicurezza e architettura devono dire la loro prima.
 
 **Passo 12. Il questionario va al team.**
@@ -103,7 +114,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 **Passo 14. Si completa il resto (fuori dal video).**
 - Arrivano gli altri pareri e i team stimano il loro lavoro; Sara indica lo sponsor (Marta Ferri), la stima di costo (35.000-45.000 €), il piano di rilascio e un budget da 45.000 € approvato.
-- Perché: senza stima, impatti stimati e valutazioni obbligatorie chiuse la richiesta non passa a «Prioritizzazione»; «Cosa faccio adesso» elenca ciò che manca.
+- Nella demo, prima di passare a «Prioritizzazione», controlla la stima complessiva, le stime degli interventi e la chiusura delle valutazioni obbligatorie. **Cosa faccio adesso** elenca ciò che manca.
 
 ### 4. L'approvazione
 

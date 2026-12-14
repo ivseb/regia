@@ -1,6 +1,9 @@
-import { request, type APIRequestContext, type Locator } from "@playwright/test";
+import { request, test, type APIRequestContext, type Locator } from "@playwright/test";
 import { film, opening, type Film } from "../studio";
 import { PASSWORD } from "../../e2e/fixtures";
+
+// Lascia spazio al campo del motivo tra i due selettori in Analisi.
+test.use({ viewport: { width: 1600, height: 900 } });
 
 const F: Film = {
   id: "02-richieste",
@@ -188,8 +191,8 @@ film(F, async (s) => {
   });
   const apps = (await call(dm, "GET", "/api/v1/architecture/applications?q=")).items as { id: string; code: string }[];
   await s.step({
-    en: "Next she asks who is affected. The mobile app has to change, so she adds an impact on it.",
-    it: "Poi chiede chi è coinvolto. L'app mobile deve cambiare: aggiunge un impatto su di essa.",
+    en: "Sara checks the affected areas. The mobile app needs a change.",
+    it: "Sara verifica le aree coinvolte. L’app mobile richiede una modifica.",
   }, async () => {
     const tab = s.page.getByRole("tab", { name: s.t("Analysis", "Analisi") });
     const addBtn = s.page.getByRole("button", { name: s.t("Add an impact on another application", "Aggiungi un impatto su un'altra applicazione") });
@@ -199,14 +202,44 @@ film(F, async (s) => {
     await s.click(s.page.getByRole("combobox", { name: s.t("Application", "Applicazione") }));
     await s.type(s.page.getByRole("combobox", { name: /^(Cerca|Search)/ }), "mobile");
     await s.click(s.page.getByRole("option", { name: /App mobile clienti/ }));
-    await s.click(s.page.getByRole("button", { name: s.t("Open impact", "Apri impatto") }));
-    await s.page.getByRole("table").first().waitFor();
-    await mid(s.page.getByRole("table").first());
+  });
+  const kind = s.page.getByRole("combobox", { name: s.t("Kind of change", "Tipo di modifica") });
+  await s.step({
+    en: "A check alone creates no work package. Record the reason when choosing Verification only.",
+    it: "«Solo verifica» richiede un motivo. La verifica resta nella richiesta e non crea un work package.",
+  }, async () => {
+    await s.click(kind);
+    await s.click(s.page.getByRole("option", { name: s.t("Verification only", "Solo verifica"), exact: true }));
+    const why = s.page.getByText(s.t("Reason or check required", "Motivo o verifica richiesta"), { exact: true });
+    await mid(why);
+    await s.spot(why);
+    await s.photo("-perimetro");
+  });
+  await s.step({
+    en: "Here the team must change the app. Sara chooses change so the work can enter the plan.",
+    it: "Qui il team deve intervenire sull’app. Sara sceglie «modifica» per includere il lavoro nel piano.",
+  }, async () => {
+    await s.click(kind);
+    await s.click(s.page.getByRole("option", { name: s.t("change", "modifica"), exact: true }));
+
+    const [opened] = await Promise.all([
+      s.page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/impacts")),
+      s.click(s.page.getByRole("button", { name: s.t("Open impact", "Apri impatto") })),
+    ]);
+    if (!opened.ok()) throw new Error("Apertura impatto non riuscita (" + opened.status() + ")");
+    const impacts = s.page.getByRole("table").filter({ hasText: "App mobile clienti" }).first();
+    // Se la scheda mostra ancora i dati precedenti, rileggi la richiesta senza reinviarla.
+    await impacts.waitFor({ timeout: 3500 }).catch(async () => {
+      await s.page.reload();
+      await s.page.getByRole("tab", { name: s.t("Analysis", "Analisi") }).click();
+      await impacts.waitFor();
+    });
+    await mid(impacts);
   });
   await call(dm, "POST", `/api/v1/demand/requests/${reqId}/impacts`, { application_id: apps.find((a) => a.code === "PAY")!.id, change_kind: "change" });
   await s.step({
-    en: "The payments module changes too. Each impact goes to the team that looks after that application.",
-    it: "Cambia anche il modulo pagamenti. Ogni impatto va al team che segue quell'applicazione.",
+    en: "The payments module changes too. Each change goes to the team responsible for that application.",
+    it: "Cambia anche il modulo pagamenti. Entrambi gli interventi vanno ai team di riferimento.",
   }, async () => {
     await s.page.reload();
     await s.page.getByRole("tab", { name: s.t("Analysis", "Analisi") }).click();
@@ -215,8 +248,8 @@ film(F, async (s) => {
     await s.spot(tb);
   });
   await s.step({
-    en: "Each impact opens its own reviews: security and architecture, for the application's team.",
-    it: "Ogni impatto apre le sue valutazioni: sicurezza e architettura, per il team dell'applicazione.",
+    en: "In this organisation each change starts security and architecture reviews.",
+    it: "In questa organizzazione ogni intervento apre le valutazioni di sicurezza e architettura.",
   }, async () => {
     await s.click(s.page.getByRole("tab", { name: s.t("Team reviews", "Valutazioni") }));
     const list = s.page.getByRole("listitem").filter({ hasText: "Security review" }).first();

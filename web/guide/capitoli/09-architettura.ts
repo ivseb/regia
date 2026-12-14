@@ -11,8 +11,8 @@ const F: Film = {
     it: "Prima di toccare i pagamenti, l'architetto si chiede: se il gateway dei bonifici istantanei si ferma, chi ne risente?",
   },
   points: {
-    en: ["Register the new application in the catalogue", "Declare what depends on what", "Run an impact analysis on the map", "Generate the C4 container diagram"],
-    it: ["Registrare la nuova applicazione nel catalogo", "Dichiarare chi dipende da chi", "Fare l'analisi d'impatto sulla mappa", "Generare il diagramma C4 «Container»"],
+    en: ["Register the new application in the catalogue", "Declare what depends on what", "Run an impact analysis on the map", "Compare a variant with the C4 diagram"],
+    it: ["Registrare la nuova applicazione nel catalogo", "Dichiarare chi dipende da chi", "Fare l'analisi d'impatto sulla mappa", "Confrontare una variante con il C4"],
   },
   next: { en: "Next: documents and knowledge.", it: "Poi: documenti e conoscenza." },
 };
@@ -60,7 +60,16 @@ film(F, async (s) => {
 
   await s.step({ en: "Check the business capability and its supporting applications before assessing the impact.", it: "Controlla la capability e le applicazioni che la supportano prima di stimare l’impatto." }, async () => {
     await goTab("Capability", "Capability");
-    await s.spot(page.getByRole("heading", { level: 1 }));
+    const matrix = page.getByText(t("Ownership and direct coverage matrix", "Matrice delle responsabilità e della copertura diretta"), { exact: true });
+    await s.click(matrix);
+    await s.spot(matrix);
+  });
+  await s.step({ en: "Check missing owners and dependencies with the team before assigning work.", it: "Prima di assegnare il lavoro, verifica con il team i referenti e le dipendenze mancanti." }, async () => {
+    await goTab("Applications", "Applicazioni");
+    const label = t("Check catalog data", "Controlla i dati del catalogo");
+    await s.click(page.getByRole("button", { name: label }));
+    await s.spot(page.getByRole("combobox", { name: label }));
+    await s.click(page.getByRole("button", { name: label }));
   });
   await s.step({ en: "A logical asset groups applications. Check that the catalogue reflects the actual services.", it: "Un asset logico raggruppa applicazioni. Verifica che il catalogo rispecchi i servizi effettivi." }, async () => {
     await goTab("Logical assets", "Asset logici");
@@ -159,6 +168,24 @@ film(F, async (s) => {
   await s.step({ en: "Now the diagram shows the gateway, IAM, the payments module and its database: the answer for the team.", it: "Ora il diagramma mostra gateway, IAM, modulo pagamenti e database: la risposta per il team." }, async () => {
     await s.spot(page.getByRole("img", { name: /C4/ }));
     await s.photo();
+  });
+  const modes = page.getByRole("group", { name: t("Origin and comparison", "Origine e confronto") });
+  await s.step({ en: "To explore a different solution, copy the C4 systems into a variant.", it: "Per valutare una soluzione diversa copia i sistemi del C4 in una variante." }, async () => {
+    await s.click(page.getByRole("button", { name: t("Design a variant", "Progetta una variante"), exact: true }));
+    await s.click(modes.getByRole("button", { name: t("Design", "Progetta"), exact: true }));
+  });
+  await s.step({ en: "Add a proposed shape. Saving the drawing leaves the shared catalog unchanged.", it: "Aggiungi una proposta. Il salvataggio del disegno lascia invariato il catalogo condiviso." }, async () => {
+    await s.type(page.getByRole("textbox", { name: t("Proposed name", "Nome della proposta") }), t("Payment alerts", "Avvisi bonifici"));
+    await s.click(page.getByRole("button", { name: t("Insert shape", "Inserisci forma"), exact: true }));
+    await s.click(page.getByRole("button", { name: t("Save", "Salva"), exact: true }));
+    await expect(page.getByRole("button", { name: t("Saved", "Salvato"), exact: true })).toBeVisible();
+  });
+  await s.step({ en: "Compare the proposal with the catalog. Check the differences before registering any change.", it: "Confronta la proposta con il catalogo. Verifica le differenze prima di registrare una modifica." }, async () => {
+    await s.click(modes.getByRole("button", { name: t("Compare", "Confronta"), exact: true }));
+    const proposal = page.getByRole("button", { name: /Payment alerts|Avvisi bonifici/ });
+    await proposal.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await s.spot(proposal);
+    await s.photo("-variante");
   });
   await s.step({ en: "Relation types, technologies and thresholds are this organisation's own: you change them in Settings.", it: "Tipi di relazione, tecnologie e soglie sono quelli di questa organizzazione: si cambiano in Impostazioni." }, async () => {
     await s.click(page.getByTestId("link-impostazioni-architettura"));

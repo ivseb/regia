@@ -124,6 +124,8 @@ Not configurable: the regulations themselves (their texts must be checked agains
 - **The risk does not pass the threshold.** The attention threshold belongs to the matrix in use: you read and change it in **Configuration**.
 - **You cannot see the campaign.** Only the administrator, whoever holds the "Access manager" role, and the auditor see it.
 
+- **BIA cannot be assessed yet.** If the Continuity summary shows a dash for missing business impact analyses (BIAs), map critical functions to [capabilities](09-architettura.md) first. Then return to the summary and check the count.
+
 ## Good to know
 
 - **Regia does not send notifications to authorities.** It prepares drafts with filled-in fields and fields to verify. References and templates must be checked against the current text.

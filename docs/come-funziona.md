@@ -22,7 +22,7 @@ Con **Ctrl+K** o **⌘K** cerca una chiave o scrivi almeno due caratteri. Scegli
 ```text
 Richiesta
   │  i team competenti danno un parere          → Valutazioni
-  │  ogni applicazione toccata riceve un impatto → Impatti (uno per team)
+  │  si valutano le applicazioni coinvolte → solo gli interventi entrano nel piano
   ▼
 Approvazione   (sponsor o organo di governo: sì, no, sì con condizioni)
   ▼
@@ -54,7 +54,7 @@ Certificazione (le prove del change: rilasci, test, sicurezza, gate)
 
 Lo schema sopra è il modello classico: le valutazioni si fanno sulla richiesta, prima dell'approvazione. Con il modello **«Demand snello, valutazioni nel progetto»** le cose cambiano:
 - nella richiesta si decide solo cosa fare e se c'è budget, con una **stima di massima** di tempi, costi e applicazioni toccate;
-- sicurezza, architettura, privacy e compliance si valutano dopo, **sul progetto**: sul progetto nell'insieme e su ogni **work package**, cioè su ogni applicazione toccata o costruita;
+- sicurezza, architettura, privacy e compliance si valutano dopo, **sul progetto**: sul progetto nell'insieme e su ogni **work package**, per ciascuna parte di lavoro prevista;
 - il progetto passa all'esecuzione quando le valutazioni obbligatorie sono chiuse.
 
 ```text
@@ -94,13 +94,13 @@ Per tutti, ogni giorno, il punto di partenza è **Da fare**: ci trovi ciò che a
 - **Regola.** Fa succedere qualcosa da sola quando la richiesta entra in una fase, per esempio aprire un parere o assegnare un ruolo.
 - **Valutazione.** Il parere di un team competente, con un questionario: dice se la richiesta va bene dal suo punto di vista (sicurezza, architettura, privacy). A seconda del modello scelto sta sulla richiesta o sul progetto e sui suoi work package.
 - **Stima di massima.** Nel modello «Demand snello» è la fase della richiesta in cui si stimano a grandi linee tempi, costi e applicazioni toccate, senza valutazioni.
-- **Impatto.** L'effetto della richiesta su un'applicazione e sul team che la gestisce. Ogni team coinvolto ne riceve uno, lo stima e lo accetta.
+- **Impatto.** La [richiesta](guide/02-richieste.md) indica quali applicazioni sono coinvolte. Le aree da valutare o da verificare restano in analisi. Il team stima gli interventi che richiedono lavoro. La motivazione delle esclusioni rimane nello storico.
 - **Approvazione.** La decisione di una persona o di un organo (sì, no, sì con condizioni) che serve per entrare in una fase.
 - **Organo di governo.** Un comitato che decide con una seduta e un verbale, per esempio il comitato investimenti.
 - **Progetto.** Il piano di una richiesta approvata: fasi, date, persone e work package. Lo guida il project manager.
 - **Work package.** Un pezzo del progetto affidato a un team o a un fornitore, con date e stima. Se lo fa un team, diventa un epic nel suo spazio.
 - **Spazio.** Il posto di lavoro di un team: lì stanno i suoi epic, le story, la board e gli sprint.
-- **Epic.** Il lavoro che un team apre nel proprio spazio quando accetta un impatto. Raccoglie le story che lo realizzano.
+- **Epic.** Il lavoro che un team apre nel proprio spazio quando accetta un intervento o il relativo work package. Raccoglie le story che lo realizzano.
 - **Story.** Un pezzo di lavoro piccolo e concreto dentro un epic. Quando si chiudono tutte, l'epic è finito.
 - **Chiave.** Il nome breve di un elemento, da citare in link, ricerche e messaggi di commit. Le richieste, i progetti, le applicazioni, i controlli, gli incidenti, i rischi, i fornitori e il lavoro dei team (story, bug, task, epic) usano la chiave del loro spazio: `DEM-12`, `PRJ-3`, `WEB-40`. Gli altri tipi standard hanno un prefisso tutto loro e una numerazione propria per organizzazione, così dalla chiave si capisce cosa sono: impatto `IMP`, requisito `REQ`, valutazione `VAL`, deroga `DER`, programma `PRG`, work package `WP`, attività `ATT`, milestone `MS`, richiesta di modifica `CR`, deliverable `DLV`, stato avanzamento lavori `SAL`, BIA `BIA`, capability `CAP`, asset logico `AST`, test di resilienza `TRS`, evidenza `EVI`, sprint `SPR`, caso di test `TC`. I prefissi sono fissi e non si usano come chiavi di spazio: uno spazio che aveva una di queste chiavi ha preso un numero in coda (`IMP` è diventato `IMP2`, le sue pagine `IMP2-1`, `IMP2-2`...), e la chiave `IMP-1` è dell'impatto, non più della pagina. Gli elementi nati prima con la chiave dello spazio sono stati rinumerati (per esempio `PRJ-7` è diventato `WP-2`): la chiave di prima resta valida e porta all'elemento con la chiave nuova, anche nei link, nelle query salvate e nei commit. I tipi creati dagli amministratori usano la chiave dello spazio.
 - **Commit.** Una modifica al codice. Se il messaggio cita la chiave di una story (per esempio `WEB-2`), la story sa quale codice la realizza.

@@ -40,7 +40,7 @@ Esempi:
 - `tipo: application collegata: (tipo: risk fase: aperta)` (applicazioni collegate a un rischio aperto)
 - `tipo: application scadenza_vulnerabilità: <oggi` (applicazioni con vulnerabilità scadute)
 - `tipo: business_request "dipende da": (tipo: business_request fase: aperta)`
-- `tipo: application impattata_da: (tipo: business_request urgenza: Alta)` (applicazioni con un impatto da richieste urgenti); `tipo: business_request impatta: APP-MOB`; `tipo: application impatti: (tipo: impact)`. Le relazioni dagli impatti (`impatta`, `impattata_da`, `impatti`, in inglese `impacts`, `impacted_by`, `impact_items`) leggono `ext_impact` invece di `relations` e valgono solo se il tenant non ha un tipo di relazione con lo stesso nome; nella clausola di relazione un codice del catalogo (`APP-MOB`) vale come la chiave dell'elemento, con la visibilità della persona.
+- Usa `tipo: application impattata_da: (tipo: business_request urgenza: Alta)` o `tipo: business_request impatta: APP-MOB` per il perimetro corrente. Le relazioni `impatta` e `impattata_da` (`impacts` e `impacted_by`) leggono `scope_impacts`. Includono verifiche e aree da valutare. Per risalire ai singoli elementi, comprese le esclusioni, usa `tipo: application impatti: (tipo: impact)`. La relazione `impatti` (`impact_items`) legge `ext_impact`. Queste relazioni valgono se l’organizzazione non ha definito un tipo di relazione omonimo. Il codice di catalogo `APP-MOB` equivale alla chiave dell’elemento nella clausola di relazione. Restano validi i limiti di visibilità della persona.
 
 | metodo e percorso | cosa fa |
 | --- | --- |
@@ -84,7 +84,7 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
 - **API dell'analisi tecnica:**
   - analisi: `GET /api/v1/demand/requests/{chiave}/analysis`;
   - asset citati: `POST /api/v1/demand/requests/{chiave}/assets`, `DELETE /api/v1/demand/requests/{chiave}/assets/{id}`;
-  - impatti: `POST /api/v1/demand/requests/{chiave}/impacts`, `PATCH /api/v1/impacts/{id}`.
+  - impatti: `POST /api/v1/demand/requests/{chiave}/impacts`, `PATCH /api/v1/impacts/{id}`. Per `change_kind` uguale a `verify` o `none` specifica il motivo in `technical_note`. Per `pending` la decisione è ancora aperta. Per gli effetti sul piano vedi [Progetti](progetti.md).
 - **Permesso:** `architecture.write`, dato dal ruolo `architect` o dall'amministratore del tenant.
 - **Dati di esempio:** `scripts/dev-demo-architecture.sh [url]`, che usa `scripts/demo-applicazioni.csv`.
 - **Proxy:** `REGIA_TRUSTED_PROXIES`, con reti separate da virgole, indica da chi accettare `X-Forwarded-For`.
@@ -109,7 +109,7 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
   - tipi: `POST /api/v1/review-config/types`, `PATCH /api/v1/review-config/types/{id o chiave}` (`team_id` o `team`, `scope`, `template_key`, `mandatory`, `outcomes`, `deciders`, `owner_roles`, `archived`);
   - modelli: `GET /api/v1/review-config/templates/{chiave}`, `GET …/versions/{n}`, `PUT` e `DELETE …/draft`, `POST …/publish`, `POST /api/v1/review-config/templates/validate` con `{"definition"}`;
   - export e import: `GET /api/v1/review-config/export`, `POST /api/v1/review-config/import?publish=true` (formato `regia.reviews/v1`).
-- **Regole di processo:** azioni `open_review` (`ref` = tipo, `when` = condizione sui fatti di ogni impatto), `sync_reviews` (sull'impatto), `review_stage` (`ref` = `compile`, `submitted`, `exam`, `clarification`, `cancelled`).
+- **Regole di processo:** azioni `open_review` (`ref` = tipo, `when` = condizione sui fatti di ciascun impatto nel perimetro corrente della richiesta), `sync_reviews` (sull'impatto), `review_stage` (`ref` = `compile`, `submitted`, `exam`, `clarification`, `cancelled`).
 - **SLA:** job nel processo ogni 15 minuti (`reviews.RunSLA`); i giorni sono lavorativi secondo `internal/platform/calendar`.
 - **Eventi in tempo reale:** il salvataggio automatico delle risposte non manda l'evento a tutto il tenant.
 - **Ruolo** «Valutatore» (`assessor`): `element.read` e `comment.write`.

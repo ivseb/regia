@@ -45,13 +45,23 @@ Passi 1-6 di `replica/progetti.md`. La richiesta dice perché e quanto, il proge
 
 Il modulo si accende e si spegne per tenant (`projects`, prefissi API `projects`, `plan-items`, `plan-phases`, `plan-baselines`, `change-requests`, `progress-claims`, `deliverables`, `programs`). Il modello «Persona sola / home lab» lo accende.
 
-**Tenant esistenti:** `regia tenant provision --slug X` crea i tipi e porta nei progetti le richieste già approvate (migrazione dei dati del passo 1). Ogni impatto diventa un work package agile con applicazione, team, stima, date, dipendenze fine→inizio e uno stato che segue quello dell'impatto. L'impatto resta in `ext_impact` e il work package lo cita (`impact_id`), quindi nessun dato si perde. Una richiesta già in un progetto non si tocca.
+### Perimetro della richiesta e lavoro di progetto
+
+La migrazione `0418_perimetro_impatti.sql` distingue tre insiemi. Usa lo stesso criterio nei conteggi e negli elenchi di dettaglio.
+
+- `ext_impact` conserva la decisione e lo storico.
+- `scope_impacts` comprende anche `pending` e `verify` per l’analisi. Esclude `none`, elementi eliminati e stati di categoria `cancelled`.
+- `delivery_impacts` limita il piano a `new`, `change`, `config` e `decommission`. Usa questa vista per stime, priorità operative, dipendenze di piano e creazione dei work package.
+
+**Prova di coerenza.** Registra una modifica, una verifica e un’esclusione su tre applicazioni diverse. Controlla che la [vista di architettura](architettura-ea.md) creata dall’analisi includa due applicazioni e che il progetto erediti solo la modifica. Se l’intervento esce dal piano, verifica stime e date e riesamina con il PM eventuali work package già aperti. Vedi anche il [percorso utente](../guide/02-richieste.md).
+
+**Tenant esistenti:** `regia tenant provision --slug X` crea i tipi e porta nei progetti le richieste già approvate (migrazione dei dati del passo 1). Ogni impatto operativo considerato dal trasferimento diventa un work package agile con applicazione, team, stima, date, dipendenze fine→inizio e uno stato che segue quello dell'impatto. L'impatto resta in `ext_impact` e il work package lo cita (`impact_id`), quindi nessun dato si perde. Una richiesta già in un progetto non si tocca.
 
 ## Nascita del progetto
 
 - **Dalla richiesta:** la richiesta approvata diventa direttamente il progetto. Lo fa il gancio sui passaggi (`afterTransition`), se `project_settings.auto_from_request` è acceso, che è il predefinito.
   - «Approvata» vuol dire un'approvazione dello stage-gate concessa, oppure una fase del percorso principale uguale o successiva all'esito `approve` della politica (predefinito «Pianificazione»).
-  - Passano titolo, descrizione, finestra, i ruoli con `inherit_from_request`, le fasi del modello predefinito e gli impatti come work package, nella fase «di realizzazione» del modello.
+  - Passano titolo, descrizione, finestra, i ruoli con `inherit_from_request`, le fasi del modello predefinito e gli interventi operativi come work package, nella fase «di realizzazione» del modello.
   - `POST /api/v1/demand/requests/{ref}/project` fa lo stesso a mano, ed è idempotente. `POST /api/v1/projects/{ref}/requests` fa confluire un'altra richiesta approvata in un progetto esistente.
 - **Da zero:** `POST /api/v1/projects {title, template, start?, end?, no_phases?}`. Chi lo crea ne è il PM.
 

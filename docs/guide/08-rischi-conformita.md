@@ -124,6 +124,8 @@ Non si configurano: le norme stesse (i testi vanno confrontati con quelli vigent
 - **Il rischio non supera la soglia.** La soglia d'attenzione è della matrice usata: si legge e si cambia in **Configurazione**.
 - **La campagna non si vede.** Solo l'amministratore, chi ha il ruolo «Responsabile degli accessi» e l'auditor la vedono.
 
+- **BIA non valutabile.** Se il riepilogo di Continuità mostra un trattino per le analisi di impatto sul business (BIA) mancanti, collega prima le funzioni critiche alle [capability](09-architettura.md). Poi torna nel riepilogo e verifica il conteggio.
+
 ## Buono a sapersi
 
 - **Regia non invia le notifiche alle autorità.** Prepara bozze con i campi compilati e quelli da verificare. Riferimenti e modelli vanno confrontati con il testo vigente.

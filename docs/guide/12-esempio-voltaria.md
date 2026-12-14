@@ -97,6 +97,8 @@ La scheda del progetto tiene insieme avanzamento e soldi. In questo momento dice
 
 ![Il progetto PRJ-16: fase, stato proposto con la motivazione, avanzamento, prossima milestone, budget](img/voltaria/progetto.jpg)
 
+Nel caso Voltaria ciascuno di questi team deve realizzare una modifica. Nella [scheda Analisi](02-richieste.md) di una nuova richiesta puoi distinguere anche le sole verifiche, che restano fuori dal piano.
+
 Il piano è un Gantt con le fasi (analisi, realizzazione, collaudo, rilascio), i work package dei team, la milestone «Rate attive in produzione» e la baseline approvata sotto ogni barra, per vedere di quanto ci si è spostati.
 
 ![Il piano di PRJ-16: fasi, work package, milestone e baseline](img/voltaria/piano.jpg)

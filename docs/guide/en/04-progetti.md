@@ -15,7 +15,7 @@
 
 - Start with the [request decision](02-richieste.md) and check the [allocation](03-portafoglio-budget.md). Project creation can be automatic or manual.
 - In the example the people acting are Davide Costa, project manager (role "pmo"), and Paolo Riva, lead of the mobile app team.
-- In this exercise two impacts generate two work packages. If one is missing, check the request’s applications and teams before adding it manually.
+- The two changes in the demo generate two work packages. Before adding one manually, check the team and kind of change in [Analysis](02-richieste.md). Checks and areas awaiting assessment stay on the request. If the work package estimate differs, review dates and costs with the team.
 - Each application has a reference team: it is the one you will find as the work package's owner.
 - The project manager must be named on the project (in the example Davide Costa), otherwise the signal warns that a required role is missing.
 - The team receiving the work needs a lead (in the example Paolo Riva) and members.

@@ -97,6 +97,8 @@ The project page holds progress and money together. Right now it says: progress 
 
 ![Project PRJ-16: stage, proposed status with its reason, progress, next milestone, budget](../img/voltaria/progetto.jpg)
 
+In the Voltaria case each of these teams has a change to deliver. In the [Analysis tab](02-richieste.md) of a new request you can also identify checks that stay out of the plan.
+
 The plan is a Gantt chart with the phases (analysis, build, testing, release), the teams' work packages, the milestone "Instalments live in production" and the approved baseline under each bar, to see how far things have moved.
 
 ![The plan of PRJ-16: phases, work packages, milestone and baseline](../img/voltaria/piano.jpg)

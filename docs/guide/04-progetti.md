@@ -15,7 +15,7 @@
 
 - Parti dalla [decisione sulla richiesta](02-richieste.md) e controlla lo [stanziamento](03-portafoglio-budget.md). La creazione del progetto può essere automatica o manuale.
 - Nell'esempio chi agisce è Davide Costa, project manager (ruolo «pmo»), e Paolo Riva, responsabile del team dell'app mobile.
-- In questo esercizio due impatti generano due work package. Se ne manca uno, controlla le applicazioni e i team della richiesta prima di aggiungerlo a mano.
+- Nella demo due modifiche generano due work package. Prima di aggiungerne uno a mano controlla team e tipo di modifica in [Analisi](02-richieste.md). Le sole verifiche e le aree da valutare restano nella richiesta. Se la stima sul work package è diversa, rivedi date e costi con il team.
 - Ogni applicazione ha un team di riferimento: è quello che troverai come proprietario del work package.
 - Il project manager deve essere indicato sul progetto (nell'esempio Davide Costa), altrimenti il semaforo avvisa che manca un ruolo obbligatorio.
 - Il team che riceve il lavoro deve avere un responsabile (nell'esempio Paolo Riva) e dei membri.

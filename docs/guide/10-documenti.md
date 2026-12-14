@@ -196,6 +196,8 @@ Il flusso mostrato è quello dell'esempio: in Regia lo spazio, i permessi e il m
 - Un documento controllato conta come evidenza: la versione approvata resta in vigore mentre si scrive la successiva.
 - Alcune scritte dell'interfaccia dei documenti controllati (per esempio «Invia in revisione») restano in italiano anche con l'interfaccia in inglese.
 
+Se la pagina corrente ha **Viste di architettura**, segui il collegamento al [diagramma](09-architettura.md). Per aggiungere il rimando, salva la vista e collegala alla chiave del documento. Se stai consultando una versione storica della pagina, torna a quella corrente per vedere le viste accessibili.
+
 ## I documenti richiesti dal piano di un progetto
 
 Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del progetto (vedi [Progetti](04-progetti.md)). Sono pagine normali dello spazio di documentazione, già collegate al progetto, con un autore e un approvatore facoltativo. Se c'è l'approvatore valgono le regole dei documenti controllati; se non c'è, il documento è finito quando l'autore lo segna completo dalla scheda Documenti del progetto. Nel fascicolo del progetto controlla i documenti che puoi leggere e le loro versioni. Puoi esportare il fascicolo in PDF o DOCX con gli stessi limiti di visibilità.

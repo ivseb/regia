@@ -191,11 +191,11 @@ export class Studio {
   }
 
   /** Scatta le schermate solo durante la prova dei percorsi, senza cartelli né puntatore. */
-  async photo() {
+  async photo(suffix = "") {
     if (!check || process.env.GUIDE_PHOTOS !== "1") return;
     const dir = join(OUT, "..", "img");
     mkdirSync(dir, { recursive: true });
-    await this.page.screenshot({ path: join(dir, `${this.id}.${this.lang}.jpg`), quality: 87, scale: "css", animations: "disabled", style: "#studio { display:none !important }" });
+    await this.page.screenshot({ path: join(dir, `${this.id}${suffix}.${this.lang}.jpg`), quality: 87, scale: "css", animations: "disabled", style: "#studio { display:none !important }" });
   }
 
   /** Porta il puntatore su un elemento con un movimento morbido (senza premere). */

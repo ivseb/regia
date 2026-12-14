@@ -196,6 +196,8 @@ The flow shown is the example's: in Regia the space, the permissions and the way
 - A controlled document counts as evidence: the approved version stays in effect while the next one is written.
 - Some labels of the controlled-document interface (for example "Invia in revisione") stay in Italian even with the English interface.
 
+If the current page shows **Architecture views**, follow the link to the [diagram](09-architettura.md). To add a link, save the view and link it to the document key. If you are reading an earlier revision, return to the current page to see the views available to you.
+
 ## Documents required by a project
 
 Open **Documents** in the [project](04-progetti.md) and check the phase, author and approval requirement. With an approver, follow the controlled document process. Otherwise the author marks the document complete. Check the documents and versions you can read before exporting the project file to PDF or DOCX. The same visibility rules apply.

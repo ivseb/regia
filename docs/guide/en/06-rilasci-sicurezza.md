@@ -143,6 +143,8 @@ To include change data in the minutes, see [Insert release note](10-documenti.md
 - A generated certification cannot be edited: if the data changes, generate a new version.
 - The organisation administrator can do everything, always "ex officio" with the reason recorded.
 
+If you see **Architecture of the request or change**, open the [linked view](09-architettura.md) and compare dependencies with the release scope. A proposed shape may still be awaiting confirmation. Check the version actually tested in the test cycle.
+
 ## If something is wrong
 
 - **I cannot see the vulnerability I expect.** Check that the service is linked to an application (Configuration → DevSecOps) and that the pipeline sent the scan of the version that runs in production.

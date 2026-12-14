@@ -1,15 +1,15 @@
 # Architettura: catalogo, dipendenze e diagrammi
 
-*Capitolo 9 · Video 2:14 · per architetti e responsabili tecnici che devono sapere «che cosa si rompe se si ferma questo sistema»*
+*Capitolo 9 · Video 2:52 · per architetti e responsabili tecnici che devono sapere «che cosa si rompe se si ferma questo sistema»*
 
-[![Guarda il video: Architettura: catalogo, dipendenze e diagrammi (2:14)](video/09-architettura.it.jpg)](video/09-architettura.it.mp4)
+[![Guarda il video: Architettura: catalogo, dipendenze e diagrammi (2:52)](video/09-architettura.it.jpg)](video/09-architettura.it.mp4)
 
 ## In questo capitolo
 
 - Registrare una nuova applicazione nel catalogo.
 - Dichiarare chi dipende da chi: chiamate alle API, dati letti, servizi usati.
 - Fare l'analisi d'impatto sulla Mappa: chi risente di un fermo.
-- Generare il diagramma C4 «Container» e completarlo dal catalogo.
+- Generare un C4, progettare una variante e confrontarla con il catalogo.
 
 ## Prima di cominciare
 
@@ -23,7 +23,7 @@ Demo S.p.A. è una banca. Vuole offrire ai clienti i «Bonifici istantanei nell'
 
 Prima di toccare i pagamenti, l'architetto Elena Conti deve rispondere a una domanda semplice: se il gateway si ferma, chi ne risente? In una banca la risposta decide le prove da fare, gli avvisi ai clienti e il piano di emergenza. Elena non vuole rispondere a memoria: vuole che la risposta stia in Regia, aggiornata, così la trova anche chi arriva dopo di lei.
 
-Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze, leggere l'impatto sulla mappa, disegnarlo per il team.
+Elena registra il gateway, dichiara le dipendenze, valuta l’impatto sulla mappa e genera un C4. Poi prova ad aggiungere un servizio di avvisi in una variante.
 
 ## Che cosa si vede nel video, passo per passo
 
@@ -34,10 +34,10 @@ Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze,
 - Chi: Elena Conti (architetto).
 - Dove: Voce «Architettura» del menu, scheda «Applicazioni» del gruppo «Catalogo».
 - Che cosa: La tabella del catalogo: codice, applicazione, team, criticità, dati, asset, fase. Il gateway non c'è.
-- Perché: Tutto parte dal catalogo: mappa e diagrammi lo leggono e non hanno dati propri.
+- La mappa e il diagramma C4 derivano dalle applicazioni e dalle relazioni del catalogo.
 - Dopo: Niente cambia: è il punto di partenza.
 
-In **Capability** Elena individua la funzione aziendale e le applicazioni che la supportano. In **Asset logici** verifica quali applicazioni sono raggruppate nello stesso servizio. Prima di stimare una [richiesta](02-richieste.md) controlla con il responsabile che la scheda sia aggiornata e che i legami abbiano la direzione giusta. Se manca una dipendenza in mappa, lascia aperta la verifica di impatto.
+In **Capability** apri **Matrice delle responsabilità e della copertura diretta**. Cerca la funzione aziendale e le applicazioni che la supportano direttamente. In **Applicazioni** apri **Controlla i dati del catalogo** e verifica con i team eventuali referenti o dipendenze mancanti. In **Asset logici** controlla quali applicazioni fanno parte dello stesso servizio. Se manca un legame in mappa, lascia l’area **Da valutare** nella [richiesta](02-richieste.md) finché il team non conferma l’impatto.
 
 **2. Preme «Nuova applicazione».**
 
@@ -177,6 +177,18 @@ In **Capability** Elena individua la funzione aziendale e le applicazioni che la
 
 Usa la mappa per identificare i team da coinvolgere nel [progetto](04-progetti.md) e le applicazioni da verificare in caso di [incidente](08-rischi-conformita.md).
 
+### 5. Confrontare una variante
+
+Aggiungere IAM e PostgreSQL dal C4 ha aggiornato il catalogo comune. Per discutere un servizio ancora da approvare, Elena usa **Progetta una variante**. La copia contiene i sistemi del C4. Attori e tecnologie restano nella vista originale.
+
+1. In **Origine e confronto** scegli **Progetta**. In **Nome della proposta** scrivi «Avvisi bonifici», premi **Inserisci forma** e poi **Salva**.
+2. Scegli **Confronta** e cerca «Avvisi bonifici» in **Differenze rispetto al catalogo**. Le forme e le frecce arancioni restano nel disegno. Puoi mostrare la proposta al team senza cambiare la mappa.
+3. Per questa prova fermati al confronto. Se il team approva la modifica, controlla prima se l’applicazione esiste già. Usa **Associa all’esistente** oppure, con i permessi necessari, **Crea nel catalogo**. Per registrare una dipendenza collega entrambi gli estremi al catalogo, verifica il verso e conferma **Registra dipendenza**.
+
+![Confronto fra il catalogo e la proposta Avvisi bonifici](img/09-architettura-variante.it.jpg)
+
+Per ritrovare il disegno dal lavoro, salva la vista e in **Lavoro collegato** indica la chiave della richiesta, del progetto, del work package, del [documento](10-documenti.md), del test o del change. Premi **Collega alla vista**. In **Storico della vista**, **Ripristina** crea una nuova versione del disegno. Catalogo e collegamenti al lavoro restano quelli correnti.
+
 ## Si può configurare
 
 Il caso mostrato è un esempio: i tipi di legame, le tecnologie e le soglie sono quelli di questa organizzazione, e si cambiano da «Architettura» → «Impostazioni» (visibile solo a chi può modificare l'architettura). Si può configurare:
@@ -193,7 +205,7 @@ Non si configura, invece, la regola dei diagrammi C4: si ricavano sempre dal cat
 
 ## Buono a sapersi
 
-- Mappa e diagrammi non hanno dati propri: se il catalogo cambia, cambiano anche loro. Per questo i diagrammi C4 non si disegnano a mano: si generano e si completano dal catalogo.
+- Se vuoi solo spostare un elemento o nascondere un attore, salva la vista. Per simulare una dipendenza, disegnala in una variante.
 - Il verso della dipendenza conta: «A chiama le API di B» significa che A dipende da B. Quando B si ferma, A ne risente.
 - Un'applicazione con dipendenze o richieste collegate non si elimina: si chiude con il suo processo.
 - Il codice di un'applicazione eliminata resta riservato e non si riusa.

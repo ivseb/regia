@@ -22,13 +22,13 @@ Servono Chrome e `ffmpeg` nel PATH. Usa il server temporaneo del progetto con se
 make web build
 cd web
 GUIDE_CHECK=1 pnpm guide --project=it -g '02-'                # prova senza produrre file
-GUIDE_CHECK=1 GUIDE_PHOTOS=1 pnpm guide --project=en -g '02-' # aggiorna solo la schermata
+GUIDE_CHECK=1 GUIDE_PHOTOS=1 pnpm guide --project=en -g '02-' # aggiorna solo le schermate
 pnpm guide --project=it -g '06-|06b-'                        # registra entrambe le parti
 pnpm guide --project=it                                      # tutti i filmati italiani
 pnpm guide --project=en                                      # tutti i filmati inglesi
 ```
 
-Ogni comando avvia un server nuovo, così i contatori di un’altra lingua non entrano nelle riprese. Per riusare un ambiente di prova imposta `E2E_URL` sul solo server demo locale. Registra con un solo worker. Il capitolo prepara i dati prima dell’apertura, guida il browser e sceglie il punto della schermata con `s.photo()`. Nelle registrazioni lo studio conserva i fotogrammi fermi per il tempo di lettura e usa lo stesso orologio per i sottotitoli.
+Ogni comando avvia un server nuovo, così i contatori di un’altra lingua non entrano nelle riprese. Per riusare un ambiente di prova imposta `E2E_URL` sul solo server demo locale. Registra con un solo worker. Il capitolo prepara i dati prima dell’apertura, guida il browser e sceglie il punto della schermata con `s.photo()`. Per un secondo scatto usa un suffisso descrittivo, per esempio `s.photo("-perimetro")`. Aggiungi il rimando nei testi IT ed EN e il suffisso fra le schermate attese in `site/check-links.mjs`. Nelle registrazioni lo studio conserva i fotogrammi fermi per il tempo di lettura e usa lo stesso orologio per i sottotitoli.
 
 Le schermate vanno in `docs/guide/img/NN-nome.it.jpg`. Filmato, copertina e sottotitoli vanno in `docs/guide/video/` con suffissi `.it.mp4`, `.it.jpg` e `.it.vtt`. Per l’inglese usa `.en.`. Aggiorna anche il testo e i collegamenti nelle due guide. Da `site/` esegui `npm ci` e `STRICT_ANCHORS=1 npm test`. Il controllo verifica i rimandi reciproci, il numero di filmati, le lingue e i nomi delle risorse. Apri i filmati, prova la ricerca temporale e confronta le didascalie con le azioni.
 

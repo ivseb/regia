@@ -7,14 +7,14 @@ I dodici capitoli seguono una richiesta dall’idea alla produzione. Puoi cominc
 ## I capitoli
 
 1. [Primo sguardo](01-primo-sguardo.md) · Trova le priorità in Da fare e cerca una chiave con Ctrl+K o ⌘K.
-2. [Dalla richiesta all'approvazione](02-richieste.md) · Invia dal portale Business, raccogli i pareri sugli impatti e controlla il progetto dopo la firma dello sponsor.
+2. [Dalla richiesta all'approvazione](02-richieste.md) · Invia dal portale Business, distingui verifiche e interventi e controlla il progetto dopo la firma dello sponsor.
 3. [Portafoglio e budget](03-portafoglio-budget.md) · Confronta scenari, capacità e stanziamenti. Misura i benefici dopo la consegna.
 4. [Progetti: dal piano ai work package](04-progetti.md) · Dagli impatti assegna i work package. Controlla copertura delle firme e verifica indipendente.
 5. [Il lavoro dei team: board, sprint e ore](05-lavoro-dei-team.md) · Dall’epic pianifica le storie, avvia lo sprint e registra le ore.
 6. [Rilasci e sicurezza](06-rilasci-sicurezza.md) · Segui le decisioni di sicurezza, pianifica una versione e verifica la consegna e la certificazione in due filmati.
 7. [Test: casi, piani ed esecuzione](07-test.md) · Dal rilascio trova il ciclo UAT, confronta le revisioni e apri un difetto dal passo fallito.
 8. [Rischi, incidenti e conformità](08-rischi-conformita.md) · Classifica un incidente, prova la soglia e risali alla prova di un controllo.
-9. [Architettura: catalogo, dipendenze e diagrammi](09-architettura.md) · Controlla capability, asset logici e dipendenze prima di disegnare il diagramma C4.
+9. [Architettura: catalogo, dipendenze e diagrammi](09-architettura.md) · Controlla copertura e dipendenze, genera il C4 e confronta una variante con il catalogo.
 10. [Documenti e conoscenza](10-documenti.md) · Scrivi in privato, condividi, cerca, esporta in PDF o DOCX e verifica le letture.
 11. [Amministrazione: persone, ruoli e processi](11-amministrazione.md) · Verifica ruoli, firme e regole. Simula il portale e torna al profilo Admin.
 12. [Un anno di lavoro: l'esempio Voltaria](12-esempio-voltaria.md) · Segui quindici richieste per 9,5 milioni di euro fino al rilascio e al collaudo.

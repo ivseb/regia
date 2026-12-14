@@ -1,89 +1,97 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.168
+00:00:00.000 --> 00:00:05.129
 Dalla richiesta all'approvazione — Una banca vuole i bonifici istantanei nella sua app. Segui la richiesta dall'idea al sì dello sponsor.
 
 2
-00:00:05.574 --> 00:00:13.488
+00:00:05.541 --> 00:00:13.456
 Luca Neri lavora nella banca al dettaglio. I clienti chiedono i bonifici istantanei: apre il portale delle richieste.
 
 3
-00:00:13.490 --> 00:00:20.028
+00:00:13.494 --> 00:00:20.034
 Avvia una nuova richiesta. Il portale chiede solo ciò che serve al team domanda per cominciare.
 
 4
-00:00:20.030 --> 00:00:29.124
+00:00:20.044 --> 00:00:29.660
 Un titolo e il motivo: lo chiedono i clienti e la concorrenza ce l'ha già.
 
 5
-00:00:29.125 --> 00:00:34.320
+00:00:29.661 --> 00:00:35.360
 Indica quale unità chiede e controlla il riepilogo prima di inviare.
 
 6
-00:00:34.322 --> 00:00:39.423
+00:00:35.383 --> 00:00:40.484
 La invia. La richiesta riceve un numero e Luca la segue dal suo portale.
 
 7
-00:00:40.133 --> 00:00:46.047
+00:00:41.152 --> 00:00:47.066
 Ora Sara Villa, demand manager. La nuova richiesta aspetta nella sua lista «Da fare».
 
 8
-00:00:46.064 --> 00:00:51.604
+00:00:47.068 --> 00:00:52.606
 La prende in carico. È il triage: da ora la richiesta ha qualcuno che la segue.
 
 9
-00:00:51.611 --> 00:00:57.775
+00:00:52.608 --> 00:00:58.772
 Le fasi scorrono in alto nella richiesta. «Cosa faccio adesso» dice che cosa tocca a lei.
 
 10
-00:00:57.778 --> 00:01:02.504
+00:00:58.774 --> 00:01:03.499
 Avvia la valutazione: da qui si possono chiedere i pareri ai team.
 
 11
-00:01:02.524 --> 00:01:09.848
-Poi chiede chi è coinvolto. L'app mobile deve cambiare: aggiunge un impatto su di essa.
+00:01:03.507 --> 00:01:09.413
+Sara verifica le aree coinvolte. L’app mobile richiede una modifica.
 
 12
-00:01:10.432 --> 00:01:16.472
-Cambia anche il modulo pagamenti. Ogni impatto va al team che segue quell'applicazione.
+00:01:09.420 --> 00:01:16.083
+«Solo verifica» richiede un motivo. La verifica resta nella richiesta e non crea un work package.
 
 13
-00:01:16.475 --> 00:01:22.950
-Ogni impatto apre le sue valutazioni: sicurezza e architettura, per il team dell'applicazione.
+00:01:16.092 --> 00:01:22.756
+Qui il team deve intervenire sull’app. Sara sceglie «modifica» per includere il lavoro nel piano.
 
 14
-00:01:23.744 --> 00:01:29.658
-Ora il team sicurezza. Il questionario sul modulo pagamenti è compilato e li aspetta.
+00:01:23.156 --> 00:01:29.197
+Cambia anche il modulo pagamenti. Entrambi gli interventi vanno ai team di riferimento.
 
 15
-00:01:29.660 --> 00:01:38.135
-La prendono in carico, accettano la prescrizione suggerita dalle risposte e registrano un parere favorevole.
+00:01:29.207 --> 00:01:35.373
+In questa organizzazione ogni intervento apre le valutazioni di sicurezza e architettura.
 
 16
-00:01:38.137 --> 00:01:45.362
-Arrivano gli altri pareri e i team stimano il lavoro. Sara indica lo sponsor e aggiunge la stima di costo.
+00:01:36.099 --> 00:01:42.015
+Ora il team sicurezza. Il questionario sul modulo pagamenti è compilato e li aspetta.
 
 17
-00:01:45.368 --> 00:01:52.282
-Tutto è a posto: pareri chiusi, impatti stimati, costo e budget definiti. Sara chiede l'approvazione.
+00:01:42.035 --> 00:01:50.004
+La prendono in carico, accettano la prescrizione suggerita dalle risposte e registrano un parere favorevole.
 
 18
-00:01:52.880 --> 00:01:59.918
-Ora Marta Ferri, lo sponsor. La decisione è nella sua lista «Da fare», con importo e posizione accanto.
+00:01:50.007 --> 00:01:57.234
+Arrivano gli altri pareri e i team stimano il lavoro. Sara indica lo sponsor e aggiunge la stima di costo.
 
 19
-00:01:59.925 --> 00:02:05.628
-Approva, con una breve nota. La richiesta passa alla pianificazione.
+00:01:57.246 --> 00:02:04.161
+Tutto è a posto: pareri chiusi, impatti stimati, costo e budget definiti. Sara chiede l'approvazione.
 
 20
-00:02:05.634 --> 00:02:11.048
-Luca torna nel portale Business e segue il progetto dalla richiesta iniziale.
+00:02:04.626 --> 00:02:11.667
+Ora Marta Ferri, lo sponsor. La decisione è nella sua lista «Da fare», con importo e posizione accanto.
 
 21
-00:02:11.050 --> 00:02:17.527
-Fasi, campi e chi approva sono quelli di questa organizzazione: si cambiano in Configurazione.
+00:02:11.685 --> 00:02:17.272
+Approva, con una breve nota. La richiesta passa alla pianificazione.
 
 22
-00:02:17.530 --> 00:02:20.730
+00:02:17.274 --> 00:02:22.689
+Luca torna nel portale Business e segue il progetto dalla richiesta iniziale.
+
+23
+00:02:22.705 --> 00:02:29.181
+Fasi, campi e chi approva sono quelli di questa organizzazione: si cambiano in Configurazione.
+
+24
+00:02:29.191 --> 00:02:32.393
 Fine del capitolo. — Poi: portafoglio e budget.

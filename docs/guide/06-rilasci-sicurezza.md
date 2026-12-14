@@ -143,6 +143,8 @@ Per allegare al verbale i dati del change, segui [Inserisci nota di rilascio](10
 - Una certificazione generata non si modifica: se i dati cambiano si genera una nuova versione.
 - L'amministratore dell'organizzazione può fare tutto, sempre «d'ufficio» e con la motivazione registrata.
 
+Se trovi **Architettura della richiesta o del change**, apri la [vista collegata](09-architettura.md) e confronta le dipendenze con il perimetro del rilascio. Una forma proposta può essere ancora da confermare. Verifica la versione effettivamente collaudata nel ciclo di test.
+
 ## Se qualcosa non va
 
 - **Non vedo la vulnerabilità che mi aspetto.** Controlla che il servizio sia collegato a un'applicazione (Configurazione → DevSecOps) e che la pipeline abbia mandato la scansione della versione che gira in produzione.

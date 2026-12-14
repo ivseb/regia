@@ -17,7 +17,7 @@ Chi legge `ext_review.request_id` (cabina, dafare, report, privacy) continua a v
 
 | elemento della regola | ambito del tipo | apre |
 | --- | --- | --- |
-| richiesta | `request` / `impact` | per la richiesta / per ogni impatto non annullato che soddisfa `when` |
+| richiesta | `request` / `impact` | per la richiesta / per ogni impatto del [perimetro corrente](progetti.md) in `scope_impacts` che soddisfa `when` |
 | impatto | `request` / `impact` | per la richiesta / per quell'impatto |
 | progetto | `project` / `work_package` | per il progetto / per ogni work package non annullato che soddisfa `when` |
 | work package | `project` / `work_package` | per il suo progetto / per quel work package |

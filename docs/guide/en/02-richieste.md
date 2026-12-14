@@ -1,8 +1,8 @@
 # From request to approval
 
-*Chapter 2 · Video 2:22 · for requesters, demand managers, the teams that give opinions, and sponsors*
+*Chapter 2 · Video 3:03 · for requesters, demand managers, the teams that give opinions, and sponsors*
 
-[![Watch the video: From request to approval (2:22)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
+[![Watch the video: From request to approval (3:03)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
 
 ## In this chapter
 
@@ -75,20 +75,31 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 **Step 8. She starts the assessment.**
 - Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
 
-**Where to collect reviews.** In this demo Sara opens **Analysis** and records one impact per application that needs a change. Check the team, change type and estimate before opening **Team reviews**. With the **From demand to project** model, record the affected areas and expected time window on the request. Technical reviews open on the project. Check the organisation’s model if you cannot see a reviews tab.
+**Where to collect reviews.** In this demo Sara opens **Analysis** and separates applications to check from those that require work. For changes, check the team, change type and estimate before opening **Team reviews**. With the **From demand to project** model, record the affected areas and expected time window on the request. Technical reviews open on the project. Check the organisation’s model if you cannot see a reviews tab.
 
 ### 3. Impacts and opinions
 
-**Step 9. First impact: the mobile app.**
-- Who: Sara. Where: **Analysis** tab, **Add an impact on another application**, application "App mobile clienti" (found by typing "mobile"), type of change, **Open impact**.
-- Why: the transfer order starts in the app, so the app changes.
+**Step 9. Decide whether the mobile app needs work.** In **Analysis** Sara chooses **Add an impact on another application**, searches for “mobile” and selects “App mobile clienti”. Under **Kind of change** she tries **Verification only**. The **Reason or check required** field appears. Choose the appropriate option before saving.
+
+| If you need to… | Choose | Result |
+| --- | --- | --- |
+| Find out whether the application is affected | **To assess** | It stays in the analysis without a work package. |
+| Check existing behaviour | **Verification only** | Describe the check. It stays on the request without creating project work. |
+| Rule out work after checking | **Out of plan · no work** | Give the reason. The decision stays in the history and leaves the active scope. |
+| Build, change, configure or retire an application | The corresponding type of work | The team can estimate the work and the project can include it in the plan. |
+
+Here the customer initiates the transfer in the app. Sara switches back to **change** and clicks **Open impact**. Review dependencies before moving existing work out of the plan. Saving clears estimates and planned dates. Review any open [work packages](04-progetti.md) with the project manager.
+
+![Verification only prompts Sara to describe the check on the mobile app](../img/02-richieste-perimetro.en.jpg)
+
+**Resolve a pending decision.** On the **To assess** row, select **Review impact**. On the impact page, choose **Update the analysis**. Specify the change, the check to perform or the reason for exclusion. Save and return to the request. In the demo workflow a pending decision blocks prioritisation. The missing estimates count covers delivery work only.
 
 **Step 10. Second impact: the payments module.**
 - The same gesture on the "Modulo pagamenti", which executes the transfer.
-- Why: each impact goes to the team that looks after that application, which estimates it and accepts it from its own "To do". Sara does not guess the cost: the teams say it.
+- Each team estimates its own change. If Architecture is enabled and you can create views, use **Create diagram from affected areas** to include areas awaiting assessment or verification. The [diagram](09-architettura.md) stays linked to the request.
 
 **Step 11. The reviews that open.**
-- Where: **Team reviews** tab. A *Security review* and a *Design review* appear for every application, with team, due date and whether they are mandatory; others, such as the preliminary DPIA, open on their own following the process rules.
+- Under **Team reviews**, Sara finds a *Security review* and a *Design review* for each of the two demo applications. Check the team, due date and which reviews are mandatory. Process rules can also open other reviews, such as a preliminary DPIA.
 - Why: an instant payment cannot be undone, so security and architecture must have their say first.
 
 **Step 12. The questionnaire goes to the team.**
@@ -103,7 +114,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **Step 14. The rest is completed (off screen).**
 - The other opinions come in and the teams estimate their work; Sara names the sponsor (Marta Ferri), the cost estimate (35,000-45,000 EUR), the release plan and an approved budget of 45,000 EUR.
-- Why: without an estimate, estimated impacts and the mandatory reviews closed, the request cannot move to "Prioritizzazione"; "What do I do now" lists what is missing.
+- In this demo, check the overall estimate, estimates for planned changes and completion of mandatory reviews before moving to “Prioritizzazione”. **What do I do now** lists any missing items.
 
 ### 4. Approval
 

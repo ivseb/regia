@@ -113,7 +113,11 @@ for (const [lang, dir] of Object.entries(guideDirs)) {
           !player.includes(`srclang="${lang}"`) || !player.includes(`src="${video}.vtt"`)) {
         errors.push(`${stem} verifica filmato, copertina e sottotitoli`);
       }
-      if (!html.includes(`src="${BASE}${guideDirs.it}img/${stem}.jpg"`)) errors.push(`${stem} schermata mancante`);
+      const extra = { "02-richieste": "-perimetro", "09-architettura": "-variante" }[id];
+      for (const suffix of extra ? ["", extra] : [""]) {
+        const image = `${id}${suffix}.${lang}.jpg`;
+        if (!html.includes(`src="${BASE}${guideDirs.it}img/${image}"`)) errors.push(`${image} schermata mancante`);
+      }
     }
   }
 }

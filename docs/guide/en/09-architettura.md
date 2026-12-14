@@ -1,15 +1,15 @@
 # Architecture: catalogue, dependencies and diagrams
 
-*Chapter 9 · Video 2:16 · for architects and technical leads who need to know what breaks if a system stops*
+*Chapter 9 · Video 2:43 · for architects and technical leads who need to know what breaks if a system stops*
 
-[![Watch the video: Architecture: catalogue, dependencies and diagrams (2:16)](../video/09-architettura.en.jpg)](../video/09-architettura.en.mp4)
+[![Watch the video: Architecture: catalogue, dependencies and diagrams (2:43)](../video/09-architettura.en.jpg)](../video/09-architettura.en.mp4)
 
 ## In this chapter
 
 - Register a new application in the catalogue.
 - Declare who depends on whom: API calls, data read, services used.
 - Run an impact analysis on the Map: who is affected by an outage.
-- Generate the C4 "Container" diagram and complete it from the catalogue.
+- Generate a C4 diagram, design a variant and compare it with the catalogue.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ Demo S.p.A. is a bank. It wants to offer customers "Instant payments in the mobi
 
 Before touching payments, the architect Elena Conti has to answer a simple question: if the gateway stops, who is affected? In a bank the answer decides which tests to run, what to tell customers and what the emergency plan looks like. Elena does not want to answer from memory: she wants the answer to live in Regia, up to date, so that whoever comes after her can find it too.
 
-The work has four moves: register the gateway, declare its dependencies, read the impact on the map, draw it for the team.
+Elena registers the gateway, records its dependencies, assesses the impact on the map and generates a C4 diagram. She then tries adding a notification service in a variant.
 
 ## What the video shows, step by step
 
@@ -34,10 +34,10 @@ The work has four moves: register the gateway, declare its dependencies, read th
 - Who: Elena Conti (architect).
 - Where: "Architecture" in the menu, the "Applications" tab in the "Catalogue" group.
 - What: The catalogue table: code, application, owner team, criticality, data, asset, stage. The gateway is not there.
-- Why: Everything starts from the catalogue: the map and the diagrams read it and have no data of their own.
+- The map and C4 diagram use applications and relationships from the catalogue.
 - After: Nothing changes yet: this is the starting point.
 
-In **Capability**, Elena finds the business function and its supporting applications. In **Logical assets** she checks which applications belong to the same service. Before estimating a [request](02-richieste.md), confirm with the owner that the record is current and the links point the right way. If the map lacks a dependency, keep the impact assessment open.
+Under **Capability** open **Ownership and direct coverage matrix**. Find the business function and the applications that directly support it. Under **Applications**, open **Check catalog data** and check any missing owners or dependencies with the teams. Under **Logical assets**, check which applications belong to the same service. If a link is missing on the map, leave the area marked **To assess** on the [request](02-richieste.md) until the team confirms the impact.
 
 **2. She presses "New application".**
 
@@ -177,6 +177,18 @@ In **Capability**, Elena finds the business function and its supporting applicat
 
 Use the map to identify teams for the [project](04-progetti.md) and applications to check during an [incident](08-rischi-conformita.md).
 
+### 5. Compare a variant
+
+Adding IAM and PostgreSQL from C4 updated the shared catalogue. To discuss a service still awaiting approval, Elena chooses **Design a variant**. The copy contains the C4 systems. Actors and technologies stay in the original view.
+
+1. Under **Origin and comparison** choose **Design**. Enter “Payment alerts” under **Proposed name**, click **Insert shape** and **Save**.
+2. Select **Compare** and look for “Payment alerts” under **Changes from catalog**. Orange shapes and arrows stay in the drawing. You can show the team your proposal without changing the map.
+3. Stop at the comparison for this exercise. If the team approves the change, check whether the application already exists. Use **Match existing** or, with the appropriate permissions, **Create in catalog**. To register a dependency, link both ends to the catalogue, check the direction and confirm **Register dependency**.
+
+![Comparison of the catalogue and the Payment alerts proposal](../img/09-architettura-variante.en.jpg)
+
+To find the drawing from a work item, save the view. Under **Linked work**, enter the key of a request, project, work package, [document](10-documenti.md), test or change and click **Link to view**. In **View history**, **Restore** creates a new revision of the drawing. The current catalogue and links to work are preserved.
+
 ## You can configure this
 
 The case shown is an example: the relation types, the technologies and the thresholds are this organisation's own, and you change them under "Architecture" > "Settings" (visible only to people who can edit the architecture). You can configure:
@@ -191,7 +203,7 @@ What you do not configure is the rule behind the C4 diagrams: they are always de
 
 ## Good to know
 
-- The map and the diagrams have no data of their own: when the catalogue changes, they change. That is why C4 diagrams are not drawn by hand: they are generated and completed from the catalogue.
+- To reposition an item or hide an actor, save the view. To explore a possible dependency, draw it in a variant.
 - The direction of a dependency matters: "A calls the APIs of B" means A depends on B. When B stops, A is affected.
 - An application with dependencies or linked requests cannot be deleted: it is closed through its process.
 - The code of a deleted application stays reserved and cannot be reused.

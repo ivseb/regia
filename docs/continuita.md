@@ -24,6 +24,8 @@ Serve a chi gestisce la continuità (BCM, risk manager), al CISO, agli owner del
 
    Ogni salvataggio è una versione nuova e lo storico resta.
 
+**BIA non valutabile.** Se esistono funzioni critiche e l’elenco per la BIA è vuoto, il riepilogo mostra un trattino per le BIA mancanti. Il numero è ancora da determinare. Collega prima le funzioni critiche alle [capability](guide/09-architettura.md), poi riapri la scheda Continuità.
+
 ## La BIA di una funzione
 - **Avvio:** Architettura → Continuità → BIA → «Avvia la BIA» sulla capability. Si fa una BIA per capability.
 - **Impatto nel tempo:** per ogni categoria scegli il livello d'impatto a ogni orizzonte. Mentre compili, Regia propone:
