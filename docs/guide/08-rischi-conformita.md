@@ -113,6 +113,10 @@ L'incidente, il rischio e la revisione mostrati sono **quelli dell'esempio**. In
 
 Non si configurano: le norme stesse (i testi vanno confrontati con quelli vigenti) e il fatto che Regia non invii mai le notifiche alle autorità.
 
+## Consultare le evidenze
+
+Apri **Rischi e conformità**, seleziona **Conformità** e poi **Evidenze**. Filtra per stato e apri il codice dell’evidenza per vedere i controlli collegati. Se il collegamento ricevuto mostra un avviso di accesso riservato, chiedi all’amministratore dell’organizzazione di verificare il permesso di lettura di Conformità (`grc.read`). Il permesso permette anche di consultare i cataloghi e i controlli. La convalida richiede autorizzazioni distinte.
+
 ## Se qualcosa non torna
 
 - **Non compaiono notifiche dopo «Classifica».** Probabilmente nessuno schema è attivo, oppure i criteri non sono soddisfatti: leggi la **Classificazione normativa**, che dice quali criteri sono verdi.

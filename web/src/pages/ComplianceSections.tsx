@@ -24,7 +24,7 @@ import { ProposalBox } from "./ControlLiving";
 import { AuditBox } from "./AuditPanels";
 import { RequirementRows, type ReqRow } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
-import { collab, orgApi } from "../api";
+import { ApiError, collab, orgApi } from "../api";
 import { ControlScopes } from "./ControlScopes";
 import { ModificaEvidenza } from "./EvidenzaModifica";
 
@@ -56,6 +56,7 @@ function useRefresh(refKey: string) {
 export function ControlSection({ refKey }: { refKey: string }) {
   const ctl = useQuery({ queryKey: ["grc", "control", refKey], queryFn: () => grcApi.control(refKey) });
   const c = useReadOnlyGate(ctl.data);
+  if (ctl.error instanceof ApiError && ctl.error.status === 403) return <p role="status">{tr("governance.compliance.request")}</p>;
   if (ctl.error) return <ErrorNote error={ctl.error} />;
   if (!c) return <Loading className="m-0 text-muted" />;
   return (
@@ -477,6 +478,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
     },
   });
   const e: EvidenceView | undefined = useReadOnlyGate(ev.data);
+  if (ev.error instanceof ApiError && ev.error.status === 403) return <p role="status">{tr("governance.compliance.request")}</p>;
   if (ev.error) return <ErrorNote error={ev.error} />;
   if (!e) return <Loading className="m-0 text-muted" />;
   return (

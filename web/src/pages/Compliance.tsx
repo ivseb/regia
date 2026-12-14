@@ -61,15 +61,35 @@ const TAB_LABELS: Record<ComplianceTab, string> = {
 };
 
 export function Compliance({ search }: { search: ComplianceSearch }) {
-  const tab = search.tab ?? "panoramica";
-  const dash = useQuery({ queryKey: ["grc", "dashboard"], queryFn: grcApi.dashboard });
-  const [printing, setPrinting] = useState(false);
+  const { read, admin } = useGrcPerms();
   useEffect(() => {
     document.title = tr("governance.compliance.conformita_regia");
     return () => {
       document.title = "Regia";
     };
   }, []);
+  if (!read) {
+    return (
+      <>
+        <PageHeader path={crumbs("governance", "compliance")} title={tr("governance.compliance.conformita")} />
+        <GrcTabs />
+        <section className="flex max-w-xl flex-col items-start gap-2 px-4 py-6 md:px-7">
+          <h2 className="m-0 text-lg font-semibold">{tr("governance.compliance.restricted")}</h2>
+          <p role="status" className="m-0 text-muted">{tr("governance.compliance.request")}</p>
+          <Link className="btn mt-2 no-underline" to="/da-fare">{tr("governance.compliance.back")}</Link>
+        </section>
+      </>
+    );
+  }
+  return <ComplianceView search={search} admin={admin} />;
+}
+
+// Una pagina aperta da un link segue gli stessi permessi del menu. Le richieste
+// e le azioni di esportazione esistono solo nella vista autorizzata.
+function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: boolean }) {
+  const tab = search.tab ?? "panoramica";
+  const dash = useQuery({ queryKey: ["grc", "dashboard"], queryFn: grcApi.dashboard });
+  const [printing, setPrinting] = useState(false);
   return (
     <>
       <PageHeader
@@ -107,7 +127,7 @@ export function Compliance({ search }: { search: ComplianceSearch }) {
         {tab === "applicazioni" && dash.data && <Scopes d={dash.data} selected={search.perimetro} />}
         {tab === "controlli" && <Controls />}
         {tab === "mappatura" && <MappingWorkbench />}
-        {tab === "evidenze" && <EvidenceTab status={search.stato} />}
+        {tab === "evidenze" && <EvidenceTab status={search.stato} admin={admin} />}
         {tab === "cataloghi" && <Catalogs />}
         {tab === "regole" && <RulesTab />}
       </div>
@@ -818,12 +838,13 @@ function NewControl({ onDone }: { onDone: () => void }) {
 // ---------------------------------------------------------------------
 // Evidenze
 
-function EvidenceTab({ status }: { status?: string }) {
+function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
   const navigate = useNavigate();
   const list = useQuery({ queryKey: ["grc", "evidence", status ?? ""], queryFn: () => grcApi.evidenceList(status ?? "") });
   const items = list.data?.items ?? [];
   return (
     <section className="flex flex-col gap-3">
+      {!admin && <p className="m-0 text-[13px] text-muted">{tr("governance.compliance.readEvidence")}</p>}
       <label className="flex max-w-xs flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.stato")}</span>
         <Select className="field" value={status ?? ""} onChange={(e) => navigate({ to: "/conformita", search: { tab: "evidenze", stato: e.target.value || undefined } })}>
@@ -869,7 +890,7 @@ function EvidenceTab({ status }: { status?: string }) {
             {items.length === 0 && list.data && (
               <tr>
                 <td colSpan={6} className="py-3 text-muted">
-                  {tr("governance.compliance.nessuna_evidenza_aggiungi", { state: status ? tr("governance.compliance.in_questo_stato") : "" })}
+                  {tr(admin ? "governance.compliance.nessuna_evidenza_aggiungi" : "governance.compliance.empty", { state: status ? tr("governance.compliance.in_questo_stato") : "" })}
                 </td>
               </tr>
             )}

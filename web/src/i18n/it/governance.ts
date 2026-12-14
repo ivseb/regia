@@ -3,6 +3,11 @@
 import type { Source } from "../types";
 
 export default {
+  "governance.compliance.restricted": "Accesso a Conformità riservato",
+  "governance.compliance.request": "Per consultare i controlli e le evidenze chiedi all’amministratore dell’organizzazione il permesso di lettura di Conformità.",
+  "governance.compliance.back": "Torna a Da fare",
+  "governance.compliance.readEvidence": "Puoi consultare le evidenze e i controlli collegati. La convalida spetta a chi amministra Conformità.",
+  "governance.compliance.empty": "Nessuna evidenza{state}.",
   "governance.architecture.altro": "altro",
   "governance.architecture.architettura": "Architettura",
   "governance.architecture.asset_logici": "Asset logici",

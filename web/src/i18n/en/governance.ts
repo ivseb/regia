@@ -2,6 +2,11 @@ import type { Translation } from "../types";
 import type it from "../it/governance";
 
 export default {
+  "governance.compliance.restricted": "Access to Compliance is restricted",
+  "governance.compliance.request": "To view controls and evidence, ask your organisation administrator for Compliance read access.",
+  "governance.compliance.back": "Back to To do",
+  "governance.compliance.readEvidence": "You can review evidence and linked controls. Compliance administrators handle validation.",
+  "governance.compliance.empty": "No evidence{state}.",
   "governance.architecture.altro": "other",
   "governance.architecture.architettura": "Architecture",
   "governance.architecture.asset_logici": "Logical assets",
