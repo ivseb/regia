@@ -2,7 +2,7 @@
 // codice sorgente della versione in esecuzione (AGPL-3.0 §13, docs/licenza.md), letto da
 // GET /api/v1/health, che risponde anche senza sessione.
 import { useQuery } from "@tanstack/react-query";
-import { call } from "./api";
+import { call } from "./http";
 import { useT } from "./i18n/react";
 
 /** Il blu della gamba resta fisso nei due temi: sul quadrato chiaro e su quello scuro ha contrasto. */

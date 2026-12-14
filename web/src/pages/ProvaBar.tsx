@@ -3,7 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { provaApi } from "../provaApi";
-import { useEnterTenant } from "./Prova";
+import { useEnterTenant } from "../useEnterTenant";
 import { useT } from "../i18n/react";
 
 export function ProvaBar() {

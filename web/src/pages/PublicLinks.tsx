@@ -2,7 +2,7 @@
 // e scegliere una password (/password/<token>). Si aprono anche senza sessione.
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { linksApi } from "../adminApi";
+import { linksApi } from "../authApi";
 import { ErrorNote } from "../ui";
 import { dateTime } from "./adminUi";
 import { useT } from "../i18n/react";

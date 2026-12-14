@@ -1,18 +1,16 @@
 import { Select } from "../select";
 import { Suspense, lazy, useEffect, useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { ssoApi, type Me } from "../api";
-import { startPath } from "../partenza";
-import { mfaApi, needsMfa } from "../adminApi";
-import { ErrorNote } from "../ui";
+import type { Me } from "../api";
+import { mfaApi, needsMfa, oidcApi, oidcQuery } from "../authApi";
+import { ErrorNote } from "../ErrorNote";
 import { useT, useLang } from "../i18n/react";
 import { Logo, SourceLink } from "../brand";
 import { LANGUAGES, isLang } from "../i18n/languages";
 import { setLang, type Key } from "../i18n/core";
 
 // Secondo passo del login con MFA (piano, passo 15): si carica solo quando serve.
-const MfaLoginStep = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaLoginStep })));
+const MfaLoginStep = lazy(() => import("./MfaLogin").then((m) => ({ default: m.MfaLoginStep })));
 
 // Esiti dell'accesso unico: il backend torna a /?sso_error=codice.
 const SSO_ERRORS: Record<string, Key> = {
@@ -44,20 +42,6 @@ export function safeNext(raw: string | null): string | null {
   return raw;
 }
 
-/**
- * Dopo l'accesso da /login (che non è una pagina) si va alla pagina chiesta (?next= o ?redirect=)
- * oppure a quella iniziale della persona; dalle altre pagine si resta dove si è.
- */
-function useAfterLogin() {
-  const navigate = useNavigate();
-  return async (me: Me) => {
-    if (window.location.pathname !== "/login") return;
-    const q = new URLSearchParams(window.location.search);
-    const to = safeNext(q.get("next") ?? q.get("redirect")) ?? (await startPath(me)) ?? "/";
-    void navigate({ to: to as never, replace: true });
-  };
-}
-
 /** Scelta della lingua prima dell'accesso: resta nel browser, poi vale quella del profilo. */
 function LanguagePicker() {
   const t = useT();
@@ -76,14 +60,17 @@ function LanguagePicker() {
 }
 
 /** Accesso: email e password, oppure accesso unico (SSO); con l'MFA un secondo passo. */
-export function Login() {
+export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const afterLogin = useAfterLogin();
+  function complete(me: Me) {
+    qc.setQueryData(["me"], me);
+    onLogin?.(me);
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emergency, setEmergency] = useState(false);
-  const sso = useQuery({ queryKey: ["oidc-config"], queryFn: ssoApi.oidcConfig, staleTime: Infinity, retry: false });
+  const sso = useQuery(oidcQuery);
   const ssoError = useSsoError();
   // Secondo fattore (piano, passo 15): con l'MFA la password apre solo il secondo passo.
   const [mfa, setMfa] = useState<{ setup: boolean } | null>(null);
@@ -94,8 +81,7 @@ export function Login() {
         setPassword("");
         setMfa({ setup: r.mfa_setup });
       } else {
-        qc.setQueryData(["me"], r);
-        void afterLogin(r);
+        complete(r);
       }
     },
   });
@@ -127,10 +113,7 @@ export function Login() {
       {mfa ? (
         <div className="flex flex-col justify-center p-6 sm:p-10">
           <Suspense fallback={null}>
-            <MfaLoginStep setup={mfa.setup} onDone={(me) => {
-              qc.setQueryData(["me"], me);
-              void afterLogin(me);
-            }} onCancel={() => setMfa(null)} />
+            <MfaLoginStep setup={mfa.setup} onDone={complete} onCancel={() => setMfa(null)} />
           </Suspense>
         </div>
       ) : (
@@ -143,7 +126,7 @@ export function Login() {
             </p>
           )}
           {ssoOn && (
-            <a href={ssoApi.oidcStartUrl(next)} className="btn btn-primary justify-center py-3 text-[15px] no-underline">
+            <a href={oidcApi.oidcStartUrl(next)} className="btn btn-primary justify-center py-3 text-[15px] no-underline">
               {t("auth.login.sso", { name: ssoName })}
             </a>
           )}

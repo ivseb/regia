@@ -1,3 +1,4 @@
+import { sessionQuery } from "./session";
 import { Select } from "./select";
 import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -48,7 +49,7 @@ const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login
 const SupplierShell = lazy(() => import("./pages/fornitori/Portale").then((m) => ({ default: m.SupplierShell })));
 
 export function useMe() {
-  return useQuery({ queryKey: ["me"], queryFn: api.me });
+  return useQuery(sessionQuery);
 }
 
 /** Radice: senza sessione mostra l'accesso, altrimenti il guscio con la pagina corrente. */

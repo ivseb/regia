@@ -1,9 +1,12 @@
 package api
 
 import (
+	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +25,20 @@ func (s *Server) spa() http.Handler {
 			if fi, err := fs.Stat(s.web, p); err == nil && !fi.IsDir() {
 				if strings.HasPrefix(p, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+					if ext := path.Ext(p); ext == ".js" || ext == ".css" {
+						w.Header().Add("Vary", "Accept-Encoding")
+						if acceptsGzip(r.Header.Values("Accept-Encoding")) {
+							if file, err := s.web.Open(p + ".gz"); err == nil {
+								defer file.Close()
+								if stream, ok := file.(io.ReadSeeker); ok {
+									w.Header().Set("Content-Encoding", "gzip")
+									// Il nome originale conserva il MIME del modulo o del foglio di stile.
+									http.ServeContent(w, r, p, fi.ModTime(), stream)
+									return
+								}
+							}
+						}
+					}
 				}
 				files.ServeHTTP(w, r)
 				return
@@ -39,3 +56,28 @@ func (s *Server) spa() http.Handler {
 
 const placeholder = `<!doctype html><html lang="it"><meta charset="utf-8"><title>Regia</title>
 <p>Il frontend non è incluso in questa build. Compilalo con <code>make web</code> e ricompila il binario.</p></html>`
+
+// Un rifiuto esplicito (gzip;q=0) prevale sul carattere jolly.
+func acceptsGzip(headers []string) bool {
+	wildcard := false
+	for _, line := range headers {
+		for item := range strings.SplitSeq(line, ",") {
+			name, params, err := mime.ParseMediaType(strings.TrimSpace(item))
+			if err != nil {
+				continue
+			}
+			allowed := true
+			if q, ok := params["q"]; ok {
+				weight, err := strconv.ParseFloat(q, 64)
+				allowed = err == nil && weight > 0 && weight <= 1
+			}
+			switch name {
+			case "gzip":
+				return allowed
+			case "*":
+				wildcard = allowed
+			}
+		}
+	}
+	return wildcard
+}

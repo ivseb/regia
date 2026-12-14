@@ -1,7 +1,7 @@
 // Elenchi di entità per il selettore (web/src/select.tsx): ricerca sul server con limite e lettura
 // in blocco dei nomi delle voci già scelte. Un tipo di elemento per volta, stesso comportamento con 60 o 60.000 voci.
 import { useEffect, useSyncExternalStore } from "react";
-import { api, call } from "./api";
+import { call } from "./http";
 import { tr } from "./i18n/core";
 import { SERVER_LIMIT, type Opt } from "./selectLogic";
 
@@ -32,6 +32,7 @@ export async function searchEntities(kind: EntityKind, q: string, opts: { limit?
     const text = q.trim();
     const typed = (opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "") + (opts.space ? `spazio: ${opts.space} ` : "");
     const body = /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(text) ? `chiave: ${text.toUpperCase()}` : text;
+    const { api } = await import("./api");
     const r = await api.search(typed + body, undefined, limit);
     return r.items.map(elementOpt);
   }
@@ -85,6 +86,7 @@ async function flush() {
       const list = [...ids];
       try {
         if (kind === "element") {
+          const { api } = await import("./api");
           const found = await Promise.all(list.map((id) => api.element(id).then((d) => elementOpt({ ...d.element, type_name: d.element.type_name })).catch(() => undefined)));
           remember(kind, found.filter((o): o is Opt => !!o));
         } else {

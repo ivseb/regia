@@ -2,29 +2,15 @@
 // collegato, con una copia della configurazione, in cui si lavora con le pagine normali; «Promuovi»
 // porta nel principale gli oggetti scelti, con «Cosa cambia» per ognuno. Vedi internal/api/prova.go.
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEnterTenant } from "../useEnterTenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Definition } from "../api";
+import type { Definition } from "../api";
 import { PROVA_KINDS, provaApi, type ProvaChange, type ProvaItem, type ProvaKind, type ProvaState } from "../provaApi";
 import { diffList, show, type Change } from "../casa/differenze";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
-
-/** Cambia organizzazione come fa il menu: si azzerano i dati dell'altra e si ricaricano. */
-export function useEnterTenant() {
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  return useMutation({
-    mutationFn: (tenantId: string) => api.switchTenant(tenantId),
-    onSuccess: (m) => {
-      qc.setQueryData(["me"], m);
-      qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      navigate({ to: "/configurazione/prova" as never });
-    },
-  });
-}
 
 export function ProvaPage() {
   const t = useT();

@@ -5,6 +5,9 @@ import { PlanField } from "./Scope";
 // principale con descrizione e schede; colonna laterale stretta con fase, campi, persone,
 // date, collegamenti e osservatori. Telefono: una colonna, i campi in alto e le schede in una
 // barra scorrevole. Riusa le sezioni del dettaglio (ElementSections, Collaboration, ecc.).
+import type { TabKey } from "../routeSearch";
+export type { TabKey } from "../routeSearch";
+
 import { centerTab } from "../TabRail";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -126,14 +129,6 @@ const ApplicationCompliance = lazy(() => import("./ComplianceSections").then((m)
 const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.RequirementLinks })));
 
 import { AGENDA_TYPES, PortaAComitato, PrenotazioniElemento, useNumeroPrenotazioni, usePortaAComitato } from "./agenda/AgendaElemento";
-
-export type TabKey =
-  | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita" | "agenda" | "conti";
-export const TAB_KEYS: TabKey[] = [
-  "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita", "agenda", "conti",
-];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));

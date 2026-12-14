@@ -1,36 +1,37 @@
+import { withTexts } from "./i18n/core";
 import { validDay } from "./badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root, useMe } from "./shell";
 import { reads } from "./letture";
 import { ElementoOAltrove } from "./altreOrganizzazioni";
 import { scorrimentoDaGestire } from "./scorrimento";
-import { Requests } from "./pages/Requests";
-import { NewRequest } from "./pages/NewRequest";
-import { Inbox } from "./pages/Inbox";
-import { ApprovazioniFerme } from "./pages/ApprovazioniFerme";
-import { TodoBanner } from "./pages/TodoBanner";
-import { ProcessDetail, Processes } from "./pages/Processes";
-import { Architecture } from "./pages/Architecture";
-import { PlanPage } from "./pages/Plan";
-import { Roadmap } from "./pages/Roadmap";
-import { Notifications } from "./pages/Notifications";
-import { Profile } from "./pages/Profile";
 import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
 import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigSchede";
-import { ElementPage, TAB_KEYS, type TabKey } from "./pages/ElementPage";
 import { lazy, Suspense } from "react";
-import { validateListSearch, type ListSearch } from "./views/ElementList";
-import { Lists } from "./pages/Lists";
-import { ListsIndex } from "./pages/ListsIndex";
+import { validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { NotFound } from "./pages/NotFound";
 import { PERIODI, SOLO, type CruscottoSearch } from "./cruscotto";
 import { isAzione } from "./azioniProntaModel";
 import { Loading } from "./ui";
-import { api } from "./api";
+import type { Me } from "./api";
+import { queryClient } from "./session";
 import { Partenza, startPath } from "./partenza";
 
-// Portafoglio e governance si caricano alla prima visita (bundle iniziale più leggero).
-// «Da fare» si carica alla prima visita.
+const Requests = lazyRouteComponent(() => import("./pages/Requests"), "Requests");
+const NewRequest = lazyRouteComponent(() => import("./pages/NewRequest"), "NewRequest");
+const Inbox = lazyRouteComponent(() => import("./pages/Inbox"), "Inbox");
+const ApprovazioniFerme = lazyRouteComponent(() => import("./pages/ApprovazioniFerme"), "ApprovazioniFerme");
+const TodoBanner = lazyRouteComponent(() => import("./pages/TodoBanner"), "TodoBanner");
+const ProcessDetail = lazyRouteComponent(() => import("./pages/Processes"), "ProcessDetail");
+const Processes = lazyRouteComponent(() => import("./pages/Processes"), "Processes");
+const Architecture = lazyRouteComponent(() => import("./pages/Architecture"), "Architecture");
+const PlanPage = lazyRouteComponent(() => import("./pages/Plan"), "PlanPage");
+const Roadmap = lazyRouteComponent(() => import("./pages/Roadmap"), "Roadmap");
+const Notifications = lazyRouteComponent(() => import("./pages/Notifications"), "Notifications");
+const Profile = lazyRouteComponent(() => import("./pages/Profile"), "Profile");
+const ElementPage = lazyRouteComponent(() => import("./pages/ElementPage"), "ElementPage");
+const Lists = lazyRouteComponent(() => import("./pages/Lists"), "Lists");
+const ListsIndex = lazyRouteComponent(() => import("./pages/ListsIndex"), "ListsIndex");
 const DaFare = lazyRouteComponent(() => import("./pages/DaFare"), "DaFare");
 const Governance = lazyRouteComponent(() => import("./pages/Governance"), "Governance");
 const MeetingPage = lazyRouteComponent(() => import("./pages/Governance"), "MeetingPage");
@@ -43,7 +44,7 @@ const indexRoute = createRoute({
   // Ognuno parte dal proprio lavoro (partenza.tsx): il demand manager dalle richieste, il revisore dal
   // suo spazio, gli altri da «Da fare». Senza sessione si resta qui: dopo l'accesso decide Partenza.
   beforeLoad: async () => {
-    const to = await startPath(await api.me().catch(() => null));
+    const to = await startPath(queryClient.getQueryData<Me>(["me"]));
     if (to) throw redirect({ to: to as never });
   },
   component: Partenza,
@@ -847,7 +848,7 @@ const progressRoutes = [derogheClassiRoute, scadenzeRoute, modificheRoute, modif
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");
 const AuditLog = lazyRouteComponent(() => import("./pages/AuditLog"), "AuditLog");
-const WebhooksPage = lazyRouteComponent(() => import("./pages/Webhooks"), "Webhooks");
+const WebhooksPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/Webhooks")), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/PublicLinks"), "PasswordPage");
 type AdminTabKey = "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
@@ -1053,7 +1054,7 @@ const KnowledgeHome = lazyRouteComponent(() => import("./pages/Knowledge"), "Kno
 const KnowledgeSpace = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.SpacePage })));
 const KnowledgeSettings = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.SpaceSettings })));
 const KnowledgePage = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.KnowledgePage })));
-const PrivateEditor = lazyRouteComponent(() => import("./pages/KnowledgeEditor"), "PrivateEditor");
+const PrivateEditor = lazyRouteComponent(() => withTexts("editor", import("./pages/KnowledgeEditor")), "PrivateEditor");
 const GlobalSearch = lazyRouteComponent(() => import("./pages/GlobalSearch"), "GlobalSearch");
 const globalSearchRoute = createRoute({
   getParentRoute: () => rootRoute, path: "/cerca",
@@ -1332,7 +1333,7 @@ const sicurezzaRoutes = [sicurezzaElencoRoute, sicurezzaTestRoute, sicurezzaConf
 const testingRoutes = [testPlanRoute, testCyclesRoute, testCycleRoute, testRunRoute, testConfigRoute, testMigrationRoute];
 
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
-const GitHubPage = lazyRouteComponent(() => import("./pages/GitHub"), "GitHubPage");
+const GitHubPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/GitHub")), "GitHubPage");
 type GitHubTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
 const GITHUB_TAB_KEYS: GitHubTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 export const githubRoute = createRoute({
@@ -1358,7 +1359,7 @@ export const githubRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore GitLab (Configurazione → Integrazioni → GitLab).
-const GitLabPage = lazyRouteComponent(() => import("./pages/GitLab"), "GitLabPage");
+const GitLabPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/GitLab")), "GitLabPage");
 type GitLabTabKey = "integrazioni" | "progetti" | "profili" | "sincronizzazioni";
 const GITLAB_TAB_KEYS: GitLabTabKey[] = ["integrazioni", "progetti", "profili", "sincronizzazioni"];
 export const gitlabRoute = createRoute({
@@ -1376,7 +1377,7 @@ export const gitlabRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore Gitea (Configurazione → Integrazioni → Gitea).
-const GiteaPage = lazyRouteComponent(() => import("./pages/Gitea"), "GiteaPage");
+const GiteaPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/Gitea")), "GiteaPage");
 type GiteaTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
 const GITEA_TAB_KEYS: GiteaTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 export const giteaRoute = createRoute({
@@ -1483,7 +1484,7 @@ export const auditSpaceRoute = createRoute({
   },
 }); // i18n-ok: codice TypeScript letto come testo
 // Vista DPO (ondata 3): trattamenti, DPIA, violazioni dei dati e flussi; si carica alla prima visita.
-const PrivacyPage = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.PrivacyPage }))); // i18n-ok: codice TypeScript letto come testo
+const PrivacyPage = lazy(() => withTexts("privacy", import("./pages/Privacy")).then((m) => ({ default: m.PrivacyPage }))); // i18n-ok: codice TypeScript letto come testo
 const PRIVACY_TABS = ["trattamenti", "dpia", "violazioni", "flussi"] as const;
 export const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1502,7 +1503,7 @@ export const privacyRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const grcRoutes = [complianceRoute, auditSpaceRoute, privacyRoute];
 // Import di progetti da Jira, YouTrack e CSV (docs/import.md); si carica alla prima visita.
-const ImportHub = lazyRouteComponent(() => import("./pages/ImportHub"), "ImportHub");
+const ImportHub = lazyRouteComponent(() => withTexts("imports", import("./pages/ImportHub")), "ImportHub");
 const IMPORT_WHAT = ["lavoro", "applicazioni", "costi", "organizzazione"] as const;
 export const importRoute = createRoute({
   getParentRoute: () => rootRoute,

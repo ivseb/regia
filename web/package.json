@@ -6,7 +6,7 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "node ../scripts/gen-i18n.mjs && vite",
-    "build": "node ../scripts/gen-i18n.mjs && node ../scripts/check-contrast.mjs --quiet && tsc -b && vite build",
+    "build": "node ../scripts/gen-i18n.mjs && node ../scripts/check-contrast.mjs --quiet && tsc -b && vite build && node compress.mjs",
     "typecheck": "node ../scripts/gen-i18n.mjs && tsc -b",
     "contrast": "node ../scripts/check-contrast.mjs",
     "test": "node ../scripts/gen-i18n.mjs && node --test test/*.test.ts && node ../scripts/check-i18n.mjs --quiet",

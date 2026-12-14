@@ -16,7 +16,7 @@ import { quattroOcchiApi } from "../quattroOcchiApi";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { tr } from "../i18n/core";
 import { scopeLabel } from "./grc-ui";
-import { ProposteInAttesa } from "./QuattroOcchi";
+import { ProposteInAttesa } from "./ProposteInAttesa";
 
 const scopeId = (s: Scope) => `${s.kind}:${s.id ?? ""}`;
 

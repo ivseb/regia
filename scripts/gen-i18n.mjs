@@ -27,3 +27,24 @@ for (const dir of ["it", "en", "it/lavoro", "en/lavoro"]) {
   const file = join(abs, GEN);
   if (!existsSync(file) || readFileSync(file, "utf8") !== body) writeFileSync(file, body);
 }
+
+// Il catalogo per TypeScript rimane intero. I pacchetti runtime contengono solo dati,
+// senza import comuni che riporterebbero l'intero catalogo nel grafo del login.
+const { packFor } = await import("../web/src/i18n/packs.ts");
+const loaders = [];
+for (const lang of ["it", "en"]) {
+  const { default: catalog } = await import(`../web/src/i18n/${lang}/index.ts`);
+  const groups = Object.groupBy(Object.entries(catalog), ([key]) => packFor(key));
+  const entries = [];
+  for (const [pack, pairs] of Object.entries(groups)) {
+    const name = `${lang}-${pack}.gen.ts`;
+    const body = `import type { Source } from "./types";\nconst texts: Source = ${JSON.stringify(Object.fromEntries(pairs), null, 2)};\nexport default texts;\n`;
+    const file = join(i18n, name);
+    if (!existsSync(file) || readFileSync(file, "utf8") !== body) writeFileSync(file, body);
+    entries.push(`    ${pack}: () => import("./${name}"),`);
+  }
+  loaders.push(`  ${lang}: {\n${entries.join("\n")}\n  },`);
+}
+const registry = join(i18n, "loaders.gen.ts");
+const body = `// GENERATO da scripts/gen-i18n.mjs\nexport const loaders = {\n${loaders.join("\n")}\n};\n`;
+if (!existsSync(registry) || readFileSync(registry, "utf8") !== body) writeFileSync(registry, body);

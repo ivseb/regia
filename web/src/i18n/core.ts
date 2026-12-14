@@ -6,17 +6,19 @@
 import type { Entry, Lang, Params } from "./types";
 import { DEFAULT_LANG, browserLang, isLang } from "./languages.ts";
 import type itCatalog from "./it/index.ts";
+import { loaders } from "./loaders.gen.ts";
+import type { Pack } from "./packs.ts";
 
 /** Chiavi note del catalogo: una chiave scritta male o mancante è un errore di compilazione. */
 export type Key = keyof typeof itCatalog;
 export type { Lang, Params };
 
 type Catalog = Record<string, Entry>;
-const loaders: Record<Lang, () => Promise<{ default: Catalog }>> = {
-  it: () => import("./it/index.ts"),
-  en: () => import("./en/index.ts"),
-};
+
+// I test e gli usi fuori dal bootstrap possono usare l'intero catalogo con setLang.
+const active = new Set(Object.keys(loaders.it) as Pack[]);
 const loaded = new Map<Lang, Catalog>();
+const pending = new Map<string, Promise<void>>();
 
 /** Scelta della lingua ricordata nel browser: serve prima che arrivi /me (accesso, primo disegno). */
 const STORE = "regia.lingua";
@@ -97,12 +99,35 @@ export function errorText(code: string, detail: string, params?: Params): string
 }
 
 async function load(l: Lang): Promise<Catalog> {
-  let c = loaded.get(l);
-  if (!c) {
-    c = (await loaders[l]()).default;
-    loaded.set(l, c);
-  }
-  return c;
+  // In sviluppo Vite segue direttamente i file sorgente e mantiene l'aggiornamento a caldo.
+  if (import.meta.env?.DEV) return (await (l === "it" ? import("./it/index.ts") : import("./en/index.ts"))).default;
+  const target = loaded.get(l) ?? {};
+  loaded.set(l, target);
+  // Durante un cambio lingua il router può chiedere un altro pacchetto.
+  let size: number;
+  do {
+    size = active.size;
+    await Promise.all([...active].map((pack) => {
+      const key = l + "/" + pack;
+      if (!pending.has(key)) {
+        pending.set(key, loaders[l][pack]().then((m) => {
+          Object.assign(target, m.default);
+        }).catch((error) => {
+          pending.delete(key);
+          throw error;
+        }));
+      }
+      return pending.get(key);
+    }));
+  } while (active.size !== size);
+  return target;
+}
+
+/** La pagina e le sue traduzioni devono essere pronte insieme, anche al preload su intenzione. */
+export async function withTexts<T>(pack: Exclude<Pack, "public" | "app">, page: Promise<T>): Promise<T> {
+  active.add(pack);
+  const [component] = await Promise.all([page, load(lang)]);
+  return component;
 }
 
 let token = 0;
@@ -142,7 +167,14 @@ export function startingLang(): Lang {
 
 /** Da chiamare una volta prima del primo disegno. */
 export function initLanguage(): Promise<void> {
+  active.clear();
+  active.add("public");
   return setLang(startingLang(), false);
+}
+
+export function loadApplicationLanguage(effective?: Lang): Promise<void> {
+  active.add("app");
+  return setLang(effective ?? startingLang(), !!effective);
 }
 
 /** Segue la lingua effettiva dell'utente (campo `language` di /me). */

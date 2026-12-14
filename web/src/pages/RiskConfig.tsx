@@ -2,7 +2,7 @@
 // soglia di attenzione, preavvisi e colonne del registro delle informazioni, politica di
 // accettazione, schemi di classificazione degli incidenti con criteri, regola dell'esito e
 // tappe di notifica. Tutto per tenant; export e import in JSON.
-import { ProposteInAttesa } from "./QuattroOcchi";
+import { ProposteInAttesa } from "./ProposteInAttesa";
 import { Select } from "../select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

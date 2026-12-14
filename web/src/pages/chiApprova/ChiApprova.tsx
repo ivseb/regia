@@ -7,7 +7,7 @@
 // «Opzioni avanzate», chiuso.
 import { Link } from "@tanstack/react-router";
 import { isProposed } from "../../quattroOcchiModel";
-import { ProposteInAttesa } from "../QuattroOcchi";
+import { ProposteInAttesa } from "../ProposteInAttesa";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step, type StepMode } from "../../chiApprovaApi";

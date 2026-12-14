@@ -2,7 +2,7 @@
 // regole per ambiente con anteprima «cosa succederebbe ora», chi approva gli override e la
 // mappatura dei controlli della pipeline sui controlli GRC (evidenze automatiche).
 import { isProposed } from "../quattroOcchiModel";
-import { ProposteInAttesa } from "./QuattroOcchi";
+import { ProposteInAttesa } from "./ProposteInAttesa";
 import { Select } from "../select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";

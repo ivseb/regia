@@ -5,7 +5,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { useMutation, type DefaultError, type UseMutationOptions, type UseMutationResult } from "@tanstack/react-query";
 import { confermaUscita, firma, leggiBozza, scriviBozza } from "./bozzaModulo";
 export { firma } from "./bozzaModulo";
-import { ApiError, type State } from "./api";
+import type { State } from "./api";
 import { critLabel, useCriticalityLabels } from "./criticita";
 import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
@@ -129,17 +129,7 @@ export const DECISIONS: Record<string, string> = {
   },
 };
 
-export function ErrorNote({ error }: { error: unknown }) {
-  const t = useT();
-  if (!error) return null;
-  const msg = error instanceof ApiError ? error.message : t("errors.network");
-  return (
-    <p role="alert" className="text-danger">
-      <span className="font-semibold">{t("common.errorLabel")}: </span>
-      {msg}
-    </p>
-  );
-}
+export { ErrorNote } from "./ErrorNote";
 
 /** Caricamento: righe grigie al posto della pagina vuota; il testo resta per i lettori di schermo. */
 export function Loading({ className = "", rows = 3, label }: { className?: string; rows?: number; label?: string }) {

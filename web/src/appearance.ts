@@ -2,7 +2,7 @@
 // attributi su <html> (data-skin, data-font); il chiaro/scuro resta in theme.ts.
 // La scelta effettiva arriva dal server (/me) e si copia nel browser, così al prossimo
 // caricamento si applica subito, prima che React disegni: niente sfarfallio.
-import { ApiError } from "./api";
+import { ApiError } from "./http";
 
 export type ThemeKey = "atlante" | "petrolio" | "nebbia" | "contrasto";
 export type FontKey = "atkinson" | "plex" | "source" | "public";
@@ -117,6 +117,7 @@ export function applyAppearance(a: Partial<Appearance> | null | undefined): Prom
   const root = document.documentElement;
   const done = loadFont(next.font);
   const mine = ++applied;
+  if (mine === 1) root.dataset.font = next.font;
   // Il font nuovo prima del cambio di famiglia, se arriva in fretta: niente salto di testo.
   void done.then(() => {
     if (mine === applied) root.dataset.font = next.font;

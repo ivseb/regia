@@ -3,7 +3,7 @@
 // → evidenza, controlli, evidenze, cataloghi (pacchetti di partenza, import ed export OSCAL,
 // CSV e JSON, versioni, corrispondenze) e regole di applicabilità. Pacchetto per l'audit
 // (zip) e report stampabile.
-import { ProposteInAttesa } from "./QuattroOcchi";
+import { ProposteInAttesa } from "./ProposteInAttesa";
 import { AzioneLink } from "./AzioniPronteLink";
 import { EntitySelect, Select } from "../select";
 import { FrameworkSelect, RequirementRows, RequirementSelect, type ReqRow } from "./RequirementPicker";

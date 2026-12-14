@@ -18,13 +18,7 @@ import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
 import { hasEmptyState, ListaVuota } from "./ListaVuota";
 
-export type ListSearch = { q?: string; sel?: string; vista?: "lista" | "tabella"; v?: string; g?: string };
-
-/** Validazione comune dei parametri dell'indirizzo, per le rotte delle liste. */
-export function validateListSearch(s: Record<string, unknown>): ListSearch {
-  const str = (x: unknown) => (typeof x === "string" && x ? x : undefined);
-  return { q: typeof s.q === "string" ? s.q : undefined, sel: str(s.sel), v: str(s.v), g: str(s.g), vista: s.vista === "tabella" || s.vista === "lista" ? s.vista : undefined };
-}
+import type { ListSearch } from "../routeSearch";
 
 const NO_GROUP = "nessuno";
 const QUERY_OPEN = "regia.liste.query";

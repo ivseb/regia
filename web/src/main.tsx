@@ -1,48 +1,70 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
-import { router } from "./router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { Me } from "./api";
+import { oidcQuery } from "./authApi";
+import { ApiError } from "./http";
+import { ErrorNote } from "./ErrorNote";
 import { applyTheme, getTheme } from "./theme";
-import { applyAppearance, followServerAppearance, storedAppearance } from "./appearance";
-import { followServerLanguage, initLanguage } from "./i18n/core";
-import { useLang } from "./i18n/react";
-import { installaScorrimentoSchede } from "./schedeScorrimento";
+import { applyAppearance, storedAppearance } from "./appearance";
+import { initLanguage, loadApplicationLanguage, tr } from "./i18n/core";
+import { queryClient, sessionQuery } from "./session";
 import "./styles.css";
 
-// Chiaro/scuro, tema e font dal browser prima del primo disegno; il font si aspetta
-// al massimo per un attimo (appearance.ts), poi arriva da solo. Lo stesso per la lingua:
-// quella ricordata nel browser o quella del browser, finché non arriva /me.
 applyTheme(getTheme());
-const ready = Promise.all([applyAppearance(storedAppearance()), initLanguage()]);
+void applyAppearance(storedAppearance());
+const language = initLanguage();
+const root = createRoot(document.getElementById("root")!);
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 10_000, retry: false, refetchOnWindowFocus: false } },
-});
-
-// Quando arriva l'utente (caricamento, accesso, cambio di organizzazione) si applica la
-// sua scelta salvata sul server, che vale anche sugli altri dispositivi.
-queryClient.getQueryCache().subscribe((e) => {
-  if (e.type === "updated" && e.action.type === "success" && e.query.queryKey[0] === "me") {
-    followServerAppearance(e.query.state.data);
-    followServerLanguage(e.query.state.data);
-  }
-});
-
-/** Al cambio di lingua l'albero si ricostruisce, così anche date e numeri formattati nel render si aggiornano. */
-function App() {
-  const lang = useLang();
-  return <RouterProvider key={lang} router={router} />;
+function render(content: ReactNode) {
+  root.render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>{content}</QueryClientProvider>
+    </StrictMode>,
+  );
 }
 
-installaScorrimentoSchede();
+function failed(error: unknown) {
+  render(<div className="p-8"><ErrorNote error={error} /></div>);
+}
 
-void ready.then(() =>
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </StrictMode>,
-  ),
-);
+async function application(me?: Me) {
+  const [{ App }] = await Promise.all([import("./app"), loadApplicationLanguage(me?.language?.effective)]);
+  render(<App />);
+}
+
+async function start() {
+  // Inviti, password e la pagina di errore OAuth restano navigabili anche senza sessione.
+  const { pathname, search } = window.location;
+  const params = new URLSearchParams(search);
+  if (/^\/(invito|password)\//.test(pathname) || (pathname === "/autorizza" && !params.has("richiesta"))) {
+    return application();
+  }
+
+  let me: Me;
+  try {
+    me = await queryClient.fetchQuery(sessionQuery);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) {
+      await language;
+      return failed(error);
+    }
+    // Configurazione e codice viaggiano in parallelo. Il primo render ha già il modulo
+    // corretto (solo SSO, misto o password), senza un fallback Suspense intermedio.
+    const [{ Login, safeNext }] = await Promise.all([
+      import("./pages/Login"), language, queryClient.prefetchQuery(oidcQuery),
+    ]);
+    render(<Login onLogin={(user) => {
+      if (window.location.pathname === "/login") {
+        const next = safeNext(params.get("next") ?? params.get("redirect"));
+        window.history.replaceState(null, "", next ?? "/");
+      }
+      render(<p role="status" className="p-8">{tr("common.loading")}</p>);
+      void application(user).catch(failed);
+    }} />);
+    return;
+  }
+  await application(me);
+}
+
+void start().catch(failed);

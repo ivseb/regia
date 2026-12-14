@@ -23,6 +23,7 @@ import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
+import { withTexts } from "../i18n/core";
 import { pianodocApi } from "../pianodocApi";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
@@ -37,7 +38,7 @@ import type { ApprovalRequestMore } from "../approvazioniApi";
 // versioni e confronto, documento controllato con revisione e approvazione. L'editor si
 // carica solo quando si modifica (KnowledgeEditor.tsx).
 
-const PageEditor = lazy(() => import("./KnowledgeEditor").then((m) => ({ default: m.PageEditor })));
+const PageEditor = lazy(() => withTexts("editor", import("./KnowledgeEditor")).then((m) => ({ default: m.PageEditor })));
 
 export type PageSearch = { vista?: "storia" | "modifica"; v?: number; da?: number; a?: number; approvata?: boolean };
 

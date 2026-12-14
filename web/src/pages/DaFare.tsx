@@ -44,7 +44,7 @@ import { AccessTodo } from "./access/AccessTodo";
 import { accessApi } from "../accessApi";
 import { ChiSeiPerRegia } from "./DaFareRuolo";
 import { ProgettiFermi, RigheSole } from "./DaFareFermi";
-import { proposalTitle } from "./QuattroOcchi";
+import { proposalTitle } from "../quattroOcchiApi";
 import { BudgetInDecisione } from "./BudgetInDecisione";
 import { CrDaDecidere } from "./CrDaDecidere";
 import type { Proposal } from "../quattroOcchiModel";

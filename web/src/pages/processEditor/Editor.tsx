@@ -1,5 +1,5 @@
 import { EntitySelect, Select } from "../../select";
-import { ProposteInAttesa } from "../QuattroOcchi";
+import { ProposteInAttesa } from "../ProposteInAttesa";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {

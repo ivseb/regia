@@ -23,7 +23,6 @@ import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type Flow
 import { ProcessGuides } from "./ProcessGuides";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ChiApprova } from "./chiApprova/ChiApprova";
-import { AvvisiProcesso } from "./AvvisiOrg";
 import { RiportaVersione } from "./RiportaVersione";
 import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/ripristino";
 import { BlocchiTipo } from "./Blocchi";
@@ -34,6 +33,7 @@ import { grantorsText, useGrantors } from "../chiConcede";
 // della definizione in tabelle e, per i casi avanzati, il JSON.
 
 // L'editor visuale si carica alla prima apertura (bundle iniziale più leggero).
+const AvvisiProcesso = lazy(() => import("./AvvisiOrg").then((m) => ({ default: m.AvvisiProcesso })));
 const ProcessEditor = lazy(() => import("./processEditor/Editor"));
 
 const CATEGORY: Record<string, string> = {
@@ -607,7 +607,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
               <ChiApprova process={proc.key} focus={search.politica} />
             </div>
           )}
-          {view === "avvisi" && <AvvisiProcesso processKey={proc.key} />}
+          {view === "avvisi" && <Suspense fallback={<Loading />}><AvvisiProcesso processKey={proc.key} /></Suspense>}
           {view === "read" && <VersionView proc={proc} number={selected} />}
           {view === "json" && (
             <>

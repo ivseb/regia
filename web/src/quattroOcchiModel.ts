@@ -159,3 +159,9 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
 export function statusKey(s: ProposalStatus) {
   return `configurazione.quattroOcchi.status.${s}` as const;
 }
+
+/** Il titolo di una proposta: il tipo di modifica e l'oggetto («Chi approva (un iter): Budget»). */
+export function proposalTitle(p: Pick<Proposal, "sensitive_kind" | "title">): string {
+  const k = kindName(p.sensitive_kind);
+  return p.title && p.title !== k ? `${k}: ${p.title}` : k;
+}

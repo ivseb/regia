@@ -25,10 +25,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api } from "./api";
+import { readMe } from "./authApi";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
-import { knownEntity, searchEntities, useEntityLabels, type EntityKind } from "./entities";
+import { remember, knownEntity, searchEntities, useEntityLabels, type EntityKind } from "./entities";
 import {
   SEARCH_MIN,
   buildSections,
@@ -262,7 +262,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   const types = p.source.mode === "server" ? p.source.types : undefined;
   const space = p.source.mode === "server" ? p.source.space : undefined;
 
-  const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: 300_000, enabled: !!p.withMe });
+  const me = useQuery({ queryKey: ["me"], queryFn: readMe, staleTime: 300_000, enabled: !!p.withMe });
   const meId = p.withMe ? me.data?.active_tenant?.member_id : undefined;
   const meLabels = useEntityLabels("member", meId ? [meId] : []);
 
@@ -386,7 +386,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   const pick = (o: Opt | undefined) => {
     if (!o || o.disabled) return;
     if (o.value !== "" && p.memory) pushRecent(safeStorage(), p.memory, o.value);
-    if (server && o.value) void import("./entities").then((m) => m.remember(kind, [o]));
+    if (server && o.value) remember(kind, [o]);
     if (p.multiple) {
       if (!p.values.includes(o.value)) p.onPick([...p.values, o.value]);
       setQuery("");
