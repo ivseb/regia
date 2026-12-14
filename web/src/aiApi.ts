@@ -83,6 +83,7 @@ export type AISettingsView = {
 
 export type AIStatus = {
   ocr?: boolean;
+  local_brief?: boolean;
   enabled: boolean;
   ready: boolean;
   tools: boolean;
@@ -219,13 +220,17 @@ export async function askStream(question: string, conversation_id: string | unde
     body: JSON.stringify({ question, conversation_id }),
     signal,
   });
+  return readAIStream<AskResult, AskEvent>(res, onEvent);
+}
+
+export async function readAIStream<Result, Event>(res: Response, onEvent: (e: Event) => void): Promise<Result> {
   if (!res.ok || !res.body || !(res.headers.get("Content-Type") ?? "").startsWith("text/event-stream")) {
     if (!res.ok) {
       const problem = await res.json().catch(() => ({ status: res.status }));
       throw streamError({ status: res.status, ...problem });
     }
     // Risposta normale (JSON): un proxy ha tolto lo streaming, il risultato è già qui.
-    return (await res.json()) as AskResult;
+    return (await res.json()) as Result;
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
@@ -245,9 +250,9 @@ export async function askStream(question: string, conversation_id: string | unde
       }
       if (!data) continue;
       const payload = JSON.parse(data);
-      if (event === "done") return payload as AskResult;
+      if (event === "done") return payload as Result;
       if (event === "error") throw streamError(payload);
-      if (event === "text" || event === "tool" || event === "step") onEvent(payload as AskEvent);
+      if (event === "text" || event === "tool" || event === "step") onEvent(payload as Event);
     }
   }
   throw streamError({ status: 502, code: "ai.stream_interrupted" });

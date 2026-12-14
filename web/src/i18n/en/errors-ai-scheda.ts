@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/errors-ai-scheda";
 
 export default {
+  "errors.ai.brief_timeout": "Generation timed out.",
   "errors.ai.brief_invalid": "Invalid excerpts or references.",
   "errors.ai.brief_incomplete": "Incomplete proposal. Shorten the text and retry.",
   "errors.ai.budget_insufficient": "The monthly AI budget is not enough for this request: try with less text or wait for next month. Everything else works as usual.",

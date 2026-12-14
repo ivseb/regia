@@ -44,7 +44,8 @@ export function BriefEntry(props: BriefProps) {
   const internal = !props.portal && moduleOn(data, "architecture") && has("element.read") && has("element.write");
   if (props.analysis && !internal) return null;
   if (props.project && !(has("element.read") && (has("element.write") || has("projects.plan")))) return null;
-  const context = [props.project?.ref, tenant.tenant_id, tenant.member_id, internal, props.analysis?.request].join("/");
+  const generation = moduleOn(data, "demand") && (has("element.write") || (!props.project && has("portal.submit")));
+  const context = [props.project?.ref, tenant.tenant_id, tenant.member_id, internal, generation, props.analysis?.request].join("/");
   return (
     <section
       data-testid="brief"
@@ -77,7 +78,7 @@ export function BriefEntry(props: BriefProps) {
       </div>
       {open && (
         <Suspense fallback={<p role="status">{t("lavoro.br.busy")}</p>}>
-          <Panel key={context} {...props} tenant={tenant.tenant_id} internal={internal} done={() => setOpen(false)} />
+          <Panel key={context} {...props} tenant={tenant.tenant_id} internal={internal} generation={generation} done={() => setOpen(false)} />
         </Suspense>
       )}
     </section>

@@ -2,6 +2,7 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.ai.brief_timeout": "Tempo massimo di generazione superato.",
   "errors.ai.brief_invalid": "Estratti o riferimenti non validi.",
   "errors.ai.brief_incomplete": "Proposta incompleta. Riduci il testo e riprova.",
   "errors.ai.budget_insufficient": "Il budget mensile dell'AI non basta per questa richiesta: prova con meno testo o aspetta il mese prossimo. Tutto il resto funziona come sempre.",

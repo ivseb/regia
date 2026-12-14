@@ -1,9 +1,10 @@
+import { GenerationProgress, useBriefGeneration, type Output } from "./BriefGeneration";
 import { BriefScan } from "./BriefScan";
 import { ProjectImport } from "./progetti/ProjectImport";
 import { Select } from "../select";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, call, type Application } from "../api";
+import { api, type Application } from "../api";
 import { aiApi } from "../aiApi";
 import { eaApi } from "../eaApi";
 import { DRIVERS } from "../ui";
@@ -26,8 +27,7 @@ import {
   type Suggestion,
 } from "../brief";
 
-type Props = BriefProps & { tenant: string; internal: boolean; done: () => void };
-type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
+type Props = BriefProps & { tenant: string; internal: boolean; generation: boolean; done: () => void };
 type Preview = {
   fingerprint?: string;
   filename?: string;
@@ -62,7 +62,7 @@ async function loadCatalog() {
 export default function BriefPanel(props: Props) {
   const { tenant, internal, analysis } = props;
   const t = useT();
-  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 60000, retry: false });
+  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, refetchOnMount: "always", retry: false });
   const [includePictures, setPictures] = useState(false);
   const [scan, setScan] = useState<{ file: File; word?: { doc: DocumentText; images: File[] } }>();
   const [text, setText] = useState("");
@@ -73,10 +73,17 @@ export default function BriefPanel(props: Props) {
   const doc = useRef<HTMLInputElement>(null),
     result = useRef<HTMLInputElement>(null);
   const data = preview?.data;
-  const online = status.data?.enabled && status.data.features?.bozze && (!data?.apps.length || status.data.features.impatti);
-  const canScan = status.data?.ocr === true;
+  const generation = useBriefGeneration();
+  const configured = !status.isError && !status.isPending;
+  const blocked = status.data?.budget?.state === "blocked";
+  const available = props.generation && configured && status.data?.enabled && status.data.features?.bozze &&
+    (!data?.apps.length || status.data.features.impatti);
+  const online = available && !blocked;
+  const canScan = configured && status.data?.ocr === true;
+  const localFiles = configured && status.data?.local_brief === true;
   async function prepare(file?: File, local = false, extracted?: DocumentText, highlighted?: number[]) {
-    if (busy) return;
+    if (busy || (local && !localFiles)) return;
+    generation.reset();
     if (file && !local && !extracted && /\.(pdf|jpe?g|png)$/i.test(file.name)) {
       if (!canScan || !file.size || file.size > 16 * 1024 * 1024) return setFailure("invalid");
       setFailure(undefined);
@@ -141,16 +148,17 @@ export default function BriefPanel(props: Props) {
     setBusy(true);
     setFailure(undefined);
     try {
-      const { sources, apps } = preview.data;
-      const result = await call<Output>("POST", "/ai/brief", { tenant, sources, apps });
-      if (!result.answer) throw Error();
-      const draft = review(preview.data, result.answer);
-      setPreview({ ...preview, result, draft, remote: true });
+      const result = await generation.start(preview.data, !!props.project);
+      if (result) {
+        const draft = review(preview.data, result.answer);
+        setPreview({ ...preview, result, draft, remote: true });
+      }
     } catch {
       setFailure("error");
     } finally {
       setBusy(false);
       setConsent(false);
+      void status.refetch();
     }
   }
   const input = (local: boolean) => (
@@ -184,8 +192,8 @@ export default function BriefPanel(props: Props) {
   return (
     <div className="mt-4 flex min-w-0 flex-col gap-3 border-t border-hair pt-4">
       {input(false)}
-      {input(true)}
-      {scan && (
+      {localFiles && input(true)}
+      {scan && canScan && (
         <BriefScan tenant={tenant} {...scan} busy={busy} onUse={(value, ids) => prepare(scan.file, false, value, ids)}
           onClose={() => {
             setScan(undefined);
@@ -198,7 +206,7 @@ export default function BriefPanel(props: Props) {
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => doc.current?.click()}>
               {t("lavoro.br.read")}
             </button>
-            {!online && (
+            {localFiles && !online && (
               <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
                 {t("lavoro.br.import")}
               </button>
@@ -212,7 +220,7 @@ export default function BriefPanel(props: Props) {
               {t("lavoro.br.scan.include")}
             </label>
           )}
-          {online && (
+          {localFiles && online && (
             <details>
               <summary className="cursor-pointer font-semibold">{t("lavoro.br.scan.alternative")}</summary>
               <button type="button" className="btn mt-2" disabled={busy} onClick={() => result.current?.click()}>
@@ -235,7 +243,7 @@ export default function BriefPanel(props: Props) {
           </details>
         </>
       )}
-      {busy && <div role="status">{t("lavoro.br.busy")}</div>}
+      {busy && !generation.stage && <div role="status">{t("lavoro.br.busy")}</div>}
       {failure && failure !== "failed" && (
         <div role="alert" className="text-flag">
           {t(`lavoro.br.${failure}`)}
@@ -250,6 +258,7 @@ export default function BriefPanel(props: Props) {
               className="btn"
               disabled={busy}
               onClick={() => {
+                generation.reset();
                 setPreview(undefined);
                 setConsent(false);
                 setFailure(undefined);
@@ -272,29 +281,36 @@ export default function BriefPanel(props: Props) {
           </div>
           {!preview.result && (
             <>
-              {online ? (
+              {generation.stage && (
+                <GenerationProgress stage={generation.stage} cancel={generation.cancel} />
+              )}
+              {generation.error && <p role="alert" className="m-0 font-semibold text-flag">{t(`lavoro.br.gen.${generation.error}`)}</p>}
+              {available && blocked && !generation.error && <p role="status" className="m-0 text-flag">{t("lavoro.br.gen.budget")}</p>}
+              {online && !generation.stage && (
                 <>
                   <label className="flex items-start gap-2">
-                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                    <input type="checkbox" disabled={busy} checked={consent} onChange={(e) => setConsent(e.target.checked)} />
                     {t("lavoro.br.consent")}
                   </label>
                   <button type="button" disabled={!consent || busy} className="btn btn-primary self-start" onClick={generate}>
                     {t("lavoro.br.send")}
                   </button>
-                  <details>
-                    <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
-                    {alternatives}
-                  </details>
                 </>
-              ) : alternatives}
+              )}
+              {localFiles && !generation.stage && (online ? (
+                <details>
+                  <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
+                  {alternatives}
+                </details>
+              ) : alternatives)}
             </>
           )}
           {props.project ? (
-            <ProjectImport key={String(!!preview.result)} target={props.project.ref} {...preview} busy={busy} setBusy={setBusy} />
+            <ProjectImport target={props.project.ref} {...preview} busy={busy} setBusy={setBusy} />
           ) : (
             <Review key={String(!!preview.result)} {...props} preview={preview} busy={busy} setBusy={setBusy} error={setFailure} />
           )}
-          {preview.remote && preview.result && (
+          {localFiles && preview.remote && preview.result && (
             <div>
               <button type="button" className="btn" onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}>
                 {t("lavoro.br.export")}

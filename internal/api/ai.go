@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -172,8 +174,9 @@ func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		st, err := s.ai.StatusFor(r.Context(), tx)
 		return struct {
 			ai.Status
-			OCR bool `json:"ocr,omitempty"`
-		}{st, s.ocr.allowed(p)}, err
+			OCR        bool `json:"ocr,omitempty"`
+			LocalBrief bool `json:"local_brief,omitempty"`
+		}{st, s.ocr.allowed(p), p.TokenID == "" && slices.Contains(s.localBriefTenants, p.TenantID)}, err
 	})
 }
 
@@ -482,11 +485,28 @@ func (s *Server) aiBrief(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.aiError(w, r, err)
 		return
 	}
-	if off["demand"] || (len(in.Apps) > 0 && off["architecture"]) {
+	if in.Tenant != p.TenantID || !(p.Can("element.write") || p.Can("portal.submit")) ||
+		off["demand"] || (in.Project && (off["projects"] || !p.Can("element.read") || !p.Can("element.write"))) ||
+		(len(in.Apps) > 0 && (off["architecture"] || !p.Can("element.read") || !p.Can("element.write"))) {
 		s.aiError(w, r, ai.ErrForbidden)
 		return
 	}
-	res, err := s.ai.Brief(r.Context(), p.TenantID, actorOf(r, p), in)
+	quiet(r)
+	actor := actorOf(r, p)
+	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+		s.streamBrief(w, r, briefTimeout, briefPulse, func(ctx context.Context, progress func(string)) (any, error) {
+			return s.ai.BriefProgress(ctx, p.TenantID, actor, in, progress)
+		})
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(briefTimeout + 10*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), briefTimeout)
+	defer cancel()
+	res, err := s.ai.Brief(ctx, p.TenantID, actor, in)
+	if ctx.Err() == context.DeadlineExceeded {
+		writeProblem(w, r, http.StatusGatewayTimeout, "ai.brief_timeout", "Tempo massimo di generazione superato.")
+		return
+	}
 	if err != nil {
 		s.aiError(w, r, err)
 		return

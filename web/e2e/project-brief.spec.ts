@@ -79,7 +79,13 @@ test("importazione T0 e prova annullata nella pagina di progetto", async ({ page
     buffer: Buffer.from(name + "\nLa polizza deve includere la copertura per eventi atmosferici sul canale agenti. " + name),
   };
   await box.locator('input[accept*="docx"]').setInputFiles(file);
-  await box.getByLabel("Fase di partenza dichiarata").fill("Analisi funzionale");
+  await expect(box.getByText("Progetto esistente, se noto")).toHaveCount(0);
+  await box.getByRole("combobox", { name: "Fase di partenza dichiarata" }).click();
+  await page.getByRole("option", { name: "Analisi", exact: true }).click();
+  await box.getByRole("combobox", { name: "Origine della richiesta" }).click();
+  await page.getByRole("option", { name: "Approvazione o riferimento esterno" }).click();
+  await expect(btn("Verifica progetto e duplicati")).toBeDisabled();
+  await box.getByLabel("Riferimento esterno").fill("Comitato " + name);
   await btn("Verifica progetto e duplicati").click();
   await expect(box.getByTestId("project-match")).toContainText("Nessuna corrispondenza");
   await box.getByText(/^Requisiti e criteri di accettazione/).click();

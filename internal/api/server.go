@@ -150,8 +150,9 @@ type Server struct {
 	// Vista DPO (privacy.go).
 	privacy *privacy.Service
 	// AI: impostazioni, assistente e strumenti (ai.go; replica/ai.md).
-	ai  *ai.Service
-	ocr *OCR
+	ai                *ai.Service
+	ocr               *OCR
+	localBriefTenants []string
 	// OAuth del server MCP: limiti di frequenza degli endpoint (oauth.go).
 	oauthRate *oauthLimiter
 }
@@ -236,8 +237,9 @@ type Options struct {
 	Importer           *importer.Service
 	ImportAllowPrivate bool
 	// AI (ai.go): nil = servizio creato qui, con il fornitore finto solo se Dev.
-	AI  *ai.Service
-	OCR *OCR
+	AI                *ai.Service
+	OCR               *OCR
+	LocalBriefTenants []string
 }
 
 func New(o Options) *Server {
@@ -344,6 +346,7 @@ func New(o Options) *Server {
 	// AI (replica/ai.md, ondata 1): dopo i moduli, perché gli strumenti li usano.
 	s.aiInit(o)
 	s.ocr = o.OCR
+	s.localBriefTenants = o.LocalBriefTenants
 	return s
 }
 

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
@@ -52,6 +53,7 @@ type projectBrief struct {
 }
 
 type briefImport struct {
+	RequestID   string       `json:"request_id,omitempty"`
 	Tenant      string       `json:"tenant"`
 	Document    projectBrief `json:"document"`
 	Fingerprint string       `json:"fingerprint"`
@@ -144,7 +146,7 @@ func validProjectBrief(in *briefImport) bool {
 	if d.Requirements == nil {
 		d.Requirements = []briefRow{}
 	}
-	if d.Title == "" || len(d.Verifier) > 160 || len(d.Title) > 500 || len(d.Phase) > 180 || len(d.Origin) > 300 || len(d.Summary) > 10000 || len(in.Target) > 80 || in.Revision < 0 ||
+	if len(in.RequestID) > 80 || (in.RequestID != "" && d.Origin != "") || d.Title == "" || len(d.Verifier) > 160 || len(d.Title) > 500 || len(d.Phase) > 180 || len(d.Origin) > 300 || len(d.Summary) > 10000 || len(in.Target) > 80 || in.Revision < 0 ||
 		!slices.Contains([]string{"br", "analysis", "test", "minutes", "other"}, d.Kind) ||
 		!slices.Contains([]string{"check", "save", "simulate"}, in.Mode) ||
 		len(d.Sources) < 1 || len(d.Sources) > 68 || len(d.Requirements) > 15 || len(d.Systems) > 20 || len(d.Questions) > 10 {
@@ -183,6 +185,15 @@ func (s *Server) importProjectBrief(w http.ResponseWriter, r *http.Request, p *a
 		return
 	}
 	ctx := r.Context()
+	off, err := s.modulesOff(ctx, p.TenantID)
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	if off["projects"] || (off["demand"] && in.RequestID != "") || (off["architecture"] && len(in.Document.Systems) != 0) {
+		s.engineError(w, r, engine.ErrForbidden)
+		return
+	}
 	tenantJSON(s, w, r, p, in.Mode == "check", http.StatusOK, func(tx pgx.Tx) (*briefResult, error) {
 		actor := actorOf(r, p)
 		if in.Tenant != p.TenantID || !actor.Has("element.read") || (!actor.Has("element.write") && !actor.Has(projects.PermPlan)) {
@@ -190,6 +201,18 @@ func (s *Server) importProjectBrief(w http.ResponseWriter, r *http.Request, p *a
 		}
 		if !validProjectBrief(&in) {
 			return nil, engine.InvalidValue("document", "Verifica il documento e le fonti della proposta.")
+		}
+		// Resolve the visible Demand again in the caller's transaction. Store its
+		// stable key as provenance only. No link, transition or approval is implied.
+		if in.RequestID != "" {
+			el, err := s.eng.Get(ctx, tx, actor, in.RequestID)
+			if err != nil {
+				return nil, err
+			}
+			if el.TypeKey != demand.TypeKey {
+				return nil, engine.ErrNotFound
+			}
+			in.Document.Origin = el.Key
 		}
 		if in.Mode == "simulate" {
 			// Same writes and permission checks, no durable change or notification.

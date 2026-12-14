@@ -477,6 +477,11 @@ Oppure con l'ispettore ufficiale: `npx @modelcontextprotocol/inspector`, traspor
 
 ### Esecuzione locale facoltativa
 
+Il client web usa `Accept: text/event-stream` per `POST /api/v1/ai/brief`. Riceve eventi di fase, un segnale ogni 8 secondi e l’esito intero dopo il controllo della risposta. Restano supportati i client JSON. Per questo endpoint la generazione ha un limite di 150 secondi. Il browser interrompe la richiesta dopo 35 secondi senza segnale o 165 secondi complessivi, senza ritentare automaticamente. La disconnessione annulla il contesto della chiamata. Il ragionamento automatico per gli estratti è ridotto, le scelte esplicite del modello o della funzione restano valide.
+
+Lo scambio di file JSON con il modello sul computer è disattivato per impostazione predefinita. Per abilitarlo indicare in `REGIA_BRIEF_LOCAL_TENANTS` gli UUID delle organizzazioni autorizzate, separati da virgole, e riavviare il server. Il pannello controlla separatamente le disponibilità di OCR, scambio locale e generazione sul server. L’opzione locale controlla la disponibilità degli strumenti nel pannello e non impedisce all’utente di copiare contenuti già visibili.
+
+
 Su Apple Silicon, in un ambiente Python 3.12 dedicato con `mlx-lm==0.32.2`, usare un modello di istruzioni MLX già disponibile in una directory locale attendibile. Servono un modello con chat template e una finestra di contesto adatta, per esempio 24.000 token. Il programma disattiva l’accesso a Hugging Face durante l’elaborazione. Con il file scaricato dalla schermata e un percorso di uscita libero, eseguire dalla radice del progetto
 
 ```sh

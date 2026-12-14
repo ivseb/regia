@@ -19,6 +19,7 @@ var briefPrompt string
 // BriefInput contains bounded excerpts supplied by the caller. No file, tool call,
 // database lookup by a model-generated key, or automatic write is involved.
 type BriefInput struct {
+	Project bool          `json:"project,omitempty"`
 	Tenant  string        `json:"tenant"`
 	Sources []BriefSource `json:"sources"`
 	Apps    []BriefApp    `json:"apps"`
@@ -67,6 +68,11 @@ func (in BriefInput) valid() bool {
 }
 
 func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (any, error) {
+	return s.BriefProgress(ctx, tenant, actor, in, nil)
+}
+
+// BriefProgress emits only lifecycle events, never partial or unvalidated model output.
+func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine.Actor, in BriefInput, progress func(string)) (any, error) {
 	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
 		return nil, ErrForbidden
 	}
@@ -105,10 +111,19 @@ func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	if progress != nil {
+		progress("generating")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	start := time.Now()
-	resp, err := s.Call(ctx, target, Request{System: briefPrompt, Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: 3400}, CallMeta{TenantID: tenant, Actor: actor})
+	resp, err := s.Call(ctx, target, Request{Brief: target.TierEffort == "", System: briefPrompt, Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: 3400}, CallMeta{TenantID: tenant, Actor: actor})
 	if err != nil {
 		return nil, err
+	}
+	if progress != nil {
+		progress("validating")
 	}
 	var answer map[string]any
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &answer) != nil || answer["title"] == nil {

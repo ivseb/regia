@@ -6,7 +6,10 @@ import { requirementsApi } from "../../requirementsApi";
 import { projectsApi, projectKeys } from "../../projectsApi";
 import { call } from "../../api";
 import type { Draft, Packet } from "../../brief";
-import { Select } from "../../select";
+import { useMe } from "../../shell";
+import { moduleOn } from "../../modules";
+import { pianodocApi } from "../../pianodocApi";
+import { EntitySelect, Select } from "../../select";
 import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
 
@@ -67,11 +70,39 @@ function Delta({ before, after }: { before: ProjectDoc; after: ProjectDoc }) {
   );
 }
 
-export function ProjectImport({ data, draft, fingerprint, filename, target, result, busy, setBusy }: Props) {
+type Metadata = {
+  phase: string;
+  source: "" | "demand" | "external";
+  requestID: string;
+  origin: string;
+  kind?: ProjectDoc["kind"];
+};
+
+// Keep the user's choices when a generated draft replaces the textual preview.
+// Recreate the proposal rows and always check duplicates again.
+export function ProjectImport(props: Props) {
+  const [meta, setMeta] = useState<Metadata>({ phase: "", source: "", requestID: "", origin: "" });
+  return <ImportForm key={String(!!props.result)} {...props} meta={meta} setMeta={setMeta} />;
+}
+
+function ImportForm({ data, draft, fingerprint, filename, target, result, busy, setBusy, meta, setMeta }: Props & {
+  meta: Metadata;
+  setMeta: (value: Metadata) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
-  const projects = useQuery({ queryKey: [...projectKeys.list, false], queryFn: () => projectsApi.list(false), enabled: !target });
-  const [dest, choose] = useState(target || "");
+  const me = useMe();
+  const demand = moduleOn(me.data, "demand");
+  const phases = useQuery({
+    queryKey: ["brief-phases", data.tenant, target || null],
+    queryFn: async () => {
+      if (target) return (await projectsApi.overview(target)).phases.map((p) => p.name);
+      const [settings, templates] = await Promise.all([projectsApi.settings(), pianodocApi.templates()]);
+      const model = templates.items.find((m) => !m.archived && m.key === settings.default_template);
+      return model?.phases.map((p) => p.name) ?? [];
+    },
+    retry: false,
+  });
   const [out, setOut] = useState<Outcome>();
   const [confirmed, confirm] = useState(false);
   const [failure, fail] = useState<unknown>();
@@ -95,7 +126,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
         .join("\n\n"),
       phase: "",
       origin: "",
-      kind: suggestKind([filename, ...excerpts.slice(0, 3).map((l) => l.text)].join(" ")),
+      kind: meta.kind ?? suggestKind([filename, ...excerpts.slice(0, 3).map((l) => l.text)].join(" ")),
       sources: excerpts,
       requirements: result
         ? draft.requirements
@@ -113,7 +144,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
   });
   const reqSelected = doc.requirements.some((r) => r.create);
   const cfg = useQuery({
-    queryKey: ["requirement-config"],
+    queryKey: ["requirement-config", data.tenant],
     queryFn: requirementsApi.config,
     enabled: reqSelected,
     staleTime: 60000,
@@ -121,7 +152,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
   const needVerifier = (reqSelected && !doc.verifier) || doc.requirements.some((r) => r.create && !r.text.trim());
   const saved = out?.status === "saved";
   const review = out?.status === "review";
-  const different = !!(review && dest && dest !== out?.key);
+  const different = !!(review && target && target !== out?.key);
   const ready = out?.status === "new" || !!(review && out?.can_update && !different);
   const reset = () => {
     setOut(undefined);
@@ -129,15 +160,23 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
     trialDone(false);
     fail(undefined);
   };
+  const metadata = (patch: Partial<Metadata>) => {
+    setMeta({ ...meta, ...patch });
+    reset();
+  };
   const change = (patch: Partial<ProjectDoc>) => {
+    if (patch.kind) setMeta({ ...meta, kind: patch.kind });
     update({ ...doc, ...patch });
     trialDone(false);
     if ("title" in patch || "origin" in patch) reset();
   };
   const patchRow = (field: "requirements" | "systems", i: number, value: Partial<Row>) =>
     change({ [field]: doc[field].map((r, j) => (i === j ? { ...r, ...value } : r)) });
+  const incomplete = (meta.source === "demand" && (!meta.requestID || !demand)) ||
+    (meta.source === "external" && !meta.origin.trim()) ||
+    (!!meta.phase && !phases.data?.includes(meta.phase));
   const execute = async (mode: "save" | "simulate" | "check") => {
-    if (busy) return;
+    if (busy || incomplete) return;
     setBusy(true);
     fail(undefined);
     trialDone(false);
@@ -145,9 +184,10 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
       const reply = await call<Outcome>("POST", "/projects/brief", {
         tenant: data.tenant,
         mode,
-        document: doc,
+        document: { ...doc, phase: meta.phase, origin: meta.source === "external" ? meta.origin.trim() : "" },
+        request_id: meta.source === "demand" ? meta.requestID : undefined,
         fingerprint,
-        target: mode === "check" ? dest : out?.key || dest,
+        target: mode === "check" ? target : out?.key || target,
         revision: mode === "check" ? 0 : out?.revision || 0,
       });
       if (reply.status === "simulated") trialDone(true);
@@ -230,7 +270,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
           <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0 md:grid-cols-2" disabled={busy}>
             <label>
               {t("lavoro.br.p.docKind")}
-              <Select className={field} value={doc.kind} onChange={(e) => change({ kind: e.target.value as ProjectDoc["kind"] })}>
+              <Select className={field} disabled={busy} value={doc.kind} onChange={(e) => change({ kind: e.target.value as ProjectDoc["kind"] })}>
                 {kinds.map((k) => (
                   <option key={k} value={k}>
                     {t(`lavoro.br.p.${k}`)}
@@ -238,44 +278,44 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
                 ))}
               </Select>
             </label>
-            {!target && (
-              <label>
-                {t("lavoro.br.p.existing")}
-                <Select
-                  className={field}
-                  value={dest}
-                  onChange={(e) => {
-                    choose(e.target.value);
-                    reset();
-                  }}
-                >
-                  <option value="">{t("lavoro.br.p.auto")}</option>
-                  {projects.data?.items.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.key} · {p.title}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
+            <label>
+              {t("lavoro.br.p.phase")}
+              <Select className={field} aria-label={t("lavoro.br.p.phase")} disabled={busy || !phases.data?.length}
+                value={meta.phase} onChange={(e) => metadata({ phase: e.target.value })}>
+                <option value="">{t(phases.isPending ? "lavoro.br.p.loadingPhases" : "lavoro.br.p.unknownPhase")}</option>
+                {phases.data?.map((name) => <option value={name} key={name}>{name}</option>)}
+              </Select>
+              <ErrorNote error={phases.error} />
+            </label>
             <label className="md:col-span-2">
               {t("lavoro.br.p.pTitle")}
               <input className={field} value={doc.title} maxLength={240} onChange={(e) => change({ title: e.target.value })} />
             </label>
             <label>
-              {t("lavoro.br.p.phase")}
-              <input
-                className={field}
-                value={doc.phase}
-                placeholder={t("lavoro.br.p.phaseHint")}
-                maxLength={80}
-                onChange={(e) => change({ phase: e.target.value })}
-              />
-            </label>
-            <label>
               {t("lavoro.br.p.origin")}
-              <input className={field} value={doc.origin} maxLength={140} onChange={(e) => change({ origin: e.target.value })} />
+              <Select className={field} aria-label={t("lavoro.br.p.origin")} value={meta.source} disabled={busy}
+                onChange={(e) => metadata({ source: e.target.value as Metadata["source"], requestID: "", origin: "" })}>
+                <option value="">{t("lavoro.br.p.noOrigin")}</option>
+                {demand && <option value="demand">{t("lavoro.br.p.inRegia")}</option>}
+                <option value="external">{t("lavoro.br.p.external")}</option>
+              </Select>
             </label>
+            {demand && meta.source === "demand" && (
+              <label>
+                {t("lavoro.br.p.pickDemand")}
+                <EntitySelect kind="element" types={["business_request"]} memory="project-brief-demand"
+                  className={field} aria-label={t("lavoro.br.p.pickDemand")} disabled={busy}
+                  placeholder={t("lavoro.br.p.findDemand")} value={meta.requestID}
+                  onChange={(requestID) => metadata({ requestID })} />
+              </label>
+            )}
+            {meta.source === "external" && (
+              <label>
+                {t("lavoro.br.p.externalRef")}
+                <input className={field} maxLength={140} value={meta.origin}
+                  onChange={(e) => metadata({ origin: e.target.value })} />
+              </label>
+            )}
             <p className="m-0 text-muted md:col-span-2">{t("lavoro.br.p.t0")}</p>
             <label className="md:col-span-2">
               {t("lavoro.br.p.summaryP")}
@@ -291,10 +331,10 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
           <button
             type="button"
             className="btn btn-primary self-start"
-            disabled={!doc.title.trim() || busy}
+            disabled={!doc.title.trim() || busy || incomplete}
             onClick={() => execute("check")}
           >
-            {t(busy ? "lavoro.br.p.loadingP" : out ? "lavoro.br.p.again" : "lavoro.br.p.check")}
+            {t(out ? "lavoro.br.p.again" : "lavoro.br.p.check")}
           </button>
         </>
       )}
@@ -408,7 +448,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
             <button
               className="btn"
               type="button"
-              disabled={busy || needVerifier || (review && !confirmed)}
+              disabled={busy || incomplete || needVerifier || (review && !confirmed)}
               onClick={() => execute("simulate")}
             >
               {t("lavoro.br.p.simulate")}
@@ -416,7 +456,7 @@ export function ProjectImport({ data, draft, fingerprint, filename, target, resu
             <button
               className="btn btn-primary"
               type="button"
-              disabled={busy || needVerifier || (review && !confirmed)}
+              disabled={busy || incomplete || needVerifier || (review && !confirmed)}
               onClick={() => execute("save")}
             >
               {t(review ? "lavoro.br.p.revision" : "lavoro.br.p.createP")}

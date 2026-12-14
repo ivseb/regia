@@ -9,6 +9,12 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   await createTenant(platform, "Org documento " + slug, slug);
   await platform.dispose();
   const me = await login(page, "admin", slug);
+  // Desktop file exchange is opt-in. Simulate an organization with this
+  // option on, retaining the actual model and permission checks.
+  await page.route("**/api/v1/ai/status", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), local_brief: true } });
+  });
   const req = page.request;
   await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true, demand: true } });
   await call(req, "POST", "/api/v1/architecture/applications/import", {

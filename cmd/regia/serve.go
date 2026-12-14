@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"regia/internal/api"
@@ -144,8 +145,9 @@ func cmdServe(ctx context.Context, args []string) error {
 		log.Warn("OCR non disponibile, lettura locale invariata", "err", err)
 	}
 	apiSrv := api.New(api.Options{
-		OCR: ocr,
-		DB:  rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),
+		LocalBriefTenants: strings.FieldsFunc(os.Getenv("REGIA_BRIEF_LOCAL_TENANTS"), func(r rune) bool { return r == ',' || r == ' ' }),
+		OCR:               ocr,
+		DB:                rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),
 		Version: version, Commit: commit, SourceURL: cfg.SourceURL, Dev: cfg.Dev, SessionTTL: cfg.SessionTTL, TrustedProxies: cfg.TrustedProxies,
 		FilesDir: filepath.Join(cfg.DataDir, "files"), MaxUploadBytes: int64(cfg.Collab.MaxUploadMB) << 20,
 		OIDC: oidcClient, StateKey: stateKey,
