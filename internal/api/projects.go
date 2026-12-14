@@ -173,6 +173,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	it, ph := "/api/v1/plan-items", "/api/v1/plan-phases"
 	mux.HandleFunc("GET "+b, inTenant(s.listProjects))
 	mux.HandleFunc("POST "+b, inTenant(s.createProject))
+	mux.HandleFunc("POST "+b+"/brief", inTenant(s.importProjectBrief))
+	mux.HandleFunc("GET "+b+"/{ref}/briefs", inTenant(s.projectBriefHistory))
 	mux.HandleFunc("GET "+b+"/settings", inTenant(s.projectSettings))
 	mux.HandleFunc("PUT "+b+"/settings", inTenant(s.saveProjectSettings))
 	mux.HandleFunc("GET "+it+"/{id}", inTenant(s.planItem))

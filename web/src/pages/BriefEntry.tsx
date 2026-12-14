@@ -9,6 +9,7 @@ const Panel = lazy(() => import("./BriefPanel"));
 export type BriefFields = { title: string; description: string; driver: string };
 export type BriefProps = {
   portal?: boolean;
+  project?: { ref?: string; onToggle?: (value: boolean) => void };
   targets?: FieldView[];
   onApply?: (fields: BriefFields, extra: Record<string, string>) => void;
   analysis?: { request: string; existing: Set<string>; refresh: () => void };
@@ -38,11 +39,12 @@ export function BriefEntry(props: BriefProps) {
   const t = useT();
   const tenant = data?.active_tenant;
   const [open, setOpen] = useState(false);
-  if (!tenant || !moduleOn(data, "demand")) return null;
+  if (!tenant || !moduleOn(data, props.project ? "projects" : "demand")) return null;
   const has = (p: string) => tenant.permissions.includes("*") || tenant.permissions.includes(p);
   const internal = !props.portal && moduleOn(data, "architecture") && has("element.read") && has("element.write");
   if (props.analysis && !internal) return null;
-  const context = [tenant.tenant_id, tenant.member_id, internal, props.analysis?.request].join("/");
+  if (props.project && !(has("element.read") && (has("element.write") || has("projects.plan")))) return null;
+  const context = [props.project?.ref, tenant.tenant_id, tenant.member_id, internal, props.analysis?.request].join("/");
   return (
     <section
       data-testid="brief"
@@ -50,10 +52,26 @@ export function BriefEntry(props: BriefProps) {
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="m-0 text-[16px] font-bold">{props.analysis ? t("lavoro.br.analysis") : t("lavoro.br.entry")}</h3>
-          <p className="mt-1 mb-0 text-muted">{props.analysis ? t("lavoro.br.introA") : t("lavoro.br.intro")}</p>
+          <h3 className="m-0 text-[16px] font-bold">
+            {props.project
+              ? t(props.project.ref ? "lavoro.br.p.attach" : "lavoro.br.p.project")
+              : props.analysis
+                ? t("lavoro.br.analysis")
+                : t("lavoro.br.entry")}
+          </h3>
+          <p className="mt-1 mb-0 text-muted">
+            {props.project ? t("lavoro.br.p.introP") : props.analysis ? t("lavoro.br.introA") : t("lavoro.br.intro")}
+          </p>
         </div>
-        <button className="btn touch-44" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          className="btn touch-44"
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+            props.project?.onToggle?.(!open);
+          }}
+        >
           {open ? t("lavoro.br.close") : t("lavoro.br.open")}
         </button>
       </div>

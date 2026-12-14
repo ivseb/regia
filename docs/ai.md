@@ -402,3 +402,15 @@ Propone fino a dieci story nuove, ognuna con un titolo («Come … voglio … pe
 - Nei casi di test l'assistente non crea niente da sé: i casi si creano solo quelli scelti dalla persona, con i suoi permessi sulla gestione dei test e sullo spazio.
 - Chiavi e credenziali dei fornitori sono dell'organizzazione: Regia non usa mai quelle del server (variabili d'ambiente di Anthropic, AWS o Google, profili, ruolo dell'istanza, chiavi di Ollama sul disco), così un'organizzazione non usa le credenziali di un'altra né quelle di chi gestisce l'installazione.
 - Ogni modifica della configurazione è nel registro di audit (`ai.settings.update`, `ai.provider.*` compresa la prova di connessione `ai.provider.test`, `ai.proposal.apply`; `wiki.promote` per le pagine della wiki promosse a Knowledge).
+
+## Progetti già avviati e revisioni dei documenti
+
+Da **Progetti → Nuovo progetto** apri **Importa un progetto da un documento**. Se conosci il progetto, parti dalla sua scheda **Documenti**. Il pannello accetta un Word, un testo, una trascrizione o un risultato locale di questa organizzazione. Il file originale rimane sul dispositivo. Per conservarlo come allegato usa la funzione dedicata.
+
+1. Controlla tipo, titolo e sintesi. La fase dichiarata e il riferimento all’approvazione descrivono il punto di partenza. Il progetto segue il modello predefinito e conserva i normali controlli. Regia non inventa un Demand, firme o passaggi superati.
+2. Premi **Verifica progetto e duplicati**. Solo a questo punto Regia riceve l’impronta del testo, gli estratti e la proposta per il confronto. L’eventuale invio al modello è separato. La verifica funziona anche con AI disattivata.
+3. Per un documento già importato, apri il progetto indicato. Per una possibile revisione controlla le differenze e conferma la destinazione. Gli estratti sono una selezione del documento. Verifica anche le parti omesse, le immagini e gli allegati incorporati.
+4. Scegli eventuali requisiti e il team o ruolo che li verifica. Seleziona un Work Package soltanto per le applicazioni che richiedono lavoro. Un’esclusione rimane una proposta. Le modifiche a lavoro già registrato richiedono revisione manuale.
+5. Con **Prova senza salvare** controlli anche i permessi di scrittura. La transazione viene annullata. Per conservare l’importazione usa **Importa il progetto** oppure **Aggiungi versione al progetto**. Trovi le ultime 25 versioni in **Documenti**.
+
+Ogni organizzazione ha un registro separato. Due caricamenti contemporanei dello stesso testo convergono sullo stesso progetto. Regia ricontrolla la versione prima di scrivere. Se due persone lavorano sulla stessa revisione, la seconda deve riesaminare la prima modifica. Un testo molto riscritto o un modello comune a più progetti possono richiedere un controllo umano. Specifica il progetto di destinazione e il riferimento di origine quando li conosci.

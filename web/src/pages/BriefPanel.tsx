@@ -1,3 +1,4 @@
+import { ProjectImport } from "./progetti/ProjectImport";
 import { Select } from "../select";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,8 @@ import {
 type Props = BriefProps & { tenant: string; internal: boolean; done: () => void };
 type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
 type Preview = {
+  fingerprint?: string;
+  filename?: string;
   data: Packet;
   draft: Draft;
   visible: Map<string, Application>;
@@ -88,6 +91,8 @@ export default function BriefPanel(props: Props) {
         if (!value.answer) throw Error();
         setPreview({
           data,
+          ...(props.project && preview && JSON.stringify(preview.data.sources) === JSON.stringify(data.sources)
+            ? { fingerprint: preview.fingerprint, filename: preview.filename } : {}),
           visible,
           partial,
           edited: value.edited === true,
@@ -95,8 +100,15 @@ export default function BriefPanel(props: Props) {
           result: { answer: value.answer, usage: value.usage },
         });
       } else {
-        const data = packet(file ? await readBrief(file) : plainText(text), tenant, catalog);
-        setPreview({ data, visible, partial, draft: review(data) });
+        const parsed = file ? await readBrief(file) : plainText(text);
+        const data = packet(parsed, tenant, catalog);
+        let fingerprint: string | undefined;
+        if (props.project && crypto.subtle) {
+          const content = parsed.lines.map((l) => l.text).join(" ").normalize("NFC");
+          fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content))))
+            .map((b) => b.toString(16).padStart(2, "0")).join("");
+        }
+        setPreview({ data, visible, partial, draft: review(data), fingerprint, filename: file?.name });
       }
       setText("");
     } catch {
@@ -203,7 +215,7 @@ export default function BriefPanel(props: Props) {
           </div>
           {!preview.result && (
             <>
-              <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>
+              {!props.project && <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn" disabled={busy} onClick={() => download(data, "brief.regia-input.json")}>
                   {t("lavoro.br.download")}
@@ -226,7 +238,11 @@ export default function BriefPanel(props: Props) {
               )}
             </>
           )}
-          <Review key={String(!!preview.result)} {...props} preview={preview} busy={busy} setBusy={setBusy} error={setFailure} />
+          {props.project ? (
+            <ProjectImport key={String(!!preview.result)} target={props.project.ref} {...preview} busy={busy} setBusy={setBusy} />
+          ) : (
+            <Review key={String(!!preview.result)} {...props} preview={preview} busy={busy} setBusy={setBusy} error={setFailure} />
+          )}
           {preview.remote && preview.result && (
             <div>
               <button type="button" className="btn" onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}>

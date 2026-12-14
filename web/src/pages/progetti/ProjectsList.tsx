@@ -1,4 +1,5 @@
 // Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
+import { BriefEntry } from "../BriefEntry";
 import { RAG_LABEL, type RAG } from "../../reportApi";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -365,6 +366,7 @@ export function useOrgPlanTemplates() {
 }
 
 export function NewProjectPage() {
+  const [importing, setImporting] = useState(false);
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -401,7 +403,10 @@ export function NewProjectPage() {
   return (
     <>
       <PageHeader path={t("progetti.new.path")} title={t("progetti.new.title")} />
-      <form onSubmit={submit} className="flex max-w-[640px] flex-col gap-5 px-4 py-5 md:px-7">
+      <div className="max-w-[980px] px-4 pt-4 md:px-7">
+        <BriefEntry project={{ onToggle: setImporting }} />
+      </div>
+      <form onSubmit={submit} style={importing ? { display: "none" } : undefined} className="flex max-w-[640px] flex-col gap-5 px-4 py-5 md:px-7">
         <div className="flex flex-col gap-1">
           <label className="label text-muted" htmlFor="np-title">
             {t("progetti.new.name")}

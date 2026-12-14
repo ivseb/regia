@@ -1,6 +1,7 @@
 // Scheda «Documenti» del progetto (simulazione Voltaria, G16): le pagine di documentazione collegate al
 // progetto (la stessa relazione dei «Documenti collegati»), «Scrivi la scheda di progetto» (pagina dal
 // modello, già collegata) e «Collega una pagina esistente». Chi non scrive in nessuno spazio legge e basta.
+import { ProjectBriefHistory } from "./ProjectBriefHistory";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
 
   return (
     <section className="flex min-w-0 flex-col gap-4" data-testid="progetto-documenti" aria-label={t("progetti.documenti.title")}>
+      <ProjectBriefHistory refKey={refKey} />
       <PianoDocumentaleScheda refKey={refKey} />
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("progetti.documenti.title")}</SectionTitle>
       <p className="m-0 max-w-2xl text-[13px] text-muted">{t("progetti.documenti.intro")}</p>
