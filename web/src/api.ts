@@ -167,7 +167,7 @@ export type Step = {
    * Saresti tra chi decide il passo ma non puoi (separazione dei passi, engine/approval/approval.go): hai
    * chiesto l'approvazione («requested») o ne hai deciso un altro passo («decided»).
    */
-  not_you?: "requested" | "decided";
+  not_you?: "requested" | "decided" | "contributor";
   /** Puoi decidere il passo solo d'ufficio, da amministratore dell'organizzazione: resta nell'audit. */
   by_admin?: boolean;
   /** K1: «all» (devono firmare tutti), «any» (ne basta uno) o assente (richiesta aperta prima della scelta). */

@@ -958,6 +958,8 @@ export type DecisionRoute = {
     mode: string;
     names: string[];
     substitutes: string[];
+    independent?: boolean;
+    contributors?: number;
     excluded: number;
     quorum?: number;
     gap: boolean;

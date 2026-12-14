@@ -94,8 +94,12 @@ test("Chi approva distingue e riordina le fasi senza cambiare la regola generale
   await scegli(phases, "Deployment");
   await expect(rows).toHaveCount(before + 2);
   await expect(rows.first().getByTestId("cond-frase")).toContainText("Deployment");
+  const independent = rows.first().getByTestId("gate-independent").first();
+  await independent.check();
+  await expect(rows.first().getByTestId("chi-approva-modo").first().getByRole("radio").last()).toBeChecked();
   await rows.first().getByRole("button", { name: "Sposta dopo la regola 1" }).click();
   await expect(rows.first().getByTestId("cond-frase")).toContainText("Analisi tecnica");
+  await expect(rows.nth(1).getByTestId("gate-independent").first()).toBeChecked();
   await expect(rows.last().getByTestId("chi-approva-condizione")).toHaveCount(0);
   await expect(policy.getByTestId("chi-approva-cambia")).toContainText("Analisi tecnica");
   await page.setViewportSize({ width: 375, height: 812 });

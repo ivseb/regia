@@ -25,6 +25,19 @@ Il campo `change_autorizzato` riguarda il Deployment. Richiede un progetto con u
 
 Le politiche esistenti restano valide senza interventi. L’anteprima del piano e l’apertura della richiesta risolvono i dati della fase sul server. L’invio li rilegge e registra la versione della politica. Cambiare la regola lascia invariate le richieste in corso. Per ripristinare il comportamento precedente si può ripubblicare la versione dallo storico di «Chi approva».
 
+### Continuità e verifica indipendente
+
+Per coprire un’assenza si può assegnare il passo a un gruppo con almeno due persone abilitate e scegliere «Ne basta uno». Entrambe possono firmare da subito. Per una supplenza limitata a certe date resta disponibile la delega a tempo. Nel dettaglio delle firme il piano segnala quando resta una sola persona disponibile.
+
+Per distinguere la consegna tecnica dalla sua verifica si possono configurare due passi nella regola della fase.
+
+1. Il gruppo di realizzazione attesta il lavoro con una firma.
+2. Un gruppo tecnico distinto, con «Verifica indipendente» attiva, verifica il risultato con una firma.
+
+La verifica è un’opzione del passo di una fase di progetto (`independent`). Richiede la modalità `any`, con persone, gruppi o incarichi. Gli organi collegiali seguono le proprie regole. La selezione esclude il richiedente e tiene conto di chi ha già firmato. In un passo indipendente successivo a quello di realizzazione sono esclusi anche i titolari del primo passo rilevati all’invio. Sono esclusi gli assegnatari e chi ha registrato ore sui work package della fase, sulle attività di piano e sugli epic collegati al work package o al suo impatto, inclusi i discendenti. La sola appartenenza a un team non indica che una persona abbia lavorato su quel progetto.
+
+Il motore salva le esclusioni all’invio e ricontrolla i contributi alla firma, inclusi quelli di chi opera per delega. La verifica dipende dalle assegnazioni e dalle ore registrate in Regia. Per i passi preesistenti `review_exclusions` rimane nullo. L’amministratore può sempre decidere d’ufficio con motivazione e traccia della decisione.
+
 ## Motore
 
 `internal/engine/approval/policies.go`:

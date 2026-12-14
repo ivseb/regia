@@ -9,7 +9,7 @@ export type Approver = { role?: string; body?: string; member?: string; group?: 
 /** «all»: devono firmare tutti; «any»: ne basta uno (K1). Senza scelta vale «tutti». */
 export type StepMode = "all" | "any";
 /** Gli approvatori di un passo decidono insieme; i passi vanno uno dopo l'altro. */
-export type Step = { approvers: Approver[]; mode?: StepMode };
+export type Step = { approvers: Approver[]; mode?: StepMode; independent?: boolean };
 export type Rule = { when: When; steps: Step[] };
 export type Outcomes = { approve: string; reject: string; defer: string };
 /** due_days: giorni lavorativi per decidere, 0 o assente = nessuna scadenza (approval/solleciti.go). */
@@ -63,7 +63,7 @@ export type PolicyDetail = PolicySummary & {
   phases: string[];
 };
 
-export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open" | "step_without_people" | "step_mode_changed";
+export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open" | "step_without_people" | "step_mode_changed" | "step_independence_changed";
 export type PolicyChange = { code: ChangeCode; params?: Record<string, unknown> };
 export type PolicyPreview = { changes: PolicyChange[]; open_requests: number; version: number };
 

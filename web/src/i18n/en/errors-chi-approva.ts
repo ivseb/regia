@@ -2,6 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/errors-chi-approva";
 
 export default {
+  "errors.validation.chi_approva.independent": "For independent review choose a project phase step requiring one signature from people, groups or roles.",
   "errors.approval.policy_changed": "Someone else changed who approves while you were working: reload the page and make your change again.",
   "errors.validation.chi_approva.rules_count": "Between 1 and {max} thresholds are needed.",
   "errors.validation.chi_approva.no_thresholds": "No thresholds here: a single list of steps always applies.",

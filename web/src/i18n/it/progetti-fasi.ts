@@ -2,6 +2,13 @@
 import type { Source } from "../types";
 
 export default {
+  "progetti.governance.review": "Verifica indipendente",
+  "progetti.governance.reviewRule": "Basta una firma. Sono esclusi il richiedente, gli esecutori della fase e chi ha già firmato. Dai passi successivi al primo è escluso anche il gruppo che attesta il lavoro.",
+  "progetti.governance.reviewAdded": "{rule} · Passo {n} con verifica indipendente.",
+  "progetti.governance.reviewRemoved": "{rule} · Verifica indipendente rimossa dal passo {n}.",
+  "progetti.governance.omitted": "Esclusi per partecipazione al lavoro · {n}",
+  "progetti.governance.oneLeft": "Una sola persona disponibile",
+
   "progetti.governance.phase": "Fase del piano",
   "progetti.governance.authorized": "Change di produzione già autorizzato",
   "progetti.governance.approvedChange": "Il change associato al rilascio in produzione è già autorizzato. Resta la verifica di questa fase.",

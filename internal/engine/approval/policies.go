@@ -697,6 +697,12 @@ func diffPolicies(before, after Policy, names map[string]string, outcomes bool) 
 	}
 	for i, a := range after.Rules {
 		j := pair[i]
+		for k, step := range a.Steps {
+			wasIndependent := j >= 0 && k < len(before.Rules[j].Steps) && before.Rules[j].Steps[k].Independent
+			if wasIndependent != step.Independent {
+				out = append(out, Change{"step_independence_changed", map[string]any{"when": a.When, "step": k + 1, "after": step.Independent}})
+			}
+		}
 		switch {
 		case j < 0:
 			out = append(out, Change{"rule_added", map[string]any{"when": a.When, "steps": stepNames(a.Steps, names)}})

@@ -2,6 +2,13 @@ import type { Translation } from "../types";
 import type it from "../it/progetti-fasi";
 
 export default {
+  "progetti.governance.review": "Independent review",
+  "progetti.governance.reviewRule": "One signature is enough. The requester, contributors and previous signers are excluded. Later steps also exclude the group confirming the work in the first step.",
+  "progetti.governance.reviewAdded": "{rule} · Step {n} requires an independent review.",
+  "progetti.governance.reviewRemoved": "{rule} · Independent review removed from step {n}.",
+  "progetti.governance.omitted": "Excluded for involvement in the work · {n}",
+  "progetti.governance.oneLeft": "Only one person available",
+
   "progetti.governance.phase": "Plan phase",
   "progetti.governance.authorized": "Production change already authorized",
   "progetti.governance.approvedChange": "The production change has been authorized. This phase still needs its own review.",

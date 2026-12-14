@@ -18,18 +18,20 @@ type Route struct {
 	Gap     bool          `json:"gap"`
 }
 type Destination struct {
-	Role        string   `json:"role,omitempty"`
-	Step        int      `json:"step"`
-	Kind        string   `json:"kind"`
-	Label       string   `json:"label"`
-	Mode        string   `json:"mode"`
-	Names       []string `json:"names"`
-	Substitutes []string `json:"substitutes"`
-	Quorum      int      `json:"quorum,omitempty"`
-	Gap         bool     `json:"gap"`
-	Excluded    int      `json:"excluded"`
-	BodyID      string   `json:"-"`
-	eligible    []string
+	Independent  bool     `json:"independent,omitempty"`
+	Contributors int      `json:"contributors,omitempty"`
+	Role         string   `json:"role,omitempty"`
+	Step         int      `json:"step"`
+	Kind         string   `json:"kind"`
+	Label        string   `json:"label"`
+	Mode         string   `json:"mode"`
+	Names        []string `json:"names"`
+	Substitutes  []string `json:"substitutes"`
+	Quorum       int      `json:"quorum,omitempty"`
+	Gap          bool     `json:"gap"`
+	Excluded     int      `json:"excluded"`
+	BodyID       string   `json:"-"`
+	eligible     []string
 }
 
 // selectSubject sceglie la regola per anteprima e invio dei soggetti con importo.
@@ -91,13 +93,18 @@ func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if e != nil {
 			return nil, e
 		}
-		path := cache[string(encoded)]
+		// Due fasi con lo stesso iter possono avere esecutori diversi.
+		cacheKey := string(encoded)
+		if hasIndependent(rule) {
+			cacheKey += ":" + facts.PhaseID
+		}
+		path := cache[cacheKey]
 		if path == nil {
 			path, e = inspectRule(ctx, tx, el.ID, actor.MemberID, rule)
 			if e != nil {
 				return nil, e
 			}
-			cache[string(encoded)] = path
+			cache[cacheKey] = path
 		}
 		out[key] = path
 	}
@@ -108,10 +115,11 @@ func inspectRule(ctx context.Context, tx pgx.Tx, element, requester string, r Ru
 	out := &Route{Entries: []Destination{}}
 	for i, st := range r.Steps {
 		for _, a := range st.Approvers {
-			d, err := destination(ctx, tx, element, requester, a)
+			d, err := destination(ctx, tx, element, requester, a, st.excluded)
 			if err != nil {
 				return nil, err
 			}
+			d.Independent = st.Independent
 			d.Step = i + 1
 			d.Mode = stepMode(st)
 			out.Entries = append(out.Entries, d)
@@ -188,7 +196,7 @@ func independent(slots [][]string) bool {
 	return true
 }
 
-func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Approver) (Destination, error) {
+func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Approver, excluded []string) (Destination, error) {
 	d := Destination{Names: []string{}, Substitutes: []string{}}
 	var err error
 	var ids []string
@@ -241,6 +249,10 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 			d.Excluded++
 			return nil
 		}
+		if slices.Contains(excluded, id) {
+			d.Contributors++
+			return nil
+		}
 		d.eligible = append(d.eligible, id)
 		if direct {
 			d.Names = append(d.Names, name)
@@ -258,7 +270,7 @@ func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engin
 		return nil
 	}
 	opt, err := rbac.Governance(ctx, tx)
-	if err != nil || !opt.Coverage {
+	if err != nil || (!opt.Coverage && !hasIndependent(rule)) {
 		return err
 	}
 	path, err := inspectRule(ctx, tx, el.ID, actor.MemberID, rule)
@@ -289,7 +301,7 @@ func publicationCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p P
 				if a.Role != "" {
 					continue
 				} // Dipende dall'oggetto, si risolve all'invio.
-				d, e := destination(ctx, tx, "", "", a)
+				d, e := destination(ctx, tx, "", "", a, nil)
 				if e != nil {
 					return e
 				}

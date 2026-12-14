@@ -2,6 +2,7 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.chi_approva.independent": "Per la verifica indipendente scegli un passo del piano con una firma tra persone, gruppi o incarichi.",
   "errors.approval.policy_changed": "Qualcun altro ha modificato chi approva mentre lavoravi: ricarica la pagina e rifai la modifica.",
   "errors.validation.chi_approva.rules_count": "Servono da 1 a {max} soglie.",
   "errors.validation.chi_approva.no_thresholds": "Qui non si usano soglie: un solo elenco di passi vale sempre.",

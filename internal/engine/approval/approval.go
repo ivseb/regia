@@ -56,7 +56,9 @@ type When struct {
 
 // Step: gli approvatori di un passo decidono in parallelo; i passi vanno in sequenza.
 type Step struct {
-	Approvers []Approver `json:"approvers"`
+	Independent bool       `json:"independent,omitempty"`
+	excluded    []string   // persone che hanno eseguito il lavoro all'apertura del passo, mai ricevute dal client
+	Approvers   []Approver `json:"approvers"`
 	// Mode (K1): «all» = devono firmare tutti (ogni titolare del ruolo o membro del gruppo), «any» = ne basta
 	// uno (la prima firma chiude il passo). Vuoto = come «all» all'apertura di una richiesta nuova; le richieste
 	// già aperte senza modalità si chiudono come prima, con una firma.
@@ -85,6 +87,7 @@ type Approver struct {
 
 // Facts sono i dati dell'elemento usati dalle condizioni; li fornisce il modulo di dominio.
 type Facts struct {
+	PhaseID     string // solo cancelli di progetto, mai visibile nel linguaggio delle condizioni
 	AmountCents *int64
 	Driver      string
 	// Risk: punteggio del rischio residuo (deroghe), per le soglie risk_lte e risk_gt.
@@ -390,8 +393,8 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				}
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
-				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8)`,
-				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role), groupID, stepMode(st)); err != nil {
+				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode, review_exclusions) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[])`,
+				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role), groupID, stepMode(st), st.excluded); err != nil {
 				return "", false, err
 			}
 		}
@@ -501,6 +504,9 @@ func (s *Service) matchUsing(ctx context.Context, tx pgx.Tx, el *engine.Element,
 				continue
 			}
 		}
+		if err := bindIndependent(ctx, tx, el.ID, f.PhaseID, &r); err != nil {
+			return Rule{}, false, err
+		}
 		return r, true, nil
 	}
 	return Rule{}, false, nil
@@ -567,8 +573,9 @@ const candidatesSQL = `
 // per esempio con un sostituto che è anche il passo successivo. Le decisioni registrate in seduta sono
 // dell'organo e non contano.
 const (
-	ExcludedRequested = "requested" // ha chiesto l'approvazione
-	ExcludedDecided   = "decided"   // ha deciso un altro passo
+	ExcludedContributor = "contributor" // partecipa al lavoro sottoposto a verifica
+	ExcludedRequested   = "requested"   // ha chiesto l'approvazione
+	ExcludedDecided     = "decided"     // ha deciso un altro passo
 )
 
 // excludedBase: chi non può decidere il passo $1, con il motivo.
@@ -591,15 +598,27 @@ const excludedBase = `
 // i membri che l'hanno preparato; il motivo è lo stesso della separazione dei compiti.
 var (
 	preparersMu  sync.RWMutex
-	preparersSQL = map[string]string{}
+	preparersSQL = map[string]preparerRule{}
 )
 
 // RegisterPreparers registra, per un soggetto, la query dei preparatori: una colonna (member id) e il riferimento
 // «rq.id» alla richiesta, per esempio `select b.created_by from budgets b where b.approval_request_id = rq.id`.
 func RegisterPreparers(subject, sql string) {
+	registerPreparerRule(subject, preparerRule{sql, ExcludedRequested})
+}
+
+// RegisterContributors identifica le persone che hanno svolto il lavoro,
+// distinguendole da chi ha solo inviato la richiesta.
+func RegisterContributors(subject, sql string) {
+	registerPreparerRule(subject, preparerRule{sql, ExcludedContributor})
+}
+
+type preparerRule struct{ sql, reason string }
+
+func registerPreparerRule(subject string, rule preparerRule) {
 	preparersMu.Lock()
 	defer preparersMu.Unlock()
-	preparersSQL[subject] = sql
+	preparersSQL[subject] = rule
 }
 
 // excludedQuery è excludedBase più i preparatori dei soggetti registrati.
@@ -615,9 +634,9 @@ func excludedQuery() string {
 	for _, k := range subjects {
 		q += `
 	union all
-	select p.member_id, 'requested' from approval_steps st
+	select p.member_id, '` + preparersSQL[k].reason + `' from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.subject = '` + strings.ReplaceAll(k, "'", "''") + `'
-	cross join lateral (` + preparersSQL[k] + `) p(member_id)
+	cross join lateral (` + preparersSQL[k].sql + `) p(member_id)
 	where st.id = $1 and p.member_id is not null`
 	}
 	return q
@@ -781,6 +800,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	}
 	var denied error
 	switch {
+	case why == ExcludedContributor:
+		denied = fmt.Errorf("%w: la verifica richiede una persona indipendente dal lavoro della fase", engine.ErrForbidden)
 	case why == ExcludedRequested:
 		denied = ErrSelfApproval
 	case why == ExcludedDecided:
@@ -1227,7 +1248,10 @@ func nullable(s string) any {
 func withoutPrepared(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []InboxItem) ([]InboxItem, error) {
 	out := items[:0]
 	for _, it := range items {
-		if _, special := preparersSQL[it.ApprovalSubject]; special && !it.ByAdmin {
+		preparersMu.RLock()
+		_, special := preparersSQL[it.ApprovalSubject]
+		preparersMu.RUnlock()
+		if special && !it.ByAdmin {
 			why, err := excludedWhy(ctx, tx, it.StepID, actor.MemberID)
 			if err != nil {
 				return nil, err

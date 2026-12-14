@@ -148,6 +148,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	}
 	if ap != nil {
 		ap.OnClose(SubjectPhaseGate, s.gateClosed)
+		// I firmatari esclusi all'invio restano tali. Le nuove assegnazioni
+		// e ore vengono verificate di nuovo alla firma, anche per i delegati.
+		approval.RegisterContributors(SubjectPhaseGate, `select unnest(st.review_exclusions)
+            union select phase_contributors(p.id) from plan_phases p
+            where st.review_exclusions is not null and p.tenant_id=rq.tenant_id and p.gate_request_id=rq.id`)
 		ap.OnClose(SubjectChangeRequest, s.changeRequestClosed)
 	}
 	return s

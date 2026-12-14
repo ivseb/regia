@@ -206,6 +206,7 @@ function Iter({ p }: { p: PolicyDetail }) {
                     <li key={j} className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-muted">{t("config.progetto.approva.passo", { n: j + 1 })}</span>
                       <span className="font-semibold">{names[j].join(t("chi.approva.e"))}</span>
+                      {s.independent && <span className="text-[12.5px] font-semibold text-accent">{t("progetti.governance.review")}</span>}
                       {modeText(s, names[j], say) && <span className="text-[12.5px] text-muted">{modeText(s, names[j], say)}</span>}
                     </li>
                   ))}

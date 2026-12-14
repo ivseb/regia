@@ -66,6 +66,9 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 					"soglia %d, passo %d: scegli se devono firmare tutti o ne basta uno", n, j+1)
 			}
 			for _, a := range st.Approvers {
+				if st.Independent && (sum.Area != AreaProjectGate || st.Mode != ModeAny || a.Body != "") {
+					return engine.InvalidCode("validation.chi_approva.independent", "rules", "Per una verifica indipendente scegli un passo del piano con una firma tra persone, gruppi o incarichi.")
+				}
 				if err := checkApprover(ctx, tx, n, j+1, a); err != nil {
 					return err
 				}

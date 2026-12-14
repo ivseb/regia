@@ -309,6 +309,7 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
+	facts.PhaseID = phaseID
 	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, facts)
 	if err != nil {
 		return nil, err
@@ -418,19 +419,22 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
 		return nil
 	}
+	contexts := map[string]approval.Facts{}
 	cases := map[string]approval.Facts{}
 	for _, ph := range phases {
 		if !ask(ph) {
 			continue
 		}
-		if _, ok := cases[ph.GateContext]; ok {
-			continue
+		facts, ok := contexts[ph.GateContext]
+		if !ok {
+			facts, e = phaseFacts(ctx, tx, el.ID, ph.GateContext)
+			if e != nil {
+				return e
+			}
+			contexts[ph.GateContext] = facts
 		}
-		facts, e := phaseFacts(ctx, tx, el.ID, ph.GateContext)
-		if e != nil {
-			return e
-		}
-		cases[ph.GateContext] = facts
+		facts.PhaseID = ph.ID
+		cases[ph.ID] = facts
 	}
 	paths, err := s.ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
 	if err != nil {
@@ -446,8 +450,8 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !ask(*ph) {
 			continue
 		}
-		ph.ChangeAuthorized, _ = cases[ph.GateContext].Extra["change_autorizzato"].(bool)
-		ph.Route = paths[ph.GateContext]
+		ph.ChangeAuthorized, _ = cases[ph.ID].Extra["change_autorizzato"].(bool)
+		ph.Route = paths[ph.ID]
 		if ph.Route == nil || len(ph.Route.Entries) == 0 {
 			continue
 		}

@@ -165,6 +165,8 @@ export function changeText(c: PolicyChange, f: Fmt): string {
         : f.say("chi.approva.cambia.scadenzaTolta");
     case "role_missing_open":
       return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0), ...cosaDi(f, Number(p.count ?? 0)) });
+    case "step_independence_changed":
+      return f.say(p.after ? "progetti.governance.reviewAdded" : "progetti.governance.reviewRemoved", { n: Number(p.step ?? 1), rule: whenText(asWhen(p.when), f) });
     case "step_mode_changed":
       return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", { n: Number(p.step ?? 1), names: asStrings(p.names).join(f.say("chi.approva.e")) });
     case "step_without_people":
@@ -176,7 +178,7 @@ export function changeText(c: PolicyChange, f: Fmt): string {
 
 /** Una copia profonda delle regole (la bozza non tocca i dati letti). */
 export function copyRules(rules: Rule[]): Rule[] {
-  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })), ...(s.mode ? { mode: s.mode } : {}) })) }));
+  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })), ...(s.mode ? { mode: s.mode } : {}), ...(s.independent ? { independent: true } : {}) })) }));
 }
 
 /**
@@ -239,7 +241,7 @@ export function cleanRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
     when: r.when.if !== undefined && r.when.if.trim() === "" ? omitIf(r.when) : r.when,
     steps: r.steps
-      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.group ?? a.member ?? "").trim() !== ""), ...(s.mode ? { mode: s.mode } : {}) }))
+      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.group ?? a.member ?? "").trim() !== ""), ...(s.mode ? { mode: s.mode } : {}), ...(s.independent ? { independent: true } : {}) }))
       .filter((s) => s.approvers.length > 0),
   }));
 }

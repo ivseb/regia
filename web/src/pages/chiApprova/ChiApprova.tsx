@@ -572,6 +572,7 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, gateFacts, factType, fac
                 </th>
                 <td className="block min-w-0 align-top md:table-cell md:py-2.5">
                   <StepsCell
+                    projectGate={!!gateFacts}
                     steps={r.steps}
                     edit={edit}
                     needsSteps={needsSteps}
@@ -692,6 +693,7 @@ function BoundEditor({ rule, n, fmt, onChange }: { rule: Rule; n: number; fmt: F
 }
 
 type StepsProps = {
+  projectGate: boolean;
   steps: Step[];
   edit: boolean;
   needsSteps: boolean;
@@ -706,7 +708,7 @@ type StepsProps = {
 };
 
 /** I passi in sequenza come etichette («Sponsor → PMO → Comitato investimenti»); in modifica, un selettore per approvatore. */
-function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, groups, ambiguous, label, onChange }: StepsProps) {
+function StepsCell({ projectGate, steps, edit, needsSteps, nameOf, names, roles, bodies, groups, ambiguous, label, onChange }: StepsProps) {
   const t = useT();
   if (!edit) {
     if (steps.length === 0) return <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>;
@@ -717,6 +719,7 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, grou
             {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
             <span className="inline-flex flex-col border border-rule bg-sel px-2 py-0.5 text-fg">
               {s.approvers.map(nameOf).join(t("chi.approva.e"))}
+              {s.independent && <span className="text-[12px] font-semibold text-accent">{t("progetti.governance.review")}</span>}
               {/* K1: ogni passo dice se devono firmare tutti o ne basta uno. */}
               {modeText(s, s.approvers.map(nameOf), say) && <span className="text-[12px] text-muted" data-testid="chi-approva-modo-testo">{modeText(s, s.approvers.map(nameOf), say)}</span>}
             </span>
@@ -772,12 +775,23 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, grou
             <legend className="label mb-0.5 text-muted">{t("chi.approva.modo.titolo")}</legend>
             {(["all", "any"] as const).map((m) => (
               <label key={m} className="flex min-h-[44px] items-center gap-2 text-[13px] md:min-h-0">
-                <input type="radio" name={`modo-${label}-${i}`} checked={(s.mode ?? "all") === m} onChange={() => setMode(i, m)} />
+                <input type="radio" disabled={s.independent && m === "all"} name={`modo-${label}-${i}`} checked={(s.mode ?? "all") === m} onChange={() => setMode(i, m)} />
                 {t(m === "all" ? "chi.approva.modo.tutti" : "chi.approva.modo.uno")}
               </label>
             ))}
             {modeText(s, s.approvers.map(nameOf), say) && <span className="text-[12px] text-muted">{modeText(s, s.approvers.map(nameOf), say)}</span>}
           </fieldset>
+          {projectGate && (
+            <div className="max-w-xs text-[12.5px]">
+              <label className="flex min-h-11 items-center gap-2 font-semibold md:min-h-7">
+                <input type="checkbox" className="size-4 shrink-0" checked={!!s.independent} data-testid="gate-independent"
+                  disabled={!s.independent && s.approvers.some(a => !!a.body)}
+                  onChange={e => onChange(steps.map((st,j) => i !== j ? st : { ...st, independent: e.target.checked, mode: e.target.checked ? "any" : st.mode }))} />
+                {t("progetti.governance.review")}
+              </label>
+              {s.independent && <span className="text-muted">{t("progetti.governance.reviewRule")}</span>}
+            </div>
+          )}
           </div>
         </li>
       ))}

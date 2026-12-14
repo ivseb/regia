@@ -111,3 +111,14 @@ test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre val
   assert.equal(changeOrder(second, 0, -1), second);
   assert.deepEqual(cleanRules(second).at(-1)?.when, {});
 });
+
+test("la verifica indipendente resta sul suo passo anche dopo copia e riordino", () => {
+  const rules: Rule[] = [
+    { when: { if: "fase_piano: Sviluppo" }, steps: [step("realizzazione"), { approvers: [{ group: "controllo" }], mode: "any", independent: true }] },
+    { when: {}, steps: [step("sponsor")] },
+  ];
+  const copy = addPhaseRule(rules, "Deployment");
+  assert.deepEqual(cleanRules(copy).slice(1), rules);
+  assert.equal(cleanRules(copy)[0].steps[0].independent, undefined);
+  assert.match(changeText({code:"step_independence_changed",params:{when:rules[0].when,step:2,after:true}},amount), /reviewAdded.*n=2/);
+});

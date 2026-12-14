@@ -22,8 +22,13 @@ export function DecisionPath({ route }: { route?: DecisionRoute }) {
           {d.quorum && (
             <span>{t("progetti.governance.quorum", { n: d.quorum })}</span>
           )}
-          {d.kind === "group" && d.names.length > 1 && (
+          {d.independent && <span className="font-semibold text-accent">{t("progetti.governance.review")}</span>}
+          {!!d.contributors && <span className="text-muted">{t("progetti.governance.omitted", { n: d.contributors })}</span>}
+          {d.kind === "group" && d.mode === "any" && d.names.length + d.substitutes.length > 1 && (
             <span className="text-muted">{t("progetti.governance.groupOne")}</span>
+          )}
+          {d.kind === "group" && d.mode === "any" && d.names.length + d.substitutes.length === 1 && route.entries.filter(e => e.step === d.step).length === 1 && (
+            <span className="text-flag">{t("progetti.governance.oneLeft")}</span>
           )}
           {d.kind === "role" && d.names.length > 1 && (
             <span className="text-muted">
