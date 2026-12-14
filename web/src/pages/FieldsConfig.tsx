@@ -106,7 +106,7 @@ export function FieldsConfig() {
         </label>
       </div>
       <div className="flex min-h-0 flex-1 flex-wrap">
-        <div className="min-w-0 flex-[999_1_520px] px-4 md:px-7">
+        <div className="@container/campi min-w-0 flex-[999_1_520px] px-4 md:px-7">
           <ErrorNote error={list.error} />
           {/* Blocchi consigliati non ancora in vigore (organizzazioni nate prima): la richiesta li ha. */}
           {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && <PropostaTipo typeKey="business_request" />}
@@ -149,13 +149,13 @@ function ordOf(f: FieldConfig, type: string): number {
 function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[]; selected?: string; onSelect: (k: string) => void; loading: boolean }) {
   const t = useT();
   return (
-    <table className="w-full border-collapse tabular">
+    <table className="w-full border-collapse tabular [overflow-wrap:anywhere]">
       <thead>
         <tr className="label h-9 text-left">
           <th scope="col" className="border-b-2 border-rule pr-3">{t("configurazione.fields.campo")}</th>
-          <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">{t("configurazione.fields.chiaveEAlias")}</th>
+          <th scope="col" className="hidden border-b-2 border-rule px-3 @min-[36rem]/campi:table-cell">{t("configurazione.fields.chiaveEAlias")}</th>
           <th scope="col" className="border-b-2 border-rule px-3">{t("configurazione.common.tipo")}</th>
-          <th scope="col" className="hidden border-b-2 border-rule pl-3 md:table-cell">{t("configurazione.common.tipiDiElemento")}</th>
+          <th scope="col" className="hidden border-b-2 border-rule pl-3 @min-[48rem]/campi:table-cell">{t("configurazione.common.tipiDiElemento")}</th>
         </tr>
       </thead>
       <tbody>
@@ -169,13 +169,16 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
                 </button>
                 {f.archived && <span className="ml-2 border border-hair px-1 text-[11px] text-muted">{t("configurazione.common.archiviato")}</span>}
                 {f.help && <span className="block text-[12px] text-muted">{f.help}</span>}
-                <span className="block font-mono text-[11.5px] text-muted sm:hidden">{f.key}</span>
+                <span className="block font-mono text-[11.5px] text-muted @min-[36rem]/campi:hidden">
+                  {f.key}
+                  {f.aliases.length > 0 && <span className="block">{f.aliases.join(", ")}</span>}
+                </span>
               </td>
-              <td className="hidden px-3 py-2.5 font-mono text-[12px] sm:table-cell">
+              <td className="hidden px-3 py-2.5 font-mono text-[12px] @min-[36rem]/campi:table-cell">
                 {f.key}
                 {f.aliases.length > 0 && <span className="block text-muted">{f.aliases.join(", ")}</span>}
               </td>
-              <td className="px-3 py-2.5 text-[12.5px]">
+              <td className="min-w-[136px] px-3 py-2.5 text-[12.5px]">
                 {DATA_TYPE_LABELS[f.data_type] ?? f.data_type}
                 {f.multi && <span className="text-muted"> {t("configurazione.fields.multiplo")}</span>}
                 {f.options && f.options.length > 0 && (
@@ -185,7 +188,7 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
                   </span>
                 )}
               </td>
-              <td className="hidden py-2.5 pl-3 text-[12.5px] md:table-cell">
+              <td className="hidden py-2.5 pl-3 text-[12.5px] @min-[48rem]/campi:table-cell">
                 {f.types.length === 0 ? (
                   <span className="text-muted">{t("configurazione.common.nessuno")}</span>
                 ) : (

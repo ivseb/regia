@@ -177,7 +177,7 @@ function Overview({ d }: { d: Dashboard }) {
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("governance.compliance.per_normativa")}</SectionTitle>
         <div className="overflow-x-auto">
-          <table className="tab-schede ux-catalog md:min-w-[640px] border-collapse text-[13px]">
+          <table className="tab-schede ux-catalog lg:min-w-[640px] border-collapse text-[13px]">
             <thead>
               <tr className="border-b-2 border-rule text-left">
                 <th className="label py-1.5">{tr("governance.compliance.normativa")}</th>
@@ -303,7 +303,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
     <section className="flex flex-col gap-2">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{d.scopes.length}</span>}>{tr("governance.compliance.per_applicazione_e_perimetro")}</SectionTitle>
       <div className="overflow-x-auto">
-        <table className="tab-schede ux-catalog md:min-w-[560px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog lg:min-w-[560px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.perimetro")}</th>
@@ -716,7 +716,7 @@ function Controls() {
       <ErrorNote error={list.error} />
       {list.isPending && <Loading />}
       <div className="overflow-x-auto" hidden={!list.data}>
-        <table className="tab-schede ux-catalog w-full md:min-w-[720px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog w-full lg:min-w-[720px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.controllo")}</th>
@@ -860,7 +860,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
       <ErrorNote error={list.error} />
       {list.isPending && <Loading />}
       <div className="overflow-x-auto" hidden={!list.data}>
-        <table className="tab-schede ux-catalog w-full md:min-w-[640px] border-collapse text-[13px]">
+        <table className="tab-schede ux-catalog w-full lg:min-w-[640px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.evidenza")}</th>

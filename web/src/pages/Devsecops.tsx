@@ -765,7 +765,7 @@ function ServicesConfig({ c }: { c: Config }) {
       {active.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {active.map((s) => (
-          <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px_auto]">
+          <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px_auto]">
             <span className="min-w-0">
               <span className="font-medium">{s.name}</span>
               {s.repository && <span className="block break-words font-mono text-[11.5px] text-muted">{s.repository}</span>}
@@ -790,7 +790,7 @@ function ServicesConfig({ c }: { c: Config }) {
           <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.gruppo_aiuto")}</p>
           <ul className="m-0 flex list-none flex-col p-0">
             {archived.map((s) => (
-              <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <span className="min-w-0">
                   <span className="font-medium">{s.name}</span>
                   {s.repository && <span className="block break-words font-mono text-[11.5px] text-muted">{s.repository}</span>}
@@ -874,7 +874,7 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
   const dirty = req.trim() !== (ch.request_key ?? "") || num.trim().toUpperCase() !== ch.number;
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-2">
-      <form className="grid grid-cols-1 items-center gap-2 md:grid-cols-[180px_minmax(0,1fr)_160px_auto]" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <form className="grid grid-cols-1 items-center gap-2 lg:grid-cols-[180px_minmax(0,1fr)_160px_auto]" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <input aria-label={tr("governance.devsecops.numero_del_change")} className="field py-1 font-mono" disabled={!canEdit} value={num} onChange={(e) => setNum(e.target.value)} />
         <span className="min-w-0 text-[12.5px] text-muted">
           {ch.aliases.length > 0 && <span className="font-mono">{tr("governance.devsecops.gia")}{" "}{ch.aliases.join(", ")} · </span>}

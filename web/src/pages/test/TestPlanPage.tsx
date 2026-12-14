@@ -125,7 +125,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                     <Link to="/e/$key" params={{ key: c.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
                       {c.key}
                     </Link>
-                    <Link to="/e/$key" params={{ key: c.key }} className="min-w-0 flex-1 break-words text-fg no-underline hover:underline">
+                    <Link to="/e/$key" params={{ key: c.key }} className="min-w-0 flex-[1_1_12rem] break-words text-fg no-underline hover:underline">
                       {c.title}
                     </Link>
                     <span className="flex flex-wrap items-baseline gap-2 text-[12px] text-muted">

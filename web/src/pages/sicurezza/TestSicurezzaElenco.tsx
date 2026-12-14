@@ -52,16 +52,18 @@ export function TestSicurezzaElenco() {
           {list.data && list.data.items.length === 0 && <p className="m-0 text-muted">{t("sicurezza.list.none")}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
             {(list.data?.items ?? []).map((x) => (
-              <li key={x.id} className="flex flex-wrap items-baseline gap-3 border-b border-hair py-2">
+              <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
                 <Link to="/sicurezza/test/$key" params={{ key: x.key }} className="font-mono text-[12.5px]">
                   {x.key}
                 </Link>
-                <span className="min-w-0 flex-1 break-words">
+                <span className="min-w-0 flex-[1_1_12rem] break-words">
                   {t(`sicurezza.kind.${x.kind}`)} · {x.applications.map((a) => a.code ?? a.key).join(", ")}
                 </span>
-                <span className="text-[12.5px]">{t(`sicurezza.stage.${x.stage}`)}</span>
-                {x.outcome && <span className="text-[12.5px] text-muted">{t(`sicurezza.outcome.${x.outcome}`)}</span>}
-                {x.open_findings > 0 && <span className="text-[12.5px] text-danger">{t("sicurezza.list.openFindings", { n: x.open_findings })}</span>}
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+                  <span>{t(`sicurezza.stage.${x.stage}`)}</span>
+                  {x.outcome && <span className="text-muted">{t(`sicurezza.outcome.${x.outcome}`)}</span>}
+                  {x.open_findings > 0 && <span className="text-danger">{t("sicurezza.list.openFindings", { n: x.open_findings })}</span>}
+                </span>
               </li>
             ))}
           </ul>
@@ -94,8 +96,8 @@ function Due() {
       {due.data && items.length === 0 && <p className="m-0 text-muted">{t("sicurezza.due.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
-          <li key={`${x.application.id}-${x.kind}`} className="flex flex-wrap items-baseline gap-3 border-b border-hair py-2">
-            <Link to="/e/$key" params={{ key: x.application.key }} className="min-w-0 flex-1 break-words">
+          <li key={`${x.application.id}-${x.kind}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
+            <Link to="/e/$key" params={{ key: x.application.key }} className="min-w-0 flex-[1_1_12rem] break-words">
               {x.application.code ?? x.application.key} · {t(`sicurezza.kind.${x.kind}`)}
             </Link>
             <span className={`text-[12.5px] ${x.status === "scaduto" ? "text-danger" : "text-muted"}`}>

@@ -92,7 +92,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
               {my.slice(0, 20).map((it) => (
                 <li key={it.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
                   <span className="font-mono text-[12px] text-accent">{it.case_key}</span>
-                  <span className="min-w-0 flex-1 break-words">{it.case_title}</span>
+                  <span className="min-w-0 flex-[1_1_12rem] break-words">{it.case_title}</span>
                   <Link to="/test/cicli/$id" params={{ id: it.cycle.id }} className="text-[12px] text-muted">
                     {it.cycle.name}
                   </Link>

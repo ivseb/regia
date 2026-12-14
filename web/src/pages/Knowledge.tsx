@@ -721,7 +721,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
   );
 }
 
-/** Spazio con l'albero a sinistra (sotto i 768 px a scomparsa). */
+/** Spazio con l'albero a sinistra (sotto i 1024 px a scomparsa). */
 function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; current?: string; children: ReactNode; aside?: ReactNode }) {
   const t = useT();
   const tn = useTypeNames();
@@ -753,18 +753,18 @@ function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; 
     </div>
   );
   return (
-    <div className="flex min-w-0 flex-1 flex-col md:flex-row">
-      <aside aria-label={t("knowledge.main.shell.pagesOfSpace")} className="hidden w-[272px] shrink-0 border-r border-hair px-4 py-5 md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
+    <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+      <aside aria-label={t("knowledge.main.shell.pagesOfSpace")} className="hidden w-[272px] shrink-0 border-r border-hair px-4 py-5 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
         {nav ?? <Loading className="m-0 text-muted" />}
       </aside>
-      <div className="flex items-center gap-2 border-b border-hair px-4 py-2 md:hidden">
+      <div className="flex items-center gap-2 border-b border-hair px-4 py-2 lg:hidden">
         <button ref={treeTrigger} className="btn py-1" aria-expanded={drawer} aria-controls="albero-mobile" onClick={() => setDrawer(true)}>
           {t("knowledge.main.shell.pages")}
         </button>
         <span className="min-w-0 flex-1 break-words text-[12.5px] text-muted">{v?.space.name}</span>
       </div>
       {drawer && (
-        <div className="fixed inset-0 z-[55] flex bg-fg/30 md:hidden" onMouseDown={(e) => {
+        <div className="fixed inset-0 z-[55] flex bg-fg/30 lg:hidden" onMouseDown={(e) => {
           if (e.target === e.currentTarget) { e.preventDefault(); closeTree(); }
         }}>
           <div id="albero-mobile" role="dialog" aria-modal="true" aria-label={t("knowledge.main.shell.pagesOfSpace")}
@@ -960,7 +960,7 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
           {debounced.length >= 2 && found.data && <SearchResults hits={found.data.items} text={debounced} />}
         </div>
         {debounced.length < 2 && v && (
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-8">
             <section className="flex flex-col gap-1">
               <SectionTitle>{t("knowledge.main.space.sections")}</SectionTitle>
               {roots.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("knowledge.main.space.noItems")} {v.space.rights.write ? t("knowledge.main.space.start", { create: tn.create("page", t("knowledge.main.page.noun")) }) : ""}</p>}
@@ -1758,9 +1758,9 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
       </div>
       {/* K2: chi firma e perché, sempre in vista: i nomi, la regola che li decide e (a chi può) il collegamento. */}
       <div className="flex flex-col gap-1 text-[13px]" data-testid="chi-firma-e-perche">
+        {d.reviewers.some((r) => d.approvers.some((s) => s.id === r.id)) && <p className="m-0 text-flag">{t("progetti.governance.docs")}</p>}
         <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1">
           <div className="flex min-w-0 gap-2">
-            {d.reviewers.some((r) => d.approvers.some((s) => s.id === r.id)) && <dd className="col-span-full m-0 text-flag">{t("progetti.governance.docs")}</dd>}
             <dt className="text-muted">{t("knowledge.main.panel.reviewers")}</dt>
             <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{d.reviewers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
           </div>

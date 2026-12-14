@@ -197,7 +197,7 @@ export function AppearanceSection() {
 
           <div className="flex flex-col gap-2">
             <span className="label">{t("profile.look.preview")}</span>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
               <Sample theme={theme} font={font} mode="light" />
               <Sample theme={theme} font={font} mode="dark" />
             </div>

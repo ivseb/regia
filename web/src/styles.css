@@ -270,6 +270,9 @@
   .tappa[data-tono="bad"] { border-color: var(--danger); }
   @media (max-width: 767px) {
     .percorso { grid-auto-flow: row; gap: 20px; }
+  }
+  /* A 768px si apre anche la barra laterale. Le colonne hanno spazio solo più avanti. */
+  @media (max-width: 1023px) {
     .tab-schede, .tab-schede tbody { display: block; }
     .tab-schede thead { display: none; }
     .tab-schede tr { display: block; border-bottom: 1px solid var(--hair); padding: 12px 0; }

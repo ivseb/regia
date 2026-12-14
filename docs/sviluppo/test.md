@@ -34,13 +34,14 @@ make e2e                                 # ricompila frontend e binario, poi ese
 # oppure a mano: make web build && cd web && pnpm e2e
 cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con il binario già compilato
 pnpm e2e e2e/board.spec.ts                # un solo file
-pnpm e2e --shard=1/4                      # un quarto dei test, come un job della CI
+pnpm e2e --grep-invert @leggibilita --shard=1/4  # primo job funzionale della CI
+pnpm e2e:readability                      # leggibilità su tutti i moduli
 pnpm e2e --headed --workers=1             # per guardarli
 ```
 - **Variabili:** `E2E_PORT` (8140-8149), `E2E_URL` (usa un server già avviato con seed e dati demo), `E2E_BIN`, `E2E_DATA` (cartella dei dati, da non cancellare), `E2E_CHANNEL=chromium` per il browser scaricato da Playwright (`pnpm exec playwright install chromium`).
 - **Cosa coprono:** login con cambio di organizzazione e MFA, portale del richiedente, stage-gate con gate bloccato, approvazione dall'inbox, analisi tecnica, Gantt, valutazione, requisiti con evidenza e deroga, board, campi personalizzati con query, editor dei processi, ⌘K, temi, graduatoria, cruscotto, 5 pagine a 375 px senza scorrimento orizzontale e un controllo di accessibilità (axe, WCAG A e AA) su tutte le pagine principali.
 - **Dati:** ogni test crea i propri elementi con nomi unici e gira in parallelo agli altri sullo stesso server; un test non deve dipendere dai conteggi globali (il cruscotto, ad esempio, si restringe a un'unità creata dal test).
-- **CI:** il workflow `e2e.yml` li esegue a ogni push su main e su ogni pull request, in parallelo a `ci.yml`; si lancia anche a mano (Actions, «Run workflow»). Le prove sono divise in 4 job paralleli (`--shard=N/4`): ognuno avvia il proprio server con seed e dati demo, e l'attesa scende da circa 16 a circa 6-7 minuti. Se un job fallisce, il rapporto di Playwright è nell'artefatto `playwright-report-N`.
+- **CI**. Il workflow `e2e.yml` parte sulle pull request, a ogni push su main e su avvio manuale. Quattro job eseguono i test funzionali e un quinto verifica la leggibilità. Ogni job usa dati demo isolati. Il deploy automatico richiede il successo di `ci` ed `e2e`.
 
 ## Benchmark (architecture.md §7)
 Strumento di sviluppo incluso nel binario; mai su database con dati veri.
@@ -60,3 +61,13 @@ make build
 - **Attenzione alla macchina:** la misura vale solo a macchina quieta. Con un carico di sistema alto (altri processi, altre istanze di Postgres) i p95 raddoppiano o triplicano.
 
 Risultati e correzioni del primo benchmark: [benchmark.md](../benchmark.md). Dopo la misura si può cancellare `data-bench`, che si rigenera.
+
+
+## Leggibilità su desktop, tablet e telefono
+
+Dalla radice del progetto esegui `make web build` e poi `cd web && pnpm e2e:readability`. Per riprodurre la CI usa `E2E_CHANNEL=chromium` dopo aver installato il browser con `pnpm exec playwright install chromium`.
+
+- `e2e/pagine.ts` legge i percorsi statici del router, inclusi quelli di `eaPage`. Esclude i rimandi e il consenso OAuth, che richiede parametri specifici. Per una nuova pagina parametrica o un pannello aperto aggiungi un caso in `e2e/leggibilita.spec.ts` con dati del seed e un utente abilitato. Una prova confronta le pagine operative con i moduli attivi nel tenant demo.
+- Ogni vista viene misurata a 1474×900, 1366×768, 1280×800, 1024×768, 790×1024, 768×1024, 390×844 e 350×700 pixel. A 768 appare la navigazione laterale. La prova attende il titolo, la rete, i font e il ridisegno, poi verifica lo scorrimento orizzontale della pagina e i testi compressi su righe molto corte. Tabelle e Gantt possono scorrere localmente.
+- Se il difetto persiste alla seconda misura, il job fallisce. In Actions scarica `playwright-report-leggibilita` e apri il rapporto HTML. Nel test della pagina trovi lo screenshot per ogni larghezza interessata e `leggibilita.json` con percorso, utente, testo, larghezza e righe. Le evidenze restano disponibili sette giorni.
+- Il controllo misura geometria e ritorni a capo. La valutazione del contenuto e degli stati interattivi richiede anche una verifica manuale. Per esplorare menu e controlli usa `CONTROLLO_VISIVO=1 pnpm exec playwright test e2e/controllo-visivo.spec.ts`.

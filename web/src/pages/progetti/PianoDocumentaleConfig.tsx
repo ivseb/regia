@@ -215,8 +215,8 @@ function PlanForm() {
           </label>
         )}
         {pkg.rows.length > 0 && (
-          <table className="block w-full border-collapse text-[13px] md:table" data-testid="pianodoc-tabella">
-            <thead className="hidden md:table-header-group">
+          <table className="block w-full border-collapse text-[13px] xl:table" data-testid="pianodoc-tabella">
+            <thead className="hidden xl:table-header-group">
               <tr>
                 <th scope="col" className="label border-b border-rule py-1.5 pr-3 text-left">{t("pianodoc.col.name")}</th>
                 <th scope="col" className="label border-b border-rule py-1.5 pr-3 text-left">{t("pianodoc.col.phase")}</th>
@@ -226,7 +226,7 @@ function PlanForm() {
                 <th scope="col" className="label border-b border-rule py-1.5 text-left"><span className="sr-only">{t("pianodoc.col.actions")}</span></th>
               </tr>
             </thead>
-            <tbody className="block md:table-row-group">
+            <tbody className="block xl:table-row-group">
               {visible.map(({ r, i }) => {
                 const nm = r.name || t("pianodoc.row.nuovo");
                 const isOpen = open === i;
@@ -234,30 +234,30 @@ function PlanForm() {
                   <Fragment key={i}>
                     {/* K39: a schermo stretto la riga chiusa sono tre righe (nome e fase, chi scrive, chi firma) e un solo
                         pulsante; condizione e spostamenti si vedono aprendo la riga. */}
-                    <tr className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-b border-hair py-1.5 md:table-row ${r.archived ? "text-muted" : ""}`} data-testid="pianodoc-row" data-open={isOpen}>
-                      <th scope="row" className="col-start-1 block text-left align-top font-semibold md:table-cell md:py-2 md:pr-3">
+                    <tr className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-b border-hair py-1.5 xl:table-row ${r.archived ? "text-muted" : ""}`} data-testid="pianodoc-row" data-open={isOpen}>
+                      <th scope="row" className="col-start-1 block text-left align-top font-semibold xl:table-cell xl:py-2 xl:pr-3">
                         {nm}
-                        {r.phase && <span className="ml-2 text-[12px] font-normal text-muted md:hidden">· {r.phase}</span>}
+                        {r.phase && <span className="ml-2 text-[12px] font-normal text-muted xl:hidden">· {r.phase}</span>}
                         {r.archived && <span className="ml-2 text-[12px] font-normal text-muted">{t("pianodoc.row.archivedTag")}</span>}
                       </th>
-                      <td className="hidden align-top md:table-cell md:py-2 md:pr-3">{r.phase || <span className="text-muted">—</span>}</td>
-                      <td className="col-start-1 block align-top text-[12.5px] md:table-cell md:py-2 md:pr-3 md:text-[13px]">
-                        <span className="text-muted md:hidden">{t("pianodoc.row.scrive")} </span>
+                      <td className="hidden align-top xl:table-cell xl:py-2 xl:pr-3">{r.phase || <span className="text-muted">—</span>}</td>
+                      <td className="col-start-1 block align-top text-[12.5px] xl:table-cell xl:py-2 xl:pr-3 xl:text-[13px]">
+                        <span className="text-muted xl:hidden">{t("pianodoc.row.scrive")} </span>
                         {who(r.author_role, r.author_group) || <span className="text-muted">—</span>}
                       </td>
-                      <td className="col-start-1 block align-top text-[12.5px] md:table-cell md:py-2 md:pr-3 md:text-[13px]" data-testid="pianodoc-firmano">
-                        <span className="text-muted md:hidden">{t("pianodoc.row.firma")} </span>
+                      <td className="col-start-1 block align-top text-[12.5px] xl:table-cell xl:py-2 xl:pr-3 xl:text-[13px]" data-testid="pianodoc-firmano">
+                        <span className="text-muted xl:hidden">{t("pianodoc.row.firma")} </span>
                         {who(r.approver_role, r.approver_group) || <span className="text-muted">{t("pianodoc.row.noApprover")}</span>}
                       </td>
-                      <td className="hidden min-w-0 align-top md:table-cell md:py-2 md:pr-3">{when(r.condition)}</td>
-                      <td className="col-start-2 row-span-3 row-start-1 block self-start align-top md:table-cell md:py-1.5">
+                      <td className="hidden min-w-0 align-top xl:table-cell xl:py-2 xl:pr-3">{when(r.condition)}</td>
+                      <td className="col-start-2 row-span-3 row-start-1 block self-start align-top xl:table-cell xl:py-1.5">
                         <span className="flex flex-nowrap items-center gap-1">
                           <button type="button" className="btn touch-44" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
                             {isOpen ? t("pianodoc.row.close") : ro ? t("pianodoc.row.view") : t("pianodoc.row.edit")}
                             <span className="sr-only"> {nm}</span>
                           </button>
                           {!ro && (
-                            <span className={`${isOpen ? "flex" : "hidden md:flex"} items-center gap-1`}>
+                            <span className={`${isOpen ? "flex" : "hidden xl:flex"} items-center gap-1`}>
                               <button type="button" className="btn btn-quiet touch-44" disabled={filtered || i === 0} aria-label={t("pianodoc.row.up", { name: nm })} onClick={() => move(i, -1)}>↑</button>
                               <button type="button" className="btn btn-quiet touch-44" disabled={filtered || i === pkg.rows.length - 1} aria-label={t("pianodoc.row.down", { name: nm })} onClick={() => move(i, 1)}>↓</button>
                               <button
@@ -277,8 +277,8 @@ function PlanForm() {
                       </td>
                     </tr>
                     {isOpen && (
-                      <tr className="block border-b border-hair md:table-row" data-testid="pianodoc-editor">
-                        <td colSpan={6} className="block pb-4 md:table-cell">
+                      <tr className="block border-b border-hair xl:table-row" data-testid="pianodoc-editor">
+                        <td colSpan={6} className="block pb-4 xl:table-cell">
                           <div className="flex flex-col gap-3 border-l-2 border-accent pl-3 pt-2">
                             <div className="flex flex-wrap gap-3">
                               <label className="flex min-w-56 flex-[2] flex-col gap-1">

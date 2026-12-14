@@ -94,7 +94,7 @@ export function AuditLog() {
           <ErrorNote error={verify.error} />
         </section>
 
-        <form onSubmit={submit} className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto] lg:items-end">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end 2xl:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto]">
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.audit.azione")}</span>
             <Select className="field" value={draft.action ?? ""} onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}>
@@ -140,7 +140,7 @@ export function AuditLog() {
             </button>
           </div>
           {filter.entity_id && (
-            <p className="m-0 text-[12.5px] sm:col-span-2 lg:col-span-6">
+            <p className="m-0 text-[12.5px] col-span-full">
               <Trans k="configurazione.audit.onlyEntity" slots={{ id: <span className="font-mono">{filter.entity_id}</span> }} />{" "}
               <button type="button" className="text-muted underline" onClick={() => { const f = { ...filter, entity_id: undefined, entity_type: undefined }; setFilter(f); setDraft(f); }}>
                 {t("configurazione.common.togli2")}

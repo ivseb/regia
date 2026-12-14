@@ -53,7 +53,7 @@ function CampaignsTab() {
         {items.length === 0 && <p className="m-0 text-muted">{list.data.can_see_all ? t("accessi.empty") : t("accessi.emptyMine")}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((c) => (
-            <li key={c.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_8rem_12rem_9rem]">
+            <li key={c.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_8rem_12rem_9rem]">
               <span className="min-w-0">
                 <Link to="/configurazione/revisioni-accessi/$number" params={{ number: String(c.number) }} className="font-medium text-fg no-underline hover:underline">
                   <span className="font-mono text-[12px] text-muted">{t("accessi.number", { n: c.number })}</span> {c.title}
@@ -250,7 +250,7 @@ function ApplicationsTab() {
       <p className="m-0 max-w-3xl text-muted">{t("accessi.apps.intro")}</p>
       <section className="flex flex-col gap-2" aria-label={t("accessi.nav.applications")}>
         {items.length === 0 && <p className="m-0 text-muted">{t("accessi.apps.empty")}</p>}
-        <div className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_10rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted md:grid" aria-hidden="true">
+        <div className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_10rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted lg:grid" aria-hidden="true">
           <span>{t("accessi.apps.colApp")}</span>
           <span>{t("accessi.apps.colAccounts")}</span>
           <span>{t("accessi.apps.colAttention")}</span>
@@ -258,7 +258,7 @@ function ApplicationsTab() {
         </div>
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((a) => (
-            <li key={a.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_7rem_12rem_10rem]">
+            <li key={a.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_7rem_12rem_10rem]">
               <span className="min-w-0">
                 <Link to="/configurazione/revisioni-accessi/applicazioni/$app" params={{ app: a.key }} className="font-medium text-fg no-underline hover:underline">
                   {a.title}
@@ -297,7 +297,7 @@ function ExpiringTab() {
       {items.length === 0 && <p className="m-0 text-muted">{t("accessi.expiring.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0" aria-label={t("accessi.nav.expiring")}>
         {items.map((x, i) => (
-          <li key={i} className="grid grid-cols-1 gap-x-3 gap-y-0.5 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+          <li key={i} className="grid grid-cols-1 gap-x-3 gap-y-0.5 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
             <span className="min-w-0">
               {x.member_id ? (
                 <Link to="/configurazione/persone" search={{ tab: "membri", sel: x.member_id }} className="font-medium text-fg no-underline hover:underline">

@@ -5,17 +5,11 @@
 // Per ogni pagina e larghezza: misura la pagina ferma, poi apre uno alla volta i controlli che
 // aprono elenchi o pannelli (mai pulsanti che salvano o cambiano stato) e misura ogni apertura.
 import { test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { pagineStatiche } from "./pagine";
 import { call, login } from "./fixtures";
 import { DA_NON_APRIRE, marcaTrigger, misuraNellaPagina, riga, rigaPagina, schermata, type Difetto } from "./controllo-visivo";
 
 test.skip(!process.env.CONTROLLO_VISIVO, "controllo visivo: parte solo con CONTROLLO_VISIVO=1");
-
-const router = readFileSync(resolve(import.meta.dirname, "..", "src", "router.tsx"), "utf8");
-const senzaParametri = Array.from(new Set(Array.from(router.matchAll(/path: "(\/[^"$]*)"/g)).map((m) => m[1])))
-  .filter((p) => p !== "/" && !p.startsWith("/invito") && !p.startsWith("/autorizza"))
-  .sort();
 
 type Voce = { path: string | ((page: Page) => Promise<string | null>); etichetta: string; utenti: string[] };
 const PERSONALI = ["/portale", "/portale/nuova", "/da-fare", "/approvazioni", "/notifiche", "/profilo", "/richieste"];
@@ -28,7 +22,7 @@ const primo = (tipo: string) => async (page: Page) => {
 };
 
 const voci: Voce[] = [];
-for (const p of senzaParametri) voci.push({ path: p, etichetta: p, utenti: PERSONALI.includes(p) ? ["admin", "richiedente", "sponsor"] : ["admin"] });
+for (const p of pagineStatiche) voci.push({ path: p, etichetta: p, utenti: PERSONALI.includes(p) ? ["admin", "richiedente", "sponsor"] : ["admin"] });
 for (const k of ["DEM-4", "DEM-5", "ARC-5"]) voci.push({ path: `/e/${k}`, etichetta: `/e/${k}`, utenti: ["admin"] });
 for (const [t, e] of [["project", "progetto"], ["story", "story"], ["risk", "rischio"], ["application", "applicazione"], ["control", "controllo"]] as const) {
   voci.push({ path: async (page) => { const k = await primo(t)(page); return k ? `/e/${k}` : null; }, etichetta: `/e/<${e}>`, utenti: ["admin"] });

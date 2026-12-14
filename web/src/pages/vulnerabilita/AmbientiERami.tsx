@@ -140,7 +140,7 @@ function Tabella({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean;
             return (
               <tr key={e.id} className={`border-b border-hair ${e.ignored ? "opacity-60" : ""}`} data-testid="ambiente-config" data-ambiente={e.name}>
                 <th scope="row" className="py-1.5 pr-2 text-left font-normal"><Nome e={e} /></th>
-                <td className="px-2 py-1.5">{c.tipo}</td>
+                <td className="min-w-[155px] px-2 py-1.5">{c.tipo}</td>
                 <td className="px-2 py-1.5">{c.ignora}</td>
                 <td className="px-2 py-1.5">{c.ordine}</td>
                 <td className="min-w-[180px] px-2 py-1.5">{c.alias}</td>

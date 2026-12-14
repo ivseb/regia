@@ -304,7 +304,7 @@ function PhasesPanel({ d }: { d: Dash }) {
               <th className="label py-1.5 pr-3"><span className="sr-only">{t("lavoro.dashboard.bar")}</span></th>
               <th className="label py-1.5 pr-3 text-right">{t("lavoro.dashboard.requests")}</th>
               <th className="label py-1.5 pr-3 text-right" title={t("lavoro.dashboard.crossingTip")}>{t("lavoro.dashboard.crossing")}</th>
-              <th className="label hidden py-1.5 text-right sm:table-cell" title={t("lavoro.dashboard.inPhaseSinceTip")}>{t("lavoro.dashboard.inPhaseSince")}</th>
+              <th className="label hidden whitespace-nowrap py-1.5 text-right sm:table-cell" title={t("lavoro.dashboard.inPhaseSinceTip")}>{t("lavoro.dashboard.inPhaseSince")}</th>
             </tr>
           </thead>
           <tbody>

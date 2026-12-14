@@ -65,7 +65,7 @@ export function TeamsPage() {
         }
       />
       <TempoTabs active="team" />
-      <div className="flex max-w-[1080px] flex-col gap-8 px-4 pt-4 pb-12 md:px-7">
+      <div className="@container/team flex max-w-[1080px] flex-col gap-8 px-4 pt-4 pb-12 md:px-7">
         <p className="m-0 max-w-[68ch] text-muted">
           <Trans
             k="lavoro.teamspage.intro"
@@ -195,7 +195,7 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
       <TeamReferente team={t} />
       {t.members.length > 0 && (
         <div role="table" aria-label={tr("lavoro.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
-          <div role="row" className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted md:grid">
+          <div role="row" className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted @min-[55rem]/team:grid">
             <span role="columnheader">{tr("lavoro.teamspage.person")}</span>
             <span role="columnheader">{tr("lavoro.teamspage.role")}</span>
             <span role="columnheader">{tr("lavoro.teamspage.function")}</span>
@@ -254,16 +254,16 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
   const [pct, setPct] = useState(String(m.allocation_pct));
   const [hours, setHours] = useState(m.weekly_hours != null ? String(m.weekly_hours) : "");
   return (
-    <div role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 md:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] md:gap-y-0 md:py-1.5">
-      <span role="cell" className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
+    <div role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 @min-[55rem]/team:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] @min-[55rem]/team:gap-y-0 @min-[55rem]/team:py-1.5">
+      <span role="cell" className="col-span-2 flex min-w-0 items-center gap-2 @min-[55rem]/team:col-span-1">
         <Person name={m.name} />
         <span className="min-w-0">
           <span className="block font-semibold break-words">{m.name}</span>
           {m.absent_now && <span className="text-[11.5px] text-flag">{t("lavoro.teamspage.absentToday")}</span>}
         </span>
       </span>
-      <label role="cell" className="flex flex-col gap-0.5 md:block">
-        <span className="label text-muted md:hidden">{t("lavoro.teamspage.role")}</span>
+      <label role="cell" className="flex flex-col gap-0.5 @min-[55rem]/team:block">
+        <span className="label text-muted @min-[55rem]/team:hidden">{t("lavoro.teamspage.role")}</span>
         <Select
           className="field py-1 text-[13px]"
           disabled={!editable || busy}
@@ -275,8 +275,8 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
           <option value="lead">{t("lavoro.teamspage.roleLead")}</option>
         </Select>
       </label>
-      <label role="cell" className="flex flex-col gap-0.5 md:block">
-        <span className="label text-muted md:hidden">{t("lavoro.teamspage.function")}</span>
+      <label role="cell" className="flex flex-col gap-0.5 @min-[55rem]/team:block">
+        <span className="label text-muted @min-[55rem]/team:hidden">{t("lavoro.teamspage.function")}</span>
         <input
           className="field py-1 text-[13px]"
           disabled={!editable}
@@ -288,8 +288,8 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
           onBlur={() => role.trim() !== (m.role ?? "") && onSave({ role: role.trim() })}
         />
       </label>
-      <label role="cell" className="flex flex-col gap-0.5 md:block">
-        <span className="label text-muted md:hidden">{t("lavoro.teamspage.allocationPct")}</span>
+      <label role="cell" className="flex flex-col gap-0.5 @min-[55rem]/team:block">
+        <span className="label text-muted @min-[55rem]/team:hidden">{t("lavoro.teamspage.allocationPct")}</span>
         <input
           className="field py-1 text-right font-mono text-[13px]"
           disabled={!editable}
@@ -305,8 +305,8 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
           }}
         />
       </label>
-      <label role="cell" className="flex flex-col gap-0.5 md:block">
-        <span className="label text-muted md:hidden">{t("lavoro.teamspage.weeklyHours")}</span>
+      <label role="cell" className="flex flex-col gap-0.5 @min-[55rem]/team:block">
+        <span className="label text-muted @min-[55rem]/team:hidden">{t("lavoro.teamspage.weeklyHours")}</span>
         <input
           className="field py-1 text-right font-mono text-[13px]"
           disabled={!editable}
@@ -324,11 +324,11 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
           }}
         />
       </label>
-      <span role="cell" className="text-right font-mono text-[13px] tabular md:block">
-        <span className="label mr-2 text-muted md:hidden">{t("lavoro.teamspage.inTeam")}</span>
+      <span role="cell" className="text-right font-mono text-[13px] tabular @min-[55rem]/team:block">
+        <span className="label mr-2 text-muted @min-[55rem]/team:hidden">{t("lavoro.teamspage.inTeam")}</span>
         <strong>{fmtH(m.hours)} h</strong>
       </span>
-      <span role="cell" className="col-span-2 text-right md:col-span-1">
+      <span role="cell" className="col-span-2 text-right @min-[55rem]/team:col-span-1">
         {editable && (
           <button className="min-h-[36px] px-2 text-[12.5px] text-danger underline disabled:opacity-50" disabled={busy} aria-label={t("lavoro.teamspage.removeFrom", { name: m.name })} onClick={onRemove}>
             {t("lavoro.teamspage.remove")}
@@ -373,13 +373,13 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
         {t("lavoro.teamspage.absencesHelp")}
       </p>
       <form
-        className="grid grid-cols-2 items-end gap-2 md:grid-cols-[minmax(0,1.4fr)_150px_150px_130px_90px_minmax(0,1.2fr)_auto]"
+        className="grid grid-cols-2 items-end gap-2 @min-[55rem]/team:grid-cols-[minmax(0,1.4fr)_150px_150px_130px_90px_minmax(0,1.2fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate();
         }}
       >
-        <label className="col-span-2 flex flex-col gap-1 md:col-span-1">
+        <label className="col-span-2 flex flex-col gap-1 @min-[55rem]/team:col-span-1">
           <span className="label text-muted">{t("lavoro.teamspage.absPerson")}</span>
           <EntitySelect kind="member" className="field py-1.5" noneLabel={t("lavoro.teamspage.absMe")} filter={(o) => !o.requester} disabled={!canPickOthers} value={who} onChange={setWho} />
         </label>
@@ -405,11 +405,11 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
           <span className="label text-muted">{t("lavoro.teamspage.absHours")}</span>
           <input className="field py-1.5 font-mono" inputMode="decimal" placeholder={t("lavoro.teamspage.absAll")} value={hours} onChange={(e) => setHours(e.target.value)} />
         </label>
-        <label className="col-span-2 flex flex-col gap-1 md:col-span-1">
+        <label className="col-span-2 flex flex-col gap-1 @min-[55rem]/team:col-span-1">
           <span className="label text-muted">{t("lavoro.teamspage.absNote")}</span>
           <input className="field py-1.5" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <button className="btn btn-primary col-span-2 md:col-span-1" disabled={add.isPending}>
+        <button className="btn btn-primary col-span-2 @min-[55rem]/team:col-span-1" disabled={add.isPending}>
           {t("lavoro.teamspage.add")}
         </button>
       </form>
@@ -427,7 +427,7 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
               {ABSENCE_KINDS[a.kind] ?? a.kind}
               {a.hours_per_day ? t("lavoro.teamspage.absHoursPerDay", { hours: fmtH(a.hours_per_day) }) : ""}
             </span>
-            {a.note && <span className="min-w-0 flex-1 break-words text-[12.5px] text-muted">{a.note}</span>}
+            {a.note && <span className="min-w-0 flex-[1_1_10rem] break-words text-[12.5px] text-muted">{a.note}</span>}
             <button className="ml-auto min-h-[36px] px-2 text-[12.5px] text-danger underline" onClick={() => del.mutate(a)}>
               {t("lavoro.teamspage.absDelete")}
             </button>

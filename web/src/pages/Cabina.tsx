@@ -576,7 +576,7 @@ function RankList(props: {
           </button>
         </div>
       )}
-      <div className="min-w-0 overflow-x-auto">
+      <div className="relative min-w-0 overflow-x-auto">
       <table className="w-full border-collapse tabular" data-cabina-ranking>
         <thead>
           <tr className="label h-8 border-b border-edge text-left text-muted">

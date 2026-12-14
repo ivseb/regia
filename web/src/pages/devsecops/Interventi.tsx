@@ -128,7 +128,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                 )}
               </td>
               <td data-l={tr("pannelli.col.applicazione")}><div><NomeServizio name={i.service} app={i.application_ref} title={i.application} origin={i.origin} />{i.supplier && <span className="block text-[13px] text-muted">{i.supplier}</span>}</div></td>
-              <td data-l={tr("pannelli.vul.col.tipo")}>{TIPO[i.kind]()}</td>
+              <td className="corta" data-l={tr("pannelli.vul.col.tipo")}>{TIPO[i.kind]()}</td>
               <td data-l={quante}><div><b className="tabular">{i.count}</b>{i.max_severity && <span className="block text-[13px]" data-testid="gravita-intervento" data-gravita={i.max_severity}><SevBadge sev={i.max_severity} /></span>}{i.critical + i.high > 0 && i.count > 1 && <span className="block text-[13px] text-muted">{gravi(i.critical, i.high)}</span>}</div></td>
               <td data-l={tr("pannelli.col.scadenza")}>{i.due_at && i.state !== "decided" ? <span className={i.overdue ? "font-semibold text-danger" : ""}>{i.overdue ? tr("pannelli.scaduta", { day: giorno(i.due_at) }) : giorno(i.due_at)}</span> : <span className="text-muted">{tr("pannelli.nessuna")}</span>}</td>
               <td className="fai"><FaiIntervento i={i} /></td>

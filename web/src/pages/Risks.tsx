@@ -454,7 +454,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       ))}
       {r && r.items.length > 0 && (
         <div className="min-w-0 overflow-x-auto">
-          <table className="tab-schede ux-catalog w-full md:min-w-[720px] border-collapse text-[13px]">
+          <table className="tab-schede ux-catalog w-full lg:min-w-[720px] border-collapse text-[13px]">
             <thead>
               <tr className="border-b-2 border-rule text-left">
                 <th className="label py-1.5 pr-3">{tr("governance.compliance.chiave")}</th>
