@@ -9,17 +9,16 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   await createTenant(platform, "Org documento " + slug, slug);
   await platform.dispose();
   const me = await login(page, "admin", slug);
-  // Desktop file exchange is opt-in. Simulate an organization with this
-  // option on, retaining the actual model and permission checks.
-  await page.route("**/api/v1/ai/status", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), local_brief: true } });
-  });
   const req = page.request;
   await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true, demand: true } });
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nPAY;Pagamenti rapidi;alta;no;finanziari;Cassa;\n",
   });
+  // Solo per lo scambio di file abilitiamo local_brief sullo stato reale del tenant.
+  // Leggiamo lo stato una volta, senza lasciare fetch in corso alla chiusura del test.
+  const status = await call<Record<string, unknown>>(req, "GET", "/api/v1/ai/status");
+  const statusUrl = "**/api/v1/ai/status";
+  await page.route(statusUrl, (route) => route.fulfill({ json: { ...status, local_brief: true } }));
   const xml = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
     <w:p><w:r><w:t>Liquidazione da controllare</w:t></w:r></w:p>
     <w:tbl><w:tr><w:tc><w:p><w:r><w:t>PAY deve aggiornare il riepilogo incassi.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
@@ -92,6 +91,8 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   await expectNoHorizontalScroll(page);
   const audit = await call<{ impacts: { change_kind: string }[] }>(req, "GET", `/api/v1/demand/requests/${br.key}/analysis`);
   expect(audit.impacts.map((i) => i.change_kind)).toEqual(["pending"]);
+  // Da qui verifichiamo lo stato effettivo, anche dopo aver abilitato il provider di prova.
+  await page.unroute(statusUrl);
   const body = { tenant: packet.tenant, apps: packet.apps, sources: packet.sources };
   const disabled = await req.post("/api/v1/ai/brief", { data: body });
   expect(disabled.ok()).toBeFalsy();
