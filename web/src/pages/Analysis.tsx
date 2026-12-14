@@ -242,6 +242,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         </div>
       )}
       <p className="text-[13px] text-muted">{t("altro.regia.decide")}</p>
+      {pending > 0 && <p className="m-0 text-[13px] text-flag">{t("altro.regia.pendingHelp")}</p>}
       {ordine.note}
       {ordine.live}
       {a.impacts.length > 0 && (
@@ -288,6 +289,11 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                       {viewEA && (
                         <Link to="/architettura/mappa" search={{ nodo: i.application_key }} className="text-accent underline">
                           {t("altro.regia.seeMap")}
+                        </Link>
+                      )}
+                      {i.change_kind === "pending" && (
+                        <Link to="/e/$key" params={{ key: i.key }} search={{ scheda: "dettagli" }} className="font-semibold text-accent underline">
+                          {t("altro.regia.chooseAction")}
                         </Link>
                       )}
                       {i.change_kind === "verify" && (

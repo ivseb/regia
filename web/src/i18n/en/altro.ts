@@ -2,6 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/altro";
 
 export default {
+  "altro.regia.pendingHelp": "To complete the analysis, open each area awaiting a decision and select “Update analysis”. Choose between a delivery change, a check or exclusion. Estimate delivery changes only.",
+  "altro.regia.chooseAction": "Review impact",
   "altro.regia.noSaved": "This view has no catalogue elements yet. Open Design to see proposals.",
   "altro.regia.viaRelease": "Architecture of the request or change",
   "altro.regia.fromHint": "Includes applications under review as well as confirmed changes. The request is linked automatically.",

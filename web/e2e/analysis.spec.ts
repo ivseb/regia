@@ -28,9 +28,12 @@ test("analisi tecnica: cita un asset e apri un impatto", async ({ page, playwrig
   const row = panel.getByRole("row", { name: /Modulo pagamenti/ });
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "Payments" })).toBeVisible();
-  await expect(panel.getByText(/1 da stimare/)).toBeVisible();
+  // Una proposta dedotta dall'asset richiede prima una decisione, poi una stima se operativa.
+  await expect(row.getByText(/Da valutare/)).toBeVisible();
+  await expect(panel.getByText(/Da valutare 1/)).toBeVisible();
+  await expect(panel.getByText(/1 da stimare/)).toHaveCount(0);
 
-  // L'impatto da stimare blocca la prioritizzazione con il motivo.
+  // Finché manca la decisione la prioritizzazione resta bloccata.
   const next = page.getByRole("button", { name: "Passa alla prioritizzazione" });
   await expect(next).toBeDisabled();
   await expect(next).toHaveAccessibleDescription(/impatti sulle applicazioni ancora da stimare/);
@@ -41,4 +44,18 @@ test("analisi tecnica: cita un asset e apri un impatto", async ({ page, playwrig
   await expect(page).toHaveURL(new RegExp(`/e/${impactKey}`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Modulo pagamenti");
   await expect(page.getByRole("link", { name: new RegExp(key) }).first()).toBeVisible();
+
+  // Confermando l'intervento cambia il conteggio e resta obbligatoria la stima.
+  await page.goto(`/e/${impactKey}?scheda=dettagli`);
+  const edit = page.getByRole("button", { name: "Aggiorna l'analisi" });
+  await edit.click();
+  const kind = page.getByRole("combobox", { name: "Intervento", exact: true });
+  await scegli(kind, "modifica");
+  await page.locator("form").filter({ has: kind }).getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(edit).toBeVisible();
+  await page.goto(`/e/${key}?scheda=analisi`);
+  await expect(panel.getByText(/1 da stimare/)).toBeVisible();
+  await expect(panel.getByText(/Da valutare 1/)).toHaveCount(0);
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAccessibleDescription(/impatti sulle applicazioni ancora da stimare/);
 });

@@ -3,6 +3,8 @@
 import type { Source } from "../types";
 
 export default {
+  "altro.regia.pendingHelp": "Per completare l’analisi apri ogni area da valutare e scegli “Aggiorna l’analisi”. Indica se serve un intervento, se basta una verifica o se l’area va esclusa. Stima solo gli interventi.",
+  "altro.regia.chooseAction": "Apri per decidere",
   "altro.regia.noSaved": "Questa vista non contiene ancora elementi del catalogo. Apri Progetta per vedere le proposte.",
   "altro.regia.viaRelease": "Architettura della richiesta o del change",
   "altro.regia.fromHint": "Include le applicazioni attive nell’analisi, anche quelle da verificare. Il collegamento alla richiesta è automatico.",
