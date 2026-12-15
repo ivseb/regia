@@ -1,3 +1,4 @@
+import { ArtifactEvidence } from "./devsecops/ArtifactEvidence";
 import { ItemProof, ScopeSummary } from "./Scope";
 // Pagina di un rilascio (/rilasci/$id): gli elementi che contiene, cioè i commit dello stesso
 // servizio fra il rilascio precedente nello stesso ambiente e questo, e le note di rilascio
@@ -32,7 +33,7 @@ import { AnnullaRegistrazione, CollegaChange, RegistrazioneAnnullata } from "./d
 import { ReleaseChangesSection } from "./RilascioCosa";
 import { RelatedDiagrams } from "./ea/Proposal";
 import { useMe } from "../shell";
-import { moduleOn } from "../modules";
+import { moduleOn, pathOn } from "../modules";
 import { ManualNote, NextStepBox } from "./RilascioPianificato";
 
 const GROUPS = NOTE_GROUPS;
@@ -98,7 +99,8 @@ export function ReleasePage({ id }: { id: string }) {
 function ChangeLine({ d }: { d: ReleaseDetail }) {
   const t = useT();
   const r = d.release;
-  if (!r.change) return null;
+  const me = useMe();
+  if (!r.change || !pathOn(me.data,"/change/calendario")) return null;
   return (
     <>
       <p className="m-0 text-[13px]">
@@ -127,7 +129,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
         </Link>
       </p>
       {/* Chi lavora sulla richiesta (o il release manager) collega qui il change del rilascio (G22). */}
-      {d.can_link_request && (
+      {moduleOn(me.data,"demand") && d.can_link_request && (
         <ChangeRequestLink
           number={r.change.number}
           request={r.change.request_key ? { key: r.change.request_key, title: r.change.request_title ?? "" } : null}
@@ -375,7 +377,8 @@ function ScanColumn({ label, scan, empty, testId }: { label: string; scan: Versi
 /** «Sicurezza di questa versione»: le CVE al rilascio e oggi, la SBOM e i controlli. */
 function VersionSecurity({ d }: { d: ReleaseDetail }) {
   const s = d.security;
-  if (!s) return null;
+  const proofs = <ArtifactEvidence anchor key={d.release.id} service={d.release.service_id} version={d.release.version} commit={d.release.commit} digest={d.release.digest} />;
+  if (!s) return proofs;
   const before = s.at_release.critical + s.at_release.high;
   const now = s.today.critical + s.today.high;
   const delta = s.at_release.analyzed && s.today.analyzed ? now - before : 0;
@@ -408,6 +411,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
         {s.declared && <li className="text-muted">{tr("rilascio.sicurezza.dichiarate", { critiche: s.declared.critical, alte: s.declared.high })}</li>}
       </ul>
       <p className="m-0 text-[12px] text-muted">{tr("rilascio.sicurezza.solo_da_decidere")}</p>
+      {proofs}
     </section>
   );
 }

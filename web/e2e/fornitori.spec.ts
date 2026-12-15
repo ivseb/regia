@@ -7,7 +7,7 @@ import { test, expect, type Page, type Response } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import { PASSWORD, apiAs, call, login, scegli, uniq } from "./fixtures";
-import { reteFerma } from "./fixtures";
+import { expectNoHorizontalScroll, reteFerma } from "./fixtures";
 
 // axe-core (come a11y.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -136,7 +136,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   // Il suo portale: il nome del fornitore, la frase sul perimetro, solo l'applicazione affidata.
   await expect(sp).toHaveURL(/\/fornitore$/);
   await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
-  await expect(sp.getByText("Vedete solo le applicazioni che l'azienda vi ha affidato.")).toBeVisible();
+  await expect(sp.getByText("Qui trovate gli incarichi personali e le applicazioni affidate alla vostra azienda.")).toBeVisible();
   const table = sp.getByTestId("applicazioni-affidate");
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table).toContainText(appName);
@@ -191,4 +191,65 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
 
   expect(outside, "chiamate fuori dal perimetro del fornitore").toEqual([]);
   await ctx.close();
+});
+
+test("incarico personale a termine, riconsegna e rapporto approvato sul change", async ({ page, browser, baseURL }) => {
+  await login(page, "admin");
+  const tag = Date.now().toString(36);
+  const app = `AT${tag.toUpperCase()}`;
+  const person = `Chiara ${tag}`;
+  const email = `tester-${tag}@demo.test`;
+  const supplier = await call(page.request, "POST", "/api/v1/suppliers", { name: `Laboratorio ${tag}` });
+  const inv = await call(page.request, "POST", `/api/v1/suppliers/${supplier.id}/members`, { email, display_name: person, mode: "invite" });
+  await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: `codice;nome;criticita\n${app};Contratti ${tag};alta\n` });
+  const change = await call(page.request, "POST", "/api/v1/changes", { class: "Normale", title: `Nuovo mandato ${tag}`, applications: [app] });
+  const security = await call(page.request, "POST", "/api/v1/security-tests", { kind: "audit", applications: [app], scope: "Istruzioni interne riservate" });
+  const ctx = await browser.newContext({ baseURL });
+  try {
+    const sp = await ctx.newPage();
+    await call(sp.request, "POST", `/api/v1/auth/invitations/${inv.link.path.split("/").pop()}/accept`, { display_name: person, password: PASSWORD });
+    await call(sp.request, "POST", "/api/v1/auth/login", { email, password: PASSWORD });
+    const mfa = await call(sp.request, "POST", "/api/v1/auth/mfa/setup");
+    await call(sp.request, "POST", "/api/v1/auth/mfa/setup/confirm", { code: totp(mfa.secret) });
+    await page.goto(`/sicurezza/test/${security.key}`);
+    const work = page.getByTestId("security-work");
+    await work.getByText("Affida il test a una persona").click();
+    await scegli(work.getByRole("combobox").first(), { value: inv.member_id });
+    await scegli(work.getByRole("combobox").nth(1), new RegExp(change.key));
+    await work.locator("input[type=datetime-local]").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16));
+    await work.getByLabel("Perimetro e attività richieste").fill("Controllo documentale dei mandati di prova");
+    await work.getByLabel("Materiali autorizzati").fill("Estratto anonimizzato, campione 1–3");
+    await expect(work.getByRole("button", { name: "Conferisci incarico" })).toBeDisabled();
+    await work.getByRole("checkbox").check();
+    await work.getByRole("button", { name: "Conferisci incarico" }).click();
+    await expect(work.getByTestId("security-work-record")).toContainText(person);
+    await sp.goto("/fornitore");
+    const mine = sp.getByTestId("supplier-security-work");
+    await expect(mine).toContainText("Estratto anonimizzato");
+    await expect(mine).not.toContainText("Istruzioni interne riservate");
+    await expect(mine).not.toContainText(change.key);
+    await mine.getByRole("button", { name: "Prendi in carico" }).click();
+    await mine.getByLabel("Rapporto da consegnare").fill("Campioni verificati con esito positivo.");
+    await sp.setViewportSize({ width: 375, height: 820 });
+    await expectNoHorizontalScroll(sp);
+    await sp.screenshot({ path: "test-results/schermate/fornitori/incarico-375.png", fullPage: true });
+    await mine.getByRole("button", { name: "Consegna rapporto" }).click();
+    await mine.getByRole("button", { name: "Conferma l’invio definitivo" }).click();
+    await expect(mine).toContainText("Rapporto consegnato");
+    await page.reload();
+    await work.getByRole("button", { name: "Approva rapporto" }).click();
+    await work.getByRole("button", { name: "Conferma e collega al change" }).click();
+    await expect(work).toContainText("Rapporto approvato");
+    await page.goto(`/e/${change.key}`);
+    const reports = page.getByTestId("supplier-reports");
+    await reports.getByText(/Rapporto consegnato/).click();
+    await expect(reports.getByText("Campioni verificati con esito positivo.")).toBeVisible();
+    await reports.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/schermate/fornitori/evidenza-1400.png" });
+    await sp.reload();
+    await expect(sp.getByRole("heading", { name: `Laboratorio ${tag}` })).toBeVisible();
+    await expect(mine).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
 });

@@ -193,3 +193,16 @@ Le sezioni si scelgono e si ordinano in Configurazione → DevSecOps → Rilasci
 **Genera la certificazione** congela i dati in una versione numerata, con impronta SHA-256 e autore. Le versioni precedenti restano consultabili. La genera il release manager o chi configura il DevSecOps. Serve almeno un rilascio, arrivato dalla pipeline o pianificato. Se nel rilascio non ci sono elementi, o il change non ha una richiesta, Regia chiede conferma prima di generare. Se nel Gate di rilascio un controllo è collegato alla certificazione o ai test, la generazione crea anche l'evidenza automatica per la conformità.
 
 Dettagli tecnici: [sviluppo/commit-elementi.md](sviluppo/commit-elementi.md).
+
+## Condividere il piano e verificare una sostituzione
+
+In **Rilasci → Pianificazione** cerca nome, versione, ambiente, change o chiave di lavoro. Apri **Contenuto e dipendenze** e copia l'indirizzo. I parametri `vista=pianificazione`, `filtro` e `piano` riaprono il piano filtrato e la stessa anteprima, nei limiti dei permessi di chi legge.
+
+- **Previsti dal piano** mostra il perimetro di lavoro deciso in pianificazione.
+- **Inclusione confermata** richiede la distinta della pipeline o un'attestazione valida per la dichiarazione ricevuta. Le due colonne possono contenere la stessa chiave.
+- **Esclusi o rimossi** comprende le assenze da una distinta completa e gli elementi tolti dal piano. L'assenza del collegamento lascia l'inclusione da verificare.
+- Verifica le dipendenze ancora aperte, la finestra e i conflitti segnalati. Dall'anteprima puoi aprire il [fascicolo CAB](change.md) se il change è collegato e la funzione è attiva.
+
+Nel pannello dei rilasci leggi separatamente lo storico dell'arrivo, la versione oggi in esercizio e la verifica per una nuova installazione. Esempio con due componenti di CHG-6, gateway 3.10.0 e polizze 7.6.0. Se dopo un arrivo riuscito di gateway 3.10.0 la produzione riporta 3.9.0, una versione su due è ancora in esercizio. Il gateway risulta sostituito. Occorre la causale del change prima di parlare di rollback.
+
+Verifica il nuovo artefatto anche quando il tag è rimasto uguale. I confronti usano digest o commit se disponibili. Le prove precedenti restano consultabili. Prima di una nuova installazione riesamina test, UAT e attestazioni per l'artefatto da distribuire. I risultati esterni mostrati come superati nel pannello devono riguardare lo stesso change, applicazione e versione. La decisione di autorizzazione segue la politica di gate configurata.

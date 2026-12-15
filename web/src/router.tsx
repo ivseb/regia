@@ -419,12 +419,30 @@ const changeCalendarRoute = createRoute({
 const RilasciPannello = lazyRouteComponent(() => import("./pages/devsecops/RilasciPannello"), "RilasciPannello");
 const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
 const RELEASE_STATI = ["planned", "published", "released", "production", "cancelled"];
+const CabDesk = lazyRouteComponent(() => import("./pages/cab/CabDesk"), "CabDesk");
+const cabDeskRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change/cab", component: CabDesk });
+const cabSessionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/change/cab/sedute/$id",
+  component: function CabMeeting() {
+    const { id } = cabSessionRoute.useParams();
+    return <MeetingPage key={id} id={id} cab />;
+  },
+});
+const cabFileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/change/cab/fascicolo/$ref",
+  component: lazyRouteComponent(() => import("./pages/cab/CabFile"), "CabFile"),
+});
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; rilascio?: string; giorno?: string } => {
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; rilascio?: string; giorno?: string; vista?: "pianificazione"; filtro?: string; piano?: string } => {
     const str = testo;
     return {
+      vista: s.vista === "pianificazione" ? "pianificazione" : undefined,
+      filtro: str(s.filtro),
+      piano: str(s.piano),
       elenco: vero(s.elenco),
       rilascio: str(s.rilascio),
       app: str(s.app),
@@ -443,7 +461,7 @@ const releasesRoute = createRoute({
     const search = releasesRoute.useSearch();
     const navigate = releasesRoute.useNavigate();
     const elenco = search.elenco || search.change || search.ambiente || search.stato || search.app || search.pianifica;
-    if (!elenco) return <RilasciPannello aperto={search.rilascio} />;
+    if (!elenco) return <RilasciPannello aperto={search.rilascio} planning={search.vista === "pianificazione"} filter={search.filtro} selected={search.piano} />;
     return <ReleasesPage search={search} onSearch={(next) => navigate({ search: { ...next, elenco: true }, replace: true })} />;
   },
 });
@@ -454,6 +472,7 @@ const decisioniGateRoute = createRoute({
   component: lazyRouteComponent(() => import("./pages/DecisioniGate"), "DecisioniGatePage"),
 });
 const devsecopsRoutes = [
+  cabDeskRoute, cabSessionRoute, cabFileRoute,
   releasesRoute,
   decisioniGateRoute,
   releaseRoute,

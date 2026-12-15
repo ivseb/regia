@@ -298,7 +298,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	out.Active.Config = []engine.ConfigMineArea{}
 	if err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		if out.Active.CVEOnly, err = cveFocus(ctx, tx, p); err != nil {
+		if out.Active.CVEOnly, out.Active.CVEFeatures, err = cveFocus(ctx, tx, p); err != nil {
 			return err
 		}
 		if out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID); err != nil {

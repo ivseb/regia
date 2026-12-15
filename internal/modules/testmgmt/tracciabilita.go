@@ -71,6 +71,15 @@ type node struct {
 
 // Traceability costruisce la matrice del progetto.
 func (s *Service) Traceability(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, f TraceFilter) (*Matrix, error) {
+	pr, err := s.TraceabilityScope(ctx, tx, actor, projectRef)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildMatrix(ctx, tx, Ref{ID: pr.ID, Key: pr.Key, Title: pr.Title}, f, &actor)
+}
+
+// TraceabilityScope verifica l'accesso alla matrice e al suo CSV senza costruire le righe.
+func (s *Service) TraceabilityScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string) (*engine.Element, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -81,7 +90,7 @@ func (s *Service) Traceability(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if pr.TypeKey != ProjectType {
 		return nil, engine.NotFound("project", "", "progetto inesistente")
 	}
-	return s.buildMatrix(ctx, tx, Ref{ID: pr.ID, Key: pr.Key, Title: pr.Title}, f, &actor)
+	return pr, nil
 }
 
 // buildMatrix costruisce la matrice senza controllare chi chiede: lo fa il chiamante (Traceability, o il

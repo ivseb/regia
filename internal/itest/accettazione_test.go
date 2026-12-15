@@ -299,6 +299,9 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if only := list(qa.do("GET", "/api/v1/projects/"+pk+"/traceability?uncovered=true", nil, http.StatusOK)["rows"]); len(only) != 1 {
 		t.Fatalf("solo non coperti: %d", len(only))
 	}
+	assertChannel(t, admin, pk, qa, "trace", true)
+	assertChannel(t, admin, pk, ref, "trace", false)
+	ref.do("GET", "/api/v1/projects/"+pk+"/traceability.csv", nil, http.StatusForbidden)
 	csv := qa.raw("/api/v1/projects/"+pk+"/traceability.csv", http.StatusOK)
 	lines := strings.Split(strings.TrimSpace(csv), "\n")
 	if len(lines) != 4 || !strings.Contains(lines[0], "Requisito funzionale") || !strings.Contains(lines[0], "Esito accettazione") ||

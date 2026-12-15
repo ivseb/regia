@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { call, createTenant, expectNoHorizontalScroll, login, reteFerma } from "./fixtures";
+import { scegli, call, createTenant, expectNoHorizontalScroll, login, reteFerma } from "./fixtures";
 
 async function sandbox(page:Page, prefix:string) {
   const tenant = prefix+"-"+randomUUID().slice(0,12);
@@ -131,7 +131,19 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
   const act="/api/v1/admin/impersonation";
   const me=async()=> (await call(api,"GET","/api/v1/me")).active_tenant;
   try {
-    await call(api,"PUT",profile,{scope:"group",group_id:group});
+    await page.goto("/configurazione/moduli");
+    const panel=page.getByTestId("cve-profile");
+    const trigger=panel.getByRole("combobox");
+    await scegli(trigger.first(),"Gruppo pilota");
+    const apply=panel.getByRole("button",{name:"Applica profilo"});
+    await expect(apply).toBeDisabled();
+    await scegli(trigger.last(),"Sicurezza applicativa");
+    await panel.getByTestId("feature-cab").check();
+    await expect(panel.getByTestId("feature-changes")).toBeChecked();
+    await panel.getByTestId("feature-changes").uncheck();
+    await expect(panel.getByTestId("feature-cab")).not.toBeChecked();
+    await apply.click();
+    await expect(panel).toContainText("Profilo salvato");
     expect((await me()).cve_only).toBeFalsy();
     const faults:string[]=[];
     page.on("response",response=>{
@@ -152,6 +164,14 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
     await reteFerma(page);
     expect(faults).toEqual([]);
     await call(api,"DELETE",act);
+    await call(api,"PUT",profile,{scope:"group",group_id:group,features:["releases"]});
+    await call(api,"POST",act,{member_id,read_only:true});
+    await page.goto("/rilasci");
+    await reteFerma(page);
+    await expect(page).toHaveURL(/\/rilasci/);
+    await expect(page.locator("main")).toContainText("Rilasci");
+    expect(faults).toEqual([]);
+    await call(api,"DELETE",act);
     await call(api,"DELETE","/api/v1/admin/groups/"+group+"/members/"+member_id);
     await call(api,"POST",act,{member_id,read_only:true});
     expect((await me()).cve_only).toBeFalsy();
@@ -160,4 +180,37 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
     await call(api,"PUT",profile,{scope:"off"});
     await restore();
   }
+});
+
+test("Ingressi alternativi · richiesta minima e ripresa senza AI o doppioni",async({page})=>{
+  const {only,restore}=await sandbox(page,"ingressi");
+  try {
+    await only("demand");
+    await page.goto("/richieste/nuova");
+    await page.getByTestId("request-minimal").check();
+    const form=page.locator("main form").last();
+    await form.locator("input[required]").first().fill("Aggiornare le quietanze");
+    await form.locator("textarea").first().fill("Mostrare le imposte separate sul riepilogo di pagamento.");
+    await form.locator("button.btn-primary").last().click();
+    await expect(page).toHaveURL(/\/e\//);
+    await only("projects");
+    const start=async()=>{
+      await page.goto("/progetti/nuovo");
+      await page.getByTestId("toggle-resume").click();
+      const f=page.getByTestId("project-resume");
+      await f.locator("input").first().fill("Tariffe e rinnovi annuali");
+      await f.locator("input").last().fill("PMO-2026-009");
+      await f.locator("textarea").fill("Revisione del calcolo dei premi approvata dalla direzione commerciale");
+      await f.getByText("Verifica se il progetto esiste").click();
+      return f;
+    };
+    const f=await start();
+    await f.getByText("Crea dal riferimento").click();
+    await expect(page).toHaveURL(/\/e\//);
+    const key=new URL(page.url()).pathname.split("/").pop()!;
+    const again=await start();
+    await expect(again.getByRole("link")).toContainText(key);
+    await expect(again.getByText("Crea dal riferimento")).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  } finally {await restore()}
 });

@@ -87,6 +87,33 @@ export function ObjectAccess({ member }: { member?: string }) {
                   );
                 })}
               </dl>
+              <details className="my-1 border-t border-hair py-1 text-[13px]" data-testid="object-access-channels">
+                <summary className="cursor-pointer py-1 font-semibold text-accent">{t("casa.accessObject.details")}</summary>
+                <dl className="m-0 divide-y divide-hair">
+                  {Object.entries(row.channels).map(([key, d]) => (
+                    <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
+                      <dt className="font-medium">{t(`casa.accessObject.channel.${key}` as Key)}</dt>
+                      <dd className="m-0">
+                        {d.reason !== "na" && <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>}
+                        {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {!!row.fields.length && <>
+                  <h3 className="mb-1 mt-2 text-[13px] font-semibold">{t("casa.accessObject.fields")}</h3>
+                  <dl className="m-0 divide-y divide-hair">
+                    {row.fields.map(({ key, name, visible, write: d }) => (
+                      <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
+                        <dt>{name}{!visible && <span className="text-muted"> · {t("casa.accessObject.hiddenField")}</span>}</dt>
+                        <dd className="m-0"><strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
+                          {t(`casa.accessObject.reason.${d.reason}` as Key)}{d.detail && ` · ${d.detail}`}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>}
+              </details>
               {!!row.sources.length && <small className="text-muted">{t("casa.accessObject.sources")} · {row.sources.join(" · ")}</small>}
             </article>
           ))}

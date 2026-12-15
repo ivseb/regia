@@ -1,3 +1,4 @@
+import { useMeetingApi } from "../../cabSessionApi";
 // Correggere una decisione di comitato registrata per errore (verifica di usabilità, G11). Prima
 // dell'approvazione del verbale la correggono il presidente o il segretario; dopo, il verbale non cambia e
 // il presidente registra una rettifica, un atto nuovo che rimanda alla decisione. In entrambi i casi la
@@ -9,7 +10,7 @@ import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
-import { comitatiApi, cleanConditions, type AgendaItemMore, type ConditionInput, type Correction, type MeetingMore } from "../../comitatiApi";
+import { cleanConditions, type AgendaItemMore, type ConditionInput, type Correction, type MeetingMore } from "../../comitatiApi";
 import { CondizioniInput, emptyCondition } from "./CondizioniInput";
 
 export const OUTCOME_KEYS: Record<string, Key> = {
@@ -51,6 +52,7 @@ export function CorrezioniStoria({ it }: { it: AgendaItemMore }) {
 
 /** «Correggi la decisione…» (o «Rettifica la decisione…» dopo il verbale) con il modulo che si apre. */
 export function CorreggiDecisione({ m, it, onDone }: { m: MeetingMore; it: AgendaItemMore; onDone: (m: MeetingMore) => void }) {
+  const comitatiApi=useMeetingApi();
   const t = useT();
   const rect = m.status === "minuted";
   const current = lastRectification(it)?.outcome ?? it.outcome ?? "";

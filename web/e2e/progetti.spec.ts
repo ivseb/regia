@@ -1,7 +1,7 @@
 // Progetti (replica/progetti.md): richiesta approvata che diventa progetto, Panoramica del PM, tabella dei
 // work package, «Nuovo progetto» misto e telefono senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { scegli, advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 /** Richiesta con due impatti, approvata dallo sponsor: nel tenant demo diventa da sola un progetto. */
@@ -102,4 +102,22 @@ test("telefono: Panoramica e tabella senza scorrimento orizzontale", async ({ pa
   await page.goto("/progetti");
   await expect(page.getByRole("list", { name: "Progetti" })).toBeVisible();
   await expectNoHorizontalScroll(page);
+});
+
+test("Riconciliazione · due aree, stesso lavoro e totali invariati",async({page,playwright,baseURL})=>{
+  const {key}=await approvedRequestWithImpacts(playwright,baseURL!,"Copertura condivisa");
+  await login(page,"admin");
+  const {project}=await call(page.request,"GET","/api/v1/demand/requests/"+key+"/project");
+  await page.goto("/e/"+project.key+"?scheda=panoramica");
+  const trace=page.getByTestId("project-trace");
+  await trace.locator("summary").click();
+  await expect(trace).toContainText("2 pacchetti");
+  const total=await trace.locator("strong").first().innerText();
+  await scegli(trace.getByRole("combobox").first(),{index:1});
+  const remove=trace.getByRole("button",{name:/Scollega/});
+  await expect(remove).toBeVisible();
+  await expect(trace.locator("strong").first()).toHaveText(total);
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect(trace.locator("strong").first()).toHaveText(total);
 });

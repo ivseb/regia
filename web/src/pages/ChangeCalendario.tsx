@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarioChangeApi, type CalChange, type CalMeeting, type ChangeCalendar } from "../calendarioChangeApi";
 import { MonthCalendar, monthRange, ymd, type CalendarEvent, type CalendarTone } from "../components/MonthCalendar";
+import { pathOn } from "../modules";
 import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { crumbs } from "../crumbs";
@@ -25,7 +26,9 @@ export function ChangeCalendarPage() {
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const me=useMe().data;
+  const cab=pathOn(me,"/change/cab"), releases=pathOn(me,"/rilasci");
+  const perms = me?.active_tenant?.permissions ?? [];
   const canEdit = perms.some((p) => ["*", "tenant.admin", "devsecops.admin"].includes(p));
   const canCreate = useCanCreateChange();
   // ⌘K → «Nuovo change» arriva qui con ?nuovo=1 e il riquadro già aperto.
@@ -37,7 +40,7 @@ export function ChangeCalendarPage() {
   });
   const { from, to } = monthRange(month);
   const cal = useQuery({ queryKey: ["change-calendar", from, to], queryFn: () => calendarioChangeApi.calendar(from, to) });
-  const data = cal.data;
+  const data = useMemo(() => cal.data && ({...cal.data, can_plan: releases && cal.data.can_plan, meetings:cab ? cal.data.meetings : [], releases:releases ? cal.data.releases : []}),[cal.data,cab,releases]);
   const conflicted = useMemo(() => new Set((data?.conflicts ?? []).flatMap((c) => c.changes)), [data]);
   const classLabel = (c: string) => (c ? t(`calendario.class.${c as "standard" | "normale" | "emergenza"}`) : t("calendario.class.none"));
 
@@ -62,7 +65,7 @@ export function ChangeCalendarPage() {
         label: `${fmtTime(m.scheduled_at)} ${m.body}`,
         title: t("calendario.meetingTitle", { body: m.body, when: fmtDateTime(m.scheduled_at) }),
         tone: "muted",
-        onSelect: () => nav({ to: "/governance/sedute/$id", params: { id: m.id } }),
+        onSelect: () => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } }),
       });
     }
     for (const r of data.releases ?? []) {
@@ -108,7 +111,8 @@ export function ChangeCalendarPage() {
           data ? (
             <span className="flex flex-wrap items-start gap-2">
               {canCreate && !creating && <BottoneNuovoChange onClick={() => setCreating(true)} />}
-              <BottonePianifica canPlan={!!data.can_plan} />
+              {releases && <BottonePianifica canPlan={!!data.can_plan} />}
+              {cab && <Link to="/change/cab" className="btn no-underline">{t("rilasci.desk.cab")}</Link>}
             </span>
           ) : undefined
         }
@@ -226,7 +230,7 @@ function AgendaList({ data, classLabel, conflicted }: { data: ChangeCalendar; cl
       at: m.scheduled_at,
       key: `m-${m.id}`,
       node: (
-        <button type="button" className="cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/governance/sedute/$id", params: { id: m.id } })}>
+        <button type="button" className="cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } })}>
           {m.body}
         </button>
       ),

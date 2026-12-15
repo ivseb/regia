@@ -48,6 +48,8 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 Controlla indirizzo, gruppo e ruolo. Il video si ferma su **Invita** e chiude il modulo senza generare un collegamento. Se devi davvero invitare una persona, consegna il collegamento monouso solo al destinatario.
 
+Per controllare un singolo elemento, cerca la sua chiave in [Accesso a un oggetto](../simula-utente.md). Apri **Allegati, export e campi** per i dettagli. Prima di spostare una persona, prova il trasferimento in [Identità aziendale](../identita-aziendale.md#simulare-ingresso-trasferimento-e-uscita).
+
 **Passo 6. La scheda Ruoli.**
 - I ruoli di sistema (Editor, Auditor, Amministratore di processo, Finanza…) non si modificano: si duplicano e si cambia la copia. Il ruolo vale per una persona o per un intero gruppo.
 - Esempio: **Finanza** prepara i budget e vede le tariffe.
@@ -118,9 +120,9 @@ Per una verifica indipendente separa consegna e verifica in due passi. Nel secon
 
 ### 5. Verifica il portale come Luca
 
-In **Simula un utente** cerca Luca Neri, leggi la scheda e scegli **Entra come Luca Neri**. Confronta il menu e le azioni del [portale Business](02-richieste.md) con i suoi ruoli effettivi. La barra identifica la persona simulata.
+In **Simula un utente** cerca Luca Neri, leggi la scheda e scegli **Vedi come · sola lettura**. Confronta il menu e le azioni del [portale Business](02-richieste.md) con i suoi ruoli effettivi. La barra identifica la persona simulata.
 
-**Le operazioni sono reali.** Usa dati di prova per il collaudo. Il registro distingue chi esegue la simulazione e chi è simulato. Con **Torna …** ritrovi la piena operatività di Admin.
+Per compiere operazioni reali torna prima al tuo account e scegli **Opera come Luca Neri**. Usa dati di prova per il collaudo. Il registro distingue chi esegue la simulazione e chi è simulato. Con **Torna …** ritrovi la piena operatività di Admin.
 
 ![Ruoli di Luca prima di entrare in simulazione](img/11-amministrazione.it.jpg)
 

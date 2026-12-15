@@ -203,3 +203,20 @@ Nella demo le fasi e i pulsanti sono in italiano anche con l'interfaccia in ingl
 ## Capitolo successivo
 
 [Capitolo 3: Portafoglio e budget](03-portafoglio-budget.md): la richiesta entra in graduatoria con le altre e il budget non basta per tutto.
+
+## Partire da poche informazioni
+
+In **Nuova richiesta** seleziona **Richiesta essenziale**. Inserisci il titolo e descrivi il risultato desiderato. Il referente proposto sei tu e puoi cambiarlo. Puoi allegare il materiale di partenza se hai il permesso. Verifica gli eventuali campi obbligatori dell’organizzazione e salva. Se l’allegato fallisce, apri la scheda già creata e riprova da lì per evitare duplicati.
+
+## Confrontare le risposte comuni
+
+Nel modello collega una domanda al dato del dossier con lo stesso significato e un tipo compatibile. Le voci locali senza un collegamento esplicito conservano la risposta propria. Apri **Valutazioni**, controlla la versione e la fonte e scegli **Solo differenze e dati mancanti**. Torna a tutte le domande per completare quelle locali. Decide il referente previsto dal processo. Se un dato cambia dopo la decisione, il referente rivede la valutazione e registra la motivazione.
+
+| Esempio da adattare al proprio modello | Dato da riutilizzare se già configurato | Verifica specifica |
+|---|---|---|
+| Privacy | Trattamento di dati personali | Finalità e conservazione |
+| Sicurezza | Utilizzo del cloud | Controlli del fornitore |
+| Architettura | Applicazione interessata | Adeguatezza dell’integrazione |
+| Infrastruttura | Utilizzo del cloud | Ambiente e capacità richiesti |
+
+Questi esempi servono al confronto con i questionari aziendali. Gli abbinamenti disponibili dipendono dai campi configurati. Un dato presente nel dossier non implica l’approvazione della valutazione.

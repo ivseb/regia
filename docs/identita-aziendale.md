@@ -4,6 +4,17 @@ Guida per chi amministra un'organizzazione in Regia. In questa configurazione è
 
 Si configura in **Configurazione → Persone e accessi → Identità aziendale**. Serve il permesso «Amministrare l'organizzazione».
 
+## Simulare ingresso, trasferimento e uscita
+
+In **Identità aziendale → Simula un cambio di gruppo** cerca una persona attiva con account. Le persone dei fornitori usano [incarichi individuali](test-sicurezza.md#incarichi-esterni) e non partecipano alla simulazione di gruppo.
+
+1. Per un ingresso scegli solo **Entra in**. Per un’uscita scegli solo **Esce da**. Per un trasferimento compila entrambi.
+2. Puoi provare un gruppo aziendale già mappato oppure una voce **Ipotesi**. In quest’ultimo caso Regia simula la mappatura su un gruppo locale senza collegare la directory.
+3. Premi **Simula variazione**. Controlla i permessi acquisiti e persi, i ruoli di origine, le assegnazioni che restano e il numero di incarichi sugli oggetti prima e dopo. Se la variazione lascerebbe l’organizzazione senza amministratore, compare un avviso.
+4. Per un oggetto preciso confronta la situazione attuale in [Accesso a un oggetto](simula-utente.md). Controllala di nuovo dopo un eventuale allineamento effettivo.
+
+La simulazione applica le regole di allineamento in una transazione annullata al termine. Non salva appartenenze, non invia inviti e non modifica la sessione. L’uscita da un gruppo può lasciare diritti diretti o derivati da altre appartenenze. La sospensione dell’account è una decisione distinta.
+
 ## Il modello in breve
 
 - **L'ingresso passa dall'OIDC dell'IdP.** L'accesso unico si configura una volta per l'istanza, con le variabili `REGIA_OIDC_*` (vedi [esercizio](sviluppo/esercizio.md)). Con `REGIA_OIDC_ONLY=true` la password resta solo agli amministratori di piattaforma, per le emergenze.

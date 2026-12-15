@@ -3,6 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-sicurezza-test";
 
 export default {
+  "configurazione.audit.action.sectest.supplier.assign": "Security test assigned to supplier",
+  "configurazione.audit.action.sectest.supplier.take": "Security assignment accepted",
+  "configurazione.audit.action.sectest.supplier.return": "Supplier report submitted",
+  "configurazione.audit.action.sectest.supplier.approve": "Supplier report approved",
+  "configurazione.audit.action.sectest.supplier.revoke": "Security assignment revoked",
   "configurazione.audit.action.sectest.setup": "Security tests set up",
   "configurazione.audit.action.sectest.create": "Security test requested",
   "configurazione.audit.action.sectest.update": "Security test changed",

@@ -2,6 +2,7 @@
 // decide l'IdP. Creazione al primo accesso OIDC, claim dei gruppi, mappatura esplicita dei
 // gruppi dell'IdP sui gruppi di Regia e token SCIM. Le regole stanno in
 // internal/platform/admin/idp.go; guida in docs/identita-aziendale.md.
+import { AdminGroupPreview } from "./AdminGroupPreview";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ export function IdentityTab() {
   return (
     <div className="flex max-w-[860px] flex-col gap-7 px-4 py-4 md:px-7">
       <p className="m-0 text-muted">{t("identita.intro")}</p>
+      <AdminGroupPreview mappings={x.groups} />
       {!x.oidc.enabled && <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("identita.oidcOff")}</p>}
       {x.all_members_roles.length > 0 && (
         <p className="m-0 border-l-2 border-danger pl-3 text-[12.5px]" role="note">

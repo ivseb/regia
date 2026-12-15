@@ -117,10 +117,14 @@ func (s *Server) linkableRisks(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+func canExportRiskRegister(actor engine.Actor) bool {
+	return actor.Has("element.read") && engine.CanReadType(actor, risk.RiskType)
+}
+
 func (s *Server) risksCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.csvDownload(w, r, p, "registro-rischi", func(tx pgx.Tx, buf io.Writer) error {
 		// L'esportazione è del registro: serve la lettura dei rischi, non basta esserne coinvolti.
-		if !engine.CanReadType(actorOf(r, p), risk.RiskType) {
+		if !canExportRiskRegister(actorOf(r, p)) {
 			return engine.ErrForbidden
 		}
 		reg, err := s.risk.Risks(r.Context(), tx, actorOf(r, p), riskFilter(r))

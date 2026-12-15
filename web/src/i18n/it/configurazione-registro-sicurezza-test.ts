@@ -2,6 +2,11 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.audit.action.sectest.supplier.assign": "Incarico di sicurezza affidato al fornitore",
+  "configurazione.audit.action.sectest.supplier.take": "Incarico di sicurezza preso in carico",
+  "configurazione.audit.action.sectest.supplier.return": "Rapporto del fornitore consegnato",
+  "configurazione.audit.action.sectest.supplier.approve": "Rapporto del fornitore approvato",
+  "configurazione.audit.action.sectest.supplier.revoke": "Incarico di sicurezza revocato",
   "configurazione.audit.action.sectest.setup": "Test di sicurezza preparati",
   "configurazione.audit.action.sectest.create": "Test di sicurezza richiesto",
   "configurazione.audit.action.sectest.update": "Test di sicurezza modificato",

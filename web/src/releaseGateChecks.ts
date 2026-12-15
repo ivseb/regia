@@ -2,10 +2,10 @@ import type { ReleaseGate, ReleaseGateItem, ReleaseGateReply } from "./gateApi";
 import type { Componente, Rilascio } from "./pannelliApi";
 import type { ArrivedEnv, ReleaseDetail } from "./rilasciApi";
 
-export function releaseDestinations(c: Pick<Componente, "installed" | "waiting">) {
+export function releaseDestinations(c: Pick<Componente, "installed" | "waiting" | "replaced">) {
   const targets = new Map<string, { environment?: string; installed: boolean }>();
   for (const installed of [true, false]) {
-    for (const name of installed ? c.installed : c.waiting) {
+    for (const name of installed ? c.installed : [...c.waiting, ...(c.replaced ?? []).map(r => r.environment)]) {
       const environment = name.trim();
       const key = environment.toLowerCase();
       if (key && !targets.has(key)) targets.set(key, { environment, installed });

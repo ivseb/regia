@@ -165,6 +165,8 @@ Dopo il video, ripeti il percorso sui tuoi dati.
 
 ## Per approfondire
 
+Per affidare una verifica a un fornitore, segui [Incarichi esterni](../test-sicurezza.md#incarichi-esterni). L’incarico personale ha una scadenza e il rapporto approvato resta disponibile sul change.
+
 - [DevSecOps: i pannelli](../devsecops.md)
 - [Vulnerabilità: dal triage al rilascio](../vulnerabilita.md)
 - [Prepara le vulnerabilità](../prepara-vulnerabilita.md)

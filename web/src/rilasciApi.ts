@@ -164,6 +164,8 @@ export type AssetReleaseInput = {
 };
 
 export type ReleaseDetail = {
+  dependencies?: { source: string; key: string; state: string; done: boolean }[];
+  conflicts?: { kind: string; message: string }[];
   office?: boolean;
   change_managers?: string[];
   operations?: string[];
@@ -287,6 +289,7 @@ export type ArrivedEnv = {
   release_id: string | null;
   current: boolean;
   replaced_by: string | null;
+  artifact_changed?: boolean;
   replaced_at: string | null;
   /** L'installazione è stata dismessa: lì non gira più niente. */
   retired_at?: string | null;

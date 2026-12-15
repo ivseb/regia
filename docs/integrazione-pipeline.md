@@ -1,5 +1,7 @@
 # Pipeline di CI
 
+Per collegare test e qualità alla versione esatta, verificare una specifica API o recuperare gli eventi dopo una sospensione, consulta [Prove, specifiche API e recupero delle pipeline](prove-artefatti.md).
+
 Come collegare la pipeline a Regia, passo passo: inviare SBOM e analisi delle vulnerabilità, chiedere il gate prima del rilascio, mandare i risultati dei test, e lasciare che Regia rilanci l'analisi quando serve. Regia non esegue build né scansioni: legge quello che la pipeline produce.
 
 La strada consigliata, per **tutti** i sistemi di CI, è il comando `regia-ci`: riconosce da solo il sistema (GitHub Actions, Gitea Actions, GitLab CI, Jenkins, Azure DevOps, Bitbucket Pipelines, CircleCI), ricava repository, commit, ramo, tag e versione, e fa gli invii. Per ogni sistema c'è un involucro sottile e un esempio completo nella cartella [`ci/`](../ci/README.md) del repository di Regia. Le strade sono tre, dalla più semplice:

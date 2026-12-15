@@ -1,8 +1,11 @@
 import { EntitySelect, Select } from "../select";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { CabContext, cabSession, useMeetingApi } from "../cabSessionApi";
+import { pathOn } from "../modules";
+import { CabEvidence } from "./cab/CabFile";
+import { useContext, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
+import { api, call, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
@@ -14,7 +17,7 @@ import type { Key } from "../i18n/core";
 import { fmtDate, loc } from "../i18n/format";
 import { PortfolioTabs } from "./portafoglio-ui";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { comitatiApi, type AgendaItemMore, type ConditionInput, type MeetingMore } from "../comitatiApi";
+import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../comitatiApi";
 import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/SedutaAzioni";
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
@@ -23,7 +26,7 @@ import { AvvisoConflitto, ContestoPunto, RiepilogoConflitti, puntiConConflitto, 
 import { EsitiScopo, IntestazioneScopo, TipoPunto, esitoScopo, groupByPurpose, purposeOf, showHeads } from "./cab/AgendaPerScopo";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
-import { derogheApi } from "../derogheApi";
+import { derogheApi, type RatifyItem } from "../derogheApi";
 import { CampiPrenotabile, campiAgendaDi, campiAgendaInput } from "./agenda/CampiPrenotabile";
 import { FinestreOrgano } from "./agenda/FinestreOrgano";
 import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
@@ -314,9 +317,11 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
   );
 }
 
-function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void }) {
+export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void }) {
   const t = useT();
   const nav = useNavigate();
+  const portfolioApi = useMeetingApi();
+  const cab = useContext(CabContext);
   const qc = useQueryClient();
   // L'organo di cui la persona è segretario (o presidente), non il primo dell'elenco (verifica per compiti, ondata 2).
   const meId = useMe().data?.active_tenant?.member_id;
@@ -333,7 +338,7 @@ function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void 
       qc.invalidateQueries({ queryKey: ["meetings"] });
       qc.invalidateQueries({ queryKey: ["bodies"] });
       onDone();
-      nav({ to: "/governance/sedute/$id", params: { id: m.id } });
+      nav({ to: cab ? "/change/cab/sedute/$id" : "/governance/sedute/$id", params: { id: m.id } });
     },
   });
   const sel = bodies.find((b) => b.id === body);
@@ -387,11 +392,13 @@ function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void 
   );
 }
 
-function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string) => void }) {
+export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const people = useQuery({ queryKey: ["members"], queryFn: api.members });
-  const catalog = useQuery({ queryKey: ["bodies"], queryFn: portfolioApi.bodies }).data;
+  const portfolioApi = useMeetingApi();
+  const cab = useContext(CabContext);
+  const catalog = useQuery({ queryKey: ["bodies", ...(cab ? ["cab"] : [])], queryFn: portfolioApi.bodies }).data;
   const kinds = catalog?.kinds ?? {};
   const [groups, setGroups] = useState<Record<string, boolean>>(() => Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])));
   const [name, setName] = useState(body?.name ?? "");
@@ -664,13 +671,24 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
 // Dettaglio della seduta
 // ---------------------------------------------------------------------------
 
-export function MeetingPage({ id }: { id: string }) {
+export function MeetingPage({ id, cab = false }: { id:string; cab?:boolean }) {
+  return <CabContext.Provider value={cab}><Session id={id} cab={cab}/></CabContext.Provider>;
+}
+
+function Session({ id, cab }: { id: string; cab:boolean }) {
   const t = useT();
+  const portfolioApi = useMeetingApi();
   const qc = useQueryClient();
-  const mt = useQuery({ queryKey: ["meeting", id], queryFn: () => comitatiApi.meeting(id) });
+  const key = ["meeting", id, ...(cab ? ["cab"] : [])];
+  const mt = useQuery({ queryKey: key, queryFn: () => portfolioApi.meeting(id) });
   const [mode, setMode] = useState<"" | "edit" | "start" | "cancel">("");
   const set = (m: MeetingDetail) => {
-    qc.setQueryData(["meeting", id], m);
+    qc.setQueryData(key, m);
+    qc.invalidateQueries({queryKey:["cab-file"]});
+    qc.invalidateQueries({queryKey:["cab-inbox"]});
+    qc.invalidateQueries({queryKey:["to-ratify"]});
+    qc.invalidateQueries({queryKey:["change"]});
+    qc.invalidateQueries({queryKey:["todo"]});
     qc.invalidateQueries({ queryKey: ["meetings"] });
     qc.invalidateQueries({ queryKey: ["bodies"] });
     qc.invalidateQueries({ queryKey: ["search"] });
@@ -678,6 +696,7 @@ export function MeetingPage({ id }: { id: string }) {
     qc.invalidateQueries({ queryKey: ["element"] });
   };
   const status = useMutation({ mutationFn: (s: MeetingStatus) => portfolioApi.meetingStatus(id, s), onSuccess: set });
+  const compose = useMutation({mutationFn: () => cabSession.compose(id), onSuccess:set});
   if (mt.error) return <div className="p-4 md:p-7"><ErrorNote error={mt.error} /></div>;
   if (!mt.data) return null;
   const m: MeetingMore = mt.data;
@@ -724,6 +743,12 @@ export function MeetingPage({ id }: { id: string }) {
             </span>
           </span>
         )}
+        {cab && <div className="flex flex-wrap items-center gap-3">
+          <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
+          {m.can_manage && (m.status === "planned" || m.status === "convened") && <button className="btn" disabled={compose.isPending} onClick={() => compose.mutate()}>{t("rilasci.desk.compose")}</button>}
+          {!m.quorum.reached && <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>}
+          <ErrorNote error={compose.error} />
+        </div>}
         <ErrorNote error={status.error} />
         <SedutaPannello key={`${m.scheduled_at}|${m.title}|${m.location}|${m.link}`} m={m} mode={mode} setMode={setMode} onDone={set} />
       </div>
@@ -751,7 +776,7 @@ export function MeetingPage({ id }: { id: string }) {
             })()}
             {m.can_manage && m.status !== "minuted" && m.status !== "cancelled" && <Proposals m={m} onDone={set} />}
           </section>
-          <PrenotazioniSeduta meetingId={id} />
+          {!cab && <PrenotazioniSeduta meetingId={id} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Attendance m={m} onDone={set} />
@@ -772,8 +797,12 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
   // Un membro del comitato ha un ruolo sulla richiesta: prima di registrare si chiede conferma (F24); non blocca.
   const [ask, setAsk] = useState<string | null>(null);
   const conflicts = it.conflicts ?? [];
+  const portfolioApi = useMeetingApi();
+  const me = useMe();
+  const file = it.type === "change" && pathOn(me.data,"/change/cab") && ["cab","cab_emergency","cab_emergenza"].includes(m.body_kind);
+  const [version,setVersion] = useState<string>();
   const decide = useMutation({
-    mutationFn: (decision: string) => comitatiApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : [], conflicts.length > 0),
+    mutationFn: (decision: string) => portfolioApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : [], conflicts.length > 0, version),
     onSuccess: (data) => {
       setMode(null);
       setAsk(null);
@@ -783,13 +812,14 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
   });
   const attempt = (decision: string) => (conflicts.length > 0 ? setAsk(decision) : decide.mutate(decision));
   const remove = useMutation({ mutationFn: () => portfolioApi.removeItem(m.id, it.key), onSuccess: onDone });
-  const canDecide = m.can_decide && m.status === "held" && !it.outcome;
+  const canDecide = m.can_decide && m.status === "held" && !it.outcome && (!file || !!version);
   // Dopo il verbale vale l'ultima rettifica (G11): il punto del verbale resta com'era.
   const rect = lastRectification(it);
   const outcome = rect?.outcome ?? it.outcome;
   const good = outcome?.startsWith("approved");
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3">
+      {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
       <div className="flex items-start gap-3">
         <span className="w-6 shrink-0 font-mono text-[15px] font-bold tabular">{n}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -913,6 +943,7 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
 
 function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const t = useT();
+  const portfolioApi=useMeetingApi();
   const [ref, setRef] = useState("");
   // C39: dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
   const [added, setAdded] = useState<string | null>(null);
@@ -983,6 +1014,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
 }
 
 function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
+  const portfolioApi=useMeetingApi();
   const t = useT();
   const save = useMutation({
     mutationFn: (p: { member_id: string; present: boolean }) => portfolioApi.attendance(m.id, [p]),
@@ -1027,6 +1059,7 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
 }
 
 function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
+  const portfolioApi=useMeetingApi();
   const t = useT();
   const [text, setText] = useState(m.minutes ?? m.minutes_draft);
   const [dirty, setDirty] = useState(false);
@@ -1137,10 +1170,11 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
 }
 
 /** Le decisioni che l'organo ha preso fuori seduta e che aspettano la ratifica (sola lettura: si ratifica in seduta). */
-function DaRatificare({ bodyId }: { bodyId: string }) {
+export function DaRatificare({ bodyId, cab=false }: { bodyId: string; cab?:boolean }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["to-ratify", bodyId], queryFn: () => derogheApi.toRatify(bodyId) });
+  const q = useQuery({ queryKey: ["to-ratify", bodyId, cab], queryFn: () => cab ? call<{items:RatifyItem[]}>("GET", "/devsecops/cab/bodies/"+bodyId+"/to-ratify") : derogheApi.toRatify(bodyId) });
   const items = q.data?.items ?? [];
+  if (q.error) return <ErrorNote error={q.error}/>;
   if (q.isPending || items.length === 0) return null;
   return (
     <section className="mt-2 flex flex-col gap-1 border-l-2 border-accent pl-3" aria-label={t("deroghe.ratifica.title", { count: items.length })} data-testid="organo-da-ratificare">
@@ -1149,7 +1183,7 @@ function DaRatificare({ bodyId }: { bodyId: string }) {
         {items.map((it) => (
           <li key={it.element_id} className="flex flex-wrap gap-x-2">
             <span className="font-mono text-[12.5px]">{it.numbers.length ? it.numbers.join(", ") : it.element_key}</span>
-            <span>{it.subject || it.element_title}</span>
+            {cab ? <Link to="/e/$key" params={{key:it.element_key}}>{it.element_title}</Link> : <span>{it.subject || it.element_title}</span>}
             <span className="text-muted">{it.steps.map((s) => t("deroghe.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) })).join("; ")}</span>
           </li>
         ))}

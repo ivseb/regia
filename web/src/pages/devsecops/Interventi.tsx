@@ -11,7 +11,7 @@ import { pannelliApi, type Intervento, type StatoIntervento } from "../../pannel
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { AssegnaRilievo } from "./Assegna";
-import { cveOnly } from "../../modules";
+import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 import { CicloOperativo } from "../vulnerabilita/CicloOperativo";
 import { sampleDeadline, scheduleConflict } from "../../vulnOperations";
@@ -81,7 +81,8 @@ export function dettaglioIntervento(i: Intervento): string {
 }
 
 export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
-  const only = cveOnly(useMe().data);
+  const me = useMe().data;
+  const only = !featureOn(me, i.state === "ready" ? "releases" : "operations");
   const assegna = i.finding_ids.length ? <AssegnaRilievo ids={i.finding_ids} /> : null;
   if (i.state === "decided") return null;
   if (only || i.state === "nofix") return assegna;
@@ -96,7 +97,7 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
 }
 
 function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }) {
-  const only = cveOnly(useMe().data);
+  const only = !featureOn(useMe().data,"releases");
   const quante = stato === "nofix" || stato === "decided" ? tr("pannelli.vul.col.quante") : tr("pannelli.vul.col.chiude");
   return (
     <table className="tab-schede" data-testid={`interventi-${stato}`}>
@@ -161,7 +162,7 @@ const PRIME = 40;
 export type InterventiSearch = { app?: string; tutte?: boolean };
 
 export function InterventiPage({ search, onSearch }: { search: InterventiSearch; onSearch: (s: InterventiSearch) => void }) {
-  const only = cveOnly(useMe().data);
+  const only = !featureOn(useMe().data,"operations");
   const { origine, setOrigine } = useOrigine({ chiave: "regia.vulnerabilita.origine", soloPagina: !!search.app });
   const [view, setView] = useState<"work" | "release" | "decisions">("work");
   const [intere, setIntere] = useState<StatoIntervento[]>([]);

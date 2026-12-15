@@ -18,6 +18,15 @@ Nei gruppi di lavoro le CVE di due servizi diversi contano due volte. Una riga p
 
 La vista iniziale comprende alte e critiche, le correzioni disponibili, i rilievi del codice e le vulnerabilità sfruttate. Per questo una media con una correzione pronta è già visibile. **Anche medie e basse** include gli altri interventi. La scelta vale per i gruppi di lavoro. Aprendo una CVE si vedono tutti i servizi e le installazioni in cui compare, anche quando provieni da un filtro più ristretto.
 
+### Assegnare un caso con un ticket esterno
+
+1. In **Per CVE** apri la vulnerabilità e individua il servizio interessato. Nella colonna del team scegli **Definisci incarico** anche se manca un piano di lavoro. Se il titolare è assente o ci sono più candidati la scelta rimane esplicita.
+2. Seleziona un titolare e un sostituto diversi e attivi. Descrivi l’azione verificabile, ad esempio «Confermare con il fornitore la finestra di installazione della versione 1.2.3». Se disponibili, indica il ticket o il change esterno con codice o collegamento HTTPS privo di credenziali, parametri e frammenti.
+3. Confermando, il titolare prende in carico il singolo rilievo. Il sostituto rimane un riferimento e non subentra automaticamente. Regia registra la revisione e lascia invariato il sistema esterno.
+4. Se una riassegnazione collettiva cambia il titolare o una persona non è più attiva, verifica l’incarico e aggiornalo. In caso di modifica contemporanea ricarica la scheda prima di decidere.
+
+Per risalire dal rilascio alle CVE ancora presenti, consulta [Prove per artefatto e recupero degli invii](prove-artefatti.md).
+
 ### Verificare un ambiente
 
 1. Apri **Installazioni con analisi recente**. Controlla versione, ambiente e ora dell'ultimo deploy riuscito. L'elenco esclude gli ambienti ignorati, temporanei e dismessi.

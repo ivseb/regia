@@ -24,6 +24,18 @@ Le fasi si possono rinominare in Configurazione → Processi come ogni altro pro
 - **Esecutore:** chi lavora al test dalla parte di chi lo esegue.
 - Registrare i rilievi serve il permesso sulle vulnerabilità (chi fa sicurezza); chiedere o modificare un test, quello di scrittura. Chi amministra l'organizzazione può tutto, sempre.
 
+## Incarichi esterni
+
+Per affidare un controllo a una persona esterna servono un test aperto e un change accessibile con almeno un’applicazione in comune. Chi gestisce i fornitori invita il destinatario in **Configurazione → Fornitori e affidamenti**. La persona attiva il proprio account e il secondo fattore.
+
+1. Chi gestisce la sicurezza o amministra l’organizzazione apre il test e seleziona **Incarichi esterni → Affida il test a una persona**.
+2. Seleziona destinatario e change. Indica la scadenza in ora locale, entro 366 giorni, il perimetro e gli eventuali estratti testuali autorizzati. Verifica i contenuti prima di confermare. Escludi credenziali, segreti e dati personali superflui.
+3. Nel portale **I miei test di sicurezza** il destinatario seleziona **Prendi in carico**. Con **Consegna rapporto** e la conferma finale invia un testo che resta invariato. Un collega della stessa società non vede l’incarico.
+4. Sul test, il responsabile interno legge il rapporto. **Approva rapporto** lo collega al change con autore dell’approvazione e data. Può approvarlo anche dopo la scadenza se la consegna era avvenuta in tempo. Per richiedere una nuova versione revoca l’incarico ancora in attesa di approvazione e creane uno nuovo.
+5. Sul change, chi ha il permesso di sicurezza e legge entrambi gli elementi ritrova il documento in **Rapporti di sicurezza approvati**. Il rapporto è un’evidenza. L’esito del test e la decisione sul change restano espliciti.
+
+L’incarico concede soltanto il perimetro, i materiali riportati e il proprio rapporto. Non apre la scheda del test, gli allegati interni, il change o le vulnerabilità. Eventuali affidamenti applicativi separati restano indipendenti. Il servizio verifica a ogni apertura e operazione il destinatario, la scadenza, lo stato degli elementi e il collegamento applicativo. **Revoca incarico** chiude l’accesso. Alla scadenza, all’approvazione o alla conclusione del test il portale smette di mostrare quei contenuti. Il registro traccia conferimento, presa in carico, consegna, approvazione e revoca senza riportare i testi condivisi.
+
 ## I rilievi
 
 Dal test, nella fase «In esecuzione» o «Concluso», si registrano più rilievi in una volta. Per ognuno: titolo, gravità, descrizione e, se serve, l'applicazione (quando il test ne prova più d'una). Regia dà un riferimento (per esempio PT-2026-14-F01, dal codice del fornitore) e crea le vulnerabilità, con scadenza dalla politica dell'organizzazione e responsabile secondo il team dell'applicazione.

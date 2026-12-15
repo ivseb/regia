@@ -51,6 +51,11 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await expect(nota).toContainText(`Dato «Usa il cloud ${sfx}» di ${p.key}`);
   await expect(page.getByText("«»")).toHaveCount(0);
   await expect(page.getByTestId("dossier-differenza")).toHaveCount(0);
+  const confronto = page.getByTestId("dossier-confronto");
+  await expect(confronto).toContainText("1 risposte allineate");
+  await confronto.getByRole("button").click();
+  await expect(nota).toHaveCount(0);
+  await confronto.getByRole("button").click();
   await foto(page, "dossier-precompilata");
 
   // Si conclude; poi il dato cambia e la valutazione diventa «da rivedere».
@@ -66,6 +71,9 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   const banner = page.getByTestId("valutazione-da-rivedere");
   await expect(banner).toContainText("Da rivedere");
   await expect(banner).toContainText(`Usa il cloud ${sfx}`);
+  await expect(confronto).toContainText("1 da verificare");
+  await confronto.getByRole("button").click();
+  await expect(nota).toBeVisible();
   await foto(page, "dossier-da-rivedere");
 
   await banner.getByTestId("revisit-nota").fill("Il cloud resta per l'archivio storico: la valutazione vale ancora.");

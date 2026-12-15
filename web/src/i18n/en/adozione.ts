@@ -2,7 +2,15 @@ import type { Source } from "../types";
 
 export default {
   "adozione.title": "Start with vulnerabilities",
-  "adozione.intro": "The CVE profile shows vulnerabilities, environments and connections to people with CVE access. It hides other workflows and suspends direct access to release, change, security testing and operations workflows. Roles and ingestion stay unchanged. Administrators retain the full menu.",
+  "adozione.intro": "The profile limits navigation to vulnerabilities, pipeline setup and selected workflows. Existing permissions still apply. Ingestion continues and administrators keep full navigation.",
+  "adozione.chooseFeatures": "Which other features should be available?",
+  "adozione.featureExplanation": "Clear all choices to focus on CVEs only. CAB requires changes. Disabling changes disables CAB as well.",
+  "adozione.feature.inventory": "Environments and inventory",
+  "adozione.feature.releases": "Releases and gates",
+  "adozione.feature.changes": "Changes and calendar",
+  "adozione.feature.cab": "CAB meetings",
+  "adozione.feature.security_tests": "Security tests",
+  "adozione.feature.operations": "Operational actions",
   "adozione.scope": "Who uses the CVE profile",
   "adozione.off": "Nobody · regular menu",
   "adozione.group": "Pilot group",

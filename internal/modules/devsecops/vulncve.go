@@ -194,6 +194,8 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // CVEDetail è una CVE: ogni finding (tutti gli stadi), le dichiarazioni di triage e dove
 // l'utente può dichiarare.
 type CVEDetail struct {
+	Handoffs  map[string]Handoff `json:"handoffs"`
+	CanAssign bool               `json:"can_assign"`
 	CVERow
 	Aliases    []string    `json:"aliases"`
 	Items      []VulnItem  `json:"items"`
@@ -334,6 +336,10 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	d.CanAssign = canAct(actor)
+	if d.Handoffs, err = handoffs(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
 	if err := vulnWhere(ctx, tx, d.Items); err != nil {

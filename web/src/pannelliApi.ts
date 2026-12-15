@@ -128,6 +128,7 @@ export type Immagine = { service_id: string; service: string; application_ref: s
 export type Aggiornamenti = { items: AggiornamentiServizio[]; images: Immagine[] };
 
 export type Componente = {
+  replaced?: { environment: string; version:string; since: string; release_id?: string }[];
   service_id: string;
   service: string;
   application_ref: string | null;

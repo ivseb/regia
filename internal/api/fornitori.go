@@ -30,6 +30,7 @@ import (
 // e lavora, ma non chiude le critiche né segna falsi positivi (devsecops.reservedFor).
 
 func (s *Server) supplierRoutes(mux *http.ServeMux) {
+	s.supplierSecurityRoutes(mux)
 	// Gestione: chi amministra l'organizzazione o DevSecOps.
 	mux.HandleFunc("GET /api/v1/suppliers", inTenant(s.listSuppliers))
 	mux.HandleFunc("POST /api/v1/suppliers", inTenant(s.createSupplier))
@@ -53,6 +54,7 @@ func (s *Server) supplierRoutes(mux *http.ServeMux) {
 
 // supplierExact sono i percorsi esatti consentiti a un fornitore, con il metodo.
 var supplierExact = map[string][]string{
+	"/api/v1/supplier-portal/security-work":           {http.MethodGet},
 	"/api/v1/health":                                  {http.MethodGet},
 	"/api/v1/me":                                      {http.MethodGet},
 	"/api/v1/me/account":                              {http.MethodGet},
@@ -82,6 +84,9 @@ func supplierAllowed(method, path string) bool {
 		return slices.Contains(ms, method)
 	}
 	switch {
+	case method == http.MethodPost && strings.HasPrefix(path, "/api/v1/supplier-portal/security-work/"):
+		id, action, ok := strings.Cut(strings.TrimPrefix(path, "/api/v1/supplier-portal/security-work/"), "/")
+		return ok && engine.IsUUID(id) && (action == "take" || action == "return")
 	case strings.HasPrefix(path, "/api/v1/auth/"):
 		return true // accesso, uscita, secondo fattore, inviti, recupero della password
 	case strings.HasPrefix(path, "/api/v1/me/mfa"):

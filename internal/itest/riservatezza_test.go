@@ -97,6 +97,10 @@ func TestRiservatezza(t *testing.T) {
 		if !strings.Contains(string(raw), contains) {
 			t.Fatalf("manca %s in %s", contains, raw)
 		}
+		channels := e.obj(person["channels"])
+		if e.obj(channels["download"])["allowed"] != read || e.obj(channels["upload"])["allowed"] != write {
+			t.Fatalf("diagnosi allegati: %v", channels)
+		}
 		fileStatus, _, fileBody := u.get(download)
 		if (fileStatus == http.StatusOK) != read || (strings.Contains(string(fileBody), "prova accesso allegato")) != read {
 			t.Fatalf("accesso file %s atteso %v, ottenuto %d", u.member, read, fileStatus)
@@ -107,6 +111,7 @@ func TestRiservatezza(t *testing.T) {
 		}
 	}
 	diagnose(lettore, true, false, "")
+	lettore.upload("/api/v1/elements/"+rKey+"/attachments", "vietato.txt", []byte("prova"), "", http.StatusForbidden)
 	diagnose(altro, true, true, "")
 	// Prima: tutti vedono tutto. Il lettore segue la richiesta (per le notifiche).
 	lettore.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusOK)
@@ -124,6 +129,18 @@ func TestRiservatezza(t *testing.T) {
 	}
 	diagnose(lettore, false, false, "")
 	diagnose(altro, false, false, "")
+	altro.upload("/api/v1/elements/"+rKey+"/attachments", "vietato.txt", []byte("prova"), "", http.StatusNotFound)
+	diagnose(gruppo, true, false, "Comitato riservato")
+	var child string
+	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return tx.QueryRow(e.ctx, `select id from groups where parent_id=$1`, grp).Scan(&child)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.admin.do("DELETE", "/api/v1/admin/groups/"+child+"/members/"+gruppo.member, nil, http.StatusNoContent)
+	diagnose(gruppo, false, false, "")
+	gruppo.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusNotFound)
+	e.admin.do("POST", "/api/v1/admin/groups/"+child+"/members", map[string]any{"member_id": gruppo.member}, http.StatusNoContent)
 	diagnose(gruppo, true, false, "Comitato riservato")
 	diagnose(e.admin, true, true, "")
 	// La figlia eredita; l'elenco si cambia solo sulla radice.

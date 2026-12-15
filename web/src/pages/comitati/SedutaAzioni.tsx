@@ -1,3 +1,4 @@
+import { useMeetingApi } from "../../cabSessionApi";
 // Le azioni sulla seduta (verifica di usabilità, G10): «Modifica» per data, ora, luogo e collegamento
 // finché è pianificata o convocata; «Inizia la seduta» e «Annulla la seduta…» chiedono conferma, e
 // l'annullamento la motivazione. Ordine del giorno e presenze restano quando la seduta si sposta.
@@ -6,7 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { comitatiApi, type MeetingMore } from "../../comitatiApi";
+import { type MeetingMore } from "../../comitatiApi";
 import { useMe } from "../../shell";
 
 type Mode = "" | "edit" | "start" | "cancel";
@@ -44,6 +45,7 @@ export function SedutaAzioni({ m, mode, setMode, convene, pending }: { m: Meetin
 
 /** Il modulo aperto da SedutaAzioni: modifica, conferma dell'inizio o annullamento con il perché. */
 export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; mode: Mode; setMode: (m: Mode) => void; onDone: (m: MeetingMore) => void }) {
+  const comitatiApi=useMeetingApi();
   const t = useT();
   const [title, setTitle] = useState(m.title);
   const [when, setWhen] = useState(localInput(m.scheduled_at));

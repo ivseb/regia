@@ -1,16 +1,20 @@
 import { EntitySelect } from "../select";
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../api";
-import { pathVisible } from "../modules";
+import { pathOn, pathVisible } from "../modules";
 import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
 import { tr as t } from "../i18n/core";
 import { Select } from "../select";
-import type { ReleaseDetail, ReleaseItem } from "../rilasciApi";
+import { rilasciApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../rilasciApi";
+import { BottonePianifica } from "./devsecops/BottonePianifica";
+import { FinestraRilascio } from "./devsecops/FinestraRilascio";
 
 type Plan = {
+  window?: Finestra;
+  change?: string;
   id: string;
   version: string;
   name: string;
@@ -388,9 +392,12 @@ export function PlanBar({
     </section>
   );
 }
-export function PlanOverview() {
-  const { plans, error } = useScope();
-  const [q, set] = useState("");
+export function PlanOverview({ filter = "", selected }: { filter?: string; selected?: string }) {
+  const { plans, error, manage } = useScope();
+  const me = useMe();
+  const navigate = useNavigate({ from: "/rilasci" });
+  const result = plans.filter(p => [label(p), p.change, ...p.keys].join(" ").toLowerCase().includes(filter.toLowerCase().trim()));
+  const preview = useQuery({ queryKey: ["release", selected], queryFn: () => rilasciApi.release(selected!), enabled: !!selected && result.some(p => p.id === selected) });
   return (
     <div className="flex min-w-0 flex-col gap-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -398,18 +405,18 @@ export function PlanOverview() {
           type="search"
           aria-label={t("rilasci.scope.type")}
           className="field min-w-0 max-w-md flex-auto"
-          value={q}
+          value={filter}
           placeholder={t("rilasci.scope.type")}
-          onChange={(e) => set(e.target.value)}
+          onChange={e => navigate({ search: { vista: "pianificazione", filtro: e.target.value || undefined }, replace: true })}
         />
-        <Link className="btn no-underline" to="/delivery/backlog">
+        {manage !== undefined && <BottonePianifica canPlan={manage} />}
+        {pathVisible(me.data, "/delivery/backlog") && <Link className="btn no-underline" to="/delivery/backlog">
           {t("rilasci.scope.backlog")}
-        </Link>
+        </Link>}
       </div>
       <ErrorNote error={error} />
-      {!plans.length && <p>{t("rilasci.scope.nothing")}</p>}
-      {plans
-        .filter((p) => label(p).toLowerCase().includes(q.trim().toLowerCase()))
+      {!result.length && <p>{t("rilasci.scope.nothing")}</p>}
+      {result
         .map((p) => (
           <article
             key={p.id}
@@ -431,19 +438,21 @@ export function PlanOverview() {
                 {p.team}
                 {p.name && " · " + p.version}
               </div>
+              <FinestraRilascio f={p.window} change={p.change} />
+              <Link className="block text-sm" to="/rilasci" search={{ vista:"pianificazione", filtro:filter || undefined, piano: selected === p.id ? undefined : p.id }} aria-expanded={selected === p.id}>{t(selected === p.id ? "rilasci.scope.close" : "rilasci.desk.content")}</Link>
             </div>
             <div>
               <div className="mb-1 text-xs text-muted">
                 {t("rilasci.scope.ready")}
               </div>
-              <progress
+              {p.keys.length > 0 && <progress
                 className="h-2 w-full accent-[var(--accent)]"
                 aria-label={t("rilasci.scope.ready")}
                 max={p.keys.length || 1}
                 value={p.done}
-              />
+              />}
               <div className="mt-1 text-sm">
-                {t("rilasci.scope.total", { done: p.done, n: p.keys.length })}
+                {p.keys.length ? t("rilasci.scope.total", { done: p.done, n: p.keys.length }) : t("rilasci.desk.empty")}
               </div>
             </div>
             <Link
@@ -453,10 +462,35 @@ export function PlanOverview() {
             >
               {t("rilasci.scope.manage")} →
             </Link>
+            {selected === p.id && <div className="col-span-full min-w-0 border-t border-hair pt-3" data-testid="plan-content">
+              <ErrorNote error={preview.error} />
+              {preview.data && <ScopeContents d={preview.data} />}
+            </div>}
           </article>
         ))}
     </div>
   );
+}
+
+export function ScopeContents({ d }: { d: ReleaseDetail }) {
+  const me = useMe();
+  const planned = d.items.filter(i => d.plan?.status === "planned" || i.manual?.planned);
+  const included = d.items.filter(i => i.proof === "manifest" || i.proof === "attested");
+  const excluded = [...new Set([...d.items.filter(i => i.proof === "absent").map(i => i.key),
+    ...(d.removed ?? []).filter(i => !d.items.some(item => item.key === i.key)).map(i => i.key)])];
+  return <div className="flex min-w-0 flex-col gap-2 text-sm [overflow-wrap:anywhere]">
+    {!d.items.length && <p className="m-0 text-muted">{t(d.hidden ? "rilasci.desk.hidden" : "rilasci.desk.empty")}</p>}
+    {(!!d.items.length || !!excluded.length) && <div className="grid gap-3 sm:grid-cols-3">
+      {([["rilasci.desk.planned", planned.map(i => i.key)], ["rilasci.desk.included", included.map(i => i.key)], ["rilasci.desk.excluded", excluded]] as const).map(([label, keys]) =>
+        <div key={label}><b>{t(label)} · {keys.length}</b><div className="flex flex-wrap gap-2">{keys.map(key =>
+          <Link key={key} to="/e/$key" params={{ key }}>{key}</Link>)}</div></div>)}
+    </div>}
+    {!!d.dependencies?.length && <div><b>{t("rilasci.desk.dependencies")}</b>
+      {d.dependencies.map(x => <div key={x.source + x.key}>{x.source} → <Link to="/e/$key" params={{key:x.key}}>{x.key}</Link> · <span className={x.done ? "text-ok" : "text-flag"}>{x.state}</span></div>)}
+    </div>}
+    {d.conflicts?.map((c,i) => <p key={i} className="m-0 text-flag">{c.message}</p>)}
+    {pathOn(me.data,"/change/cab") && d.plan?.change?.element_key && <Link to="/change/cab/fascicolo/$ref" params={{ref:d.plan.change.element_key}}>{t("rilasci.desk.file")} · {d.plan.change.number}</Link>}
+  </div>;
 }
 
 export function ScopeSummary({ d }: { d: ReleaseDetail }) {
@@ -495,8 +529,15 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
           </button>
         )}
       </div>
+      {d.arrived?.some(a => a.replaced_by) && <div className="text-flag" data-testid="release-reconfirm">
+        {d.arrived.filter(a => a.replaced_by).map(a => <div key={a.environment}>
+          {a.environment} · {d.release.version} → {a.replaced_by}{a.artifact_changed && " · " + t("rilasci.desk.artifactChanged")}
+        </div>)}
+        {t("rilasci.desk.recheck")}
+      </div>}
+      <ScopeContents d={d} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <div>
+        {!!d.items.length && <><div>
           <div className="text-muted">{t("rilasci.scope.ready")}</div>
           <b>{t("rilasci.scope.total", { done, n: d.items.length })}</b>
           <progress
@@ -511,7 +552,7 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
             {t(planned ? "rilasci.scope.todo" : "rilasci.scope.yes")}
           </div>
           <b>{planned ? pending.length : verified + " / " + d.items.length}</b>
-        </div>
+        </div></>}
         <div>
           <div className="text-muted">
             {t(planned ? "rilasci.scope.technical" : "rilasci.scope.where")}

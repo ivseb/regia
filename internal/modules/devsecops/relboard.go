@@ -18,14 +18,15 @@ import (
 
 // RelComponent è un componente di un rilascio: da quale versione a quale, con le vulnerabilità e le prove.
 type RelComponent struct {
-	ServiceID string  `json:"service_id"`
-	Service   string  `json:"service"`
-	AppRef    *string `json:"application_ref"`
-	App       *string `json:"application"`
-	ReleaseID string  `json:"release_id"`
-	From      string  `json:"from"`
-	To        string  `json:"to"`
-	State     string  `json:"state"` // candidate | approved | published
+	Replaced  []Replacement `json:"replaced,omitempty"`
+	ServiceID string        `json:"service_id"`
+	Service   string        `json:"service"`
+	AppRef    *string       `json:"application_ref"`
+	App       *string       `json:"application"`
+	ReleaseID string        `json:"release_id"`
+	From      string        `json:"from"`
+	To        string        `json:"to"`
+	State     string        `json:"state"` // candidate | approved | published
 	// Before e After: critiche e alte; nil se la versione non è mai stata analizzata.
 	Before *int       `json:"before"`
 	After  *int       `json:"after"`
@@ -39,6 +40,15 @@ type RelComponent struct {
 	Planned string `json:"planned"`
 	// Downgrade: la versione è più vecchia di quella che gira in produzione (R9): è un ritorno indietro.
 	Downgrade bool `json:"downgrade"`
+}
+
+// Replacement indica un arrivo riuscito seguito da una versione differente.
+// La causale dell'installazione successiva richiede una verifica separata.
+type Replacement struct {
+	Environment string    `json:"environment"`
+	Version     string    `json:"version"`
+	Since       time.Time `json:"since"`
+	ReleaseID   string    `json:"release_id,omitempty"`
 }
 
 // RelProof è una prova della versione: scan, tests, quality, review.
@@ -314,7 +324,10 @@ func (b *boardService) component(v boardVersion, tests bool) RelComponent {
 		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}
 	for _, r := range b.Running {
 		switch {
-		case !strings.EqualFold(r.Version, v.Version):
+		case r.Version != v.Version || changedArtifact(r.Digest, v.Digest, r.Commit, v.Commit):
+			if r.Production && slices.Contains(v.RecordedEnvs, r.Env) {
+				c.Replaced = append(c.Replaced, Replacement{Environment: r.Env, Version: r.Version, Since: r.Since, ReleaseID: r.ReleaseID})
+			}
 			if r.Production && c.From == "" {
 				c.From = r.Version
 			}
@@ -325,7 +338,7 @@ func (b *boardService) component(v boardVersion, tests bool) RelComponent {
 		}
 	}
 	for _, w := range b.Waiting {
-		if w.Production && strings.EqualFold(w.Version, v.Version) {
+		if w.Production && w.Version == v.Version {
 			c.Waiting = append(c.Waiting, w.Env)
 		}
 	}
@@ -461,7 +474,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 	}
 	for _, p := range ps {
-		c := p.b.component(p.v, tests[key+"|"+deref(p.b.AppID)])
+		c := p.b.component(p.v, tests[key+"|"+deref(p.b.AppID)+"|"+p.v.Version])
 		c.Planned = planned[c.ServiceID]
 		g.Components = append(g.Components, c)
 		if c.After == nil || c.Before == nil {
@@ -537,7 +550,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 	// Chi non è ancora installato in produzione: il nome serve a dire «manca l'installazione di …».
 	var pending []string
 	for _, c := range g.Components {
-		if len(c.Installed) == 0 {
+		if len(c.Installed) == 0 && len(c.Replaced) == 0 {
 			pending = append(pending, c.Service)
 		}
 	}
@@ -626,16 +639,22 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 	if err != nil {
 		return nil, err
 	}
-	// I risultati delle prove arrivati per change, dagli strumenti di test.
-	rows, err := tx.Query(ctx, `select distinct c.id::text, coalesce(s.application_element_id::text, '') from changes c
+	// Solo i risultati completi e positivi della stessa versione sostengono
+	// il riepilogo. La politica del gate resta indipendente da questa vista.
+	rows, err := tx.Query(ctx, `select c.id::text,s.application_element_id::text,s.release from changes c
 		join test_sets s on s.tenant_id = c.tenant_id and (s.change_number = c.number or s.change_number = any(c.aliases))
-		where c.id = any($1::uuid[])`, ids)
+		left join test_set_items i on i.tenant_id=s.tenant_id and i.test_set_id=s.id
+   where c.id = any($1::uuid[]) and s.application_element_id is not null and s.release<>''
+    and test_origin_counts(s.origin,s.application_element_id) and not test_set_superseded(s.origin,s.source_key)
+   group by c.id,s.application_element_id,s.release
+   having bool_and(i.id is not null and i.status in ('passed','na') and s.acceptance_status in ('none','signed'))
+       and bool_or(i.status='passed')`, ids)
 	if err != nil {
 		return nil, err
 	}
 	tests := map[string]bool{}
-	var cid, app string
-	if _, err := pgx.ForEachRow(rows, []any{&cid, &app}, func() error { tests[cid+"|"+app] = true; return nil }); err != nil {
+	var cid, app, version string
+	if _, err := pgx.ForEachRow(rows, []any{&cid, &app, &version}, func() error { tests[cid+"|"+app+"|"+version] = true; return nil }); err != nil {
 		return nil, err
 	}
 	return buildGroups(board, changes, tests, plans, s.now()), nil

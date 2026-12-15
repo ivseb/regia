@@ -100,3 +100,26 @@ test("l'ultima di 61 destinazioni è bloccata e la riprova ripete solo il lotto 
   await expect(page.getByTestId("gate-riprova")).toHaveCount(0);
   expect(sizes.sort((a, b) => a - b)).toEqual([1, 1, 60]);
 });
+
+test("CHG-6 separa l'arrivo storico dalla versione corrente e dalla nuova verifica", async ({page}) => {
+  const group = release("CHG-6", []);
+  const gateway=group.components[0];
+  gateway.to="3.10.0";
+  gateway.elsewhere=["QA"];
+  gateway.replaced=[{environment:"prod",version:"3.9.0",since:"2026-12-11T09:00:00Z"}];
+  group.components.push({...gateway,service_id:"2",service:"polizze",to:"7.6.0",installed:["prod"],elsewhere:[],replaced:[]});
+  await setup(page,[group]);
+  await page.route("**/api/v1/devsecops/gate/release", async route=>{
+    const {items}:{items:ReleaseGateItem[]}=route.request().postDataJSON();
+    await route.fulfill({json:{items:items.map(x=>outcome(x,!x.installed))}});
+  });
+  await page.goto("/rilasci");
+  await expect(page.getByTestId("stato-rilascio")).toContainText("1 su 2");
+  const history=page.getByTestId("rilascio-sostituito");
+  await expect(history).toContainText("3.10.0");
+  await expect(history).toContainText("3.9.0");
+  await expect(history).toContainText("UAT");
+  await expect(page.getByTestId("rilascio")).toContainText("QA");
+  await expect(page.getByTestId("rilascio")).toContainText("Autorizzazione mancante per CHG-6");
+  await page.screenshot({path:"test-results/chg-6-sostituzione.png",fullPage:true});
+});

@@ -100,6 +100,11 @@ func (s *Server) deadlinesQueue(w http.ResponseWriter, r *http.Request, p *auth.
 // bodyToRatify: le decisioni prese dall'organo fuori seduta e non ancora ratificate (sola lettura).
 func (s *Server) bodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if cabPath(r) {
+			if err := requireCAB(r.Context(), tx, r.PathValue("id"), true); err != nil {
+				return nil, err
+			}
+		}
 		a := actorOf(r, p)
 		if _, err := s.gov.Bodies(r.Context(), tx, a, true); err != nil {
 			return nil, err
@@ -112,6 +117,15 @@ func (s *Server) bodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		// seduta entra comunque, perché va ratificato (governance/agenda.go).
 		items := []governance.RatifyItem{}
 		for _, it := range all {
+			if cabPath(r) {
+				var cabItem bool
+				if err := tx.QueryRow(r.Context(), `select exists(select 1 from elements e join element_types t on t.id=e.type_id and t.tenant_id=e.tenant_id where e.id=$1 and e.deleted_at is null and t.key in ('change','change_model'))`, it.ElementID).Scan(&cabItem); err != nil {
+					return nil, err
+				}
+				if !cabItem {
+					continue
+				}
+			}
 			ok, err := s.eng.CanRead(r.Context(), tx, a, it.ElementID)
 			if err != nil {
 				return nil, err

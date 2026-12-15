@@ -34,4 +34,27 @@ La certificazione del rilascio mostra anche il fascicolo del change: classe, ris
 ## Cosa serve sapere
 
 - I nomi delle fasi non vanno cambiati nell'organizzazione: Regia li usa per muovere il change da sé.
-- Il catalogo dei modelli standard non è in questo modulo: finché non c'è, nessun change segue un modello valido e l'autorizzazione passa dal responsabile.
+- Il catalogo dei modelli standard è in **Configurazione → Change → Modelli**. Dal CAB puoi aprirlo e verificare la condizione del modello. Una bozza o un modello sospeso non autorizzano il passaggio.
+
+## Come preparare una decisione del CAB
+
+Apri **CAB e sedute** dal calendario dei change o dalla pagina dei rilasci. Il percorso `/change/cab` richiede Change e CAB attivi. Funziona anche con Demand disattivato. Gli organi, i componenti, i voti, i verbali e le regole di quorum restano quelli configurati nell'organizzazione. I comitati di portafoglio restano nel loro percorso.
+
+1. Dalla scheda del change scegli **Fascicolo CAB**. Se sei tra i partecipanti, trovi i punti ancora aperti anche in **Da fare → Fascicoli da esaminare in CAB**. La seduta mostra lo stesso fascicolo accanto alla decisione.
+2. Controlla classe, rischio, responsabili, scadenze, finestra, conflitti, strategia di ritorno e motivazioni. Per ogni versione guarda le prove disponibili, le firme UAT richieste, le attestazioni di inclusione e l'installazione attuale. Apri **Versione e prove** per verificare l'artefatto. Un dato assente resta da verificare.
+3. **Segna come esaminato** salva il tuo riferimento personale. L'approvazione è un'azione separata. Dopo una variazione trovi le sezioni aggiornate dal tuo ultimo esame. La seduta registra l'impronta della versione valutata. Se la versione è cambiata nel frattempo, aggiorna e rileggi il fascicolo prima di riprovare.
+4. Registra le presenze prima di deliberare. Se manca il quorum lascia il punto senza esito e verbalizza il motivo per riprenderlo alla seduta successiva. Un rinvio deliberato richiede a sua volta quorum e motivazione. Per i punti informativi vale la regola di presa d'atto già prevista.
+
+Integrazioni e segreteria possono usare `/api/v1/devsecops/cab` con le stesse autorizzazioni della seduta. `GET /files/{ref}` accetta la chiave e il numero del change. `POST /files/{ref}/review` riceve `version`. Su `POST /meetings/{id}/items/{element}/decision` per un change invia la stessa impronta in `evidence_version`. Un valore superato o mancante restituisce 422. I riferimenti ai ticket CVE sono riservati a chi può leggere le vulnerabilità.
+
+## Tre percorsi dimostrativi ripetibili
+
+Usa un'organizzazione di prova. Gli esempi servono a mostrare le regole configurate e non definiscono la politica aziendale.
+
+| Percorso | Cosa fare | Esito da verificare |
+| --- | --- | --- |
+| Standard | Approva in CAB un modello con condizione `tipo_intervento: Correttivo`. Prova un correttivo e poi un evolutivo con lo stesso modello. | Il correttivo riporta il modello come fonte dell'autorizzazione. L'evolutivo fuori condizione resta bloccato. |
+| Normale | Collega al change un rilascio, esamina il fascicolo, aggiungi un piano e riaprilo dalla seduta. Con quorum due, registra prima una sola presenza votante. | Le prove risultano cambiate. Sotto quorum la decisione è bloccata. Con quorum raggiunto è possibile deliberare un rinvio motivato. |
+| Emergenza | Con il CAB ristretto e la ratifica fuori seduta attivi, invia in autorizzazione un change di emergenza. Fai decidere il soggetto incaricato fuori seduta e apri il CAB. | La decisione compare tra quelle da ratificare. La seduta successiva consente di registrare la ratifica. L'eventuale revisione a posteriori del CAB ordinario ha uno scopo distinto. |
+
+Il test browser `web/e2e/cab-indipendente.spec.ts` prepara i dati in organizzazioni temporanee. I test di integrazione `TestCABIndipendente`, `TestCABEmergenzaRatifica` e `TestChangeModelloStandardECAB` verificano anche quorum, rigetto delle prove superate, approvazione e ratifica.

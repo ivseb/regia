@@ -736,6 +736,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
     timer.current = window.setTimeout(flush, immediate ? 250 : 900);
   };
 
+  const [comparison, compare] = useState<string>();
   const v = view.data;
   const values = useMemo(() => {
     const base: Record<string, unknown> = {};
@@ -752,7 +753,10 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
   const sectionOf: Record<string, string> = {};
   for (const s of v.template.sections) for (const q of s.questions) sectionOf[q.key] = s.key;
   const mine = evaluation.missing.filter((key) => canAnswer(sectionOf[key]));
-  const selected = anyEditable && batch?.review === reviewKey ? new Set([...batch.keys, ...mine]) : undefined;
+  const common = Object.entries(v.dossier ?? {}).filter(([key]) => evaluation.visible[key] === true);
+  const differences = new Set(common.filter(([key, e]) => e.empty || e.differs || e.fill || !v.answers[key]).map(([key]) => key));
+  const comparing = comparison === reviewKey && common.length > 0;
+  const selected = comparing ? differences : anyEditable && batch?.review === reviewKey ? new Set([...batch.keys, ...mine]) : undefined;
   const refresh = (nv?: ReviewView) => {
     if (nv) qc.setQueryData(["review", reviewKey], nv);
     else qc.invalidateQueries({ queryKey: ["review", reviewKey] });
@@ -866,7 +870,16 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyWho")}</p>
           )}
           <RevisitBanner v={v} reviewKey={reviewKey} onDone={refresh} />
-          {(mine.length > 0 || selected) && (
+          {common.length > 0 && <div className="flex flex-col items-start gap-1 border-l-2 border-accent pl-3 text-[13px]" data-testid="dossier-confronto">
+            <strong>{t("confronto.regola", { v: r.template_version })}</strong>
+            <span>{t("confronto.totale", { same: common.length - differences.size, diff: differences.size, local: Object.values(evaluation.visible).filter(Boolean).length - common.length })}</span>
+            <span className="text-muted">{t("confronto.chi", { team: r.team })}</span>
+            <button type="button" className="btn mt-1" aria-pressed={comparing} onClick={() => {setBatch(undefined); compare(comparing ? undefined : reviewKey);}}>
+              {t(comparing ? "confronto.tutte" : "confronto.filtro")}
+            </button>
+            {comparing && differences.size === 0 && <span role="status">{t("confronto.empty")}</span>}
+          </div>}
+          {!comparing && (mine.length > 0 || selected) && (
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <button type="button" className="btn" aria-pressed={!!selected} onClick={() => setBatch(selected ? undefined : { review: reviewKey, keys: mine })}>
                 {selected ? t("lavoro.disaccordo.tutte") : t("lavoro.disaccordo.mie", { n: mine.length })}

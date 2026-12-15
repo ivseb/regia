@@ -46,6 +46,8 @@ type boardService struct {
 }
 
 type boardRun struct {
+	Digest     string
+	ReleaseID  string
 	EnvID, Env string
 	Production bool
 	Ordinal    int
@@ -67,6 +69,7 @@ type boardWaiting struct {
 
 // boardVersion è una versione candidata o pubblicata.
 type boardVersion struct {
+	Digest     string
 	ID         string // id del rilascio; vuoto per una candidata
 	Version    string
 	State      string // candidate | approved | published
@@ -80,9 +83,10 @@ type boardVersion struct {
 	PlannedFor *time.Time
 	At         time.Time
 	// Production: dove e quando è arrivata in produzione (Arrived: la prima volta).
-	Arrived     *time.Time
-	ArrivedEnvs []string
-	Previous    string // la versione che c'era in produzione prima
+	Arrived      *time.Time
+	ArrivedEnvs  []string
+	RecordedEnvs []string
+	Previous     string // la versione che c'era in produzione prima
 }
 
 type boardScan struct {
@@ -272,15 +276,23 @@ func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 
 func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
 	rows, err := tx.Query(ctx, `select run.service_id::text, run.environment_id::text, run.name, run.is_production, run.ordinal, run.version, run.started_at,
-			coalesce((select r.commit from releases r where r.service_id = run.service_id and lower(r.version) = lower(run.version) and coalesce(r.commit, '') <> ''
-				order by r.released_at desc limit 1), '')
-		from (`+envRunningSQL("d.service_id = any($1::uuid[])")+`) run order by run.ordinal, run.name`, ids)
+			coalesce(r.commit,''), coalesce(r.id::text,''), coalesce(nullif(run.digest,''),r.digest,'')
+ from (select distinct on (d.service_id,d.environment_id) d.service_id,d.environment_id,e.name,e.ordinal,e.is_production,
+         d.version,d.started_at,d.release_id,d.digest
+       from deployments_live d join environments e on e.tenant_id=d.tenant_id and e.id=d.environment_id
+       where d.service_id=any($1::uuid[]) and d.status='succeeded' and not e.ignored and not e.temporary
+       order by d.service_id,d.environment_id,d.started_at desc,d.id desc) run
+ left join lateral (select r.id,r.commit,r.digest from releases r where r.service_id=run.service_id and r.version=run.version
+    and (run.release_id=r.id or (run.release_id is null and r.withdrawn_at is null and (r.environment_id=run.environment_id or r.environment_id is null)
+      and (coalesce(run.digest,'')='' or r.digest=run.digest) and r.released_at<=run.started_at))
+    order by r.released_at desc,r.id desc limit 1) r on true
+ order by run.ordinal, run.name`, ids)
 	if err != nil {
 		return err
 	}
 	var sid string
 	var r boardRun
-	_, err = pgx.ForEachRow(rows, []any{&sid, &r.EnvID, &r.Env, &r.Production, &r.Ordinal, &r.Version, &r.Since, &r.Commit}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&sid, &r.EnvID, &r.Env, &r.Production, &r.Ordinal, &r.Version, &r.Since, &r.Commit, &r.ReleaseID, &r.Digest}, func() error {
 		by[sid].Running = append(by[sid].Running, r)
 		return nil
 	})
@@ -335,10 +347,11 @@ func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 		select v.service_id::text, v.id::text, v.version, coalesce(v.commit, ''),
 			coalesce(v.change_id, (select rc.change_id from release_changes rc where rc.release_id = v.id order by rc.change_id limit 1))::text,
 			coalesce(v.approved_by, ap.approved_by, ''), coalesce(v.approved_at, ap.approved_at), coalesce(v.pull_request, ''), coalesce(v.release_url, ''), v.checks, v.planned_for, v.released_at,
-			arr.at, coalesce(arr.envs, '{}'), coalesce(prev.version, '')
+			arr.at, coalesce(arr.envs, '{}'), coalesce(prev.version, ''), coalesce(arr.recorded, '{}'), coalesce(v.digest,'')
 		from ranked v
 		left join lateral (select x.approved_by, x.approved_at from release_approvals x where x.release_id = v.id order by x.approved_at limit 1) ap on true
-		left join lateral (select min(d.started_at) as at, array_agg(distinct e.name) as envs from deployments d
+		left join lateral (select min(d.started_at) as at, array_agg(distinct e.name) as envs,
+            array_agg(distinct e.name) filter (where d.status='succeeded' and d.version=v.version and (coalesce(d.digest,'')='' or coalesce(v.digest,'')='' or d.digest=v.digest) and (d.change_id is null or v.change_id is null or d.change_id=v.change_id)) as recorded from deployments d
 			join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production and not e.ignored
 			where d.service_id = v.service_id and lower(d.version) = lower(v.version) and d.status in ('succeeded', 'running')) arr on true
 		left join lateral (select d.version from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production and not e.ignored
@@ -353,8 +366,9 @@ func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 	var v boardVersion
 	var checks []byte
 	_, err = pgx.ForEachRow(rows, []any{&sid, &v.ID, &v.Version, &v.Commit, &change, &v.ApprovedBy, &v.ApprovedAt, &v.PullReq, &v.URL, &checks, &v.PlannedFor, &v.At,
-		&v.Arrived, &v.ArrivedEnvs, &v.Previous}, func() error {
+		&v.Arrived, &v.ArrivedEnvs, &v.Previous, &v.RecordedEnvs, &v.Digest}, func() error {
 		x := v
+		x.RecordedEnvs = slices.Clone(v.RecordedEnvs)
 		x.State, x.ChangeID, x.Checks, x.ArrivedEnvs = "published", deref(change), nil, slices.Clone(v.ArrivedEnvs)
 		_ = json.Unmarshal(checks, &x.Checks)
 		by[sid].Releases = append(by[sid].Releases, x)

@@ -118,8 +118,8 @@ export const comitatiApi = {
   update: (id: string, m: { body_id: string; title: string; scheduled_at: string; location: string; link: string }) => call<MeetingMore>("PATCH", mp(id), m),
   start: (id: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "held" }),
   cancel: (id: string, reason: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "cancelled", reason }),
-  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[], conflictConfirmed = false) =>
-    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions), conflict_confirmed: conflictConfirmed }),
+  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[], conflictConfirmed = false, version?: string) =>
+    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions), conflict_confirmed: conflictConfirmed, evidence_version: version }),
   correct: (id: string, element: string, input: CorrectionInput) => call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/correction`, input),
   conditions: (ref: string) => call<{ items: Condition[] }>("GET", `/elements/${q(ref)}/approval-conditions`),
   updateCondition: (id: string, patch: { owner_id?: string; due?: string }) => call<Condition>("PATCH", `/approval-conditions/${q(id)}`, patch),

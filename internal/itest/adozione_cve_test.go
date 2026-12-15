@@ -38,8 +38,21 @@ func TestProfiloCVEPilota(t *testing.T) {
 	check(outside, false)
 	op.do("GET", api+"releases", nil, 404)
 	op.do("POST", api+"release-plans", map[string]any{}, 404)
+	op.do("POST", api+"artifact-evidence", map[string]any{}, 404)
+	op.do("POST", api+"artifact-evidence/exceptions", map[string]any{}, 404)
 	op.do("GET", api+"vuln/dashboard", nil, 200)
 	admin.do("GET", api+"releases", nil, 200)
+	admin.do("PUT", scope, map[string]any{"scope": "group", "group_id": group, "features": []string{"cab"}}, 422)
+	admin.do("PUT", scope, map[string]any{"scope": "group", "group_id": group, "features": []string{"unknown"}}, 422)
+	admin.do("PUT", scope, map[string]any{"scope": "group", "group_id": group, "features": []string{"releases"}}, 200)
+	op.do("GET", api+"releases", nil, 200)
+	op.do("GET", api+"release-board", nil, 200)
+	op.do("GET", api+"env-matrix", nil, 404)
+	op.do("GET", "/api/v1/changes/calendar", nil, 404)
+	op.do("GET", api+"ops/ready", nil, 404)
+	op.do("GET", api+"vuln/dashboard", nil, 200)
+	admin.do("PUT", scope, map[string]any{"scope": "group", "group_id": group, "features": []string{}}, 200)
+	op.do("GET", api+"release-board", nil, 404)
 	admin.do("DELETE", groups+"/"+group+"/members/"+op.member, nil, 204)
 	check(op, false)
 	admin.do("PUT", scope, map[string]any{"scope": "all"}, 200)
@@ -112,12 +125,37 @@ func TestProfiloCVEPilota(t *testing.T) {
 	receipt := "/api/v1/tenant/cve-gaps/" + gaps[0].(map[string]any)["id"].(string)
 	evidence := map[string]any{"evidence": "CI-verifica-1"}
 	admin.do("POST", receipt, evidence, 422)
+	replay := map[string]any{"format": "regia.devsecops/v1", "service": svc, "commit": "b2", "verdict": "passed", "at": time.Now().UTC()}
 	status(true)
 	push("pipeline-checks", probe, 200)
 	if push("check-runs", data, 200)["result"].(map[string]any)["changed"] != false {
 		t.Fatal("evento duplicato al recupero")
 	}
+	admin.do("POST", receipt, evidence, 422)
+	op.do("GET", receipt, nil, 403)
+	result := push("check-runs", replay, 202)["receipt"].(map[string]any)
+	if result["id"] == nil || push("check-runs", replay, 200)["receipt"].(map[string]any)["attempts"] != float64(2) {
+		t.Fatal("ricevuta duplicata")
+	}
+	g := admin.do("GET", receipt, nil, 200)
+	sources := g["sources"].([]any)
+	if len(sources) != 1 {
+		t.Fatalf("fonti %v", sources)
+	}
+	f := sources[0].(map[string]any)
+	if len(f["received"].([]any)) != 1 {
+		t.Fatalf("eventi fuori intervallo o duplicati %v", f)
+	}
+	manifest := map[string]any{"service_id": f["service_id"], "source": f["source"], "kind": f["kind"], "retention_days": 30, "replay": "manual", "expected": []any{"assente"}}
+	evidence["sources"] = []any{manifest}
+	admin.do("POST", receipt, evidence, 422)
+	manifest["expected"] = []any{result["event_id"], result["event_id"]}
+	admin.do("POST", receipt, evidence, 422)
+	manifest["expected"] = []any{result["event_id"]}
 	admin.do("POST", receipt, evidence, 204)
+	if admin.do("GET", receipt, nil, 200)["checked_by"] != admin.member || len(admin.do("GET", "/api/v1/tenant/cve-gaps", nil, 200)["items"].([]any)) != 1 {
+		t.Fatal("storico verifica assente")
+	}
 	admin.do("POST", receipt, evidence, 422)
 	if len(info()["gaps"].([]any)) != 0 {
 		t.Fatal("intervallo non chiuso")

@@ -11,6 +11,7 @@ import (
 )
 
 func (s *Server) idpRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/admin/idp/preview", adminSession(s.adminPreviewGroups))
 	mux.HandleFunc("GET /api/v1/admin/idp", adminOnly(s.adminIdP))
 	mux.HandleFunc("PUT /api/v1/admin/idp/settings", adminSession(s.adminSetIdP))
 	mux.HandleFunc("POST /api/v1/admin/idp/groups", adminSession(s.adminCreateIdPGroup))
@@ -128,4 +129,18 @@ func (s *Server) adminRevokeSCIMToken(w http.ResponseWriter, r *http.Request, p 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) adminPreviewGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in admin.GroupPreviewInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := s.adm.admin.PreviewGroups(r.Context(), p.TenantID, in)
+	if err != nil {
+		s.adminError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, out)
 }

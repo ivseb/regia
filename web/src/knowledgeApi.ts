@@ -224,7 +224,8 @@ export type Document = {
   state_category: string;
   controlled: boolean;
   approved_version: number | null;
-  via: "link" | "ref";
+  via: "link" | "ref" | "snapshot";
+  points?: { revision:number;at:string;decision:boolean;changed:boolean }[];
   updated_at: string;
 };
 export type RefInfo = { key: string; title: string; type: string; type_name: string; state: string; state_category: string };

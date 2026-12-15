@@ -3,7 +3,7 @@
 // stesso con tutti i suoi poteri. Chi non amministra non ha il comando. Le schermate vanno in
 // test-results/schermate/simula/ (relativo a web/).
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll, login } from "./fixtures";
+import { call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
 
 const SHOTS = "test-results/schermate/simula";
 
@@ -170,6 +170,10 @@ test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) 
   await panel.getByTestId("object-access-ref").fill(key);
   await panel.getByRole("button", { name: "Verifica accessi" }).click();
   await expect(panel.getByTestId("object-access-results")).toContainText("Firma ora");
+  const channels = panel.getByTestId("object-access-channels").first();
+  await channels.locator("summary").click();
+  await expect(channels).toContainText("Caricare un allegato");
+  await expect(channels).toContainText("Scaricare l’ultimo allegato");
   await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SHOTS}/accessi-oggetto-1400.png` });
   await page.goto("/configurazione/persone");
@@ -181,4 +185,40 @@ test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) 
   await expect(panel.getByRole("article")).toHaveCount(1);
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
+});
+
+test("anteprima di ingresso in un gruppo locale senza cambiare la persona", async ({ page }) => {
+  await login(page, "admin");
+  const name = `Controllo budget ${Date.now().toString(36)}`;
+  const group = await call(page.request, "POST", "/api/v1/admin/groups", { name });
+  let grant = "";
+  try {
+    const roles = await call(page.request, "GET", "/api/v1/admin/roles");
+    const role = roles.items.find((r: { key: string }) => r.key === "finance");
+    grant = (await call(page.request, "POST", `/api/v1/admin/roles/${role.id}/assignments`, { group_id: group.id })).id;
+    await page.goto("/configurazione/persone?tab=identita");
+    const panel = page.getByTestId("idp-preview");
+    const query = page.waitForResponse((response) => response.url().includes("/api/v1/admin/members") && decodeURIComponent(response.url()).includes("Fabbri"));
+    await panel.getByRole("searchbox").fill("Fabbri");
+    await query;
+    await scegli(panel.getByRole("combobox").first(), /Irene Fabbri/);
+    const target = panel.getByRole("combobox").nth(2);
+    await expect(target).toBeEnabled();
+    await scegli(target, { value: `local:${group.id}` });
+    await panel.getByRole("button", { name: "Simula variazione" }).click();
+    const result = panel.getByTestId("idp-preview-results");
+    await expect(result).toContainText("Nessuna modifica salvata");
+    await expect(result).toContainText("Permessi acquisiti");
+    await expect(result).toContainText(name);
+    await expect(result).toContainText("Incarichi sugli oggetti dopo");
+    await panel.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/simula-gruppo-1400.png` });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expectNoHorizontalScroll(page);
+    const after = await call(page.request, "GET", "/api/v1/admin/groups");
+    expect(after.items.find((g: { id: string }) => g.id === group.id).members).toHaveLength(0);
+  } finally {
+    if (grant) await call(page.request, "DELETE", `/api/v1/admin/role-assignments/${grant}`);
+    await call(page.request, "DELETE", `/api/v1/admin/groups/${group.id}`);
+  }
 });

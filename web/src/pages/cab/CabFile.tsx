@@ -1,0 +1,113 @@
+import { useEffect } from "react";
+import { Link, useParams } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { call } from "../../api";
+import type { ChangeView } from "../../changeApi";
+import { PageHeader, useMe } from "../../shell";
+import { pathOn } from "../../modules";
+import { ErrorNote, Loading } from "../../ui";
+import { fmtDateTime } from "../../i18n/format";
+import { useT } from "../../i18n/react";
+
+type CabTask = {meeting:string; body:string; at:string; key:string; title:string; purpose:string; outcome:string; version?:string};
+type CabFileData = {
+  version:string; previous?:string; reviewed_at?:string; changed?: ("window"|"change"|"owners"|"checks"|"releases")[];
+  change:ChangeView; sessions:CabTask[]; references?:string[]; conflicts:{message:string}[];
+  releases:{tests?:number;passed:number;acceptance:number;signed:number;attested:number;id:string; service:string; environment:string; version:string; digest:string; commit:string; current:string; replaced:boolean; planned:boolean;
+    proofs:{valid:number; review:number; missing:number; blocked:number; latest_at?:string}}[];
+};
+
+export function CabInbox() {
+  const t = useT();
+  const me = useMe();
+  const q = useQuery({ queryKey:["cab-inbox",me.data?.active_tenant?.member_id], enabled: !!me.data && pathOn(me.data,"/change/cab") && me.data.active_tenant?.permissions.some(p=> p==="*"||p==="element.read"), queryFn:()=>call<{items:CabTask[]}>("GET","/devsecops/cab/inbox") });
+  if (!q.data?.items.length) return null;
+  return <section className="flex flex-col gap-2 border-l-2 border-accent pl-3" data-testid="cab-inbox">
+    <strong>{t("rilasci.desk.inbox")}</strong>
+    {q.data.items.map(x=><div key={x.meeting+x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
+      <Link to="/change/cab/fascicolo/$ref" params={{ref:x.key}}>{x.key} · {x.title}</Link>
+      <Link to="/change/cab/sedute/$id" params={{id:x.meeting}}>{x.body} · {fmtDateTime(x.at)}</Link>
+    </div>)}
+  </section>;
+}
+
+export function CabFile(){
+  const {ref}=useParams({from:"/change/cab/fascicolo/$ref"});
+  const t=useT();
+  return <><PageHeader path={t("rilasci.desk.cab")} title={t("rilasci.desk.file") + " · " + ref}/>
+    <div className="flex max-w-5xl flex-col gap-4 px-4 py-4 md:px-7">
+      <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
+      <CabEvidence reference={ref}/>
+    </div></>;
+}
+
+export function CabEvidence({reference,onVersion,decided=false}:{reference:string;onVersion?:(version?:string)=>void;decided?:boolean}) {
+  const t = useT();
+  const me = useMe();
+  const qc = useQueryClient();
+  const path = "/devsecops/cab/files/" + encodeURIComponent(reference);
+  const q = useQuery({queryKey:["cab-file",reference],queryFn:()=>call<CabFileData>("GET",path),retry:false});
+  const review = useMutation({mutationFn:(version:string)=>call("POST",path+"/review",{version}),onSuccess:()=>qc.invalidateQueries({queryKey:["cab-file",reference]})});
+  useEffect(()=>onVersion?.(q.error || q.isFetching ? undefined : q.data?.version),[q.data?.version,q.error,q.isFetching,onVersion]);
+  const x = q.data;
+  if (q.isPending) return <Loading rows={2}/>;
+  if (!x || q.error) return <ErrorNote error={q.error}/>;
+  const c=x.change;
+  const releases=pathOn(me.data,"/rilasci");
+  const pending=c.conditions.filter(cond=>cond.status==="open");
+  return <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-hair bg-sel/30 p-4 text-sm [overflow-wrap:anywhere]" data-testid="cab-evidence" data-version={x.version}>
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <Link to="/e/$key" params={{key:c.key}} className="text-base font-bold">{c.key} · {c.title}</Link>
+      <span className="text-muted">{t("rilasci.desk.version")} <code>{x.version.slice(0,12)}</code></span>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <b>{t("rilasci.desk.change")}</b>
+        <div>{[c.number,c.class,c.state,c.outcome,c.risk && t("rilasci.desk.risk",{risk:c.risk}),c.model].filter(Boolean).join(" · ")}</div>
+        {c.authorization && <div>{c.authorization.via_text} · {c.authorization.by} {c.authorization.at && fmtDateTime(c.authorization.at)}</div>}
+      </div>
+      <div>
+        <b>{t("rilasci.desk.owners")}</b>
+        <div>{[c.change_manager,c.application_owner,c.operations_owner].filter(Boolean).join(" · ") || t("rilasci.desk.unknown")}</div>
+        <div>{t("rilasci.desk.window")} · {c.window_start ? fmtDateTime(c.window_start) : t("rilasci.desk.unknown")}{c.window_end && " – "+fmtDateTime(c.window_end)}</div>
+      </div>
+    </div>
+    <div><b>{t("change.rollbackPlan")}</b> · {c.rollback || t("rilasci.desk.unknown")}</div>
+    {!!x.references?.length && <div>{t("rilasci.desk.references")} · {x.references.join(" · ")}</div>}
+    {x.conflicts.map((f,i)=><div className="text-flag" key={i}>{f.message}</div>)}
+    {pending.map((p,i)=><div className="text-flag" key={i}>{[p.text,p.owner,p.due].filter(Boolean).join(" · ")}</div>)}
+    <div>
+      <b>{t("rilasci.desk.checks")} · {x.releases.length}</b>
+      {!x.releases.length && <div className="text-muted">{t("change.noReleases")}</div>}
+      {x.releases.map(r=><div key={r.id} className="mt-1 flex flex-col gap-1 border-t border-hair py-2">
+        <strong>{r.service} · {r.version} · {r.environment}</strong>
+        {r.current && <span className={r.replaced ? "text-flag" : ""}>{t("rilasci.desk.now",{service:r.environment,version:r.current})}</span>}
+        {r.replaced && <span className="text-flag">{t("rilasci.desk.recheck")}</span>}
+        {r.tests!==undefined && <div className={r.tests!==r.passed || r.signed!==r.acceptance ? "text-flag" : "text-muted"}>
+          {r.tests ? t("rilasci.desk.tests",{passed:r.passed,all:r.tests}) : t("rilasci.desk.noTests")} · {r.acceptance ? t("rilasci.desk.uat",{signed:r.signed,all:r.acceptance}) : t("rilasci.desk.noUat")}
+          {!r.planned && " · " + t("rilasci.desk.attested",{count:r.attested})}
+        </div>}
+        {r.planned ? <span>{t("rilasci.desk.planned")}</span> : <>
+          <span className="font-mono text-xs">{r.digest || r.commit || t("rilasci.desk.noArtifact")}</span>
+          <span className={r.proofs.review || r.proofs.missing || r.proofs.blocked ? "text-flag" : "text-muted"}>{t("rilasci.desk.summary",{valid:r.proofs.valid,review:r.proofs.review,missing:r.proofs.missing,blocked:r.proofs.blocked})}
+            {r.proofs.latest_at && " · "+fmtDateTime(r.proofs.latest_at)}</span>
+        </>}
+        {releases && <Link to="/rilasci/$id" params={{id:r.id}} hash={r.planned ? undefined : "artifact-evidence"}>{t("rilasci.desk.original")}</Link>}
+      </div>)}
+    </div>
+    {x.sessions.map(m=><div key={m.meeting}>
+      <Link to="/change/cab/sedute/$id" params={{id:m.meeting}}>{m.body} · {fmtDateTime(m.at)}</Link>
+      {m.version && <span> · {t("rilasci.desk.decided")} <code>{m.version.slice(0,12)}</code></span>}
+    </div>)}
+    {(c.meetings ?? []).filter(m=>m.note).map((m,i)=><div key={i}>{m.body} · {m.note}</div>)}
+    {x.reviewed_at && <div role="status">{t("rilasci.desk.reviewAt",{at:fmtDateTime(x.reviewed_at)})}
+      {!!x.changed?.length && <b className="block text-flag">{t("rilasci.desk.changed")} · {x.changed.map(k=>t(`rilasci.desk.${k}`)).join(", ")}</b>}
+    </div>}
+    <div className="flex flex-wrap items-center gap-2">
+      {!decided && x.previous!==x.version && <button className="btn" disabled={review.isPending} onClick={()=>review.mutate(x.version)}>{t("rilasci.desk.review")}</button>}
+      <button className="btn" disabled={q.isFetching} onClick={()=>q.refetch()}>{t("rilasci.desk.refresh")}</button>
+      {onVersion && <Link to="/change/cab/fascicolo/$ref" params={{ref:c.key}}>{t("rilasci.desk.file")}</Link>}
+    </div>
+    <ErrorNote error={review.error}/>
+  </section>;
+}

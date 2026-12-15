@@ -184,6 +184,18 @@ func TestBlocchiFaseCampoPersonalizzato(t *testing.T) {
 		t.Fatalf("associazione: %v", f["types"])
 	}
 	key, id := e.request("Rinnovo stampanti", 2_000_000) // in Prioritizzazione: oltre Valutazione
+	diagnoseField := func(u *user, allowed bool) {
+		t.Helper()
+		x := accessOn(t, e.admin, id, u)
+		for _, f := range cList(x["fields"]) {
+			if row := cObj(f); row["key"] == "fornitore_preferito" && cObj(row["write"])["allowed"] == allowed {
+				return
+			}
+		}
+		t.Fatalf("campo fornitore: %v", x)
+	}
+	diagnoseField(e.dm, false)
+	diagnoseField(e.admin, true)
 	version := func() any {
 		return e.admin.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["element"].(map[string]any)["version"]
 	}
@@ -206,6 +218,7 @@ func TestBlocchiFaseCampoPersonalizzato(t *testing.T) {
 	}
 	// Il demand manager (responsabile della richiesta) la riporta in Valutazione e il campo si modifica.
 	e.dm.do("POST", "/api/v1/elements/"+key+"/correct-phase", map[string]any{"to": "Valutazione", "reason": "fornitore da indicare"}, http.StatusOK)
+	diagnoseField(e.dm, true)
 	e.admin.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": version(), "fields": map[string]any{"fornitore_preferito": "Acme"}}, http.StatusOK)
 
 	// Dalla configurazione del tipo: chi non configura processi né campi non la cambia.

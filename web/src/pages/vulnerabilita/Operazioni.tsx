@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cveOnly } from "../../modules";
+import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
@@ -157,7 +157,7 @@ type Target = { kind: OpKind; service?: string; finding?: string };
  * preparare nel nostro codice, si corregge aggiornando il prodotto, e al posto del pulsante c'è una riga.
  */
 export function PreparaCorrezione({ origin, finding, compact }: { origin?: string | null; finding: string; compact?: boolean }) {
-  if (cveOnly(useMe().data)) return null;
+  if (!featureOn(useMe().data,"operations")) return null;
   if (origin === "third_party") {
     return <span className={`text-[12.5px] text-muted ${compact ? "mt-1 block" : ""}`} data-testid="correzione-terze-parti">{tr("vulnerabilita.op.terze_parti")}</span>;
   }

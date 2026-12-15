@@ -85,13 +85,27 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
         {items.map((d) => {
           const rel = d.via === "link" ? relationOf(d.key) : undefined;
           const row = (
-            <Link key={d.key} to="/documenti/$key" params={{ key: d.key }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
+            <div key={d.key} className="min-w-0 flex-1">
+            <Link to="/documenti/$key" params={{ key: d.key }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
               <span className="min-w-0 break-words">{d.title}</span>
               <span className="text-[11.5px] text-muted">
-                <span className="font-mono">{d.key}</span> · {d.space_name} · {d.via === "link" ? t("knowledge.sections.documents") : t("knowledge.sections.cited")}
+                <span className="font-mono">{d.key}</span> · {d.space_name} · {d.via === "link" ? t("knowledge.sections.documents") : d.via === "snapshot" ? t("prova.history") : t("knowledge.sections.cited")}
                 {d.controlled && d.state ? ` · ${d.state}${d.approved_version ? ` (${t("knowledge.sections.inForce", { version: d.approved_version })})` : ""}` : ""}
               </span>
             </Link>
+            {d.points?.length ? <div data-testid="document-points" className="flex flex-col items-start gap-1">
+              {d.points[0]?.changed && <strong className="text-[13px] text-flag">{t("prova.changed")}</strong>}
+              {d.points.slice(0,1).map(p=><Link className="text-[13px]" key={p.at} to="/documenti/$key" params={{key:d.key}} search={{vista:"storia",v:p.revision}}>
+                {t(p.decision?"prova.decision":"prova.link",{n:p.revision,at:new Date(p.at).toLocaleString()})}
+              </Link>)}
+              {d.points.length>1 && <details>
+                <summary className="cursor-pointer text-[13px]">{t("prova.previous",{n:d.points.length-1})}</summary>
+                {d.points.slice(1).map((p,i)=><Link className="block py-1 text-[13px]" key={i} to="/documenti/$key" params={{key:d.key}} search={{vista:"storia",v:p.revision}}>
+                  {t(p.decision?"prova.decision":"prova.link",{n:p.revision,at:new Date(p.at).toLocaleString()})}
+                </Link>)}
+              </details>}
+            </div> : null}
+            </div>
           );
           if (!rel) return row;
           return (

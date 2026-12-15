@@ -27,6 +27,7 @@ import (
 const maxPushBody = 32 << 20
 
 func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
+	s.proofRoutes(mux)
 	push := func(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
 		return can(rbac.DevsecopsWrite, h)
 	}
@@ -105,6 +106,7 @@ func decodePush(w http.ResponseWriter, r *http.Request, dst any, format *string)
 		writeProblem(w, r, http.StatusUnprocessableEntity, "devsecops.format", fmt.Sprintf("serve \"format\": %q", contract.Version))
 		return false
 	}
+	attachReceiptMetadata(r, raw)
 	return true
 }
 
@@ -112,9 +114,13 @@ func decodePush(w http.ResponseWriter, r *http.Request, dst any, format *string)
 // era già stato ricevuto identico.
 func (s *Server) pushJSON(w http.ResponseWriter, r *http.Request, p *auth.Principal, fn func(tx pgx.Tx) (*devsecops.Receipt, error)) {
 	var rc *devsecops.Receipt
+	var receipt *pushReceipt
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var err error
 		rc, err = fn(tx)
+		if err == nil && rc.ServiceID != "" {
+			receipt, err = recordReceipt(r.Context(), tx, rc)
+		}
 		return err
 	})
 	if err != nil {
@@ -125,7 +131,7 @@ func (s *Server) pushJSON(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	if !rc.Changed {
 		status = http.StatusOK
 	}
-	writeJSON(w, status, map[string]any{"format": contract.Version, "result": rc})
+	writeJSON(w, status, map[string]any{"format": contract.Version, "result": rc, "receipt": receipt})
 }
 
 func (s *Server) dsoPushService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

@@ -16,25 +16,33 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Una diagnosi riguarda la scheda di un elemento, il suo testo, le sue approvazioni
-// e l'export della sua matrice. Non estendere i risultati ad altri canali o allegati.
+// Il motivo è un codice localizzato nella scheda della persona e nella verifica inversa.
 type accessDecision struct {
 	Allowed bool   `json:"allowed"`
 	Reason  string `json:"reason"`
 	Detail  string `json:"detail,omitempty"`
 }
 
+type fieldAccess struct {
+	Key     string         `json:"key"`
+	Name    string         `json:"name"`
+	Visible bool           `json:"visible"`
+	Write   accessDecision `json:"write"`
+}
+
 type objectPerson struct {
-	ID         string         `json:"member_id"`
-	Name       string         `json:"name"`
-	MemberType string         `json:"-"`
-	Account    string         `json:"-"`
-	Active     bool           `json:"-"`
-	Read       accessDecision `json:"read"`
-	Write      accessDecision `json:"write"`
-	Sign       accessDecision `json:"sign"`
-	Export     accessDecision `json:"export"`
-	Sources    []string       `json:"sources"`
+	Channels   map[string]accessDecision `json:"channels"`
+	Fields     []fieldAccess             `json:"fields"`
+	ID         string                    `json:"member_id"`
+	Name       string                    `json:"name"`
+	MemberType string                    `json:"-"`
+	Account    string                    `json:"-"`
+	Active     bool                      `json:"-"`
+	Read       accessDecision            `json:"read"`
+	Write      accessDecision            `json:"write"`
+	Sign       accessDecision            `json:"sign"`
+	Export     accessDecision            `json:"export"`
+	Sources    []string                  `json:"sources"`
 }
 
 const objectAccessPage = 12
@@ -73,7 +81,10 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 		if err != nil {
 			return err
 		}
-		csvOff := off[moduleForRequest(http.MethodGet, "/api/v1/elements/"+el.ID+"/requirements.csv")]
+		scope, err := s.channelScope(ctx, tx, el, off)
+		if err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `select id, display_name, member_type, coalesce(account_id::text,''),
 			status='active' and account_id is not null and (access_until is null or access_until > now())
 			from members where ($1 = '' or id = nullif($1,'')::uuid)
@@ -102,7 +113,7 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 			if _, err := tx.Exec(ctx, `select set_config('app.viewer',$1,true),set_config('app.member_id',$1,true)`, m.ID); err != nil {
 				return err
 			}
-			if err := s.objectDecisions(db.WithViewer(ctx, m.ID), tx, p.TenantID, el, m, csvOff); err != nil {
+			if err := s.objectDecisions(db.WithViewer(ctx, m.ID), tx, p.TenantID, el, m, scope); err != nil {
 				return err
 			}
 		}
@@ -116,14 +127,19 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, el *engine.Element, m *objectPerson, csvOff bool) error {
+func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, el *engine.Element, m *objectPerson, scope accessScope) error {
 	m.Sources = []string{}
+	m.Fields = []fieldAccess{}
+	m.Channels = map[string]accessDecision{}
+	for k, reason := range scope.reasons {
+		m.Channels[k] = accessDecision{Reason: reason}
+	}
 	m.Write = accessDecision{Reason: "hidden"}
 	m.Sign = m.Write
 	m.Export = m.Write
 	switch el.TypeKey {
 	case requirements.RequestType, requirements.ProjectType, requirements.WorkPackageType, requirements.ImpactType:
-		if csvOff {
+		if scope.csvOff {
 			m.Export.Reason = "disabled"
 		}
 	default:
@@ -234,6 +250,9 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 		default:
 			return err
 		}
+	}
+	if err := s.channelDecisions(ctx, tx, a, obj, m, scope); err != nil {
+		return err
 	}
 	// Solo le fonti pertinenti all’oggetto, al suo spazio e ai permessi di lettura e modifica.
 	rows, err := tx.Query(ctx, `

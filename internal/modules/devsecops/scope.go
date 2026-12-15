@@ -132,6 +132,9 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 		ids = append(ids, it.ID)
 		pos[it.ID] = i
 	}
+	if err := s.scopeLinks(ctx, tx, a, d, ids, ch); err != nil {
+		return err
+	}
 	if len(ids) == 0 || d.Release.ApplicationID == nil {
 		return nil
 	}
@@ -140,7 +143,7 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
  from test_sets s join test_set_items i on i.tenant_id=s.tenant_id and i.test_set_id=s.id
  join relations r on r.tenant_id=i.tenant_id and r.source_id=i.test_case_id
  join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id
- where rt.key='verifies' and r.target_id=any($1::uuid[]) and s.application_element_id=$2 and lower(s.release)=lower($3)
+ where rt.key='verifies' and r.target_id=any($1::uuid[]) and s.application_element_id=$2 and s.release=$3
  and test_origin_counts(s.origin,s.application_element_id) and not test_set_superseded(s.origin,s.source_key)`, ids, d.Release.ApplicationID, d.Release.Version)
 	if err != nil {
 		return err
@@ -180,15 +183,17 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 }
 
 type ScopeCard struct {
-	ID          string   `json:"id"`
-	Version     string   `json:"version"`
-	Name        string   `json:"name"`
-	Team        string   `json:"team"`
-	Environment string   `json:"environment"`
-	Date        *string  `json:"date"`
-	Frozen      bool     `json:"frozen"`
-	Keys        []string `json:"keys"`
-	Done        int      `json:"done"`
+	Change      string       `json:"change,omitempty"`
+	Window      *RelFinestra `json:"window,omitempty"`
+	ID          string       `json:"id"`
+	Version     string       `json:"version"`
+	Name        string       `json:"name"`
+	Team        string       `json:"team"`
+	Environment string       `json:"environment"`
+	Date        *string      `json:"date"`
+	Frozen      bool         `json:"frozen"`
+	Keys        []string     `json:"keys"`
+	Done        int          `json:"done"`
 }
 
 func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (any, error) {
@@ -227,7 +232,11 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 			team = deref(p.Space)
 		}
 		idx[p.ID] = len(cards)
-		cards = append(cards, ScopeCard{p.ID, p.Version, p.DisplayName, team, p.Environment, p.PlannedFor, p.FrozenAt != nil, []string{}, 0})
+		card := ScopeCard{ID: p.ID, Version: p.Version, Name: p.DisplayName, Team: team, Environment: p.Environment, Date: p.PlannedFor, Frozen: p.FrozenAt != nil, Keys: []string{}, Window: p.Finestra}
+		if p.Change != nil {
+			card.Change = p.Change.Number
+		}
+		cards = append(cards, card)
 	}
 	if len(cards) == 0 {
 		return map[string]any{"plans": cards, "manage": CanManageReleases(a)}, nil

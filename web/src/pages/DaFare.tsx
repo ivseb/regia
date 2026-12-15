@@ -1,3 +1,4 @@
+import { CabInbox } from "./cab/CabFile";
 import { moduleOn } from "../modules";
 // «Da fare» (ondata 2, proposta 1): una sola pagina con ciò che aspetta la persona. Sezioni: decisioni,
 // valutazioni, verifiche e requisiti, impatti del mio team, timesheet e report, menzioni, e la parte
@@ -84,6 +85,7 @@ export function DaFare() {
       />
       <div className="ux-todo flex flex-col gap-3 px-4 pb-12 md:gap-4 md:px-7">
         <ChiSeiPerRegia todo={data} />
+        <CabInbox />
         <ErrorNote error={todo.error} />
         {todo.isPending && <Loading className="text-muted" />}
         {data && total > 0 && <JumpBar data={data} hasToday={withWork && todayItems.length > 0} />}

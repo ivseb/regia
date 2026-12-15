@@ -41,6 +41,7 @@ func etichette(t *testing.T, root, lingua string) map[string]string {
 // scrive per intero, quindi si elencano qui i valori possibili. Chi aggiunge un valore lo
 // aggiunge anche qui.
 var azioniDinamiche = []string{
+	"sectest.supplier.assign", "sectest.supplier.take", "sectest.supplier.return", "sectest.supplier.approve", "sectest.supplier.revoke",
 	"portfolio.value.plan", "portfolio.value.measure", "portfolio.value.decide",
 	"devsecops.release_plan.freeze", "devsecops.release_plan.name",
 	"timesheet.approved", "timesheet.rejected",

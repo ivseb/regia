@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -19,7 +21,26 @@ import (
 // govJSON è tenantJSON con la visibilità di chi guarda sui numeri della finanza (stesse opzioni di budgetJSON): la
 // seduta mostra a chi decide lo stanziamento residuo dell'area del budget solo se chi guarda vede quel nodo.
 func govJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, status int, fn func(tx pgx.Tx) (T, error)) {
-	budgetJSON(s, w, r, p, readOnly, status, fn)
+	if !cabPath(r) {
+		budgetJSON(s, w, r, p, readOnly, status, fn)
+		return
+	}
+	budgetJSON(s, w, r, p, readOnly, status, func(tx pgx.Tx) (T, error) {
+		var zero T
+		if id := r.PathValue("id"); id != "" {
+			if err := requireCAB(r.Context(), tx, id, strings.Contains(r.Pattern, "/bodies/")); err != nil {
+				return zero, err
+			}
+		}
+		out, err := fn(tx)
+		if err != nil {
+			return zero, err
+		}
+		if err = cabResult(out); err != nil {
+			return zero, err
+		}
+		return out, nil
+	})
 }
 
 func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -35,7 +56,12 @@ func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[groupView])
-		return map[string]any{"items": items, "kinds": governance.Kinds, "groups": groups}, err
+		kinds := governance.Kinds
+		if cabPath(r) {
+			items = slices.DeleteFunc(items, func(b governance.Body) bool { return !slices.Contains(cabKinds, b.Kind) })
+			kinds = map[string]string{"cab": governance.KindName("cab"), "cab_emergency": governance.KindName("cab_emergency")}
+		}
+		return map[string]any{"items": items, "kinds": kinds, "groups": groups}, err
 	})
 }
 
@@ -108,6 +134,9 @@ func (s *Server) listMeetings(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.gov.Meetings(r.Context(), tx, actorOf(r, p), from, to, q.Get("body"))
+		if cabPath(r) {
+			items = slices.DeleteFunc(items, func(m governance.Summary) bool { return !slices.Contains(cabKinds, m.BodyKind) })
+		}
 		return map[string]any{"items": items}, err
 	})
 }
@@ -118,6 +147,11 @@ func (s *Server) createMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	govJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.Meeting, error) {
+		if cabPath(r) {
+			if err := requireCAB(r.Context(), tx, in.BodyID, true); err != nil {
+				return nil, err
+			}
+		}
 		return s.gov.CreateMeeting(r.Context(), tx, actorOf(r, p), in)
 	})
 }
@@ -184,12 +218,20 @@ func (s *Server) meetingAttendance(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) meetingDecision(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in governance.DecisionInput
+	var in struct {
+		governance.DecisionInput
+		Evidence string `json:"evidence_version"`
+	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
-		return s.gov.Decide(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"), in)
+		if in.Evidence != "" || cabPath(r) {
+			if err := s.pinCABDecision(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"), in.Evidence); err != nil {
+				return nil, err
+			}
+		}
+		return s.gov.Decide(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"), in.DecisionInput)
 	})
 }
 

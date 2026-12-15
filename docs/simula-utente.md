@@ -2,7 +2,25 @@
 
 Chi amministra l’organizzazione può verificare le autorizzazioni di un’altra persona senza modificare i dati. Per controllare una singola richiesta, apri **Configurazione → Accesso a un oggetto**. Per controllare un solo profilo, apri **Configurazione → Persone**, scegli la persona e cerca la sezione **Accesso a un oggetto**.
 
-Cerca l’elemento per titolo o chiave e premi **Verifica accessi**. Il risultato spiega chi può leggere la scheda, modificare titolo e testo, firmare un passo in attesa ed esportare il CSV dei requisiti. Mostra le fonti pertinenti, incluso il gruppo o l’incarico sul singolo elemento. Una firma per sostituzione riporta anche il titolare. I singoli campi, gli allegati e gli altri export hanno controlli propri. Ripeti la verifica dopo ogni modifica dei ruoli.
+Cerca l’elemento per titolo o chiave e premi **Verifica accessi**. Il risultato spiega chi può leggere la scheda, modificare titolo e testo, firmare un passo in attesa ed esportare il CSV dei requisiti. Mostra le fonti pertinenti, incluso il gruppo o l’incarico sul singolo elemento. Una firma per sostituzione riporta anche il titolare. Apri **Allegati, export e campi** sulla riga della persona per distinguere il caricamento dal download e per verificare le regole sui singoli campi personalizzati. Il controllo riguarda l’ultimo allegato disponibile e l’ultimo rapporto di avanzamento, anche quando è ancora in bozza. Per i progetti verifica l’esportazione della tracciabilità dei test. Per un rischio distingue la lettura del singolo elemento dall’esportazione del registro completo.
+
+**Non applicabile** indica, per esempio, che manca un allegato da scaricare. Un campo nascosto dal modulo ha un’indicazione separata dal diritto di modifica manuale. Un campo calcolato segue il percorso di forzatura motivata. Ripeti la verifica dopo aver cambiato ruoli, appartenenze o fase del processo.
+
+### Matrice di verifica
+
+Le prove confrontano la diagnosi con la risposta del servizio usando la stessa identità. Per ricontrollare il comportamento dopo una modifica, usa un’organizzazione di prova.
+
+| Ambito | Identità e variazione | Risultato da controllare |
+| --- | --- | --- |
+| Richiesta riservata | Lettore inserito tramite sottogruppo, poi rimosso e riammesso | Scheda, download e CSV requisiti perdono e riacquistano visibilità insieme. Il caricamento richiede il diritto specifico. |
+| Campo con vincolo di fase | Responsabile Demand e amministratore | Il primo vede il blocco e la fase limite. L’amministratore può modificare. |
+| Approvazione | Titolare, sostituto con delega valida o revocata | La diagnosi indica il titolare per cui firma il sostituto. La revoca interrompe quel potere. |
+| Rapporto di avanzamento in bozza | PM e lettore | L’esportazione è riservata a chi può leggere la bozza. |
+| Progetto | QA e referente privo di lettura | La matrice dei test e il relativo CSV seguono la stessa autorizzazione. |
+| Rischio | Titolare del singolo rischio e lettore del registro | Solo il lettore dell’intero registro può esportare il CSV completo. |
+| Test esterno | Due persone dello stesso fornitore | Solo la persona incaricata vede i materiali nel portale. Entrambe restano fuori dalle schede interne. |
+
+Per provare una variazione di gruppo prima di effettuarla, usa [l’anteprima di identità aziendale](identita-aziendale.md#simulare-ingresso-trasferimento-e-uscita).
 
 ## Come si usa
 

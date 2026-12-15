@@ -80,17 +80,24 @@ func (s *Service) Unlink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 }
 
 // Document è una pagina collegata a un elemento.
+type ProofPoint struct {
+	Revision int       `json:"revision"`
+	At       time.Time `json:"at"`
+	Decision bool      `json:"decision"`
+	Changed  bool      `json:"changed"`
+}
 type Document struct {
-	Key             string    `json:"key"`
-	Title           string    `json:"title"`
-	SpaceKey        string    `json:"space_key"`
-	SpaceName       string    `json:"space_name"`
-	State           string    `json:"state"`
-	StateCategory   string    `json:"state_category"`
-	Controlled      bool      `json:"controlled"`
-	ApprovedVersion *int      `json:"approved_version"`
-	Via             string    `json:"via"` // link (documenta) | ref (citato nel testo)
-	UpdatedAt       time.Time `json:"updated_at"`
+	Key             string       `json:"key"`
+	Title           string       `json:"title"`
+	SpaceKey        string       `json:"space_key"`
+	SpaceName       string       `json:"space_name"`
+	State           string       `json:"state"`
+	StateCategory   string       `json:"state_category"`
+	Controlled      bool         `json:"controlled"`
+	ApprovedVersion *int         `json:"approved_version"`
+	Points          []ProofPoint `json:"points"`
+	Via             string       `json:"via"` // link (documenta) | ref (citato nel testo)
+	UpdatedAt       time.Time    `json:"updated_at"`
 }
 
 // Documents elenca le pagine che documentano l'elemento o lo citano, che l'attore può leggere.
@@ -103,6 +110,8 @@ func (s *Service) Documents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	// Le pagine sono filtrate insieme per diritto di lettura sullo spazio,
+	// riservatezza e stato della bozza, anche per i collegamenti storici.
 	var ids []string
 	for _, sp := range spaces {
 		if sp.Rights.Read {
@@ -120,20 +129,29 @@ func (s *Service) Documents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			where r.target_id = $1
 			union all
 			select page_id, 'ref' from kb_refs where target_id = $1
+            union all
+            select page_id,'snapshot' from kb_proof_points where target_id=$1 and decision_id is not null
 		)
 		select distinct on (e.id) e.ref, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(k.controlled, false), k.approved_version, src.via, e.updated_at
+		       coalesce(k.controlled, false), k.approved_version,coalesce((
+              select jsonb_agg(jsonb_build_object('revision',p.revision,'at',p.recorded_at,'decision',p.decision_id is not null,
+                 'changed', p.target_stamp<>proof_target_stamp(p.tenant_id,p.target_id) or p.revision<>k.version) order by p.recorded_at desc)
+                from kb_proof_points p where p.tenant_id=e.tenant_id and p.page_id=e.id and p.target_id=$1
+            ),'[]'::jsonb),src.via, e.updated_at
 		from src
 		join elements e on e.id = src.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
+		join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
 		where e.space_id = any($3::uuid[])
 		order by e.id, src.via limit 200`, el.ID, RelDocuments, ids)
 	if err != nil {
 		return nil, err
 	}
 	out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Document])
+	if err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []Document{}
 	}

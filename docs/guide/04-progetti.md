@@ -199,3 +199,13 @@ Da «Inizia da qui → Modelli» (o con `regia tenant apply-model --slug … --m
 ## Capitolo successivo
 
 [Capitolo 5: Il lavoro dei team](05-lavoro-dei-team.md)
+
+## Portare in Regia un progetto già approvato
+
+In **Progetti → Nuovo progetto** scegli **Riprendi un progetto già approvato**. Riporta il titolo, il codice esterno dell’approvazione, la fase se nota e le decisioni. Verifica se il progetto esiste e apri il risultato proposto. Se non ci sono corrispondenze, conferma la creazione. La fase dichiarata documenta la partenza. Controlla sul piano le date, le fasi e le approvazioni effettive prima di avanzare. Il percorso funziona con il solo modulo Progetti.
+
+## Riconciliare la stima con il lavoro
+
+Con Demand attivo il responsabile del piano può aprire **Riconcilia impatti e lavoro** nella panoramica di un progetto con richieste e pacchetti. Controlla gli impatti esclusi o senza copertura. Associa il lavoro comune a più impatti. L’origine resta fissa, i collegamenti aggiuntivi si possono rimuovere. Le giornate del piano si contano per pacchetto, le ore e i consuntivi una volta sola per registrazione. Ad esempio, lo stesso intervento sul pagamento può servire sia il portale sia la contabilità. Collegarlo a entrambi lascia due ore registrate pari a due ore. La stima preliminare sulla richiesta resta separata.
+
+Nei documenti collegati trovi la revisione al collegamento e quella presente alle decisioni registrate da quando è attiva la funzione. Apri il riferimento storico per leggere quella revisione. Quando la pagina oppure il contenuto collegato cambia, verifica di nuovo la prova. Per le decisioni precedenti senza registrazione non viene ricostruita una versione ipotetica.

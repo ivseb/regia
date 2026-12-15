@@ -12,7 +12,7 @@
 
 | Scelta | Effetto | Ritorno |
 |---|---|---|
-| Gruppo pilota | Menu dedicato, ricerca e comandi limitati. I processi operativi di rilascio, change, test di sicurezza e azioni operative sono esclusi per il profilo. La ricezione continua. | Rimuovi la persona dal gruppo o ripristina il menu abituale. Verifica di nuovo i diritti ereditati. |
+| Gruppo pilota | Menu dedicato, ricerca e comandi limitati. Il profilo parte con l’inventario. Seleziona le ulteriori funzioni da rendere accessibili. La ricezione continua. | Rimuovi la persona dal gruppo o ripristina il menu abituale. Verifica di nuovo i diritti ereditati. |
 | Tutti i lettori di CVE | Stesso profilo dedicato per chi ha la lettura delle CVE, amministratori esclusi. | Seleziona «Nessuno» e applica. |
 | DevSecOps disattivato | Le API del modulo rifiutano anche le consegne. Assegna prima i casi aperti, concorda un presidio esterno e conserva gli eventi a monte. | Riattiva il modulo, ripeti gli invii mancanti dalla fonte e registra la verifica per ogni intervallo. |
 
@@ -24,7 +24,7 @@ Il profilo facilita il lavoro. Per limitare l’accesso ai dati nei servizi comu
 - Inserisci il percorso del repository e un nome stabile per ogni servizio, ad esempio `acquisti/api` con `ordini-api` e `ordini-worker`. Usa prove separate se i servizi hanno applicazioni, ambienti o versioni diverse. L’associazione al catalogo può attendere. Per il test di destinazione compila sia ambiente sia versione.
 - Scarica il workflow manuale oppure esegui il file CLI con `sh regia.sh`. Il modello usa il contratto `regia.devsecops/v1`, il runner GitHub `ubuntu-24.04` e curl. Non richiede checkout, connettori, permessi di scrittura sul repository o un agente sul PC dell’utente.
 - Aggiorna le ricevute. Controlla il log della CI se manca la risposta. La scheda mostra le prove recenti, distinte dall’ora di ricezione dei dati e dalla data del rapporto. Passa poi agli [esempi di invio](devsecops-api.md) e alla [guida della CLI](../ci/README.md).
-- Per il recupero confronta i dati della fonte con quelli dell’istanza per servizio, versione e ambiente. Riutilizza identificativi e orari originali, controlla eventuali buchi e allega il riferimento della riconciliazione. La conferma è un’attestazione dell’operatore. Non avvia il reinvio.
+- Dopo la riattivazione apri **Configurazione → Moduli → Confronta fonti e ricevute**. Indica per ciascuna fonte conservazione, modalità di reinvio e identificativi attesi. Verifica gli scostamenti prima di confermare. Il reinvio va eseguito alla fonte. Vedi [procedura e limiti del recupero](prove-artefatti.md#dopo-la-sospensione-degli-invii).
 
 ## Prove ripetibili
 
@@ -41,3 +41,18 @@ La CI esegue i test Go su PostgreSQL, i test web e gli scenari browser. Ogni ese
 | `web/e2e/simula-utente.spec.ts` | Anteprima persistente, rifiuto delle scritture, ripristino dell’amministratore e diagnosi da entrambi i punti di ingresso |
 
 Per verificare le quattro responsabilità della demo già popolata usa `scripts/demo-accessi.py` con `--coverage-only`. Senza `--apply` stampa soltanto la situazione. La prova completa con utenti, CAB e progetti sintetici è descritta nella [guida agli accessi](simula-utente.md).
+
+## Aggiungere una funzione per volta
+
+Nella sezione del profilo CVE in **Configurazione → Moduli**, scegli gruppo o tutti i lettori. Attiva le funzioni desiderate e premi **Applica profilo**. La scelta vale per l’intero profilo. L’amministratore conserva i suoi accessi.
+
+| Scelta | Cosa apre | Prova di ritorno |
+|---|---|---|
+| Inventario | Versioni installate e percorsi | Togli la spunta e controlla che resti la coda delle vulnerabilità |
+| Rilasci | Piano, ambito e verifiche per versione | Verifica che il vecchio collegamento a Rilasci torni alla coda |
+| Change | Calendario e gestione del cambiamento | Disattivare Change disattiva anche il CAB |
+| Sedute CAB | Fascicolo e sedute | Attivare il CAB include Change. Il diritto di voto segue la composizione della seduta |
+| Test di sicurezza | Incarichi e verifiche | Rimuovi la funzione e controlla la perdita di accesso per l’operatore pilota |
+| Operazioni | Azioni operative | Controlla separatamente i diritti di esecuzione |
+
+Il profilo limita le aree di lavoro delle persone selezionate. Restano in vigore ruoli, permessi, scadenze degli incarichi e interruttori di modulo. I flussi in ingresso e le elaborazioni di organizzazione possono continuare per gli altri utenti. Prima di fermare una sorgente o un modulo concorda con il titolare la conservazione e verifica il reinvio.

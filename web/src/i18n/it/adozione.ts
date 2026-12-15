@@ -2,7 +2,15 @@ import type { Source } from "../types";
 
 export default {
   "adozione.title": "Partire dalle vulnerabilità",
-  "adozione.intro": "Il profilo CVE mostra vulnerabilità, ambienti e collegamenti a chi può leggere le CVE. Nasconde gli altri percorsi e sospende l’accesso diretto ai processi di rilascio, change, test di sicurezza e azioni operative. I ruoli e la ricezione restano invariati. Gli amministratori mantengono il menu completo.",
+  "adozione.intro": "Il profilo limita il menu alle vulnerabilità, ai collegamenti e alle funzioni selezionate. Restano validi i permessi di ogni ruolo. Le pipeline continuano a inviare dati e gli amministratori conservano il menu completo.",
+  "adozione.chooseFeatures": "Quali altre funzioni servono al gruppo?",
+  "adozione.featureExplanation": "Per iniziare dalle sole CVE deseleziona tutte le opzioni. Il CAB richiede i change. Togliendo i change si disattiva anche il CAB.",
+  "adozione.feature.inventory": "Ambienti e inventario",
+  "adozione.feature.releases": "Rilasci e gate",
+  "adozione.feature.changes": "Change e calendario",
+  "adozione.feature.cab": "Sedute CAB",
+  "adozione.feature.security_tests": "Test di sicurezza",
+  "adozione.feature.operations": "Azioni operative",
   "adozione.scope": "Chi usa il profilo CVE",
   "adozione.off": "Nessuno · menu abituale",
   "adozione.group": "Gruppo pilota",

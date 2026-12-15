@@ -72,6 +72,7 @@ export default {
   "configurazione.audit.action.plan.deliverable.deliver": "Consegna del fornitore effettuata",
   "configurazione.audit.action.plan.deliverable.accepted": "Consegna del fornitore accettata",
   "configurazione.audit.action.plan.deliverable.rejected": "Consegna del fornitore respinta",
+  "configurazione.audit.action.project.impact_link": "Collegamento tra impatto e pacchetto aggiornato",
   "configurazione.audit.action.project.create": "Progetto creato",
   "configurazione.audit.action.project.import_document": "Documento importato nel progetto",
   "configurazione.audit.action.project.from_request": "Progetto creato da una richiesta",

@@ -1,3 +1,4 @@
+import { Avviato } from "./Avviato";
 // Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
 import { BriefEntry } from "../BriefEntry";
 import { RAG_LABEL, type RAG } from "../../reportApi";
@@ -367,6 +368,7 @@ export function useOrgPlanTemplates() {
 
 export function NewProjectPage() {
   const [importing, setImporting] = useState(false);
+  const [resume, setResume] = useState(false);
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -404,9 +406,11 @@ export function NewProjectPage() {
     <>
       <PageHeader path={t("progetti.new.path")} title={t("progetti.new.title")} />
       <div className="max-w-[980px] px-4 pt-4 md:px-7">
-        <BriefEntry project={{ onToggle: setImporting }} />
+        {!importing && <button className="btn mb-2" data-testid="toggle-resume" aria-pressed={resume} onClick={()=>setResume(!resume)}>{t(resume?"percorsi.normal":"percorsi.ongoing")}</button>}
+        {!resume && <BriefEntry project={{ onToggle: setImporting }} />}
       </div>
-      <form onSubmit={submit} style={importing ? { display: "none" } : undefined} className="flex max-w-[640px] flex-col gap-5 px-4 py-5 md:px-7">
+      {resume && <Avviato />}
+      <form onSubmit={submit} style={importing || resume ? { display: "none" } : undefined} className="flex max-w-[640px] flex-col gap-5 px-4 py-5 md:px-7">
         <div className="flex flex-col gap-1">
           <label className="label text-muted" htmlFor="np-title">
             {t("progetti.new.name")}

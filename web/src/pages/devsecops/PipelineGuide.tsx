@@ -1,3 +1,4 @@
+import { ArtifactEvidence } from "./ArtifactEvidence";
 import { EntitySelect, Select } from "../../select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -5,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
 import { dsoApi } from "../../devsecopsApi";
 import { useT } from "../../i18n/react";
-import { cveOnly } from "../../modules";
+import { featureOn } from "../../modules";
 import { pannelliApi, type SegnaliServizio } from "../../pannelliApi";
 import { pipelineExample } from "../../pipelineExample";
 import { prepareApi } from "../../prepareApi";
@@ -146,6 +147,7 @@ export function PipelineGuide({items,refresh}:{items:SegnaliServizio[];refresh:(
     </>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong>{t("adozione.proof")}</strong>
+      <span className="basis-full text-muted [overflow-wrap:anywhere]">{t("proof.headers")}</span>
       <button type="button" className="btn" disabled={checks.isFetching} onClick={()=>{void checks.refetch();void prep.refetch();refresh()}}>{t("adozione.refresh")}</button>
     </div>
     <ErrorNote error={checks.error ?? prep.error}/>
@@ -165,7 +167,8 @@ export function PipelineGuide({items,refresh}:{items:SegnaliServizio[];refresh:(
         <span>{t("adozione.real")} · {dateText(real?.last_seen_at)}</span>
         <span>{t("adozione.scan")} · {dateText(real?.scans.at)}</span>
         <span>{t("adozione.read")} · {connected==="done"?t("adozione.ready"):t("adozione.unknown")}</span>
-        {!cveOnly(me) && <span>{t("adozione.automation")} · {actions==="done"?t("adozione.ready"):t("adozione.unknown")}</span>}
+        {real && version.trim() && <ArtifactEvidence key={real.service_id+version.trim()} service={real.service_id} version={version.trim()} />}
+        {featureOn(me,"operations") && <span>{t("adozione.automation")} · {actions==="done"?t("adozione.ready"):t("adozione.unknown")}</span>}
       </div>
     }):last.slice(0,3).map(p=><span key={p.name}>{p.name} · {p.repository} · {dateText(p.checked_at)}</span>)}
     {example && <p className="m-0 text-muted">{t("adozione.checkError")}</p>}

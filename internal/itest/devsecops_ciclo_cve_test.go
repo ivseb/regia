@@ -190,4 +190,58 @@ func TestVulnerabilitaCicloOperativo(t *testing.T) {
 	}
 	clock.Store(9 * 24 * 60)
 	check(cve, "open", 2, 1, 1)
+
+	id := reopened["id"].(string)
+	service := obj(list(snapshot()["installs"])[0])["service_id"].(string)
+	rows := list(admin.do("GET", base+"/env-matrix/exposure?service="+service, nil, 200)["items"])
+	if len(rows) < 2 {
+		t.Fatalf("ambienti residui %v", rows)
+	}
+	found := false
+	for _, row := range rows {
+		if obj(row)["environment"] == "prod" && strings.Contains(jsonString(row), cve) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("esposizione residua %v", rows)
+	}
+	native := admin.do("GET", base+"/artifact-evidence?service="+service+"&version=1.0.0", nil, 200)
+	if obj(native["summary"])["valid"].(float64) < 2 {
+		t.Fatalf("mancano scansione e consegna %v", native)
+	}
+	url := v + "/items/" + id + "/handoff"
+	handoff := map[string]any{"owner": admin.member, "backup": admin.member, "next": "Concordare la nuova finestra", "ticket": "SUP-001", "change": "EXT-101"}
+	admin.do("PUT", url, handoff, 422)
+	handoff["backup"] = lead.member
+	admin.do("PUT", url, handoff, 204)
+	admin.do("PUT", url, handoff, 422)
+	h := obj(obj(admin.do("GET", v+"/cves/"+cve, nil, 200)["handoffs"])[id])
+	if h["backup"] != lead.member || h["owner"] != admin.member || h["change"] != "EXT-101" || h["revision"] != float64(1) {
+		t.Fatalf("incarico %v", h)
+	}
+	handoff["revision"] = 1
+	handoff["previous"] = admin.member
+	handoff["ticket"] = "https://example.test/ticket?key=secret"
+	admin.do("PUT", url, handoff, 422)
+	handoff["ticket"] = "SUP-002"
+	admin.do("PUT", url, handoff, 204)
+
+	// Il limite di validità della deroga è escluso, come quello del report.
+	proof := base + "/artifact-evidence"
+	fail := admin.do("POST", proof, map[string]any{"service": service, "version": "1.0.0", "kind": "api", "reference": "contract-7", "phase": "validation", "rule_version": "2", "specification": map[string]any{"info": map[string]string{"version": "1.0.0"}, "openapi": "3.1.0", "paths": map[string]any{}}}, 201)
+	admin.do("POST", proof+"/exceptions", map[string]any{"proof": fail["id"], "owner": lead.member, "reason": "Prototipo da rivedere", "until": now().Add(time.Minute)}, 201)
+	state := func(want string) {
+		t.Helper()
+		rows := list(admin.do("GET", proof+"?service="+service+"&version=1.0.0", nil, 200)["items"])
+		for _, row := range rows {
+			if obj(row)["id"] == fail["id"] && obj(row)["state"] == want && len(list(obj(row)["exceptions"])) == 1 {
+				return
+			}
+		}
+		t.Fatalf("stato %s o traccia deroga assente %v", want, rows)
+	}
+	state("waived")
+	clock.Add(1)
+	state("blocked")
 }

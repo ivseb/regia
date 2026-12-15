@@ -19,7 +19,7 @@ import {
   type Item,
 } from "../vulnApi";
 import { PageHeader, useMe } from "../shell";
-import { cveOnly } from "../modules";
+import { featureOn } from "../modules";
 import { reads } from "../letture";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../ui";
 import { useNarrow } from "./timeline";
@@ -612,7 +612,7 @@ export function VulnerabilitiesPage() {
   // team di cui è referente): ci arriva da «Da fare». Il referente ha anche le eccezioni e i piani del suo team,
   // a cui arriva dalle Scadenze. Le altre viste e il cruscotto sono di chi le legge.
   const me = useMe().data;
-  const only = cveOnly(me);
+  const only = !featureOn(me,"operations");
   const tenant = me?.active_tenant;
   const canRead = reads(tenant?.permissions ?? [], "vuln.read");
   const leadsTeam = !canRead && !!tenant?.leads_team;

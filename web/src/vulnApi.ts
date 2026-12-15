@@ -290,7 +290,13 @@ export type Statement = {
   findings: number;
   can_revoke: boolean;
 };
+export type Handoff = {
+  owner: string; backup: string; ticket: string; change: string; next: string; revision: number;
+  owner_name: string; backup_name: string; owner_active: boolean; backup_active: boolean; by: string; at: string;
+};
 export type CVEDetail = CVERow & {
+  can_assign: boolean;
+  handoffs: Record<string, Handoff>;
   campaign_references?: Record<string, { at: string; due_at: string; rule: "sla" | "sample48" | "planning" }>;
   aliases: string[];
   items: Item[];

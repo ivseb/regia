@@ -244,6 +244,10 @@ func TestReportDashboardPortal(t *testing.T) {
 		t.Fatalf("bozza: %v", r1)
 	}
 	id1 := r1["id"].(string)
+	assertChannel(t, admin, dora, pm, "report", true)
+	pm.raw("/api/v1/status-reports/"+id1+"/export.md", http.StatusOK)
+	assertChannel(t, admin, dora, lettore, "report", false)
+	lettore.do("GET", "/api/v1/status-reports/"+id1+"/export.md", nil, http.StatusNotFound)
 	pm.do("POST", "/api/v1/demand/requests/"+dora+"/status-reports", map[string]any{}, http.StatusUnprocessableEntity) // c'è già una bozza
 	lettore.do("GET", "/api/v1/status-reports/"+id1, nil, http.StatusNotFound)                                         // le bozze non si vedono
 	sec := obj(r1["sections"])

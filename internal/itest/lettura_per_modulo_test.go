@@ -142,6 +142,7 @@ func TestLetturaPerModulo(t *testing.T) {
 
 	for _, name := range names {
 		who := u[name]
+		assertChannel(t, u["admin"], r1, who, "riskCSV", reads(name, "risk.read"))
 		// Rischi: il registro a chi li legge; agli altri solo quelli in cui sono coinvolti, e la scheda degli altri
 		// dice quale permesso serve. Esportazione e cruscotto solo con la lettura.
 		reg := who.do("GET", "/api/v1/risks", nil, http.StatusOK)

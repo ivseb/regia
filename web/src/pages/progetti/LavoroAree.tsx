@@ -1,3 +1,6 @@
+import { TracciaImpatti } from "./TracciaImpatti";
+import { useMe } from "../../shell";
+import { moduleOn } from "../../modules";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +16,7 @@ export function usePiano(refKey: string) {
 export function LavoroAree({ refKey }: { refKey: string }) {
   const t = useT();
   const { data } = usePiano(refKey);
+  const demand = moduleOn(useMe().data, "demand");
   const [all, setAll] = useState(false);
   const parts = (data?.items ?? []).filter((p) => p.kind === "work_package" && !p.restricted && p.key);
   if (!parts.length) return null;
@@ -32,7 +36,8 @@ export function LavoroAree({ refKey }: { refKey: string }) {
           {all ? t("ux.less") : t("ux.rest", { n: parts.length - limit })}
         </button>
       )}
-      {requests.length > 0 && (
+      {demand && data?.can_edit && requests.length > 0 && <TracciaImpatti project={refKey} parts={parts.filter(p=>p.state_category!=="cancelled")}/>}
+      {demand && requests.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-x-4">
           {requests.map((r) => (
             <Link key={r.id} to="/e/$key" params={{ key: r.key }} search={{ scheda: "analisi" }} className="touch-44 inline-flex items-center gap-2 font-semibold text-accent hover:underline">
@@ -46,6 +51,7 @@ export function LavoroAree({ refKey }: { refKey: string }) {
 }
 
 function Parte({ wp }: { wp: PlanItem }) {
+  const demand = moduleOn(useMe().data, "demand");
   const t = useT();
   return (
     <li className="flex flex-col gap-1 py-3">
@@ -59,7 +65,7 @@ function Parte({ wp }: { wp: PlanItem }) {
         <span className="ux-tag">{wp.state}{wp.progress > 0 && ' · ' + wp.progress + '%'}</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        {wp.impact?.key && (
+        {demand && wp.impact?.key && (
           <Link to="/e/$key" params={{ key: wp.impact.key }} className="touch-44 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
             <span className="font-normal text-muted">{t("ux.origin")}</span> {wp.impact.key}
           </Link>

@@ -10,7 +10,7 @@ type ObjectAccess = {
   title: string;
   more: boolean;
   page_size: number;
-  items: ({ member_id: string; name: string; sources: string[] } & Record<"read" | "write" | "sign" | "export", AccessDecision>)[];
+  items: ({ member_id: string; name: string; sources: string[]; channels: Record<string, AccessDecision>; fields: { key: string; name: string; visible: boolean; write: AccessDecision }[] } & Record<"read" | "write" | "sign" | "export", AccessDecision>)[];
 };
 
 export type Ref = { id: string; name: string; system?: boolean; /** Scadenza dell'appartenenza al gruppo. */ expires_at?: string | null };
@@ -296,7 +296,9 @@ export type IdPOverview = {
   only_viewer: number;
 };
 
+type GroupState = { memberships: string[]; permissions: string[]; sources: string[]; object_roles: string[] };
 export const idpApi = {
+  preview: (member_id: string, from: string, to: string) => call<{ before: GroupState; after: GroupState; no_admin: boolean }>("POST", "/admin/idp/preview", { member_id, from, to }),
   overview: () => call<IdPOverview>("GET", "/admin/idp"),
   setSettings: (s: IdPSettings) => call<void>("PUT", "/admin/idp/settings", s),
   createGroup: (external_id: string, display_name: string) => call<{ id: string }>("POST", "/admin/idp/groups", { external_id, display_name }),

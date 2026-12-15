@@ -19,6 +19,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/knowledge"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -35,7 +36,7 @@ func TestProjects(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prj-"+time.Now().Format("150405.000"), ".", "")
-	prov := []tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, work.Provision, projects.Provision}
+	prov := []tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, work.Provision, projects.Provision, knowledge.Provision}
 	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Progetti", AdminEmail: "admin@" + slug + ".test",
 		AdminPassword: testPassword, Provision: prov})
 	if err != nil {
@@ -52,7 +53,7 @@ func TestProjects(t *testing.T) {
 	dm := demand.Register(eng, ap)
 	arc := architecture.Register(eng)
 	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc, Knowledge: knowledge.Register(eng, ap),
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
 	})
@@ -81,6 +82,11 @@ func TestProjects(t *testing.T) {
 	br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "MFA canali digitali", "sponsor_id": sponsor.member,
 		"regulatory_deadline": "2027-06-30", "estimate_high_cents": 1000000}, http.StatusCreated)
 	reqKey := br["key"].(string)
+	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Prove"}, http.StatusCreated)
+	note := admin.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Verifica accessi", "body": "Prima proposta"}, http.StatusCreated)["page"].(map[string]any)["key"].(string)
+	page := "/api/v1/kb/pages/" + note
+	admin.do("POST", page+"/links", map[string]any{"element": reqKey}, http.StatusOK)
+	admin.do("PUT", page, map[string]any{"body": "Seconda proposta", "base_version": 1}, http.StatusOK)
 	be := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": apps["BE"], "estimate_effort_days": 5}, http.StatusCreated)
 	fe := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": apps["FE"], "estimate_effort_days": 10,
 		"depends_on": []string{be["key"].(string)}}, http.StatusCreated)
@@ -108,6 +114,15 @@ func TestProjects(t *testing.T) {
 		t.Fatalf("la richiesta approvata non è diventata un progetto: %v", got)
 	}
 	projKey := pr["key"].(string)
+	admin.do("PUT", page, map[string]any{"body": "Dopo la decisione", "base_version": 2}, http.StatusOK)
+	docs := admin.do("GET", "/api/v1/kb/elements/"+reqKey+"/documents", nil, http.StatusOK)["items"].([]any)
+	if len(docs) != 1 {
+		t.Fatalf("documenti: %v", docs)
+	}
+	points := docs[0].(map[string]any)["points"].([]any)
+	if len(points) != 2 || points[0].(map[string]any)["revision"] != float64(2) || points[0].(map[string]any)["decision"] != true || points[0].(map[string]any)["changed"] != true || points[1].(map[string]any)["revision"] != float64(1) {
+		t.Fatalf("storico prove: %v", points)
+	}
 	// «Crea il progetto» su una richiesta che ce l'ha già restituisce lo stesso.
 	again := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/project", nil, http.StatusOK)
 	if again["created"] != false || again["project"].(map[string]any)["key"] != projKey {
@@ -132,6 +147,26 @@ func TestProjects(t *testing.T) {
 	}
 	if wpBE["start"] != "2026-12-01" || wpBE["end"] != "2026-12-07" || wpFE["start"] != "2026-12-09" {
 		t.Fatalf("date dagli impatti: %v %v → %v", wpBE["start"], wpBE["end"], wpFE["start"])
+	}
+	links := "/api/v1/projects/" + projKey + "/impact-links"
+	assignment := map[string]any{"package": wpFE["id"], "impact": be["id"]}
+	lead.do("PUT", links, assignment, http.StatusForbidden)
+	admin.do("PUT", links, map[string]any{"package": wpFE["id"], "impact": fe["id"], "remove": true}, http.StatusConflict)
+	admin.do("PUT", links, map[string]any{"package": br["id"], "impact": be["id"]}, http.StatusNotFound)
+	admin.do("POST", "/api/v1/finance/work-logs", map[string]any{"element": wpFE["key"], "member_id": lead.member, "work_date": "2026-12-10", "hours": 2}, http.StatusCreated)
+	for i := 0; i < 2; i++ {
+		trace := admin.do("PUT", links, assignment, http.StatusOK)
+		count := 0
+		for _, row := range trace["items"].([]any) {
+			count += len(row.(map[string]any)["packages"].([]any))
+		}
+		if count != 1 || trace["minutes"] != float64(120) {
+			t.Fatalf("riconciliazione %v", trace)
+		}
+	}
+	assignment["remove"] = true
+	if row := admin.do("PUT", links, assignment, http.StatusOK); row["minutes"] != float64(120) {
+		t.Fatalf("ore perse %v", row)
 	}
 	deps := wpFE["deps"].([]any)
 	if len(deps) != 1 || deps[0].(map[string]any)["id"] != wpBE["id"] || deps[0].(map[string]any)["kind"] != "fs" {

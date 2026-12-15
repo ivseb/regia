@@ -129,3 +129,15 @@ test("la sola pubblicazione non prova il deploy, ogni arrivo in produzione ha il
   assert.deepEqual(items.map(item => [item.environment, item.installed]), [["prod-a", true], ["prod-b", true]]);
   assert.deepEqual(detailChecks({ release, plan: { status: "cancelled" } as never }), []);
 });
+
+test("una versione sostituita conserva il riferimento, il gate valuta una nuova installazione", () => {
+  const c = component({
+    to: "3.10.0", waiting: [], elsewhere: ["QA"],
+    replaced: [{ environment: "prod", version: "3.9.0", since: "2026-12-01T10:00:00Z" }],
+  });
+  const a = component({ service: "polizze", to: "7.6.0", installed: ["prod"], waiting: [] });
+  const checks = releaseChecks({ change: "CHG-6", components: [c, a] }, 0);
+  assert.deepEqual(checks.map(x => [x.service, x.version, x.environment, x.installed]), [
+    ["gateway", "3.10.0", "prod", false], ["polizze", "7.6.0", "prod", true],
+  ]);
+});

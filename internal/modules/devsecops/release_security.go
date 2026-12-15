@@ -3,7 +3,6 @@ package devsecops
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -63,7 +62,8 @@ type ArrivedEnv struct {
 	// ReleaseID: il rilascio della versione in quell'ambiente, se registrato.
 	ReleaseID *string `json:"release_id"`
 	// Current: la versione gira ancora nell'ambiente.
-	Current bool `json:"current"`
+	Current         bool `json:"current"`
+	ArtifactChanged bool `json:"artifact_changed,omitempty"`
 	// ReplacedBy e ReplacedAt: la versione che gira adesso al suo posto, da quando.
 	ReplacedBy *string    `json:"replaced_by"`
 	ReplacedAt *time.Time `json:"replaced_at"`
@@ -102,7 +102,7 @@ func releaseSecurity(ctx context.Context, tx pgx.Tx, out *ReleaseDetail) error {
 		return err
 	}
 	out.Security = sec
-	out.Arrived, err = versionArrived(ctx, tx, r.ServiceID, r.Version)
+	out.Arrived, err = versionArrived(ctx, tx, r.ServiceID, r.Version, deref(r.Digest), deref(r.Commit))
 	return err
 }
 
@@ -132,13 +132,21 @@ func versionScan(ctx context.Context, tx pgx.Tx, serviceID, version string, unti
 
 // versionArrived: gli ambienti dove la versione ha avuto un deploy riuscito, con la versione
 // che ci gira adesso.
-func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version string) ([]ArrivedEnv, error) {
+// Un tag riutilizzato non dimostra l'identità di due artefatti.
+func changedArtifact(digest1, digest2, commit1, commit2 string) bool {
+	return digest1 != "" && digest2 != "" && digest1 != digest2 || commit1 != "" && commit2 != "" && commit1 != commit2
+}
+func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version, digest, commit string) ([]ArrivedEnv, error) {
 	rows, err := tx.Query(ctx, `
-		with run as (`+envRunningSQL("d.service_id = $1")+`)
+		with run as (select distinct on (d.environment_id) d.environment_id,d.started_at,d.version,coalesce(nullif(d.digest,''),r.digest,'') as digest,coalesce(r.commit,'') as sha
+         from deployments_live d join environments e on e.id=d.environment_id and e.tenant_id=d.tenant_id
+         left join releases r on r.tenant_id=d.tenant_id and r.id=d.release_id
+         where d.service_id=$1 and d.status='succeeded' and not e.ignored and not e.temporary
+         order by d.environment_id,d.started_at desc,d.id desc)
 		select e.name, e.is_production, min(d.started_at),
-			(select r.release_id::text from release_arrivals r where r.service_id = $1 and r.environment_id = e.id and lower(r.version) = lower($2)
+			(select r.release_id::text from release_arrivals r where r.service_id = $1 and r.environment_id = e.id and r.version = $2
 			 order by r.arrived_at limit 1),
-			run.version, run.started_at, i.retired_at,
+			run.version, run.started_at, coalesce(run.digest,''),coalesce(run.sha,''), i.retired_at,
 			(array_agg(c.number order by d.started_at desc) filter (where c.number is not null))[1],
 			(array_agg(d.approved_by order by d.started_at desc) filter (where d.approved_by is not null))[1], max(d.approved_at)
 		from deployments d
@@ -146,20 +154,23 @@ func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version string) (
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		left join run on run.environment_id = e.id
 		left join installations i on i.tenant_id = d.tenant_id and i.service_id = d.service_id and i.environment_id = d.environment_id
-		where d.service_id = $1 and lower(d.version) = lower($2) and d.status = 'succeeded'
-		group by e.id, e.name, e.is_production, e.ordinal, run.version, run.started_at, i.retired_at
-		order by e.ordinal, min(d.started_at), e.name`, serviceID, version)
+		where d.service_id = $1 and d.version=$2 and d.status = 'succeeded'
+        and ($3='' or coalesce(d.digest,'')='' or d.digest=$3)
+		group by e.id, e.name, e.is_production, e.ordinal, run.version, run.started_at,run.digest,run.sha,i.retired_at
+		order by e.ordinal, min(d.started_at), e.name`, serviceID, version, digest)
 	if err != nil {
 		return nil, err
 	}
 	out := []ArrivedEnv{}
 	var a ArrivedEnv
 	var runV *string
+	var runDigest, runCommit string
 	var runAt *time.Time
-	_, err = pgx.ForEachRow(rows, []any{&a.Environment, &a.Production, &a.At, &a.ReleaseID, &runV, &runAt, &a.RetiredAt, &a.Change, &a.ApprovedBy, &a.ApprovedAt}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&a.Environment, &a.Production, &a.At, &a.ReleaseID, &runV, &runAt, &runDigest, &runCommit, &a.RetiredAt, &a.Change, &a.ApprovedBy, &a.ApprovedAt}, func() error {
 		x := a
 		x.At = x.At.UTC()
-		x.Current = runV != nil && strings.EqualFold(*runV, version)
+		x.ArtifactChanged = runV != nil && *runV == version && changedArtifact(digest, runDigest, commit, runCommit)
+		x.Current = runV != nil && *runV == version && !x.ArtifactChanged
 		if runV != nil && !x.Current {
 			x.ReplacedBy, x.ReplacedAt = runV, runAt
 		}

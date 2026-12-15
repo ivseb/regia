@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { PlanOverview } from "../Scope";
 // DevSecOps, «Rilasci e certificazioni» (/rilasci): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/relboard.go). Approvato e installato sono due
@@ -14,7 +13,7 @@ import { BottonePianifica } from "./BottonePianifica";
 import { useCanCreateChange } from "../change/NuovoChange";
 import { GateDelRilascio, StatoGate, useGateRilascio } from "../GateRilascio";
 import { gateCoverage, releaseChecks, releaseDestinations, type GateCoverage } from "../../releaseGateChecks";
-import { moduleOn } from "../../modules";
+import { moduleOn, pathOn } from "../../modules";
 import { useMe } from "../../shell";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
 
@@ -65,7 +64,8 @@ function installazione(g: Rilascio): { fatti: string[]; mancano: string[] } {
     const targets = releaseDestinations(c);
     for (const target of targets) {
       const label = targets.length > 1 && target.environment ? `${c.service} (${target.environment})` : c.service;
-      (target.installed ? fatti : mancano).push(label);
+      const replacement = c.replaced?.find(x => x.environment === target.environment);
+      (target.installed ? fatti : mancano).push(replacement ? tr("rilasci.desk.now", {service: label, version: replacement.version}) : label);
     }
   }
   for (const e of g.expected) (e.installed ? fatti : mancano).push(e.name);
@@ -79,6 +79,10 @@ type Stato = { testo: string; breve: string; tono: "ok" | "flag" | "muted" };
 function statoDi(g: Rilascio): Stato {
   const fase = (k: Rilascio["phases"][number]["key"]) => g.phases.find((f) => f.key === k);
   const { fatti, mancano } = installazione(g);
+  if (g.components.some(c => c.replaced?.length)) {
+    const current = g.components.filter(c => c.installed.length > 0).length + g.expected.filter(e => e.installed).length;
+    return { testo: tr("rilasci.desk.current", { current, total: g.components.length + g.expected.length }), breve: tr("rilasci.desk.replaced"), tono: "flag" };
+  }
   if (g.done) return { testo: tr("pannelli.ril.stato.fatto"), breve: tr("pannelli.ril.stato.fatto.breve"), tono: "ok" };
   if ((fase("installed")?.done ?? 0) > 0) return { testo: tr("pannelli.ril.stato.parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") }), breve: tr("pannelli.ril.stato.parte.breve"), tono: "flag" };
   if ((fase("prepared")?.done ?? 0) < 1) return { testo: tr("pannelli.ril.stato.preparazione", pronti(g)), breve: tr("pannelli.ril.stato.preparazione.breve"), tono: "muted" };
@@ -153,18 +157,30 @@ function Certificato({ g }: { g: Rilascio }) {
 }
 
 function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canCertify: boolean; canPlan: boolean; coverage: GateCoverage }) {
-  const testing = moduleOn(useMe().data, "testing");
+  const me = useMe().data;
+  const testing = moduleOn(me, "testing");
+  const changes = pathOn(me, "/change/calendario");
   const fuori = g.assets.flatMap((a) => a.excluded);
-  const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
+  const daCertificare = changes && canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
   const stato = statoDi(g);
   const att = attenzioni(g);
   return (
     <div className="@container/rilascio flex min-w-0 flex-col gap-5 pt-4 pb-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong>{tr("testing.qa.live")}</strong>
-        <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>
+        {pathOn(me,"/devsecops/ambienti") && <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>}
       </div>
       <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
+      {g.components.flatMap(c => (c.replaced ?? []).map(x =>
+        <section key={c.service_id + x.environment} data-testid="rilascio-sostituito" className="flex flex-col gap-1 border-l-2 border-flag bg-sel/30 p-3 text-sm [overflow-wrap:anywhere]">
+          <strong>{tr("rilasci.desk.history", { service:c.service, version:c.to, current:x.version, env:x.environment, when:giorno(x.since) })}</strong>
+          {x.version===c.to && <b className="text-flag">{tr("rilasci.desk.artifactChanged")}</b>}
+          <span>{tr("rilasci.desk.recheck")}</span>
+          <div className="flex flex-wrap gap-3">
+            {c.release_id && <Link to="/rilasci/$id" params={{id:c.release_id}}>{tr("rilasci.desk.original")}</Link>}
+            {x.release_id && <Link to="/rilasci/$id" params={{id:x.release_id}}>{tr("rilasci.desk.successor")}</Link>}
+          </div>
+        </section>))}
       <GateDelRilascio coverage={coverage} showApp={g.components.length > 1} />
       {att.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag pl-3 text-flag" data-testid="rilascio-attenzione">
@@ -260,9 +276,9 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
           {g.certified_at && <Certificato g={g} />}
           <div className="flex flex-wrap gap-2">
             {canPlan && !g.done && g.assets.map((a) => <Link key={a.id} to="/rilasci" search={{ pianifica: true, modifica: a.id }} className="btn py-1.5 no-underline" data-testid="modifica-rilascio">{g.assets.length > 1 ? tr("pannelli.ril.modifica_di", { asset: a.title }) : tr("pannelli.ril.modifica")}</Link>)}
-            {g.change && <Link to="/change/$numero/certificazione" params={{ numero: g.change }} className="btn py-1.5 no-underline">{tr(g.certified_at ? "pannelli.ril.vedi_prove" : "pannelli.ril.prepara_certificazione")}</Link>}
+            {changes && g.change && <Link to="/change/$numero/certificazione" params={{ numero: g.change }} className="btn py-1.5 no-underline">{tr(g.certified_at ? "pannelli.ril.vedi_prove" : "pannelli.ril.prepara_certificazione")}</Link>}
             {daCertificare.map((c) => <CertificaVersione key={c.service_id} c={c} />)}
-            {g.request && <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">{tr("pannelli.ril.richiesta", { key: g.request.key })}</Link>}
+            {moduleOn(me,"demand") && g.request && <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">{tr("pannelli.ril.richiesta", { key: g.request.key })}</Link>}
           </div>
         </div>
       </div>
@@ -270,13 +286,13 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
   );
 }
 
-export function RilasciPannello({ aperto }: { aperto?: string }) {
-  const [planning,show]=useState(false);
-  const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
-  const d = q.data;
+export function RilasciPannello({ aperto, planning, filter, selected }: { aperto?: string; planning?: boolean; filter?: string; selected?: string }) {
+  const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci(), enabled: !planning });
+  const d = planning ? undefined : q.data;
   const checks = (d?.groups ?? []).map(releaseChecks);
   const gates = useGateRilascio(checks.flat());
   const coverage = checks.map(items => gateCoverage(items, gates));
+  const me = useMe().data;
   const canCreateChange = useCanCreateChange();
   return (
     <Pannello
@@ -288,18 +304,19 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
         d && (
           <span className="flex flex-wrap items-start gap-2">
             {/* «Nuovo change» si scrive nel calendario dei change, dove il change ha la sua finestra. */}
-            {canCreateChange && <Link to="/change/calendario" search={{ nuovo: true }} className="btn touch-44 no-underline" data-testid="nuovo-change">{tr("change.nuovo.apri")}</Link>}
+            {pathOn(me,"/change/calendario") && canCreateChange && <Link to="/change/calendario" search={{ nuovo: true }} className="btn touch-44 no-underline" data-testid="nuovo-change">{tr("change.nuovo.apri")}</Link>}
             <BottonePianifica canPlan={d.can_plan} />
           </span>
         )
       }
     >
       <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-hair pb-3">
-        <button className="btn aria-pressed:bg-sel aria-pressed:border-accent" aria-pressed={planning} onClick={()=>show(true)}>{tr("rilasci.scope.plan")}</button>
-        <button className="btn aria-pressed:bg-sel aria-pressed:border-accent" aria-pressed={!planning} onClick={()=>show(false)}>{tr("rilasci.scope.active")}</button>
+        <Link className="btn no-underline aria-[current=page]:bg-sel" aria-current={planning ? "page" : undefined} to="/rilasci" search={{ vista: "pianificazione" }}>{tr("rilasci.scope.plan")}</Link>
+        <Link className="btn no-underline aria-[current=page]:bg-sel" aria-current={!planning ? "page" : undefined} to="/rilasci">{tr("rilasci.scope.active")}</Link>
+        {pathOn(me,"/change/cab") && <Link className="btn no-underline" to="/change/cab">{tr("rilasci.desk.cab")}</Link>}
         <Link className="btn no-underline" to="/rilasci" search={{elenco:true,stato:"production"}}>{tr("rilasci.scope.history")}</Link>
       </div>
-      {planning?<PlanOverview/>:<>
+      {planning?<PlanOverview filter={filter} selected={selected}/>:<>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
       {d && (
@@ -358,7 +375,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
               </table>
             </Sezione>
           )}
-          <Sezione title={tr("pannelli.ril.certificazioni")} note={tr("pannelli.ril.certificazioni.nota")} testid="certificazioni">
+          {pathOn(me, "/change/calendario") && <Sezione title={tr("pannelli.ril.certificazioni")} note={tr("pannelli.ril.certificazioni.nota")} testid="certificazioni">
             {d.certifications.length === 0 ? (
               <p className="mt-4 mb-0 text-muted">{tr("pannelli.ril.certificazioni.vuoto")}</p>
             ) : (
@@ -383,7 +400,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
                 </tbody>
               </table>
             )}
-          </Sezione>
+          </Sezione>}
           <p className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
             <Link to="/rilasci" search={{ elenco: true }} data-testid="tutti-i-rilasci">{tr("pannelli.ril.tutti")}</Link>
             <Link to="/devsecops/metriche">{tr("shell.nav.metrics")}</Link>

@@ -1,9 +1,9 @@
 // Vista per CVE (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go). Nelle ondate (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
-import { cveOnly } from "../../modules";
+import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
-import { AssegnaRilievo } from "../devsecops/Assegna";
+import { HandoffPanel } from "./Handoff";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -163,7 +163,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
 
 /** Il dettaglio di una CVE: le applicazioni colpite, le dichiarazioni e il modulo di triage. */
 function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
-  const only = cveOnly(useMe().data);
+  const only = !featureOn(useMe().data,"operations");
   const q = useQuery({ queryKey: ["vuln", "cve", cve], queryFn: () => vulnApi.cve(cve) });
   const [msg, setMsg] = useState("");
   const d = q.data && only ? { ...q.data, operations: [] } : q.data;
@@ -230,7 +230,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.team")}</span>
                         {it.assignee && <span className="block font-medium">{it.assignee}</span>}
                         {it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}
-                        {["open", "taken", "in_progress"].includes(it.stage) && <div className="mt-1"><AssegnaRilievo id={it.id} /></div>}
+                        <HandoffPanel item={it} prior={d.handoffs?.[it.id]} can={d.can_assign} />
                       </td>
                       <td className="block py-0.5 md:table-cell md:py-2 md:pl-2 md:text-right">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.scadenza")}</span>

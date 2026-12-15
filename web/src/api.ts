@@ -43,6 +43,7 @@ export type Me = {
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */
     menu_profile?: string;
     cve_only?: boolean;
+    cve_features?: string[] | null;
     /** Aree e oggetti di configurazione di cui la persona è responsabile (vuoto per chi amministra). */
     config?: { area: string; all: boolean; objects: { area: string; kind: string; key: string; name: string }[] }[];
     /** Siede in un organo (presidente, segretario o membro): il menu ha «Comitati». */

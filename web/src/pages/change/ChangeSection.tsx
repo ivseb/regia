@@ -1,5 +1,7 @@
 // Scheda «Change» nella pagina dell'elemento di tipo change (docs/change.md): finestra, autorizzazione,
 // rilasci collegati, verifiche dopo il rilascio e consegna all'esercizio.
+import { useMe } from "../../shell";
+import { pathOn } from "../../modules";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,17 +14,20 @@ import { ChangeReleasePlans } from "./PianificaDalChange";
 import { FinestraEPiano } from "./FinestraEPiano";
 import { ApplicazioniDelChange } from "./ApplicazioniDelChange";
 import { nomeAmbiente } from "../../ambienti";
+import { SupplierReports } from "../fornitori/Incarichi";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
 
 export function ChangeSection({ refKey }: { refKey: string }) {
   const t = useT();
+  const me = useMe();
   const v = useQuery({ queryKey: ["change", refKey], queryFn: () => changeApi.view(refKey) });
   if (v.isPending) return <Loading />;
   if (v.error) return <ErrorNote error={v.error} />;
   const c = v.data;
   return (
     <div className="flex flex-col gap-5" data-testid="change-section">
+      {pathOn(me.data, "/change/cab") && <Link to="/change/cab/fascicolo/$ref" params={{ref:c.key}} className="btn self-start no-underline" data-testid="change-cab-file">{t("rilasci.desk.file")}</Link>}
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
         <SectionTitle>{t("change.facts")}</SectionTitle>
         {/* L24: un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
@@ -82,7 +87,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         )}
       </section>
 
-      <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
+      {pathOn(me.data, "/rilasci") && <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
         <SectionTitle>{t("change.releases")}</SectionTitle>
         {c.releases.length === 0 ? (
           <p className="m-0 text-[13px] text-muted">{t("change.noReleases")}</p>
@@ -101,9 +106,10 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="self-start text-[13px] text-accent underline" data-testid="change-certification-link">
           {t("change.openCertification")}
         </Link>
-      </section>
+      </section>}
 
       <Checks refKey={refKey} />
+      {pathOn(me.data, "/sicurezza/test") && me.data?.active_tenant?.permissions.some((p) => ["*", "tenant.admin", "devsecops.vuln"].includes(p)) && <SupplierReports change={c.key} />}
     </div>
   );
 }

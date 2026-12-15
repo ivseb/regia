@@ -183,6 +183,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+it+"/{id}/schedule", inTenant(s.schedulePlanItem))
 	mux.HandleFunc("PUT "+it+"/{id}/dependencies", inTenant(s.planItemDeps))
 	// La parte del progetto: chi la segue, stima di costo, quota di budget e consumato (modules/projects/parte.go).
+	mux.HandleFunc("GET "+b+"/{ref}/impact-links", inTenant(s.projectTrace))
+	mux.HandleFunc("PUT "+b+"/{ref}/impact-links", inTenant(s.projectTrace))
 	mux.HandleFunc("GET "+b+"/{ref}/parts", inTenant(s.projectParts))
 	mux.HandleFunc("GET "+it+"/{id}/part", inTenant(s.planItemPart))
 	mux.HandleFunc("PUT "+it+"/{id}/part", inTenant(s.setPlanItemPart))
@@ -741,5 +743,27 @@ func (s *Server) planItemContracts(w http.ResponseWriter, r *http.Request, p *au
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.proj.ContractOptions(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) projectTrace(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	off, err := s.modulesOff(r.Context(), p.TenantID)
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	if off["demand"] {
+		writeProblem(w, r, http.StatusNotFound, "module.disabled", "Demand")
+		return
+	}
+	var update *projects.TraceLink
+	if r.Method == "PUT" {
+		update = &projects.TraceLink{}
+		if !decodeJSON(w, r, update) {
+			return
+		}
+	}
+	tenantJSON(s, w, r, p, update == nil, http.StatusOK, func(tx pgx.Tx) (*projects.ProjectTrace, error) {
+		return s.proj.ImpactLinks(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), update)
 	})
 }

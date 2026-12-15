@@ -1,3 +1,5 @@
+import { featureOn } from "../../modules";
+import { useMe } from "../../shell";
 // DevSecOps, «Ambienti» (/devsecops/ambienti): quali versioni girano davvero, e quante critiche e alte hanno,
 // prodotto per prodotto. Le colonne sono gli ambienti che arrivano dalle pipeline, con i loro nomi. Chi non ha
 // problemi sta dietro un pulsante. Sotto, gli ambienti temporanei e ciò che non risulta installato.
@@ -28,11 +30,12 @@ const FONTE: Record<string, () => string> = {
 /** Una versione in un ambiente: prima le vulnerabilità, poi la versione e ciò che c'è da sapere. */
 export function Cella({ c }: { c: MatrixCell }) {
   const w = c.waiting;
+  const releases = featureOn(useMe().data, "releases");
   return (
     <span className="flex min-w-0 flex-col">
       <Gravi analyzed={c.analyzed} critical={c.critical} high={c.high} />
       {c.kev > 0 && <span className="text-[13px] font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>{tr("ambienti.matrice.kev", { count: c.kev })}</span>}
-      {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }} className="nome" title={tr("rilasci.apri_rilascio")}><Mono>{c.version}</Mono></Link> : <Mono>{c.version}</Mono>}
+      {releases && c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }} className="nome" title={tr("rilasci.apri_rilascio")}><Mono>{c.version}</Mono></Link> : <Mono>{c.version}</Mono>}
       {w && <span className="text-[13px] font-semibold text-flag" data-testid="in-attesa">{w.note ? tr("pannelli.amb.attesa_nota", { version: w.version, note: w.note }) : w.approved_at ? tr("pannelli.amb.approvata", { version: w.version, day: giorno(w.approved_at) }) : tr("pannelli.amb.in_arrivo", { version: w.version })}</span>}
       {c.health === "degraded" && <span className="text-[13px] font-semibold text-danger" data-testid="degradata">{tr("pannelli.amb.degradata")}</span>}
       {c.failed && <span className="text-[13px] text-flag" data-testid="deploy-fallito">{tr("ambienti.matrice.fallito", { version: c.failed.version, day: giorno(c.failed.at) })}</span>}

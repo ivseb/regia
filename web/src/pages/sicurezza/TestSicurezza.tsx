@@ -7,7 +7,9 @@ import { api } from "../../api";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
-import { PageHeader } from "../../shell";
+import { PageHeader, useMe } from "../../shell";
+import { featureOn } from "../../modules";
+import { SecureAssignments } from "../fornitori/Incarichi";
 import { Transitions } from "../Passaggi";
 import { sectestApi, TEST_KINDS, TEST_OUTCOMES, type BulkResult, type ChecklistItem, type FindingInput, type TestKind, type TestView } from "../../sectestApi";
 
@@ -30,6 +32,7 @@ export function TestSicurezzaPage({ refKey }: { refKey: string }) {
 export function TestSicurezzaBody({ refKey, embedded = false }: { refKey: string; embedded?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
+  const me = useMe();
   const v = useQuery({ queryKey: ["sectest", refKey], queryFn: () => sectestApi.get(refKey) });
   const detail = useQuery({ queryKey: ["sectest", refKey, "detail"], queryFn: () => api.element(refKey), enabled: !embedded });
   const refresh = () => {
@@ -43,6 +46,7 @@ export function TestSicurezzaBody({ refKey, embedded = false }: { refKey: string
     <div className="flex max-w-[980px] flex-col gap-6">
       {!embedded && detail.data && <Transitions detail={detail.data} onDone={refresh} />}
       <Summary d={d} />
+      {d.can.findings && featureOn(me.data, "changes") && featureOn(me.data, "security_tests") && <SecureAssignments test={d.key} concluded={d.stage === "concluded"} />}
       {d.can.edit && d.stage !== "cancelled" && <EditForm d={d} onDone={refresh} />}
       {(d.checklist_items.length > 0 || d.stage === "preparing") && <Checklist d={d} onDone={refresh} />}
       <Findings d={d} onDone={refresh} />

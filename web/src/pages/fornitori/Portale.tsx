@@ -21,6 +21,7 @@ import { fmtDate, fmtDateTime } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
 import { Describe } from "../Notifications";
 import { giornoTesto } from "./parti";
+import { SupplierWork } from "./LavoroEsterno";
 
 // Profilo: secondo fattore e lingua (API consentite ai fornitori: /me/mfa, /me/language). Niente sezione
 // «Aspetto»: la sua anteprima legge i nomi delle fasi (/state-labels), fuori dal perimetro; chiaro e
@@ -244,6 +245,7 @@ export function FornitoreHome({ app }: { app?: string }) {
         </p>
         <p className="m-0 max-w-[70ch] text-muted">{t("fornitori.portal.responsibility")}</p>
       </header>
+      {me?.active_tenant && <SupplierWork member={me.active_tenant.member_id} />}
       <ErrorNote error={portal.error} />
       {portal.isPending ? (
         <Loading className="px-4 md:px-7" />

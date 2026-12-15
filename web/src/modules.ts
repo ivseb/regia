@@ -87,11 +87,29 @@ export function enterpriseOn(me: Me | undefined | null): boolean {
   return moduleOn(me, "demand") || moduleOn(me, "grc");
 }
 
+export const cveChoices = ["inventory", "releases", "changes", "cab", "security_tests", "operations"] as const;
+export type CVEFeature = typeof cveChoices[number];
+export function featureOn(me: Me | undefined | null, feature: CVEFeature): boolean {
+  if (!moduleOn(me, "devsecops")) return false;
+  if (!cveOnly(me)) return true;
+  return (me?.active_tenant?.cve_features ?? ["inventory"]).includes(feature);
+}
+
 /** La pagina è raggiungibile: il suo modulo, se c'è, è acceso. */
 export function pathOn(me: Me | undefined | null, path: string): boolean {
   if (cveOnly(me)) {
     const base = path.split(/[?#]/)[0];
-    return ["/devsecops/vulnerabilita", "/devsecops/ambienti", "/devsecops/applicazioni", "/configurazione/collegamenti", "/configurazione/vulnerabilita", "/profilo", "/notifiche", "/aiuto", "/e"].some(prefix => under(base, prefix));
+    const choices: [CVEFeature, string[]][] = [
+      ["cab", ["/change/cab"]],
+      ["changes", ["/change", "/configurazione/change"]],
+      ["inventory", ["/devsecops/ambienti", "/devsecops/applicazioni"]],
+      ["releases", ["/rilasci", "/devsecops/gate", "/configurazione/gate"]],
+      ["security_tests", ["/sicurezza/test", "/configurazione/sicurezza-test"]],
+    ];
+    for (const [feature, roots] of choices) {
+      if (roots.some(root => under(base, root))) return featureOn(me, feature);
+    }
+    return ["/devsecops/vulnerabilita", "/configurazione/collegamenti", "/configurazione/vulnerabilita", "/profilo", "/notifiche", "/aiuto", "/e"].some(prefix => under(base, prefix));
   }
   const m = moduleOfPath(path);
   return !m || moduleOn(me, m);

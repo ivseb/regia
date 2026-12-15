@@ -70,14 +70,16 @@ type ReleaseWindow struct {
 
 // ReleaseDetail è la risposta di GET /api/v1/devsecops/releases/{id}.
 type ReleaseDetail struct {
-	Office         bool           `json:"office"`
-	Duties         []ReleaseDuty  `json:"duties,omitempty"`
-	ChangeManagers []string       `json:"change_managers,omitempty"`
-	Operations     []string       `json:"operations,omitempty"`
-	Removed        []ScopeRemoval `json:"removed,omitempty"`
-	Release        ReleaseView    `json:"release"`
-	Window         ReleaseWindow  `json:"window"`
-	Items          []ReleaseItem  `json:"items"`
+	Dependencies   []ScopeDependency  `json:"dependencies,omitempty"`
+	Conflicts      []CalendarConflict `json:"conflicts,omitempty"`
+	Office         bool               `json:"office"`
+	Duties         []ReleaseDuty      `json:"duties,omitempty"`
+	ChangeManagers []string           `json:"change_managers,omitempty"`
+	Operations     []string           `json:"operations,omitempty"`
+	Removed        []ScopeRemoval     `json:"removed,omitempty"`
+	Release        ReleaseView        `json:"release"`
+	Window         ReleaseWindow      `json:"window"`
+	Items          []ReleaseItem      `json:"items"`
 	// Hidden: elementi del rilascio che chi guarda non può leggere (solo il numero).
 	Hidden int `json:"hidden"`
 	// Commits: commit legati a un elemento nella finestra (anche quelli degli elementi nascosti).

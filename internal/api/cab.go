@@ -14,6 +14,7 @@ import (
 // proposta di revoca e la composizione dell'ordine del giorno. L'approvazione del modello passa dalle
 // transizioni e dalle approvazioni generiche degli elementi.
 func (s *Server) cabInit(mux *http.ServeMux) {
+	s.cabScopeRoutes(mux)
 	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/compose", inTenant(s.composeMeeting))
 	if s.eng == nil { // server senza motore (prove di base): niente modelli
 		return
