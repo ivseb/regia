@@ -99,14 +99,19 @@ test("ogni rilascio del pannello dice uno stato solo, in testa e nella riga", as
   await page.goto("/rilasci");
   await expect(page.getByTestId("pannello-rilasci")).toBeVisible();
   const rilasci = page.getByTestId("rilascio");
+  await expect(rilasci.first()).toBeVisible();
   const n = await rilasci.count();
   for (let i = 0; i < n; i++) {
     const r = rilasci.nth(i);
-    if (!(await r.evaluate((el) => (el as HTMLDetailsElement).open))) await r.locator("summary").click();
+    // Anche le destinazioni non valutate dal gate hanno un riepilogo, interno al rilascio.
+    const intestazione = r.locator(":scope > summary");
+    await expect(intestazione).toHaveCount(1);
+    if (!(await r.evaluate((el) => (el as HTMLDetailsElement).open))) await intestazione.click();
     const stato = r.getByTestId("stato-rilascio");
+    await expect(stato).toHaveCount(1);
     await expect(stato).toBeVisible();
     // La riga non dice più «mancano N cose»: lo stato è uno e sta in testa.
-    await expect(r.locator("summary")).not.toContainText(/mancano? \w+ cos[ae]|non manca niente/);
+    await expect(intestazione).not.toContainText(/mancano? \w+ cos[ae]|non manca niente/);
   }
   await page.screenshot({ path: "test-results/rilasci-pannello-stato.png", fullPage: true });
 });
