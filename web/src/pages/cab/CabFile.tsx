@@ -57,7 +57,7 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
   const pending=c.conditions.filter(cond=>cond.status==="open");
   return <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-hair bg-sel/30 p-4 text-sm [overflow-wrap:anywhere]" data-testid="cab-evidence" data-version={x.version}>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <Link to="/e/$key" params={{key:c.key}} className="text-base font-bold">{c.key} · {c.title}</Link>
+      {!onVersion && <Link to="/e/$key" params={{key:c.key}} className="text-base font-bold">{c.key} · {c.title}</Link>}
       <span className="text-muted">{t("rilasci.desk.version")} <code>{x.version.slice(0,12)}</code></span>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">

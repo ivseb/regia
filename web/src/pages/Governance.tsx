@@ -819,7 +819,6 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
   const good = outcome?.startsWith("approved");
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3">
-      {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
       <div className="flex items-start gap-3">
         <span className="w-6 shrink-0 font-mono text-[15px] font-bold tabular">{n}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -854,6 +853,7 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
           )
         )}
       </div>
+      {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
       <AvvisoConflitto it={it} compact={conflictCompact} />
       <ContestoPunto it={it} />
       {it.outcome && (it.conditions || it.note) && (
