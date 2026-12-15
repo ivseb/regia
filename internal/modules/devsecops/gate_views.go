@@ -367,6 +367,7 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // GateCell è lo stato di un'applicazione in un ambiente: per la versione che si sta per rilasciare (o che gira),
 // adesso. Outcome manca quando non si sa che cosa valutare (NeedsInput): il pannello chiede versione e change.
 type GateCell struct {
+	NoPolicy    bool         `json:"no_policy,omitempty"`
 	Application GateRef      `json:"application"`
 	Environment string       `json:"environment"`
 	Production  bool         `json:"production"`
@@ -393,6 +394,7 @@ type GateCell struct {
 
 // GatePanel è la scheda «Gate di rilascio» dell'applicazione, della richiesta e del change.
 type GatePanel struct {
+	Partial      bool           `json:"partial,omitempty"`
 	Subject      GateSubject    `json:"subject"`
 	Cells        []GateCell     `json:"cells"`
 	Decisions    []DecisionView `json:"decisions"`
@@ -430,7 +432,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		appIDs = []string{el.ID}
 		f.Application = el.ID
 	case "business_request":
-		rows, err := tx.Query(ctx, `select distinct application_id::text from scope_impacts where request_id = $1 and application_id is not null limit 6`, el.ID)
+		rows, err := tx.Query(ctx, `select distinct application_id::text from scope_impacts where request_id = $1 and application_id is not null order by 1 limit 7`, el.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -438,6 +440,10 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 		f.Request = el.ID
+		if len(appIDs) > 6 {
+			p.Partial = true
+			appIDs = appIDs[:6]
+		}
 	case "change":
 		if err := tx.QueryRow(ctx, `select id::text, number from changes where element_id = $1`, el.ID).Scan(&changeID, &changeNumber); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -482,20 +488,23 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			show = append(show, EnvView{Name: pol.Environment})
 		}
 	}
-	if len(show) > 8 {
+	if len(show) > 8 && el.TypeKey != "change" {
+		p.Partial = true
 		show = show[:8]
 	}
 	envProd := map[string]bool{}
+	for _, e := range envs {
+		envProd[strings.ToLower(e.Name)] = e.Production
+	}
 	envNames := []string{}
 	for _, e := range show {
-		envProd[strings.ToLower(e.Name)] = e.Production
 		envNames = append(envNames, strings.ToLower(e.Name))
 	}
 	// Che cosa valutare, per applicazione e ambiente (o per versione collegata, sul change).
 	seeds := []cellSeed{}
 	switch el.TypeKey {
 	case "change":
-		if seeds, err = changeSeeds(ctx, tx, changeID, changeNumber, envNames, 12); err != nil {
+		if seeds, p.Partial, err = changeSeeds(ctx, tx, changeID, changeNumber, envNames, 12); err != nil {
 			return nil, err
 		}
 	case "business_request":
@@ -523,12 +532,19 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	for _, sd := range seeds {
 		cell := GateCell{Environment: sd.env, Production: envProd[strings.ToLower(sd.env)], Version: sd.version, Change: sd.change, Source: sd.source, PlannedFor: sd.plannedFor}
-		if sd.source == CellNone {
+		cell.NoPolicy = el.TypeKey == "change" && (sd.env == "" || policyFor(policies, sd.env) == nil)
+		if sd.source == CellNone || cell.NoPolicy {
 			// Nessuna versione e nessun change noti: la risposta sarebbe «bloccato» per colpa di un dato che manca.
 			if cell.Application, err = s.elementRefByID(ctx, tx, sd.appID); err != nil {
 				return nil, err
 			}
-			cell.NeedsInput = true
+			cell.NeedsInput = sd.source == CellNone
+			if sd.source == CellDeployed {
+				cell.Installed = true
+				if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, sd.appID, sd.env, ReleaseGateItem{Version: cell.Version, Change: changeNumber}); err != nil {
+					return nil, err
+				}
+			}
 			p.Cells = append(p.Cells, cell)
 			continue
 		}
@@ -536,6 +552,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			var ve *engine.ValidationError
 			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+				p.Partial = true
 				continue
 			}
 			return nil, err
@@ -546,7 +563,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		if sd.source == CellDeployed {
 			cell.Installed = true
-			if cell.Recorded, err = s.recordedDecision(ctx, tx, out.Application.ID, sd.env, cell.Version); err != nil {
+			if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, out.Application.ID, sd.env, ReleaseGateItem{Version: cell.Version, Change: changeNumber}); err != nil {
 				return nil, err
 			}
 		}

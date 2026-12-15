@@ -177,6 +177,7 @@ export type DecisionView = {
 export type CellSource = "planned" | "deployed" | "last_decision" | "change" | "none";
 
 export type GateCell = {
+  no_policy?: boolean;
   application: GateRef;
   environment: string;
   production: boolean;
@@ -200,6 +201,7 @@ export type GateCell = {
 };
 
 export type GatePanel = {
+  partial?: boolean;
   subject: { id: string; key: string; title: string; type: string };
   cells: GateCell[];
   decisions: DecisionView[];

@@ -206,7 +206,8 @@ export function GatePanel({ refKey }: { refKey: string }) {
           {p.can_configure && <Link to="/configurazione/gate" className="self-start">{tr("governance.gatepanel.configura_le_regole_del_gate")}</Link>}
         </div>
       )}
-      {p.configured && p.cells.length === 0 && (
+      {p.partial && <p className="m-0 font-semibold" data-testid="gate-parziale">{tr("rilasci.gate.parziale")}</p>}
+      {p.configured && !p.partial && p.cells.length === 0 && (
         <p className="m-0 text-muted">{isChange ? tr("gate.pannello.nessunaVersione") : isRequest ? tr("governance.gatepanel.la_richiesta_non_ha_impatti") : tr("governance.gatepanel.nessun_ambiente_da_valutare")}</p>
       )}
       {apps.map((k) => (
@@ -277,7 +278,7 @@ function Cell({ cell }: { cell: GateCell }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="min-w-[88px] font-semibold">{nomeAmbiente(cell.environment)}</span>
+        <span className="min-w-[88px] font-semibold">{cell.environment ? nomeAmbiente(cell.environment) : tr("rilasci.gate.senzaDestinazione")}</span>
         <span className="text-[12px] text-muted">
           {[
             cell.version ? tr("gate.pannello.versione", { version: cell.version }) : "",
@@ -289,7 +290,8 @@ function Cell({ cell }: { cell: GateCell }) {
       </div>
       {cell.needs_input && <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">{tr("gate.pannello.nonSo", { env: nomeAmbiente(cell.environment) })}</p>}
       {/* L28: la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
-      {o && cell.installed && (
+      {cell.no_policy && <p className="m-0 text-[13px]" data-testid="gate-senza-regola">{tr("rilasci.gate.senzaRegola")}</p>}
+      {cell.installed && (
         <p className="m-0 max-w-3xl text-[13.5px]" data-testid="gate-frase" data-installata="true">
           {cell.recorded ? <><span className="font-semibold">{tr("rilasci.gate.installata.titolo")}</span>: <Registrata g={cell} /></> : tr("gate.pannello.installataSenza", { env: nomeAmbiente(cell.environment) })}
         </p>
@@ -304,11 +306,11 @@ function Cell({ cell }: { cell: GateCell }) {
       )}
       {o && !cell.installed && open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
       {o && !cell.installed && <OverrideAction cell={cell} outcome={o} prova={prova} />}
-      {probing ? (
+      {!cell.no_policy && (probing ? (
         <Prova cell={cell} onClose={() => setProbing(false)} />
       ) : (
         <button type="button" className="self-start text-[12.5px] text-accent underline" onClick={() => setProbing(true)} data-testid="gate-prova-apri">{tr("gate.prova.apri")}</button>
-      )}
+      ))}
     </div>
   );
 }

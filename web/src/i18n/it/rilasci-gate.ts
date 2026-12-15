@@ -2,6 +2,9 @@ import type { Source } from "../types";
 
 // Il gate nei rilasci: «Bloccato dal gate» e «Andato avanti senza il via libera pieno» (K12, L31).
 export default {
+  "rilasci.gate.parziale": "Vista parziale. Alcune voci non sono mostrate. Verifica le singole destinazioni nei rilasci.",
+  "rilasci.gate.senzaDestinazione": "Ambiente da definire",
+  "rilasci.gate.senzaRegola": "Nessuna regola applicabile al momento. Questa versione è collegata al change.",
   "rilasci.gate.unrecorded": "Senza decisione registrata ({count})",
   "rilasci.gate.otherTargets": "altre destinazioni di produzione",
   "rilasci.gate.coverage": "Gate · destinazioni verificate {done} su {total}",

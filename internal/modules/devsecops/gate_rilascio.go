@@ -247,11 +247,6 @@ func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAcc
 	return nil
 }
 
-// Il pannello generale dell'applicazione non seleziona un change o un servizio specifico.
-func (s *Service) recordedDecision(ctx context.Context, tx pgx.Tx, appID, env, version string) (*GateRecorded, error) {
-	return s.recordedReleaseDecision(ctx, tx, appID, env, ReleaseGateItem{Version: version})
-}
-
 // La decisione deve precedere l'ultima installazione riuscita, salvo uno
 // scarto fra orologi di dieci minuti. Una verifica puntuale distingue anche
 // un rilascio senza change da uno con change. Valgono gli alias dello stesso

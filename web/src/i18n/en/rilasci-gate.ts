@@ -2,6 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/rilasci-gate";
 
 export default {
+  "rilasci.gate.parziale": "Partial view. Some entries are omitted. Check individual targets in Releases.",
+  "rilasci.gate.senzaDestinazione": "Environment not specified",
+  "rilasci.gate.senzaRegola": "No rule currently applies. This version is linked to the change.",
   "rilasci.gate.unrecorded": "No recorded decision ({count})",
   "rilasci.gate.otherTargets": "other production targets",
   "rilasci.gate.coverage": "Gate · targets checked {done} of {total}",

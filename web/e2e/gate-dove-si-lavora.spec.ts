@@ -2,15 +2,24 @@
 // frase sola per l'esito, la prova per versione e istante con «Chiedi override», i link dei motivi verso schede che
 // esistono e la pagina delle decisioni con i blocchi aperti in cima. Le regole le prova internal/itest/devsecops_gate_lavoro_test.go.
 import { test, expect } from "@playwright/test";
-import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { randomUUID } from "node:crypto";
+import { call, createTenant, expectNoHorizontalScroll, login, uniq } from "./fixtures";
 
 type Decisions = { items: { result: string; environment: string; application: { key: string } }[] };
 
 test("il change ha la scheda «Gate di rilascio», con le versioni collegate", async ({ page }) => {
   await login(page, "admin");
-  const cfg = await call<{ policies: { environment: string }[] }>(page.request, "GET", "/api/v1/devsecops/gate/config");
-  const env = cfg.policies.find((p) => p.environment !== "*")?.environment;
-  test.skip(!env, "nessun ambiente con regole nei dati demo");
+  const slug = "gate-change-" + randomUUID().slice(0, 12);
+  await createTenant(page.request, slug, slug);
+  const me = await login(page, "admin", slug);
+  expect(me.active_tenant?.tenant_id).toBe(me.tenants.find((t) => t.slug === slug)?.tenant_id);
+  const env = "prod";
+  const policies = "/api/v1/devsecops/gate/policies/";
+  const rule = { kind: "change_approved", enabled: true, level: "block", params: { phases: [], require_change: true } };
+  for (const target of [env, "collaudo"]) {
+    await call(page.request, "PUT", policies + target, { mode: "block", rules: [rule], override_enabled: true, override_hours: 24 });
+  }
+  await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: "codice;nome;criticita\nVT;Vendite;media\n" });
   const apps = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/architecture/applications");
   const c = await call(page.request, "POST", "/api/v1/changes", { title: uniq("Gate sul change"), class: "Normale" });
 
@@ -32,6 +41,21 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   // R5: una frase sola, non «via libera · in avviso · tutte le regole… · Mostra i motivi (1)».
   await expect(page.getByRole("button", { name: /Mostra i motivi \(/ })).toHaveCount(0);
   await expect(frase).toContainText(/^(✓|!|✕)\s*(Via libera|Bloccato)/);
+  // Togliere una regola non deve nascondere le versioni collegate né simulare un via libera.
+  await call(page.request, "DELETE", policies + env);
+  await page.reload();
+  await expect(page.getByTestId("gate-senza-regola")).toBeVisible();
+  await expect(page.getByText("versione 9.8.7").first()).toBeVisible();
+  await expect(frase).toHaveCount(0);
+  await expect(page.getByTestId("gate-prova-apri")).toHaveCount(0);
+  // Il pannello valuta al massimo 12 combinazioni e avvisa se il quadro è parziale.
+  for (let i = 0; i < 12; i++) {
+    await call(page.request, "POST", "/api/v1/devsecops/release-plans", { version: "9.9." + i, application: apps.items[0].key, change: c.number, environment: env });
+  }
+  await page.reload();
+  await expect(page.getByTestId("gate-parziale")).toBeVisible();
+  await expect(page.getByTestId("gate-senza-regola")).toHaveCount(12);
+  await expectNoHorizontalScroll(page);
 });
 
 test("applicazione: «Prova per» versione e istante, con «Chiedi override» e a 375 px senza scorrimento", async ({ page }) => {

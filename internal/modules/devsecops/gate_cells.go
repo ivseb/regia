@@ -3,8 +3,6 @@ package devsecops
 import (
 	"context"
 	"errors"
-	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -107,7 +105,7 @@ func appSeed(ctx context.Context, tx pgx.Tx, appID, env string) (cellSeed, error
 // changeSeeds sono le versioni collegate a un change, per ambiente: i rilasci pianificati con quel change e i
 // deploy fatti con quel change (anche quelli del rilascio della pipeline). envs: gli ambienti da mostrare, per i
 // piani senza ambiente. Al massimo max domande.
-func changeSeeds(ctx context.Context, tx pgx.Tx, changeID, number string, envs []string, max int) ([]cellSeed, error) {
+func changeSeeds(ctx context.Context, tx pgx.Tx, changeID, number string, envs []string, max int) ([]cellSeed, bool, error) {
 	rows, err := tx.Query(ctx, `select app, env, version, source, planned from (
 			select coalesce(p.application_id, sv.application_element_id)::text as app, coalesce(lower(p.environment), '') as env, p.version as version,
 			       'planned' as source, coalesce(to_char(p.planned_for, 'YYYY-MM-DD'), '') as planned, 1 as ord
@@ -123,9 +121,9 @@ func changeSeeds(ctx context.Context, tx pgx.Tx, changeID, number string, envs [
 			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments e on e.tenant_id = r.tenant_id and e.id = r.environment_id
 			where rc.change_id::text = $1
-		) x where app is not null order by ord, env, version limit 60`, changeID)
+		) x where app is not null order by ord, env, version, app, planned limit 61`, changeID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	type row struct{ app, env, version, source, planned string }
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
@@ -134,30 +132,40 @@ func changeSeeds(ctx context.Context, tx pgx.Tx, changeID, number string, envs [
 		return x, err
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	out := []cellSeed{}
-	seen := map[string]bool{}
+	partial := len(list) > 60
+	if partial {
+		list = list[:60]
+	}
+	seen := map[[3]string]bool{}
 	add := func(x row, env string) {
-		k := x.app + "|" + env + "|" + strings.ToLower(x.version)
-		if seen[k] || len(out) >= max {
+		k := [3]string{x.app, env, x.version}
+		if seen[k] {
+			return
+		}
+		if len(out) >= max {
+			partial = true
 			return
 		}
 		seen[k] = true
 		out = append(out, cellSeed{appID: x.app, env: env, version: x.version, change: number, source: x.source, plannedFor: x.planned})
 	}
 	for _, x := range list {
-		if x.env != "" {
-			if len(envs) == 0 || slices.Contains(envs, x.env) {
-				add(x, x.env)
-			}
+		if x.env != "" || len(envs) == 0 {
+			// Una destinazione esplicita resta collegata anche se la relativa regola viene rimossa.
+			add(x, x.env)
 			continue
 		}
 		for _, e := range envs { // un piano senza ambiente vale per tutti quelli con regole
 			add(x, e)
+			if partial && len(out) >= max {
+				break
+			}
 		}
 	}
-	return out, nil
+	return out, partial, nil
 }
 
 // overrideAbility dice se per quell'esito si può chiedere un override e a chi, come per le decisioni: il pulsante
