@@ -8,6 +8,9 @@ import (
 
 // Il motivo del fornitore resta nell'errore di una richiesta rifiutata, breve e senza chiavi.
 func TestDetail(t *testing.T) {
+	if err := StatusError("Gemini", http.StatusPaymentRequired, []byte("dettagli privati")); !strings.Contains(err.Error(), "fatturazione") || strings.Contains(err.Error(), "privati") {
+		t.Fatal(err)
+	}
 	for body, want := range map[string]string{
 		`{"error":{"code":400,"message":"Invalid value at 'generation_config.thinking_config.thinking_level'","status":"INVALID_ARGUMENT"}}`: "Invalid value at 'generation_config.thinking_config.thinking_level'",
 		`{"error":{"message":"bad\n  request"}}`: "bad request",

@@ -100,6 +100,8 @@ func StatusError(who string, status int, body []byte) error {
 	low := strings.ToLower(string(body))
 	pe := &ai.ProviderError{Status: status}
 	switch {
+	case status == http.StatusPaymentRequired:
+		pe.Code, pe.Msg = "billing", "verificare credito e fatturazione di "+who
 	case status == http.StatusUnauthorized:
 		pe.Code, pe.Msg = "auth", "chiave di "+who+" non valida"
 	case status == http.StatusForbidden && strings.Contains(low, "region"):

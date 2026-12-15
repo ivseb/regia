@@ -53,6 +53,7 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   await generate.click();
   await expect(ai).toContainText("Proposta da verificare");
   await expect(ai).toContainText("Verificare il premio al pagamento");
+  await ai.screenshot({ path: test.info().outputPath("suggerimento-simulato.png"), animations: "disabled" });
   expect(sends).toBe(1);
   await ai.getByText("Usa questa sintesi").click();
   await desk.getByTestId("guide-save").click();
@@ -189,4 +190,38 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
   const updated = await call(api, "GET", path);
   expect(updated.portal).toBeFalsy();
   expect(updated.published).toBe(/DEM-\d+/.exec(page.url())![0]);
+});
+
+test("Bozza guidata · se il fornitore sospende la generazione il business può continuare", async ({ page }) => {
+  const tenant = await setup(page);
+  await call(page.request, "PUT", "/api/v1/tenant/guided-drafts", { tenant, enabled: true });
+  let calls = 0;
+  await page.route("**/api/v1/ai/status", (r) =>
+    r.fulfill({ json: { enabled: true, features: { bozze: !calls }, billing_paused: { bozze: !!calls }, budget: { state: "ok" } } }),
+  );
+  await page.route("**/api/v1/demand/guides/*/suggest", (r) => {
+    calls++;
+    return r.fulfill({ status: 409, json: { code: "ai.provider_billing", status: 409 } });
+  });
+  await page.goto("/richieste/nuova");
+  await page.getByTestId("guide-open").click();
+  const desk = page.getByTestId("guided-desk");
+  await desk.getByText("Prova un esempio assicurativo").click();
+  await desk.getByText("Prepara la bozza").click();
+  const ai = desk.getByTestId("guide-ai");
+  await ai.locator("summary").click();
+  await ai.getByRole("checkbox").check();
+  await ai.getByText("Genera il suggerimento").click();
+  await expect(desk.getByTestId("guide-billing")).toContainText("La bozza è salva");
+  await expect(ai).toHaveCount(0);
+  await desk.getByText("Data di incasso", { exact: true }).click();
+  await desk.getByTestId("guide-save").click();
+  await expect(desk).toContainText("Salvata in Regia · v2");
+  await page.reload();
+  await page.getByTestId("guide-open").click();
+  await desk.locator(".gd-resume").click();
+  await expect(desk.getByTestId("guide-billing")).toBeVisible();
+  await expect(ai).toHaveCount(0);
+  await shot(page, "credito", 375);
+  expect(calls).toBe(1);
 });

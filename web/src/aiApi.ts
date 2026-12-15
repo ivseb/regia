@@ -29,6 +29,7 @@ export type AISettings = {
 };
 
 export type AIProvider = {
+  billing_paused?: boolean;
   id: string;
   kind: string;
   name: string;
@@ -82,6 +83,7 @@ export type AISettingsView = {
 };
 
 export type AIStatus = {
+  billing_paused?: Record<string, boolean>;
   intake_running?: boolean;
   ocr?: boolean;
   local_brief?: boolean;

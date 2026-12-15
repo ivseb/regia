@@ -86,6 +86,7 @@ func featureByKey(key string) (Feature, bool) {
 
 // Errori del dominio (l'API li traduce con il codice).
 var (
+	ErrBilling       = &Error{Status: 409, Code: "ai.provider_billing", Msg: "Il fornitore AI richiede una verifica del credito o della fatturazione. Rivolgiti all’amministratore."}
 	ErrDisabled      = &Error{Status: 409, Code: "ai.disabled", Msg: "l'AI non è attiva in questa organizzazione"}
 	ErrNotConfigured = &Error{Status: 409, Code: "ai.not_configured", Msg: "manca il modello del livello: l'amministratore deve completare le impostazioni dell'AI"}
 	ErrBudget        = &Error{Status: 429, Code: "ai.budget_exhausted", Msg: "il budget mensile dell'AI è esaurito: le funzioni senza AI restano disponibili"}
@@ -152,6 +153,8 @@ type Settings struct {
 
 // ProviderRow è un fornitore del tenant, senza la chiave.
 type ProviderRow struct {
+	configuredAt  time.Time
+	BillingPaused bool     `json:"billing_paused,omitempty"`
 	ID            string   `json:"id"`
 	Kind          string   `json:"kind"`
 	Name          string   `json:"name"`
@@ -352,14 +355,15 @@ func secretContext(id string) string { return "ai-provider:" + id }
 
 func (s *Service) listProviders(ctx context.Context, tx pgx.Tx) ([]ProviderRow, error) {
 	rows, err := tx.Query(ctx, `select id::text, kind, name, coalesce(base_url, ''), secret_enc, no_tools_models,
-		price_input_usd::float8, price_output_usd::float8, coalesce(region, ''), coalesce(project_id, '')
-		from ai_providers order by created_at, name`)
+		price_input_usd::float8, price_output_usd::float8, coalesce(region, ''), coalesce(project_id, ''),
+   coalesce(billing_error_at > now() - interval '5 minutes',false),updated_at
+  from ai_providers order by created_at, name`)
 	if err != nil {
 		return nil, err
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProviderRow, error) {
 		var p ProviderRow
-		err := r.Scan(&p.ID, &p.Kind, &p.Name, &p.BaseURL, &p.secret, &p.NoToolsModels, &p.PriceInput, &p.PriceOutput, &p.Region, &p.ProjectID)
+		err := r.Scan(&p.ID, &p.Kind, &p.Name, &p.BaseURL, &p.secret, &p.NoToolsModels, &p.PriceInput, &p.PriceOutput, &p.Region, &p.ProjectID, &p.BillingPaused, &p.configuredAt)
 		p.HasKey = len(p.secret) > 0
 		p.Local = s.isLocal(p)
 		if p.NoToolsModels == nil {
@@ -598,7 +602,7 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		sealed, keyChanged = nil, true
 	}
 	if _, err := tx.Exec(ctx, `update ai_providers set name = $2, base_url = $3, secret_enc = $4, no_tools_models = $5,
-		price_input_usd = $6, price_output_usd = $7, region = $8, project_id = $9, updated_at = now() where id = $1`,
+		price_input_usd = $6, price_output_usd = $7, region = $8, project_id = $9,billing_error_at = case when secret_enc is distinct from $4 or base_url is distinct from $3 or project_id is distinct from $9 then null else billing_error_at end, updated_at = now() where id = $1`,
 		id, in.Name, nullable(in.BaseURL), sealed, in.NoToolsModels, in.PriceInput, in.PriceOutput, nullable(in.Region), nullable(in.ProjectID)); err != nil {
 		return nil, err
 	}

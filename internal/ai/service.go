@@ -160,6 +160,9 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, feature string) (*Targ
 			}
 		}
 	}
+	if p.BillingPaused {
+		return nil, st, ErrBilling
+	}
 	t.Provider, t.Model, t.TierEffort = p, choice.Model, choice.Reasoning
 	t.Kind = s.kinds[p.Kind]
 	t.Tools = toolsFor(p, choice.Model)
@@ -249,6 +252,11 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 		s.o.Log.Warn("chiamata al modello non riuscita", "funzione", t.Feature, "fornitore", t.Provider.Kind,
 			"modello", t.Model, "codice", ErrorCode(err), "errore", clipRunes(err.Error(), 500))
 		rec.Outcome, rec.ErrorCode = "error", ErrorCode(err)
+		var pe *ProviderError
+		if errors.As(err, &pe) && pe.Status == http.StatusPaymentRequired {
+			rec.BillingProvider, rec.ProviderUpdated, rec.ErrorCode = t.Provider.ID, t.Provider.configuredAt, "billing"
+			err = ErrBilling
+		}
 		s.record(ctx, meta.TenantID, rec)
 		return nil, err
 	}
@@ -308,6 +316,8 @@ func promptHash(req Request) []byte {
 
 type callRecord struct {
 	MemberID, Feature, Kind, Model, Tier string
+	BillingProvider                      string
+	ProviderUpdated                      time.Time
 	In, Out, CacheRead, CacheWrite       int64
 	Cost                                 float64
 	Outcome, ErrorCode                   string
@@ -327,6 +337,13 @@ func (s *Service) record(ctx context.Context, tenantID string, r callRecord) {
 		ids = ids[:200]
 	}
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		if r.BillingProvider != "" {
+			// Limita le richieste successive solo con la stessa configurazione.
+			if _, err := tx.Exec(ctx, `update ai_providers set billing_error_at=clock_timestamp()
+     where tenant_id=app_tenant() and id=$1 and updated_at=$2`, r.BillingProvider, r.ProviderUpdated); err != nil {
+				return err
+			}
+		}
 		_, err := tx.Exec(ctx, `insert into ai_calls (tenant_id, member_id, feature, provider, model, tier, input_tokens, output_tokens,
 			cost_usd, element_ids, prompt_sha256, outcome, error_code, duration_ms, conversation_id, cache_read_tokens, cache_write_tokens)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
@@ -376,12 +393,13 @@ func (s *Service) warnBudget(ctx context.Context, meta CallMeta) {
 
 // Status è ciò che serve all'interfaccia per mostrare (o no) l'assistente.
 type Status struct {
-	Enabled bool   `json:"enabled"`
-	Ready   bool   `json:"ready"`
-	Tools   bool   `json:"tools"`
-	Model   string `json:"model,omitempty"`
-	Masked  bool   `json:"masked"`
-	Budget  Budget `json:"budget"`
+	Billing map[string]bool `json:"billing_paused,omitempty"`
+	Enabled bool            `json:"enabled"`
+	Ready   bool            `json:"ready"`
+	Tools   bool            `json:"tools"`
+	Model   string          `json:"model,omitempty"`
+	Masked  bool            `json:"masked"`
+	Budget  Budget          `json:"budget"`
 	// RetentionDays: per quanti giorni restano le conversazioni.
 	RetentionDays int `json:"retention_days"`
 	// Features: le funzioni della scheda pronte (AI accesa e modello del loro livello), per
@@ -407,10 +425,16 @@ func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 		out.Ready, out.Tools, out.Model, out.Masked = true, t.Tools, t.Model, t.Mask
 	}
 	out.Features = map[string]bool{}
+	out.Billing = map[string]bool{}
+	if errors.Is(err, ErrBilling) {
+		out.Billing["assistente"] = true
+	}
 	if st.Enabled {
 		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories, FeaturePlan) {
 			if ft, _, ferr := s.Resolve(ctx, tx, f); ferr == nil && ft != nil && (f != FeatureWiki || ft.Tools) {
 				out.Features[f] = true
+			} else if errors.Is(ferr, ErrBilling) {
+				out.Billing[f] = true
 			} else if ferr != nil && !errors.As(ferr, &ae) {
 				return out, ferr
 			}

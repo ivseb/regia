@@ -1,6 +1,7 @@
 package itest
 
 import (
+	"regia/internal/ai"
 	"regia/internal/devtools/fakeai"
 	"testing"
 )
@@ -70,6 +71,25 @@ func verifyGuided(t *testing.T, admin, other *user, tenant, approved string) {
 	admin.do("POST", url+"/suggest", map[string]any{"tenant": tenant, "revision": 4}, 403)
 	admin.do("PATCH", url, map[string]any{"tenant": "altro", "revision": 4, "field": "goal", "text": "obiettivo"}, 403)
 	edit(admin, 4, "publish", "premi", 409)
+	// Il controllo della connessione e il credito del fornitore sono cose distinte.
+	const scenario = "bozze-senza-credito"
+	fakeai.Program(scenario, fakeai.Step{Err: &ai.ProviderError{Code: "billing", Status: 402}})
+	blocked := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Credito esaurito"}, 201)
+	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": blocked["id"], "model": "scenario:" + scenario}}, 200)
+	for i := 0; i < 2; i++ {
+		result := admin.do("POST", url+"/suggest", map[string]any{"tenant": tenant, "revision": 4, "consent": true}, 409)
+		if result["code"] != "ai.provider_billing" {
+			t.Fatalf("credito: %v", result)
+		}
+	}
+	if len(fakeai.Requests(scenario)) != 1 {
+		t.Fatal("secondo invio al fornitore sospeso")
+	}
+	status := admin.do("GET", "/api/v1/ai/status", nil, 200)
+	if status["billing_paused"].(map[string]any)["bozze"] != true || status["features"].(map[string]any)["bozze"] == true {
+		t.Fatalf("stato: %v", status)
+	}
+	admin.do("GET", url, nil, 200)
 	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Bozze"}, 201)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}, "fast": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelFast}}, 200)
 	hint := admin.do("POST", url+"/suggest", map[string]any{"tenant": tenant, "revision": 4, "consent": true}, 200)

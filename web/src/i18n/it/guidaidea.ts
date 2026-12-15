@@ -151,6 +151,7 @@ export default {
   "guidaidea.apply": "Usa questa sintesi",
   "guidaidea.check": "Prova con un collega",
   "guidaidea.stale": "La bozza è cambiata. Ripeti il suggerimento sulla versione corrente.",
+  "guidaidea.billing": "Suggerimenti AI sospesi. Il fornitore richiede una verifica della fatturazione da parte dell’amministratore. La bozza è salva. Puoi continuare con le domande di Regia.",
   "guidaidea.aiFail": "Suggerimento non disponibile. La bozza è salva, puoi continuare con le domande.",
   "guidaidea.requestBlocked": "I suggerimenti sono sospesi per il budget dell’organizzazione.",
   "guidaidea.applied": "Sintesi pronta da rivedere",

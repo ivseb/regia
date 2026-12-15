@@ -49,6 +49,7 @@ export default {
   "ai.reason.network": "Il servizio non risponde: controlla l'indirizzo e che la rete lo raggiunga.",
   "ai.reason.not_found": "L'indirizzo non è giusto: controlla il percorso.",
   "ai.reason.rate_limit": "Troppe richieste in poco tempo: riprova fra poco.",
+  "ai.reason.billing": "Il fornitore ha risposto con HTTP 402. Verifica il credito e la fatturazione presso il fornitore. Il limite mensile di Regia è separato. Le chiamate sono sospese per cinque minuti dal rifiuto. Il test di connessione può riuscire anche se la generazione è sospesa.",
   "ai.reason.quota": "La quota o il credito del fornitore sono esauriti.",
   "ai.reason.tools_unsupported": "Il modello non sa usare gli strumenti.",
   "ai.reason.provider_down": "Il servizio del fornitore non è disponibile in questo momento.",

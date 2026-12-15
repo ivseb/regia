@@ -353,7 +353,7 @@ function Editor({
   const count = seq.filter((k) => !!d.answers[k]).length;
   const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, retry: false });
   const online = status.data?.enabled && status.data.features?.bozze && !status.isError;
-  const blocked = status.data?.budget.state === "blocked";
+  const blocked = status.data?.budget?.state === "blocked";
   const url = "/demand/guides/" + d.id;
   const save = useMutation({
     mutationFn: (e: Edit) =>
@@ -389,8 +389,12 @@ function Editor({
       setProposal(result);
       agree(false);
     },
-    onError: () => agree(false),
+    onError: (error) => {
+      agree(false);
+      if (error instanceof ApiError && error.code === "ai.provider_billing") void status.refetch();
+    },
   });
+  const billing = status.data?.billing_paused?.bozze || (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
   const busy = save.isPending || suggest.isPending;
   const stale = !!((edit && edit.revision !== d.revision) || (review && review.revision !== d.revision));
   const conflict = save.error instanceof ApiError && save.error.status === 409;
@@ -633,7 +637,12 @@ function Editor({
                 <p className="text-[13px] text-muted">{t("guidaidea.hint")}</p>
               </>
             )}
-            {online && (
+            {billing && (
+              <div className="gd-box" role="status" data-testid="guide-billing">
+                <AiMark /> {t("guidaidea.billing")}
+              </div>
+            )}
+            {online && !billing && (
               <details className="gd-box" data-testid="guide-ai">
                 <summary>
                   <AiMark busy={suggest.isPending} /> {t("guidaidea.ai")}

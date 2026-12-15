@@ -11,6 +11,7 @@ export default {
   "lavoro.br.gen.cancelled": "Generation cancelled. Your excerpts are still available. The provider may charge for work already done.",
   "lavoro.br.gen.timeout": "Time limit reached. Your excerpts are available. Retry or continue without AI.",
   "lavoro.br.gen.network": "Connection interrupted. Nothing was resent automatically. Retry with the same excerpts.",
+  "lavoro.br.gen.billing": "An administrator needs to check AI provider billing. You can continue with the excerpts.",
   "lavoro.br.gen.budget": "AI budget exhausted or insufficient. You can continue with the excerpts.",
   "lavoro.br.gen.disabled": "Generation is unavailable for this organization or role. You can continue with the excerpts.",
   "lavoro.br.gen.incomplete": "Incomplete proposal. Your excerpts are available. Retry with less text or continue without AI.",

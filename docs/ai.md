@@ -4,6 +4,8 @@ L'AI di Regia è **spenta finché non la accendi**. Quando è accesa propone e l
 
 Dove: **Configurazione → Intelligenza artificiale** e **Configurazione → Consumo dell'AI** (serve il permesso «Amministrare l'organizzazione»). Le modifiche si fanno solo da una sessione, non con un token API.
 
+Per preparare la prima richiesta dal portale è disponibile il pilota [Scriviamola insieme](bozze-guidate.md). La guida usa il contesto dell’organizzazione e funziona anche senza chiamate al modello.
+
 C'è il pannello **«Chiedi all'assistente»** nel menu, con due modi:
 
 - **Conversazione:** si fanno domande sui dati, l'assistente cerca e legge con i permessi della persona e risponde con i link agli elementi. Le risposte lunghe si vedono crescere mentre arrivano. Commenti, ore, nuovi elementi, modifiche e collegamenti arrivano come **proposte**: non cambia niente finché la persona non preme **Conferma**.
@@ -435,3 +437,9 @@ La generazione AI richiede un modello attivo, permessi, budget e consenso. Regia
 5. Con **Prova senza salvare** controlli anche i permessi di scrittura. La transazione viene annullata. Per conservare l’importazione usa **Importa il progetto** oppure **Aggiungi versione al progetto**. Trovi le ultime 25 versioni in **Documenti**.
 
 Ogni organizzazione ha un registro separato. Due caricamenti contemporanei dello stesso testo convergono sullo stesso progetto. Regia ricontrolla la versione prima di scrivere. Se due persone lavorano sulla stessa revisione, la seconda deve riesaminare la prima modifica. Un testo molto riscritto o un modello comune a più progetti possono richiedere un controllo umano. Specifica il progetto di destinazione e il riferimento di origine quando li conosci.
+
+## Se il test di connessione riesce ma la generazione è sospesa
+
+Il test può accedere all’elenco dei modelli anche quando il fornitore rifiuta la generazione di testo per ragioni di fatturazione. Se il fornitore risponde con HTTP 402, Regia registra il motivo `billing` e sospende per cinque minuti i nuovi utilizzi di quel fornitore nell’organizzazione. Tra le repliche la sospensione è condivisa. Gli altri fornitori configurati rimangono indipendenti. Nessuna bozza viene reindirizzata.
+
+Chi amministra vede l’avviso in **Configurazione → Intelligenza artificiale**. Verifica presso il fornitore il credito e lo stato della fatturazione del progetto associato alla chiave. Il tetto di spesa di Regia non finanzia l’account esterno. Alla scadenza, riapri la pagina e prova con dati dimostrativi. Regia non ritenta da sola la generazione rifiutata. Per riprendere la guida, sono disponibili le risposte già salvate.

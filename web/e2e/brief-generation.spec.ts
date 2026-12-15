@@ -122,3 +122,25 @@ test("l’origine usa una richiesta visibile, verificata anche sul server", asyn
   });
   expect(bad.status()).toBe(404);
 });
+
+test("il blocco del credito esterno non è il budget mensile e non fa reinviare gli estratti", async ({ page }) => {
+  await login(page, "admin");
+  let calls = 0;
+  await page.route("**/api/v1/ai/status", (r) =>
+    r.fulfill({ json: calls ? { ...enabled, features: {}, billing_paused: { bozze: true } } : enabled }),
+  );
+  await page.route("**/api/v1/ai/brief", (r) => {
+    calls++;
+    return r.fulfill({
+      contentType: "text/event-stream",
+      body: 'event: error\ndata: {"status":409,"code":"ai.provider_billing"}\n\n',
+    });
+  });
+  const box = await open(page);
+  await box.getByRole("checkbox", { name: /autorizzo/ }).check();
+  await box.getByRole("button", { name: /Invia estratti/ }).click();
+  await expect(box.getByRole("alert")).toContainText("verifica della fatturazione");
+  await expect(box.getByRole("button", { name: /Invia estratti/ })).toHaveCount(0);
+  await expect(box.getByTestId("project-import")).toBeVisible();
+  expect(calls).toBe(1);
+});

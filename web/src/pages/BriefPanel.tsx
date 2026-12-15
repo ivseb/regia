@@ -79,7 +79,8 @@ export default function BriefPanel(props: Props) {
   const blocked = status.data?.budget?.state === "blocked";
   const available = props.generation && configured && status.data?.enabled && status.data.features?.bozze &&
     (!data?.apps.length || status.data.features.impatti);
-  const online = available && !blocked;
+  const billing = status.data?.billing_paused?.bozze || (data?.apps.length && status.data?.billing_paused?.impatti);
+  const online = available && !blocked && !billing && generation.error !== "billing";
   const canScan = configured && status.data?.ocr === true;
   const localFiles = configured && status.data?.local_brief === true;
   async function prepare(file?: File, local = false, extracted?: DocumentText, highlighted?: number[]) {
@@ -286,6 +287,7 @@ export default function BriefPanel(props: Props) {
                 <GenerationProgress stage={generation.stage} cancel={generation.cancel} />
               )}
               {generation.error && <p role="alert" className="m-0 font-semibold text-flag">{t(`lavoro.br.gen.${generation.error}`)}</p>}
+              {!!billing && !generation.error && <p role="status" className="m-0 text-flag">{t("lavoro.br.gen.billing")}</p>}
               {available && blocked && !generation.error && <p role="status" className="m-0 text-flag">{t("lavoro.br.gen.budget")}</p>}
               {online && !generation.stage && (
                 <>

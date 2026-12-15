@@ -7,10 +7,11 @@ import { useT } from "../i18n/react";
 
 export type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
 type Stage = "preparing" | "generating" | "validating";
-type Failure = "cancelled" | "timeout" | "network" | "budget" | "disabled" | "incomplete" | "failed" | "limited";
+type Failure = "billing" | "cancelled" | "timeout" | "network" | "budget" | "disabled" | "incomplete" | "failed" | "limited";
 
 function failure(e: unknown): Failure {
   if (e instanceof ApiError) {
+    if (e.code === "ai.provider_billing") return "billing";
     if (e.code.startsWith("ai.budget_")) return "budget";
     if (e.code === "ai.brief_timeout" || e.status === 504 || e.params?.reason === "timeout") return "timeout";
     if (e.code === "ai.brief_incomplete") return "incomplete";
@@ -49,6 +50,10 @@ export function useBriefGeneration() {
       const res = await fetch("/api/v1/ai/status", { signal, cache: "no-store" });
       if (!res.ok) throw new ApiError(res.status, "unknown", "");
       const status: AIStatus = await res.json();
+      if (status.billing_paused?.bozze || (apps.length && status.billing_paused?.impatti)) {
+        fail("billing");
+        return;
+      }
       if (!status.enabled || !status.features?.bozze || (apps.length && !status.features.impatti)) {
         fail("disabled");
         return;

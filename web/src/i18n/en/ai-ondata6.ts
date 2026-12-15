@@ -48,6 +48,7 @@ export default {
   "ai.reason.network": "The service does not answer: check the address and that the network reaches it.",
   "ai.reason.not_found": "The address is wrong: check the path.",
   "ai.reason.rate_limit": "Too many requests in a short time: try again shortly.",
+  "ai.reason.billing": "The provider returned HTTP 402. Check credit and billing with the provider. The Regia monthly limit is separate. Calls are paused for five minutes after the refusal. A connection test can succeed while generation is paused.",
   "ai.reason.quota": "The provider's quota or credit is used up.",
   "ai.reason.tools_unsupported": "The model cannot use tools.",
   "ai.reason.provider_down": "The provider's service is not available right now.",

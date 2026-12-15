@@ -11,6 +11,7 @@ export default {
   "lavoro.br.gen.cancelled": "Generazione annullata. Gli estratti sono disponibili. Il fornitore potrebbe conteggiare il lavoro già svolto.",
   "lavoro.br.gen.timeout": "Tempo massimo superato. Gli estratti sono disponibili. Puoi riprovare o continuare senza AI.",
   "lavoro.br.gen.network": "Connessione interrotta. Nessun nuovo invio automatico. Puoi riprovare con gli stessi estratti.",
+  "lavoro.br.gen.billing": "Il fornitore AI richiede una verifica della fatturazione da parte dell’amministratore. Puoi proseguire con gli estratti.",
   "lavoro.br.gen.budget": "Budget AI esaurito o insufficiente. Puoi proseguire con gli estratti.",
   "lavoro.br.gen.disabled": "Generazione non disponibile per questa organizzazione o per il tuo ruolo. Puoi proseguire con gli estratti.",
   "lavoro.br.gen.incomplete": "La proposta è incompleta. Gli estratti sono disponibili. Riprova con meno testo o continua senza AI.",

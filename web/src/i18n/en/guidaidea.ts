@@ -150,6 +150,7 @@ export default {
   "guidaidea.apply": "Use this summary",
   "guidaidea.check": "Try with a colleague",
   "guidaidea.stale": "The draft has changed. Ask again on the current version.",
+  "guidaidea.billing": "AI suggestions are paused. An administrator needs to check provider billing. Your draft is saved. You can continue with the guided questions.",
   "guidaidea.aiFail": "Suggestion unavailable. Your draft is safe. Continue with the questions.",
   "guidaidea.requestBlocked": "Suggestions paused by the organization budget.",
   "guidaidea.applied": "Summary ready for review",

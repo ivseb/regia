@@ -396,6 +396,7 @@ function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AI
         <span className="text-[12.5px] text-muted">{p.local ? t("ai.cfg.local") : t("ai.cfg.external")}</span>
       </div>
       <div className="flex flex-wrap gap-2">
+        {p.billing_paused && <p role="status" className="m-0 w-full text-flag">{t("ai.reason.billing")}</p>}
         <button className="btn py-1" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("ai.cfg.checking") : t("ai.cfg6.test")}
         </button>
