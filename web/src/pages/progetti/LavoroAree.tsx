@@ -1,3 +1,4 @@
+import { GuidedEntry } from "../GuidedEntry";
 import { TracciaImpatti } from "./TracciaImpatti";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
@@ -37,6 +38,7 @@ export function LavoroAree({ refKey }: { refKey: string }) {
         </button>
       )}
       {demand && data?.can_edit && requests.length > 0 && <TracciaImpatti project={refKey} parts={parts.filter(p=>p.state_category!=="cancelled")}/>}
+      {demand && requests.length === 1 && <GuidedEntry source={requests[0].key}/>}
       {demand && requests.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-x-4">
           {requests.map((r) => (

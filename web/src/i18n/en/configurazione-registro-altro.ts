@@ -70,6 +70,7 @@ export default {
   "configurazione.audit.action.plan.deliverable.deliver": "Supplier deliverable delivered",
   "configurazione.audit.action.plan.deliverable.accepted": "Supplier deliverable accepted",
   "configurazione.audit.action.plan.deliverable.rejected": "Supplier deliverable rejected",
+  "configurazione.audit.action.demand.guide": "Guided draft updated",
   "configurazione.audit.action.project.impact_link": "Impact and work package link updated",
   "configurazione.audit.action.project.create": "Project created",
   "configurazione.audit.action.project.import_document": "Document imported into project",

@@ -1,3 +1,4 @@
+import { GuidedEntry } from "./GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
 // Portale del richiedente (demand.md §14 D01, §16 decisione 7; piano, passo 14; ondata 3: catalogo).
 // Semplice e accogliente ma sobrio: un catalogo di voci (carte con ricerca), ognuna con il suo modulo a passi e la
@@ -90,6 +91,7 @@ export function PortalHome() {
             {draftCount > 0 && <a href="#bozze-portale">{t("lavoro.portal.drafts")} <span>{draftCount}</span></a>}
           </nav>
         )}
+        {canSubmit && p?.entries.some(x=>x.type==="business_request") && <GuidedEntry portalEntry=""/>}
         {canSubmit && <CampagnaFascia />}
         {!canSubmit && (
           <section className="flex max-w-[70ch] flex-col gap-1" aria-label={t("shell.ritocchi.portale.soloLettura.title")} data-testid="portale-solo-lettura">
@@ -618,13 +620,13 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
             {steps[step].label}
           </h2>
           {cur === "cosa" && !edit && entry.type === "business_request" && (
-            <BriefEntry portal
+            <><GuidedEntry portalEntry={entry.key}/><BriefEntry portal
               targets={entry.fields.filter((field) => !field.visible_when && entry.steps.some((step) => step.fields.some((x) => !x.std && x.key === field.key && !x.visible_when)))}
               onApply={(value, extra) => {
                 setF((x) => appendBrief(x, value));
                 setCustom((x) => appendBriefText(x, extra));
               }}
-            />
+            /></>
           )}
           {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={edit ? undefined : <SimilarBox text={f.title} />} />}
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}

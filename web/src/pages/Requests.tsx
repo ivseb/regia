@@ -1,3 +1,4 @@
+import { GuidedEntry } from "./GuidedEntry";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStateName } from "../stateLabels";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -90,6 +91,7 @@ export function Requests() {
       actions={
         // Le azioni stanno qui e in ⌘K, non nel menu (menu snello, nav.ts).
         <>
+          {canPortal && <GuidedEntry compact/>}
           {canPortal && (
             <Link to="/portale" className="btn no-underline">
               {t("shell.nav.portal", { type: tn.plural("business_request", t("shell.nav.requests")).toLowerCase() })}

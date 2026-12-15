@@ -35,7 +35,15 @@ test("un servizio disattivato non offre azioni e la verifica non trasmette estra
   status = enabled;
   await open(page);
   await box.getByRole("checkbox", { name: /autorizzo/ }).check();
-  status = { enabled: false };
+  // Simula lo spegnimento nell'istante del clic. Un aggiornamento dello stato
+  // in background prima del clic non deve rimuovere il pulsante da questa prova.
+  await page.route("**/api/v1/ai/status", async (r) => {
+    const clicked = await page.evaluate(() => document.body.hasAttribute("data-brief-click"));
+    return r.fulfill({ json: clicked ? { enabled: false } : enabled });
+  });
+  await generate.evaluate((button) => button.addEventListener("click", () => {
+    document.body.setAttribute("data-brief-click", "1");
+  }, { capture: true, once: true }));
   await generate.click();
   await expect(box.getByRole("alert")).toContainText("Generazione non disponibile");
   await expect(generate).toHaveCount(0);

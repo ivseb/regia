@@ -1,3 +1,4 @@
+import { GuidedConfig } from "./GuidedEntry";
 // Configurazione → Intelligenza artificiale (replica/ai.md §3, §4, §7): fornitori con la chiave
 // cifrata (non torna mai), livelli «rapido» e «approfondito», funzioni spostate su un altro livello
 // o modello, budget mensile, mascheramento dei dati personali, conservazione delle conversazioni.
@@ -518,6 +519,7 @@ export function AiConfig() {
       />
       <div className="flex max-w-[820px] flex-col gap-6 px-4 pb-10 md:px-7">
         <p className="m-0 text-muted">{t("ai.cfg.intro")}</p>
+        {v && <GuidedConfig/>}
         {view.isPending && <Loading />}
         <ErrorNote error={view.error} />
         {v && draft && (

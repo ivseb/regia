@@ -11,6 +11,10 @@
 - Chiedere gli impatti sulle applicazioni e raccogliere i pareri dei team.
 - Chiedere l'approvazione e decidere da «Da fare».
 
+## Una prima idea da scrivere insieme
+
+Se vedi **Scriviamola insieme** nel portale puoi partire da una mail e rispondere insieme ai colleghi, anche in giorni diversi. [Prova la guida con un esempio assicurativo](../bozze-guidate.md). Per l’invio si torna al modulo del portale.
+
 ## Prima di cominciare
 
 - Servono quattro persone, o una sola che cambia ruolo: chi chiede (basta il portale), il demand manager, i team che danno i pareri (qui Sicurezza) e lo sponsor.

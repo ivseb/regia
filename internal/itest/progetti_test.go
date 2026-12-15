@@ -114,6 +114,7 @@ func TestProjects(t *testing.T) {
 		t.Fatalf("la richiesta approvata non è diventata un progetto: %v", got)
 	}
 	projKey := pr["key"].(string)
+	verifyGuided(t, admin, sponsor, ten.TenantID, reqKey)
 	admin.do("PUT", page, map[string]any{"body": "Dopo la decisione", "base_version": 2}, http.StatusOK)
 	docs := admin.do("GET", "/api/v1/kb/elements/"+reqKey+"/documents", nil, http.StatusOK)["items"].([]any)
 	if len(docs) != 1 {

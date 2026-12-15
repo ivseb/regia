@@ -1,3 +1,4 @@
+import { GuidedEntry } from "./GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -111,6 +112,7 @@ export function NewRequest() {
     <>
       <PageHeader path={t("lavoro.newrequest.path")} title={tn.create("business_request", t("lavoro.newrequest.typeFallback"))} />
       <div className="mb-5 max-w-4xl px-4 md:px-7">
+        <GuidedEntry/>
         <label className="mb-2 flex min-h-11 items-center gap-2"><input type="checkbox" checked={quick} disabled={create.isPending} data-testid="request-minimal" onChange={e=>{
           setQuick(e.target.checked);
           if(e.target.checked) setF(old=>({...old,business_owner_id:old.business_owner_id||me.data?.active_tenant?.member_id||""}));
