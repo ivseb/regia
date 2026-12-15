@@ -1,3 +1,4 @@
+import { moduleOn } from "../modules";
 import { PlanBar, usePlanFilter, PlanSelect } from "./Scope";
 // Board del team (piano, passo 18; ricognizione S05-S06). Colonne = fasi del processo con il
 // limite WIP (evidenziato quando è superato), swimlane per assegnatario, epic o priorità,
@@ -52,6 +53,7 @@ type Pending = { card: Card; col: number; lane: string; index: number; comment?:
 type Notice = { tone: "error" | "ok"; text: string; undo?: { id: string; key: string; to: string } } | null;
 
 export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s: BoardSearch) => void }) {
+  const projectsOn = moduleOn(useMe().data, "projects");
   const t = useT();
   const tn = useTypeNames();
   const qc = useQueryClient();
@@ -316,7 +318,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       <div className="pb-2" />
       {/* I work package che i progetti hanno proposto al team, da accettare (il modulo dei progetti si carica a parte). */}
       <Suspense fallback={null}>
-        <IncomingLine spaceKey={current} />
+        {projectsOn && <IncomingLine spaceKey={current} />}
       </Suspense>
       {b && !b.can_work && <ReadOnlyBanner what={t("lavoro.board.readOnly")} from={b.access_from} lead={b.lead} />}
       {board.error &&!(board.error instanceof ApiError && board.error.span) && (

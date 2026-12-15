@@ -22,7 +22,7 @@ func (s *Service) Unowned(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*
 		return nil, nil
 	}
 	// Si conta come nella pagina Vulnerabilità (InterventionList.countUnowned): stessa regola, stesso numero.
-	l, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{})
+	l, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{summaryOnly: true})
 	if err != nil {
 		return nil, err
 	}

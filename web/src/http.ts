@@ -1,6 +1,6 @@
 import type { ChangeEffects, Problem } from "./api";
 import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./ufficio";
-import { errorText } from "./i18n/core";
+import { errorText, tr } from "./i18n/core";
 import { withoutField } from "./errorDetail";
 
 export class ApiError extends Error {
@@ -24,6 +24,13 @@ export class ApiError extends Error {
 }
 
 export async function call<T>(method: string, path: string, body?: unknown, reason?: string, signal?: AbortSignal): Promise<T> {
+  // Una scheda in anteprima resta in sola lettura anche se un'altra scheda ne è uscita.
+  if (typeof document !== "undefined" && document.documentElement?.dataset?.preview === "on"
+    && !["GET", "HEAD", "OPTIONS"].includes(method)
+    && !(method === "DELETE" && path === "/admin/impersonation")
+    && !(method === "POST" && path === "/auth/logout")) {
+    throw new ApiError(403, "impersonation.read_only", tr("errors.impersonation.read_only"));
+  }
   const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
   if (reason) headers[REASON_HEADER] = encodeURIComponent(reason);
   const res = await fetch(`/api/v1${path}`, {

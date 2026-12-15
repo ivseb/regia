@@ -57,6 +57,7 @@ export default {
   "configurazione.audit.action.devsecops.installation.restore": "Installazione riattivata",
   "configurazione.audit.action.devsecops.service.archive": "Servizio archiviato",
   "configurazione.audit.action.devsecops.service.restore": "Servizio ripristinato",
+  "configurazione.audit.action.devsecops.service.intake_owner": "Referente del censimento aggiornato",
   "configurazione.audit.action.devsecops.service.map": "Servizio collegato",
   "configurazione.audit.action.devsecops.application.create": "Applicazione creata dall'inventario",
   "configurazione.audit.action.devsecops.application.retire": "Applicazione ritirata dall'inventario",

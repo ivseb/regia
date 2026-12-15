@@ -101,7 +101,7 @@ func envReportsSQL(cond string) string {
 			run.environment_id, run.name, run.ordinal, run.is_production, run.version
 		from (` + envRunningSQL(cond) + `) run
 		join vuln_reports r on r.service_id = run.service_id and lower(r.version) = lower(run.version)
-		order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc`
+		order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc, r.received_at desc, r.id desc`
 }
 
 // where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
@@ -434,7 +434,7 @@ func vulnUpdates(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 }
 
 // vulnWhere riempie Where per le vulnerabilità della pagina: per ogni servizio, la versione che
-// gira in ogni ambiente (l'ultimo deploy riuscito o in corso) e l'ultimo report per scanner di
+// gira in ogni ambiente (l'ultimo deploy riuscito) e l'ultimo report per scanner di
 // quella versione; la vulnerabilità gira dove quel report la contiene.
 func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 	ids, svcs := make([]string, 0, len(items)), []string{}
@@ -450,7 +450,7 @@ func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 		return nil
 	}
 	rows, err := tx.Query(ctx, `
-		with rep as (`+envReportsSQL("d.service_id = any($1::uuid[])")+`)
+		with rep as (`+envReportsSQL("d.service_id = any($1::uuid[]) and d.status='succeeded'")+`)
 		select distinct l.finding_id::text, rep.name, rep.version, rep.is_production, rep.ordinal
 		from rep join vuln_report_findings l on l.report_id = rep.report_id
 		where l.finding_id = any($2::uuid[])

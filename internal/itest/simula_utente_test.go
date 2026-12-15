@@ -216,18 +216,67 @@ func TestSimulaUtente(t *testing.T) {
 		t.Fatal("l'azione fatta nei panni di Paola non dice chi c'era davvero")
 	}
 
+	// L'anteprima ha la visibilità del profilo scelto ma non può modificare i dati, nemmeno
+	// avviando una simulazione operativa dalla stessa sessione.
+	preview := map[string]any{"member_id": pm.member, "read_only": true}
+	admin.do("POST", "/api/v1/admin/impersonation", preview, http.StatusNoContent)
+	me = admin.do("GET", "/api/v1/me", nil, http.StatusOK)
+	if me["email"] != pmEmail || obj(me["impersonated_by"])["read_only"] != true {
+		t.Fatalf("anteprima Paola: %v", me)
+	}
+	admin.do("GET", "/api/v1/elements", nil, http.StatusOK)
+	admin.do("GET", "/api/v1/admin/members", nil, http.StatusForbidden)
+	for _, method := range []string{"POST", "PATCH", "PUT", "DELETE"} {
+		if c := code(admin.do(method, "/api/v1/me/delegations", map[string]any{"to_member_id": sec.member, "from": day, "to": day}, http.StatusForbidden)); c != "impersonation.read_only" {
+			t.Fatalf("anteprima %s: %q", method, c)
+		}
+	}
+	admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": sec.member}, http.StatusForbidden)
+	admin.do("DELETE", "/api/v1/admin/impersonation", nil, http.StatusNoContent)
+	admin.do("GET", "/api/v1/admin/members", nil, http.StatusOK)
+	if !slices.ContainsFunc(events("auth.impersonation.start"), func(e map[string]any) bool {
+		return e["entity_id"] == pm.member && e["actor_member_id"] == admin.member && obj(e["payload"])["read_only"] == true
+	}) {
+		t.Fatal("manca l'anteprima nell'audit")
+	}
+
 	// La persona viene sospesa durante la simulazione: la sessione torna da sola a chi amministra.
-	admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": pm.member}, http.StatusNoContent)
+	admin.do("POST", "/api/v1/admin/impersonation", preview, http.StatusNoContent)
 	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, _ string) error {
 		_, err := tx.Exec(ctx, "update members set status = 'suspended', suspended_source = 'admin' where id = $1", pm.member)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// La prima operazione dopo la revoca non deve riuscire come amministratore.
+	admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": sec.member}, http.StatusForbidden)
 	if me := admin.do("GET", "/api/v1/me", nil, http.StatusOK); me["email"] != "admin@"+slug+".test" || me["impersonated_by"] != nil {
 		t.Fatalf("persona sospesa, ma la simulazione continua: %v", me)
 	}
 	if c := code(admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": pm.member}, http.StatusUnprocessableEntity)); c != "impersonation.target" {
 		t.Fatalf("codice %q", c)
+	}
+
+	// Anche persone presenti in due organizzazioni non portano l'anteprima dalla prima
+	// alla seconda durante il cambio automatico conseguente a una sospensione.
+	for _, m := range []tenant.MemberInput{
+		{TenantSlug: altro, Email: "admin@" + slug + ".test", Name: "Admin", Roles: []string{"tenant_admin"}},
+		{TenantSlug: altro, Email: secEmail, Name: "Sergio Conti", Roles: []string{"security_ops"}},
+	} {
+		if _, err := tenant.AddMember(ctx, d, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	real := admin.do("GET", "/api/v1/me", nil, http.StatusOK)
+	old := obj(real["active_tenant"])["tenant_id"].(string)
+	admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": sec.member, "read_only": true}, http.StatusNoContent)
+	if err := tenant.SetStatus(ctx, d, old, "suspended", tenant.Actor{AccountID: real["account_id"].(string)}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		next := admin.do("GET", "/api/v1/me", nil, http.StatusOK)
+		if next["account_id"] != real["account_id"] || obj(next["active_tenant"])["tenant_id"] == old || next["impersonated_by"] != nil {
+			t.Fatalf("il cambio di organizzazione non ha chiuso l'anteprima: %v", next)
+		}
 	}
 }

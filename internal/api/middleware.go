@@ -157,6 +157,18 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 			p, err := s.auth.Authenticate(r.Context(), c.Value)
 			if err == nil {
 				ctx := context.WithValue(r.Context(), keyPrincipal, p)
+				if p.Preview {
+					switch {
+					case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/admin/impersonation",
+						r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/logout":
+						// Solo l'uscita è consentita. Per operare occorre una nuova simulazione.
+					case r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions:
+						ctx = db.WithPreview(ctx)
+					default:
+						writeProblem(w, r, http.StatusForbidden, "impersonation.read_only", "Anteprima in sola lettura. Esci dall’anteprima per apportare modifiche.")
+						return
+					}
+				}
 				if p.Impersonator != nil {
 					// Simulazione di un utente (simula.go): l'audit dice chi c'era davvero.
 					ctx = audit.WithImpersonator(ctx, p.Impersonator.MemberID)

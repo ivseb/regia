@@ -101,6 +101,9 @@ type Principal struct {
 	// Impersonator: chi c'è davvero dietro la sessione, quando un amministratore sta simulando
 	// questa persona (simula.go). Nil per una sessione normale e per i token.
 	Impersonator *Impersonator
+	// Preview rimane vero per la richiesta corrente anche se il profilo non è più attivo.
+	// Una scrittura partita in anteprima non deve riuscire come amministratore.
+	Preview bool
 }
 
 func (p *Principal) Can(perm string) bool { return p.TenantID != "" && rbac.Has(p.Permissions, perm) }
@@ -210,10 +213,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
 			`select s.id, a.id, a.email, a.display_name, a.is_platform_admin, s.active_tenant_id, s.auth_method, s.mfa,
-			        s.impersonated_account_id
+			        s.impersonated_account_id, s.impersonation_read_only
 			 from sessions s join accounts a on a.id = s.account_id
 			 where s.token_hash = $1 and s.expires_at > now()`, h[:]).
-			Scan(&p.SessionID, &p.AccountID, &p.Email, &p.DisplayName, &p.IsPlatformAdmin, &active, &p.AuthMethod, &p.MFA, &simulated)
+			Scan(&p.SessionID, &p.AccountID, &p.Email, &p.DisplayName, &p.IsPlatformAdmin, &active, &p.AuthMethod, &p.MFA, &simulated, &p.Preview)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNoSession
 		}
@@ -241,6 +244,15 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 			break
 		}
 	}
+	if simulated != nil && active != nil && *active != p.TenantID {
+		// In caso di passaggio automatico a un'altra organizzazione la simulazione
+		// si interrompe anche se entrambe le persone sono iscritte anche lì.
+		return s.impersonated(ctx, p, "")
+	}
+	if simulated == nil && p.Preview {
+		// L'account simulato è stato eliminato (on delete set null).
+		return s.impersonated(ctx, p, "")
+	}
 	if simulated != nil {
 		// Un amministratore sta simulando un'altra persona (simula.go): la richiesta è la sua.
 		return s.impersonated(ctx, p, *simulated)
@@ -264,7 +276,7 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 		id = next.TenantID
 	}
 	if err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "update sessions set active_tenant_id = $1 where id = $2", id, p.SessionID)
+		_, err := tx.Exec(ctx, "update sessions set active_tenant_id = $1, impersonated_account_id = null, impersonation_read_only = false where id = $2", id, p.SessionID)
 		return err
 	}); err != nil {
 		return err
@@ -285,33 +297,50 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 		return nil
 	}
 	return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
+		return loadMemberPermissions(ctx, tx, p, m)
+	})
+}
+
+// MemberPermissions risolve i permessi di un membro attivo già verificato nella transazione
+// del tenant, con lo stesso calcolo dell'autenticazione. Non apre né cambia sessioni.
+func MemberPermissions(ctx context.Context, tx pgx.Tx, m Membership) ([]string, error) {
+	if m.MemberType == "supplier" {
+		return nil, nil
+	}
+	var p Principal
+	if err := loadMemberPermissions(ctx, tx, &p, m); err != nil {
+		return nil, err
+	}
+	return p.Permissions, nil
+}
+
+func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membership) error {
+	rows, err := tx.Query(ctx, `
 			select distinct unnest(r.permissions)
 			from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null
 			  and (ra.member_id = $1
 			       or ra.group_id in (select member_groups($1)))`, m.MemberID)
-		if err != nil {
-			return err
-		}
-		perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		extra, err := areaOwnerPermissions(ctx, tx, m.MemberID)
-		if err != nil {
-			return err
-		}
-		perms = append(perms, extra...)
-		// Le implicazioni di compatibilità (process.admin ⇒ requirements.admin…) valgono qui.
-		p.governance, err = rbac.Governance(ctx, tx)
-		if err != nil {
-			return err
-		}
-		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
-		return nil
-	})
+	if err != nil {
+		return err
+	}
+	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	extra, err := areaOwnerPermissions(ctx, tx, m.MemberID)
+	if err != nil {
+		return err
+	}
+	perms = append(perms, extra...)
+	// Le implicazioni di compatibilità (process.admin ⇒ requirements.admin…) valgono qui.
+	p.governance, err = rbac.Governance(ctx, tx)
+	if err != nil {
+		return err
+	}
+	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
+	return nil
 }
 
 // ForTenant dà una copia del principal con i permessi che la persona ha in un'altra organizzazione di

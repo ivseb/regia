@@ -5,14 +5,17 @@ import type { Source } from "../types";
 export default {
   "simula.open": "Simula un utente",
   "simula.title": "Simula un utente",
-  "simula.intro": "Entri in Regia come la persona scelta: vedi quello che vede lei e fai quello che può fare lei. Torni te stesso dalla barra in basso; il registro di audit segna che eri tu.",
+  "simula.intro": "Scegli una persona per vedere Regia in sola lettura o operare con i suoi permessi. L’audit registra chi ha avviato la sessione. Puoi uscire dalla barra in basso.",
+  "simula.preview": "Vedi come · sola lettura",
+  "simula.operational": "Simulazione operativa · modifiche reali",
+  "simula.warning": "In modalità operativa le modifiche sono reali e vengono registrate anche a tuo nome.",
   "simula.search": "Cerca per nome, email, ruolo o team",
   "simula.filter.label": "Mostra solo un profilo",
   "simula.filter.all": "Tutti i profili",
   "simula.list": "Persone che puoi simulare",
   "simula.empty": "Nessuna persona corrisponde alla ricerca.",
   "simula.none": "Non ci sono altre persone attive con un accesso. Le aggiungi da Persone e accessi.",
-  "simula.enter": "Entra come {name}",
+  "simula.enter": "Opera come {name}",
   "simula.current": "La stai già simulando",
   "simula.current.short": "ci sei ora",
   "simula.summary.supplier": "Fornitore {supplier}",
@@ -50,6 +53,6 @@ export default {
   "simula.bar.change": "Cambia persona",
   "simula.bar.back": "Torna {name}",
 
-  "simula.admin.enter": "Entra come questa persona",
+  "simula.admin.enter": "Vedi come o simula",
   "simula.audit.by": "simulata da {name}",
 } satisfies Source;

@@ -1,3 +1,4 @@
+import { moduleOn } from "../modules";
 import { proposeSpaceKey } from "../kbKey";
 import { EntitySelect, Select } from "../select";
 import { ChiApprova } from "./chiApprova/ChiApprova";
@@ -1458,7 +1459,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const [printing, setPrinting] = useState(false);
   const wide = !useNarrow();
   // L5: un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
-  const owner = useQuery({ queryKey: ["pianodoc", "page", p.key], queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
+  const owner = useQuery({ queryKey: ["pianodoc", "page", p.key], enabled: moduleOn(useMe().data, "projects"), queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
   const project = owner.data?.project;
   const showingVersion = showApproved ? d.approved!.version : p.version;
   const showVersion = (v: number) => {
@@ -1700,7 +1701,7 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
   // I soli titoli contano come vuoto. Un documento del piano nasce con la traccia del modello: finché nessuno lo salva
   // (versione 1) non c'è niente di scritto, anche se la pagina non è bianca.
   const empty = !p.body.replace(/^#.*$/gm, "").replace(/[#>*_`\-\s|]/g, "").trim();
-  const plan = useQuery({ queryKey: ["pianodoc", "page", p.key], queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
+  const plan = useQuery({ queryKey: ["pianodoc", "page", p.key], enabled: moduleOn(useMe().data, "projects"), queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
   const untouched = !empty && p.version === 1 && !!plan.data?.project;
   const refresh = () => qc.invalidateQueries({ queryKey: ["kb"] });
   const move = useMutation({
@@ -1866,7 +1867,7 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
  * alla regola; altrimenti la scelta fatta in «Documento controllato». */
 function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   const t = useT();
-  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
+  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], enabled: moduleOn(useMe().data, "projects"), queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
   if (doc.isLoading) return null;
   // Senza permesso di leggere il piano non si sa da dove vengono: meglio non dire niente che dire il falso.
   if (doc.error && !(doc.error instanceof ApiError && doc.error.status === 404)) return null;
@@ -2233,7 +2234,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
  * l'ha consegnata, senza approvatori), lo dice con le parole del piano: le due pagine non si contraddicono (N5). */
 function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
   const t = useT();
-  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
+  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], enabled: moduleOn(useMe().data, "projects"), queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
   const completo = doc.data?.status === "accepted" && !doc.data.has_approver;
   return (
     <section aria-label={t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">

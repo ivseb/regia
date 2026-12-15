@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CHIUSI, STATI, aggiornamentiDi, applicazioniAggiornamenti, contaStati, daGuardare, giorniAllaScadenza, jsonLeggibile, ordinaAggiornamenti, ordinaBersagli,
-  percentuale, pesoStrada, problemiPolitica, scadenzaPredefinita, stradaPeggiore,
+  percentuale, pesoStrada, problemiPolitica, dataOraLocale, stradaPeggiore,
 } from "../src/vulnCampaign.ts";
 
 const GIORNO = 86_400_000;
@@ -65,12 +65,10 @@ test("giorni alla scadenza: oggi è 0, ieri -1, senza data null", () => {
   assert.equal(giorniAllaScadenza("non è una data", now), null);
 });
 
-test("scadenza predefinita: 48 ore sulle critiche, poi la più vicina se futura, poi due settimane", () => {
-  const now = Date.parse("2026-12-04T10:00:00Z");
-  assert.equal(scadenzaPredefinita("critical", "2026-12-20T00:00:00Z", now).getTime(), now + 2 * GIORNO);
-  assert.equal(scadenzaPredefinita("high", "2026-12-20T00:00:00Z", now).toISOString(), "2026-12-20T00:00:00.000Z");
-  assert.equal(scadenzaPredefinita("high", "2026-12-01T00:00:00Z", now).getTime(), now + 14 * GIORNO);
-  assert.equal(scadenzaPredefinita("medium", null, now).getTime(), now + 14 * GIORNO);
+test("la data della campagna conserva ora e minuti sia in inverno sia in estate", () => {
+  for (const iso of ["2026-12-04T10:14:00Z", "2026-06-01T22:59:00Z"]) {
+    assert.equal(new Date(dataOraLocale(iso)).getTime(), Date.parse(iso));
+  }
 });
 
 test("aggiornamenti: prima quelli bloccati, poi gli override, poi i più vecchi", () => {

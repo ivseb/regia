@@ -33,13 +33,13 @@ export type SimulaPerson = {
 
 export const simulaApi = {
   people: () => call<{ items: SimulaPerson[] }>("GET", "/admin/impersonation/people"),
-  start: (member_id: string) => call<void>("POST", "/admin/impersonation", { member_id }),
+  start: (input: { member_id: string; read_only: boolean }) => call<void>("POST", "/admin/impersonation", input),
   stop: () => call<void>("DELETE", "/admin/impersonation"),
 };
 
 /** Chi può aprire la finestra: chi amministra l'organizzazione, e chi sta già simulando (per cambiare persona). */
 export function canSimula(me: Me): boolean {
-  if (me.impersonated_by) return true;
+  if (me.impersonated_by) return !me.impersonated_by.read_only;
   const perms = me.active_tenant?.permissions ?? [];
   return perms.includes("*") || perms.includes("tenant.admin");
 }

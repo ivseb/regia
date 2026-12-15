@@ -74,6 +74,7 @@ func adminSession(h func(http.ResponseWriter, *http.Request, *auth.Principal)) h
 
 func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/members", adminOnly(s.adminMembers))
+	mux.HandleFunc("GET /api/v1/admin/object-access/{ref}", adminOnly(s.adminObjectAccess))
 	mux.HandleFunc("POST /api/v1/admin/members", adminSession(s.adminAddMember))
 	mux.HandleFunc("GET /api/v1/admin/members/{id}", adminOnly(s.adminMember))
 	mux.HandleFunc("GET /api/v1/admin/members/{id}/access", adminOnly(s.adminMemberAccess))

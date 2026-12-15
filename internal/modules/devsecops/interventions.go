@@ -20,8 +20,13 @@ import (
 
 // Intervention è una riga del pannello.
 type Intervention struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
+	PriorityDistinct int               `json:"priority_distinct"`
+	Assignees        []string          `json:"assignees,omitempty"`
+	ReleaseOwners    []CVEReleaseOwner `json:"release_owners,omitempty"`
+	Change           string            `json:"change,omitempty"`
+	CriticalSince    *time.Time        `json:"critical_since,omitempty"`
+	ID               string            `json:"id"`
+	State            string            `json:"state"`
 	// Kind: library, image, vendor (software di terze parti: si aggiorna il prodotto), version (la versione che
 	// la corregge), secret, code, config, license, manual, decision.
 	Kind      string  `json:"kind"`
@@ -94,7 +99,8 @@ type InterventionUpdate struct {
 
 // InterventionList è il pannello Vulnerabilità.
 type InterventionList struct {
-	Items []Intervention `json:"items"`
+	Operations *CVEOperations `json:"operations,omitempty"`
+	Items      []Intervention `json:"items"`
 	// Counts: le vulnerabilità diverse per stato.
 	Counts    map[string]int `json:"counts"`
 	Truncated bool           `json:"truncated"`
@@ -159,32 +165,42 @@ func (b *boardService) aheadVersions() []string {
 	return out
 }
 
-// versionSets legge, per le coppie servizio e versione, le vulnerabilità che l'analisi contiene ancora.
-func versionSets(ctx context.Context, tx pgx.Tx, svcs, vers []string) (map[string]map[string]bool, error) {
+type versionCoverage struct {
+	findings map[string]bool
+	scanners map[string]bool
+}
+
+// versionSets controlla sia la presenza della CVE sia la copertura della
+// fonte originaria. Un report vuoto di un altro scanner non basta.
+func versionSets(ctx context.Context, tx pgx.Tx, svcs, vers []string) (map[string]versionCoverage, error) {
 	rows, err := tx.Query(ctx, `with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
-		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
-			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text || '|' || rep.v, array_agg(distinct f.cve || '|' || lower(coalesce(f.package, '')))
-		from rep join vuln_report_findings l on l.report_id = rep.id join findings f on f.id = l.finding_id group by 1`, svcs, vers)
+		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id,r.scanner from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
+			order by w.sid, w.v, r.scanner, r.scanned_at desc,r.received_at desc,r.id desc)
+		select rep.sid::text || '|' || rep.v, array_agg(distinct f.cve || '|' || lower(coalesce(f.package, ''))) filter (where f.cve is not null),array_agg(distinct rep.scanner)
+		from rep left join vuln_report_findings l on l.report_id = rep.id left join findings f on f.id = l.finding_id group by 1`, svcs, vers)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]map[string]bool{}
+	out := map[string]versionCoverage{}
 	var key string
-	var keys []string
-	_, err = pgx.ForEachRow(rows, []any{&key, &keys}, func() error {
-		m := make(map[string]bool, len(keys))
+	var keys, scanners []string
+	_, err = pgx.ForEachRow(rows, []any{&key, &keys, &scanners}, func() error {
+		info := versionCoverage{findings: map[string]bool{}, scanners: map[string]bool{}}
 		for _, k := range keys {
-			m[k] = true
+			info.findings[k] = true
 		}
-		out[key] = m
+		for _, scanner := range scanners {
+			info.scanners[scanner] = true
+		}
+		out[key] = info
 		return nil
 	})
 	return out, err
 }
 
-// InterventionFilter restringe il pannello. Category: vuoto tutto, dependencies o code.
+// InterventionFilter restringe il pannello per applicazione, origine e gravità.
 type InterventionFilter struct {
+	summaryOnly bool // i conteggi della home e della vista per CVE non richiedono installazioni e prove
 	MatrixFilter
 	Severity string
 }
@@ -194,7 +210,7 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
+	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +218,19 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	return s.interventions(ctx, tx, actor, fl, board, groups)
+	out, err := s.interventions(ctx, tx, actor, fl, board, groups)
+	if err != nil {
+		return nil, err
+	}
+	out.Truncated = out.Truncated || truncated
+	if fl.summaryOnly {
+		return out, nil
+	}
+	if err := attachReleaseOwners(ctx, tx, out.Items); err != nil {
+		return nil, err
+	}
+	out.Operations, err = s.cveOperations(ctx, tx, board)
+	return out, err
 }
 
 func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl InterventionFilter, board []*boardService, groups []RelGroup) (*InterventionList, error) {
@@ -249,7 +277,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		fixed := ""
 		for _, v := range ahead[r.ServiceID] {
-			if set, ok := sets[r.ServiceID+"|"+strings.ToLower(v)]; !ok || !set[r.CVE+"|"+strings.ToLower(r.Pkg)] {
+			if set, ok := sets[r.ServiceID+"|"+strings.ToLower(v)]; ok && set.scanners[r.Source] && !set.findings[r.CVE+"|"+strings.ToLower(r.Pkg)] {
 				fixed = v
 				break
 			}
@@ -272,6 +300,13 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	sum := func(it *Intervention, rs []remedyRow) {
 		seen, free := vulnTally{}, vulnTally{}
 		for _, r := range rs {
+			if r.Assignee != "" && !slices.Contains(it.Assignees, r.Assignee) {
+				it.Assignees = append(it.Assignees, r.Assignee)
+			}
+			if r.Sev == "critical" && (it.CriticalSince == nil || r.First.Before(*it.CriticalSince)) {
+				first := r.First
+				it.CriticalSince = &first
+			}
 			if !r.Assigned {
 				free.add(r.CVE, r.Sev)
 			}
@@ -372,7 +407,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		for _, g := range groups {
 			if slices.ContainsFunc(g.Components, func(c RelComponent) bool { return c.ServiceID == k.svc && strings.EqualFold(c.To, k.version) }) {
-				it.Release, it.ReleaseOf, it.PlannedFor = g.Key, g.Title, g.PlannedFor
+				it.Release, it.ReleaseOf, it.PlannedFor, it.Change = g.Key, g.Title, g.PlannedFor, g.Change
 				break
 			}
 		}
@@ -462,12 +497,23 @@ func (l *InterventionList) countOnce() {
 		return sevRank[b.MaxSeverity] - sevRank[a.MaxSeverity]
 	})
 	seen := map[string]bool{}
+	// Un duplicato in un gruppo nascosto non deve sottrarre una CVE
+	// al perimetro prioritario visibile.
+	priority := map[string]bool{}
 	for _, it := range order {
 		if it.tally == nil {
 			it.Distinct = it.Count
+			if it.Important {
+				it.PriorityDistinct = it.Count
+			}
 		}
 		for cve := range it.tally {
-			if k := it.ServiceID + "|" + cve; !seen[k] {
+			k := it.ServiceID + "|" + cve
+			if it.Important && !priority[k] {
+				priority[k] = true
+				it.PriorityDistinct++
+			}
+			if !seen[k] {
 				seen[k] = true
 				it.Distinct++
 			}

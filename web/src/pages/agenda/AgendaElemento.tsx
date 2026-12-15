@@ -1,3 +1,5 @@
+import { moduleOn } from "../../modules";
+import { useMe } from "../../shell";
 // Prenotare la finestra di un organo, dove il processo lo chiede (verifica di usabilità, P14): il blocco che aspetta
 // l'organo (cancello, approvazione, valutazione, documento) porta «Prenota la prossima finestra di…» con le date
 // libere; per il resto c'è «Porta a un comitato…» in «Altro». Le prenotazioni, con la data promessa per l'esito e
@@ -15,7 +17,7 @@ import { AllegatiPrenotazione, ScadenzaEsito, bytesOf, dayOf, slotWhen } from ".
 
 /** Ci sono organi prenotabili? Serve alla scheda per decidere se mostrarsi. */
 export function useOrganiPrenotabili() {
-  return useQuery({ queryKey: ["agenda", "slots", "open"], queryFn: () => agendaApi.slots({ open: true }), staleTime: 60_000 });
+  return useQuery({ queryKey: ["agenda", "slots", "open"], queryFn: () => agendaApi.slots({ open: true }), enabled: moduleOn(useMe().data, "demand"), staleTime: 60_000 });
 }
 
 const norm = (n: string) => n.trim().toLowerCase();
@@ -24,7 +26,7 @@ const norm = (n: string) => n.trim().toLowerCase();
 export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: string | null }) {
   const t = useT();
   const organi = useOrganiPrenotabili();
-  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: !!organo });
+  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand") && !!organo });
   const [open, setOpen] = useState(false);
   const body = organo ? organi.data?.bodies.find((b) => norm(b.name) === norm(organo)) : undefined;
   if (!body || !organi.data) return null;
@@ -66,7 +68,7 @@ export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: s
 /** Le prenotazioni dell'elemento agli organi, con l'esito promesso e consegnato: stanno dove sta il passo (Avanzamento). */
 export function PrenotazioniElemento({ refKey }: { refKey: string }) {
   const t = useT();
-  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey) });
+  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand") });
   const items = bookings.data?.items ?? [];
   if (items.length === 0) return null;
   return (
@@ -83,7 +85,7 @@ export function PrenotazioniElemento({ refKey }: { refKey: string }) {
 
 /** Il numero di prenotazioni (non annullate) dell'elemento: decide se la scheda dell'avanzamento le mostra. */
 export function useNumeroPrenotazioni(refKey: string): number {
-  const q = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), staleTime: 30_000 });
+  const q = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand"), staleTime: 30_000 });
   return (q.data?.items ?? []).length;
 }
 

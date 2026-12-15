@@ -16,6 +16,7 @@ export const ECCEZIONI: Record<string, string> = {
   "POST /devsecops/gate": PIPELINE,
   "POST /devsecops/lifecycles": PIPELINE,
   "POST /devsecops/ops/requests/*/status": PIPELINE,
+  "POST /devsecops/pipeline-checks": PIPELINE,
   "POST /devsecops/releases": PIPELINE,
   "POST /devsecops/sboms": PIPELINE,
   "POST /devsecops/service-inventories": PIPELINE,

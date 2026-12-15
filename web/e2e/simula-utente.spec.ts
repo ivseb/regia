@@ -131,3 +131,54 @@ test("il comando c'è anche nel menu a sole icone e sul telefono, dove la scheda
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/scelta-375.png` });
 });
+
+test("vedi come è in sola lettura anche dopo il ricaricamento", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/");
+  await page.getByTestId("simula-apri").click();
+  const dialog = page.getByTestId("simula-finestra");
+  await dialog.getByRole("searchbox").fill("giulia sala");
+  await dialog.getByTestId("simula-persona").filter({ hasText: "Giulia Sala" }).click();
+  await dialog.getByTestId("simula-scheda").filter({ visible: true }).getByTestId("simula-anteprima").click();
+  const bar = page.getByTestId("simula-barra");
+  await expect(bar).toContainText("Giulia Sala");
+  await page.reload();
+  await expect(bar.getByTestId("simula-modalita")).toContainText("sola lettura");
+  await expect(bar.getByTestId("simula-cambia")).toHaveCount(0);
+  const deny = await page.request.post("/api/v1/me/delegations", { data: {} });
+  expect(deny.status()).toBe(403);
+  expect((await deny.json()).code).toBe("impersonation.read_only");
+  await page.screenshot({ path: `${SHOTS}/anteprima-1400.png` });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+  await bar.getByTestId("simula-torna").click();
+  await expect(bar).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(page.getByTestId("simula-apri")).toBeVisible();
+  expect((await page.request.get("/api/v1/admin/members")).status()).toBe(200);
+});
+
+test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) => {
+  await login(page, "admin");
+  const items = (await (await page.request.get("/api/v1/elements?q=tipo:business_request")).json()).items;
+  const key = items.find((e: { key: string }) => !!e.key).key as string;
+  await page.goto("/configurazione");
+  const links = page.getByTestId("config-accessi");
+  await expect(links.getByRole("link")).toHaveCount(5);
+  await links.getByRole("link", { name: "Accesso a un oggetto" }).click();
+  const panel = page.getByTestId("object-access");
+  await panel.getByTestId("object-access-ref").fill(key);
+  await panel.getByRole("button", { name: "Verifica accessi" }).click();
+  await expect(panel.getByTestId("object-access-results")).toContainText("Firma ora");
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/accessi-oggetto-1400.png` });
+  await page.goto("/configurazione/persone");
+  await page.getByPlaceholder("Cerca per nome o email").fill("Irene Fabbri");
+  await page.getByText("Irene Fabbri").first().click();
+  await panel.getByTestId("object-access-ref").fill(key);
+  await panel.getByRole("button", { name: "Verifica accessi" }).click();
+  await expect(panel.getByTestId("object-access-results")).toContainText("Irene Fabbri");
+  await expect(panel.getByRole("article")).toHaveCount(1);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+});

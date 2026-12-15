@@ -30,6 +30,7 @@ export default {
   "errors.auth.session_required": "This action isn't allowed with an API token.",
   "errors.auth.impersonating": "You are viewing as another person: go back to yourself from the bar at the bottom to do this.",
   "errors.impersonation.target": "This person isn't active or has no access yet: you can't view as them.",
+  "errors.impersonation.read_only": "Read-only preview. Exit the preview to make changes.",
   "errors.impersonation.self": "That's already you: pick someone else.",
   "errors.auth.token_read_only": "The API token is read-only.",
   "errors.auth.rate_limited": "Too many attempts. Try again in a few minutes.",

@@ -12,8 +12,10 @@ import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
 import { BottonePianifica } from "./BottonePianifica";
 import { useCanCreateChange } from "../change/NuovoChange";
-import { GateDelRilascio, bloccato, useGateRilascio } from "../GateRilascio";
-import type { ReleaseGate } from "../../gateApi";
+import { GateDelRilascio, StatoGate, useGateRilascio } from "../GateRilascio";
+import { gateCoverage, releaseChecks, releaseDestinations, type GateCoverage } from "../../releaseGateChecks";
+import { moduleOn } from "../../modules";
+import { useMe } from "../../shell";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
 
 const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
@@ -55,10 +57,19 @@ function pronti(g: Rilascio): { n: number; total: number } {
   return { n: total - g.expected.filter((e) => !e.arrived).length, total };
 }
 
-/** Chi è già installato in produzione e chi no: i nomi dei componenti, non degli ambienti. */
+/** Un componente può essere già installato in una produzione e atteso in un'altra. */
 function installazione(g: Rilascio): { fatti: string[]; mancano: string[] } {
-  const fatti = g.components.filter((c) => c.installed.length > 0).map((c) => c.service);
-  const mancano = [...g.components.filter((c) => c.installed.length === 0).map((c) => c.service), ...g.expected.filter((e) => !e.installed).map((e) => e.name)];
+  const fatti: string[] = [];
+  const mancano: string[] = [];
+  for (const c of g.components) {
+    const targets = releaseDestinations(c);
+    for (const target of targets) {
+      const label = targets.length > 1 && target.environment ? `${c.service} (${target.environment})` : c.service;
+      (target.installed ? fatti : mancano).push(label);
+    }
+  }
+  for (const e of g.expected) (e.installed ? fatti : mancano).push(e.name);
+  if (!mancano.length) mancano.push(tr("rilasci.gate.otherTargets"));
   return { fatti, mancano };
 }
 
@@ -141,13 +152,8 @@ function Certificato({ g }: { g: Rilascio }) {
   );
 }
 
-/** Le risposte del gate che riguardano le versioni di questo rilascio. */
-function gateDi(g: Rilascio, all: ReleaseGate[] | undefined): ReleaseGate[] {
-  const mine = new Set(g.components.filter((c) => c.application_ref).map((c) => `${c.application_ref!.toLowerCase()}|${c.to.toLowerCase()}`));
-  return (all ?? []).filter((x) => mine.has(`${x.application.key.toLowerCase()}|${x.version.toLowerCase()}`) || (x.application.code && mine.has(`${x.application.code.toLowerCase()}|${x.version.toLowerCase()}`)));
-}
-
-function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Rilascio; canCertify: boolean; canPlan: boolean; gates: ReleaseGate[]; canConfigure: boolean }) {
+function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canCertify: boolean; canPlan: boolean; coverage: GateCoverage }) {
+  const testing = moduleOn(useMe().data, "testing");
   const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
   const stato = statoDi(g);
@@ -159,7 +165,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
         <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>
       </div>
       <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
-      <GateDelRilascio gates={gates} canConfigure={canConfigure} showApp={g.components.length > 1} />
+      <GateDelRilascio coverage={coverage} showApp={g.components.length > 1} />
       {att.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag pl-3 text-flag" data-testid="rilascio-attenzione">
           {att.map((a) => <li key={a}>{a}</li>)}
@@ -190,6 +196,8 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
             {g.components.map((c) => {
               const ok = c.proofs.filter((p) => p.ok).length;
               const mancano = c.proofs.filter((p) => !p.ok);
+              const installed = coverage.checks.filter(({ item }) => item.installed && item.service === c.service && item.version === c.to);
+              const noAcceptance = installed.length > 0 && installed.every(check => check.gate && !check.gate.accepted && !check.gate.recorded?.overridden);
               return (
                 <tr key={c.service_id}>
                   <td className="intera"><NomeServizio name={c.service} app={c.application_ref} title={c.application} /></td>
@@ -197,7 +205,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
                   <td data-l={tr("pannelli.ril.col.a")}>
                     <div>
                       {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
-                      {c.application_ref && g.change && <Link className="mt-1 block text-[13px]" to="/test/cicli" search={{app:c.application_ref,change:g.change,versione:c.to,tipo:"accettazione",stato:"all"}}>{tr("testing.qa.uat",{version:c.to})}</Link>}
+                      {testing && c.application_ref && g.change && <Link className="mt-1 block text-[13px]" to="/test/cicli" search={{app:c.application_ref,change:g.change,versione:c.to,tipo:"accettazione",stato:"all"}}>{tr("testing.qa.uat",{version:c.to})}</Link>}
                       {c.planned && <span className="block text-[13px] text-flag">{tr("pannelli.ril.era_prevista", { version: c.planned })}</span>}
                       {c.downgrade && <span className="block text-[13px] font-semibold text-flag" data-testid="componente-indietro">{tr("pannelli.ril.indietro", { from: c.from })}</span>}
                       {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}
@@ -214,7 +222,7 @@ function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Ril
                       <span className={mancano.length ? "font-semibold text-flag" : "text-ok"}>{tr("pannelli.ril.prove_su", { ok, total: c.proofs.length })}</span>
                       {mancano.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.manca", { names: mancano.map((p) => PROVA[p.key]() + (p.state === "failed" ? ` (${tr("pannelli.svi.fase.failed")})` : "")).join(", ") })}</span>}
                       {/* L31: con prove che mancano ma versione già installata, dice chi ha accettato di andare avanti (o che nessuno l'ha fatto). */}
-                      {mancano.length > 0 && c.installed.length > 0 && (g.certified_at || !gates.some((x) => x.accepted)) && (
+                      {mancano.length > 0 && c.installed.length > 0 && (g.certified_at || noAcceptance) && (
                         <span className="block text-[13px] text-muted" data-testid="prove-accettate">
                           {g.certified_at ? tr("pannelli.ril.prove_accettate", { day: giorno(g.certified_at), by: g.certified_by ? tr("pannelli.ril.certificato_da", { by: g.certified_by }) : "" }) : tr("pannelli.ril.prove_non_accettate")}
                         </span>
@@ -266,13 +274,9 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
   const [planning,show]=useState(false);
   const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
   const d = q.data;
-  // Che cosa dice il gate di produzione di ogni versione (una sola chiamata per tutto il pannello).
-  const gate = useGateRilascio(
-    (d?.groups ?? []).flatMap((g) =>
-      g.components.filter((c) => c.application_ref).map((c) => ({ application: c.application_ref!, version: c.to, change: g.change || undefined, environment: c.installed[0] ?? c.waiting[0] ?? undefined, installed: c.installed.length > 0 })),
-    ),
-    !!d,
-  );
+  const checks = (d?.groups ?? []).map(releaseChecks);
+  const gates = useGateRilascio(checks.flat());
+  const coverage = checks.map(items => gateCoverage(items, gates));
   const canCreateChange = useCanCreateChange();
   return (
     <Pannello
@@ -307,13 +311,13 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
                   <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
                   <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b>
-                    {bloccato(gateDi(g, gate.data?.items)) && <>, <b className="text-flag" data-testid="rilascio-bloccato-gate">{tr("rilasci.gate.tag")}</b></>}
                   </span>
+                  <StatoGate coverage={coverage[i]} />
                   <span className="md:ml-auto">
                     {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
                   </span>
                 </summary>
-                <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} gates={gateDi(g, gate.data?.items)} canConfigure={!!gate.data?.can_configure} />
+                <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} coverage={coverage[i]} />
               </details>
             ))}
             {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}

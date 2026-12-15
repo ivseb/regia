@@ -117,10 +117,13 @@ func moduleForRequest(method, path string) string {
 		return ""
 	}
 	seg, _, _ := strings.Cut(rest, "/")
+	if optionalProcess(method, path) {
+		return "devsecops"
+	}
 	// Il catalogo delle applicazioni e degli asset serve a più aree (per esempio gli impatti
 	// di una richiesta): resta leggibile anche con l'architettura spenta.
 	if seg == "architecture" && method == http.MethodGet {
-		if rest == "architecture/applications" || rest == "architecture/assets" {
+		if rest == "architecture/applications" || rest == "architecture/assets" || rest == "architecture/criticality-labels" {
 			return ""
 		}
 	}
@@ -229,6 +232,8 @@ func (s *Server) withModules(next http.Handler) http.Handler {
 				case err != nil:
 					// Non è un controllo di sicurezza (i permessi restano): se la lettura fallisce si lascia passare.
 					s.log.Warn("moduli del tenant non disponibili", "errore", err, "request_id", requestID(r.Context()))
+				case s.processHidden(w, r, p):
+					return
 				case off[mod]:
 					m, _ := moduleByKey(mod)
 					writeProblem(w, r, http.StatusNotFound, "module.disabled", "il modulo «"+m.Name+"» è spento per questa organizzazione")
@@ -293,6 +298,9 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	out.Active.Config = []engine.ConfigMineArea{}
 	if err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
+		if out.Active.CVEOnly, err = cveFocus(ctx, tx, p); err != nil {
+			return err
+		}
 		if out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID); err != nil {
 			return err
 		}
@@ -450,6 +458,9 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 // moduleRoutes registra le rotte dei moduli (chiamata da Handler).
 func (s *Server) moduleRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/tenant/cve-profile", can(rbac.TenantAdmin, s.getCVEProfile))
+	mux.HandleFunc("PUT /api/v1/tenant/cve-profile", can(rbac.TenantAdmin, s.setCVEProfile))
+	mux.HandleFunc("POST /api/v1/tenant/cve-gaps/{id}", can(rbac.TenantAdmin, s.checkCVEGap))
 	mux.HandleFunc("GET /api/v1/tenant/modules", inTenant(s.getModules))
 	mux.HandleFunc("PUT /api/v1/tenant/modules", can(rbac.TenantAdmin, s.setModules))
 }

@@ -2,7 +2,7 @@ import { sessionQuery } from "./session";
 import { Select } from "./select";
 import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Navigate, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
 import { api, ApiError, collab, type Me } from "./api";
@@ -19,7 +19,7 @@ import { areaForProfiles, buildNav, menuTrimmed, navItemActive, navPages, sectio
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
 import { useSpiega } from "./pulizia";
 import { useTypeNames } from "./typesApi";
-import { moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
+import { cveOnly, moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
 import { Logo, SourceLink } from "./brand";
 import { AvvioStrip } from "./pages/AvvioStrip";
@@ -112,7 +112,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const t = useT();
   const qc = useQueryClient();
   // «Da fare» (ondata 2): un solo numero per ciò che chiede un'azione, per il menu e per il campanello.
-  const todoCount = useTodoCounter(!!me.active_tenant);
+  const todoCount = useTodoCounter(!!me.active_tenant && !cveOnly(me));
   // Avvisi non letti: il numero accanto ad «Attività».
   const unread = useQuery({ queryKey: ["notifications", "count"], queryFn: collab.unread, enabled: !!me.active_tenant, refetchInterval: 120_000 });
   // Timesheet da approvare (piano, passo 18): il numero accanto alla voce Timesheet.
@@ -138,8 +138,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, []);
   usePaletteShortcut(togglePalette);
   // Assistente (replica/ai.md, ondata 1): solo con l'AI accesa e un modello pronto.
-  const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant, staleTime: 60_000, refetchInterval: (q) => q.state.data?.intake_running ? 4000 : false });
-  const aiReady = !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
+  const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant && !cveOnly(me), staleTime: 60_000, refetchInterval: (q) => q.state.data?.intake_running ? 4000 : false });
+  const aiReady = !cveOnly(me) && !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
   const [assistantOpen, setAssistantOpen] = useState(false);
   useEffect(() => setAssistantOpen(false), [me.active_tenant?.tenant_id]);
   // Tastiera e «+ Crea» (replica/usabilita.md, proposta 10): pannello «?», dialogo di creazione e avvisi brevi.
@@ -413,7 +413,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
         </button>
       </div>}
-      {aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
+      {!cveOnly(me) && aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
       <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className="flex min-w-0 flex-1 flex-col outline-none">
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
@@ -427,11 +427,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         ) : pathOn(me, path) ? (
           <>
             <ProvaBar />
-            <AvvioStrip me={me} />
+            {!cveOnly(me) && <AvvioStrip me={me} />}
             {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
             <PageEnter key={me.active_tenant.tenant_id} path={path}>{children}</PageEnter>
           </>
         ) : (
+          cveOnly(me) ? <Navigate to="/devsecops/vulnerabilita" replace /> :
           <ModuleOff module={moduleOfPath(path)!} me={me} />
         )}
       </main>

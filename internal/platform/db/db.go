@@ -83,7 +83,7 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 		return ErrNoTenant
 	}
 	access := pgx.ReadWrite
-	if o.ReadOnly {
+	if o.ReadOnly || preview(ctx) {
 		access = pgx.ReadOnly
 	}
 	return pgx.BeginTxFunc(ctx, d.App, pgx.TxOptions{AccessMode: access}, func(tx pgx.Tx) error {
@@ -109,7 +109,22 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 // Global esegue fn in una transazione del ruolo applicativo senza tenant:
 // solo le tabelle globali (account, sessioni) e le funzioni dedicate sono raggiungibili.
 func (d *DB) Global(ctx context.Context, fn func(pgx.Tx) error) error {
-	return pgx.BeginTxFunc(ctx, d.App, pgx.TxOptions{}, fn)
+	opts := pgx.TxOptions{}
+	if preview(ctx) {
+		opts.AccessMode = pgx.ReadOnly
+	}
+	return pgx.BeginTxFunc(ctx, d.App, opts, fn)
+}
+
+type previewKey struct{}
+
+// WithPreview protegge anche da scritture implicite eseguite durante una lettura.
+func WithPreview(ctx context.Context) context.Context {
+	return context.WithValue(ctx, previewKey{}, true)
+}
+
+func preview(ctx context.Context) bool {
+	return ctx.Value(previewKey{}) == true
 }
 
 type viewerKey struct{}

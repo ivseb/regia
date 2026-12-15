@@ -4,6 +4,15 @@ import { call } from "./api";
 
 const q = encodeURIComponent;
 
+type AccessDecision = { allowed: boolean; reason: string; detail?: string };
+type ObjectAccess = {
+  key: string;
+  title: string;
+  more: boolean;
+  page_size: number;
+  items: ({ member_id: string; name: string; sources: string[] } & Record<"read" | "write" | "sign" | "export", AccessDecision>)[];
+};
+
 export type Ref = { id: string; name: string; system?: boolean; /** Scadenza dell'appartenenza al gruppo. */ expires_at?: string | null };
 export type RoleGrant = { id: string; name: string; key: string | null; assignment_id: string; via_group: string | null; admin: boolean; /** Scadenza dell'assegnazione diretta. */ expires_at?: string | null };
 export type MemberStatus = "invited" | "active" | "suspended" | "anonymized";
@@ -162,6 +171,12 @@ export const adminApi = {
 
   security: () => call<Security>("GET", "/admin/security"),
   setGroupInheritance: (group_inheritance: boolean) => call<{ security: Security }>("PUT", "/admin/security", { group_inheritance }),
+  objectAccess: (ref: string, member: string | undefined, filter: string, offset: number) => {
+    const params = new URLSearchParams({ offset: String(offset) });
+    if (member) params.set("member_id", member);
+    if (filter) params.set("q", filter);
+    return call<ObjectAccess>("GET", `/admin/object-access/${q(ref)}?${params}`);
+  },
   memberAccess: (id: string) => call<AccessExplain>("GET", `/admin/members/${q(id)}/access`),
   setSecurity: (mfa_policy: Security["mfa_policy"]) => call<{ security: Security; sessions_closed: number }>("PUT", "/admin/security", { mfa_policy }),
 

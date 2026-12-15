@@ -1,5 +1,7 @@
 # DevSecOps: i pannelli
 
+Per iniziare da un solo gruppo consulta [Adozione progressiva delle vulnerabilità](adozione-cve.md).
+
 Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
 
 | Pagina | A che cosa risponde |
@@ -67,14 +69,14 @@ Una riga per prodotto e una colonna per ambiente. In ogni casella le vulnerabili
 
 ## Vulnerabilità
 
-Una riga per **intervento**: un aggiornamento solo può chiudere molte vulnerabilità. Ogni vulnerabilità sta in un posto solo:
+Apri **Installazioni con analisi recente** per verificare versioni e fonti. **Rilievi critici aperti** distingue le urgenze dalle chiusure storiche e confronta i tempi con una simulazione a 48 ore. Sotto trovi una riga per **intervento**. Una singola modifica può riguardare molte vulnerabilità.
 
 - **da fare**: c'è qualcosa da aggiornare, ricostruire, installare o correggere;
-- **già corretta, aspetta il rilascio**: la versione che la chiude c'è, manca installarla;
+- **correzione disponibile, rilascio in attesa** indica una versione da installare e verificare nelle produzioni ancora esposte.
 - **senza correzione**: nessuno ha ancora pubblicato una versione corretta;
 - **decisa**: qualcuno ha scritto che non ci riguarda o che si accetta per un periodo.
 
-Si parte da critiche e alte. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono dal fondo della pagina: vedi [Vulnerabilità](vulnerabilita.md).
+Si parte da critiche e alte, correzioni disponibili, vulnerabilità sfruttate e rilievi del codice. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono sopra i gruppi di lavoro: vedi [Vulnerabilità](vulnerabilita.md).
 
 ## I pulsanti: Regia coordina, il repository esegue
 

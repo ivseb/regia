@@ -66,6 +66,7 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   if (to === "/tempo" || to === "/tempo/report") return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
   if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
   if (RILASCI_TABS.includes(to)) return write || team || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
+  if (to === "/devsecops/vulnerabilita" && any("vuln.read")) return true;
   if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metriche") return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   return true;
 }

@@ -71,16 +71,16 @@ func (p *Principal) CanImpersonate() bool {
 func (s *Service) impersonated(ctx context.Context, real *Principal, targetAccount string) (*Principal, error) {
 	drop := func() (*Principal, error) {
 		err := s.db.Global(ctx, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null where id = $1", real.SessionID)
+			_, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null, impersonation_read_only = false where id = $1", real.SessionID)
 			return err
 		})
 		return real, err
 	}
-	if real.TenantID == "" || !rbac.Has(real.Permissions, rbac.TenantAdmin) || targetAccount == real.AccountID {
+	if targetAccount == "" || real.TenantID == "" || !rbac.Has(real.Permissions, rbac.TenantAdmin) || targetAccount == real.AccountID {
 		return drop()
 	}
 	p := &Principal{
-		SessionID: real.SessionID, AccountID: targetAccount, AuthMethod: real.AuthMethod, MFA: real.MFA,
+		Preview: real.Preview, SessionID: real.SessionID, AccountID: targetAccount, AuthMethod: real.AuthMethod, MFA: real.MFA,
 		Impersonator: &Impersonator{AccountID: real.AccountID, MemberID: real.MemberID, Email: real.Email, DisplayName: real.DisplayName},
 	}
 	var target *Membership
@@ -120,8 +120,8 @@ func (s *Service) impersonated(ctx context.Context, real *Principal, targetAccou
 // StartImpersonation fa simulare alla sessione la persona indicata (un membro dell'organizzazione
 // attiva). Durante una simulazione passa direttamente a un'altra persona. L'evento va nell'audit
 // dell'organizzazione, a nome di chi amministra.
-func (s *Service) StartImpersonation(ctx context.Context, p *Principal, memberID string, ip netip.Addr) error {
-	if !p.CanImpersonate() {
+func (s *Service) StartImpersonation(ctx context.Context, p *Principal, memberID string, readOnly bool, ip netip.Addr) error {
+	if p.Preview || !p.CanImpersonate() {
 		return ErrImpersonateForbidden
 	}
 	if !uuidRe.MatchString(memberID) {
@@ -144,11 +144,11 @@ func (s *Service) StartImpersonation(ctx context.Context, p *Principal, memberID
 		if *account == realAccount {
 			return ErrImpersonateSelf
 		}
-		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = $1 where id = $2", *account, p.SessionID); err != nil {
+		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = $1, impersonation_read_only = $3 where id = $2", *account, p.SessionID, readOnly); err != nil {
 			return err
 		}
 		return audit.Append(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.start", EntityType: "member", EntityID: memberID,
-			ActorAccountID: realAccount, ActorMemberID: realMember, IP: ip})
+			Payload: map[string]any{"read_only": readOnly}, ActorAccountID: realAccount, ActorMemberID: realMember, IP: ip})
 	})
 }
 
@@ -159,10 +159,10 @@ func (s *Service) StopImpersonation(ctx context.Context, p *Principal, ip netip.
 		return nil
 	}
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null where id = $1", p.SessionID); err != nil {
+		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null, impersonation_read_only = false where id = $1", p.SessionID); err != nil {
 			return err
 		}
 		return audit.Append(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.stop", EntityType: "member", EntityID: p.MemberID,
-			ActorAccountID: p.Impersonator.AccountID, ActorMemberID: p.Impersonator.MemberID, IP: ip})
+			Payload: map[string]any{"read_only": p.Preview}, ActorAccountID: p.Impersonator.AccountID, ActorMemberID: p.Impersonator.MemberID, IP: ip})
 	})
 }

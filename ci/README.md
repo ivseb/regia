@@ -36,6 +36,8 @@ Variabili facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `RE
 
 ## Come provare
 
+Per verificare solo identità e connettività, senza registrare servizi o lanciare scansioni, genera la prova in **Configurazione → Collegamenti delle pipeline**. Il [percorso per il gruppo pilota](../docs/adozione-cve.md) distingue la ricevuta di prova dalla prima consegna reale.
+
 - `regia-ci info` stampa che cosa ha riconosciuto (sistema, repository, commit, ramo, tag, versione, indirizzo dell'esecuzione). Non usa la rete: lancialo come primo passo della pipeline.
 - `--dry-run` davanti a qualunque comando (`regia-ci --dry-run scan --dir .`) mostra che cosa invierebbe, senza inviare.
 - In locale, con Docker: `docker run --rm -v "$PWD:/work" -w /work ghcr.io/ivseb/regia-ci:latest info`.

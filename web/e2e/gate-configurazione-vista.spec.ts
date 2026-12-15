@@ -46,7 +46,7 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     await expect(page.getByTestId("gate-impatto-app")).toContainText(/applicazion/);
 
     // Lo storico a parole, senza JSON.
-    await page.getByRole("button", { name: "Scarta le modifiche" }).click();
+    await page.getByTestId("bozza").getByRole("button", { name: "Scarta le modifiche" }).click();
     await page.getByText("Versioni delle regole").click();
     const storico = page.getByTestId("gate-storico");
     await expect(storico).toContainText("Versione 2");
@@ -59,7 +59,7 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     await expect(page.getByTestId("gate-caricata")).toContainText("versione 1");
     await expect(page.getByLabel("Ore di validità dell'override")).toHaveValue("24");
     await page.screenshot({ path: "test-results/gate-configurazione-vista.png", fullPage: true });
-    await page.getByRole("button", { name: "Scarta le modifiche" }).click();
+    await page.getByTestId("bozza").getByRole("button", { name: "Scarta le modifiche" }).click();
 
     // «Ultime modifiche qui»: solo le modifiche alla configurazione, non le decisioni della pipeline.
     // La pagina ne ha due: quella del gate e quella di «Chi approva gli override» (dentro «Dettagli, versioni e modifiche», chiuso: basta la prima).

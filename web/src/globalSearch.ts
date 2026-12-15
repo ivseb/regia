@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MODULE_TYPES, moduleOn, pathVisible, type ModuleKey } from "./modules";
+import { cveOnly, MODULE_TYPES, moduleOn, pathVisible, type ModuleKey } from "./modules";
 import { type Me } from "./api";
 import { useTypeNames } from "./typesApi";
 import { testingApi } from "./testingApi";
@@ -55,6 +55,7 @@ export function useSearchTypes(me?: Me) {
   const types = useMemo(
     () =>
       [...ALL_TYPES, ...customKey.split(",").filter(Boolean)].filter((t) => {
+        if (cveOnly(me)) return false;
         const owner = (Object.keys(MODULE_TYPES) as ModuleKey[]).find((k) => MODULE_TYPES[k].includes(t));
         return !owner || moduleOn(me, owner);
       }),

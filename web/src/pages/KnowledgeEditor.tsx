@@ -1,3 +1,4 @@
+import { moduleOn } from "../modules";
 import { Select } from "../select";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -252,7 +253,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   const t = useT();
   const me = useMe().data;
   const [open, setOpen] = useState(false);
-  const plan = useQuery({ queryKey: ["pianodoc", "page", page], queryFn: () => pianodocApi.print(page), staleTime: 60_000, retry: false });
+  const plan = useQuery({ queryKey: ["pianodoc", "page", page], enabled: moduleOn(useMe().data, "projects"), queryFn: () => pianodocApi.print(page), staleTime: 60_000, retry: false });
   const project = plan.data?.project?.key;
   const visible = !!project && pathVisible(me, "/test/cicli") && !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
   const list = useQuery({

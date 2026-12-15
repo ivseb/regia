@@ -86,6 +86,9 @@ type RemedyList struct {
 }
 
 type remedyRow struct {
+	Source                                       string
+	Assignee                                     string
+	First                                        time.Time
 	ID, CVE, Sev, Pkg, Installed, FixedIn, Layer string
 	Due                                          *time.Time
 	KEV                                          bool
@@ -125,7 +128,7 @@ func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	fl.Stage, fl.Due = "open", ""
 	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
 	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
-		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null`+
+		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null,coalesce(am.display_name,''), f.first_seen, f.source`+
 		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
 		where f.service_id is not null and `+where+` order by f.cve, f.id limit `+strconv.Itoa(maxRemedyFindings+1), args...)
 	if err != nil {
@@ -134,7 +137,7 @@ func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var all []remedyRow
 	for rows.Next() {
 		var r remedyRow
-		if err := rows.Scan(&r.ID, &r.CVE, &r.Sev, &r.Pkg, &r.Installed, &r.FixedIn, &r.Layer, &r.Due, &r.KEV, &r.ServiceID, &r.Service, &r.AppID, &r.AppKey, &r.App, &r.PURL, &r.Assigned); err != nil {
+		if err := rows.Scan(&r.ID, &r.CVE, &r.Sev, &r.Pkg, &r.Installed, &r.FixedIn, &r.Layer, &r.Due, &r.KEV, &r.ServiceID, &r.Service, &r.AppID, &r.AppKey, &r.App, &r.PURL, &r.Assigned, &r.Assignee, &r.First, &r.Source); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}

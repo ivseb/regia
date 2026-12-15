@@ -4,11 +4,40 @@ Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate
 
 Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](prepara-vulnerabilita.md).
 
-## Come si contano
+## Come leggere la pagina
 
-La stessa CVE nello stesso servizio conta una volta, anche se sta in più pacchetti. Se gli scanner le danno gravità diverse vale la peggiore. Vale per tutti i numeri di Regia: pannelli, cruscotto, rilasci, interventi e soglie del gate. In due servizi diversi conta due volte, perché va corretta in tutti e due. Segreti, codice, configurazione e licenze contano uno per uno.
+Scegli origine e applicazione. In alto trovi due pulsanti con contatori. Aprili per vedere le righe che compongono ciascun numero.
 
-L'**elenco completo** ha una riga per pacchetto, perché è il pacchetto che si aggiorna: in cima dice quante sono le vulnerabilità e quante le righe. Una CVE risulta chiusa quando non resta in nessun pacchetto.
+| Domanda | Dove guardare | Unità |
+|---|---|---|
+| Che cosa gira e che prove ne abbiamo? | **Installazioni con analisi recente** | Una versione confermata per servizio e ambiente |
+| Quali criticità richiedono attenzione? | **Rilievi critici aperti** | Un rilievo per servizio e componente, anche se compare in più produzioni |
+| Quale intervento fare? | **Tutto il lavoro**, in attesa di rilascio o decisioni | Una CVE per servizio, anche quando compare in più gruppi |
+
+Nei gruppi di lavoro le CVE di due servizi diversi contano due volte. Una riga può comprendere più CVE. Quando la stessa CVE compare in più gruppi dello stesso servizio, il totale la conta una volta nella prima categoria applicabile fra **da fare**, **senza correzione**, **in attesa di rilascio** e **decisa**. I rilievi del codice, della configurazione, dei segreti e delle licenze contano singolarmente.
+
+La vista iniziale comprende alte e critiche, le correzioni disponibili, i rilievi del codice e le vulnerabilità sfruttate. Per questo una media con una correzione pronta è già visibile. **Anche medie e basse** include gli altri interventi. La scelta vale per i gruppi di lavoro. Aprendo una CVE si vedono tutti i servizi e le installazioni in cui compare, anche quando provieni da un filtro più ristretto.
+
+### Verificare un ambiente
+
+1. Apri **Installazioni con analisi recente**. Controlla versione, ambiente e ora dell'ultimo deploy riuscito. L'elenco esclude gli ambienti ignorati, temporanei e dismessi.
+2. Seleziona **Solo installazioni da verificare**. Distingui il servizio senza report dalla versione senza analisi. Quando ci sono più scanner, controlla il report più recente di ciascuno sulla versione installata. Una fonte con data futura o più vecchia della soglia operativa di otto giorni richiede verifica.
+3. Leggi il ritardo fra l'ora dichiarata dalla fonte e l'arrivo in Regia. L'avviso oltre 48 ore segnala che un'analisi può essere ancora recente per il controllo settimanale e troppo vecchia per una verifica di due giorni. I report contano anche le segnalazioni oggetto di una decisione.
+4. Apri la CVE e confronta stato, responsabile e versioni ancora esposte. Una deroga resta visibile con la sua data. Una correzione presente solo in collaudo lascia il caso aperto in produzione. Dopo un ritorno alla versione vulnerabile, il caso chiuso automaticamente si riapre con la prima rilevazione originaria.
+5. Se è prevista una versione corretta, controlla dove gira già. Per un piano collegato allo stesso servizio e alla stessa versione, la riga mostra esecutore e sostituto quando configurati. Un avviso indica se la data di rilascio supera lo SLA o il riferimento simulato. Dal dettaglio di un rilascio, **Sicurezza di questa versione** apre i rilievi del servizio. Rivedi il filtro ambiente prima di confrontare le esposizioni.
+
+Per chiudere automaticamente, il rilievo deve essere assente dai report correnti e lo scanner originario deve aver verificato le versioni seguite in produzione. Fino alla conferma di un deploy conta anche la versione precedentemente installata. Se la fonte cambia, chiedi una verifica al team di sicurezza. Una scansione negativa descrive la copertura di quella fonte e di quella versione.
+
+### Confrontare tempi e prove
+
+La simulazione usa **48 ore consecutive dalla prima rilevazione**, incluse le ultime 12 ore evidenziate come *in scadenza*. La soglia esatta è ancora in termine. Ogni ritardo successivo è fuori termine. Lo SLA configurato per ciascun rilievo rimane visibile a parte.
+
+- Gli aperti si suddividono in *in termine*, *in scadenza* e *in ritardo*. **Aperti senza prova recente** seleziona un sottoinsieme già incluso. Manca una produzione nota o la conferma recente dello scanner originario su almeno una versione produttiva.
+- Le deroghe costituiscono un insieme separato. La relativa esposizione può persistere.
+- Per le critiche risolte o chiuse negli ultimi 90 giorni si confrontano gli istanti esatti della prima rilevazione e della chiusura. Apri **Entro 48 h** per il numeratore, **Chiusi o risolti** per il denominatore. Le prove sulle installazioni descrivono la situazione attuale. Una chiusura dichiarata manualmente può lasciare evidenze da verificare.
+- La vista considera i servizi presenti nel pannello. L'elenco completo include anche rilievi manuali privi di servizio. Una segnalazione avverte se il pannello raggiunge il limite di 600 servizi o il dettaglio delle critiche quello di 5.000 rilievi.
+
+**Da convalidare con Sicurezza ed Esercizio.** Prima di usare questo confronto come misura aziendale, concordare gravità e ambienti inclusi, evento iniziale, calendario, eventuali sospensioni, mitigazioni, deroghe, riaperture, frequenza minima delle fonti ed evidenza necessaria per fermare il conteggio.
 
 ## Le viste
 
@@ -84,11 +113,13 @@ In **DevSecOps → Sviluppo → Aggiornamenti e immagini** ci sono le proposte d
 
 Quando la stessa CVE tocca tanti servizi, chi fa sicurezza apre una **campagna** da **Cerca una CVE** con **Apri una campagna**:
 
-- **nome**, **responsabile** e **scadenza**: per le critiche, 48 ore; senza una data, la scadenza più vicina delle vulnerabilità;
+- **nome**, **responsabile** e **scadenza** con ora locale. La proposta usa il termine più vicino tra gli SLA dei rilievi da coordinare e, per ogni critica, il confronto a 48 ore dalla prima rilevazione. Anche un termine già trascorso rimane visibile. In assenza di entrambi i riferimenti vengono proposti 14 giorni.
 - una **ricetta** riusabile per lo stesso pacchetto: la versione sicura, la strada consigliata (aggiornare il file dei lock, la dipendenza diretta, la libreria che la usa, una nuova versione principale, override, immagine di base, pacchetti del sistema operativo, togliere la dipendenza) e le note per i team;
 - se serve, la **libreria interna a monte**: i servizi che la usano aspettano che sia corretta lei.
 
-Entrano le vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori. Lo stato di ogni servizio si calcola da solo da vulnerabilità, correzioni e rilasci: da fare, correzione in corso, pronta da firmare, rilasciata, non ci riguarda, eccezione, aspetta il monte, in ritardo. Sono segnalate le correzioni con una strada più invasiva della ricetta. Ogni bersaglio da fare offre **Prepara la correzione**.
+Entrano le vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori. Lo stato di ogni servizio si calcola da solo da vulnerabilità, correzioni e rilasci: da fare, correzione in corso, pronta da firmare, rilasciata, non ci riguarda, eccezione, aspetta il monte, in ritardo. Sono segnalate le correzioni con una strada più invasiva della ricetta. Quando le automazioni sono abilitate e consentite, il servizio offre **Prepara la correzione**.
+
+Esempio. Una critica rilevata lunedì alle 08:00 entra in campagna martedì alle 20:00. Se lo SLA individuale è più lungo, la proposta è mercoledì alle 08:00. Restano 12 ore. Una ripianificazione conserva il termine iniziale della campagna e il riferimento calcolato all'apertura. I termini dei rilievi restano indipendenti. Per le campagne storiche la data iniziale è disponibile solo se attestata nell'evento di apertura.
 
 La campagna si chiude dalla vista **Campagne**, con una nota se non è completa.
 

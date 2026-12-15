@@ -33,6 +33,10 @@ export type CampaignItem = {
   package: string;
   severity: string;
   due_at: string;
+  initial_due_at?: string | null;
+  reference_at?: string | null;
+  reference_due_at?: string | null;
+  reference_rule?: "sla" | "sample48" | "planning" | null;
   overdue: boolean;
   owner_id: string | null;
   owner: string | null;

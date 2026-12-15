@@ -8,7 +8,7 @@ import { ErrorNote } from "../../ui";
 import { Dialog } from "../work-ui";
 import { vulnApi } from "../../vulnApi";
 import { campaignApi, type CampaignDetail, type Recipe } from "../../vulnCampaignApi";
-import { STRADE } from "../../vulnCampaign";
+import { STRADE, dataOraLocale } from "../../vulnCampaign";
 import { STRADA } from "./Campagne";
 
 function useRicarica() {
@@ -19,24 +19,19 @@ function useRicarica() {
   };
 }
 
-const dataLocale = (x: Date) => {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
-};
-
 /** «Modifica» di una campagna aperta: titolo, scadenza, responsabile. CVE e pacchetto restano (vedi il testo). */
 export function ModificaCampagna({ d, onClose, onDone }: { d: CampaignDetail; onClose: () => void; onDone: (m: string) => void }) {
   const ricarica = useRicarica();
   const cfg = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config, staleTime: 60_000 });
   const [title, setTitle] = useState(d.title);
-  const due0 = dataLocale(new Date(d.due_at));
+  const due0 = dataOraLocale(d.due_at);
   const [due, setDue] = useState(due0);
   const [owner, setOwner] = useState(d.owner_id ?? "");
   const m = useMutation({
     mutationFn: () => {
       const b: { title?: string; due_at?: string; owner?: string } = {};
       if (title.trim() !== d.title) b.title = title.trim();
-      if (due !== due0) b.due_at = new Date(`${due}T23:59:00`).toISOString();
+      if (due !== due0) b.due_at = new Date(due).toISOString();
       if (owner && owner !== (d.owner_id ?? "")) b.owner = owner;
       return campaignApi.update(d.id, b);
     },
@@ -52,7 +47,8 @@ export function ModificaCampagna({ d, onClose, onDone }: { d: CampaignDetail; on
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.scadenza")}</span>
-            <input className="field" type="date" required value={due} onChange={(e) => setDue(e.target.value)} />
+            <input className="field" type="datetime-local" required value={due} onChange={(e) => setDue(e.target.value)} />
+            {d.reference_due_at && Date.parse(due) > Date.parse(d.reference_due_at) && <span className="text-flag">{tr("cveOps.later")}</span>}
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.responsabile")}</span>

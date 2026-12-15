@@ -222,6 +222,19 @@ func TestGateRilascio(t *testing.T) {
 		t.Fatalf("applicazione dal servizio: %v", g2["application"])
 	}
 
+	// Una stessa versione, già installata nello stesso ambiente, può appartenere a due change distinti.
+	t.Run("decisioni del rilascio distinte per change", func(t *testing.T) {
+		checks := []devsecops.ReleaseGateItem{
+			{CheckID: "a", Application: "ORD", Service: "orders-api", Environment: "prod", Version: "1.4.0", Change: "CHG0099999", Installed: true},
+			{CheckID: "b", Application: "ORD", Service: "orders-api", Environment: "prod", Version: "1.4.0", Change: "CHG0000002", Installed: true},
+		}
+		got := list(reader.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": checks}, http.StatusOK)["items"])
+		if len(got) != 2 || obj(got[0])["check_id"] != "a" || obj(obj(got[0])["recorded"])["change"] != "CHG0099999" || obj(got[0])["blocked"] != false ||
+			obj(got[1])["check_id"] != "b" || obj(got[1])["recorded"] != nil || obj(obj(got[1])["accepted"])["how"] != "no_decision" {
+			t.Fatalf("decisione attribuita a un altro change: %v", got)
+		}
+	})
+
 	// --- Anteprima: non registra nulla; con una bozza in modalità avviso il fail diventa warn.
 	var before int
 	_ = d.Owner.QueryRow(ctx, "select count(*) from gate_decisions where tenant_id = $1", ten.TenantID).Scan(&before)

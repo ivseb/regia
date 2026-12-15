@@ -55,6 +55,7 @@ export default {
   "configurazione.audit.action.devsecops.installation.restore": "Installation reactivated",
   "configurazione.audit.action.devsecops.service.archive": "Service archived",
   "configurazione.audit.action.devsecops.service.restore": "Service restored",
+  "configurazione.audit.action.devsecops.service.intake_owner": "Mapping contact updated",
   "configurazione.audit.action.devsecops.service.map": "Service linked",
   "configurazione.audit.action.devsecops.application.create": "Application created by the inventory",
   "configurazione.audit.action.devsecops.application.retire": "Application retired by the inventory",

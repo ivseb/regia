@@ -49,7 +49,7 @@ export function ConfigHome() {
   const [scelti, setScelti] = useState<Record<string, boolean>>({});
   const hash = useLocation({ select: (l) => l.hash });
   const cerca = q.trim() !== "";
-  const goals = GOALS.filter((g) => shown.some((e) => e.goal === g));
+  const goals = cerca ? [...new Set(shown.map((e) => e.goal))] : GOALS.filter((g) => shown.some((e) => e.goal === g));
   function jumpTo(goal: string) {
     if (!goal) return;
     setScelti((state) => ({ ...state, [goal]: true }));
@@ -108,6 +108,18 @@ export function ConfigHome() {
               <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
             </Link>
           </div>
+          {admin && (
+            <nav aria-label={t("configurazione.admin.personeEAccessi")} data-testid="config-accessi">
+              <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">{t("configurazione.admin.personeEAccessi")}</h2>
+              <div className="flex flex-wrap gap-x-4">
+                {all.filter((e) => ["people", "roles", "groups", "chiFaCosa", "objectAccess"].includes(e.id)).map((e) => (
+                  <Link key={e.id} to={e.to} search={e.search as never} className="inline-flex min-h-11 items-center font-semibold text-accent underline">
+                    {e.id === "people" ? t("casa.indice.e.people.short") : e.title}
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          )}
           <MyAreas />
           </div>
           {domande.length > 0 && (

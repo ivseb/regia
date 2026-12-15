@@ -114,3 +114,20 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   assert.ok(ids(cosaFare(me(["element.read", "finance.write"]))).includes("approva"));
   assert.match(tutte.find((d) => d.id === "riprendi")!.hint ?? "", /Riprendi/);
 });
+
+test("accessi e collegamenti hanno una destinazione diretta per gli amministratori", () => {
+  const all = configEntries(me(["*"]));
+  for (const [q, id, tab] of [
+    ["ruoli", "roles", "ruoli"], ["permessi", "roles", "ruoli"], ["gruppi", "groups", "gruppi"],
+    ["VISIBILITA", "objectAccess", "oggetti"], ["chi può approvare", "chiFaCosa", "compiti"],
+  ]) {
+    const first = searchEntries(all, q)[0];
+    assert.equal(first.id, id, q);
+    assert.deepEqual(first.search, { tab });
+  }
+  for (const q of ["GitHub Actions", "workflow", "CLI", "collegare pipeline"]) {
+    assert.equal(searchEntries(all, q)[0].to, "/configurazione/collegamenti", q);
+  }
+  const viewer = configEntries(me(["element.read"]));
+  assert.ok(!viewer.some((e) => ["roles", "groups", "objectAccess", "collegamenti"].includes(e.id)));
+});

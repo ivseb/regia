@@ -59,7 +59,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
           </Link>
         ))}
         <GroupLabel>{t("altro.eaordine.gruppoAnalisi")}</GroupLabel>
-        {EA_TABS.filter((tab) => !tab.module || moduleOn(me, tab.module)).map((tab) => (
+        {EA_TABS.filter((tab) => moduleOn(me, tab.module ?? "architecture")).map((tab) => (
           <Link key={tab.id} role="tab" aria-selected={active === tab.id} to={tab.to} className={tabClass(active === tab.id)}>
             {t(tab.label)}
           </Link>

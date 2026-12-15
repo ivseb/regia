@@ -156,7 +156,7 @@ func TestDevsecops(t *testing.T) {
 	if rc := result(push(ciTok, "check-runs", cr, http.StatusAccepted)); rc["created"] != true || rc["application_id"] != apps["ORD"]["id"] {
 		t.Fatalf("esito dei controlli: %v", rc)
 	}
-	if rc := result(push(ciTok, "check-runs", cr, http.StatusAccepted)); rc["created"] != false {
+	if rc := result(push(ciTok, "check-runs", cr, http.StatusOK)); rc["changed"] != false || rc["created"] != false {
 		t.Fatalf("esito ripetuto: %v", rc)
 	}
 	cdx := map[string]any{"bomFormat": "CycloneDX", "specVersion": "1.5", "components": []any{

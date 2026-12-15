@@ -19,6 +19,7 @@ import {
   type Item,
 } from "../vulnApi";
 import { PageHeader, useMe } from "../shell";
+import { cveOnly } from "../modules";
 import { reads } from "../letture";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../ui";
 import { useNarrow } from "./timeline";
@@ -610,10 +611,12 @@ export function VulnerabilitiesPage() {
   // Chi non legge le vulnerabilità (lettura per modulo) ha l'elenco di quelle che segue (assegnate a lui, o dei
   // team di cui è referente): ci arriva da «Da fare». Il referente ha anche le eccezioni e i piani del suo team,
   // a cui arriva dalle Scadenze. Le altre viste e il cruscotto sono di chi le legge.
-  const tenant = useMe().data?.active_tenant;
+  const me = useMe().data;
+  const only = cveOnly(me);
+  const tenant = me?.active_tenant;
   const canRead = reads(tenant?.permissions ?? [], "vuln.read");
   const leadsTeam = !canRead && !!tenant?.leads_team;
-  const view: Vista = canRead ? search.vista ?? "elenco" : leadsTeam && search.vista === "eccezioni" ? "eccezioni" : "elenco";
+  const view: Vista = only && search.vista === "operazioni" ? "elenco" : canRead ? search.vista ?? "elenco" : leadsTeam && search.vista === "eccezioni" ? "eccezioni" : "elenco";
   const openCve = search.cve ?? "";
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
@@ -685,7 +688,7 @@ export function VulnerabilitiesPage() {
           {view === "elenco" && d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
         </div>}
         {(canRead || leadsTeam) && <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
-          {SCHEDE.filter((s) => canRead || s.key === "elenco" || s.key === "eccezioni").map(({ key, label }) => (
+          {SCHEDE.filter(s => !only || s.key !== "operazioni").filter((s) => canRead || s.key === "elenco" || s.key === "eccezioni").map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
               className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}>
               {!canRead && key === "elenco" ? tr("letture.vulns.tab.followed") : !canRead && key === "eccezioni" ? tr("letture.vulns.tab.teamExceptions") : label}

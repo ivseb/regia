@@ -28,6 +28,8 @@ type Def = {
   editPerms?: string[];
   /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
   keywords?: Key;
+  /** Destinazione diretta per queste ricerche esatte, separate da virgole. */
+  aliases?: Key;
   /** Titolo e descrizione da un'altra area del catalogo (predefiniti: casa.indice.e.<id>.t e .d). */
   title?: Key;
   description?: Key;
@@ -35,9 +37,12 @@ type Def = {
 
 const DEFS: Def[] = [
   { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"], keywords: "casa.indice.e.people.k" },
+  { id: "roles", goal: "people", to: "/configurazione/persone", search: { tab: "ruoli" }, perms: ["tenant.admin"], aliases: "casa.indice.e.roles.alias" },
+  { id: "groups", goal: "people", to: "/configurazione/persone", search: { tab: "gruppi" }, perms: ["tenant.admin"], aliases: "casa.indice.e.groups.alias" },
+  { id: "objectAccess", goal: "people", to: "/configurazione/persone", search: { tab: "oggetti" }, perms: ["tenant.admin"], aliases: "casa.indice.e.objectAccess.alias" },
   { id: "responsabili", goal: "people", to: "/configurazione/persone", search: { tab: "responsabili" }, perms: ["tenant.admin"], keywords: "casa.indice.e.responsabili.k" },
   { id: "audit", goal: "people", to: "/configurazione/audit", perms: ["tenant.admin", "audit.read"] },
-  { id: "chiFaCosa", goal: "people", to: "/configurazione/persone", search: { tab: "compiti" }, perms: ["tenant.admin"], keywords: "casa.indice.e.chiFaCosa.k" },
+  { id: "chiFaCosa", goal: "people", to: "/configurazione/persone", search: { tab: "compiti" }, perms: ["tenant.admin"], keywords: "casa.indice.e.chiFaCosa.k", aliases: "casa.indice.e.chiFaCosa.alias" },
   // La conformità vede le campagne in sola lettura: l'esito diventa un'evidenza dei suoi controlli.
   { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "grc.read", "grc.admin", "tenant.admin"], editPerms: ["access.review"] },
   { id: "org", goal: "organization", to: "/configurazione/organizzazione", perms: ["tenant.admin", "finance.write"] },
@@ -81,7 +86,7 @@ const DEFS: Def[] = [
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
   { id: "modelliStandard", goal: "governance", to: "/configurazione/change/modelli", perms: ["element.read"], editPerms: ["element.write"], title: "cab.indice.t", description: "cab.indice.d", keywords: "cab.indice.k" },
   { id: "indicatori", goal: "governance", to: "/configurazione/indicatori", perms: ["element.read"], editPerms: ["portfolio.admin", "tenant.admin"], title: "indicatori.cfg.indice.t", description: "indicatori.cfg.indice.d", keywords: "indicatori.cfg.indice.k" },
-  { id: "collegamenti", goal: "devsecops", to: "/configurazione/collegamenti", perms: ["devsecops.admin", "tenant.admin"], title: "pannelli.col.titolo", description: "pannelli.col.indice.d", keywords: "pannelli.col.indice.k" },
+  { id: "collegamenti", goal: "devsecops", to: "/configurazione/collegamenti", perms: ["devsecops.admin", "tenant.admin"], title: "pannelli.col.titolo", description: "pannelli.col.indice.d", keywords: "pannelli.col.indice.k", aliases: "casa.indice.e.collegamenti.alias" },
   { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
   { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
   // «Prepara le vulnerabilità»: la lista di controllo per applicazione (collegamento, scansioni, azioni, Renovate).
@@ -121,6 +126,7 @@ export type ConfigEntry = {
   search?: Record<string, string>;
   /** Sinonimi cercati da `searchEntries` (stringa vuota se la voce non ne ha). */
   keywords: string;
+  aliases?: string[];
   /** La persona vede la pagina ma non può modificarla (le mancano gli `editPerms`). */
   readOnly: boolean;
 };
@@ -149,6 +155,7 @@ export function configEntries(me: Me | undefined | null): ConfigEntry[] {
     to: d.to,
     search: d.search,
     keywords: d.keywords ? tr(d.keywords) : "",
+    aliases: d.aliases ? tr(d.aliases).split(",").map((a) => norm(a.trim())) : undefined,
     readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
   }));
 }
@@ -162,10 +169,12 @@ export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").to
 export function searchEntries(entries: ConfigEntry[], query: string): ConfigEntry[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return entries;
+  const phrase = words.join(" ");
+  const direct = (e: ConfigEntry) => norm(e.title) === phrase || e.aliases?.includes(phrase);
   return entries.filter((e) => {
-    const hay = norm(`${e.title} ${e.description} ${e.goalTitle} ${e.keywords}`);
+    const hay = norm(`${e.title} ${e.description} ${e.goalTitle} ${e.keywords} ${e.aliases?.join(" ") ?? ""}`);
     return words.every((w) => hay.includes(w));
-  });
+  }).sort((a, b) => Number(!!direct(b)) - Number(!!direct(a)));
 }
 
 /** Il percorso della pagina come indirizzo (per i link fuori dal router, come la palette). */

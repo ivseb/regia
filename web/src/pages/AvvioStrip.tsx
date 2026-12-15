@@ -1,3 +1,4 @@
+import { currentSteps } from "../avvioPassi";
 // Striscia «Inizia da qui» per l'amministratore, su una riga in Configurazione e tra le cose «Da sapere» di «Da fare»: resta finché i passi
 // non sono tutti fatti e poi sparisce da sola (la guida si può richiudere o riaprire dalla pagina). Lo stato lo calcola il server.
 import { useState } from "react";
@@ -47,7 +48,7 @@ export function useAvvio(me: Me | undefined): { done: number; total: number; hid
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   const [hidden, hide] = useHidden(me?.active_tenant?.member_id ?? "");
   const state = useQuery({ queryKey: ["avvio"], queryFn: avvioApi.state, staleTime: 60_000, enabled: admin });
-  const s = state.data;
+  const s = state.data && currentSteps(me, state.data);
   // Con tutti i passi fatti la striscia sparisce da sola; la guida resta in Configurazione.
   if (!admin || !s || s.closed || hidden || s.done === s.total) return null;
   return { done: s.done, total: s.total, hide };

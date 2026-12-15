@@ -181,9 +181,21 @@ func TestSostitutiPerAssenza(t *testing.T) {
 		t.Fatal("Bruno non ha ricevuto l'avviso della revoca")
 	}
 
+	// La diagnosi segue l'incarico effettivo, senza mantenere una delega scaduta.
+	checkSign := func(u *user, allowed bool, reason string) {
+		t.Helper()
+		x := admin.do("GET", "/api/v1/admin/object-access/"+reqs[1]+"?member_id="+u.member, nil, http.StatusOK)
+		sign := obj(obj(list(x["items"])[0])["sign"])
+		if sign["allowed"] != allowed || sign["reason"] != reason || reason == "delegation" && sign["detail"] != "anna" {
+			t.Fatalf("diagnosi firma di %s: %v", u.member, sign)
+		}
+	}
+	checkSign(anna, true, "assigned")
+	checkSign(bruno, false, "notYourTurn")
 	// Nel periodo: da oggi. La casella dice chi sostituisce, la scheda pure, e Bruno decide.
 	cur := anna.do("POST", "/api/v1/me/delegations", nomina("bruno", 0, 2), http.StatusCreated)
 	curID := obj(cur["delegation"])["id"].(string)
+	checkSign(bruno, true, "delegation")
 	if obj(cur["delegation"])["status"] != "active" {
 		t.Fatalf("sostituzione da oggi: %v", cur)
 	}
@@ -231,6 +243,7 @@ func TestSostitutiPerAssenza(t *testing.T) {
 		_, err := tx.Exec(ctx, `update delegations set valid_from = now() - interval '5 days', valid_to = now() - interval '1 day' where id = $1`, curID)
 		return err
 	})
+	checkSign(bruno, false, "notYourTurn")
 	if _, ok := inbox(bruno)[reqs[1]]; ok {
 		t.Fatal("a sostituzione finita il passo non deve essere nella casella del sostituto")
 	}
@@ -245,7 +258,11 @@ func TestSostitutiPerAssenza(t *testing.T) {
 	if _, ok := inbox(carla)[reqs[1]]; !ok {
 		t.Fatal("Carla, sostituta da oggi, deve vedere il passo")
 	}
+	checkSign(carla, true, "delegation")
 	anna.do("DELETE", "/api/v1/members/"+ids["anna"]+"/delegations/"+againID, nil, http.StatusNoContent)
+	checkSign(carla, false, "notYourTurn")
+	checkSign(anna, true, "assigned")
+	checkSign(carla, false, "notYourTurn")
 	if _, ok := inbox(carla)[reqs[1]]; ok {
 		t.Fatal("dopo la revoca Carla non deve più vedere il passo")
 	}

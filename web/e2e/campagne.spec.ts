@@ -43,7 +43,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   });
   const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
-  const at = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const at = new Date(Date.now() - 36 * 3_600_000).toISOString();
   for (const svc of [svcA, svcB]) {
     const service = { name: svc, repository: `negozio/${svc}`, application: code };
     await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "2.0.0", environment: "prod", at });
@@ -63,20 +63,24 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await box.getByRole("button", { name: "Apri una campagna" }).click();
   const dlg = page.getByRole("dialog", { name: `Nuova campagna per ${cve}` });
   await expect(dlg.getByLabel("Nome della campagna")).toHaveValue(`${cve} in express`);
-  await expect(dlg).toContainText("Critica: 48 ore");
+  await expect(dlg).toContainText("48 ore dalla prima rilevazione critica");
+  const due = dlg.locator('input[type="datetime-local"]');
+  const ms = await due.evaluate(e => new Date((e as HTMLInputElement).value).getTime());
+  expect(Math.abs(ms - Date.parse(at) - 48 * 3_600_000)).toBeLessThan(60_000);
+  await expect(dlg).toContainText(/Restano (11|12) h/);
   // Una ricetta nuova: se una prova precedente ne ha lasciata una su express, il modulo la propone.
   await scegli(dlg.getByRole("combobox", { name: "Ricetta" }), { value: "new" });
   await dlg.getByLabel("Versione sicura").fill("4.21.0");
   await dlg.getByLabel("Note per i team").fill("Aggiornare express direttamente, senza override.");
   await dlg.getByRole("button", { name: "Apri la campagna" }).click();
 
-  // --- La campagna: l'indirizzo la ricorda; due servizi da fare, la ricetta, scadenza fra 48 ore.
+  // --- La campagna: l'indirizzo la ricorda; due servizi da fare, la ricetta, scadenza a 48 ore dalla prima rilevazione.
   await expect(page).toHaveURL(/vista=campagne.*cmp=CMP-\d+|cmp=CMP-\d+.*vista=campagne/);
   const cmp = new URL(page.url()).searchParams.get("cmp")!;
   const riga = page.getByTestId("riga-campagna").filter({ hasText: cmp });
   await expect(riga).toHaveCount(1);
   await expect(riga).toContainText("0 su 2 chiusi (0%)");
-  await expect(riga).toContainText("tra 1 giorno");
+  await expect(riga).toContainText("48 ore dalla prima rilevazione critica");
   const det = riga.getByTestId("dettaglio-campagna");
   await expect(det.getByTestId("ricetta")).toContainText("Portare express almeno alla versione 4.21.0.");
   await expect(det.getByTestId("ricetta")).toContainText("Aggiornare la dipendenza diretta");

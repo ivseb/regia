@@ -210,19 +210,23 @@ type Signal struct {
 
 // ServiceSignals è che cosa arriva da un servizio.
 type ServiceSignals struct {
-	ServiceID  string  `json:"service_id"`
-	Service    string  `json:"service"`
-	Provider   string  `json:"provider"`
-	Repository string  `json:"repository"`
-	AppRef     *string `json:"application_ref"`
-	App        *string `json:"application"`
-	Origin     string  `json:"origin"`
-	Branches   Signal  `json:"branches"`
-	Pipelines  Signal  `json:"pipelines"`
-	Scans      Signal  `json:"scans"`
-	Findings   Signal  `json:"findings"`
-	Releases   Signal  `json:"releases"`
-	Installs   Signal  `json:"installations"`
+	IntakeOwner   *string    `json:"intake_owner"`
+	IntakeOwnerID *string    `json:"intake_owner_id"`
+	First         *time.Time `json:"first_seen_at"`
+	Last          *time.Time `json:"last_seen_at"`
+	ServiceID     string     `json:"service_id"`
+	Service       string     `json:"service"`
+	Provider      string     `json:"provider"`
+	Repository    string     `json:"repository"`
+	AppRef        *string    `json:"application_ref"`
+	App           *string    `json:"application"`
+	Origin        string     `json:"origin"`
+	Branches      Signal     `json:"branches"`
+	Pipelines     Signal     `json:"pipelines"`
+	Scans         Signal     `json:"scans"`
+	Findings      Signal     `json:"findings"`
+	Releases      Signal     `json:"releases"`
+	Installs      Signal     `json:"installations"`
 }
 
 // SignalsOf è il quadro di ciò che arriva, per servizio. Ciò che non arriva si vede come mancante, mai come a
@@ -233,7 +237,8 @@ func (s *Service) SignalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var args []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.ref, ae.title, coalesce(a.origin, 'internal'),
+	rows, err := tx.Query(ctx, `select (select m.display_name from members m where m.id=sv.intake_owner_id and m.status='active'
+      and (m.access_until is null or m.access_until>now())),sv.intake_owner_id::text,sv.first_seen_at,sv.last_seen_at, sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.ref, ae.title, coalesce(a.origin, 'internal'),
 			(select max(b.received_at) from branches b where b.service_id = sv.id and b.source <> 'seen'),
 			greatest((select max(c.at) from check_runs c where c.service_id = sv.id), (select max(c.at) from check_runs_active c where c.service_id = sv.id)),
 			(select max(r.scanned_at) from vuln_reports r where r.service_id = sv.id),
@@ -246,7 +251,7 @@ func (s *Service) SignalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ServiceSignals, error) {
 		var x ServiceSignals
-		err := r.Scan(&x.ServiceID, &x.Service, &x.Provider, &x.Repository, &x.AppRef, &x.App, &x.Origin,
+		err := r.Scan(&x.IntakeOwner, &x.IntakeOwnerID, &x.First, &x.Last, &x.ServiceID, &x.Service, &x.Provider, &x.Repository, &x.AppRef, &x.App, &x.Origin,
 			&x.Branches.At, &x.Pipelines.At, &x.Scans.At, &x.Findings.At, &x.Releases.At, &x.Installs.At)
 		for _, g := range []struct {
 			s    *Signal

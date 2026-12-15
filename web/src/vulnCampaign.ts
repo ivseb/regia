@@ -61,15 +61,11 @@ export function giorniAllaScadenza(due: string | null | undefined, now: number =
   return -Math.floor(-diff / 86_400_000) - 1;
 }
 
-/**
- * La scadenza che il server propone se non se ne sceglie una: 48 ore per le critiche, altrimenti
- * la scadenza più vicina dei finding aperti se è nel futuro, altrimenti due settimane.
- */
-export function scadenzaPredefinita(severity: string, firstDue: string | null | undefined, now: number = Date.now()): Date {
-  if (severity === "critical") return new Date(now + 48 * 3_600_000);
-  const d = firstDue ? Date.parse(firstDue) : NaN;
-  if (!Number.isNaN(d) && d > now) return new Date(d);
-  return new Date(now + 14 * 86_400_000);
+/** datetime-local interpreta l'ora locale. La proposta non modificata conserva
+ * al server anche i secondi. Nessun arrotondamento a fine giornata. */
+export function dataOraLocale(iso: string): string {
+  const x = new Date(iso);
+  return new Date(x.getTime() - x.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 export type Rischio = "locked" | "override" | "ok";

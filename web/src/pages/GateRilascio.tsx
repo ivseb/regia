@@ -4,46 +4,96 @@
 // in devsecops/gate_rilascio.go; i motivi sono quelli del pannello del gate (ReasonList).
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
+import { gateBatches, gateIndex, type GateCoverage } from "../releaseGateChecks";
 import { gateApi, type GateAccepted, type GateReason, type ReleaseGate, type ReleaseGateItem } from "../gateApi";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ReasonList } from "./GatePanel";
 import { nomeAmbiente } from "../ambienti";
 
-/** Lo stato del gate delle versioni di un rilascio. Senza versioni da chiedere (o `enabled` falso) non chiama il server. */
-export function useGateRilascio(items: ReleaseGateItem[], enabled = true) {
-  const asked = items.filter((i) => i.application && i.version);
-  return useQuery({
-    queryKey: ["gate-rilascio", asked],
-    queryFn: () => gateApi.releaseGates(asked),
-    enabled: enabled && asked.length > 0,
-    staleTime: 30_000,
+/** I lotti sono indipendenti. Un errore non cancella i blocchi degli altri lotti. */
+export function useGateRilascio(items: ReleaseGateItem[]) {
+  const batches = gateBatches(items);
+  const responses = useQueries({
+    queries: batches.map(batch => ({
+      queryKey: ["gate-rilascio", batch],
+      queryFn: () => gateApi.releaseGates(batch),
+      staleTime: 30_000,
+      retry: false,
+    })),
   });
+  return gateIndex(batches, responses.map(q => ({
+    data: q.data, status: q.isFetching ? "pending" : q.status, refetch: q.refetch,
+  })));
 }
 
-/** Questo rilascio è fermo al gate: almeno una versione bloccata e non superata da un override. */
-export const bloccato = (gates: ReleaseGate[] | undefined): boolean => !!gates?.some((g) => g.blocked);
+/** Visibile anche a rilascio chiuso. L'avanzamento delle installazioni non dice se il gate ha risposto. */
+export function StatoGate({ coverage }: { coverage: GateCoverage }) {
+  const t = useT();
+  const { checks, gates, pending, unavailable, noPolicy, unrecorded, blocked, warning } = coverage;
+  if (!checks.length) return null;
+  const done = gates.length - unrecorded;
+  const complete = done === checks.length;
+  return (
+    <span role="status" aria-atomic="true" data-testid="gate-copertura" className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]">
+      <span className="text-muted">{t("rilasci.gate.coverage", { done, total: checks.length })}</span>
+      {blocked && <b className="text-flag" data-testid="rilascio-bloccato-gate">{t("rilasci.gate.tag")}</b>}
+      {pending > 0 && <span data-testid="gate-attesa">{t("rilasci.gate.pending", { count: pending })}</span>}
+      {unavailable > 0 && <b className="text-flag" data-testid="gate-indisponibile">{t("rilasci.gate.unavailable", { count: unavailable })}</b>}
+      {noPolicy > 0 && <span className="text-muted" data-testid="gate-senza-regole">{t("rilasci.gate.noPolicy", { count: noPolicy })}</span>}
+      {unrecorded > 0 && <b className="text-flag">{t("rilasci.gate.unrecorded", { count: unrecorded })}</b>}
+      {!blocked && warning && <b className="text-flag">{t("rilasci.gate.warning")}</b>}
+      {complete && !blocked && !warning && <b className="text-ok">{t(gates.every(g => g.installed) ? "rilasci.gate.recorded" : "rilasci.gate.passed")}</b>}
+    </span>
+  );
+}
+
+function DestinazioniGate({ coverage }: { coverage: GateCoverage }) {
+  const t = useT();
+  const { checks, retry } = coverage;
+  const missing = checks.filter(c => c.status !== "evaluated" && c.status !== "pending");
+  if (!missing.length) return null;
+  return (
+    <section className="flex min-w-0 flex-col items-start gap-2 text-[13px]">
+      <details className="max-w-full [overflow-wrap:anywhere]" open={missing.length <= 3}>
+        <summary className="cursor-pointer font-semibold">{t("rilasci.gate.missing")}</summary>
+        <ul className="mt-1 mb-0 pl-5">
+          {missing.map(({ item, status }) => (
+            <li key={item.check_id}>
+              {[item.service || item.application, item.version, item.environment && nomeAmbiente(item.environment)].filter(Boolean).join(" · ")}
+              {" — "}{t(status === "no_policy" ? "rilasci.gate.noPolicyDetail" : status === "incomplete" ? "rilasci.gate.incomplete" : "rilasci.gate.unavailableDetail")}
+            </li>
+          ))}
+        </ul>
+      </details>
+      {retry && <button type="button" className="btn touch-44" data-testid="gate-riprova" onClick={retry}>{t("rilasci.gate.retry")}</button>}
+    </section>
+  );
+}
 
 /** Le versioni del rilascio che il gate ha fermato, o che sono andate avanti senza il suo via libera pieno. */
-export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gates: ReleaseGate[]; canConfigure: boolean; showApp?: boolean }) {
+export function GateDelRilascio({ coverage, showApp = false, summary = false }: { coverage: GateCoverage; showApp?: boolean; summary?: boolean }) {
+  const { gates, canConfigure } = coverage;
   const t = useT();
   const stop = gates.filter((g) => g.blocked);
-  const planned = gates.filter(g => !g.installed && g.accepted);
+  const planned = gates.filter(g => !g.installed && (g.accepted || g.result === "warn"));
   const avanti = gates.filter(g => g.installed && g.accepted);
   const blockedTitle = stop.every(g => g.production)
     ? t("rilasci.gate.bloccato") : t("rilasci.gate.environmentBlock");
   // L28: una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
   const installate = gates.filter((g) => g.recorded && !g.accepted);
-  if (stop.length === 0 && planned.length === 0 && avanti.length === 0 && installate.length === 0) return null;
-  const nome = (g: ReleaseGate) => (showApp ? `${g.application.title} ${g.version}` : g.version);
+  if (!coverage.checks.length || (!summary && !coverage.unavailable && !coverage.noPolicy && stop.length === 0 && planned.length === 0 && avanti.length === 0 && installate.length === 0)) return null;
+  const nome = (g: (typeof gates)[number]) => showApp ? [g.application.title, g.service, g.version].filter(Boolean).join(" · ") : g.version;
   return (
-    <div className="flex min-w-0 flex-col gap-4" data-testid="gate-rilascio">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]" data-testid="gate-rilascio">
+      {summary && <StatoGate coverage={coverage} />}
+      <DestinazioniGate coverage={coverage} />
       {stop.length > 0 && (
         <section className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3" aria-label={blockedTitle} data-testid="gate-bloccato">
           <h3 className="m-0 text-[15px] font-bold text-flag">{blockedTitle}</h3>
           {stop.map((g) => (
-            <div key={`${g.application.id}|${g.version}|${g.environment}`} className="flex min-w-0 flex-col gap-1.5">
+            <div key={g.check_id} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
                 <span className="text-muted"> · {t("rilasci.gate.in", { env: nomeAmbiente(g.environment) })}</span>
@@ -62,9 +112,9 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
         <section className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3" aria-label={t("rilasci.gate.preview")} data-testid="gate-anteprima">
           <h3 className="m-0 text-[14px] font-semibold">{t("rilasci.gate.preview")}</h3>
           {planned.map(g => (
-            <div key={`${g.application.id}|${g.version}|${g.environment}`} className="flex flex-col gap-1 text-[13px]">
+            <div key={g.check_id} className="flex flex-col gap-1 text-[13px]">
               <p className="m-0"><strong>{nome(g)} · {nomeAmbiente(g.environment)}</strong>{" "}
-                {g.accepted!.how === "warn" ? t("rilasci.gate.previewWarn") : <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />}
+                {!g.accepted || g.accepted.how === "warn" ? t("rilasci.gate.previewWarn") : <Chi a={g.accepted} env={nomeAmbiente(g.environment)} />}
               </p>
               {g.reasons.length > 0 && <MotiviDelGate reasons={g.reasons} />}
             </div>
@@ -76,8 +126,8 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
           <h3 className="m-0 text-[13px] font-semibold">{t("rilasci.gate.avanti")}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {avanti.map((g) => (
-              <li key={`${g.application.id}|${g.version}|${g.environment}`} data-how={g.accepted!.how}>
-                <span className="font-semibold">{nome(g)}</span>: <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />
+              <li key={g.check_id} data-how={g.accepted!.how}>
+                <span className="font-semibold">{nome(g)} · {nomeAmbiente(g.environment)}</span>: <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />
               </li>
             ))}
           </ul>
@@ -86,8 +136,8 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
       {installate.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label={t("rilasci.gate.installata.titolo")} data-testid="gate-installata">
           {installate.map((g) => (
-            <li key={`${g.application.id}|${g.version}|${g.environment}`}>
-              <span className="font-semibold">{nome(g)}</span>: <Registrata g={g} />
+            <li key={g.check_id}>
+              <span className="font-semibold">{nome(g)} · {nomeAmbiente(g.environment)}</span>: <Registrata g={g} />
             </li>
           ))}
         </ul>

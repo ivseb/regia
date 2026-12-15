@@ -84,6 +84,9 @@ export function ApplicationFacts({ app }: { app: App }) {
         >
           {t("lavoro.elementsections.application")}
         </SectionTitle>
+        {moduleOn(me, "devsecops") && has("element.read") && !editing && (
+          <Link className="self-start" to="/configurazione/collegamenti" search={{ app: app.id } as never}>{t("adozione.titleGuide")}</Link>
+        )}
         {!editing && (
           <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)]">
             {rows.map(([k, v]) => (

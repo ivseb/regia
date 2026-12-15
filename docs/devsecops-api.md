@@ -31,6 +31,18 @@ Il token vale solo nel tenant in cui è stato creato. Ogni invio finisce nel reg
 
 ## 3. Gli invii
 
+### Prova di collegamento
+
+`POST /api/v1/devsecops/pipeline-checks` richiede `devsecops.write`. Con una sessione amministrativa puoi convalidare gli stessi dati, ottenendo `validated=true` e `recorded=false`. Soltanto l’invio con il token del runner registra una ricevuta. In **Configurazione → Collegamenti delle pipeline** si generano uno script curl e un workflow GitHub a esecuzione manuale. Vedi la [guida al pilota CVE](adozione-cve.md).
+
+```json
+{"format":"regia.devsecops/v1","service":{"name":"ordini-api","repository":"shop/ordini"},"environment":"pre","version":"2.3.0"}
+```
+
+Il nome del servizio è univoco nell’organizzazione. Per due servizi nello stesso repository invia una prova per nome. Applicazione facoltativa. Ambiente e versione vanno passati insieme oppure omessi. Una mappatura incompatibile restituisce 422. La risposta 200 riporta nome, repository, applicazione dichiarata, ambiente, versione e ora della prova. `GET /api/v1/devsecops/pipeline-checks` restituisce fino a 100 ricevute recenti, una per servizio, con `element.read`. Le prove sono separate dalle installazioni e dalle scansioni. Il catalogo viene popolato con un invio effettivo.
+
+Per `check-runs` conserva commit, `run_id` e orario originario. Un reinvio identico o precedente all’esito già registrato dello stesso controllo completato restituisce 200 con `changed=false`. Una correzione a parità di orario può modificare l’esito. La procedura di recupero richiede il confronto con la sorgente anche se il primo reinvio è stato accettato.
+
 ### Servizio — `POST /api/v1/devsecops/services`
 
 Facoltativo: i servizi si creano da soli al primo dato. Serve per censire un repository prima che arrivi sulla pipeline.
@@ -414,6 +426,27 @@ jq -r '"Gate: \(.result) — \(.summary)", (.reasons[] | select(.status != "pass
 Con `curl -fsS` (senza `-o`) lo step si ferma al primo `409`, ma non stampa i motivi: per averli serve la forma sopra. Se Regia non deve fermare il rilascio quando non risponde, ignora gli errori di rete (`code.txt` vuoto) e fermati solo su `409`.
 
 Le regole del gate, gli approvatori degli override e la mappatura delle evidenze si configurano in **Configurazione → Gate di rilascio**; le decisioni e gli override si leggono nella scheda «Gate di rilascio» dell'applicazione e della richiesta.
+
+### Consultare il gate dal pannello Rilasci
+
+Il [pannello Rilasci](rilasci.md#verificare-le-destinazioni-del-rilascio) consulta `POST /api/v1/devsecops/gate/release` con il permesso `element.read`. Questa chiamata esegue un’anteprima o consulta lo storico. La decisione che autorizza il deploy continua a passare da `POST /api/v1/devsecops/gate`.
+
+Invia al massimo 60 verifiche per richiesta, ognuna con un `check_id` univoco nel lotto, fino a 128 byte e senza spazi alle estremità. Per esempio, la stessa versione di un servizio è già installata in un ambiente e attesa in un altro.
+
+```json
+{
+  "items": [
+    {"check_id":"a","application":"API-CLI","service":"clienti-api","version":"2.1","change":"CHG-12","environment":"prod-a","installed":true},
+    {"check_id":"b","application":"API-CLI","service":"clienti-api","version":"2.1","change":"CHG-12","environment":"prod-b","installed":false}
+  ]
+}
+```
+
+Per ogni identificativo la risposta contiene un elemento in `items`. Usa `check_id` per ricongiungerlo alla richiesta e leggi prima `check_status`.
+
+- `evaluated` indica una verifica eseguita. Per una destinazione in attesa leggi `result`, `blocked` e `reasons`. Per una destinazione installata usa `recorded` e `accepted`. Se `accepted.how` vale `no_decision`, manca una decisione storica per quella destinazione.
+- `no_policy` indica che mancano regole attive. `unavailable` indica che la verifica non è disponibile. In entrambi i casi ignora i campi di valutazione. Una risposta mancante o ambigua lascia la destinazione senza esito.
+- Un lotto oltre il limite o con identificativi ripetuti riceve `422`. Per i client precedenti, le voci prive di identificativo continuano a ricevere soltanto le valutazioni eseguibili.
 
 ## 4 quater. Il gate dei soli requisiti
 

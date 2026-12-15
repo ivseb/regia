@@ -1,3 +1,4 @@
+import { moduleOn } from "../modules";
 // «Da fare» (ondata 2, proposta 1): una sola pagina con ciò che aspetta la persona. Sezioni: decisioni,
 // valutazioni, verifiche e requisiti, impatti del mio team, timesheet e report, menzioni, e la parte
 // «Oggi» con il lavoro assegnato, il timer per elemento e il totale del giorno. Si progetta prima per
@@ -56,7 +57,9 @@ export function DaFare() {
   const todo = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo });
   const data = todo.data;
   const total = data?.counts.total ?? 0;
-  const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine });
+  const active = useMe().data;
+  const withWork = moduleOn(active, "work");
+  const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine, enabled: withWork });
   const todayItems = useMemo(() => openAssigned(mine.data?.items ?? []), [mine.data]);
   const [msg, setMsg] = useState<DoneMsg>("");
 
@@ -83,18 +86,18 @@ export function DaFare() {
         <ChiSeiPerRegia todo={data} />
         <ErrorNote error={todo.error} />
         {todo.isPending && <Loading className="text-muted" />}
-        {data && total > 0 && <JumpBar data={data} hasToday={todayItems.length > 0} />}
+        {data && total > 0 && <JumpBar data={data} hasToday={withWork && todayItems.length > 0} />}
         <div className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-3 xl:grid-cols-[minmax(0,64rem)_minmax(220px,280px)]">
         {data && <DaSapere data={data} />}
         <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
         {data && (
           <>
-            {total === 0 && <EmptyDone data={data} work={todayItems.length} />}
+            {total === 0 && <EmptyDone data={data} work={withWork ? todayItems.length : 0} />}
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo (L14). */}
-            {todayItems.length > 0 && <Today items={todayItems} loading={false} />}
+            {withWork && todayItems.length > 0 && <Today items={todayItems} loading={false} />}
             <Focus data={data} work={todayItems} />
-            <ScadenzeBenefici />
+            {moduleOn(active, "demand") && <ScadenzeBenefici />}
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
             <DaFareCondizioni items={data.conditions ?? []} />
@@ -111,7 +114,7 @@ export function DaFare() {
             <AccessTodo />
           </>
         )}
-        {todayItems.length === 0 && <Today items={todayItems} loading={mine.isPending} />}
+        {withWork && todayItems.length === 0 && <Today items={todayItems} loading={mine.isPending} />}
         </div>
         </div>
       </div>

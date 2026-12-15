@@ -32,7 +32,7 @@ export type Me = {
   /** Lingua effettiva dell'interfaccia: la scelta del membro, il predefinito del tenant o il browser. */
   language?: LanguageInfo;
   /** Chi amministra sta simulando questa persona (simula.ts): c'è la barra «Stai vedendo Regia come…». */
-  impersonated_by?: { member_id: string; display_name: string; email: string };
+  impersonated_by?: { member_id: string; display_name: string; email: string; read_only?: boolean };
   active_tenant: {
     tenant_id: string;
     member_id: string;
@@ -42,6 +42,7 @@ export type Me = {
     modules?: Record<string, boolean>;
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */
     menu_profile?: string;
+    cve_only?: boolean;
     /** Aree e oggetti di configurazione di cui la persona è responsabile (vuoto per chi amministra). */
     config?: { area: string; all: boolean; objects: { area: string; kind: string; key: string; name: string }[] }[];
     /** Siede in un organo (presidente, segretario o membro): il menu ha «Comitati». */

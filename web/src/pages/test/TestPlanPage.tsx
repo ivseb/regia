@@ -1,3 +1,4 @@
+import { moduleOn } from "../../modules";
 // Piano dei test (/test?spazio=&cartella=&q=): cartelle ad albero a sinistra, casi a destra; sul
 // telefono la cartella si sceglie da un elenco sopra i casi. «Nuovo caso» crea il caso e apre la
 // sua pagina, dove si scrivono i passi.
@@ -25,7 +26,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const list = spaces.data?.items ?? [];
   // Senza scelta: l'ultimo team scelto (lo stesso di Board e Backlog), poi il primo team di cui la persona è
   // membro, poi il primo dell'elenco (verifica Voltaria, F78).
-  const work = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 60_000 });
+  const work = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, enabled: moduleOn(me, "work"), staleTime: 60_000 });
   const mineKeys = new Set((work.data?.items ?? []).filter((s) => s.mine).map((s) => s.key));
   // Senza scelta esplicita si apre uno spazio che ha casi: aprire sul piano vuoto del primo team
   // faceva pensare che non ci fosse niente da fare (verifica di usabilità L21).

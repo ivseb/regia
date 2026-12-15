@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 15 dicembre 2026 · Adozione per gruppo, vulnerabilità e accessi
+
+Da **Configurazione → Moduli** puoi proporre il profilo CVE a un gruppo. **Collegamenti delle pipeline** genera una prova per uno o più servizi. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](adozione-cve.md).
+
+In [Vulnerabilità](vulnerabilita.md) puoi risalire dai conteggi alle installazioni e distinguere una correzione disponibile dalle verifiche sugli ambienti. In [Rilasci](rilasci.md) puoi verificare ciascuna destinazione e riprovare i controlli incompleti.
+
+Da [Persone e accessi](simula-utente.md) puoi verificare l’accesso a un oggetto e aprire l’anteprima di una persona in sola lettura.
+
 ## 12 dicembre 2026: simulare un utente
 
 **Entra nei panni di un'altra persona.** Chi amministra l'organizzazione sceglie **Simula un utente** in fondo al menu, legge chi è la persona per Regia (profili, ruoli, gruppi, team, organi) ed entra come lei: vede il suo menu e fa quello che può fare lei. Una barra in basso dice nei panni di chi sei, fa cambiare persona e fa tornare se stessi. Il registro di audit segna sempre chi c'era davvero. Utile nelle demo: «come sicurezza vediamo questo, come project manager quest'altro». → [Simulare un utente](simula-utente.md)
@@ -97,7 +105,7 @@ Cinque passi sulle vulnerabilità, nella pagina **DevSecOps → Vulnerabilità**
 
 **Renovate governato.** Le regole di Renovate per criticità dell'applicazione diventano il `renovate.json` di ogni servizio, proposto con una pull request e mai scritto sul ramo principale. I pacchetti sotto correzione restano fermi. → [Renovate](integrazione-renovate.md)
 
-**Campagne.** La stessa CVE su tanti servizi diventa una campagna, con scadenza (48 ore sulle critiche), responsabile e una ricetta riusabile. Lo stato di ogni servizio si aggiorna da solo.
+**Campagne.** La stessa CVE su tanti servizi diventa una campagna, con scadenza proposta dalla prima rilevazione e dagli SLA, responsabile e una ricetta riusabile. Lo stato di ogni servizio si aggiorna da solo.
 
 ## 4 dicembre 2026: GitHub App con un clic, Gitea alla pari, pull request dei robot
 

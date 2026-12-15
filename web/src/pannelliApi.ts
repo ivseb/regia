@@ -188,6 +188,11 @@ export type PannelloRilasci = {
 
 export type StatoIntervento = "todo" | "ready" | "nofix" | "decided";
 export type Intervento = {
+  priority_distinct?: number;
+  assignees?: string[];
+  release_owners?: { environment: string; executor: string; substitute: string }[];
+  change?: string;
+  critical_since?: string;
   id: string;
   state: StatoIntervento;
   /** Si mostra di partenza: la regola sta nel server, la stessa di «Da fare». */
@@ -233,7 +238,7 @@ export type Intervento = {
   first_seen: string | null;
   in_progress: boolean;
 };
-export type Interventi = { items: Intervento[]; counts: Partial<Record<StatoIntervento, number>>; truncated: boolean; manual: number; unowned?: { open: number; critical: number } };
+export type Interventi = { operations?: import("./vulnOperations").CVEOperations; items: Intervento[]; counts: Partial<Record<StatoIntervento, number>>; truncated: boolean; manual: number; unowned?: { open: number; critical: number } };
 
 export type Tappa = {
   kind: "branch" | "environment" | "approval" | "release";
@@ -262,7 +267,7 @@ export type Percorso = {
 
 export type Segnale = { state: "ok" | "missing" | "none"; at: string | null };
 export const SEGNALI = ["branches", "pipelines", "scans", "findings", "releases", "installations"] as const;
-export type SegnaliServizio = { service_id: string; service: string; provider: string; repository: string; application_ref: string | null; application: string | null; origin: Origine } & Record<(typeof SEGNALI)[number], Segnale>;
+export type SegnaliServizio = { intake_owner_id?: string | null; intake_owner?: string | null; first_seen_at?: string | null; last_seen_at?: string | null; service_id: string; service: string; provider: string; repository: string; application_ref: string | null; application: string | null; origin: Origine } & Record<(typeof SEGNALI)[number], Segnale>;
 
 const get = <T>(path: string, f: MatrixFilters & { severity?: string } = {}) => call<T>("GET", `/devsecops/${path}${qs(f)}`);
 

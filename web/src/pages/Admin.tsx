@@ -23,6 +23,7 @@ import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago } from "../ui";
 import { RuoloCapacita } from "./RuoliCapacita";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
+import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
 import { ResponsabiliTab } from "./ResponsabiliConfig";
@@ -661,6 +662,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       </section>
 
       <AccessExplainSection id={x.id} />
+      <ObjectAccess key={x.id} member={x.id} />
 
       {x.teams.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -1329,6 +1331,7 @@ function StakeholderTab() {
   });
   return (
     <div className="flex max-w-[960px] flex-col gap-6 px-4 py-4 md:px-7">
+      <ObjectAccess />
       <p className="m-0 max-w-[680px] text-muted">
         {t("configurazione.admin.sponsorPmoDemandManager")}
       </p>

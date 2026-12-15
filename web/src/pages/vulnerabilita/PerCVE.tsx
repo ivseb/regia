@@ -1,6 +1,9 @@
 // Vista per CVE (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go). Nelle ondate (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
+import { cveOnly } from "../../modules";
+import { useMe } from "../../shell";
+import { AssegnaRilievo } from "../devsecops/Assegna";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -9,7 +12,7 @@ import { tr } from "../../i18n/core";
 import { Criticality, ErrorNote, ago } from "../../ui";
 import { STAGE_NAME, vulnApi, type CVEDetail, type CVEFilters, type CVERow, type Filters, type Item, type Triage } from "../../vulnApi";
 import { giorniAlla } from "../../vulnTriage";
-import { Due, Segni, SevBadge, day, testoEpss } from "./parti";
+import { dataOra, Due, Segni, SevBadge, day, testoEpss } from "./parti";
 import { StatementList, TriageForm } from "./Triage";
 import { PreparaCorrezione } from "./Operazioni";
 import { CampagneDellaCVE } from "./Campagne";
@@ -45,7 +48,7 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
       ) : (
         <span className={d <= soon ? "font-semibold text-flag" : "text-muted"}>{d === 0 ? tr("governance.vulnerabilities.scade_oggi") : tr("governance.vulnerabilities.tra_giorni", { count: d })}</span>
       )}
-      <span className="block text-[11.5px] text-muted">{tr("vulnerabilita.cve.la_prima", { day: day(c.due_at) })}</span>
+      <span className="block text-[11.5px] text-muted">{tr("vulnerabilita.cve.la_prima", { day: dataOra(c.due_at) })}</span>
     </span>
   );
 }
@@ -160,9 +163,10 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
 
 /** Il dettaglio di una CVE: le applicazioni colpite, le dichiarazioni e il modulo di triage. */
 function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
+  const only = cveOnly(useMe().data);
   const q = useQuery({ queryKey: ["vuln", "cve", cve], queryFn: () => vulnApi.cve(cve) });
   const [msg, setMsg] = useState("");
-  const d = q.data;
+  const d = q.data && only ? { ...q.data, operations: [] } : q.data;
   const e = testoEpss(d?.epss);
   return (
     <div className="flex flex-col gap-4 border-t border-hair bg-sel/40 px-3 py-3 md:px-4" data-testid="dettaglio-cve">
@@ -171,7 +175,9 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
       {d && (
         <>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-            <span><span className="label text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{" "}{day(d.first_seen)}</span>
+            <span><span className="label text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{" "}{dataOra(d.first_seen)}</span>
+            <span className="basis-full text-muted">{tr("cveOps.cveScope")}</span>
+            {d.items.length < d.total && <span className="basis-full text-flag">{tr("cveOps.limited", { n: d.items.length, total: d.total })}</span>}
             {e && <span title={tr("vulnerabilita.epss.title")}><span className="label text-muted">{tr("vulnerabilita.epss.etichetta")}</span>{" "}{e}</span>}
             {d.aliases.length > 0 && <span className="text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{d.aliases.join(", ")}</span></span>}
           </div>
@@ -213,6 +219,8 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                       <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.vulnerabilities.stadio")}</span>
                         <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
+                        {it.where?.map(w => <span className="block font-medium text-flag" key={w.environment}>{tr("cveOps.present", { env: w.environment, version: w.version })}</span>)}
+                        {it.exception_until && it.stage !== "exception" && <span className="block">{tr("cveOps.exception", { day: day(it.exception_until) })}</span>}
                         <ComeSiChiude it={it} fixes={d.fixes} ops={d.operations} />
                         {it.statement && <span className="block text-muted"><span className="font-mono">{it.statement}</span></span>}
                         {it.exception && <span className="block text-muted"><span className="font-mono">{it.exception}</span></span>}
@@ -220,11 +228,15 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                       </td>
                       <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.team")}</span>
+                        {it.assignee && <span className="block font-medium">{it.assignee}</span>}
                         {it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}
+                        {["open", "taken", "in_progress"].includes(it.stage) && <div className="mt-1"><AssegnaRilievo id={it.id} /></div>}
                       </td>
                       <td className="block py-0.5 md:table-cell md:py-2 md:pl-2 md:text-right">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.scadenza")}</span>
                         <Due it={it} soon={soon} />
+                        <span className="block text-muted">{tr("cveOps.first", { at: dataOra(it.first_seen) })}</span>
+                        {it.due_at && <span className="block text-muted">{tr("cveOps.sla", { day: dataOra(it.due_at) })}</span>}
                       </td>
                     </tr>
                   ))}

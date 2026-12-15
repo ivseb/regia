@@ -455,11 +455,12 @@ type MatrixFilter struct {
 	Limit, Offset int
 }
 
-// Matrix costruisce la matrice per una richiesta o per un impatto (solo la sua colonna).
-func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, flt MatrixFilter) (*Matrix, error) {
+// MatrixScope applica i controlli di accesso comuni alla matrice, al suo CSV e alla
+// diagnosi amministrativa senza dover materializzare tutte le righe per ogni persona.
+func (s *Service) MatrixScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, *engine.Element, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var req *engine.Element // la richiesta, oppure il progetto
 	switch el.TypeKey {
@@ -467,10 +468,19 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		req = el
 	case ImpactType, WorkPackageType:
 		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	default:
-		return nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
+		return nil, nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
+	}
+	return el, req, nil
+}
+
+// Matrix costruisce la matrice per una richiesta o per un impatto (solo la sua colonna).
+func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, flt MatrixFilter) (*Matrix, error) {
+	el, req, err := s.MatrixScope(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
 	}
 	single := el.TypeKey == ImpactType || el.TypeKey == WorkPackageType // la matrice di un solo impatto o work package
 	today := s.today()

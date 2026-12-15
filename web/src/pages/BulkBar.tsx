@@ -1,3 +1,4 @@
+import { moduleOn } from "../modules";
 // Comandi in blocco (piano, passo 18; replica/work.md «Tempo e team»): selezione multipla con
 // Maiusc e Ctrl/Cmd, una barra di comandi scritti («assegna @anna fase In corso sprint 12») con
 // completamento e i pulsanti guidati per chi preferisce scegliere. Ogni comando passa da
@@ -90,7 +91,7 @@ export function BulkBar({ ids, space, requests, onClear, onDone }: { ids: string
   const qc = useQueryClient();
   const me = useMe();
   const ctxQ = useQuery({ queryKey: ["work", "bulkctx", space ?? "", !!requests], queryFn: () => tempoApi.bulkContext(space, requests), staleTime: 60_000, enabled: ids.length > 0 });
-  const last = useQuery({ queryKey: ["work", "bulklast"], queryFn: tempoApi.lastBulk, staleTime: 15_000 });
+  const last = useQuery({ queryKey: ["work", "bulklast"], queryFn: tempoApi.lastBulk, enabled: moduleOn(me.data, "work"), staleTime: 15_000 });
   const [text, setText] = useState("");
   const [pick, setPick] = useState<null | "phase" | "assign" | "sprint" | "labels" | "field">(null);
   const [preview, setPreview] = useState<{ commands: BulkCommand[]; text: string } | null>(null);

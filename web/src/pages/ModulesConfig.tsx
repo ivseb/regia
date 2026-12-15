@@ -8,6 +8,7 @@ import { modulesApi, type ModuleKey } from "../modules";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
+import { CVEProfile } from "./CVEProfile";
 import { ModuloCompiti } from "./ChiFaCosa";
 
 export function ModulesConfig() {
@@ -24,6 +25,7 @@ export function ModulesConfig() {
       qc.setQueryData(["tenant-modules"], data);
       // Menu, palette e pagine leggono i moduli accesi da /me; «Chi fa cosa» cambia con i moduli.
       qc.invalidateQueries({ queryKey: ["me"] });
+      qc.invalidateQueries({ queryKey: ["cve-profile"] });
       qc.invalidateQueries({ queryKey: ["chi-fa-cosa"] });
       setDraft({});
     },
@@ -52,6 +54,7 @@ export function ModulesConfig() {
         </p>
         {list.isPending && <Loading />}
         <ErrorNote error={list.error} />
+        {list.data && <CVEProfile on={items.some(m => m.key === "devsecops" && m.enabled)} disabling={turningOff.some(m => m.key === "devsecops")} />}
         <section aria-label={t("configurazione.modules.moduliDellOrganizzazione")} className="flex flex-col">
           <SectionTitle>{t("configurazione.modules.moduli")}</SectionTitle>
           {items.map((m) => {

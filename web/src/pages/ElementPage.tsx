@@ -293,7 +293,12 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews);
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews).filter(({ key }) => {
+    if (key === "documenti") return moduleOn(me.data, "knowledge");
+    if (key === "stato" || key === "valutazioni") return moduleOn(me.data, "demand");
+    if (key === "produzione" || key === "gate") return moduleOn(me.data, "devsecops");
+    return true;
+  });
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
@@ -347,7 +352,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
           {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
           {(req || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni" || (req && active !== "sintesi")} />}
-          {(d.element.type === "epic" || d.element.type === "work_package") && (
+          {moduleOn(me.data, "work") && (d.element.type === "epic" || d.element.type === "work_package") && (
             <Suspense fallback={null}>
               <WorkDoneNow detail={d} />
             </Suspense>
@@ -356,7 +361,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               sta subito sotto stato e prossimo passo (C34): è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
           {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
-          <RegistraOre detail={d} />
+          {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
           {active !== "sintesi" && !req && !project && <Description detail={d} />}
           {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
           <CriteriInVista detail={d} />
@@ -1418,6 +1423,7 @@ function useFieldRemedy() {
 }
 
 function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; narrow: boolean; onTab: (t: TabKey) => void; testingOn: boolean }) {
+  const access = useMe().data;
   const t = useT();
   const el = detail.element;
   const key = el.key || el.id;
@@ -1436,7 +1442,7 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   return (
     <>
       {workFirst && <PlanField key={el.key} item={el.key}/>}
-      {workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
+      {moduleOn(access, "work") && workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
       {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
       {el.type === "test_case" ? (
         <SideSection title={t("testing.case.facts")}>
@@ -1497,10 +1503,10 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         <CodiceSection refKey={key} open={false} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
-      <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />
+      {moduleOn(access, "work") && <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />}
       {/* Le etichette di una richiesta (quelle del lavoro stanno nella sezione «Lavoro»). */}
       {el.type === "business_request" && <LabelsSide detail={detail} Section={SideSection} />}
-      {el.type !== "project" && <LinkedDocuments refKey={key} open={false} />}
+      {el.type !== "project" && moduleOn(access, "knowledge") && <LinkedDocuments refKey={key} open={false} />}
       <Watchers refKey={key} />
       {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}
       <SideSection title={t("ai.wiki.sideTitle")} open={false}>

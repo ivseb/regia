@@ -33,6 +33,7 @@ export default {
   "errors.auth.session_required": "Questa operazione non è consentita con un token API.",
   "errors.auth.impersonating": "Stai simulando un'altra persona: per farlo torna te stesso dalla barra in basso.",
   "errors.impersonation.target": "Questa persona non è attiva o non ha ancora un accesso: non si può simulare.",
+  "errors.impersonation.read_only": "Anteprima in sola lettura. Esci dall’anteprima per apportare modifiche.",
   "errors.impersonation.self": "Sei già tu: scegli un'altra persona.",
   "errors.auth.token_read_only": "Il token API è di sola lettura.",
   "errors.auth.rate_limited": "Troppi tentativi: riprova tra qualche minuto.",

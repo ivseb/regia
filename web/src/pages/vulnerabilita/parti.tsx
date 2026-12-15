@@ -15,6 +15,10 @@ export function day(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleDateString(loc(), { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
 }
 
+export function dataOra(iso: string | null | undefined): string {
+  return iso ? new Date(iso).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" }) : "—";
+}
+
 export function num(n: number | null | undefined, digits = 0): string {
   return n == null ? "—" : n.toLocaleString(loc(), { maximumFractionDigits: digits });
 }

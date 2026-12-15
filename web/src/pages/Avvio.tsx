@@ -1,3 +1,5 @@
+import { currentSteps, STEP_LINK } from "../avvioPassi";
+import { pathOn } from "../modules";
 // Configurazione → Inizia da qui (replica/usabilita.md, proposta 7B): la checklist del primo avvio con
 // stato calcolato dal sistema, i modelli per tipo di azienda con anteprima prima di applicare e
 // l'elenco di ciò che è applicato, con il ripristino di un processo di partenza.
@@ -18,20 +20,6 @@ import type { Key } from "../i18n/core";
 export type AvvioTab = "passi" | "modelli" | "applicato";
 const TABS: AvvioTab[] = ["passi", "modelli", "applicato"];
 
-/** Dove porta ogni passo. */
-const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }> = {
-  organizzazione: { to: "/profilo" },
-  moduli: { to: "/configurazione/moduli" },
-  persone: { to: "/configurazione/persone" },
-  team: { to: "/tempo/team" },
-  spazi: { to: "/documenti" },
-  processo: { to: "/processi" },
-  valutazioni: { to: "/configurazione/valutazioni" },
-  organi: { to: "/governance" },
-  norme: { to: "/conformita", search: { tab: "cataloghi" } },
-  codice: { to: "/devsecops/vulnerabilita/prepara" },
-  richiesta: { to: "/richieste/nuova" },
-};
 
 /** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
 const AREA_STEP: Record<TappaKey, StepKey | null> = { persone: "persone", team: "team", processi: "processo", valutazioni: "valutazioni", spazi: "spazi", moduli: null };
@@ -112,10 +100,11 @@ function Steps() {
   // Le incoerenze trovate nei dati veri, sotto il passo che le riguarda; se non arrivano la guida funziona uguale.
   const percorso = useQuery({ queryKey: ["avvio", "percorso"], queryFn: avvioApi.percorso, retry: false });
   const issuesOf = (step: StepKey) =>
-    (percorso.data?.tappe ?? []).filter((tp) => AREA_STEP[tp.key] === step && !tp.not_needed).flatMap((tp) => tp.issues);
+    (percorso.data?.tappe ?? []).filter((tp) => AREA_STEP[tp.key] === step && !tp.not_needed).flatMap((tp) => tp.issues)
+    .filter(is => pathOn(me, ISSUE_LINK[is.code].to));
   if (state.isPending) return <Loading />;
   if (!state.data) return <ErrorNote error={state.error} />;
-  const s = state.data;
+  const s = currentSteps(me, state.data);
   const complete = s.done === s.total;
   return (
     <div className="flex flex-col gap-4">
@@ -125,7 +114,7 @@ function Steps() {
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold tabular" data-testid="avvio-progress">{t("configurazione.avvio.progress", { done: s.done, total: s.total })}</span>
         <div className="h-2 min-w-32 flex-1 bg-sel" aria-hidden="true">
-          <div className="h-2 bg-ok" style={{ width: `${(s.done / s.total) * 100}%` }} />
+          <div className="h-2 bg-ok" style={{ width: `${(s.done / Math.max(1, s.total)) * 100}%` }} />
         </div>
       </div>
       <ol className="m-0 flex list-none flex-col p-0">
@@ -239,9 +228,11 @@ const ORA_ORDINE: IssueCode[] = [
 /** «Ora fai questo»: le cose da sistemare, in ordine, con il collegamento che le sistema. */
 function OraFaiQuesto({ percorso }: { percorso?: Percorso }) {
   const t = useT();
+  const me = useMe().data;
   const rows = (percorso?.tappe ?? [])
     .filter((tp) => !tp.not_needed)
     .flatMap((tp) => tp.issues)
+    .filter(is => pathOn(me, ISSUE_LINK[is.code].to))
     .sort((a, b) => ORA_ORDINE.indexOf(a.code) - ORA_ORDINE.indexOf(b.code));
   if (rows.length === 0) return null;
   return (

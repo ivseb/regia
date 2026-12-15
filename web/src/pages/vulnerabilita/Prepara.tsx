@@ -7,7 +7,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { PageHeader } from "../../shell";
+import { UnmappedServices } from "../devsecops/PipelineGuide";
+import { cveOnly } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import { crumbs } from "../../crumbs";
 import { Select } from "../../select";
 import { tr, type Key } from "../../i18n/core";
@@ -332,7 +334,8 @@ export function PreparaPage() {
   const [team, setTeam] = useState("");
   const [soloDaFare, setSoloDaFare] = useState(false);
   const q = useQuery({ queryKey: ["vuln-prepare", team], queryFn: () => prepareApi.view(team) });
-  const v = q.data;
+  const focus = cveOnly(useMe().data);
+  const v = focus && q.data ? {...q.data, can_connect:false, can_policy:false, can_actions:false} : q.data;
   const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
   const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
   // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
@@ -348,15 +351,16 @@ export function PreparaPage() {
       return next;
     });
   // La configurazione degli ambienti: chi non la può leggere non vede la sezione.
-  const cfg = useQuery({ queryKey: ["dso-config"], queryFn: dsoApi.config, retry: false });
+  const cfg = useQuery({ queryKey: ["dso-config"], queryFn: dsoApi.config, enabled: !focus, retry: false });
   return (
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("prepara.titolo")} actions={
         <Link to="/devsecops/vulnerabilita" className="btn no-underline">{tr("prepara.torna")}</Link>
       } />
       <div className="flex max-w-5xl flex-col gap-6 px-4 pb-24 md:px-7" data-testid="prepara-vulnerabilita">
+        <UnmappedServices />
         <p className="m-0 max-w-3xl text-muted">{tr("prepara.intro")}</p>
-        {cfg.data && <AmbientiOrganizzazione c={cfg.data} />}
+        {!focus && cfg.data && <AmbientiOrganizzazione c={cfg.data} />}
         <ErrorNote error={q.error} />
         {q.isPending && <Loading rows={4} />}
         {v && (

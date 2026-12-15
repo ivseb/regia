@@ -67,6 +67,7 @@ func personalTenant(h func(http.ResponseWriter, *http.Request, *auth.Principal))
 
 // impersonatorView è chi sta simulando, in /me: l'interfaccia mostra la barra «Stai vedendo Regia come…».
 type impersonatorView struct {
+	ReadOnly    bool   `json:"read_only"`
 	MemberID    string `json:"member_id"`
 	DisplayName string `json:"display_name"`
 	Email       string `json:"email"`
@@ -197,12 +198,13 @@ func (s *Server) simulaPeople(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 func (s *Server) simulaStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
+		ReadOnly bool   `json:"read_only"`
 		MemberID string `json:"member_id"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	err := s.auth.StartImpersonation(r.Context(), p, in.MemberID, clientIP(r))
+	err := s.auth.StartImpersonation(r.Context(), p, in.MemberID, in.ReadOnly, clientIP(r))
 	switch {
 	case errors.Is(err, auth.ErrImpersonateForbidden):
 		writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.TenantAdmin, map[string]any{"perm": rbac.TenantAdmin})

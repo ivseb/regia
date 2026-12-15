@@ -3,6 +3,7 @@ package devsecops
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,6 +27,9 @@ const (
 
 // ReleaseGateItem è una versione di cui si chiede lo stato del gate.
 type ReleaseGateItem struct {
+	// CheckID è opaco e univoco nella richiesta. Non viene salvato né valutato dal gate.
+	CheckID     string `json:"check_id,omitempty"`
+	Service     string `json:"service,omitempty"`
 	Application string `json:"application"` // chiave o codice
 	Version     string `json:"version"`
 	Change      string `json:"change"`
@@ -55,6 +59,8 @@ type GateRecorded struct {
 
 // ReleaseGate è lo stato del gate di una versione nell'ambiente di produzione.
 type ReleaseGate struct {
+	CheckID     string        `json:"check_id,omitempty"`
+	CheckStatus string        `json:"check_status,omitempty"` // evaluated | no_policy | unavailable
 	Production  bool          `json:"production"`
 	Installed   bool          `json:"installed"`
 	Application GateRef       `json:"application"`
@@ -73,14 +79,28 @@ type ReleaseGate struct {
 	CanOverride bool `json:"can_override,omitempty"`
 }
 
-// ReleaseGates risponde per un elenco di versioni (al massimo 60), nell'ordine dato; salta le versioni
-// che il gate lascia passare perché l'ambiente non ha regole.
+// ReleaseGates restituisce un esito per ogni check_id. I client precedenti,
+// senza identificativo, ricevono ancora soltanto le verifiche valutate.
 func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []ReleaseGateItem) ([]ReleaseGate, bool, error) {
 	if !actor.Has(PermRead) {
 		return nil, false, engine.ErrForbidden
 	}
-	if len(items) > 60 {
-		items = items[:60]
+	const maxChecks = 60
+	if len(items) > maxChecks {
+		return nil, false, engine.OutOfRange("items", 0, maxChecks, "massimo %d verifiche per richiesta", maxChecks)
+	}
+	seen := make(map[string]bool, len(items))
+	for _, it := range items {
+		if it.CheckID == "" {
+			continue
+		}
+		if len(it.CheckID) > 128 || strings.TrimSpace(it.CheckID) != it.CheckID {
+			return nil, false, engine.InvalidValue("check_id", "identificativo di verifica non valido")
+		}
+		if seen[it.CheckID] {
+			return nil, false, engine.Duplicate("check_id", "identificativo di verifica ripetuto")
+		}
+		seen[it.CheckID] = true
 	}
 	policies, err := loadPolicies(ctx, tx)
 	if err != nil {
@@ -108,12 +128,15 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return strings.HasPrefix(strings.ToLower(name), "prod")
 	}
+	active := func(p *GatePolicy) bool {
+		return p != nil && p.Mode != "off" && slices.ContainsFunc(p.Rules, func(r GateRule) bool { return r.Enabled })
+	}
 	pickEnv := func(want string) string {
 		if want != "" {
 			return want
 		}
 		for _, e := range environments {
-			if e.Production && policyFor(policies, e.Name) != nil {
+			if e.Production && active(policyFor(policies, e.Name)) {
 				return e.Name
 			}
 		}
@@ -122,18 +145,39 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	out := []ReleaseGate{}
 	for _, it := range items {
 		env := pickEnv(strings.TrimSpace(it.Environment))
-		if env == "" || strings.TrimSpace(it.Application) == "" || strings.TrimSpace(it.Version) == "" || policyFor(policies, env) == nil {
+		skip := func(status string) {
+			if it.CheckID != "" {
+				out = append(out, ReleaseGate{CheckID: it.CheckID, CheckStatus: status, Version: it.Version, Environment: env, Installed: it.Installed})
+			}
+		}
+		if strings.TrimSpace(it.Application) == "" || strings.TrimSpace(it.Version) == "" {
+			skip("unavailable")
 			continue
 		}
-		o, err := s.Evaluate(ctx, tx, actor, GateInput{Application: it.Application, Environment: env, Version: it.Version, Change: it.Change, Prova: true}, nil)
+		policy := policyFor(policies, env)
+		// Una decisione storica resta consultabile anche se le regole
+		// dell'ambiente sono state disattivate in seguito.
+		noPolicy := policy == nil || (it.CheckID != "" && !active(policy))
+		if env == "" || (noPolicy && (!it.Installed || it.CheckID == "")) {
+			skip("no_policy")
+			continue
+		}
+		// Stessa simulazione di Evaluate, con le regole lette una volta per il lotto.
+		input := GateInput{Application: it.Application, Service: it.Service, Environment: env, Version: it.Version, Change: it.Change, Prova: true}
+		gate, err := s.resolve(ctx, tx, actor, input, policies)
+		var o *GateOutcome
+		if err == nil {
+			o, err = s.evaluate(ctx, tx, actor, gate)
+		}
 		if err != nil {
 			var ve *engine.ValidationError
 			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+				skip("unavailable")
 				continue
 			}
 			return nil, false, err
 		}
-		g := ReleaseGate{Installed: it.Installed, Production: production(env), Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
+		g := ReleaseGate{CheckID: it.CheckID, CheckStatus: "evaluated", Installed: it.Installed, Production: production(env), Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
 			Blocked: o.Result == "fail" && !o.Overridden, Summary: o.Summary, Reasons: []GateReason{}}
 		for _, r := range o.Reasons {
 			if r.Status != "pass" {
@@ -144,11 +188,14 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			// Già in produzione: non si valuta «adesso» (la finestra di oggi non dice nulla su ciò che è già uscito).
 			// Vale la decisione registrata quando è stata installata; se non c'è, lo dice «accepted».
 			g.Blocked, g.Reasons = false, []GateReason{}
-			if g.Recorded, err = s.recordedDecision(ctx, tx, o.Application.ID, o.Environment, it.Version); err != nil {
+			if g.Recorded, err = s.recordedReleaseDecision(ctx, tx, o.Application.ID, o.Environment, it); err != nil {
 				return nil, false, err
 			}
 			if g.Recorded != nil {
 				g.Result = g.Recorded.Outcome
+			} else if noPolicy {
+				skip("no_policy")
+				continue
 			}
 		}
 		g.Accepted = acceptedBy(o, it.Installed, g.Recorded)
@@ -200,38 +247,46 @@ func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAcc
 	return nil
 }
 
-// decisionAtInstall sceglie le decisioni del gate ($1 applicazione, $2 ambiente, $3 versione) prese prima dell'ultima
-// installazione riuscita, con qualche minuto di scarto tra gli orologi: una domanda fatta dopo non dice niente su come
-// la versione è uscita. Senza installazione nota valgono tutte.
-const decisionAtInstall = `g.application_element_id::text = $1 and lower(g.environment) = lower($2) and lower(g.version) = lower($3)
-	and g.created_at <= coalesce((select max(d.started_at) + interval '10 minutes' from deployments_live d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.application_element_id = g.application_element_id and lower(e.name) = lower($2) and lower(d.version) = lower($3) and d.status = 'succeeded'), 'infinity'::timestamptz)`
-
-// recordedDecision è l'ultima decisione registrata dal gate per la versione nell'ambiente, con l'istante dell'ultima
-// installazione riuscita se c'è. Nessuna decisione: nil.
+// Il pannello generale dell'applicazione non seleziona un change o un servizio specifico.
 func (s *Service) recordedDecision(ctx context.Context, tx pgx.Tx, appID, env, version string) (*GateRecorded, error) {
+	return s.recordedReleaseDecision(ctx, tx, appID, env, ReleaseGateItem{Version: version})
+}
+
+// La decisione deve precedere l'ultima installazione riuscita, salvo uno
+// scarto fra orologi di dieci minuti. Una verifica puntuale distingue anche
+// un rilascio senza change da uno con change. Valgono gli alias dello stesso
+// change e le decisioni sull'intera applicazione (service_id nullo).
+func (s *Service) recordedReleaseDecision(ctx context.Context, tx pgx.Tx, appID, env string, it ReleaseGateItem) (*GateRecorded, error) {
 	var r GateRecorded
-	var change *string
-	err := tx.QueryRow(ctx, `select outcome, overridden, change_number, created_at from gate_decisions g
-		where `+decisionAtInstall+` order by created_at desc limit 1`, appID, env, version).Scan(&r.Outcome, &r.Overridden, &change, &r.At)
+	var scope *string
+	if it.CheckID != "" || it.Change != "" {
+		change := normChange(it.Change)
+		scope = &change
+	}
+	err := tx.QueryRow(ctx, `with matching_changes as (
+        select id, number, aliases from changes where number = $4 or $4 = any(aliases)
+    ), component as (
+        select id from services where lower(name) = lower($5)
+    ), deployment as (
+        select max(d.started_at) as installed_at from deployments_live d
+        join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+        where d.application_element_id::text = $1 and lower(e.name) = lower($2)
+          and d.version = $3 and d.status = 'succeeded'
+          and ($5 = '' or d.service_id in (select id from component))
+          and ($4::text is null or d.change_id is null or d.change_id in (select id from matching_changes))
+    )
+    select g.outcome, g.overridden, coalesce(g.change_number,''), coalesce(d.installed_at,g.created_at)
+    from gate_decisions g cross join deployment d
+    where g.application_element_id::text = $1 and lower(g.environment) = lower($2) and g.version = $3
+      and ($4::text is null or coalesce(g.change_number,'') = $4
+        or exists (select 1 from matching_changes c where c.number = g.change_number or g.change_number = any(c.aliases)))
+      and ($5 = '' or g.service_id is null or g.service_id in (select id from component))
+      and g.created_at <= coalesce(d.installed_at + interval '10 minutes', 'infinity'::timestamptz)
+    order by g.created_at desc limit 1`, appID, env, it.Version, scope, strings.TrimSpace(it.Service)).Scan(&r.Outcome, &r.Overridden, &r.Change, &r.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
-	}
-	if change != nil {
-		r.Change = *change
-	}
-	var started time.Time
-	err = tx.QueryRow(ctx, `select d.started_at from deployments_live d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.application_element_id::text = $1 and lower(e.name) = lower($2) and lower(d.version) = lower($3) and d.status = 'succeeded'
-		order by d.started_at desc limit 1`, appID, env, version).Scan(&started)
-	if err == nil {
-		r.At = started
-	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	return &r, nil

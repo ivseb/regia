@@ -249,12 +249,21 @@ export type GatePolicyVersion = {
 };
 
 /** Una versione di cui si chiede lo stato del gate di produzione (pagine «Rilasci»). */
-export type ReleaseGateItem = { application: string; version: string; change?: string; environment?: string; installed?: boolean };
+export type ReleaseGateItem = { check_id: string; application: string; service?: string; version: string; change?: string; environment?: string; installed?: boolean };
 /** Come si è andati avanti senza il via libera pieno: un override, il gate in avviso, la pipeline che non ha atteso. */
 export type GateAccepted = { how: "override" | "warn" | "ignored" | "no_decision"; by?: string; approved_by?: string[]; at?: string; reason?: string };
 /** La decisione registrata per una versione già installata: che cosa rispose il gate, per quale change, quando. */
 export type GateRecorded = { outcome: GateResult; overridden?: boolean; change?: string; at: string };
+export type ReleaseGateReply = ReleaseGate | {
+  check_id: string;
+  check_status: "unavailable" | "no_policy";
+  installed: boolean;
+  version: string;
+  environment: string;
+};
 export type ReleaseGate = {
+  check_id: string;
+  check_status: "evaluated";
   production: boolean;
   installed: boolean;
   application: GateRef;
@@ -303,7 +312,7 @@ export const gateApi = {
   deletePolicy: (env: string) => call<void>("DELETE", `/devsecops/gate/policies/${q(env)}`),
   saveApprovers: (approvers: GateApprover[]) => call<{ approvers: GateApprover[] }>("PUT", "/devsecops/gate/approvers", { approvers }),
   saveEvidenceMap: (items: EvidenceMapItem[]) => call<EvidenceConfig>("PUT", "/devsecops/gate/evidence-map", { items }),
-  releaseGates: (items: ReleaseGateItem[]) => call<{ items: ReleaseGate[]; can_configure: boolean }>("POST", "/devsecops/gate/release", { items }),
+  releaseGates: (items: ReleaseGateItem[]) => call<{ items: ReleaseGateReply[]; can_configure: boolean }>("POST", "/devsecops/gate/release", { items }),
   preview: (p: PreviewInput) => call<GateOutcome>("POST", "/devsecops/gate/preview", p),
   requestOverride: (decision: string, reason: string, hours?: number) =>
     call<OverrideView>("POST", "/devsecops/gate/overrides", { decision, reason, hours }),

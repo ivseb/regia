@@ -162,7 +162,7 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(items) == 0 {
 		return nil
 	}
-	list, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{MatrixFilter: MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}})
+	list, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{summaryOnly: true, MatrixFilter: MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}})
 	if err != nil {
 		return err
 	}
@@ -207,7 +207,8 @@ type CVEDetail struct {
 	// Fixes: le correzioni che dichiarano di correggere questa CVE, in qualunque servizio.
 	Fixes []FixItem `json:"fixes"`
 	// Operations: le ultime richieste «Prepara la correzione» per questa CVE.
-	Operations []OpItem `json:"operations"`
+	Operations         []OpItem                     `json:"operations"`
+	CampaignReferences map[string]CampaignReference `json:"campaign_references,omitempty"`
 }
 
 // closedBy scrive, per le vulnerabilità chiuse da sole, la versione in produzione al momento della
@@ -232,7 +233,7 @@ func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) err
 				join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 				left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
 				left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id
-				where d.service_id = $1 and e.is_production and d.status in ('succeeded', 'running') and d.started_at <= $2
+				where d.service_id = $1 and e.is_production and d.status='succeeded' and d.started_at <= $2
 				order by d.started_at desc limit 1`, k.svc, k.at).Scan(&ver, &chg)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
@@ -334,6 +335,28 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if err := vulnWhere(ctx, tx, d.Items); err != nil {
+		return nil, err
+	}
+	// L'anteprima della campagna ha lo stesso perimetro dell'apertura, anche
+	// quando la tabella mostra solo una pagina o un'applicazione.
+	if canSecure(actor) {
+		finds, err := loadCampaignFindings(ctx, tx, cve, "", now)
+		if err != nil {
+			return nil, err
+		}
+		d.CampaignReferences = map[string]CampaignReference{"": campaignReference(finds, now)}
+		byPackage := make(map[string][]campaignFinding)
+		for _, f := range finds {
+			key := strings.ToLower(f.pkg)
+			byPackage[key] = append(byPackage[key], f)
+		}
+		for _, pkg := range d.Packages {
+			if pkg != "" {
+				d.CampaignReferences[pkg] = campaignReference(byPackage[strings.ToLower(pkg)], now)
+			}
+		}
 	}
 	if err := s.closedBy(ctx, tx, d.Items); err != nil {
 		return nil, err
@@ -585,7 +608,9 @@ func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return PhaseStats{}, nil, err
 		}
 		ph := p.compute(now)
-		total := ph.Triage + ph.Fix + ph.Approval + ph.Release
+		// Il confronto usa gli istanti reali. La somma delle fasi arrotondate
+		// classificherebbe una chiusura a 48 ore e 1 minuto come puntuale.
+		total := p.closed.Sub(p.firstSeen).Hours()
 		add(all, ph, sev, total)
 		key := ""
 		if team != nil {

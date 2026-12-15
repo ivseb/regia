@@ -153,6 +153,9 @@ func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serv
 		return err
 	}
 	if newApp != "" {
+		if _, err := tx.Exec(ctx, "update services set intake_owner_id=null where id=$1 and intake_owner_id is not null", serviceID); err != nil {
+			return err
+		}
 		if err := unjoin(ctx, tx, actor, newApp); err != nil {
 			return err
 		}
@@ -480,9 +483,20 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, 0))
 		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = excluded.url, verdict = excluded.verdict,
 		checks = excluded.checks, at = excluded.at, target = excluded.target, pull_request = excluded.pull_request, received_at = now()
-		returning id::text, (xmax = 0)`,
+        where excluded.at >= check_runs.at and
+          (excluded.at,excluded.ref,excluded.url,excluded.verdict,excluded.checks,excluded.target,excluded.pull_request)
+          is distinct from (check_runs.at,check_runs.ref,check_runs.url,check_runs.verdict,check_runs.checks,check_runs.target,check_runs.pull_request)
+        returning id::text, (xmax = 0)`,
 		db.NewID(), ref.ID, commit, nullable(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), nullable(cleanURL(c.URL)), verdict, raw, at,
-		cleanRef(c.Target), max(c.PullRequest, 0)).Scan(&id, &inserted); err != nil {
+		cleanRef(c.Target), max(c.PullRequest, 0)).Scan(&id, &inserted); errors.Is(err, pgx.ErrNoRows) {
+		// Il vincolo e il lock del servizio serializzano i reinvii. Un esito tardivo non annulla il successivo.
+		var current string
+		if err := tx.QueryRow(ctx, `select id::text,verdict from check_runs where service_id=$1 and commit=$2 and run_id=$3`, ref.ID, commit, clip(c.RunID, 120)).Scan(&id, &current); err != nil {
+			return nil, err
+		}
+		return &Receipt{Kind: "check_run", ID: id, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID,
+			Summary: fmt.Sprintf("%s: esito invariato (%s)", short(commit), current)}, nil
+	} else if err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, "delete from check_runs_active where service_id = $1 and commit = $2 and run_id = $3", ref.ID, commit, clip(c.RunID, 120)); err != nil {
@@ -1057,22 +1071,27 @@ func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string
 	if err != nil || v == "" {
 		return err
 	}
-	var reports int
-	if err := tx.QueryRow(ctx, "select count(*) from vuln_reports where service_id = $1 and lower(version) = lower($2)", serviceID, v).Scan(&reports); err != nil || reports == 0 {
-		return err
-	}
-	// Con più produzioni (paesi, clienti, sedi) una vulnerabilità resta aperta finché gira in almeno una.
+	// Con più produzioni una segnalazione basta per riaprire, anche se
+	// un'altra sede non ha ancora un report. Per chiudere occorre invece
+	// una verifica della fonte originaria su ogni versione seguita.
+	// Durante un deploy resta valida anche la versione confermata prima
+	// dell'avvio, fino a quando il cambio si conclude.
 	_, err = tx.Exec(ctx, `
 		with versions as (
 			select lower($2::text) as v union select lower(run.version) from (`+envRunningSQL("d.service_id = $1")+`) run where run.is_production
+			union select lower(run.version) from (`+envRunningSQL("d.service_id = $1 and d.status = 'succeeded'")+`) run where run.is_production
 		), rep as (
-			select distinct on (lower(version), scanner) id from vuln_reports where service_id = $1 and lower(version) in (select v from versions)
-			order by lower(version), scanner, scanned_at desc
+			select distinct on (lower(version), scanner) id,lower(version) as v,scanner
+			from vuln_reports where service_id = $1 and lower(version) in (select v from versions)
+			order by lower(version), scanner, scanned_at desc,received_at desc,id desc
 		), cur as (
 			select distinct l.finding_id from vuln_report_findings l join rep on rep.id = l.report_id
+		), covered as (
+			select scanner from rep group by scanner having count(*)=(select count(*) from versions)
 		)
 		update findings f set status = case when exists (select 1 from cur where cur.finding_id = f.id) then 'open' else 'fixed' end
 		where f.service_id = $1 and f.category = 'vulnerability' and f.status in ('open', 'fixed')
+		  and (f.status = 'fixed' or f.source in (select scanner from covered))
 		  and (f.status = 'open') is distinct from exists (select 1 from cur where cur.finding_id = f.id)`, serviceID, v)
 	return err
 }

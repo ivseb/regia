@@ -309,6 +309,24 @@ func (s *Service) CheckEditable(ctx context.Context, tx pgx.Tx, el *Element) err
 	return s.ContentLocked(ctx, tx, el)
 }
 
+// ManualEditAccess verifica i vincoli della modifica manuale sul titolo e sul testo di un
+// elemento letto con Get. In diagnosi non prende lock e non registra interventi d’ufficio.
+// Le regole sui singoli campi rimangono valutate sui valori proposti durante la modifica.
+func (s *Service) ManualEditAccess(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) error {
+	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
+		return err
+	} else if !ok {
+		return ErrForbidden
+	}
+	if err := s.CheckEditable(ctx, tx, el); err != nil {
+		var ve *ValidationError
+		if !ActsAsAdmin(actor) || !errors.As(err, &ve) {
+			return err
+		}
+	}
+	return s.CheckRequesterLock(ctx, tx, actor, el)
+}
+
 // checkOpen: l'elemento non è chiuso né in approvazione.
 func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, el *Element) error {
 	if el.StateCategory == "done" || el.StateCategory == "cancelled" {

@@ -68,8 +68,13 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
   testing: ["test_case"],
 };
 
-/** Il modulo è acceso? Senza informazioni (versione vecchia del server) tutto è acceso. */
+/** Il profilo dedicato richiede sia la lettura CVE sia il modulo operativo. */
+export function cveOnly(me: Me | undefined | null): boolean {
+  return me?.active_tenant?.cve_only === true && me.active_tenant.modules?.devsecops !== false;
+}
+
 export function moduleOn(me: Me | undefined | null, key: ModuleKey): boolean {
+  if (cveOnly(me) && key !== "devsecops") return false;
   return me?.active_tenant?.modules?.[key] !== false;
 }
 
@@ -84,6 +89,10 @@ export function enterpriseOn(me: Me | undefined | null): boolean {
 
 /** La pagina è raggiungibile: il suo modulo, se c'è, è acceso. */
 export function pathOn(me: Me | undefined | null, path: string): boolean {
+  if (cveOnly(me)) {
+    const base = path.split(/[?#]/)[0];
+    return ["/devsecops/vulnerabilita", "/devsecops/ambienti", "/devsecops/applicazioni", "/configurazione/collegamenti", "/configurazione/vulnerabilita", "/profilo", "/notifiche", "/aiuto", "/e"].some(prefix => under(base, prefix));
+  }
   const m = moduleOfPath(path);
   return !m || moduleOn(me, m);
 }

@@ -7,7 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { crumbs } from "../../crumbs";
 import { tr, type Key } from "../../i18n/core";
 import { SEGNALI, pannelliApi, type Segnale } from "../../pannelliApi";
-import { PageHeader } from "../../shell";
+import { PipelineGuide } from "./PipelineGuide";
+import { cveOnly } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../ui";
 import { OP_KINDS, type OpKind } from "../../vulnOps";
 import { Dialog } from "../work-ui";
@@ -53,6 +55,7 @@ function UnSegnale({ s }: { s: Segnale }) {
 }
 
 export function CollegamentiPage() {
+  const focus = cveOnly(useMe().data);
   const [ev, setEv] = useState<Evento | null>(null);
   const q = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => pannelliApi.segnali() });
   const items = q.data?.items ?? [];
@@ -60,6 +63,7 @@ export function CollegamentiPage() {
     <>
       <PageHeader path={crumbs("configuration", "devsecops")} title={tr("pannelli.col.titolo")} aiuto={tr("pannelli.col.intro")} />
       <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-9 px-4 pb-24 md:px-7" data-testid="collegamenti">
+        <PipelineGuide items={items} refresh={()=>void q.refetch()} />
         <Sezione title={tr("pannelli.col.che_arriva")} note={tr("pannelli.col.che_arriva.nota")} testid="che-cosa-arriva">
           <ErrorNote error={q.error} />
           {q.isPending && <Loading className="pt-4" rows={4} />}
@@ -75,7 +79,7 @@ export function CollegamentiPage() {
               <tbody>
                 {items.map((s) => (
                   <tr key={s.service_id} data-testid={`segnali-${s.service}`}>
-                    <td className="intera"><NomeServizio name={s.service} app={s.application_ref} title={s.application} origin={s.origin} /><span className="block text-[13px] text-muted">{[s.provider && nomeProvider(s.provider), s.repository].filter(Boolean).join(", ")}</span></td>
+                    <td className="intera"><NomeServizio name={s.service} app={s.application_ref} title={s.application} origin={s.origin} /><span className="block text-[13px] text-muted">{[s.provider && nomeProvider(s.provider), s.repository].filter(Boolean).join(", ")}</span>{s.last_seen_at && <span className="block text-[12px] text-muted">{tr("adozione.real")} · {new Date(s.last_seen_at).toLocaleString()}</span>}</td>
                     {SEGNALI.map((k) => <td key={k} data-l={tr(`pannelli.col.seg.${k}`)}><UnSegnale s={s[k]} /></td>)}
                   </tr>
                 ))}
@@ -105,7 +109,7 @@ export function CollegamentiPage() {
             </tbody>
           </table>
         </Sezione>
-        <Sezione title={tr("pannelli.col.come")}>
+        {!focus && <><Sezione title={tr("pannelli.col.come")}>
           <div className="grid grid-cols-1 gap-x-9 gap-y-5 pt-4 md:grid-cols-3">
             <div><h3>{tr("pannelli.col.come.comando")}</h3><p className="mt-1 mb-0">{tr("pannelli.col.come.comando.t")}</p></div>
             <div><h3>{tr("pannelli.col.come.chiamata")}</h3><p className="mt-1 mb-0">{tr("pannelli.col.come.chiamata.t")}</p></div>
@@ -138,7 +142,7 @@ export function CollegamentiPage() {
             </tbody>
           </table>
           <p className="mt-3 mb-0 max-w-[90ch] text-[13.5px] text-muted">{tr("pannelli.col.azioni.fuori")} <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }}>{tr("pannelli.col.vai.azioni")}</Link></p>
-        </Sezione>
+        </Sezione></>}
       </div>
       {ev && (
         <Dialog title={tr(ev.quando)} onClose={() => setEv(null)} wide>

@@ -59,7 +59,7 @@ export function SimulaLayer({ me }: { me: Me }) {
   return (
     <>
       {me.impersonated_by && <SimulaBar me={me} />}
-      {open && <SimulaDialog preselect={open.member} />}
+      {open && !me.impersonated_by?.read_only && <SimulaDialog preselect={open.member} />}
     </>
   );
 }
@@ -75,10 +75,12 @@ function SimulaBar({ me }: { me: Me }) {
   // La barra è fissa in basso: la pagina lascia lo spazio, così l'ultima riga non resta coperta.
   useEffect(() => {
     document.documentElement.dataset.simula = "on";
+    if (by.read_only) document.documentElement.dataset.preview = "on";
     return () => {
       delete document.documentElement.dataset.simula;
+      delete document.documentElement.dataset.preview;
     };
-  }, []);
+  }, [by.read_only]);
   return (
     <div
       role="region"
@@ -90,15 +92,18 @@ function SimulaBar({ me }: { me: Me }) {
       <span className="flex w-full min-w-0 items-center gap-2.5 md:w-auto">
         <Avatar name={me.display_name} className="size-7 text-[11px]" />
         <span className="min-w-0 flex-1 text-[13px] leading-tight md:flex-none">
+          <strong className="block text-[12px]" data-testid="simula-modalita">
+            {by.read_only ? t("simula.preview") : t("simula.operational")}
+          </strong>
           <span className="text-muted">{t("simula.bar.as")}</span>{" "}
           <strong className="[overflow-wrap:anywhere]">{me.display_name}</strong>
           <span className="block truncate text-[12px] text-muted md:max-w-[340px]" data-testid="simula-barra-profili">{what}</span>
         </span>
       </span>
       <span className="flex w-full shrink-0 items-center gap-1.5 md:w-auto">
-        <button type="button" className="btn flex-1 justify-center py-1 md:flex-none" aria-haspopup="dialog" data-testid="simula-cambia" onClick={() => openSimula()}>
+        {!by.read_only && <button type="button" className="btn flex-1 justify-center py-1 md:flex-none" aria-haspopup="dialog" data-testid="simula-cambia" onClick={() => openSimula()}>
           {t("simula.bar.change")}
-        </button>
+        </button>}
         <button type="button" className="btn btn-primary flex-1 justify-center py-1 md:flex-none" disabled={stop.isPending} data-testid="simula-torna" onClick={() => stop.mutate()}>
           {t("simula.bar.back", { name: by.display_name.split(/\s+/)[0] || by.display_name })}
         </button>
@@ -236,7 +241,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (id: string) => void; isPending: boolean } }) {
+function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (input: { member_id: string; read_only: boolean }) => void; isPending: boolean } }) {
   const t = useT();
   const names = profileNames(p.profiles, p.bodies);
   return (
@@ -249,7 +254,11 @@ function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (id: strin
         <span className="text-[12.5px] text-muted">{p.last_login_at ? t("simula.card.lastLogin", { when: ago(p.last_login_at) }) : t("simula.card.neverLogin")}</span>
       </div>
       <div>
-        <button type="button" className="btn btn-primary touch-44" disabled={start.isPending || p.current} data-testid="simula-entra" onClick={() => start.mutate(p.member_id)}>
+        {!p.current && <button type="button" className="btn btn-primary touch-44" disabled={start.isPending} data-testid="simula-anteprima" onClick={() => start.mutate({ member_id: p.member_id, read_only: true })}>
+          {t("simula.preview")}
+        </button>}
+        {!p.current && <p className="my-2 text-[12.5px] text-muted">{t("simula.warning")}</p>}
+        <button type="button" className="btn touch-44" disabled={start.isPending || p.current} data-testid="simula-entra" onClick={() => start.mutate({ member_id: p.member_id, read_only: false })}>
           {p.current ? t("simula.current") : t("simula.enter", { name: p.display_name })}
         </button>
         {p.admin && !p.current && <p className="m-0 mt-1.5 text-[12.5px] text-muted">{t("simula.card.admin")}</p>}

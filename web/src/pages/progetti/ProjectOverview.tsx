@@ -1,3 +1,4 @@
+import { moduleOn } from "../../modules";
 // «Panoramica» del PM (replica/progetti.md §3 e §6): semaforo con i motivi, avanzamento, prossima milestone,
 // baseline, budget e margine; sotto, ciò che chiede attenzione. Tutti i numeri li calcola il server.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -33,6 +34,7 @@ const projectReports = reportsOf("project");
 export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
   const t = useT();
   const manageRisks = useCanManageRisks();
+  const enabled = useMe().data;
   const conflictText = useConflictText();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
@@ -66,7 +68,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     emptyBlocks.changes && t("progetti.overview.changes"),
     emptyBlocks.conflicts && t("progetti.fornitori.conflict.title"),
     emptyBlocks.waiting && t("progetti.fornitori.pending.title"),
-    emptyBlocks.risks && t("progetti.overview.risks"),
+    moduleOn(enabled, "grc") && emptyBlocks.risks && t("progetti.overview.risks"),
     emptyBlocks.roles && t("progetti.overview.roles"),
     emptyBlocks.byMode && t("progetti.overview.byMode"),
   ].filter(Boolean) as string[];
@@ -187,7 +189,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                 <WaitingList refKey={refKey} fallback={null} />
               </Block>
             )}
-            {!emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
+            {moduleOn(enabled, "grc") && !emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
               <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
             </Block>}
             {/* Se il semaforo li nomina già (con «Assegna») non si ripetono qui. */}
@@ -213,7 +215,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       )}
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}
       {/* I rischi si collegano anche prima di avere un piano: all'avvio del progetto servono già. */}
-      {empty && !emptyBlocks.risks && (
+      {empty && moduleOn(enabled, "grc") && !emptyBlocks.risks && (
         <Block title={t("progetti.overview.risks")}>
           <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
         </Block>
@@ -224,7 +226,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       <Details title={t("progetti.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
         <ProgramRow data={q.data} refKey={refKey} />
         {!empty && <HeadMore data={q.data} />}
-        {!empty && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
+        {!empty && moduleOn(enabled, "demand") && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
         {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
         {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
         {!empty && !emptyBlocks.byMode && (
@@ -303,7 +305,7 @@ function ProgramRow({ data, refKey }: { data: Overview; refKey: string }) {
 /** L12: il semaforo qui lo calcola il piano; lo status report lo scrive il responsabile. Se l'ultimo inviato dice altro, si legge. */
 function ReportNote({ refKey, signal }: { refKey: string; signal: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => projectReports.list(refKey), retry: false });
+  const q = useQuery({ queryKey: ["status-reports", refKey], enabled: moduleOn(useMe().data, "demand"), queryFn: () => projectReports.list(refKey), retry: false });
   const last = (q.data?.items ?? []).filter((r) => r.status === "submitted").sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
   if (!last) return null;
   const differs = (last.overall === "amber" && signal === "green") || (last.overall === "red" && signal !== "red") || (last.overall === "green" && (signal === "amber" || signal === "red"));
@@ -321,7 +323,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   // L2: un cancello in approvazione ferma il progetto anche se il piano è in regola.
   const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");
   const nm = n.next_milestone;
-  const b = n.budget;
+  const b = moduleOn(useMe().data, "demand") ? n.budget : undefined;
   return (
     <section aria-label={t("progetti.overview.signal")} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
@@ -646,7 +648,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
 /** Ultimi status report del progetto (passo 5): lo storico si apre dalla scheda «Stato». */
 function ReportsBlock({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => projectReports.list(refKey), retry: false });
+  const q = useQuery({ queryKey: ["status-reports", refKey], enabled: moduleOn(useMe().data, "demand"), queryFn: () => projectReports.list(refKey), retry: false });
   const items = q.data?.items ?? [];
   const sent = items.filter((r) => r.status === "submitted").slice(0, 3);
   const draft = items.some((r) => r.status === "draft");

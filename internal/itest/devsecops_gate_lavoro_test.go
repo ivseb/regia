@@ -126,6 +126,18 @@ func TestGateDoveSiLavora(t *testing.T) {
 	chg2 := e.rm.do("POST", "/api/v1/changes", map[string]any{"title": "Correzione urgente", "class": "Normale", "applications": []string{"SIN"}}, http.StatusCreated)
 	e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "5.0.0", "application": "SIN", "change": chg2["number"], "environment": "prod", "planned_for": "2026-12-10"}, http.StatusCreated)
 
+	t.Run("stessa applicazione, versione e ambiente, change con esiti opposti", func(t *testing.T) {
+		checks := []devsecops.ReleaseGateItem{
+			{CheckID: "approvato", Application: "SIN", Version: "4.1.0", Environment: "prod", Change: number},
+			{CheckID: "in-attesa", Application: "SIN", Version: "4.1.0", Environment: "prod", Change: chg2["number"].(string)},
+		}
+		got := chgList(e.rm.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": checks}, http.StatusOK)["items"])
+		if len(got) != 2 || chgObj(got[0])["check_id"] != "approvato" || chgObj(got[0])["result"] != "pass" || chgObj(got[0])["blocked"] != false ||
+			chgObj(got[1])["check_id"] != "in-attesa" || chgObj(got[1])["result"] != "fail" || chgObj(got[1])["blocked"] != true {
+			t.Fatalf("gate distinti per change: %v", got)
+		}
+	})
+
 	// L28: l'override si chiede anche dalla prova. Chi non può scrivere non lascia nemmeno la decisione.
 	prova := map[string]any{"application": "SIN", "environment": "prod", "version": "9.9.9"}
 	e.reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"prova": prova, "reason": "Provo"}, http.StatusForbidden)

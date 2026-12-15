@@ -72,6 +72,42 @@ func TestRiservatezza(t *testing.T) {
 		e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
 	}
 
+	file := e.ed.upload("/api/v1/elements/"+rKey+"/attachments", "sintesi.txt", []byte("prova accesso allegato"), "", http.StatusCreated)
+	download := "/api/v1/attachments/" + file["id"].(string) + "/content?download=1"
+	// La spiegazione disponibile all'amministratore segue l'API anche dopo le revoche.
+	path := "/api/v1/admin/object-access/" + rKey
+	lettore.do("GET", path, nil, http.StatusForbidden)
+	e.admin.do("GET", path+"?member_id=00000000-0000-0000-0000-0000000000aa", nil, http.StatusNotFound)
+	rows := e.list(e.admin.do("GET", path+"?q=lettore", nil, http.StatusOK)["items"])
+	if len(rows) != 1 || e.obj(rows[0])["member_id"] != lettore.member {
+		t.Fatalf("filtro inverso: %v", rows)
+	}
+	diagnose := func(u *user, read, write bool, contains string) {
+		t.Helper()
+		res := e.admin.do("GET", path+"?member_id="+u.member, nil, http.StatusOK)
+		items := e.list(res["items"])
+		if len(items) != 1 {
+			t.Fatalf("diagnosi: %v", res)
+		}
+		person := e.obj(items[0])
+		if e.obj(person["read"])["allowed"] != read || e.obj(person["write"])["allowed"] != write || e.obj(person["sign"])["allowed"] != false || e.obj(person["export"])["allowed"] != read {
+			t.Fatalf("diagnosi %s: %v", u.member, person)
+		}
+		raw, _ := json.Marshal(person["sources"])
+		if !strings.Contains(string(raw), contains) {
+			t.Fatalf("manca %s in %s", contains, raw)
+		}
+		fileStatus, _, fileBody := u.get(download)
+		if (fileStatus == http.StatusOK) != read || (strings.Contains(string(fileBody), "prova accesso allegato")) != read {
+			t.Fatalf("accesso file %s atteso %v, ottenuto %d", u.member, read, fileStatus)
+		}
+		status, _, _ := u.get("/api/v1/elements/" + rKey + "/requirements.csv")
+		if (status == http.StatusOK) != read {
+			t.Fatalf("CSV %s atteso accesso %v, ottenuto %d", u.member, read, status)
+		}
+	}
+	diagnose(lettore, true, false, "")
+	diagnose(altro, true, true, "")
 	// Prima: tutti vedono tutto. Il lettore segue la richiesta (per le notifiche).
 	lettore.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusOK)
 	lettore.do("PUT", "/api/v1/elements/"+rKey+"/watch", nil, http.StatusOK)
@@ -86,6 +122,10 @@ func TestRiservatezza(t *testing.T) {
 	if det["on"] != true || det["inherited"] != false || len(e.list(det["members"])) != 2 && len(e.list(det["members"])) != 1 {
 		t.Fatalf("stato dopo la marcatura: %v", det)
 	}
+	diagnose(lettore, false, false, "")
+	diagnose(altro, false, false, "")
+	diagnose(gruppo, true, false, "Comitato riservato")
+	diagnose(e.admin, true, true, "")
 	// La figlia eredita; l'elenco si cambia solo sulla radice.
 	cd := e.admin.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusOK)
 	if c := e.obj(cd["confidential"]); c["on"] != true || c["inherited"] != true || c["root_key"] != rKey {
@@ -230,6 +270,7 @@ func TestRiservatezza(t *testing.T) {
 	altro.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusOK)
 	altro.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusOK)
 	// Il gruppo è uscito dall'elenco.
+	diagnose(gruppo, false, false, "")
 	gruppo.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusNotFound)
 
 	// Audit e storia.

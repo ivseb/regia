@@ -41,6 +41,20 @@ In cima alla pagina di un rilascio pianificato c'è il riquadro **Prossimo passo
 3. **Si aspetta la versione.** Il riquadro dice quale versione e in quale ambiente. Il rilascio avanza da solo quando la pipeline la dichiara. Dove non c'è una pipeline, il release manager usa **Registra a mano**.
 4. **Il rilascio è arrivato.** **Prepara la certificazione** apre la certificazione del change.
 
+### Verificare le destinazioni del rilascio
+
+In **Rilasci → In esecuzione** leggi il contatore del gate accanto allo stato di installazione, anche quando il rilascio è chiuso. Regia verifica separatamente ogni combinazione di change, servizio, versione e ambiente dichiarato dalla pipeline. Se manca la destinazione, per l’anteprima cerca il primo ambiente di produzione con regole. Gli elementi ancora attesi dal piano e privi di una versione arrivata dalla pipeline restano nella tabella del piano.
+
+| Indicazione | Cosa fare |
+| --- | --- |
+| **In verifica** | Attendi le risposte. Un esito parziale può già contenere un blocco. |
+| **Verifica non disponibile** | Apri il rilascio per vedere quali destinazioni mancano. Usa **Riprova la verifica** per richiedere di nuovo i lotti in errore. Se manca l’applicazione o la versione, completa il collegamento o i dati della pipeline. |
+| **Senza regole attive** | Verifica con chi configura il gate se la destinazione dovrebbe avere regole. Questa destinazione resta fuori dal numero delle verifiche eseguite. |
+| **Senza decisione registrata** | La versione è già installata. Controlla se la pipeline ha richiesto il gate per il change, il servizio, la versione e l’ambiente visualizzati. |
+| **Bloccato dal gate** o **Con avvisi** | Apri il rilascio e leggi i motivi per la versione e l’ambiente interessati. Per le installazioni concluse controlla la decisione registrata o l’eventuale assenza di una decisione. |
+
+Per esempio, se la versione 1.0 è già installata in prod-a e deve ancora arrivare in prod-b, il pannello mostra la decisione storica per prod-a e l’anteprima per prod-b. Un blocco su prod-b rimane visibile anche se altre verifiche sono in corso. Il pannello divide automaticamente più di 60 verifiche in lotti. La consultazione e la riprova lasciano invariate autorizzazioni e decisioni della pipeline.
+
 ### Leggere il gate di un rilascio pianificato
 
 **Gate prima del rilascio** mostra l’effetto delle regole correnti sulla versione prevista per l’ambiente. Un avviso permette di procedere e lascia visibili i motivi. Per sapere se la versione è già installata, verifica lo stato del rilascio. Per le installazioni Regia distingue la decisione registrata al momento del rilascio dai dati mancanti.

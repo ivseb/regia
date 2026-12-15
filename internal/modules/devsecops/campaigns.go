@@ -210,6 +210,10 @@ type CampaignItem struct {
 	Package         string          `json:"package"`
 	Severity        string          `json:"severity"`
 	DueAt           time.Time       `json:"due_at"`
+	InitialDueAt    *time.Time      `json:"initial_due_at"`
+	ReferenceAt     *time.Time      `json:"reference_at"`
+	ReferenceDueAt  *time.Time      `json:"reference_due_at"`
+	ReferenceRule   *string         `json:"reference_rule"`
 	Overdue         bool            `json:"overdue"`
 	OwnerID         *string         `json:"owner_id"`
 	Owner           *string         `json:"owner"`
@@ -288,7 +292,7 @@ type CampaignDetail struct {
 	CanManage    bool             `json:"can_manage"`
 }
 
-const campaignCols = `c.id::text, c.number, c.title, c.cve, c.package, c.due_at, c.owner_id::text, om.display_name, c.status, cm.display_name, c.created_at,
+const campaignCols = `c.id::text, c.number, c.title, c.cve, c.package, c.due_at, c.initial_due_at, c.reference_at, c.reference_due_at, c.reference_rule, c.owner_id::text, om.display_name, c.status, cm.display_name, c.created_at,
 	c.closed_at, xm.display_name, c.close_note, c.recipe_id::text, c.upstream_service_id::text, us.name, c.upstream_package, c.upstream_version
 	from vuln_campaigns c
 	left join members om on om.tenant_id = c.tenant_id and om.id = c.owner_id
@@ -299,7 +303,7 @@ const campaignCols = `c.id::text, c.number, c.title, c.cve, c.package, c.due_at,
 func scanCampaign(row pgx.Row) (CampaignItem, *string, error) {
 	var c CampaignItem
 	var recipe *string
-	err := row.Scan(&c.ID, &c.Number, &c.Title, &c.CVE, &c.Package, &c.DueAt, &c.OwnerID, &c.Owner, &c.Status, &c.CreatedBy, &c.CreatedAt,
+	err := row.Scan(&c.ID, &c.Number, &c.Title, &c.CVE, &c.Package, &c.DueAt, &c.InitialDueAt, &c.ReferenceAt, &c.ReferenceDueAt, &c.ReferenceRule, &c.OwnerID, &c.Owner, &c.Status, &c.CreatedBy, &c.CreatedAt,
 		&c.ClosedAt, &c.ClosedBy, &c.CloseNote, &recipe, &c.UpstreamID, &c.Upstream, &c.UpstreamPackage, &c.UpstreamVersion)
 	c.Code = fmt.Sprintf("CMP-%d", c.Number)
 	return c, recipe, err
@@ -307,7 +311,7 @@ func scanCampaign(row pgx.Row) (CampaignItem, *string, error) {
 
 // campaignFindings: i finding della campagna, dal più grave. Contano quelli ancora aperti o
 // esclusi, e quelli chiusi da un mese prima dell'apertura in poi (chi ha già corretto conta).
-const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.severity, f.due_at
+const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.severity, f.due_at, f.first_seen, coalesce(f.package,'')
 	from findings f
 	where f.service_id is not null and f.severity <> 'info' and f.category = 'vulnerability'
 	  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)
@@ -317,8 +321,9 @@ const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.s
 	       or f.closed_at >= $3::timestamptz - interval '30 days' or f.first_seen >= $3::timestamptz)`
 
 type campaignFinding struct {
-	id, service, stage, severity string
-	due                          *time.Time
+	id, service, stage, severity, pkg string
+	first                             time.Time
+	due                               *time.Time
 }
 
 func loadCampaignFindings(ctx context.Context, tx pgx.Tx, cve, pkg string, since time.Time) ([]campaignFinding, error) {
@@ -328,7 +333,7 @@ func loadCampaignFindings(ctx context.Context, tx pgx.Tx, cve, pkg string, since
 	}
 	out := []campaignFinding{}
 	var f campaignFinding
-	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.service, &f.stage, &f.severity, &f.due}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.service, &f.stage, &f.severity, &f.due, &f.first, &f.pkg}, func() error {
 		out = append(out, f)
 		return nil
 	})
@@ -536,7 +541,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		t.State = t.Phase
 		switch t.Phase {
 		case TargetTodo, TargetInProgress, TargetReady, TargetUpstream:
-			if now.After(c.DueAt) {
+			if now.After(c.DueAt) || (t.DueAt != nil && now.After(*t.DueAt)) {
 				t.State = TargetLate
 			}
 		}
@@ -677,25 +682,34 @@ func (s *Service) CampaignDetail(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return &CampaignDetail{CampaignItem: c, Targets: targets, UpstreamInfo: up, CanManage: canSecure(actor)}, nil
 }
 
-// defaultDue: per le critiche l'orologio delle 48 ore; per le altre la scadenza più vicina dei
-// finding aperti (lo SLA); senza, due settimane.
-func (s *Service) defaultDue(ctx context.Context, tx pgx.Tx, cve, pkg string) (time.Time, error) {
-	now := s.now()
-	var sev *string
-	var due *time.Time
-	if err := tx.QueryRow(ctx, `select (array['info','low','medium','high','critical'])[max(array_position(array['info','low','medium','high','critical'], f.severity))],
-		min(f.due_at) filter (where f.stage in `+openStages+`)
-		from findings f where f.service_id is not null and f.category = 'vulnerability' and ($1 = '' or f.cve = $1 or $1 = any(f.aliases)) and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
-		  and f.stage in `+openStages, cve, pkg).Scan(&sev, &due); err != nil {
-		return now, err
+// Il termine di riferimento è indipendente dalla scadenza che sceglie chi apre.
+// Anche una proposta già scaduta deve restare tale. Il confronto a 48 ore è
+// operativo e non modifica lo SLA, la policy o lo stato della vulnerabilità.
+type CampaignReference struct {
+	At    time.Time `json:"at"`
+	DueAt time.Time `json:"due_at"`
+	Rule  string    `json:"rule"`
+}
+
+func campaignReference(finds []campaignFinding, now time.Time) CampaignReference {
+	var ref CampaignReference
+	for _, f := range finds {
+		switch f.stage {
+		case "open", "taken", "in_progress", "resolved":
+		default:
+			continue
+		}
+		if f.due != nil && (ref.Rule == "" || f.due.Before(ref.DueAt) || f.due.Equal(ref.DueAt) && ref.Rule != "sla") {
+			ref = CampaignReference{At: f.first, DueAt: *f.due, Rule: "sla"}
+		}
+		if due := f.first.Add(48 * time.Hour); f.severity == "critical" && (ref.Rule == "" || due.Before(ref.DueAt)) {
+			ref = CampaignReference{At: f.first, DueAt: due, Rule: "sample48"}
+		}
 	}
-	switch {
-	case sev != nil && *sev == "critical":
-		return now.Add(48 * time.Hour), nil
-	case due != nil && due.After(now):
-		return *due, nil
+	if ref.Rule == "" {
+		return CampaignReference{At: now, DueAt: now.Add(14 * 24 * time.Hour), Rule: "planning"}
 	}
-	return now.Add(14 * 24 * time.Hour), nil
+	return ref
 }
 
 // OpenCampaign apre una campagna (chi fa sicurezza).
@@ -716,21 +730,17 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		title = strings.TrimSpace(cve + " " + pkg)
 	}
 	now := s.now()
-	var due time.Time
+	finds, err := loadCampaignFindings(ctx, tx, cve, pkg, now)
+	if err != nil {
+		return nil, err
+	}
+	ref := campaignReference(finds, now)
+	due := ref.DueAt
 	if in.DueAt != nil {
 		due = in.DueAt.UTC()
 		if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
 			return nil, engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
 		}
-	} else {
-		var err error
-		if due, err = s.defaultDue(ctx, tx, cve, pkg); err != nil {
-			return nil, err
-		}
-	}
-	finds, err := loadCampaignFindings(ctx, tx, cve, pkg, now)
-	if err != nil {
-		return nil, err
 	}
 	open := 0
 	for _, f := range finds {
@@ -788,10 +798,10 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	id := db.NewID()
 	var number int
-	if err := tx.QueryRow(ctx, `insert into vuln_campaigns (tenant_id, id, number, title, cve, package, recipe_id, due_at, owner_id, upstream_service_id,
+	if err := tx.QueryRow(ctx, `insert into vuln_campaigns (tenant_id, id, number, title, cve, package, recipe_id, due_at, initial_due_at, reference_at, reference_due_at, reference_rule, owner_id, upstream_service_id,
 		upstream_package, upstream_version, created_by, created_at)
-		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_campaigns), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning number`,
-		id, title, cve, pkg, recipeID, due, nullable(owner), upID, clip(in.UpstreamPackage, 300), clip(in.UpstreamVersion, 120), nullable(actor.MemberID), now).
+		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_campaigns), $2, $3, $4, $5, $6, $6, $13, $14, $15, $7, $8, $9, $10, $11, $12) returning number`,
+		id, title, cve, pkg, recipeID, due, nullable(owner), upID, clip(in.UpstreamPackage, 300), clip(in.UpstreamVersion, 120), nullable(actor.MemberID), now, ref.At, ref.DueAt, ref.Rule).
 		Scan(&number); err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GateDelRilascio, useGateRilascio } from "./GateRilascio";
+import { detailChecks, gateCoverage } from "../releaseGateChecks";
 import { grantorNames, rilasciApi, type ReleaseDetail, type ReleaseItem, type VersionScan } from "../rilasciApi";
 import { tr } from "../i18n/core";
 import { changeLabel, NOTE_GROUPS, notesFileName, releaseName, releaseNotesMarkdown } from "../releaseNotes";
@@ -287,14 +288,9 @@ function Provenance({ d }: { d: ReleaseDetail }) {
 
 /** «Bloccato dal gate: perché» e chi ha accettato di andare avanti: in alto, subito dopo il prossimo passo. */
 function GateBox({ d }: { d: ReleaseDetail }) {
-  const r = d.release;
-  const p = d.plan;
-  const planned = !!p && p.status !== "released";
-  const app = planned ? (p!.application_key ?? p!.application_id ?? "") : (r.application_id ?? "");
-  const cancelled = planned && p!.status === "cancelled";
-  const q = useGateRilascio([{ application: app, version: planned ? p!.version : r.version, change: r.change_number ?? undefined, environment: (planned ? p!.environment : r.environment) || undefined, installed: !planned }], !cancelled);
-  if (!q.data) return null;
-  return <GateDelRilascio gates={q.data.items} canConfigure={q.data.can_configure} />;
+  const items = detailChecks(d);
+  const index = useGateRilascio(items);
+  return <GateDelRilascio coverage={gateCoverage(items, index)} summary />;
 }
 
 function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {

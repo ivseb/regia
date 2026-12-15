@@ -291,6 +291,7 @@ export type Statement = {
   can_revoke: boolean;
 };
 export type CVEDetail = CVERow & {
+  campaign_references?: Record<string, { at: string; due_at: string; rule: "sla" | "sample48" | "planning" }>;
   aliases: string[];
   items: Item[];
   statements: Statement[];

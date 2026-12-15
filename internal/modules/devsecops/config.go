@@ -221,6 +221,7 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 
 // ServiceInput associa un servizio a un'applicazione (vuoto = nessuna) e lo archivia o lo ripristina.
 type ServiceInput struct {
+	IntakeOwner *string `json:"intake_owner_id"`
 	Application *string `json:"application"` // codice, chiave o id; "" toglie l'associazione
 	Archived    *bool   `json:"archived"`    // true archivia, false ripristina; assente non cambia
 	Note        string  `json:"note"`        // nota facoltativa dell'archiviazione o del ripristino
@@ -237,6 +238,28 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
+	}
+	if in.IntakeOwner != nil {
+		if cur != nil || archivedAt != nil {
+			return nil, engine.InvalidValue("service", "il servizio non è più in attesa di associazione")
+		}
+		owner := strings.TrimSpace(*in.IntakeOwner)
+		var ok bool
+		if owner != "" {
+			if err := tx.QueryRow(ctx, `select exists(select 1 from members where id::text=$1 and status='active'
+       and member_type='standard' and (access_until is null or access_until>now()))`, owner).Scan(&ok); err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, engine.InvalidValue("intake_owner_id", "scegli un referente interno attivo")
+			}
+		}
+		if _, err := tx.Exec(ctx, "update services set intake_owner_id=$2 where id::text=$1", id, nullable(owner)); err != nil {
+			return nil, err
+		}
+		if err := auditEvent(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, map[string]any{"owner": owner}); err != nil {
+			return nil, err
+		}
 	}
 	if in.Archived != nil && *in.Archived != (archivedAt != nil) {
 		note := strings.TrimSpace(in.Note)

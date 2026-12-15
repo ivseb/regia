@@ -30,6 +30,8 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	push := func(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
 		return can(rbac.DevsecopsWrite, h)
 	}
+	mux.HandleFunc("POST /api/v1/devsecops/pipeline-checks", push(s.pipelineCheck))
+	mux.HandleFunc("GET /api/v1/devsecops/pipeline-checks", can(rbac.ElementRead, s.pipelineChecks))
 	mux.HandleFunc("POST /api/v1/devsecops/services", inTenant(s.dsoPushService))
 	mux.HandleFunc("POST /api/v1/devsecops/check-runs", push(s.dsoPushCheckRun))
 	mux.HandleFunc("POST /api/v1/devsecops/service-inventories", push(s.dsoPushInventory))
@@ -445,5 +447,33 @@ func (s *Server) dsoPushLifecycle(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
 		return s.dso.PushLifecycle(r.Context(), tx, actorOf(r, p), in.Lifecycle)
+	})
+}
+
+func (s *Server) pipelineCheck(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Environment string           `json:"environment"`
+		Version     string           `json:"version"`
+		Format      string           `json:"format"`
+		Service     contract.Service `json:"service"`
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		check, err := devsecops.CheckPipeline(r.Context(), tx, in.Service, in.Environment, in.Version, p.TokenID != "")
+		if err != nil {
+			return nil, err
+		}
+		if p.TokenID == "" {
+			return map[string]any{"validated": true, "recorded": false}, nil
+		}
+		return check, nil
+	})
+}
+func (s *Server) pipelineChecks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := devsecops.RecentPipelineChecks(r.Context(), tx)
+		return map[string]any{"items": items}, err
 	})
 }

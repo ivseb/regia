@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -125,4 +126,31 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 	if len(list(out["items"])) != 0 && len(list(out["items"])) != 1 {
 		t.Fatalf("risposta inattesa: %v", out)
 	}
+
+	t.Run("esiti espliciti e limite di 60", func(t *testing.T) {
+		const path = "/api/v1/devsecops/gate/release"
+		checks := make([]devsecops.ReleaseGateItem, 61)
+		for i := range checks {
+			checks[i] = devsecops.ReleaseGateItem{CheckID: fmt.Sprint(i), Application: "BOT", Environment: "qa", Version: "1.2.0"}
+		}
+		checks[0].Application, checks[0].Environment = "ASSENTE", "prod"
+		checks[58].Environment, checks[59].Environment, checks[60].Environment = "prod", "prod", "prod"
+		for _, count := range []int{59, 60} {
+			got := list(admin.do("POST", path, map[string]any{"items": checks[:count]}, http.StatusOK)["items"])
+			if len(got) != count || obj(got[0])["check_status"] != "unavailable" || obj(got[1])["check_status"] != "no_policy" {
+				t.Fatalf("copertura su %d verifiche, ricevute %d", count, len(got))
+			}
+			last := obj(got[count-1])
+			if last["check_id"] != fmt.Sprint(count-1) || last["check_status"] != "evaluated" || last["blocked"] != true {
+				t.Fatalf("ultima verifica su %d: %v", count, last)
+			}
+		}
+		admin.do("POST", path, map[string]any{"items": checks}, http.StatusUnprocessableEntity)
+		got := list(admin.do("POST", path, map[string]any{"items": checks[60:]}, http.StatusOK)["items"])
+		if len(got) != 1 || obj(got[0])["check_id"] != "60" || obj(got[0])["blocked"] != true {
+			t.Fatalf("blocco nel secondo lotto: %v", got)
+		}
+		checks[1].CheckID = checks[0].CheckID
+		admin.do("POST", path, map[string]any{"items": checks[:2]}, http.StatusUnprocessableEntity)
+	})
 }
