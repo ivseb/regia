@@ -36,8 +36,9 @@ test("dal lavoro alla versione e al consolidamento", async ({
   await expect(page.getByText(/Consolidato/).first()).toBeVisible();
   await page.goto("/rilasci");
   await page
-    .getByRole("button", { name: "Pianificazione", exact: true })
+    .getByRole("link", { name: "Pianificazione", exact: true })
     .click();
+  await expect(page).toHaveURL(/vista=pianificazione/);
   await page
     .getByRole("searchbox", { name: "Cerca versione, nome o applicazione" })
     .fill(version);
