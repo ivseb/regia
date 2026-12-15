@@ -95,6 +95,7 @@ export default {
   "guidaidea.q.handover": "Chi proverà questo caso e confermerà il risultato?",
   "guidaidea.q.ready": "Rileggiamola insieme",
   "guidaidea.boundary.tax": "Una polizza viene emessa a dicembre e pagata a gennaio. Quale data decide l’imposta?",
+  "guidaidea.boundary.commission": "Se una polizza viene annullata dopo il pagamento, come rettifichiamo la provvigione?",
   "guidaidea.boundary.payment": "Un pagamento viene registrato il giorno dopo. Quando mostriamo il premio come pagato?",
   "guidaidea.boundary.claims": "Il cliente riapre un sinistro già liquidato. Chi lo prende in carico?",
   "guidaidea.boundary.digital": "Il cliente inizia online e prosegue in agenzia. Da dove riparte?",

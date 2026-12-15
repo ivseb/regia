@@ -24,7 +24,7 @@ func verifyGuided(t *testing.T, admin, other *user, tenant, approved string) {
 	admin.do("POST", arc+"/relations", map[string]any{"type": "calls_api", "source": "SPO-T", "target": "POL-T"}, 201)
 	probe := admin.do("POST", base, map[string]any{"tenant": tenant, "text": "Aggiornare le provvigioni al rinnovo"}, 200)
 	results := probe["advice"].(map[string]any)["matches"].([]any)
-	if probe["advice"].(map[string]any)["scenario"] != "transfer" || len(results) != 2 || results[0].(map[string]any)["capability"] != "Ricalcolo provvigioni" || results[1].(map[string]any)["via"] != "POL-T" {
+	if probe["advice"].(map[string]any)["focus"] != "commission" || probe["advice"].(map[string]any)["scenario"] != "transfer" || len(results) != 2 || results[0].(map[string]any)["capability"] != "Ricalcolo provvigioni" || results[1].(map[string]any)["via"] != "POL-T" {
 		t.Fatalf("dipendenze: %v", results)
 	}
 	admin.do("DELETE", base+"/"+probe["id"].(string), map[string]any{"tenant": tenant, "revision": 1}, 204)
@@ -34,6 +34,22 @@ func verifyGuided(t *testing.T, admin, other *user, tenant, approved string) {
 		t.Fatalf("canali: %v", conflict)
 	}
 	admin.do("DELETE", base+"/"+probe["id"].(string), map[string]any{"tenant": tenant, "revision": 1}, 204)
+	for _, test := range []struct{ input, focus, next string }{
+		{"Cambiare le impostazioni del portale", "digital", "people"},
+		{"Polizza emessa a dicembre e incassata a gennaio, quale aliquota?", "tax", "boundary"},
+		{"Non cambiare la parte sinistri, concentriamoci sui consensi.", "data", "people"},
+		{"Escludiamo le provvigioni. Rivedere i recapiti.", "data", "people"},
+	} {
+		item := admin.do("POST", base, map[string]any{"tenant": tenant, "text": test.input}, 200)
+		hint := item["advice"].(map[string]any)
+		if hint["focus"] != test.focus || hint["next"] != test.next {
+			t.Fatalf("%s: %v", test.input, hint)
+		}
+		if test.focus == "data" && hint["matches"] != nil {
+			t.Fatalf("applicazione esclusa proposta: %v", hint)
+		}
+		admin.do("DELETE", base+"/"+item["id"].(string), map[string]any{"tenant": tenant, "revision": 1}, 204)
+	}
 	draft := admin.do("POST", base, idea, 200)
 	url := base + "/" + draft["id"].(string)
 	a := draft["advice"].(map[string]any)

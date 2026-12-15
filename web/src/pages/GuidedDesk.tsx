@@ -31,7 +31,7 @@ type Draft = {
   recent: { revision: number; author: string; at: string; field: Field | "invite" | "revoke" | "publish" | "portal"; text: string }[];
   advice: {
     scenario?: "channels" | "transfer" | "continuity";
-    focus: "tax" | "payment" | "claims" | "digital" | "data" | "general";
+    focus: "tax" | "commission" | "payment" | "claims" | "digital" | "data" | "general";
     clash: boolean;
     multi?: boolean;
     next: Point;

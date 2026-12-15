@@ -55,6 +55,16 @@ func guideTokens(text string) []string {
 	return terms
 }
 
+// Una frase che esclude esplicitamente un intervento non è una candidatura.
+// Conserviamo il testo originale nello storico e per la revisione umana.
+// Gli impatti registrati sul Demand hanno comunque precedenza.
+var guideExclusions = regexp.MustCompile(`(?i)\b(non (cambiare|modificare|toccare|coinvolgere)|escludiamo|escludere|nessuna modifica (a|su)|do not (change|modify|touch)|exclude)\b[^,;.!?\n]*`)
+var guideTaxWord = regexp.MustCompile(`\b(impost[ae]|taxes|tax)\b`)
+
+func guideScope(d *guidedDraft) string {
+	return guideExclusions.ReplaceAllString(strings.ToLower(guideContent(d)), " ")
+}
+
 var guideDelimiters = regexp.MustCompile(`[^\pL\pN_-]+`)
 
 func guideCatalog(ctx context.Context, tx pgx.Tx, text, request string) ([]guideMatch, error) {
@@ -115,7 +125,8 @@ var focusRules = []struct {
 	name  string
 	terms []string
 }{
-	{"tax", []string{"impost", "aliquot", "fiscal", "tassaz", "tax rate"}},
+	{"tax", []string{"aliquot", "fiscal", "tassaz", "tax rate"}},
+	{"commission", []string{"provvigion", "commissions"}},
 	{"payment", []string{"pagament", "incass", "quietanz", "premi", "payment"}},
 	{"claims", []string{"sinistr", "indennizz", "liquidaz", "claims"}},
 	{"digital", []string{"canal", "portale", "agenzi", "sportell", "portal"}},
@@ -124,6 +135,9 @@ var focusRules = []struct {
 
 func guideFocus(text string) string {
 	text = strings.ToLower(text)
+	if guideTaxWord.MatchString(text) {
+		return "tax"
+	}
 	for _, rule := range focusRules {
 		for _, term := range rule.terms {
 			if strings.Contains(text, term) {
@@ -155,7 +169,7 @@ func guideContent(d *guidedDraft) string {
 }
 
 func guideAnalyze(d *guidedDraft, matches []guideMatch, technical bool) guideAdvice {
-	text := strings.ToLower(guideContent(d))
+	text := guideScope(d)
 	result := guideAdvice{Focus: guideFocus(text), Next: "ready", Multi: len(matches) > 1}
 	// Il business riceve una domanda sul comportamento osservabile. Solo chi
 	// pianifica può vedere la relazione o l'impatto che la giustifica.
@@ -176,6 +190,9 @@ func guideAnalyze(d *guidedDraft, matches []guideMatch, technical bool) guideAdv
 	}
 	if result.Focus == "" {
 		for _, m := range matches {
+			if m.Via != "" {
+				continue
+			}
 			result.Focus = guideFocus(m.Capability + " " + m.App)
 			if result.Focus != "" {
 				break
@@ -196,7 +213,7 @@ func guideAnalyze(d *guidedDraft, matches []guideMatch, technical bool) guideAdv
 		return false
 	}
 	channelConflict := has("solo online", "solo web", "solo app") && has("anche in agenzia", "anche allo sportello")
-	result.Clash = d.Answers["boundary"] == "" && ((has("emission", "emess", "decorrenza") && has("incasso", "pagament", "pagat")) || channelConflict)
+	result.Clash = d.Answers["boundary"] == "" && ((has("emission", "emess", "decorrenza") && has("incass", "pagament", "pagat")) || channelConflict)
 	if result.Clash && channelConflict {
 		result.Focus = "digital"
 	}
@@ -231,7 +248,7 @@ func (s *Server) guidedContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 	var matches []guideMatch
 	if arch {
 		var err error
-		matches, err = guideCatalog(ctx, tx, guideContent(d), d.RequestID)
+		matches, err = guideCatalog(ctx, tx, guideScope(d), d.RequestID)
 		if err != nil {
 			return err
 		}

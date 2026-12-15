@@ -95,6 +95,7 @@ export default {
   "guidaidea.q.handover": "Who will try this case and confirm the result?",
   "guidaidea.q.ready": "Let’s review it",
   "guidaidea.boundary.tax": "A policy is issued in December and paid in January. Which date determines the tax?",
+  "guidaidea.boundary.commission": "If a policy is cancelled after payment, how should the commission be adjusted?",
   "guidaidea.boundary.payment": "A payment is recorded a day later. When should the premium appear as paid?",
   "guidaidea.boundary.claims": "A customer reopens a settled claim. Who handles it?",
   "guidaidea.boundary.digital": "A customer starts online and continues at a branch. Where do they resume?",
