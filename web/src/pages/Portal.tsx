@@ -395,11 +395,13 @@ export function PortalNew({ type, draftId }: { type?: string; draftId?: string }
  * appena salvata dal modulo, non la fa ricomparire.
  */
 function PortalStart({ entry: found, portal, draftId, asked }: { entry: EntryView; portal: Portal; draftId?: string; asked?: PortalDraft }) {
-  const [choose, setChoose] = useState(() => !draftId && portal.drafts.some((d) => d.entry === found.key));
+  // L'elenco iniziale può essere già superato (invio o eliminazione in un'altra
+  // scheda). Una bozza nata durante la compilazione non deve mai smontare il modulo.
+  const [initial, setInitial] = useState(() => new Set(draftId ? [] : portal.drafts.filter(d => d.entry === found.key).map(d => d.id)));
   // Nel portale non si chiedono i campi obbligatori solo per le fasi interne (es. il piano di rilascio).
   const entry = portalEntry(found);
-  const open = portal.drafts.filter((d) => d.entry === entry.key);
-  if (choose && open.length > 0) return <ResumeOrNew entry={entry} drafts={open} onNew={() => setChoose(false)} />;
+  const open = portal.drafts.filter(d => d.entry === entry.key && initial.has(d.id));
+  if (open.length > 0) return <ResumeOrNew entry={entry} drafts={open} onNew={() => setInitial(new Set())} />;
   return <Wizard entry={entry} portal={portal} draft={asked} />;
 }
 
