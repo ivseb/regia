@@ -612,7 +612,7 @@ func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Act
 		from fix_overrides o join services sv on sv.tenant_id = o.tenant_id and sv.id = o.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join fix_attempts fa on fa.tenant_id = o.tenant_id and fa.id = o.opened_by
-		where o.closed_at is null order by o.opened_at limit 500`, s.now())
+		where o.closed_at is null order by o.opened_at, o.service_id, o.package`, s.now())
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-import { usePages } from "../../components/Pages";
+import { useFilteredPages,usePages } from "../../components/Pages";
 // DevSecOps, «Sviluppo» (/devsecops/sviluppo): una riga per ogni ramo o pull request attiva, con la
 // pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/development.go).
 // L'altra vista sono gli aggiornamenti proposti dai robot e le immagini da ricostruire. Si seguono i rami,
@@ -196,11 +196,13 @@ const MOTORE: Record<string, () => string> = { renovate: () => "Renovate", depen
 
 function VistaAggiornamenti({ app }: { app: string }) {
   const q = useQuery({ queryKey: ["pannelli", "aggiornamenti", app], queryFn: () => pannelliApi.aggiornamenti({ application: app }), placeholderData: keepPreviousData });
+  const pager=useFilteredPages(q.data?.items??[],u=>[u.service,u.application_ref,...u.items.map(i=>i.title)],25,-1,app);
   const d = q.data;
   if (!d) return q.error ? <ErrorNote error={q.error} /> : <Loading rows={4} />;
   return (
     <>
       <Sezione title={tr("pannelli.svi.agg.titolo")} note={tr("pannelli.svi.agg.nota")}>
+        {pager.controls}
         {d.items.length === 0 ? (
           <p className="mt-4 mb-0 text-muted">{tr("pannelli.svi.agg.vuoto")}</p>
         ) : (
@@ -215,7 +217,7 @@ function VistaAggiornamenti({ app }: { app: string }) {
               </tr>
             </thead>
             <tbody>
-              {d.items.map((u) => (
+              {pager.items.map((u) => (
                 <tr key={u.service_id}>
                   <td className="intera">
                     <NomeServizio name={u.service} app={u.application_ref} />

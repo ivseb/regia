@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Configurazione → Vulnerabilità → Azioni consentite (DevSecOps, passo 4; internal/modules/devsecops/ops.go):
 // il catalogo delle azioni che Regia può avviare nel CI, fuori produzione. Per ognuna la sicurezza
 // fissa il motore, il file del workflow e il ramo, imposta la credenziale di avvio (che non torna
@@ -111,6 +112,9 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
   const nuovi = daApprovare(a.files, a.approved);
   const errori = a.files.filter((f) => f.error);
   const senzaFile = a.files.filter((f) => f.missing);
+  const approvals=useFilteredPages(nuovi,n=>[n.sha,...n.services],20);
+  const missing=useFilteredPages(senzaFile,f=>[f.service],20);
+  const errors=useFilteredPages(errori,f=>[f.service,f.error],20);
   return (
     <li className="flex flex-col gap-3 border border-hair px-3 py-3 md:px-4" data-testid="azione-consentita" data-stato={a.state}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -152,7 +156,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
       {nuovi.length > 0 && (
         <div className="flex flex-col gap-1.5" data-testid="da-approvare">
           <span className="label text-muted">{tr("vulnerabilita.op.azione.da_approvare")}</span>
-          {nuovi.map((n) => (
+          {approvals.controls}
+          {approvals.items.map((n) => (
             <span key={n.sha} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
               <span className="font-mono font-semibold" title={n.sha}>{shaBreve(n.sha)}</span>
               <span className="text-muted">{n.services.join(", ")}</span>
@@ -171,7 +176,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
       {senzaFile.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3" data-testid="senza-file">
           <span className="label text-muted">{tr("vulnerabilita.op.azione.senza_file")}</span>
-          <span className="text-[12.5px] font-medium">{senzaFile.map((f) => f.service).join(", ")}</span>
+          {missing.controls}
+          <span className="text-[12.5px] font-medium">{missing.items.map((f) => f.service).join(", ")}</span>
           <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.azione.senza_file_spiega", { file: a.workflow, ramo: a.ref })}</span>
         </div>
       )}
@@ -179,7 +185,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
       {errori.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-danger pl-3" data-testid="non-letti">
           <span className="label text-danger">{tr("vulnerabilita.op.azione.non_letti")}</span>
-          {errori.map((f) => <span key={f.service_id} className="text-[12.5px] break-words"><span className="font-medium">{f.service}</span>: <span className="text-muted">{f.error}</span></span>)}
+          {errors.controls}
+          {errors.items.map((f) => <span key={f.service_id} className="text-[12.5px] break-words"><span className="font-medium">{f.service}</span>: <span className="text-muted">{f.error}</span></span>)}
           <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.azione.non_letti_spiega")}</span>
         </div>
       )}

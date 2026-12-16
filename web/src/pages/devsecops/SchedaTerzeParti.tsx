@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Scheda del software di terze parti nella pagina dell'applicazione (origine «third_party»: Frigate,
 // Gitea… installati da un repository infrastrutturale). Tre domande, in quest'ordine:
 // «Sono aggiornato?» (versione che gira e aggiornamenti in attesa di Renovate), «Cosa risolvo
@@ -111,6 +112,7 @@ function Aggiornamento({ u, withService }: { u: TPUpdate; withService: boolean }
 }
 
 function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; title: string }) {
+  const pager=useFilteredPages(d.updates,u=>[u.service,u.title],20,-1,refKey);
   return (
     <section className="flex flex-col gap-3" data-testid="terzeparti-aggiornato">
       <SectionTitle>{tr("applicazione.terzeparti.aggiornato.titolo")}</SectionTitle>
@@ -118,11 +120,12 @@ function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; 
       {d.can_join && d.services.length > 0 && <RiunisciProdotto refKey={refKey} title={title} />}
       <div className="flex flex-col gap-1">
         <span className="label text-muted">{tr("applicazione.terzeparti.aggiornato.in_attesa")}</span>
+        {pager.controls}
         {d.updates.length === 0 ? (
           <p className="m-0 text-muted">{tr("applicazione.terzeparti.aggiornato.nessuno")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
-            {d.updates.map((u) => <Aggiornamento key={u.id} u={u} withService={d.services.length > 1} />)}
+            {pager.items.map((u) => <Aggiornamento key={u.id} u={u} withService={d.services.length > 1} />)}
           </ul>
         )}
         {d.services.map((s) => <CercaAggiornamenti key={s.id} servizio={s.id} nome={d.services.length > 1 ? s.name : undefined} />)}

@@ -60,7 +60,7 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if c.Groups, err = list("select id::text, name from groups order by name"); err != nil {
 		return nil, err
 	}
-	if c.Members, err = list("select id::text, display_name from members where status = 'active' order by display_name limit 500"); err != nil {
+	if c.Members, err = list("select id::text, display_name from members where status = 'active' order by display_name,id"); err != nil {
 		return nil, err
 	}
 	if c.Roles, err = list("select key, name from stakeholder_roles order by name"); err != nil {

@@ -322,7 +322,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where $1::timestamptz is not null and $2::date is not null and "+where+` and f.cve = $3
 		order by case when f.stage in `+openStages+` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
-		f.due_at nulls last, ae.title nulls last limit 500`, common...)
+		f.due_at nulls last, ae.title nulls last,f.id`, common...)
 	if err != nil {
 		return nil, err
 	}
@@ -576,7 +576,7 @@ func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	where, args := fl.where(2, actor.MemberID, true, now, 0)
 	rows, err := tx.Query(ctx, "select "+phaseCols+`, f.team_id::text, coalesce(t.name, ''), f.severity `+vulnFrom+` where `+where+`
 		and f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'
-		order by f.closed_at desc limit 5000`, append([]any{now}, args...)...)
+		order by f.closed_at desc,f.id`, append([]any{now}, args...)...)
 	if err != nil {
 		return PhaseStats{}, nil, err
 	}
@@ -643,8 +643,5 @@ func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		teams = append(teams, stats(k, byTeam[k]))
 	}
 	sort.SliceStable(teams, func(i, j int) bool { return teams[i].Count > teams[j].Count })
-	if len(teams) > 25 {
-		teams = teams[:25]
-	}
 	return stats("", all), teams, nil
 }

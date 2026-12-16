@@ -240,7 +240,7 @@ func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfi
 	}
 	crows, err := tx.Query(ctx, `select e.ref, e.title from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'control'
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number limit 500`)
+		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number,e.id`)
 	if err != nil {
 		return nil, err
 	}

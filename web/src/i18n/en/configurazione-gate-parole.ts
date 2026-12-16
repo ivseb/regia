@@ -2,6 +2,10 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-gate-parole";
 
 export default {
+  "configurazione.gate.param.k.require_digest": "require SHA-256 digest",
+  "configurazione.gate.param.k.sources": "required scanners",
+  "configurazione.gate.param.k.require_commit": "require service and commit",
+
   "configurazione.gate.param.yes": "yes",
   "configurazione.gate.param.no": "no",
   "configurazione.gate.param.none": "none",

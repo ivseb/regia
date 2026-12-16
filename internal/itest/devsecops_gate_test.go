@@ -566,6 +566,33 @@ func TestGateRilascio(t *testing.T) {
 		if obj(list(pv["reasons"])[0])["status"] != "fail" {
 			t.Fatalf("mancano fonte e impronta: %v", pv)
 		}
+		t.Run("evidenze", func(t *testing.T) {
+			good := "sha256:" + strings.Repeat("a", 64)
+			different := "sha256:" + strings.Repeat("b", 64)
+			scan := func(scanner, version, digest string, age int) {
+				push("vuln-reports", map[string]any{"service": svc, "version": version, "scanner": scanner, "scanned_at": now().Add(-time.Duration(age) * time.Hour).Format(time.RFC3339), "digest": digest, "vulnerabilities": []any{}}, http.StatusAccepted)
+			}
+			preview := func(version, digest, want, why string) {
+				r := admin.do("POST", base+"gate/preview", map[string]any{"application": "ORD", "environment": "prod", "service": "orders-api", "version": version, "digest": digest, "policy": strict}, http.StatusOK)
+				msg := obj(list(r["reasons"])[0])["message"].(string)
+				if r["result"] != want || !strings.Contains(msg, why) {
+					t.Errorf("dati %s atteso %s %s, ottenuto %v", version, want, why, r)
+				}
+
+			}
+			scan("grype", "test-ok", good, 1)
+			preview("test-ok", good, "fail", "trivy")
+			scan("trivy", "test-ok", good, 1)
+			preview("test-ok", good, "pass", "")
+			preview("test-ok", "", "fail", "impronta")
+			preview("test-ok", different, "fail", "diversa")
+			scan("grype", "test-stale", good, 48)
+			scan("trivy", "test-stale", good, 2)
+			preview("test-stale", good, "fail", "oltre il limite")
+			scan("grype", "test-mixed", good, 3)
+			scan("trivy", "test-mixed", different, 1)
+			preview("test-mixed", good, "fail", "diversa")
+		})
 		for i, status := range []string{"failed", "failed", "succeeded"} {
 			item := map[string]any{"service": svc, "environment": "prod", "version": "1.4.0", "status": status, "at": now().Add(time.Duration(i-3) * time.Minute).Format(time.RFC3339)}
 			if i == 2 {
@@ -593,7 +620,47 @@ func TestGateRilascio(t *testing.T) {
  from (select *,case when name='extra-605' then 'fail' else 'pass' end res from services where tenant_id=$1 and name like 'extra-%') x`, ten.TenantID, appID); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("copertura", func(t *testing.T) {
+			if _, err := d.Owner.Exec(ctx, `with a as (insert into ops_actions(tenant_id,kind,name,engine,workflow,ref) values($1,'rescan','Prova inventario','simulated','test.yml','main') returning id)
+  insert into ops_file_states(tenant_id,action_id,service_id,sha,checked_at)
+  select $1,a.id,s.id,repeat('a',40),now() from a cross join services s where s.tenant_id=$1 and s.name like 'extra-%'`, ten.TenantID); err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, row := range list(view("ops/catalog")["items"]) {
+				x := obj(row)
+				if x["name"] == "Prova inventario" {
+					found = len(list(x["files"])) >= 605 && x["blocked"].(float64) >= 605
+				}
+			}
+			if !found {
+				t.Fatal("azioni da approvare troncate")
+			}
+			if _, err := d.Owner.Exec(ctx, `insert into findings(tenant_id,fingerprint,source,cve,severity,application_element_id,service_id,package,first_seen,last_seen)
+  select $1,'multi-'||s.name,'grype','CVE-2026-92929','critical',$2,s.id,'test',$3::timestamptz-interval '1 hour',$3 from services s where s.tenant_id=$1 and s.name like 'extra-%'`, ten.TenantID, appID, now()); err != nil {
+				t.Fatal(err)
+			}
+			if n := len(list(view("vuln/cves/CVE-2026-92929")["items"])); n < 605 {
+				t.Fatalf("dettaglio CVE incompleto %d", n)
+			}
+			if _, err := d.Owner.Exec(ctx, `insert into findings(tenant_id,fingerprint,source,cve,severity,application_element_id,service_id,package,first_seen,last_seen,stage,closed_at)
+  select $1,'closed-'||i,'grype','CVE-2026-93939','critical',$2,(select id from services where tenant_id=$1 and name='extra-1'),'test',$3::timestamptz-interval '1 hour',$3,'closed',$3 from generate_series(1,5001) i`, ten.TenantID, appID, now()); err != nil {
+				t.Fatal(err)
+			}
+			if n := obj(view("vuln/dashboard")["phases"])["count"].(float64); n < 5001 {
+				t.Fatalf("chiusure mancanti %.0f", n)
+			}
+		})
 		pg := view("gate/decisions?view=portfolio&limit=20")
+		visible := false
+		for _, item := range list(pg["items"]) {
+			if obj(item)["service"] == "extra-605" {
+				visible = true
+			}
+		}
+		if !visible {
+			t.Fatal("blocco precedente ai limiti storici non visibile")
+		}
 		if obj(pg["page"])["total"].(float64) < 605 || obj(pg["page"])["blocks"].(float64) < 1 || len(list(pg["items"])) < 20 {
 			t.Fatalf("gruppi: %v", pg["page"])
 		}

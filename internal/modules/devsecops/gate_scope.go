@@ -66,7 +66,7 @@ func (g *gateCtx) reportIssues(ctx context.Context, tx pgx.Tx, p vulnParams, ver
 		if at.After(g.now.Add(time.Minute)) {
 			problems[id] = append(problems[id], source+" · data futura")
 		} else if p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
-			problems[id] = append(problems[id], fmt.Sprintf("%s · analisi più vecchia di %d giorni", source, p.MaxAgeDays))
+			problems[id] = append(problems[id], fmt.Sprintf("%s · analisi oltre il limite di %d ore", source, p.MaxAgeDays*24))
 		}
 		if (p.RequireDigest || g.in.Digest != "" && digest != "") && !strings.EqualFold(digest, g.in.Digest) {
 			problems[id] = append(problems[id], source+" · impronta mancante o diversa")

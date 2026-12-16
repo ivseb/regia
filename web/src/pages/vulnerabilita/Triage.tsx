@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Triage delle vulnerabilità (dichiarazioni VEX; internal/modules/devsecops/vulnvex.go): il modulo
 // «Triage: ci riguarda?», l'elenco delle dichiarazioni di una CVE con il ritiro e il registro di
 // tutte le dichiarazioni. Una dichiarazione vale anche per i report che arriveranno, fino alla scadenza.
@@ -222,6 +223,7 @@ export function StatementsRegistry() {
   const [revoking, setRevoking] = useState<Statement | null>(null);
   const q = useQuery({ queryKey: ["vuln", "statements", state], queryFn: () => vulnApi.statements("", state) });
   const items = q.data?.items ?? [];
+  const pager=useFilteredPages(items,x=>[x.cve,x.package,x.application,x.application_key,x.code],25,-1,state);
   const title = tr("vulnerabilita.registro.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
@@ -233,9 +235,10 @@ export function StatementsRegistry() {
       }>{title}</SectionTitle>
       <ErrorNote error={q.error} />
       {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg}</p>}
+      {pager.controls}
       {q.data && items.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilita.registro.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((st) => <StatementLine key={st.id} st={st} onRevoke={setRevoking} showCve />)}
+        {pager.items.map((st) => <StatementLine key={st.id} st={st} onRevoke={setRevoking} showCve />)}
       </ul>
       {revoking && <RevokeDialog st={revoking} onClose={() => setRevoking(null)} onDone={(m) => { setRevoking(null); setMsg(m); }} />}
     </section>

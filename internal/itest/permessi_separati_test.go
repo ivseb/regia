@@ -57,7 +57,7 @@ func TestPermessiSeparati(t *testing.T) {
 	// Il responsabile dei requisiti non apre i processi.
 	req.do("GET", "/api/v1/processes", nil, http.StatusForbidden)
 
-	// DevSecOps: soglie DORA di chi ha devsecops.admin (anche per implicazione).
+	// DevSecOps: soglie DORA di chi ha devsecops.admin o amministra il tenant.
 	settings := e.admin.do("GET", "/api/v1/devsecops/dora/settings", nil, http.StatusOK)
 	for _, u := range []*user{dso, e.admin} {
 		u.do("PUT", "/api/v1/devsecops/dora/settings", settings, http.StatusOK)

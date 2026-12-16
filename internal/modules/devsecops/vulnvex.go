@@ -136,7 +136,7 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	case "revoked":
 		where += " and st.revoked_at is not null"
 	}
-	return s.statements(ctx, tx, actor, where+" order by st.number desc limit 500", args...)
+	return s.statements(ctx, tx, actor, where+" order by st.number desc", args...)
 }
 
 func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor, tail string, args ...any) ([]Statement, error) {

@@ -2,6 +2,10 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.gate.param.k.require_digest": "richiedi impronta SHA-256",
+  "configurazione.gate.param.k.sources": "scanner obbligatori",
+  "configurazione.gate.param.k.require_commit": "richiedi servizio e commit",
+
   "configurazione.gate.param.yes": "sì",
   "configurazione.gate.param.no": "no",
   "configurazione.gate.param.none": "nessuno",

@@ -34,8 +34,7 @@ const (
 //   - tutto il resto (stage-gate delle richieste, fasi e change request dei progetti):
 //     process.admin.
 //
-// I permessi nuovi valgono anche per chi ha quelli di prima (rbac.Expand): process.admin
-// porta requirements.admin, architecture.write porta devsecops.admin.
+// process.admin include requirements.admin. La configurazione di DevSecOps è una delega distinta.
 func AdminPerm(stage, subject, typeKey string) string {
 	switch {
 	case stage == "@budget" || stage == "@budget_transfer" || subject == "budget" || subject == "budget_transfer":

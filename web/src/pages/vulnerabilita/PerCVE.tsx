@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Vista per CVE (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go). Nelle ondate (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
@@ -167,6 +168,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
   const q = useQuery({ queryKey: ["vuln", "cve", cve], queryFn: () => vulnApi.cve(cve) });
   const [msg, setMsg] = useState("");
   const d = q.data && only ? { ...q.data, operations: [] } : q.data;
+  const pager=useFilteredPages(d?.items??[],x=>[x.application,x.application_key,x.service,x.package,x.version,x.stage_name],25,-1,cve);
   const e = testoEpss(d?.epss);
   return (
     <div className="flex flex-col gap-4 border-t border-hair bg-sel/40 px-3 py-3 md:px-4" data-testid="dettaglio-cve">
@@ -186,6 +188,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
           <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.cve.colpite")}>
             <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
+            {pager.controls}
             {/* Sotto i 768 px ogni applicazione è una riga-scheda (L42): date e nomi non si spezzano su cinque colonne. */}
             <div className="md:overflow-x-auto">
               <table className="block w-full border-collapse text-[12.5px] md:table">
@@ -199,7 +202,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                   </tr>
                 </thead>
                 <tbody className="block md:table-row-group">
-                  {d.items.map((it) => (
+                  {pager.items.map((it) => (
                     <tr key={it.id} className="block border-b border-hair py-2 align-top md:table-row md:py-0" data-testid="cve-applicazione">
                       <td className="block py-0.5 md:table-cell md:py-2 md:pr-3">
                         {it.application_key ? (

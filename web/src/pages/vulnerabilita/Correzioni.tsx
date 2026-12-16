@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/fixes.go e fixview.go): il
 // correttore del CI manda il resoconto di un tentativo, la politica lo trasforma in un verdetto
 // verde, giallo o rosso con i motivi, Regia ricontrolla sulla scansione e sullo SBOM della nuova
@@ -444,9 +445,11 @@ function WithdrawDialog({ d, onClose, onDone }: { d: FixDetail; onClose: () => v
 function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
   const q = useQuery({ queryKey: ["vuln", "override-debts"], queryFn: vulnApi.overrideDebts });
   const items = q.data?.items ?? [];
+  const pager=useFilteredPages(items,x=>[x.service,x.package,x.application,x.application_key],25);
   const title = tr("vulnerabilita.fx.debito.titolo");
   return (
     <section id="override-da-togliere" className="flex min-w-0 scroll-mt-4 flex-col gap-2" aria-label={title}>
+      {pager.controls}
       <SectionTitle aside={q.data ? <span className="text-[12px] text-muted tabular">{tr("vulnerabilita.fx.debito.n", { count: items.length })}</span> : undefined}>{title}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fx.debito.spiega")}</p>
       <ErrorNote error={q.error} />
@@ -463,7 +466,7 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {items.map((x, i) => (
+              {pager.items.map((x, i) => (
                 <tr key={`${x.service_id}-${x.package}-${i}`} className="border-b border-hair align-top">
                   <td className="py-2 pr-3">
                     <span className="font-medium">{x.service}</span>

@@ -575,7 +575,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 		u.automerge, u.opened_at, u.seen_at, u.impact
 		from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
-		where sv.archived_at is null and u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref limit 500`, serviceIDs)
+		where sv.archived_at is null and u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref, u.id`, serviceIDs)
 	if err != nil {
 		return nil, err
 	}

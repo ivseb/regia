@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Orologio per fase (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go): la barra delle
 // fasi nel dettaglio di una vulnerabilità e le mediane per fase nel cruscotto, in tutto e per team.
 // Il tempo si divide in smistamento, correzione, approvazione e rilascio: il confronto tra team
@@ -55,10 +56,12 @@ function Critiche({ s }: { s: PhaseStats }) {
 
 /** «Tempo per fase (ultimi 90 giorni)»: mediane in tutto e per team, e le critiche chiuse entro 48 ore. */
 export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: PhaseStats[]; days: number }) {
+  const pager=useFilteredPages(teams,t=>[t.name],25);
   const title = tr("vulnerabilita.fasi.mediane_titolo", { days });
   return (
     <section className="flex min-w-0 flex-col gap-2 lg:col-span-2" aria-label={title}>
       <SectionTitle aside={all.count > 0 && <span className="text-[12px] text-muted tabular">{tr("vulnerabilita.fasi.chiuse", { count: all.count })}</span>}>{title}</SectionTitle>
+      {pager.controls}
       {all.count === 0 ? (
         <p className="m-0 text-muted">{tr("vulnerabilita.fasi.nessuna_chiusa", { days })}</p>
       ) : (
@@ -81,7 +84,7 @@ export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: Pha
                 </tr>
               </thead>
               <tbody>
-                {[{ ...all, id: "*", name: tr("vulnerabilita.fasi.in_tutto") }, ...teams].map((s) => (
+                {[{ ...all, id: "*", name: tr("vulnerabilita.fasi.in_tutto") }, ...pager.items].map((s) => (
                   <tr key={s.id || "none"} className={`border-b border-hair ${s.id === "*" ? "font-semibold" : ""}`}>
                     <th scope="row" className="py-2 pr-3 text-left font-medium">{s.name || tr("governance.vulnerabilities.senza_team")}</th>
                     {FASI.map((f) => <td key={f} className="px-2 py-2 text-right tabular">{testoDurata(ORE[f](s))}</td>)}
