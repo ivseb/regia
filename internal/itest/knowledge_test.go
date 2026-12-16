@@ -100,6 +100,7 @@ func TestKnowledge(t *testing.T) {
 	}
 	lettore.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Non posso"}, http.StatusForbidden)
 	esterno.do("GET", "/api/v1/kb/spaces/SEC", nil, http.StatusNotFound)
+	esterno.do("GET", "/api/v1/kb/spaces/SEC?browse=branch&title=Piano", nil, 404)
 	// Pagina nello spazio riservato: chi non ha un ruolo sullo spazio non la vede da nessuna parte.
 	secPage := autore.do("POST", "/api/v1/kb/spaces/SEC/pages", map[string]any{"title": "Piano di risposta agli incidenti", "body": "Riservato: chiamare il CISO."}, http.StatusCreated)
 	secKey := secPage["page"].(map[string]any)["key"].(string)
@@ -165,6 +166,17 @@ func TestKnowledge(t *testing.T) {
 	archi := mk(autore, "Architettura", nil)
 	adr := mk(autore, "ADR-001 Autenticazione federata", map[string]any{"parent": archi, "template": "adr"})
 	guide := mk(autore, "Guide", nil)
+	const branch = "/api/v1/kb/spaces/DOC?browse=branch"
+	for _, query := range []string{"&parent=" + archi, "&title=Federata"} {
+		sub := lettore.do("GET", branch+query, nil, 200)
+		if sub["paged"] != true || len(chgList(sub["pages"])) != 1 || chgObj(chgList(sub["pages"])[0])["key"] != adr {
+			t.Fatalf("ramo %v", sub)
+		}
+	}
+	lettore.do("GET", branch+"&page=-1", nil, 422)
+	if len(chgList(lettore.do("GET", branch+"&page=1", nil, 200)["pages"])) != 0 {
+		t.Fatal("pagina fuori elenco")
+	}
 	rb := autore.do("GET", "/api/v1/kb/pages/"+runbook, nil, http.StatusOK)["page"].(map[string]any)
 	if body := rb["body"].(string); !strings.Contains(body, "## Panoramica") || strings.Contains(body, "{{") || rb["template_key"] != "runbook" || rb["state"] != "" {
 		t.Fatalf("template del runbook: %q", body)

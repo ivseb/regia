@@ -33,7 +33,7 @@ export type TreeNode = {
   project_key?: string;
   project_title?: string;
 };
-export type SpaceView = { space: Space; pages: TreeNode[] };
+export type SpaceView = { space: Space; pages: TreeNode[]; paged?:boolean;more?:boolean;recent?:TreeNode[];folders?:string[] };
 export type Crumb = { key: string; title: string };
 export type Person = { id: string; name: string };
 export type Lock = { member_id: string; name: string; acquired_at: string; expires_at: string; mine: boolean };
@@ -250,6 +250,7 @@ export const kb = {
     call<Space>("PATCH", `/kb/spaces/${q(key)}`, s),
   /** Gli spazi archiviati che chi guarda amministra (per ripristinarli). */
   archivedSpaces: () => call<{ items: Space[] }>("GET", "/kb/archived-spaces"),
+  browse: (key:string,page=0,parent="",title="")=>call<SpaceView>("GET",`/kb/spaces/${q(key)}?browse=auto&page=${page}&parent=${q(parent)}&title=${q(title)}`),
   tree: (key: string) => call<SpaceView>("GET", `/kb/spaces/${q(key)}`),
   access: (key: string) => call<{ items: AccessEntry[] }>("GET", `/kb/spaces/${q(key)}/access`),
   grant: (key: string, g: { role: string; member_id?: string; group_id?: string }) =>

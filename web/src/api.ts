@@ -503,10 +503,10 @@ export const api = {
   switchTenant: (tenant_id: string) => call<Me>("POST", "/me/tenant", { tenant_id }),
 
   type: (key: string) => call<TypeInfo>("GET", `/types/${q(key)}`),
-  search: (query: string, cursor?: string, limit?: number, opts: { demand?: boolean; documents?: boolean } = {}) =>
-    call<{ documents?: Record<string, { current: number; approved: number | null; controlled: boolean }>; items: Element[]; next?: string; labels?: Record<string, { label: string; key?: string; type?: string }>; demand?: Record<string, DemandColumn> }>(
+  search: (query: string, cursor?: string, limit?: number, opts: { demand?: boolean; documents?: boolean; changes?:boolean } = {}) =>
+    call<{ review?:string[]; documents?: Record<string, { current: number; approved: number | null; controlled: boolean }>; items: Element[]; next?: string; labels?: Record<string, { label: string; key?: string; type?: string }>; demand?: Record<string, DemandColumn> }>(
       "GET",
-      `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}`,
+      `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes?"&changes=1":""}`,
     ).then((r) => ({ ...r, items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items })),
   element: (ref: string) => call<ElementDetail>("GET", `/elements/${q(ref)}`),
   /** override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment. */

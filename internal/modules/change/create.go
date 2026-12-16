@@ -114,6 +114,7 @@ type ReleaseRef struct {
 
 // View è la scheda del change: il fascicolo, i rilasci collegati e le verifiche da registrare.
 type View struct {
+	Scope   *Scope   `json:"scope"`
 	ID      string   `json:"id"`
 	Number  string   `json:"number"`
 	Aliases []string `json:"aliases"`
@@ -232,6 +233,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	if v.CanLinkRequest, err = devsecops.CanLinkChangeRequest(ctx, tx, actor, id); err != nil {
+		return nil, err
+	}
+	if v.Scope, err = s.scope(ctx, tx, actor, el, id); err != nil {
 		return nil, err
 	}
 	v.ExternalNumber = !strings.EqualFold(v.Number, el.Key)

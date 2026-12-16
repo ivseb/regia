@@ -281,7 +281,7 @@ func TestChangeRollbackEAutorizzazioneRevocata(t *testing.T) {
 		"rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": map[string]any{"phases": []string{}, "require_change": true}}}}, http.StatusOK)
 
 	// Il modello standard: senza catalogo (predefinito) non vale; il gate di transizione lo dice.
-	c := e.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Aggiornamento del certificato", "class": "Standard", "number": "chg0012045"}, http.StatusCreated)
+	c := e.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Aggiornamento del certificato", "class": "Standard", "applications": []string{"POL"}, "number": "chg0012045"}, http.StatusCreated)
 	key := c["key"].(string)
 	if c["number"] != "CHG0012045" {
 		t.Fatalf("numero esterno: %v", c)
@@ -333,7 +333,7 @@ func TestChangeRollbackEAutorizzazioneRevocata(t *testing.T) {
 	}
 
 	// Annullare un change autorizzato toglie l'autorizzazione.
-	c2 := e.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Secondo", "class": "Standard"}, http.StatusCreated)
+	c2 := e.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Secondo", "class": "Standard", "applications": []string{"POL"}}, http.StatusCreated)
 	k2 := c2["key"].(string)
 	el2 := e.element(k2)
 	e.admin.do("PATCH", "/api/v1/elements/"+e.eid(k2), map[string]any{"version": el2["version"], "fields": map[string]any{"modello_standard": "MCS-2"}}, http.StatusOK)

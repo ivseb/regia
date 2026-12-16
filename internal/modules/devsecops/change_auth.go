@@ -26,6 +26,8 @@ const (
 
 // ChangeAuth è lo stato di autorizzazione di un change dell'anagrafica.
 type ChangeAuth struct {
+	Review       string     `json:"scope_review,omitempty"`
+	Revision     int        `json:"scope_revision,omitempty"`
 	ID           string     `json:"id"`
 	Number       string     `json:"number"`
 	ElementID    *string    `json:"element_id,omitempty"`
@@ -39,12 +41,12 @@ type ChangeAuth struct {
 // Authorized dice se il change è autorizzato.
 func (c *ChangeAuth) Authorized() bool { return c != nil && c.AuthorizedAt != nil }
 
-const changeAuthCols = `id::text, number, element_id::text, request_element_id::text, authorized_at, authorized_by::text,
+const changeAuthCols = `scope_review,scope_revision,id::text, number, element_id::text, request_element_id::text, authorized_at, authorized_by::text,
 	coalesce(authorized_via, ''), coalesce(authorization_ref, '')`
 
 func scanChangeAuth(row pgx.Row) (*ChangeAuth, error) {
 	var c ChangeAuth
-	err := row.Scan(&c.ID, &c.Number, &c.ElementID, &c.RequestID, &c.AuthorizedAt, &c.AuthorizedBy, &c.Via, &c.Ref)
+	err := row.Scan(&c.Review, &c.Revision, &c.ID, &c.Number, &c.ElementID, &c.RequestID, &c.AuthorizedAt, &c.AuthorizedBy, &c.Via, &c.Ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

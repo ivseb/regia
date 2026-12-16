@@ -24,6 +24,7 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
       qc.setQueryData(["change", refKey], v);
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
       void qc.invalidateQueries({ queryKey: ["change-calendar"] });
+      for(const key of ["change-register","inbox","cab-file"])void qc.invalidateQueries({queryKey:[key]});
       setPick("");
       setRemoving(null);
     },
@@ -35,6 +36,7 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.apps.titolo")} data-testid="change-applicazioni">
       <SectionTitle>{t("change.apps.titolo")}</SectionTitle>
+      {canEdit && c.scope?.revision && !c.scope.review && (c.authorization || c.state==="In autorizzazione") ? <p className="m-0 text-flag text-sm">{t("scala.scope.warn")}</p> : null}
       {apps.length === 0 ? (
         <p className="m-0 text-[13px] text-muted">{t("change.apps.nessuna")}</p>
       ) : (

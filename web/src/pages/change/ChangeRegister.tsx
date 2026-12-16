@@ -39,7 +39,7 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
   const cursor = stack.at(-1);
   const items = useQuery({
     queryKey: ["change-register", member, query, cursor],
-    queryFn: () => api.search(query, cursor, 25),
+    queryFn: () => api.search(query, cursor, 25, {changes:true}),
     enabled: !mine && !!member,
   });
   const inbox = useQuery({ queryKey: ["inbox", "change", member], queryFn: api.changeInbox, enabled: mine && !!member });
@@ -146,7 +146,7 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
             >
               <span className="font-mono text-sm">{r.key}</span>
               <strong>{r.title}</strong>
-              <span className="text-fg">{stateName(r.state)}</span>
+              {rows.review?.includes(r.id)?<strong className="text-flag">{t("scala.scope.review")}</strong>:<span className="text-fg">{stateName(r.state)}</span>}
               <span className="text-sm text-muted">{date(r.updated_at)}</span>
             </Link>
           ))}

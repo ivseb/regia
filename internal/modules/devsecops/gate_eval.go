@@ -728,6 +728,36 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	if err := strictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
+	ca, err := ChangeAuthorization(ctx, tx, g.in.Change)
+	if err != nil {
+		return nil, err
+	}
+	if ca != nil && ca.Review != "" {
+		return []GateReason{g.reason(r, "fail", "Perimetro del change modificato. Serve una nuova autorizzazione.", "")}, nil
+	}
+	if ca.Authorized() && ca.Revision > 0 {
+		var allowed bool
+		var svc string
+		if len(g.svcIDs) == 1 {
+			svc = g.svcIDs[0]
+		}
+		err := tx.QueryRow(ctx, `select
+    (snapshot->'apps') ? $3
+    and not exists(select from change_scope_bindings b where b.change_id=$1 and b.revision=$2 and b.app::text=$3
+     and ($4='' or b.svc::text=$4) and (b.version<>$5 or $4=''))
+    and (not exists(select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3)
+     or exists(select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3
+      and (t->>'svc' is null or t->>'svc'=$4) and t->>'version'=$5
+      and (t->>'origin'<>'plan' or t->>'env'='' or lower(t->>'env')=$6)))
+    from change_scope_revisions where change_id=$1 and revision=$2 and superseded_at is null and granted_at is not null`,
+			ca.ID, ca.Revision, g.appID, svc, g.in.Version, g.env).Scan(&allowed)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if !allowed {
+			return []GateReason{g.reason(r, "fail", "Applicazione, servizio, versione o ambiente fuori dal perimetro autorizzato del change.", "")}, nil
+		}
+	}
 	var sn *snChange
 	if p.ServiceNow != "" {
 		var err error
@@ -754,14 +784,12 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	}
 	// Il change autorizzato in Regia (processo del change o modello standard) basta da solo:
 	// correttivi ed emergenze non hanno una richiesta di demand e non devono passare con un override.
-	ca, err := ChangeAuthorization(ctx, tx, g.in.Change)
-	if err != nil {
-		return nil, err
-	}
 	if ca.Authorized() {
 		day := ca.AuthorizedAt.Format("02/01/2006")
 		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, changeViaLabel(ca.Via), day)
 		switch {
+		case ca.Ref == "amministratore" && ca.Via == ChangeViaResponsabile:
+			msg = fmt.Sprintf("Il change %s è autorizzato d’ufficio dall’amministratore (revisione %d, il %s).", ca.Number, ca.Revision, day)
 		case ca.Ref != "" && ca.Via == ChangeViaStandard:
 			// Il riferimento del modello standard è il suo codice: si legge.
 			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.Ref, day)

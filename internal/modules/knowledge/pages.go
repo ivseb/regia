@@ -41,19 +41,34 @@ type TreeNode struct {
 
 // SpaceView è lo spazio con l'albero delle pagine (nell'ordine manuale).
 type SpaceView struct {
-	Space *Space     `json:"space"`
-	Pages []TreeNode `json:"pages"`
+	Paged   bool       `json:"paged,omitempty"`
+	More    bool       `json:"more,omitempty"`
+	Recent  []TreeNode `json:"recent,omitempty"`
+	Folders []string   `json:"folders,omitempty"`
+	Space   *Space     `json:"space"`
+	Pages   []TreeNode `json:"pages"`
 }
 
 // Tree restituisce lo spazio e tutte le sue pagine in forma compatta: il client costruisce
 // l'albero (anche migliaia di pagine stanno in una risposta).
 func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string) (*SpaceView, error) {
+	return s.Browse(ctx, tx, actor, spaceKey, TreeWindow{})
+}
+
+type TreeWindow struct {
+	Mode, Parent, Search string
+	Page                 int
+}
+
+// Browse conserva il contratto dell'albero completo per esportazione e riordino.
+// Nella navigazione grande si caricano soltanto i figli visibili o i titoli trovati.
+func (s *Service) Browse(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, w TreeWindow) (*SpaceView, error) {
 	sp, err := s.readableSpace(ctx, tx, actor, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, e.parent_id::text, coalesce(o.name, ''), coalesce(o.category, ''),
+	const fields = `
+  select e.id::text, e.ref, e.title, e.parent_id::text, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(k.controlled, false), e.updated_at, coalesce(pr.ref, ''), coalesce(pr.title, '')
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -64,7 +79,41 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 			where d.tenant_id = e.tenant_id and d.kb_page_id = e.id and d.internal and p.deleted_at is null
 			  and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) limit 1) pr on true
 		where e.space_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		order by e.rank collate "C" nulls last, e.number`, sp.ID)
+		`
+	const ordered = ` order by e.rank collate "C" nulls last, e.number`
+	v := &SpaceView{Space: sp}
+	sql := fields + ordered
+	args := []any{sp.ID}
+	const size = 40
+	if w.Mode == "branch" || (w.Mode == "auto" && sp.Pages > 400) {
+		if w.Page < 0 || w.Page > 1000000 {
+			return nil, engine.Invalid("page", "Pagina non valida")
+		}
+		v.Paged = true
+		w.Search = strings.TrimSpace(w.Search)
+		args = append(args, w.Page*size, size+1)
+		where := " and e.parent_id is null"
+		switch {
+		case w.Search != "":
+			where = ` and (strpos(lower(e.title),lower($4))>0 or strpos(lower(e.ref),lower($4))>0)`
+			args = append(args, w.Search)
+		case w.Parent != "":
+			where = ` and e.parent_id=(select p.id from elements p where p.space_id=$1 and p.ref=$4 and p.deleted_at is null and not p.is_draft
+    and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)))`
+			args = append(args, w.Parent)
+		case w.Page == 0:
+			recent, err := tx.Query(ctx, fields+` order by e.updated_at desc,e.id limit 12`, sp.ID)
+			if err != nil {
+				return nil, err
+			}
+			v.Recent, err = pgx.CollectRows(recent, pgx.RowToStructByPos[TreeNode])
+			if err != nil {
+				return nil, err
+			}
+		}
+		sql = fields + where + ordered + ` limit $3 offset $2`
+	}
+	rows, err := tx.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +121,32 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 	if pages == nil {
 		pages = []TreeNode{}
 	}
-	return &SpaceView{Space: sp, Pages: pages}, err
+	if err != nil {
+		return nil, err
+	}
+	if v.Paged && len(pages) > size {
+		v.More = true
+		pages = pages[:size]
+	}
+	v.Pages = pages
+	if v.Paged && len(pages) > 0 {
+		ids := make([]string, 0, len(pages))
+		for _, p := range pages {
+			ids = append(ids, p.ID)
+		}
+		children, err := tx.Query(ctx, `select distinct e.parent_id::text from elements e
+    join element_types t on t.id=e.type_id and t.tenant_id=e.tenant_id and t.key='page'
+    where e.space_id=$1 and e.parent_id=any($2::uuid[]) and e.deleted_at is null and not e.is_draft
+     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, sp.ID, ids)
+		if err != nil {
+			return nil, err
+		}
+		v.Folders, err = pgx.CollectRows(children, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return v, nil
 }
 
 // Page è una pagina con il suo testo e lo stato di documento controllato.

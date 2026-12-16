@@ -101,6 +101,8 @@ type Facts struct {
 type FactsFunc func(ctx context.Context, tx pgx.Tx, el *engine.Element) (Facts, error)
 
 type Service struct {
+	// Guard verifica il perimetro del soggetto prima di ogni firma favorevole.
+	Guard func(context.Context, pgx.Tx, string, string) error
 	eng   *engine.Service
 	facts map[string]FactsFunc // per modulo del tipo, es. "strategy"
 	// closers: reazioni alla chiusura delle richieste con un soggetto diverso dallo
@@ -838,6 +840,11 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	}
+	if s.Guard != nil && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
+		if err := s.Guard(ctx, tx, elementID, stage); err != nil {
+			return err
+		}
+	}
 	// K1: in un passo «devono firmare tutti» con un ruolo, la firma di un titolare non chiude il passo: si
 	// registra e si attendono gli altri titolari (un gruppo titolare firma con uno dei suoi membri). La decisione d'ufficio e quella in seduta chiudono il passo da sole.
 	if mode == ModeAll && everyone && !byAdmin && in.MeetingID == "" && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
@@ -1138,6 +1145,25 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, wher
 		}
 		reqs[i].Steps = steps
 	}
+	// Nessun comando di firma per un perimetro non più valido. Il ritiro
+	// resta disponibile a chi ha inviato la richiesta e agli amministratori.
+	if elementID != "" && len(reqs) > 0 {
+		var stale bool
+		if err := tx.QueryRow(ctx, `select exists(select from changes where element_id=$1 and scope_review<>'')`, elementID).Scan(&stale); err != nil {
+			return nil, err
+		}
+		if stale {
+			for i := range reqs {
+				if reqs[i].Status == "pending" && reqs[i].Stage == "In autorizzazione" {
+					for j := range reqs[i].Steps {
+						st := &reqs[i].Steps[j]
+						st.CanDecide = false
+						st.ByAdmin = false
+					}
+				}
+			}
+		}
+	}
 	if err := s.fillWithdraw(ctx, tx, actor, reqs, subjects, requesters, elementID); err != nil {
 		return nil, err
 	}
@@ -1225,6 +1251,8 @@ func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Act
 		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.element_id is null)
 		  -- la variazione di un progetto chiuso o annullato non ha più oggetto: torna se il progetto si riapre
 		  and not (rq.subject = 'change_request' and e.resolved_at is not null)
+          and not (et.key='change' and rq.stage='In autorizzazione'
+           and exists(select from changes ch where ch.element_id=e.id and ch.scope_review<>''))
           and (not $3::boolean or et.key='change')
 		order by rq.requested_at,st.id
 		limit case when $3 then null else 500 end`, actor.MemberID, AdminDecides(actor) && !changesOnly, changesOnly)

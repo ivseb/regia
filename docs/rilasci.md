@@ -17,6 +17,14 @@ Il percorso dipende dalla politica dell'organizzazione. Le regole iniziali indir
 
 Il registro comprende anche change privi di versione o finestra. Si possono condividere i collegamenti `/change/calendario?vista=registro` e `/change/calendario?vista=registro&filtro=decisioni`. Chi li apre vede i dati consentiti al proprio profilo.
 
+### Come leggere il calendario del CAB
+
+* **Sedute da svolgere** raccoglie le riunioni pianificate e convocate.
+* **Da verbalizzare** mostra le sedute svolte e il numero di decisioni registrate. Apri la seduta per verificare gli esiti e completare il verbale.
+* **Archivio delle sedute** raccoglie le riunioni verbalizzate o annullate.
+
+Per verificare le versioni incluse in una decisione, apri il [perimetro del change](change.md#cosa-copre-la-decisione). La versione del fascicolo CAB identifica le evidenze presentate alla seduta. Ogni applicazione mantiene il proprio numero di versione software.
+
 ## Contenuto del rilascio
 
 Regia collega i rilasci al lavoro che contengono. Così risponde a domande che di solito richiedono un giro di email:

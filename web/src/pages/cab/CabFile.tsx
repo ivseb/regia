@@ -1,3 +1,4 @@
+import {ScopePanel} from "../change/ScopePanel";
 import {useFilteredPages} from "../../components/Pages";
 import { useEffect } from "react";
 import { Link, useParams } from "@tanstack/react-router";
@@ -52,7 +53,7 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
   const path = "/devsecops/cab/files/" + encodeURIComponent(reference);
   const q = useQuery({queryKey:["cab-file",reference],queryFn:()=>call<CabFileData>("GET",path),retry:false});
   const review = useMutation({mutationFn:(version:string)=>call("POST",path+"/review",{version}),onSuccess:()=>qc.invalidateQueries({queryKey:["cab-file",reference]})});
-  useEffect(()=>onVersion?.(q.error || q.isFetching ? undefined : q.data?.version),[q.data?.version,q.error,q.isFetching,onVersion]);
+  useEffect(()=>onVersion?.(q.error || q.isFetching || q.data?.change.scope?.review ? undefined : q.data?.version),[q.data?.version,q.data?.change.scope?.review,q.error,q.isFetching,onVersion]);
   const x = q.data;
   if (q.isPending) return <Loading rows={2}/>;
   if (!x || q.error) return <ErrorNote error={q.error}/>;
@@ -64,6 +65,7 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
       {!onVersion && <Link to="/e/$key" params={{key:c.key}} className="touch-44 max-md:inline-flex max-md:items-center text-base font-bold">{c.key} · {c.title}</Link>}
       <span className="text-muted">{t("rilasci.desk.version")} <code>{x.version.slice(0,12)}</code></span>
     </div>
+    {c.scope && <ScopePanel c={c} cab/>}
     <div className="grid gap-3 sm:grid-cols-2">
       <div>
         <b>{t("rilasci.desk.change")}</b>

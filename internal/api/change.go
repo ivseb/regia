@@ -24,6 +24,7 @@ import (
 //	PUT  /api/v1/changes/settings              {"verification_template": [...]} (amministratore)
 
 func (s *Server) changeRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/changes/{ref}/review", inTenant(s.chgReview))
 	mux.HandleFunc("POST /api/v1/changes", inTenant(s.chgCreate))
 	mux.HandleFunc("GET /api/v1/changes/settings", inTenant(s.chgSettings))
 	mux.HandleFunc("PUT /api/v1/changes/settings", inTenant(s.chgSaveSettings))
@@ -32,6 +33,19 @@ func (s *Server) changeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/changes/{ref}/verifications", inTenant(s.chgSaveVerifications))
 	mux.HandleFunc("PUT /api/v1/changes/{ref}/plan", inTenant(s.chgSavePlan))
 	mux.HandleFunc("PUT /api/v1/changes/{ref}/applications", inTenant(s.chgSaveApplications))
+}
+
+func (s *Server) chgReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in change.ReviewInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.chg == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.chg.Review(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
+	})
 }
 
 // chgSaveApplications aggiunge e toglie le applicazioni toccate dal change: {"add": [...], "remove": [...]}.

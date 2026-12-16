@@ -164,7 +164,16 @@ func (s *Server) kbTree(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	var out *knowledge.SpaceView
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		out, err = s.kb.Tree(r.Context(), tx, actorOf(r, p), r.PathValue("key"))
+		q := r.URL.Query()
+		page := 0
+		if q.Get("page") != "" {
+			page, err = strconv.Atoi(q.Get("page"))
+			if err != nil {
+				return engine.Invalid("page", "Pagina non valida")
+			}
+		}
+		out, err = s.kb.Browse(r.Context(), tx, actorOf(r, p), r.PathValue("key"), knowledge.TreeWindow{
+			Mode: q.Get("browse"), Page: page, Parent: q.Get("parent"), Search: q.Get("title")})
 		return err
 	})
 	if err != nil {

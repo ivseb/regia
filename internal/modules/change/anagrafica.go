@@ -245,6 +245,10 @@ func (s *Service) onInProduction(ctx context.Context, tx pgx.Tx, changeID string
 	if err != nil {
 		return err
 	}
+	var review bool
+	if err := tx.QueryRow(ctx, `select scope_review<>'' from changes where id=$1`, changeID).Scan(&review); err != nil || review {
+		return err
+	}
 	const why = "Rilascio in produzione riuscito"
 	if el.State == PhaseRegistered {
 		// In produzione senza un'autorizzazione di Regia: il gate l'ha lasciato passare per un'altra via (la fase

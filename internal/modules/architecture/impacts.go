@@ -683,6 +683,24 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if err != nil || a == nil {
 		return err
 	}
+	setAppFacts(f, a)
+	return nil
+}
+func (s *Service) appPreview(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]engine.Facts) error {
+	rows, err := tx.Query(ctx, selectApp+` and e.id=any($1::uuid[])`, ids)
+	if err != nil {
+		return err
+	}
+	apps, err := scanApps(rows)
+	if err != nil {
+		return err
+	}
+	for i := range apps {
+		setAppFacts(byID[apps[i].ID], &apps[i])
+	}
+	return nil
+}
+func setAppFacts(f engine.Facts, a *Application) {
 	f.Set("codice", a.Code)
 	if a.Criticality != nil {
 		f.Set("criticita", *a.Criticality, critNames[*a.Criticality])
@@ -692,7 +710,6 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	f.Set("hosting", a.Hosting)
 	f.Set("team", a.Team)
 	f.Set("asset", toAny(a.Assets)...)
-	return nil
 }
 
 func toAny(ss []string) []any {

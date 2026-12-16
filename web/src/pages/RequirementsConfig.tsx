@@ -1,3 +1,4 @@
+import { usePages } from "../components/Pages";
 import { TabRail } from "../TabRail";
 // Configurazione → Requisiti (piano, passi 5 e 6): cataloghi versionati con le baseline e
 // l'anteprima delle loro condizioni sulle applicazioni; livelli di rischio residuo e
@@ -237,18 +238,20 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
   const t = useT();
   const [cond, setCond] = useState(baseline.when ?? "");
   const applied = useDebounced(cond);
+  const qc = useQueryClient();
   const type = baseline.scope === "project" ? "business_request" : "application";
   const noun = baseline.scope === "project" ? t("configurazione.requirements.richiesteAperte") : t("configurazione.requirements.applicazioniAttive");
   // Stessa anteprima del server per il conteggio del costruttore e per l'elenco sotto.
   const prev = useQuery({
     queryKey: ["requirement-config", "preview", applied, baseline.scope],
     queryFn: () => requirementsApi.preview(applied, baseline.scope),
-    retry: false,
+    retry: false, staleTime: 5000,
     enabled: conditionError(applied) === null,
   });
   const items: PreviewItem[] = prev.data?.items ?? [];
+  const page=usePages(items,JSON.stringify([baseline.scope,applied]),20);
   const countItems = async (c: string): Promise<CondCount> => {
-    const r = await requirementsApi.preview(c, baseline.scope);
+    const r = await qc.fetchQuery({queryKey:["requirement-config","preview",c,baseline.scope],queryFn:()=>requirementsApi.preview(c,baseline.scope),staleTime:5000});
     const hit = r.items.filter((i) => i.matched);
     return { ok: true, matched: hit.length, total: r.items.length, items: hit.slice(0, 5).map((i) => ({ key: i.code ?? "", title: i.title })) };
   };
@@ -256,16 +259,17 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
     <div className="flex flex-col gap-2 border-l-2 border-accent py-1 pl-3">
       <ConditionBuilder label={t("configurazione.common.condizione")} value={cond} onChange={setCond} type={type} count={countItems} noun={noun} empty={t("casa.requirements.allApply")} />
       <ErrorNote error={prev.error} />
+      {prev.data && page.controls}
       {prev.data && (
         <ul className="m-0 max-h-64 list-none overflow-y-auto p-0 text-[12.5px]">
-          {items.map((i) => (
+          {page.items.map((i) => (
             <li key={i.id} className="flex justify-between gap-3 border-b border-hair py-1">
               <span className={`min-w-0 [overflow-wrap:anywhere] ${i.matched ? "" : "text-muted"}`}>
                 <span className="mr-1.5 inline-block w-3">{i.matched ? "✓" : ""}</span>
                 {i.code ? <span className="font-mono">{i.code} </span> : null}
                 {i.title}
               </span>
-              <span className="shrink-0 font-mono text-[11.5px] text-muted">
+              <span className="min-w-0 max-w-[50%] font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]">
                 {Object.entries(i.facts)
                   .map(([k, v]) => `${k}: ${v || "—"}`)
                   .join(" · ")}

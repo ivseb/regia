@@ -85,6 +85,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
     mutationFn: () => rilasciApi.plan({ version: version.trim(), application: app, change: c.number, planned_for: day || undefined, environment: env || undefined }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["releases"] });
+      for(const key of ["change","change-calendar","change-register","inbox","cab-file"])void qc.invalidateQueries({queryKey:[key]});
       void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
     },
   });
@@ -97,6 +98,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
         plan.mutate();
       }}
     >
+      {c.scope?.revision && !c.scope.review && (c.authorization || c.state==="In autorizzazione") ? <p className="m-0 text-flag text-sm sm:col-span-2">{t("scala.scope.warn")}</p> : null}
       <p className="m-0 text-[12.5px] text-muted sm:col-span-2">{t("change.pianifica.aiuto", { numero: c.number })}</p>
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("ondata.rilasci.piano.applicazione")}</span>

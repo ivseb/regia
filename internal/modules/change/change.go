@@ -115,6 +115,9 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionRegister, Name: "Iscrivi il change nell'anagrafica dei rilasci",
 		Description: "Dà al change un numero nell'anagrafica dei rilasci, quello che le pipeline e il gate di rilascio usano.", Fields: []engine.ActionField{}})
 	eng.OnTransition(s.onTransition)
+	if ap != nil {
+		ap.Guard = guardScope
+	}
 	eng.On(devsecops.EventChange, s.onNoted)
 	eng.On(devsecops.EventChangeInProduction, s.onInProduction)
 	eng.On(devsecops.EventChangePlanned, s.onPlanned)

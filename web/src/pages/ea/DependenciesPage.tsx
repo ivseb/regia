@@ -531,7 +531,7 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
                 <td className="px-3 py-1.5 text-right font-mono">{rt.relations}</td>
                 <td className="py-1.5 pl-3 text-right">
                   {canWrite && (
-                    <button className="text-[12px] text-muted underline hover:text-fg" disabled={archive.isPending} onClick={() => archive.mutate(rt)}>
+                    <button className="touch-44 whitespace-nowrap text-[12px] text-muted underline hover:text-fg" disabled={archive.isPending} onClick={() => archive.mutate(rt)}>
                       {rt.archived ? t("altro.ea.deps.reactivate") : t("altro.ea.deps.archive")}
                     </button>
                   )}

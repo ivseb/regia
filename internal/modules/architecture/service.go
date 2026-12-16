@@ -35,6 +35,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(RequestType, s.requestFacts)
 	eng.Facts(ImpactType, s.impactFacts)
 	eng.Facts(AppType, s.appFacts)
+	eng.PreviewLoader(AppType, []string{"codice", "criticita", "funzione_critica", "classificazione_dati", "hosting", "team", "asset"}, s.appPreview)
 	eng.Action(ActionCreateImpact, s.actionCreateImpact, s.checkCreateImpact)
 	eng.OnTransition(s.impactWithdrawn) // un'area toccata non si annulla a mano quando la richiesta è ferma (impacts.go)
 	registerImpactAction(eng)

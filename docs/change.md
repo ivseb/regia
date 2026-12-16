@@ -1,6 +1,6 @@
 # Il change di esercizio
 
-Il change è la modifica che porta in produzione una nuova versione di un'applicazione. In Regia è un elemento come gli altri, con la sua chiave (CHG-12), il suo processo, i suoi responsabili e la sua storia.
+Il change descrive l’intervento per il quale chiedi un’autorizzazione. Può comprendere più applicazioni e più rilasci, ognuno con la propria versione. In Regia è un elemento come gli altri, con la sua chiave (CHG-12), il suo processo, i suoi responsabili e la sua storia.
 
 ## Come nasce
 
@@ -9,13 +9,30 @@ Il change è la modifica che porta in produzione una nuova versione di un'applic
 - I change che c'erano già prima ricevono il loro elemento al primo uso del modulo. Quelli con rilasci in produzione sono già «Chiuso», gli altri «Registrato». Il passaggio si può ripetere senza effetti.
 - Un change «Registrato» che arriva in produzione senza essere autorizzato in Regia è passato per un'altra via: la fase della richiesta, un sistema esterno, una forzatura. Si chiude da solo, e la certificazione dice come è passato.
 
+## Cosa copre la decisione
+
+In **Perimetro del change** controlla ogni applicazione, servizio, versione e ambiente. Se il portale passa alla 3.10 e il motore polizze alla 7.6, crea due piani indicando lo stesso change. Il campo **Revisione 2** identifica la seconda richiesta di autorizzazione, indipendentemente dalle due versioni software.
+
+| Quando | Cosa fare |
+| --- | --- |
+| Prima dell’invio | Verifica le applicazioni e pianifica i rilasci per cui vuoi vincolare versione e ambiente. Puoi usare le versioni già comunicate dalle pipeline con il numero del change. |
+| In decisione | Chi firma e il CAB vedono il perimetro e lo storico. Se cambia, chi ha presentato la richiesta può riportarla in preparazione e inviarla di nuovo. |
+| Dopo la firma | Se cambia il perimetro, il registro segnala il riesame. Il change manager può riportare il piano in preparazione. L’amministratore può autorizzare d’ufficio la nuova revisione motivando la decisione. La firma precedente resta nello storico. |
+| Dopo un deploy | Controlla i rilasci effettivi e le verifiche. La cronologia conserva anche i fatti che non corrispondono al piano. |
+
+Quando manca una versione, la scheda lo segnala. Per un’applicazione autorizzata senza versione, il primo rilascio o deploy riuscito fissa la versione del singolo servizio. Una build diversa richiede un riesame. Il piano esplicito ha precedenza e limita la destinazione quando indica un ambiente. Per una versione ricevuta dalla pipeline senza piano è possibile promuovere la stessa versione dal collaudo alla produzione.
+
+La regola del gate **Change approvato** controlla il perimetro. Il suo effetto dipende dalla politica dell’ambiente. Un change senza applicazioni non autorizza da solo il deploy di un applicativo. Aggiungere o rimuovere un’applicazione, modificare un piano, la finestra, la classificazione del rischio, le istruzioni o il rollback richiede una nuova decisione. La fase dell’ultima approvazione può restare visibile durante il riesame, ma la relativa autorizzazione non vale più per il gate.
+
+Le decisioni antecedenti all’introduzione delle revisioni mostrano il perimetro ricostruito alla migrazione. La scheda mostra le ultime 20 revisioni. Tutte le revisioni restano registrate.
+
 ## Il percorso
 
 Registrato, In autorizzazione, Autorizzato, In attuazione, In osservazione, Consegnato all'esercizio, Chiuso. Fuori percorso: Respinto, Annullato, Rollback eseguito.
 
 1. Per chiedere l'autorizzazione servono la classe (standard, normale, emergenza), l'inizio della finestra e la strategia di rollback. Il rischio si calcola da impatto ed esposizione.
 2. Un change che segue un modello standard valido si autorizza subito, senza richiesta. Altrimenti decide il responsabile dell'applicazione, oppure il comitato se la politica di approvazione lo prevede.
-3. Quando è autorizzato, il gate di rilascio lo accetta senza richiesta di demand e senza forzature. Se il change viene annullato o respinto, l'autorizzazione si toglie.
+3. L’autorizzazione valida soddisfa la regola sul change per il perimetro approvato anche senza una richiesta di demand. Restano da verificare le eventuali condizioni aperte del CAB. Se il change viene annullato o respinto, l'autorizzazione si toglie.
 4. Il rilascio in produzione porta il change da solo in «In attuazione» e poi «In osservazione». Un rilascio in un altro ambiente non lo muove.
 5. In osservazione si registrano le verifiche dopo il rilascio (esito, nota, chi e quando). L'elenco di partenza si può cambiare nelle impostazioni.
 6. Per consegnarlo all'esercizio servono: verifiche tutte chiuse e nessuna negativa, un responsabile in esercizio, l'esito del change. Poi si chiude.

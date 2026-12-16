@@ -161,6 +161,7 @@ func (s *Service) ActionKinds() []string {
 }
 
 type Service struct {
+	preview map[string]previewLoader
 	// queryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
 	queryFields []QueryField
 	hooks       Hooks

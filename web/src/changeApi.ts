@@ -14,16 +14,66 @@ export type ChangeDecisionStep = {
   conditions?: string;
   meeting_at?: string;
 };
-export type ChangeDecision = { stage: string; status: string; requested_by?: string; requested_at: string; closed_at?: string; steps: ChangeDecisionStep[] };
+export type ChangeDecision = {
+  stage: string;
+  status: string;
+  requested_by?: string;
+  requested_at: string;
+  closed_at?: string;
+  steps: ChangeDecisionStep[];
+};
 export type ChangeMeeting = { body: string; at: string; outcome?: string; note?: string; conditions?: string };
 export type ChangeCondition = { text: string; owner?: string; due?: string | null; status: "open" | "met"; met_at?: string };
 export type ChangeCheck = { item: string; outcome: ChangeOutcome; note?: string; by?: string; at?: string };
 
-export type ChangeVerification = { id: string; ordinal: number; item: string; outcome: ChangeOutcome; note: string; by: string | null; at: string | null };
-export type ChangeVerifications = { change: string; state: string; items: ChangeVerification[]; open: number; failed: number; delivered: boolean; can_edit: boolean };
+export type ChangeVerification = {
+  id: string;
+  ordinal: number;
+  item: string;
+  outcome: ChangeOutcome;
+  note: string;
+  by: string | null;
+  at: string | null;
+};
+export type ChangeVerifications = {
+  change: string;
+  state: string;
+  items: ChangeVerification[];
+  open: number;
+  failed: number;
+  delivered: boolean;
+  can_edit: boolean;
+};
 export type ChangeRelease = { service: string; version: string; environment: string; production: boolean; status: string; at: string };
 
+export type ScopeTarget = {
+  application: string;
+  title?: string;
+  service?: string;
+  version?: string;
+  environment?: string;
+  origin?: "release" | "deploy" | "plan";
+};
+export type ChangeScope = {
+  revision: number;
+  stamp: string;
+  review?: "apps" | "fields" | "plan" | "version";
+  may_confirm: boolean;
+  may_reset: boolean;
+  targets: ScopeTarget[];
+  history: {
+    revision: number;
+    submitted_at: string;
+    granted_at?: string;
+    by?: string;
+    reason?: string;
+    legacy: boolean;
+    targets: ScopeTarget[];
+    admin?: boolean;
+  }[];
+};
 export type ChangeView = {
+  scope?: ChangeScope;
   id: string;
   number: string;
   aliases: string[];
@@ -78,11 +128,17 @@ export type VerificationInput = { id?: string; item?: string; outcome?: ChangeOu
 const q = encodeURIComponent;
 
 export const changeApi = {
+  review: (ref: string, body: { revision: number; stamp: string; reason: string; confirm: boolean }) =>
+    call<ChangeView>("POST", `/changes/${q(ref)}/review`, body),
   view: (ref: string) => call<ChangeView>("GET", `/changes/${q(ref)}`),
-  savePlan: (ref: string, plan: { window_start?: string; window_end?: string; rollback?: string }) => call<ChangeView>("PUT", `/changes/${q(ref)}/plan`, plan),
-  saveVerifications: (ref: string, items: VerificationInput[]) => call<ChangeVerifications>("PUT", `/changes/${q(ref)}/verifications`, { items }),
+  savePlan: (ref: string, plan: { window_start?: string; window_end?: string; rollback?: string }) =>
+    call<ChangeView>("PUT", `/changes/${q(ref)}/plan`, plan),
+  saveVerifications: (ref: string, items: VerificationInput[]) =>
+    call<ChangeVerifications>("PUT", `/changes/${q(ref)}/verifications`, { items }),
   create: (b: NewChange) => call<ChangeView>("POST", "/changes", b),
-  saveApplications: (ref: string, b: { add?: string[]; remove?: string[] }) => call<ChangeView>("PUT", `/changes/${q(ref)}/applications`, b),
+  saveApplications: (ref: string, b: { add?: string[]; remove?: string[] }) =>
+    call<ChangeView>("PUT", `/changes/${q(ref)}/applications`, b),
   settings: () => call<{ verification_template: string[] }>("GET", "/changes/settings"),
-  saveSettings: (verification_template: string[]) => call<{ verification_template: string[] }>("PUT", "/changes/settings", { verification_template }),
+  saveSettings: (verification_template: string[]) =>
+    call<{ verification_template: string[] }>("PUT", "/changes/settings", { verification_template }),
 };

@@ -17,7 +17,18 @@ func (s *Service) onTransition(ctx context.Context, tx pgx.Tx, ev engine.Transit
 		return nil
 	}
 	switch ev.To {
+	case PhaseInAuthorization:
+		id, err := s.rowFor(ctx, tx, ev.Element)
+		if err != nil {
+			return err
+		}
+		return beginScope(ctx, tx, id, ev.Actor.MemberID)
 	case PhaseAuthorized:
+		if ev.From == PhaseInAuthorization {
+			if err := guardScope(ctx, tx, ev.Element.ID, PolicyStage); err != nil {
+				return err
+			}
+		}
 		return s.authorize(ctx, tx, ev)
 	case PhaseRejected, PhaseCancelled:
 		id, err := s.rowFor(ctx, tx, ev.Element)

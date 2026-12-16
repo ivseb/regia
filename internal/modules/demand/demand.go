@@ -45,6 +45,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		return nil
 	})
 	eng.Facts(TypeKey, s.facts)
+	eng.PreviewLoader(TypeKey, []string{"descrizione", "stima_min", "stima_max", "importo", "giornate", "driver", "unita", "obbligatoria", "scadenza_normativa", "data_desiderata", FactPeriodStart, FactPeriodEnd, "valuta", "punteggio"}, loadDemandFacts)
 	// In portafoglio si cambia solo il budget, se l'organizzazione ha scelto così (congelata.go).
 	eng.ContentLock(TypeKey, s.contentLock)
 	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
@@ -121,45 +122,58 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	if d := strings.TrimSpace(el.BodyText); d != "" {
 		f.Set("descrizione", d)
 	}
-	var low, high *int64
-	var days *float64
-	var driver, unit *string
-	var mandatory bool
-	var deadline, desired *time.Time
-	var currency string
-	var score *float64
-	err := tx.QueryRow(ctx, `select d.estimate_low_cents, d.estimate_high_cents, d.estimate_effort_days, d.driver, u.name,
-		d.is_mandatory, d.regulatory_deadline, d.desired_date, d.currency, d.score
-		from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-		where d.element_id = $1`, el.ID).Scan(&low, &high, &days, &driver, &unit, &mandatory, &deadline, &desired, &currency, &score)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
+	return loadDemandFacts(ctx, tx, []string{el.ID}, map[string]engine.Facts{el.ID: f})
+}
+func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]engine.Facts) error {
+	rows, err := tx.Query(ctx, `select e.id::text,e.body_text,e.start_at,e.due_at,d.estimate_low_cents,d.estimate_high_cents,d.estimate_effort_days,d.driver,u.name,
+ d.is_mandatory,d.regulatory_deadline,d.desired_date,d.currency,d.score from elements e
+ left join ext_demand d on d.tenant_id=e.tenant_id and d.element_id=e.id
+ left join org_units u on u.tenant_id=d.tenant_id and u.id=d.requesting_unit_id where e.id=any($1::uuid[])`, ids)
 	if err != nil {
 		return err
 	}
-	euros := func(c *int64) any {
-		if c == nil {
-			return nil
+	defer rows.Close()
+	for rows.Next() {
+		var id, body string
+		var start, end, deadline, desired *time.Time
+		var low, high *int64
+		var days, score *float64
+		var driver, unit, currency *string
+		var mandatory *bool
+		if err := rows.Scan(&id, &body, &start, &end, &low, &high, &days, &driver, &unit, &mandatory, &deadline, &desired, &currency, &score); err != nil {
+			return err
 		}
-		return float64(*c) / 100
+		f := byID[id]
+		if d := strings.TrimSpace(body); d != "" {
+			f.Set("descrizione", d)
+		}
+		if mandatory == nil {
+			continue
+		}
+		euros := func(c *int64) any {
+			if c == nil {
+				return nil
+			}
+			return float64(*c) / 100
+		}
+		f.Set("stima_min", euros(low))
+		f.Set("stima_max", euros(high))
+		f.Set("importo", euros(high))
+		f.Set("giornate", days)
+		if driver != nil {
+			f.Set("driver", *driver, driverNames[*driver])
+		}
+		f.Set("unita", unit)
+		f.Set("obbligatoria", *mandatory)
+		f.Set("scadenza_normativa", deadline)
+		f.Set("data_desiderata", desired)
+		f.Set(FactPeriodStart, start)
+		f.Set(FactPeriodEnd, end)
+		f.Set("valuta", currency)
+		f.Set("punteggio", score)
+
 	}
-	f.Set("stima_min", euros(low))
-	f.Set("stima_max", euros(high))
-	f.Set("importo", euros(high))
-	f.Set("giornate", days)
-	if driver != nil {
-		f.Set("driver", *driver, driverNames[*driver])
-	}
-	f.Set("unita", unit)
-	f.Set("obbligatoria", mandatory)
-	f.Set("scadenza_normativa", deadline)
-	f.Set("data_desiderata", desired)
-	f.Set(FactPeriodStart, el.StartAt)
-	f.Set(FactPeriodEnd, el.DueAt)
-	f.Set("valuta", currency)
-	f.Set("punteggio", score)
-	return nil
+	return rows.Err()
 }
 
 // Data sono i dati della domanda (ext_demand) modificabili.

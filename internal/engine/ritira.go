@@ -20,6 +20,18 @@ import (
 // restituisce il nome della fase di arrivo. Se l'elemento non è più in phase, o la storia non dice da
 // dove arrivava, non cambia nulla e restituisce "".
 func (s *Service) StepBack(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, reason string) (string, error) {
+	return s.returnTo(ctx, tx, actor, elementID, phase, "", reason)
+}
+
+// ReturnForReview è riservato ai moduli che hanno già verificato lo stato e i poteri di revisione.
+func (s *Service) ReturnForReview(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, target, reason string) error {
+	back, err := s.returnTo(ctx, tx, actor, elementID, phase, target, reason)
+	if err == nil && back == "" {
+		return Invalid("state", "Il processo non consente il ritorno in preparazione.")
+	}
+	return err
+}
+func (s *Service) returnTo(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, prev, reason string) (string, error) {
 	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
@@ -30,15 +42,16 @@ func (s *Service) StepBack(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 	if el.ProcessVersionID == nil || el.StateID == nil || !strings.EqualFold(el.State, phase) {
 		return "", nil
 	}
-	var prev string
-	err = tx.QueryRow(ctx, `select coalesce(a.removed->>'name', '') from activities a
+	if prev == "" {
+		err = tx.QueryRow(ctx, `select coalesce(a.removed->>'name', '') from activities a
 		where a.element_id = $1 and a.kind = 'state' and lower(a.added->>'name') = lower($2)
 		order by a.created_at desc limit 1`, el.ID, el.State).Scan(&prev)
-	if errors.Is(err, pgx.ErrNoRows) || prev == "" || strings.EqualFold(prev, el.State) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
+		if errors.Is(err, pgx.ErrNoRows) || prev == "" || strings.EqualFold(prev, el.State) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
 	}
 	fl, err := s.flowOf(ctx, tx, el)
 	if err != nil {

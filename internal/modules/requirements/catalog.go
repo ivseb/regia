@@ -860,27 +860,29 @@ func (s *Service) PreviewCondition(ctx context.Context, tx pgx.Tx, actor engine.
 	if scope == "project" {
 		typ = RequestType
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where t.key = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by e.number desc limit 200`, typ)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
 	keys := cond.Keys()
-	out := []PreviewItem{}
-	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, reader(actor.MemberID), id)
+	els, loaded, err := s.eng.PreviewElements(ctx, tx, reader(actor.MemberID), typ, keys)
+	if err != nil {
+		return nil, err
+	}
+	if loaded == nil && typ == RequestType {
+		ids := make([]string, 0, len(els))
+		for _, el := range els {
+			ids = append(ids, el.ID)
+		}
+		ctx, err = s.WithRequestPreviews(ctx, tx, ids)
 		if err != nil {
 			return nil, err
 		}
-		f, err := s.eng.ElementFacts(ctx, tx, el)
-		if err != nil {
-			return nil, err
+	}
+	out := []PreviewItem{}
+	for _, el := range els {
+		f := loaded[el.ID]
+		if f == nil {
+			f, err = s.eng.ElementFacts(ctx, tx, el)
+			if err != nil {
+				return nil, err
+			}
 		}
 		it := PreviewItem{ID: el.ID, Key: el.Key, Title: el.Title, Matched: cond.Eval(f), Facts: map[string]string{}}
 		for _, k := range keys {

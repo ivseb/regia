@@ -744,10 +744,46 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
 }
 
 /** Spazio con l'albero a sinistra (sotto i 1024 px a scomparsa). */
+function useBrowse(space:string,page=0,parent="",title="") {
+ return useQuery({queryKey:["kb","tree",space,"browse",parent,title,page],queryFn:()=>kb.browse(space,page,parent,title),staleTime:15000});
+}
+
+// Il filtro cerca in tutto lo spazio, non solo nella pagina visibile.
+function BranchTree({view,current,onPick}:{view:SpaceView;current?:string;onPick:()=>void}){
+ const t=useT();
+ const [word,setWord]=useState("");
+ const title=useDebounced(word.trim(),220);
+ const [trail,drill]=useState<TreeNode[]>([]);
+ const [page,go]=useState(0);
+ const [all,loadAll]=useState(false);
+ const parent=trail.at(-1);
+ const rows=useBrowse(view.space.key,page,title?"":parent?.key,title);
+ const full=useQuery({queryKey:["kb","tree",view.space.key],queryFn:()=>kb.tree(view.space.key),enabled:all});
+ if(all && full.data)return <SpaceTree view={full.data} current={current} onPick={onPick}/>;
+ const enter=(next:TreeNode[])=>{drill(next);go(0);setWord("")};
+ return <nav className="flex min-w-0 flex-col gap-2 text-sm [overflow-wrap:anywhere]" data-testid="space-branches">
+  <input type="search" className="field" placeholder={t("knowledge.main.tree.filter")} aria-label={t("knowledge.main.tree.filter")} value={word} onChange={e=>{setWord(e.target.value);go(0)}}/>
+  {parent&&!title&&<div className="flex flex-col items-start">
+   <button type="button" className="touch-44 text-accent underline" onClick={()=>enter(trail.slice(0,-1))}>‹ {trail.at(-2)?.title||view.space.name}</button>
+   <strong>{parent.title}</strong>
+  </div>}
+  {current&&!parent&&!title&&<Link className="touch-44" to="/documenti/$key" params={{key:current}} aria-current="page">{current}</Link>}
+  <ErrorNote error={rows.error||full.error}/>
+  {(rows.isPending || full.isFetching)&&<Loading/>}
+  <Pages page={page} more={!!rows.data?.more} change={go} busy={rows.isFetching}/>
+  {rows.data&&!rows.data.pages.length&&<p role="status">{t("scala.empty")}</p>}
+  {rows.data?.pages.map(p=><div key={p.key} className="flex min-w-0 items-center gap-1">
+   <Link onClick={onPick} to="/documenti/$key" params={{key:p.key}} className="touch-44 min-w-0 flex-1 text-fg no-underline hover:underline max-md:flex max-md:items-center" aria-current={p.key===current?"page":undefined}>{p.title}</Link>
+   {rows.data.folders?.includes(p.id)&&<button type="button" className="btn touch-44" aria-label={t("knowledge.main.tree.open",{title:p.title})} onClick={()=>enter(title?[p]:[...trail,p])}>›</button>}
+  </div>)}
+  <button type="button" className="touch-44 text-left text-xs text-accent underline" onClick={()=>loadAll(true)}>{t("scala.fullTree",{n:view.space.pages})}</button>
+ </nav>;
+}
+
 function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; current?: string; children: ReactNode; aside?: ReactNode }) {
   const t = useT();
   const tn = useTypeNames();
-  const view = useQuery({ queryKey: ["kb", "tree", spaceKey], queryFn: () => kb.tree(spaceKey) });
+  const view = useBrowse(spaceKey);
   const [drawer, setDrawer] = useState(false);
   const treeTrigger = useRef<HTMLButtonElement>(null);
   function closeTree() {
@@ -771,7 +807,7 @@ function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; 
           {tn.create("page", t("knowledge.main.page.noun"))}
         </button>
       )}
-      <SpaceTree view={v} current={current} onPick={() => setDrawer(false)} />
+      {v.paged ? <BranchTree key={v.space.key} view={v} current={current} onPick={()=>setDrawer(false)}/> : <SpaceTree view={v} current={current} onPick={() => setDrawer(false)} />}
     </div>
   );
   return (
@@ -927,7 +963,7 @@ function useDebounced<T>(v: T, ms: number): T {
 export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: string; onSearch: (q: string) => void }) {
   const t = useT();
   const tn = useTypeNames();
-  const view = useQuery({ queryKey: ["kb", "tree", spaceKey], queryFn: () => kb.tree(spaceKey) });
+  const view = useBrowse(spaceKey);
   const [text, setText] = useState(q ?? "");
   const debounced = useDebounced(text.trim(), 250);
   useEffect(() => {
@@ -937,7 +973,10 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
   const found = useQuery({ queryKey: ["kb", "search", spaceKey, debounced], queryFn: () => kb.search(spaceKey, debounced), enabled: debounced.length >= 2 });
   const v = view.data;
   const [transfer, setTransfer] = useState<"export" | "import" | null>(null);
-  const recent = useMemo(() => [...(v?.pages ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 12), [v]);
+  const [pos,turn]=useState({key:spaceKey,index:0});
+  const index=pos.key===spaceKey?pos.index:0;
+  const branch=useBrowse(spaceKey,index);
+  const recent = useMemo(() => v?.recent ?? [...(v?.pages ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 12), [v]);
   const roots = useMemo(()=>(v?.pages ?? []).filter((p) => !p.parent_id),[v]);
   const sections=usePages(roots,spaceKey,30);
   useEffect(() => {
@@ -986,10 +1025,13 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-8">
             <section className="flex flex-col gap-1">
               <SectionTitle>{t("knowledge.main.space.sections")}</SectionTitle>
-              {sections.controls}
+              {v.paged ? <>
+                <Pages page={index} more={!!branch.data?.more} busy={branch.isFetching} change={i=>turn({key:spaceKey,index:i})}/>
+                <ErrorNote error={branch.error}/>{branch.isPending&&<Loading/>}
+              </> : sections.controls}
               {roots.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("knowledge.main.space.noItems")} {v.space.rights.write ? t("knowledge.main.space.start", { create: tn.create("page", t("knowledge.main.page.noun")) }) : ""}</p>}
               <ul className="m-0 flex list-none flex-col p-0">
-                {sections.items.map((p) => (
+                {(v.paged?(branch.data?.pages??[]):sections.items).map((p) => (
                   <li key={p.id}>
                     <Link to="/documenti/$key" params={{ key: p.key }} className="flex items-baseline gap-2 py-1 text-fg no-underline hover:text-accent">
                       <span className="min-w-0 break-words">{p.title}</span>
@@ -1058,7 +1100,7 @@ function SearchResults({ hits, text }: { hits: SearchHit[]; text: string }) {
 export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const view = useQuery({ queryKey: ["kb", "tree", spaceKey], queryFn: () => kb.tree(spaceKey) });
+  const view = useBrowse(spaceKey);
   const access = useQuery({ queryKey: ["kb", "access", spaceKey], queryFn: () => kb.access(spaceKey) });
   const templates = useQuery({ queryKey: ["kb", "templates", spaceKey], queryFn: () => kb.templates(spaceKey) });
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });

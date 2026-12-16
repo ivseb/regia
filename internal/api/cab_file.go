@@ -135,10 +135,10 @@ func (s *Server) cabEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 	// L'impronta è indipendente dai comandi disponibili al lettore. Il riepilogo
 	// dei riferimenti esterni è riservato ai profili autorizzati a leggere le CVE.
 	for key, value := range map[string]any{
-		"change":   []any{c.Key, c.Number, c.Title, c.Class, c.State, c.Model, c.Impact, c.Exposure, c.Risk, c.Applications},
+		"change":   []any{c.Key, c.Number, c.Title, c.Class, c.State, c.Model, c.Impact, c.Exposure, c.Risk, c.Applications, c.Scope.Revision, c.Scope.Review},
 		"window":   []any{c.WindowStart, c.WindowEnd, c.Rollback, x.Conflicts},
 		"owners":   []any{c.ChangeManager, c.AppOwner, c.OpsOwner, c.Conditions},
-		"releases": x.Releases,
+		"releases": []any{x.Releases, c.Scope.Stamp},
 		"checks":   []any{c.Verifications, c.Outcome, c.Authorization, c.HandedOver, c.Decisions},
 	} {
 		if x.sections[key], err = sectionHash(value); err != nil {
@@ -196,6 +196,9 @@ func (s *Server) pinCABDecision(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	x, err := s.cabEvidence(ctx, tx, a, ref)
 	if err != nil {
 		return err
+	}
+	if x.Change.Scope != nil && x.Change.Scope.Review != "" {
+		return engine.Invalid("scope", "Il perimetro del change è cambiato. Prima di decidere serve una nuova richiesta.")
 	}
 	return saveCABReview(ctx, tx, a, x, id, version)
 }

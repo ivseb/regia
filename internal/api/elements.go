@@ -103,6 +103,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		Controlled bool `json:"controlled"`
 	}
 	var page struct {
+		Review    []string                   `json:"review,omitempty"`
 		Documents map[string]documentVersion `json:"documents,omitempty"`
 		engine.Page
 		// Demand: colonne della domanda per le richieste della pagina (solo con demand=1).
@@ -118,6 +119,24 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		page.Labels, err = engine.PageLabels(r.Context(), tx, page.Items)
 		if err != nil {
 			return err
+		}
+		if q.Get("changes") == "1" {
+			var ids []string
+			for _, el := range page.Items {
+				if el.TypeKey == "change" && el.State != "Registrato" && el.StateCategory != "cancelled" && el.StateCategory != "done" {
+					ids = append(ids, el.ID)
+				}
+			}
+			if len(ids) > 0 {
+				rows, err := tx.Query(r.Context(), `select element_id::text from changes where element_id=any($1::uuid[]) and scope_review<>''`, ids)
+				if err != nil {
+					return err
+				}
+				page.Review, err = pgx.CollectRows(rows, pgx.RowTo[string])
+				if err != nil {
+					return err
+				}
+			}
 		}
 		// Solo documenti già filtrati dal motore per organizzazione, ruolo e spazio.
 		if q.Get("documents") == "1" {
