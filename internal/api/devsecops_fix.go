@@ -91,8 +91,9 @@ func (s *Server) vulnWithdrawFix(w http.ResponseWriter, r *http.Request, p *auth
 
 func (s *Server) vulnOverrideDebts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.dso.OverrideDebts(r.Context(), tx, actorOf(r, p))
-		return map[string]any{"items": items}, err
+		page := historyPage(r)
+		items, err := s.dso.OverrideDebts(r.Context(), tx, actorOf(r, p), page)
+		return historyResult(items, page), err
 	})
 }
 

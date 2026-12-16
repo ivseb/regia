@@ -681,13 +681,16 @@ type GatePolicyVersion struct {
 }
 
 // GatePolicyHistory: la versione in vigore (se c'è) e quelle sostituite, dalla più recente.
-func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, env string) ([]GatePolicyVersion, error) {
+func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, env string, page *HistoryPage) ([]GatePolicyVersion, error) {
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	env = strings.ToLower(strings.TrimSpace(env))
+	if err := page.count(ctx, tx, `from (select version from gate_policies where environment=$1 union all select version from gate_policy_versions where environment=$1) h`, env); err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `
-		select p.version, true, false, m.display_name, p.updated_at, null::text, null::timestamptz, p.mode, p.rules, p.override_enabled, p.override_hours
+  select p.version, true, false, m.display_name, p.updated_at, null::text, null::timestamptz, p.mode, p.rules, p.override_enabled, p.override_hours
 		from gate_policies p left join members m on m.tenant_id = p.tenant_id and m.id = p.updated_by
 		where p.environment = $1
 		union all
@@ -696,7 +699,7 @@ func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine
 		left join members cm on cm.tenant_id = v.tenant_id and cm.id = v.created_by
 		left join members rm on rm.tenant_id = v.tenant_id and rm.id = v.replaced_by
 		where v.environment = $1
-		order by 1 desc`, env)
+		order by 1 desc`+page.window(""), env)
 	if err != nil {
 		return nil, err
 	}

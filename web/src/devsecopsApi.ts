@@ -1,3 +1,4 @@
+import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API DevSecOps (piano, passo 21; replica/devsecops.md): pannello dell'asset e
 // dell'applicazione, panoramica del portafoglio, storico di un servizio, configurazione.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
@@ -131,7 +132,7 @@ export type EnvPatch = { production?: boolean; ordinal?: number; kind?: EnvKind;
 /** I rami duraturi (glob alla shell); default = valgono quelli predefiniti. */
 /** branch_days: dopo quanti giorni senza lavoro un ramo esce dal pannello Sviluppo. */
 export type Branches = { durable_branches: string[]; default: boolean; branch_days: number };
-export type ChangeGroup = { change: ChangeRef | null; releases: Release[]; last: string };
+export type ChangeGroup = { total?: number; change: ChangeRef | null; releases: Release[]; last: string };
 
 export type AppRef = {
   id: string;
@@ -154,6 +155,7 @@ export type Panel = {
 };
 
 export type ServiceHistory = ServiceRow & {
+  page?: { total: number };
   declared_application: string | null;
   mapping_source: "pipeline" | "manual" | null;
   history: Release[];
@@ -184,6 +186,8 @@ export type ConfigService = {
   archived_note: string | null;
 };
 export type Config = {
+  unmapped: number;
+  archived: number;
   settings: Settings;
   environments: EnvConfig[];
   services: ConfigService[];
@@ -254,9 +258,15 @@ export type ThirdPartySheet = {
 export const dsoApi = {
   thirdParty: (ref: string) => call<ThirdPartySheet>("GET", `/devsecops/elements/${q(ref)}/third-party`),
   join: (ref: string, applications: string[], dry_run: boolean) => call<JoinResult>("POST", `/devsecops/elements/${q(ref)}/join`, { applications, dry_run }),
-  panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel`),
-  service: (id: string) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}`),
-  config: () => call<Config>("GET", "/devsecops/config"),
+  panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel?summary=1`),
+  changeGroups: (ref: string, page: WindowParams, group = "") => call<{ items: ChangeGroup[]; page: { total: number } }>("GET",
+    `/devsecops/elements/${q(ref)}/panel?section=changes&group=${q(group)}&${historyQuery(page)}`),
+  service: (id: string, page?: WindowParams) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}${page ? "?" + historyQuery(page) : ""}`),
+  config: () => call<Config>("GET", "/devsecops/config?summary=1"),
+  configServices: (section: "services" | "archived", page: WindowParams & { search: string }) =>
+    call<{ items: ConfigService[]; page: { total: number } }>("GET", "/devsecops/config?section=" + section + "&" + historyQuery(page, page.search)),
+  configChanges: (page: WindowParams & { search: string }) =>
+    call<{ items: ChangeRef[]; page: { total: number } }>("GET", "/devsecops/config?section=changes&" + historyQuery(page, page.search)),
   saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) => call<Settings>("PUT", "/devsecops/config/settings", s),
   updateEnv: (id: string, body: EnvPatch) => call<void>("PATCH", `/devsecops/environments/${q(id)}`, body),
   branches: () => call<Branches>("GET", "/devsecops/config/branches"),

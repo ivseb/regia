@@ -164,8 +164,9 @@ func (s *Server) gateSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 
 func (s *Server) gatePolicyHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.dso.GatePolicyHistory(r.Context(), tx, actorOf(r, p), gateEnv(r))
-		return map[string]any{"items": items}, err
+		page := historyPage(r)
+		items, err := s.dso.GatePolicyHistory(r.Context(), tx, actorOf(r, p), gateEnv(r), page)
+		return historyResult(items, page), err
 	})
 }
 
@@ -198,9 +199,15 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		var page *devsecops.GatePage
-		if q.Get("view") == "portfolio" {
+		if view := q.Get("view"); view == "portfolio" || view == "summary" || view == "history" {
 			offset, _ := strconv.Atoi(q.Get("offset"))
-			page = &devsecops.GatePage{Offset: offset}
+			page = &devsecops.GatePage{Offset: offset, Compact: view != "portfolio"}
+			if view == "history" {
+				page.Leader = q.Get("leader")
+				if page.Leader == "" {
+					return nil, engine.InvalidValue("leader", "decisione mancante")
+				}
+			}
 		}
 		items, err := s.dso.Decisions(langCtx(r.Context(), tx, p), tx, actorOf(r, p), devsecops.DecisionFilter{
 			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit, Page: page})
@@ -242,7 +249,15 @@ func (s *Server) gateRevokeOverride(w http.ResponseWriter, r *http.Request, p *a
 
 func (s *Server) gatePanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.GatePanel(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"))
+		var page *devsecops.GatePage
+		var overrides *devsecops.HistoryPage
+		if r.URL.Query().Has("offset") {
+			offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+			oo, _ := strconv.Atoi(r.URL.Query().Get("override_offset"))
+			page = &devsecops.GatePage{Offset: offset, Compact: true}
+			overrides = &devsecops.HistoryPage{Limit: 15, Offset: oo}
+		}
+		return s.dso.GatePanelPage(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), page, overrides)
 	})
 }
 

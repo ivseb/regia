@@ -372,7 +372,7 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case "application":
 		order = "ae.title nulls last, f.due_at nulls last"
 	}
-	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where "+where+" order by "+order+" limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
+	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where "+where+" order by "+order+", f.id limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -485,6 +485,7 @@ type VulnEvent struct {
 
 // VulnDetail è una vulnerabilità con la storia e le altre applicazioni colpite.
 type VulnDetail struct {
+	EventPage *HistoryPage `json:"event_page,omitempty"`
 	VulnItem
 	Aliases    []string        `json:"aliases"`
 	Events     []VulnEvent     `json:"events"`
@@ -520,6 +521,10 @@ func Follows(ctx context.Context, tx pgx.Tx, memberID, findingID string) (bool, 
 
 // VulnDetail legge una vulnerabilità.
 func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*VulnDetail, error) {
+	return s.VulnDetailPage(ctx, tx, actor, id, nil)
+}
+
+func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, page *HistoryPage) (*VulnDetail, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -552,9 +557,13 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if d.Path, err = findingPath(ctx, tx, d.VulnItem); err != nil {
 		return nil, err
 	}
+	d.EventPage = page
+	if err := page.count(ctx, tx, "from vuln_events where finding_id=$1", id); err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name
 		from vuln_events e left join members m on m.tenant_id = e.tenant_id and m.id = e.actor_id
-		where e.finding_id = $1 order by e.at desc, e.id limit 60`, id)
+		where e.finding_id = $1 order by e.at desc, e.id`+page.window(" limit 60"), id)
 	if err != nil {
 		return nil, err
 	}

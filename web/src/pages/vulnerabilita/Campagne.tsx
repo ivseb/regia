@@ -1,3 +1,4 @@
+import { useHistoryPage } from "../../components/HistoryPages";
 // Campagne con ricette (DevSecOps, passo 5; internal/modules/devsecops/campaigns.go): la stessa CVE
 // su più servizi, aperta da chi fa sicurezza dalla vista per CVE, con una scadenza, un responsabile e
 // una ricetta (la strada consigliata). I bersagli e il loro avanzamento si calcolano da soli da
@@ -5,7 +6,7 @@
 // corretta sia rilasciata. Una correzione con una strada peggiore della ricetta si segnala qui.
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
 import { ErrorNote, ago } from "../../ui";
@@ -333,7 +334,8 @@ function CloseDialog({ d, onClose, onDone }: { d: CampaignDetail; onClose: () =>
 export function Campagne({ openCmp, onOpen }: { openCmp: string; onOpen: (code: string) => void }) {
   const [stage, setStage] = useState<CampaignStage>("open");
   const [msg, setMsg] = useState("");
-  const list = useQuery({ queryKey: ["vuln-campaigns", "list", stage], queryFn: () => campaignApi.campaigns(stage), placeholderData: keepPreviousData });
+  const history = useHistoryPage(stage);
+  const list = useQuery({ queryKey: ["vuln-campaigns", "list", stage, history.params], queryFn: () => campaignApi.campaigns(stage, "", history.params) });
   const items = list.data?.items ?? [];
   const isOpen = (c: CampaignItem) => openCmp !== "" && (openCmp.toUpperCase() === c.code || openCmp === c.id);
   const title = tr("vulnerabilita.cmp.elenco");
@@ -349,11 +351,12 @@ export function Campagne({ openCmp, onOpen }: { openCmp: string; onOpen: (code: 
             </button>
           ))}
         </div>
-        <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.cmp.n_campagne", { count: items.length }) : ""}</span>
+        <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.cmp.n_campagne", { count: list.data.page.total }) : ""}</span>
       </div>
       <ErrorNote error={list.error} />
       <RicetteElenco onDone={setMsg} />
       {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
+      {history.controls(list.data?.page.total, list.isFetching)}
       {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{stage === "open" ? tr("vulnerabilita.cmp.nessuna_aperta_elenco") : tr("vulnerabilita.cmp.nessuna")}</p>}
       {openCmp && list.data && !items.some(isOpen) && (
         <div className="border border-hair">
@@ -376,16 +379,18 @@ export function Campagne({ openCmp, onOpen }: { openCmp: string; onOpen: (code: 
 
 /** Le campagne di una CVE, nel suo dettaglio, e il pulsante per aprirne una (chi fa sicurezza). */
 export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
-  const q = useQuery({ queryKey: ["vuln-campaigns", "cve", d.cve], queryFn: () => campaignApi.campaigns("all", d.cve) });
+  const history = useHistoryPage(d.cve);
+  const q = useQuery({ queryKey: ["vuln-campaigns", "cve", d.cve, history.params], queryFn: () => campaignApi.campaigns("all", d.cve, history.params) });
   const [opening, setOpening] = useState(false);
   const navigate = useNavigate();
   const items = q.data?.items ?? [];
   const toCampaign = (code: string) => navigate({ to: "/devsecops/vulnerabilita", search: { vista: "campagne", cmp: code } });
   if (!q.data) return null;
-  if (items.length === 0 && !q.data.can_manage) return null;
+  if (!history.params.offset && items.length === 0 && !q.data.can_manage) return null;
   return (
     <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("vulnerabilita.cmp.titolo")} data-testid="campagne-cve">
       <span className="label text-muted">{tr("vulnerabilita.cmp.titolo")}</span>
+      {history.controls(q.data.page.total, q.isFetching)}
       {items.map((c) => (
         <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link to="/devsecops/vulnerabilita" search={{ vista: "campagne", cmp: c.code }} className="font-mono font-semibold">{c.code}</Link>
@@ -404,7 +409,7 @@ export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
 function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void; onDone: (code: string) => void }) {
   const ricarica = useRicarica();
   const pkgs = d.packages;
-  const services = [...new Set(d.items.map((it) => it.service).filter((s): s is string => !!s))].sort();
+  const services = d.services;
   const [pkg, setPkg] = useState(pkgs[0] ?? "");
   const [title, setTitle] = useState(() => (pkgs[0] ? tr("vulnerabilita.cmp.apri.titolo_predefinito", { cve: d.cve, pkg: pkgs[0] }) : d.cve));
   const reference = d.campaign_references?.[pkg];

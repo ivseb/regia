@@ -20,7 +20,7 @@ function note(t: ReturnType<typeof useT>, g: Group): string | null {
   if (l.overridden) return t("gate.decisioni.nota.override");
   if (l.result === "fail" && l.release_id) return t("gate.decisioni.nota.arrivata", { env: nomeAmbiente(l.environment) });
   if (l.result === "warn" && l.raw_result === "fail" && l.mode === "warn") return t("gate.decisioni.nota.avviso", { env: nomeAmbiente(l.environment) });
-  if (l.result !== "fail" && g.older.some((o) => o.result === "fail" && !o.after_install)) return t("gate.decisioni.nota.poiPassata", { when: ago(l.at) });
+  if (l.result !== "fail" && (l.history?.prior_failed || g.older.some((o) => o.result === "fail" && !o.after_install))) return t("gate.decisioni.nota.poiPassata", { when: ago(l.at) });
   return null;
 }
 
@@ -76,7 +76,7 @@ function GroupList({ groups, t }: { groups: Group[]; t: ReturnType<typeof useT> 
           <li key={g.latest.id} className="border-b border-hair py-2.5">
             <DecisionRow d={g.latest} />
             {n && <p className="m-0 mt-1 text-[12.5px] text-muted" data-testid="gate-nota">{n}</p>}
-            <ReleaseHistory older={g.older} showApp />
+            <ReleaseHistory latest={g.latest} older={g.older} showApp />
           </li>
         );
       })}

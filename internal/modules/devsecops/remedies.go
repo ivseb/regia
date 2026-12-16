@@ -115,6 +115,10 @@ func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 
 // remedyRows legge le vulnerabilità da correggere del filtro, una riga per vulnerabilità.
 func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) ([]remedyRow, *RemedyList, error) {
+	return s.remedyRowsFor(ctx, tx, actor, fl, nil)
+}
+
+func (s *Service) remedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, cves []string) ([]remedyRow, *RemedyList, error) {
 	pol, err := loadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, nil, err
@@ -123,6 +127,10 @@ func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Si guardano solo le da correggere: un rimedio è un lavoro da fare.
 	fl.Stage, fl.Due = "open", ""
 	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
+	if cves != nil {
+		args = append(args, cves)
+		where += " and f.cve=any($" + itoa(len(args)) + "::text[])"
+	}
 	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
 		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null,coalesce(am.display_name,''), f.first_seen, f.source`+
 		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id

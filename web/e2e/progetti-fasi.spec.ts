@@ -116,3 +116,31 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   await sp.req.dispose();
   await req.dispose();
 });
+
+test("Esc chiude la fase dal Gantt e dal pannello, ripristina il focus e scarta la bozza", async ({ page }) => {
+  await login(page, "admin");
+  const p = await call<{ key: string }>(page.request, "POST", "/api/v1/projects", { title: uniq("Tastiera"), template: "mixed" });
+  await page.goto(`/progetti/${p.key}/piano`);
+  const panel = page.getByRole("region", { name: "Fasi e cancelli" });
+  const first = panel.getByRole("button", { name: /^Modifica la fase / }).first();
+  await expect(first).toBeVisible();
+  const gantt = page.getByRole("button", { name: /^Modifica la fase / }).filter({hasText:"⋯"}).first();
+  for (const trigger of [gantt, first]) {
+    const dialog = page.getByRole("dialog", { name: /^Fase «/ });
+    await trigger.click();
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    const field = dialog.getByRole("textbox", { name: "Nome della fase" });
+    const initial = await field.inputValue();
+    await field.fill(uniq("Bozza da scartare"));
+    await field.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(field).toHaveValue(initial);
+    await dialog.getByRole("button", { name: "Chiudi", exact: true }).click();
+    await expect(trigger).toBeFocused();
+  }
+});

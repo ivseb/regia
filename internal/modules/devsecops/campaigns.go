@@ -595,6 +595,7 @@ func (s *Service) recipeByID(ctx context.Context, tx pgx.Tx, id *string) (*Recip
 
 // CampaignFilter filtra l'elenco: Status open (predefinito), closed, all; CVE.
 type CampaignFilter struct {
+	Page   *HistoryPage
 	Status string
 	CVE    string
 	Limit  int
@@ -621,8 +622,12 @@ func (s *Service) ListCampaigns(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if limit < 1 || limit > 200 {
 		limit = 100
 	}
-	rows, err := tx.Query(ctx, "select "+campaignCols+" where "+strings.Join(cond, " and ")+
-		" order by c.status = 'closed', case when c.status = 'open' then c.due_at end, c.closed_at desc nulls last, c.number desc limit "+strconv.Itoa(limit), args...)
+	where := " where " + strings.Join(cond, " and ")
+	if err := fl.Page.count(ctx, tx, "from vuln_campaigns c"+where, args...); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "select "+campaignCols+where+
+		" order by c.status = 'closed', case when c.status = 'open' then c.due_at end, c.closed_at desc nulls last, c.number desc"+fl.Page.window(" limit "+strconv.Itoa(limit)), args...)
 	if err != nil {
 		return nil, err
 	}

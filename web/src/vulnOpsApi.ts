@@ -41,7 +41,7 @@ export type OpItem = {
   deduplicated?: boolean;
 };
 
-export type OpsFilters = { status?: string; kind?: string; service?: string; application?: string; finding?: string; q?: string; limit?: number };
+export type OpsFilters = { status?: string; kind?: string; service?: string; application?: string; finding?: string; q?: string; limit?: number; offset?: number };
 export type OpsList = { items: OpItem[]; total: number; counts: Record<"all" | "active" | "succeeded" | "failed" | "stopped", number> };
 
 export type Availability = {

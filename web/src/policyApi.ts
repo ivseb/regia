@@ -1,3 +1,4 @@
+import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API della politica della pipeline, dell'aderenza e dell'adozione guidata (DevSecOps, fase 3;
 // replica/devsecops.md §3.3 e §3.4). Modulo a parte, caricato con le pagine che lo usano.
 import { ApiError, call } from "./api";
@@ -262,7 +263,8 @@ async function download(path: string, body: unknown): Promise<{ blob: Blob; name
 }
 
 export const polApi = {
-  policy: () => call<PolicyState>("GET", "/devsecops/policy"),
+  policy: () => call<PolicyState>("GET", "/devsecops/policy?summary=1"),
+  versions: (page: WindowParams) => call<{ items: PolicyVersion[]; page: { total: number } }>("GET", "/devsecops/policy/versions?" + historyQuery(page)),
   save: (definition: PolicyDef, note: string) => call<PolicyState>("PUT", "/devsecops/policy", { definition, note }),
   impact: (definition: PolicyDef) => call<Impact>("POST", "/devsecops/policy/impact", { definition }),
   diff: (from: number, to: number) => call<{ changes: Change[] }>("GET", `/devsecops/policy/diff?from=${from}&to=${to}`),

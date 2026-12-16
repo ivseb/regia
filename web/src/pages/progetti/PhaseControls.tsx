@@ -2,7 +2,7 @@
 // stato, chi decide, da quando aspetta e «Chiedi l'approvazione del cancello» (solo sulla fase corrente: le altre
 // dicono «dopo X»); per ogni fase un menu «Modifica» (rinomina, sposta, cancello acceso o spento con il motivo se
 // lo voleva il modello, elimina) e «+ Fase». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ApiError } from "../../api";
 import { projectsApi, type Phase } from "../../projectsApi";
@@ -159,6 +159,11 @@ function AskError({ error }: { error: unknown }) {
 export function PhaseMenu({ phase, phases, run, busy, compact }: { phase: Phase; phases: Phase[]; run: Run; busy: boolean; compact?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
   if (phase.structure_locked) return compact ? null : <span className="text-xs text-muted">{t("progetti.governance.locked")}</span>;
   return (
     <span className={compact ? "contents" : "relative"}>
@@ -166,13 +171,14 @@ export function PhaseMenu({ phase, phases, run, busy, compact }: { phase: Phase;
         type="button"
         className={`btn ${compact ? "btn-quiet px-1.5 py-0 text-[11.5px]" : "py-1.5"}`}
         aria-haspopup="dialog"
+        ref={trigger}
         aria-expanded={open}
         aria-label={t("progetti.fasi.menuAria", { name: phase.name })}
         onClick={() => setOpen(!open)}
       >
         {compact ? <span aria-hidden="true">⋯</span> : t("progetti.fasi.menu")}
       </button>
-      {open && <PhaseEditor phase={phase} phases={phases} run={run} busy={busy} onClose={() => setOpen(false)} floating={!compact} />}
+      {open && <PhaseEditor phase={phase} phases={phases} run={run} busy={busy} onClose={close} floating={!compact} />}
     </span>
   );
 }
@@ -180,6 +186,10 @@ export function PhaseMenu({ phase, phases, run, busy, compact }: { phase: Phase;
 /** Pannello delle azioni di una fase. In linea (floating) si apre sotto il pulsante; nel Gantt copre la riga. */
 export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { phase: Phase; phases: Phase[]; run: Run; busy: boolean; onClose: () => void; floating?: boolean }) {
   const t = useT();
+  // L'editor prende il focus anche nel Gantt. Evita di attivare la
+  // tastiera del telefono prima che si scelga di modificare il nome.
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { panel.current?.focus(); }, []);
   const [name, setName] = useState(phase.name);
   // L'interruttore cambia subito; il piano ricaricato lo riallinea (anche se il server dice di no).
   const [gate, setGate] = useState(phase.gate_enabled);
@@ -232,10 +242,17 @@ export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { p
   };
   return (
     <div
+      ref={panel}
+      tabIndex={-1}
       role="dialog"
       aria-label={t("progetti.fasi.menuTitle", { name: phase.name })}
       className={`${floating ? "absolute right-0 top-full mt-1 w-[min(420px,calc(100vw-32px))]" : "absolute top-0 left-0 w-[min(460px,calc(100vw-32px))]"} z-40 flex flex-col gap-3 border-2 border-rule bg-bg p-3 text-[13px] font-normal normal-case tracking-normal text-fg`}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
     >
       <div className="flex items-baseline gap-2">
         <span className="font-semibold">{t("progetti.fasi.menuTitle", { name: phase.name })}</span>

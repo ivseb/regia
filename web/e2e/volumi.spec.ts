@@ -146,3 +146,44 @@ test("l’anteprima delle condizioni usa lo stesso campione per codice e critici
     console.log("ANTEPRIMA",condition,Date.now()-t,"ms");
   }
 });
+
+test("le decisioni precedenti si leggono all’apertura e arrivano fino all’ultima pagina", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/gate/decisions?")) calls.push(req.url());
+  });
+  const response = page.waitForResponse((res) => res.url().includes("/gate/decisions?view=summary"));
+  await page.goto("/devsecops/gate");
+  const groups = await (await response).json();
+  expect(groups.items.length).toBeLessThanOrEqual(20);
+  expect(groups.items.find((x: { service: string }) => x.service === "premi-rete-1").history.older).toBe(253);
+  const history = page.locator("main details").filter({ has: page.locator("summary").filter({ hasText: /253 altre decisioni/ }) }).first();
+  await expect(history.locator("summary").first()).toBeVisible();
+  expect(calls.some((url) => url.includes("view=history"))).toBe(false);
+  await history.locator("summary").first().click();
+  const nav = history.getByTestId("page-controls").first();
+  await expect(nav.getByRole("status")).toHaveText("1–25 di 253");
+  await nav.getByRole("button", { name: "Ultima pagina" }).click();
+  await expect(nav.getByRole("status")).toHaveText("251–253 di 253");
+  await expect(nav.getByRole("button", { name: "Avanti" })).toBeDisabled();
+  await nav.getByRole("button", { name: "Indietro" }).click();
+  await expect(nav.getByRole("status")).toHaveText("226–250 di 253");
+  for (const url of calls.filter((u) => u.includes("view=history"))) {
+    expect(new URL(url).searchParams.get("limit")).toBe("25");
+  }
+});
+
+test("la ricerca nei registri riparte dalla prima pagina e trova anche i change meno recenti", async ({ page }) => {
+  await page.goto("/configurazione/devsecops");
+  const search = page.getByRole("searchbox", { name: "Cerca per numero o titolo" });
+  const registry = page.locator("section").filter({ has: search }).last();
+  const nav = registry.getByTestId("page-controls").first();
+  await nav.getByRole("button", { name: "Ultima pagina" }).click();
+  await expect(nav.getByRole("button", { name: "Avanti" })).toBeDisabled();
+  await search.fill("CHG-130000");
+  await expect(registry.locator('input[value="CHG-130000"]:not([type=search])')).toBeVisible();
+  await expect(registry).toContainText("1–1 di 1");
+  await expect(nav).toHaveCount(0);
+  await search.clear();
+  await expect(nav.getByRole("status")).toContainText("1–25 di");
+});

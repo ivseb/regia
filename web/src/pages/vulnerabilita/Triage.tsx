@@ -1,8 +1,8 @@
-import { useFilteredPages } from "../../components/Pages";
+import { useHistoryPage, useHistorySearch } from "../../components/HistoryPages";
 // Triage delle vulnerabilità (dichiarazioni VEX; internal/modules/devsecops/vulnvex.go): il modulo
 // «Triage: ci riguarda?», l'elenco delle dichiarazioni di una CVE con il ritiro e il registro di
 // tutte le dichiarazioni. Una dichiarazione vale anche per i report che arriveranno, fino alla scadenza.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
@@ -62,10 +62,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   const [m, setM] = useState<Modulo>(empty);
   const [pkg, setPkg] = useState("");
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
-  const packages = useMemo(
-    () => [...new Set([...d.packages, ...d.items.map((i) => i.package ?? "")].filter(Boolean))].sort(),
-    [d.packages, d.items],
-  );
+  const packages = d.packages.filter(Boolean);
   const mut = useMutation({
     mutationFn: () => vulnApi.createStatement(corpoDichiarazione(d.cve, pkg, m)),
     onSuccess: (r) => {
@@ -86,7 +83,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       <SectionTitle>{title}</SectionTitle>
-      <Avviso items={d.items} />
+      <Avviso items={[{ description: d.advisory }, ...d.urls.map((url) => ({ url }))]} />
       <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.triage.spiega")}</p>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (missing.length === 0) mut.mutate(); }}>
         <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-1.5 border-0 p-0">
@@ -177,12 +174,22 @@ function StatementLine({ st, onRevoke, showCve }: { st: Statement; onRevoke: (st
 }
 
 /** Le dichiarazioni di una CVE, le più recenti in alto e le ritirate in fondo. */
-export function StatementList({ items, onDone }: { items: Statement[]; onDone: (msg: string) => void }) {
+export function StatementList({ d, onDone }: { d: CVEDetail; onDone: (msg: string) => void }) {
+  const history = useHistoryPage(d.cve);
+  const first = !history.params.offset;
+  const more = useQuery({
+    queryKey: ["vuln", "statements", "related", d.cve, history.params],
+    queryFn: () => vulnApi.statements("", history.params, d.cve),
+    enabled: !first,
+  });
+  const items = first ? d.statements : more.data?.items ?? [];
   const [revoking, setRevoking] = useState<Statement | null>(null);
   return (
     <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.dichiarazioni.titolo")}>
       <SectionTitle>{tr("vulnerabilita.dichiarazioni.titolo")}</SectionTitle>
-      {items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.dichiarazioni.nessuna")}</p>}
+      <ErrorNote error={more.error} />
+      {history.controls(first ? d.statement_page?.total : more.data?.page.total, more.isFetching)}
+      {first && items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.dichiarazioni.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((st) => <StatementLine key={st.id} st={st} onRevoke={setRevoking} />)}
       </ul>
@@ -221,9 +228,9 @@ export function StatementsRegistry() {
   const [state, setState] = useState("active");
   const [msg, setMsg] = useState("");
   const [revoking, setRevoking] = useState<Statement | null>(null);
-  const q = useQuery({ queryKey: ["vuln", "statements", state], queryFn: () => vulnApi.statements("", state) });
+  const pager = useHistorySearch(state);
+  const q = useQuery({ queryKey: ["vuln", "statements", state, pager.params], queryFn: () => vulnApi.statements(state, pager.params) });
   const items = q.data?.items ?? [];
-  const pager=useFilteredPages(items,x=>[x.cve,x.package,x.application,x.application_key,x.code],25,-1,state);
   const title = tr("vulnerabilita.registro.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
@@ -235,10 +242,10 @@ export function StatementsRegistry() {
       }>{title}</SectionTitle>
       <ErrorNote error={q.error} />
       {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg}</p>}
-      {pager.controls}
-      {q.data && items.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilita.registro.nessuna")}</p>}
+      {pager.controls(q.data?.page.total, q.isFetching)}
+      {q.data && !pager.params.search && items.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilita.registro.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {pager.items.map((st) => <StatementLine key={st.id} st={st} onRevoke={setRevoking} showCve />)}
+        {items.map((st) => <StatementLine key={st.id} st={st} onRevoke={setRevoking} showCve />)}
       </ul>
       {revoking && <RevokeDialog st={revoking} onClose={() => setRevoking(null)} onDone={(m) => { setRevoking(null); setMsg(m); }} />}
     </section>

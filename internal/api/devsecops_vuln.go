@@ -80,7 +80,7 @@ func (s *Server) vulnItem(w http.ResponseWriter, r *http.Request, p *auth.Princi
 				return nil, engine.ErrNotFound
 			}
 		}
-		return s.dso.VulnDetail(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return s.dso.VulnDetailPage(r.Context(), tx, actorOf(r, p), r.PathValue("id"), historyPage(r))
 	})
 }
 
@@ -118,13 +118,16 @@ func (s *Server) vulnManualUpdate(w http.ResponseWriter, r *http.Request, p *aut
 
 func (s *Server) vulnExceptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		page := historyPage(r)
 		// Chi non legge le vulnerabilità apre le eccezioni e i piani dei team di cui è referente.
 		if !seesVulns(p) {
-			items, err := s.dso.ListTeamExceptions(r.Context(), tx, p.MemberID, r.URL.Query().Get("status"))
-			return map[string]any{"items": items, "partial": true}, err
+			items, err := s.dso.ListTeamExceptions(r.Context(), tx, p.MemberID, r.URL.Query().Get("status"), page)
+			result := historyResult(items, page)
+			result["partial"] = true
+			return result, err
 		}
-		items, err := s.dso.ListExceptions(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("status"))
-		return map[string]any{"items": items}, err
+		items, err := s.dso.ListExceptions(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("status"), page)
+		return historyResult(items, page), err
 	})
 }
 
@@ -220,15 +223,16 @@ func (s *Server) vulnCVEs(w http.ResponseWriter, r *http.Request, p *auth.Princi
 
 func (s *Server) vulnCVE(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.CVEDetail(r.Context(), tx, actorOf(r, p), r.PathValue("cve"), vulnFilter(r, p))
+		return s.dso.CVEDetail(r.Context(), tx, actorOf(r, p), r.PathValue("cve"), vulnFilter(r, p), historyPage(r), r.URL.Query().Get("rows") == "1")
 	})
 }
 
 func (s *Server) vulnStatements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q := r.URL.Query()
-		items, err := s.dso.ListStatements(r.Context(), tx, actorOf(r, p), q.Get("cve"), q.Get("state"))
-		return map[string]any{"items": items}, err
+		page := historyPage(r)
+		items, err := s.dso.ListStatements(r.Context(), tx, actorOf(r, p), q.Get("cve"), q.Get("state"), page, q.Get("related") == "1")
+		return historyResult(items, page), err
 	})
 }
 

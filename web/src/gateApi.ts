@@ -1,3 +1,4 @@
+import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API del gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5): regole per
 // ambiente, anteprima, decisioni, override, mappatura delle evidenze GRC.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
@@ -142,6 +143,7 @@ export type OverrideView = {
 };
 
 export type DecisionView = {
+  history?: { older: number; prior_failed: boolean };
   artifact_digest?:string;
   id: string;
   application: GateRef;
@@ -202,6 +204,8 @@ export type GateCell = {
 };
 
 export type GatePanel = {
+  page?: { total: number };
+  override_page?: { total: number };
   partial?: boolean;
   subject: { id: string; key: string; title: string; type: string };
   cells: GateCell[];
@@ -302,17 +306,18 @@ export type ProvaInput = { application: string; environment: string; version?: s
 
 export const gateApi = {
   config: () => call<GateConfig>("GET", "/devsecops/gate/config"),
-  panel: (ref: string) => call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate`),
-  decisions: (p: { offset?:number; result?: string; limit?: number; change?: string } = {}) => {
+  panel: (ref: string, offset = 0, overrides = 0) => call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate?offset=${offset}&override_offset=${overrides}`),
+  decisions: (p: { offset?:number; leader?: string; result?: string; limit?: number; change?: string } = {}) => {
     const s = new URLSearchParams();
-    if (p.offset != null) { s.set("view","portfolio"); s.set("offset",String(p.offset)); }
+    if (p.offset != null) { s.set("view", p.leader ? "history" : "summary"); s.set("offset",String(p.offset)); }
+    if (p.leader) s.set("leader", p.leader);
     if (p.result) s.set("result", p.result);
     if (p.change) s.set("change", p.change);
     if (p.limit) s.set("limit", String(p.limit));
     return call<{ items: DecisionView[]; page?:{total:number;blocks:number} }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
   },
   savePolicy: (env: string, p: Omit<GatePolicy, "environment">) => call<GatePolicy>("PUT", `/devsecops/gate/policies/${q(env)}`, p),
-  policyHistory: (env: string) => call<{ items: GatePolicyVersion[] }>("GET", `/devsecops/gate/policies/${q(env)}/history`),
+  policyHistory: (env: string, page: WindowParams) => call<{ items: GatePolicyVersion[]; page: { total: number } }>("GET", `/devsecops/gate/policies/${q(env)}/history?${historyQuery(page)}`),
   deletePolicy: (env: string) => call<void>("DELETE", `/devsecops/gate/policies/${q(env)}`),
   saveApprovers: (approvers: GateApprover[]) => call<{ approvers: GateApprover[] }>("PUT", "/devsecops/gate/approvers", { approvers }),
   saveEvidenceMap: (items: EvidenceMapItem[]) => call<EvidenceConfig>("PUT", "/devsecops/gate/evidence-map", { items }),

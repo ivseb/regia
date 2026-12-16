@@ -1,3 +1,4 @@
+import { useHistoryPage } from "../components/HistoryPages";
 import { useFilteredPages } from "../components/Pages";
 import { TabRail } from "../TabRail";
 // Politica centrale della pipeline (DevSecOps, fase 3; replica/devsecops.md §3.3): quali controlli
@@ -674,9 +675,17 @@ export function ChangeList({ changes, title }: { changes: Change[]; title: strin
 // Versioni
 
 function VersionsTab({ state }: { state: PolicyState }) {
-  const vs = state.versions;
-  const [to, setTo] = useState(vs[0]?.version ?? 0);
-  const prev = vs.find((v) => v.version < to)?.version ?? 0;
+  const history = useHistoryPage(state.version);
+  const versions = useQuery({
+    queryKey: ["pol-versions", state.version, history.params],
+    queryFn: () => polApi.versions(history.params),
+    enabled: state.configured,
+  });
+  const vs = versions.data?.items ?? [];
+  const [to, setTo] = useState(state.version);
+  // Le versioni sono consecutive e immutabili. Anche l'ultima della
+  // pagina si confronta con la precedente nella pagina successiva.
+  const prev = Math.max(0, to - 1);
   const [from, setFrom] = useState<number | null>(null);
   const f = from ?? prev;
   const diff = useQuery({ queryKey: ["pol-diff", f, to], queryFn: () => polApi.diff(f, to), enabled: to > 0 });
@@ -685,6 +694,8 @@ function VersionsTab({ state }: { state: PolicyState }) {
     <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.pipelinepolicy.storico")}>
         <SectionTitle>{tr("governance.pipelinepolicy.storico")}</SectionTitle>
+        <ErrorNote error={versions.error} />
+        {history.controls(versions.data?.page.total, versions.isFetching)}
         <ul className="m-0 flex list-none flex-col p-0">
           {vs.map((v) => (
             <li key={v.version} className={`border-b border-hair py-2 ${v.version === to ? "bg-sel" : ""}`}>
@@ -709,8 +720,8 @@ function VersionsTab({ state }: { state: PolicyState }) {
             <span className="whitespace-nowrap text-muted">{tr("governance.pipelinepolicy.rispetto_a")}</span>
             <Select className="field" value={f} onChange={(e) => setFrom(Number(e.target.value))}>
               <option value={0}>{tr("governance.pipelinepolicy.nessuna_tutto_e_nuovo")}</option>
-              {vs.filter((v) => v.version < to).map((v) => (
-                <option key={v.version} value={v.version}>{tr("governance.pipelinepolicy.versione", { version: v.version })}</option>
+              {[...new Set([prev, f, ...vs.map((v) => v.version)])].filter((n) => n > 0 && n < to).sort((a, b) => b - a).map((version) => (
+                <option key={version} value={version}>{tr("governance.pipelinepolicy.versione", { version })}</option>
               ))}
             </Select>
           </label>

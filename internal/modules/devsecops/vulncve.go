@@ -162,28 +162,47 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(items) == 0 {
 		return nil
 	}
-	list, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{summaryOnly: true, MatrixFilter: MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}})
+	// Conta le stesse correzioni della vista operativa senza costruire
+	// gli interventi di tutte le altre CVE a ogni cambio di pagina.
+	codes := make([]string, 0, len(items))
+	for _, item := range items {
+		if item.Open > 0 {
+			codes = append(codes, item.CVE)
+		}
+	}
+	if len(codes) == 0 {
+		return nil
+	}
+	vf := VulnFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}
+	rows, _, err := s.remedyRowsFor(ctx, tx, actor, vf, codes)
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	services := []string{}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if !seen[r.ServiceID] {
+			services = append(services, r.ServiceID)
+			seen[r.ServiceID] = true
+		}
+	}
+	board, _, err := s.loadServiceBoard(ctx, tx, actor.MemberID, MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}, services)
 	if err != nil {
 		return err
 	}
-	ids := []string{}
-	for _, it := range list.Items {
-		if it.State == InterventionReady {
-			ids = append(ids, it.FindingIDs...)
-		}
+	by := make(map[string]*boardService, len(board))
+	for _, b := range board {
+		by[b.ID] = b
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	rows, err := tx.Query(ctx, "select f.cve, count(*)::int from findings f where f.id = any($1::uuid[]) and f.cve is not null and f.stage in "+openStages+" group by f.cve", ids)
+	fixedVersion, err := fixedVersionLookup(ctx, tx, by)
 	if err != nil {
 		return err
 	}
 	ready := map[string]int{}
-	var cve string
-	var n int
-	if _, err := pgx.ForEachRow(rows, []any{&cve, &n}, func() error { ready[cve] = n; return nil }); err != nil {
-		return err
+	for _, row := range rows {
+		if fixedVersion(row) != "" {
+			ready[row.CVE]++
+		}
 	}
 	for i := range items {
 		items[i].Ready = min(ready[items[i].CVE], items[i].Open)
@@ -194,8 +213,13 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // CVEDetail è una CVE: ogni finding (tutti gli stadi), le dichiarazioni di triage e dove
 // l'utente può dichiarare.
 type CVEDetail struct {
-	Handoffs  map[string]Handoff `json:"handoffs"`
-	CanAssign bool               `json:"can_assign"`
+	Page          *HistoryPage       `json:"page,omitempty"`
+	StatementPage *HistoryPage       `json:"statement_page,omitempty"`
+	Services      []string           `json:"services"`
+	Advisory      string             `json:"advisory,omitempty"`
+	URLs          []string           `json:"urls"`
+	Handoffs      map[string]Handoff `json:"handoffs"`
+	CanAssign     bool               `json:"can_assign"`
 	CVERow
 	Aliases    []string    `json:"aliases"`
 	Items      []VulnItem  `json:"items"`
@@ -298,7 +322,7 @@ func (s *Service) opsOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]OpItem
 }
 
 // CVEDetail legge una CVE.
-func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, cve string, fl VulnFilter) (*CVEDetail, error) {
+func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, cve string, fl VulnFilter, page *HistoryPage, rowsOnly bool) (*CVEDetail, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -307,7 +331,10 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	fl.CVE = ""
 	where, args := fl.where(4, actor.MemberID, true, now, 0)
 	common := append([]any{now, s.today(), cve}, args...)
-	row, err := scanCVE(tx.QueryRow(ctx, "select "+cveAgg+" "+vulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
+	// Il limite dei cinque pacchetti serve soltanto nell'elenco. Triage e
+	// campagne hanno bisogno di tutti i pacchetti, anche oltre la pagina.
+	detailAgg := strings.Replace(cveAgg, "[1:5] as packages", " as packages", 1)
+	row, err := scanCVE(tx.QueryRow(ctx, "select "+detailAgg+" "+vulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -316,13 +343,25 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	d := &CVEDetail{CVERow: row, Aliases: []string{}, Items: []VulnItem{}, Fixes: []FixItem{}, Operations: []OpItem{}, DeclarableApps: []IDName{}, Justifications: VEXJustifications,
 		MaxDays: MaxStatementDays, CanDeclareAll: canSecure(actor)}
-	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct a) filter (where a is not null), '{}') from findings f, unnest(f.aliases) a where f.cve = $1`, cve).
-		Scan(&d.Aliases); err != nil {
-		return nil, err
+	d.Page = page
+	// Il filtro della tabella non restringe il perimetro di dichiarazioni,
+	// assegnazioni o campagne. La ricerca è letterale, anche per % e _.
+	scope := vulnFrom + ` where $1::timestamptz is not null and $2::date is not null and ` + where + ` and f.cve=$3`
+	table := scope
+	params := common
+	if page != nil {
+		page.Total = d.Total
+		if page.Search != "" {
+			params = append(params, StageNames, page.Search)
+			table += ` and strpos(lower(concat_ws(' ',ae.title,ae.ref,sv.name,f.package,f.installed_version,$` + itoa(len(params)-1) + `::jsonb->>f.stage)),lower($` + itoa(len(params)) + `::text))>0`
+			if err := page.count(ctx, tx, table, params...); err != nil {
+				return nil, err
+			}
+		}
 	}
-	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where $1::timestamptz is not null and $2::date is not null and "+where+` and f.cve = $3
-		order by case when f.stage in `+openStages+` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
-		f.due_at nulls last, ae.title nulls last,f.id`, common...)
+	const order = ` order by case when f.stage in ` + openStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
+  f.due_at nulls last, ae.title nulls last,f.id`
+	rows, err := tx.Query(ctx, "select "+vulnCols+table+order+page.window(""), params...)
 	if err != nil {
 		return nil, err
 	}
@@ -345,6 +384,20 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := vulnWhere(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
+	if err := s.closedBy(ctx, tx, d.Items); err != nil {
+		return nil, err
+	}
+	if rowsOnly {
+		return d, nil
+	}
+	if err = tx.QueryRow(ctx, `with scoped as (
+   select f.aliases,f.summary,f.url,sv.name `+scope+order+`)
+   select array(select distinct a from scoped,unnest(aliases) a where a is not null order by a),
+    array(select distinct name from scoped where name is not null order by name),
+    coalesce((select summary from scoped where btrim(summary)<>'' limit 1),''),
+    array(select distinct btrim(url) from scoped where btrim(url)~*'^https?://' order by 1 limit 3)`, common...).Scan(&d.Aliases, &d.Services, &d.Advisory, &d.URLs); err != nil {
+		return nil, err
+	}
 	// L'anteprima della campagna ha lo stesso perimetro dell'apertura, anche
 	// quando la tabella mostra solo una pagina o un'applicazione.
 	if canSecure(actor) {
@@ -364,17 +417,16 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 	}
-	if err := s.closedBy(ctx, tx, d.Items); err != nil {
-		return nil, err
-	}
 	if d.Fixes, err = s.fixesOfCVE(ctx, tx, cve); err != nil {
 		return nil, err
 	}
 	if d.Operations, err = s.opsOfCVE(ctx, tx, cve); err != nil {
 		return nil, err
 	}
-	if d.Statements, err = s.statements(ctx, tx, actor, " where st.cve = $2 or st.cve = any($3::text[]) order by st.revoked_at is not null, st.number desc",
-		s.today(), cve, d.Aliases); err != nil {
+	if page != nil {
+		d.StatementPage = &HistoryPage{Limit: 25}
+	}
+	if d.Statements, err = s.ListStatements(ctx, tx, actor, cve, "", d.StatementPage, true); err != nil {
 		return nil, err
 	}
 	if canAct(actor) {
@@ -382,20 +434,18 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		seen := map[string]bool{}
-		for _, v := range d.Items {
-			if v.AppID == nil || seen[*v.AppID] || !(d.CanDeclareAll || slices.Contains(led, *v.AppID)) {
-				continue
+		apps, err := tx.Query(ctx, `select distinct f.application_element_id::text, coalesce(ae.ref,''),coalesce(ae.title,'') `+scope+` and f.application_element_id is not null`, common...)
+		if err != nil {
+			return nil, err
+		}
+		all, err := pgx.CollectRows(apps, pgx.RowToStructByPos[IDName])
+		if err != nil {
+			return nil, err
+		}
+		for _, app := range all {
+			if d.CanDeclareAll || slices.Contains(led, app.ID) {
+				d.DeclarableApps = append(d.DeclarableApps, app)
 			}
-			seen[*v.AppID] = true
-			x := IDName{ID: *v.AppID}
-			if v.AppKey != nil {
-				x.Key = *v.AppKey
-			}
-			if v.App != nil {
-				x.Name = *v.App
-			}
-			d.DeclarableApps = append(d.DeclarableApps, x)
 		}
 		sort.Slice(d.DeclarableApps, func(i, j int) bool { return d.DeclarableApps[i].Name < d.DeclarableApps[j].Name })
 	}

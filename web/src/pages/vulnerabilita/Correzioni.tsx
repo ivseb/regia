@@ -1,12 +1,13 @@
-import { useFilteredPages } from "../../components/Pages";
+import { useHistoryPage } from "../../components/HistoryPages";
+import { useHistorySearch } from "../../components/HistoryPages";
 // Correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/fixes.go e fixview.go): il
 // correttore del CI manda il resoconto di un tentativo, la politica lo trasforma in un verdetto
 // verde, giallo o rosso con i motivi, Regia ricontrolla sulla scansione e sullo SBOM della nuova
 // versione. Giallo e rosso aspettano la firma; una correzione che rompe si ritira. In fondo gli
 // override da togliere (forzature entrate nel ramo principale e non ancora tolte).
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../../ui";
@@ -16,7 +17,7 @@ import { controlli, copertura, motiviInOrdine, peggiorato, statoFirma } from "..
 import { Due, SevBadge, day, num } from "./parti";
 import { Markdown } from "../../markdown";
 
-const PAGE = 50;
+const PAGE = 25;
 
 export type FixStage = "open" | "pending" | "withdrawn" | "all";
 const STAGES: { key: FixStage; label: string }[] = [
@@ -443,17 +444,17 @@ function WithdrawDialog({ d, onClose, onDone }: { d: FixDetail; onClose: () => v
 
 /** Gli override da togliere: forzature entrate nel ramo principale e non ancora tolte. */
 function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
-  const q = useQuery({ queryKey: ["vuln", "override-debts"], queryFn: vulnApi.overrideDebts });
+  const pager = useHistorySearch("override-debts");
+  const q = useQuery({ queryKey: ["vuln", "override-debts", pager.params], queryFn: () => vulnApi.overrideDebts(pager.params) });
   const items = q.data?.items ?? [];
-  const pager=useFilteredPages(items,x=>[x.service,x.package,x.application,x.application_key],25);
   const title = tr("vulnerabilita.fx.debito.titolo");
   return (
     <section id="override-da-togliere" className="flex min-w-0 scroll-mt-4 flex-col gap-2" aria-label={title}>
-      {pager.controls}
-      <SectionTitle aside={q.data ? <span className="text-[12px] text-muted tabular">{tr("vulnerabilita.fx.debito.n", { count: items.length })}</span> : undefined}>{title}</SectionTitle>
+      {pager.controls(q.data?.page.total, q.isFetching)}
+      <SectionTitle aside={q.data ? <span className="text-[12px] text-muted tabular">{tr("vulnerabilita.fx.debito.n", { count: q.data.page.total })}</span> : undefined}>{title}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fx.debito.spiega")}</p>
       <ErrorNote error={q.error} />
-      {q.data && items.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilita.fx.debito.nessuno")}</p>}
+      {q.data && !pager.params.search && items.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilita.fx.debito.nessuno")}</p>}
       {items.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[12.5px]">
@@ -466,7 +467,7 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {pager.items.map((x, i) => (
+              {items.map((x, i) => (
                 <tr key={`${x.service_id}-${x.package}-${i}`} className="border-b border-hair align-top">
                   <td className="py-2 pr-3">
                     <span className="font-medium">{x.service}</span>
@@ -499,12 +500,11 @@ export function Correzioni({ base, stage, setStage, openFx, onOpen }: {
   onOpen: (fx: string) => void;
 }) {
   const [verdict, setVerdict] = useState("");
-  const [limit, setLimit] = useState(PAGE);
   const [msg, setMsg] = useState("");
-  const f: FixFilters = { ...base, status: stage, verdict, limit };
-  const list = useQuery({ queryKey: ["vuln", "fixes", f], queryFn: () => vulnApi.fixes(f), placeholderData: keepPreviousData });
-  const baseKey = JSON.stringify(base);
-  useEffect(() => setLimit(PAGE), [baseKey, stage, verdict]);
+  const filters: FixFilters = { ...base, status: stage, verdict };
+  const history = useHistoryPage(filters, PAGE);
+  const f = { ...filters, ...history.params };
+  const list = useQuery({ queryKey: ["vuln", "fixes", f], queryFn: () => vulnApi.fixes(f) });
   const items = list.data?.items ?? [];
   const isOpen = (x: FixItem) => openFx !== "" && (openFx === x.code || openFx === x.id || openFx.toUpperCase() === x.code);
   const title = tr("vulnerabilita.fx.elenco");
@@ -531,6 +531,7 @@ export function Correzioni({ base, stage, setStage, openFx, onOpen }: {
           <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.fx.n_correzioni", { count: list.data.total }) : ""}</span>
         </div>
         <ErrorNote error={list.error} />
+        {list.data && list.data.total > PAGE && history.controls(list.data.total, list.isFetching)}
         {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
         {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{stage === "pending" ? tr("vulnerabilita.fx.nessuna_da_firmare") : tr("vulnerabilita.fx.nessuna")}</p>}
         {/* Una correzione aperta dall'indirizzo ma fuori da questo elenco: il dettaglio sta in alto. */}
@@ -546,9 +547,7 @@ export function Correzioni({ base, stage, setStage, openFx, onOpen }: {
         <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
           {items.map((x) => <FixLine key={x.id} f={x} open={isOpen(x)} onOpen={() => onOpen(isOpen(x) ? "" : x.code)} onDone={setMsg} />)}
         </ul>
-        {list.data && list.data.total > items.length && (
-          <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
-        )}
+        {history.controls(list.data?.total, list.isFetching)}
       </section>
       <OverrideDaTogliere onOpen={onOpen} />
     </div>

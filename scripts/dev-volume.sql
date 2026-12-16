@@ -52,5 +52,11 @@ insert into releases(tenant_id,service_id,version,change_id,change_number,releas
 select :'tid',s.id,'storico-'||c.n,c.id,c.ref,now()-c.n*interval '2 hours',md5(c.ref)||md5(c.ref) from campione c join svc s on s.i=1+(c.n-1)%3000 where c.kind='change' and c.n between 501 and 5000;
 insert into findings(tenant_id,fingerprint,source,cve,severity,application_element_id,service_id,package,installed_version)
 select :'tid','scala-'||n,'collaudo','CVE-2099-'||(10000+n%9000),(array['medium','high','low','critical'])[1+n%4],s.app,s.id,'pacchetto-'||n,'1.0' from generate_series(1,100000)n join svc s on s.i=1+n%3000;
+-- Stessa consegna, molte decisioni con lo stesso istante. Il riepilogo
+-- deve caricare solo quella valida, mantenendo consultabile l'intero storico.
+insert into gate_decisions(tenant_id,application_element_id,service_id,environment,version,outcome,raw_outcome,mode,digest,created_at)
+select :'tid',s.app,s.id,'prod','2.8.4','fail','fail','block','volume-'||seq.n,
+  case when seq.n=254 then now() else now()-interval '1 day' end
+from svc s cross join generate_series(1,254) seq(n) where s.i=1;
 commit;
 analyze;

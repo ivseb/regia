@@ -177,7 +177,7 @@ func (s *Service) ListFixes(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+" where "+where+" order by "+fixPending+" desc, array_position(array['green','yellow','red'], fa.verdict) desc, fa.updated_at desc limit "+
+	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+" where "+where+" order by "+fixPending+" desc, array_position(array['green','yellow','red'], fa.verdict) desc, fa.updated_at desc, fa.id desc limit "+
 		strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
 	if err != nil {
 		return nil, err
@@ -603,16 +603,25 @@ type OverrideDebt struct {
 }
 
 // OverrideDebts elenca gli override ancora aperti, i più vecchi prima.
-func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]OverrideDebt, error) {
+func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Actor, page *HistoryPage) ([]OverrideDebt, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select sv.name, o.service_id::text, ae.ref, ae.title, o.package, case when fa.id is null then null else 'FX-' || fa.number end,
-		o.opened_at, greatest(0, extract(day from ($1::timestamptz - o.opened_at)))::int
-		from fix_overrides o join services sv on sv.tenant_id = o.tenant_id and sv.id = o.service_id
+	from := `from fix_overrides o join services sv on sv.tenant_id = o.tenant_id and sv.id = o.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join fix_attempts fa on fa.tenant_id = o.tenant_id and fa.id = o.opened_by
-		where o.closed_at is null order by o.opened_at, o.service_id, o.package`, s.now())
+		where o.closed_at is null`
+	args := []any{s.now()}
+	if page != nil && page.Search != "" {
+		from += ` and strpos(lower(concat_ws(' ',sv.name,o.package,ae.title,ae.ref)),lower($2::text))>0`
+		args = append(args, page.Search)
+	}
+	if err := page.count(ctx, tx, from+" and $1::timestamptz is not null", args...); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select sv.name, o.service_id::text, ae.ref, ae.title, o.package, case when fa.id is null then null else 'FX-' || fa.number end,
+		o.opened_at, greatest(0, extract(day from ($1::timestamptz - o.opened_at)))::int
+		`+from+" order by o.opened_at,o.service_id,o.package"+page.window(""), args...)
 	if err != nil {
 		return nil, err
 	}

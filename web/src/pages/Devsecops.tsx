@@ -1,4 +1,4 @@
-import { useFilteredPages } from "../components/Pages";
+import { useHistoryPage, useHistorySearch } from "../components/HistoryPages";
 // DevSecOps, fase 1 (piano, passo 21; replica/devsecops.md §3.1): cosa gira in produzione per
 // un asset o un'applicazione, con quali CVE, approvato da chi e per quale richiesta.
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
@@ -230,7 +230,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {isAsset && <Environments services={p.services} envs={p.environments} />}
       {!isAsset && <Suspense fallback={null}><ServicePipelinesSection refKey={refKey} /></Suspense>}
       <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
-      {enterprise && <Changes groups={p.changes} canSet={p.can_configure} />}
+      {enterprise && <Changes refKey={refKey} canSet={p.can_configure} />}
       <Suspense fallback={null}><PipelineSection refKey={refKey} /></Suspense>
       {p.can_configure && (
         <div className="flex flex-col gap-2">
@@ -397,12 +397,15 @@ function ServiceCard({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boo
 
 /** Storico delle versioni di un servizio, caricato all'apertura. */
 function History({ id }: { id: string }) {
-  const h = useQuery({ queryKey: ["dso-service", id], queryFn: () => dsoApi.service(id) });
+  const versions = useHistoryPage(id);
+  const h = useQuery({ queryKey: ["dso-service", id, versions.params], queryFn: () => dsoApi.service(id, versions.params) });
   if (h.isPending) return <Loading className="m-0 text-muted" />;
   if (!h.data) return <ErrorNote error={h.error} />;
   const rels = h.data.history;
-  if (rels.length === 0) return <p className="m-0 text-muted">{tr("governance.devsecops.nessun_rilascio_registrato")}</p>;
+  if (!h.data.page?.total && rels.length === 0) return <p className="m-0 text-muted">{tr("governance.devsecops.nessun_rilascio_registrato")}</p>;
   return (
+    <>
+    {versions.controls(h.data.page?.total, h.isFetching)}
     <ol className="m-0 flex list-none flex-col p-0 text-[12.5px]">
       {rels.map((r) => (
         <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-hair py-1.5 last:border-b-0 sm:grid-cols-[110px_90px_minmax(0,1fr)_auto]">
@@ -418,6 +421,7 @@ function History({ id }: { id: string }) {
         </li>
       ))}
     </ol>
+    </>
   );
 }
 
@@ -484,11 +488,19 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
   );
 }
 
-function Changes({ groups, canSet }: { groups: ChangeGroup[]; canSet: boolean }) {
-  if (groups.length === 0) return null;
+function Changes({ refKey, canSet }: { refKey: string; canSet: boolean }) {
+  const history = useHistoryPage(refKey, 10);
+  const changes = useQuery({
+    queryKey: ["dso-panel", refKey, "changes", history.params],
+    queryFn: () => dsoApi.changeGroups(refKey, history.params),
+  });
+  const groups = changes.data?.items ?? [];
+  if (!history.params.offset && !groups.length && !changes.error) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.rilasci_per_change")}>
       <SectionTitle>{tr("governance.devsecops.rilasci_per_change")}</SectionTitle>
+      <ErrorNote error={changes.error} />
+      {history.controls(changes.data?.page.total, changes.isFetching)}
       <ul className="m-0 flex list-none flex-col p-0">
         {groups.map((g) => (
           <li key={g.change?.id ?? "senza"} className="flex flex-col gap-1 border-b border-hair py-2.5">
@@ -511,23 +523,41 @@ function Changes({ groups, canSet }: { groups: ChangeGroup[]; canSet: boolean })
                 <span className="text-[12.5px] font-semibold text-muted">{tr("governance.devsecops.senza_numero_di_change")}</span>
               )}
             </div>
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
-              {g.releases.map((r) => (
-                <li key={r.id} className="flex flex-wrap gap-x-2">
-                  <span className="font-medium">{r.service}</span>
-                  <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
-                  <span className={r.production ? "" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
-                  <span className="text-muted tabular">{when(r.at)}</span>
-                  {r.approved_by && <span className="text-muted">{tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}</span>}
-                  {/* Un rilascio senza change lo si collega qui, senza aprire la sua pagina (devsecops/release_void.go). */}
-                  {!g.change && canSet && <CollegaChange releaseId={r.id} has={false} className="basis-full" />}
-                </li>
-              ))}
-            </ul>
+            <GroupReleases g={g} canSet={canSet} refKey={refKey} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean; refKey: string }) {
+  const group = g.change?.id ?? "none";
+  const history = useHistoryPage([refKey, group], 10);
+  const more = useQuery({
+    queryKey: ["dso-panel", refKey, "releases", group, history.params],
+    queryFn: () => dsoApi.changeGroups(refKey, history.params, group),
+    enabled: history.params.offset > 0,
+  });
+  const items = history.params.offset ? more.data?.items[0]?.releases ?? [] : g.releases;
+  return (
+    <>
+      <ErrorNote error={more.error} />
+      {(g.total ?? 0) > 10 && history.controls(more.data?.page.total ?? g.total, more.isFetching)}
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
+        {items.map((r) => (
+          <li key={r.id} className="flex flex-wrap gap-x-2">
+            <span className="font-medium">{r.service}</span>
+            <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
+            <span className={r.production ? "" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
+            <span className="text-muted tabular">{when(r.at)}</span>
+            {r.approved_by && <span className="text-muted">{tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}</span>}
+            {/* Un rilascio senza change lo si collega qui, senza aprire la sua pagina (devsecops/release_void.go). */}
+            {!g.change && canSet && <CollegaChange releaseId={r.id} has={false} className="basis-full" />}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -756,20 +786,21 @@ function ServicesConfig({ c }: { c: Config }) {
       qc.invalidateQueries(); // sparisce da molti elenchi: matrice, vulnerabilità, azioni, pipeline
     },
   });
-  const active = c.services.filter((s) => !s.archived_at);
-  const archived = c.services.filter((s) => s.archived_at);
-  const mappedNames=new Map(c.applications.map(a=>[a.id,[a.code,a.name].join(" ")]));
-  const slice=useFilteredPages(active,s=>[s.name,s.repository,s.declared_application,mappedNames.get(s.application_id??"")]);
-  const past=useFilteredPages(archived,s=>[s.name,s.repository,s.declared_application]);
-  const unmapped = active.filter((s) => !s.application_id).length;
+  const slice = useHistorySearch("services", tr("presidio.serviceFilter"));
+  const past = useHistorySearch("archived", tr("presidio.archivedFilter"));
+  const [expanded, setExpanded] = useState(false);
+  const active = useQuery({ queryKey: ["dso-config", "services", slice.params], queryFn: () => dsoApi.configServices("services", slice.params) });
+  const archived = useQuery({ queryKey: ["dso-config", "archived", past.params], queryFn: () => dsoApi.configServices("archived", past.params), enabled: expanded && c.archived > 0 });
+  const unmapped = c.unmapped;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionTitle aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.da_associare", { unmapped })}</span>}>{tr("governance.devsecops.servizi_e_applicazioni")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.devsecops.la_pipeline_dichiara_l_applicazione")}</p>
-      {active.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
-      {slice.controls}
+      <ErrorNote error={active.error} />
+      {active.data?.page.total === 0 && !slice.params.search && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
+      {slice.controls(active.data?.page.total, active.isFetching)}
       <ul className="m-0 flex list-none flex-col p-0">
-        {slice.items.map((s) => (
+        {active.data?.items.map((s) => (
           <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px_auto]">
             <span className="min-w-0">
               <span className="font-medium">{s.name}</span>
@@ -789,13 +820,14 @@ function ServicesConfig({ c }: { c: Config }) {
           </li>
         ))}
       </ul>
-      {archived.length > 0 && (
-        <details className="border-t border-rule pt-2">
-          <summary className="cursor-pointer font-medium">{tr("governance.servizi.gruppo", { n: archived.length })}</summary>
+      {c.archived > 0 && (
+        <details className="border-t border-rule pt-2" onToggle={(e) => setExpanded(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-medium">{tr("governance.servizi.gruppo", { n: c.archived })}</summary>
           <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.gruppo_aiuto")}</p>
-          {past.controls}
+          <ErrorNote error={archived.error} />
+          {past.controls(archived.data?.page.total, archived.isFetching)}
           <ul className="m-0 flex list-none flex-col p-0">
-            {past.items.map((s) => (
+            {archived.data?.items.map((s) => (
               <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <span className="min-w-0">
                   <span className="font-medium">{s.name}</span>
@@ -850,13 +882,17 @@ function ArchiveService({ s, pending, onArchive }: { s: Config["services"][numbe
 }
 
 function ChangesConfig({ c }: { c: Config }) {
-  if (c.changes.length === 0) return null;
+  const history = useHistorySearch("changes", tr("presidio.changeFilter"));
+  const changes = useQuery({ queryKey: ["dso-config", "changes", history.params], queryFn: () => dsoApi.configChanges(history.params) });
+  if (!history.params.offset && !history.params.search && changes.data?.page.total === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionTitle>{tr("governance.devsecops.change_recenti")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.devsecops.un_numero_provvisorio_sostituito_da")}</p>
+      <ErrorNote error={changes.error} />
+      {history.controls(changes.data?.page.total, changes.isFetching)}
       <ul className="m-0 flex list-none flex-col p-0">
-        {c.changes.map((ch) => <ChangeRow key={ch.id} ch={ch} canEdit={c.can_edit} />)}
+        {changes.data?.items.map((ch) => <ChangeRow key={ch.id} ch={ch} canEdit={c.can_edit} />)}
       </ul>
     </section>
   );

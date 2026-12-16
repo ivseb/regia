@@ -1,3 +1,4 @@
+import type { WindowParams } from "./components/HistoryPages";
 // API delle campagne con ricette e di Renovate governato (DevSecOps, passo 5;
 // internal/api/devsecops_campaign.go). Le regole pure stanno in vulnCampaign.ts.
 import { call } from "./api";
@@ -182,7 +183,7 @@ export type RenovateServiceView = {
   can_propose: boolean;
 };
 
-function qs(f: Record<string, string | boolean | undefined>): string {
+function qs(f: Record<string, string | number | boolean | undefined>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) {
     if (v === undefined || v === "" || v === false) continue;
@@ -193,8 +194,8 @@ function qs(f: Record<string, string | boolean | undefined>): string {
 }
 
 export const campaignApi = {
-  campaigns: (status: "open" | "closed" | "all" = "open", cve = "") =>
-    call<{ items: CampaignItem[]; can_manage: boolean }>("GET", `/devsecops/vuln/campaigns${qs({ status, cve })}`),
+  campaigns: (status: "open" | "closed" | "all" = "open", cve = "", page?: WindowParams) =>
+    call<{ items: CampaignItem[]; can_manage: boolean; page: { total: number } }>("GET", `/devsecops/vuln/campaigns${qs({ status, cve, ...page })}`),
   campaign: (id: string) => call<CampaignDetail>("GET", `/devsecops/vuln/campaigns/${q(id)}`),
   open: (b: CampaignInput) => call<CampaignDetail>("POST", "/devsecops/vuln/campaigns", b),
   close: (id: string, note: string) => call<CampaignDetail>("POST", `/devsecops/vuln/campaigns/${q(id)}/close`, { note }),

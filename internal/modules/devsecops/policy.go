@@ -349,6 +349,10 @@ func LoadPolicy(ctx context.Context, tx pgx.Tx) (*PolicyDef, int, error) {
 
 // Policy restituisce la politica corrente (o quella di partenza) con lo storico.
 func (s *Service) Policy(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*PolicyState, error) {
+	return s.PolicyState(ctx, tx, actor, true)
+}
+
+func (s *Service) PolicyState(ctx context.Context, tx pgx.Tx, actor engine.Actor, history bool) (*PolicyState, error) {
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -364,22 +368,15 @@ func (s *Service) Policy(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		st.Configured, st.Version = true, v
 	}
 	st.Definition = *def
-	rows, err := tx.Query(ctx, `select v.version, v.note, v.created_at, m.display_name from pipeline_policy_versions v
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc limit 100`)
-	if err != nil {
-		return nil, err
-	}
-	if st.Versions, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (PolicyVersion, error) {
-		var pv PolicyVersion
-		err := r.Scan(&pv.Version, &pv.Note, &pv.CreatedAt, &pv.CreatedBy)
-		return pv, err
-	}); err != nil {
-		return nil, err
+	if history {
+		if st.Versions, err = s.PolicyVersions(ctx, tx, actor, nil); err != nil {
+			return nil, err
+		}
 	}
 	if st.Observed, err = observed(ctx, tx, def.ExposureField); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select f.key, f.name from field_defs f
+	rows, err := tx.Query(ctx, `select f.key, f.name from field_defs f
 		join type_fields tf on tf.tenant_id = f.tenant_id and tf.field_id = f.id
 		join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id and t.key = 'application'
 		where f.data_type in ('string', 'enum') group by f.key, f.name order by f.name`)
@@ -390,6 +387,26 @@ func (s *Service) Policy(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		return nil, err
 	}
 	return st, nil
+}
+
+// PolicyVersions evita di ricalcolare il catalogo quando si sfoglia lo storico.
+func (s *Service) PolicyVersions(ctx context.Context, tx pgx.Tx, actor engine.Actor, page *HistoryPage) ([]PolicyVersion, error) {
+	if !actor.Has(PermRead) && !CanConfigure(actor) {
+		return nil, engine.ErrForbidden
+	}
+	if err := page.count(ctx, tx, "from pipeline_policy_versions"); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select v.version, v.note, v.created_at, m.display_name from pipeline_policy_versions v
+		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc`+page.window(" limit 100"))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (PolicyVersion, error) {
+		var pv PolicyVersion
+		err := r.Scan(&pv.Version, &pv.Note, &pv.CreatedAt, &pv.CreatedBy)
+		return pv, err
+	})
 }
 
 func observed(ctx context.Context, tx pgx.Tx, exposureField string) (Observed, error) {

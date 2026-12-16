@@ -108,4 +108,10 @@ export default {
   "presidio.enable": "Abilita le azioni autorizzate per il singolo servizio. Una ricevuta da sola non abilita correzioni automatiche.",
   "presidio.commit": "Richiedi servizio e commit esatti",
   "presidio.checkAge": "Età massima dei controlli in giorni · 0 senza limite",
+  "presidio.firstPage": "Prima pagina",
+  "presidio.lastPage": "Ultima pagina",
+  "presidio.loadingPage": "Caricamento della pagina…",
+  "presidio.changeFilter": "Cerca per numero o titolo",
+  "presidio.serviceFilter": "Cerca un servizio o un’applicazione",
+  "presidio.archivedFilter": "Cerca nei servizi archiviati",
 } satisfies Source;

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -651,6 +652,36 @@ func TestGateRilascio(t *testing.T) {
 				t.Fatalf("chiusure mancanti %.0f", n)
 			}
 		})
+		t.Run("pagine e perimetro", func(t *testing.T) {
+			path := "vuln/cves/CVE-2026-92929?limit=25&offset="
+			whole := view(path + "600")
+			if n := len(list(whole["items"])); n != 5 || whole["total"] != float64(605) || len(list(whole["services"])) != 605 || len(list(whole["declarable_applications"])) != 1 {
+				t.Fatalf("ultima pagina %d, totale %v, servizi %d, applicazioni %d", n, whole["total"], len(list(whole["services"])), len(list(whole["declarable_applications"])))
+			}
+			filtered := view(path + "0&search=extra-605")
+			if filtered["total"] != whole["total"] || obj(filtered["page"])["total"] != float64(1) || len(list(filtered["items"])) != 1 || obj(list(filtered["items"])[0])["service"] != "extra-605" {
+				t.Fatal(filtered["page"])
+			}
+			if len(list(view(path + "0&search=%25&rows=1")["items"])) != 0 {
+				t.Fatal("ricerca non letterale")
+			}
+			old := view("vuln/items?cve=CVE-2026-93939&stage=closed&limit=25&offset=5000")
+			if old["total"] != float64(5001) || len(list(old["items"])) != 1 {
+				t.Fatal(old["total"])
+			}
+			id := obj(list(old["items"])[0])["id"].(string)
+			view("vuln/items/" + id + "?limit=25&offset=0")
+			for _, test := range []string{"config?section=services&search=extra-&limit=25&offset=600", "config?section=archived&search=extra-&limit=25&offset=0", "config?section=changes&search=CHG&limit=25&offset=0", "vuln/exceptions?limit=25", "vuln/override-debts?search=orders&limit=25", "vuln/statements?state=revoked&search=VEX&limit=25", "vuln/statements?state=active&limit=25", "vuln/campaigns?status=all&limit=25", "gate/policies/prod/history?limit=1", "policy/versions?limit=25", "elements/" + appKey + "/panel?section=changes&limit=10", "elements/" + appKey + "/panel?section=changes&group=none&limit=10", "elements/" + appKey + "/gate?offset=0&override_offset=0"} {
+				r := view(test)
+				if r["page"] == nil {
+					t.Fatalf("senza totale %s", test)
+				}
+				if strings.Contains(test, "section=services") && (obj(r["page"])["total"] != float64(605) || len(list(r["items"])) != 5) {
+					t.Fatal(r["page"])
+				}
+			}
+			t.Log("605 occorrenze, filtro singolo, ultima di 5.001 chiuse, pagine di configurazione e registri verificati")
+		})
 		pg := view("gate/decisions?view=portfolio&limit=20")
 		visible := false
 		for _, item := range list(pg["items"]) {
@@ -664,6 +695,54 @@ func TestGateRilascio(t *testing.T) {
 		if obj(pg["page"])["total"].(float64) < 605 || obj(pg["page"])["blocks"].(float64) < 1 || len(list(pg["items"])) < 20 {
 			t.Fatalf("gruppi: %v", pg["page"])
 		}
+		t.Run("storico paginato", func(t *testing.T) {
+			if _, err := d.Owner.Exec(ctx, `insert into gate_decisions(tenant_id,application_element_id,service_id,environment,version,outcome,raw_outcome,mode,digest,created_at)
+ select $1,$2,s.id,'prod','multi-1','fail','fail','block','repeat-'||i,'2019-01-01'::timestamptz
+ from services s cross join generate_series(1,253) i where s.tenant_id=$1 and s.name='extra-605'`, ten.TenantID, appID); err != nil {
+				t.Fatal(err)
+			}
+			summary := view("gate/decisions?view=summary&limit=20")
+			if len(list(summary["items"])) != 20 || obj(summary["page"])["total"] != obj(pg["page"])["total"] || obj(summary["page"])["blocks"] != obj(pg["page"])["blocks"] {
+				t.Fatal(summary["page"])
+			}
+			var id string
+			for _, row := range list(summary["items"]) {
+				item := obj(row)
+				if item["service"] == "extra-605" {
+					id = item["id"].(string)
+					if obj(item["history"])["older"] != float64(253) || obj(item["history"])["prior_failed"] != true {
+						t.Fatal(item["history"])
+					}
+				}
+			}
+			if id == "" {
+				t.Fatal("blocco mancante")
+			}
+			path := "gate/decisions?view=history&leader=" + id + "&limit=25&offset="
+			seen := map[string]bool{id: true}
+			for i := 0; i <= 275; i += 25 {
+				prior := view(path + strconv.Itoa(i))
+				if obj(prior["page"])["total"] != float64(253) || len(list(prior["items"])) != max(0, min(25, 253-i)) {
+					t.Fatal(prior["page"])
+				}
+				for _, row := range list(prior["items"]) {
+					item := obj(row)
+					key := item["id"].(string)
+					if seen[key] || item["service"] != "extra-605" {
+						t.Fatal(key)
+					}
+					seen[key] = true
+				}
+			}
+			if n := len(list(adminB.do("GET", base+path+"0", nil, http.StatusOK)["items"])); n != 0 {
+				t.Fatal("visibilità fra organizzazioni")
+			}
+			if n := len(list(view("gate/decisions?view=summary&application=" + appID + "&offset=600&limit=5")["items"])); n != 5 {
+				t.Fatal(n)
+			}
+			before := len(list(view("gate/decisions?view=portfolio&limit=20")["items"]))
+			t.Logf("Decisioni restituite su 20 rilasci, prima %d, dopo %d. Storico letto senza duplicati %d", before, len(list(summary["items"])), len(seen)-1)
+		})
 		rows := view("pipelines?application=" + appKey + "&offset=600")
 		if rows["total"].(float64) < 606 || len(list(rows["items"])) < 6 {
 			t.Fatalf("services: %v", rows["total"])

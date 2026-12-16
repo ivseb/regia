@@ -224,8 +224,16 @@ func (a *boardScan) diff(b *boardScan) (added, fixed int) {
 
 // loadBoard legge i servizi del filtro, con gli stessi permessi della matrice degli ambienti.
 func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter) ([]*boardService, bool, error) {
+	return s.loadServiceBoard(ctx, tx, member, fl, nil)
+}
+
+func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*boardService, bool, error) {
 	var args []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)
+	if services != nil {
+		args = append(args, services)
+		scope = "(" + scope + ") and sv.id=any($" + itoa(len(args)) + "::uuid[])"
+	}
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.id::text, ae.ref, ae.title, coalesce(a.origin, 'internal'),
 			t.id::text, t.name, (select sp.name from supplier_assignments sa join suppliers sp on sp.tenant_id = sa.tenant_id and sp.id = sa.supplier_id
 				where sa.tenant_id = ae.tenant_id and sa.application_element_id = ae.id and sa.revoked_at is null and current_date between sa.starts_on and sa.ends_on

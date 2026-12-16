@@ -1,3 +1,4 @@
+import { useHistoryPage } from "../components/HistoryPages";
 // Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilita?vista=…): l'elenco completo con le azioni in
 // blocco, la ricerca per CVE, le correzioni giudicate, le decisioni (eccezioni e dichiarazioni VEX), le campagne
 // e le azioni chieste ai repository. Si parte da devsecops/Interventi.tsx, che dice che cosa fare.
@@ -75,7 +76,8 @@ const EVENT_TEXT: Record<string, string> = {
 
 function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; canSecure: boolean }) {
   const [msg, setMsg] = useState("");
-  const d = useQuery({ queryKey: ["vuln-item", id], queryFn: () => vulnApi.item(id) });
+  const events = useHistoryPage(id);
+  const d = useQuery({ queryKey: ["vuln-item", id, events.params], queryFn: () => vulnApi.item(id, events.params) });
   const x: Detail | undefined = d.data;
   return (
     <div className="flex flex-col gap-3 border-t border-hair bg-sel/40 px-3 py-3 md:px-4">
@@ -136,6 +138,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="label text-muted">{tr("governance.vulnerabilities.storia")}</span>
+            {events.controls(x.event_page?.total, d.isFetching)}
             {x.events.length === 0 && <span className="text-[12.5px] text-muted">{tr("governance.vulnerabilities.nessun_passaggio_e_aperta_dalla")}</span>}
             <ol className="m-0 flex list-none flex-col gap-1 p-0">
               {x.events.map((e, i) => (
@@ -478,7 +481,8 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
 function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState("");
-  const q = useQuery({ queryKey: ["vuln", "exceptions", status], queryFn: () => vulnApi.exceptions(status) });
+  const registry = useHistoryPage(status);
+  const q = useQuery({ queryKey: ["vuln", "exceptions", status, registry.params], queryFn: () => vulnApi.exceptions(status, registry.params) });
   const [link, setLink] = useState<Exception | null>(null);
   const revoke = useMutation({
     mutationFn: (e: Exception) => vulnApi.revoke(e.id, ""),
@@ -498,6 +502,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
         </Select>
       }>{tr("governance.vulnerabilities.eccezioni_sulle_vulnerabilita")}</SectionTitle>
       <ErrorNote error={q.error || revoke.error || stepDone.error} />
+      {registry.controls(q.data?.page.total, q.isFetching)}
       {q.data && items.length === 0 && <p className="m-0 text-muted">{tr("governance.vulnerabilities.nessuna_eccezione_si_chiedono_dall")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((e) => (
@@ -588,7 +593,7 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 // ---------------------------------------------------------------------
 // La pagina
 
-const PAGE = 50;
+const PAGE = 25;
 
 type Vista = "elenco" | "cve" | "correzioni" | "eccezioni" | "campagne" | "operazioni";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
@@ -645,7 +650,6 @@ export function VulnerabilitiesPage() {
   const [stage, setStage] = useState<StageTab>("open");
   const [due, setDue] = useState("");
   const [sort, setSort] = useState("");
-  const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
@@ -658,12 +662,13 @@ export function VulnerabilitiesPage() {
   const dashF: Filters = { ...base, env };
   // Il cruscotto del server dà le scelte dei filtri, i permessi e i giorni della scadenza vicina.
   const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData, enabled: canRead });
-  const listF: Filters = { ...dashF, kev, stage, due: stage === "open" ? due : "", sort, limit };
-  const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData, enabled: view === "elenco" });
+  const filters: Filters = { ...dashF, kev, stage, due: stage === "open" ? due : "", sort };
+  const history = useHistoryPage(filters, PAGE);
+  const listF = { ...filters, ...history.params };
+  const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), enabled: view === "elenco" });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
-  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
-  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
+  useEffect(() => setSel([]), [history.params.offset, team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
   const items = list.data?.items ?? [];
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
   const righe = useMemo(() => accorpaStessaCVE(items), [items]);
@@ -808,6 +813,7 @@ export function VulnerabilitiesPage() {
               <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.distinct }) + (list.data.total > list.data.distinct ? tr("governance.vulnerabilities.n_righe", { n: list.data.total }) : "") : ""}</span>
             </div>
             <ErrorNote error={list.error} />
+            {list.data && list.data.total > PAGE && history.controls(list.data.total, list.isFetching)}
             {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
             {/* Chi vede le vulnerabilità senza poterle prendere in carico: chi lo fa e a chi chiedere il ruolo. */}
             {d && !d.can_secure && items.length > 0 && <ChiPuoFarlo perm="devsecops.vuln" what={tr("chifacosa.what.vuln")} />}
@@ -828,9 +834,7 @@ export function VulnerabilitiesPage() {
                   open={openId === it.id} onOpen={() => setOpenId((o) => (o === it.id ? null : it.id))} env={env} />
               ))}
             </ul>
-            {list.data && list.data.total > items.length && (
-              <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
-            )}
+            {history.controls(list.data?.total, list.isFetching)}
           </section>
         )}
       </div>

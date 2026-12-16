@@ -118,15 +118,21 @@ func scanStatement(row pgx.Row) (Statement, string, error) {
 
 // ListStatements elenca le dichiarazioni (le più recenti prima). cve vuota = tutte; state:
 // active, expired, revoked o vuoto.
-func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Actor, cve, state string) ([]Statement, error) {
+func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Actor, cve, state string, page *HistoryPage, related bool) ([]Statement, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
 	args := []any{s.today()}
 	where := " where true"
+	order := " order by st.number desc,st.id"
 	if c := strings.ToUpper(strings.TrimSpace(cve)); c != "" {
 		args = append(args, c)
-		where += " and st.cve = $2"
+		if related {
+			where += ` and (st.cve=$2 or st.cve in (select unnest(f.aliases) from findings f where f.cve=$2))`
+			order = " order by st.revoked_at is not null,st.number desc,st.id"
+		} else {
+			where += " and st.cve = $2"
+		}
 	}
 	switch state {
 	case "active":
@@ -136,7 +142,14 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	case "revoked":
 		where += " and st.revoked_at is not null"
 	}
-	return s.statements(ctx, tx, actor, where+" order by st.number desc", args...)
+	if page != nil && page.Search != "" {
+		args = append(args, page.Search)
+		where += ` and strpos(lower(concat_ws(' ',st.cve,st.package,ae.title,ae.ref,'VEX-'||st.number)),lower($` + itoa(len(args)) + `::text))>0`
+	}
+	if err := page.count(ctx, tx, statementFrom+where+" and $1::date is not null", args...); err != nil {
+		return nil, err
+	}
+	return s.statements(ctx, tx, actor, where+order+page.window(""), args...)
 }
 
 func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor, tail string, args ...any) ([]Statement, error) {

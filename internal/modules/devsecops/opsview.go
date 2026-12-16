@@ -170,7 +170,7 @@ func (o *Ops) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl OpsFil
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where "+where+" order by r.created_at desc, r.number desc limit "+strconv.Itoa(limit)+
+	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where "+where+" order by r.created_at desc, r.number desc, r.id desc limit "+strconv.Itoa(limit)+
 		" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
 	if err != nil {
 		return nil, err

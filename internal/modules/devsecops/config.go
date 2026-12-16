@@ -48,6 +48,8 @@ type FieldOption struct {
 }
 
 type Config struct {
+	Unmapped     int             `json:"unmapped"`
+	Archived     int             `json:"archived"`
 	Settings     Settings        `json:"settings"`
 	Environments []EnvConfig     `json:"environments"`
 	Services     []ConfigService `json:"services"`
@@ -57,7 +59,7 @@ type Config struct {
 	CanEdit      bool            `json:"can_edit"`
 }
 
-func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Config, error) {
+func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, summary bool) (*Config, error) {
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -69,18 +71,18 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 	if c.Environments, err = envConfigs(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
-		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at, s.archived_at, s.archived_note
-		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		order by (s.archived_at is not null), (s.application_element_id is not null), s.name limit 2000`)
-	if err != nil {
+	if err = tx.QueryRow(ctx, `select count(*) filter(where archived_at is null and application_element_id is null),
+ count(*) filter(where archived_at is not null) from services`).Scan(&c.Unmapped, &c.Archived); err != nil {
 		return nil, err
 	}
-	if c.Services, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigService]); err != nil {
-		return nil, err
+	c.Services = []ConfigService{}
+	c.Changes = []ChangeRef{}
+	if !summary {
+		if c.Services, err = s.configServices(ctx, tx, "", nil); err != nil {
+			return nil, err
+		}
 	}
-	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code from elements e
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title limit 2000`)
@@ -100,19 +102,73 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 	if c.Fields, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FieldOption]); err != nil {
 		return nil, err
 	}
+	if summary {
+		return c, nil
+	}
 	if c.Changes, err = s.changes(ctx, tx, "true order by c.updated_at desc limit 50"); err != nil {
 		return nil, err
 	}
 	return c, nil
 }
 
-func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
-	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source, ce.ref, ce.id::text
-		from changes c
+// ConfigHistory mantiene i totali separati dai filtri locali. Le modifiche
+// a impostazioni e ambienti restano montate mentre si consulta un registro.
+func (s *Service) ConfigHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, section string, page *HistoryPage) (any, error) {
+	if !actor.Has(PermRead) && !CanConfigure(actor) {
+		return nil, engine.ErrForbidden
+	}
+	switch section {
+	case "services", "archived":
+		return s.configServices(ctx, tx, section, page)
+	case "changes":
+		where := "true"
+		args := []any{}
+		if page.Search != "" {
+			where = `strpos(lower(concat_ws(' ',c.number,array_to_string(c.aliases,' '),c.title,re.ref,re.title,ce.ref)), lower($1::text))>0`
+			args = append(args, page.Search)
+		}
+		if err := page.count(ctx, tx, configChangeFrom+where, args...); err != nil {
+			return nil, err
+		}
+		return s.changes(ctx, tx, where+" order by c.updated_at desc,c.id desc"+page.window(""), args...)
+	default:
+		return nil, engine.ErrNotFound
+	}
+}
+
+func (s *Service) configServices(ctx context.Context, tx pgx.Tx, section string, page *HistoryPage) ([]ConfigService, error) {
+	from := ` from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
+ left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id where true`
+	if section == "services" {
+		from += " and s.archived_at is null"
+	} else if section == "archived" {
+		from += " and s.archived_at is not null"
+	}
+	args := []any{}
+	if page != nil && page.Search != "" {
+		from += ` and strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower($1::text))>0`
+		args = append(args, page.Search)
+	}
+	if err := page.count(ctx, tx, from, args...); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
+		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at, s.archived_at, s.archived_note`+from+" order by (s.archived_at is not null),(s.application_element_id is not null),s.name,s.id"+page.window(" limit 2000"), args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigService])
+}
+
+const configChangeFrom = ` from changes c
 		left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id where `+where, args...)
+		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id where `
+
+func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
+	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source, ce.ref, ce.id::text
+		`+configChangeFrom+where, args...)
 	if err != nil {
 		return nil, err
 	}

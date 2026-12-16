@@ -126,7 +126,9 @@ const selectVulnExc = `
 	       x.kind, x.renewal_count, wc.key, wc.name, wc.max_renewals,
 	       (select 'EV-' || o.number from vuln_exceptions o where o.tenant_id = x.tenant_id and o.id = x.renewal_of),
 	       (select 'EV-' || n.number from vuln_exceptions n where n.tenant_id = x.tenant_id and n.renewal_of = x.id order by n.number desc limit 1)
-	from vuln_exceptions x
+` + exceptionFrom
+
+const exceptionFrom = ` from vuln_exceptions x
 	left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.application_id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -207,7 +209,7 @@ func (s *Service) today() time.Time {
 }
 
 // ListExceptions elenca le eccezioni (le più recenti prima); status vuoto = tutte.
-func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Actor, status string) ([]ExceptionView, error) {
+func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Actor, status string, page *HistoryPage) ([]ExceptionView, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -215,7 +217,10 @@ func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if status != "" {
 		where, args = "where x.status = $1", []any{status}
 	}
-	out, err := s.scanExceptions(ctx, tx, where, "order by x.number desc limit 300", args...)
+	if err := page.count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
+		return nil, err
+	}
+	out, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.window(" limit 300"), args...)
 	if out == nil {
 		out = []ExceptionView{}
 	}
@@ -225,7 +230,7 @@ func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // ListTeamExceptions elenca eccezioni e piani di rimedio dei team di cui il membro è referente: è ciò che apre
 // chi non legge le vulnerabilità ma risponde di un team (stesso perimetro della coda delle scadenze). Chi non è
 // referente di nessun team non ha un elenco da aprire.
-func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, status string) ([]ExceptionView, error) {
+func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, status string, page *HistoryPage) ([]ExceptionView, error) {
 	out := []ExceptionView{}
 	var leads bool
 	if memberID != "" {
@@ -242,7 +247,10 @@ func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, s
 	}
 	// Solo le applicazioni che può vedere: la riservatezza vale comunque.
 	where += " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))"
-	list, err := s.scanExceptions(ctx, tx, where, "order by x.number desc limit 300", args...)
+	if err := page.count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
+		return nil, err
+	}
+	list, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.window(" limit 300"), args...)
 	if list != nil {
 		out = list
 	}

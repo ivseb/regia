@@ -30,6 +30,7 @@ func (s *Server) policyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+b+"/policy", inTenant(s.polSave))
 	mux.HandleFunc("POST "+b+"/policy/impact", inTenant(s.polImpact))
 	mux.HandleFunc("GET "+b+"/policy/diff", inTenant(s.polDiff))
+	mux.HandleFunc("GET "+b+"/policy/versions", inTenant(s.polVersions))
 	mux.HandleFunc("GET "+b+"/policy/versions/{n}", inTenant(s.polVersion))
 	mux.HandleFunc("GET "+b+"/adherence", inTenant(s.polAdherence))
 	mux.HandleFunc("GET "+b+"/elements/{ref}/pipeline", inTenant(s.polPipeline))
@@ -66,7 +67,18 @@ func polJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 
 func (s *Server) polGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Policy(langCtx(r.Context(), tx, p), tx, actorOf(r, p))
+		return s.dso.PolicyState(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.URL.Query().Get("summary") != "1")
+	})
+}
+
+func (s *Server) polVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		page := historyPage(r)
+		if page == nil {
+			page = &devsecops.HistoryPage{}
+		}
+		items, err := s.dso.PolicyVersions(r.Context(), tx, actorOf(r, p), page)
+		return historyResult(items, page), err
 	})
 }
 

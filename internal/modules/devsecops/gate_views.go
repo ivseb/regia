@@ -133,23 +133,24 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 
 // DecisionView è una decisione registrata.
 type DecisionView struct {
-	Digest      string       `json:"artifact_digest,omitempty"`
-	ID          string       `json:"id"`
-	Application GateRef      `json:"application"`
-	Request     *GateRef     `json:"request,omitempty"`
-	Service     string       `json:"service,omitempty"`
-	Environment string       `json:"environment"`
-	Version     string       `json:"version,omitempty"`
-	Commit      string       `json:"commit,omitempty"`
-	Change      string       `json:"change,omitempty"`
-	Result      string       `json:"result"`
-	RawResult   string       `json:"raw_result"`
-	Mode        string       `json:"mode"`
-	Overridden  bool         `json:"overridden"`
-	Reasons     []GateReason `json:"reasons"`
-	Actor       string       `json:"actor"`
-	At          time.Time    `json:"at"`
-	CanOverride bool         `json:"can_override"`
+	History     *DecisionHistory `json:"history,omitempty"`
+	Digest      string           `json:"artifact_digest,omitempty"`
+	ID          string           `json:"id"`
+	Application GateRef          `json:"application"`
+	Request     *GateRef         `json:"request,omitempty"`
+	Service     string           `json:"service,omitempty"`
+	Environment string           `json:"environment"`
+	Version     string           `json:"version,omitempty"`
+	Commit      string           `json:"commit,omitempty"`
+	Change      string           `json:"change,omitempty"`
+	Result      string           `json:"result"`
+	RawResult   string           `json:"raw_result"`
+	Mode        string           `json:"mode"`
+	Overridden  bool             `json:"overridden"`
+	Reasons     []GateReason     `json:"reasons"`
+	Actor       string           `json:"actor"`
+	At          time.Time        `json:"at"`
+	CanOverride bool             `json:"can_override"`
 	// OverrideBy: l'override si potrebbe chiedere ma non lo puoi fare tu (serve il permesso di modificare gli
 	// elementi). Dice a chi chiederlo: i responsabili dell'applicazione, o vuoto se non ce ne sono.
 	OverrideBy *[]string `json:"override_by,omitempty"`
@@ -169,11 +170,18 @@ type DecisionView struct {
 	AfterInstall bool `json:"after_install,omitempty"`
 }
 
-// DecisionFilter limita l'elenco.
+type DecisionHistory struct {
+	Older       int  `json:"older"`
+	PriorFailed bool `json:"prior_failed"`
+}
+
 type GatePage struct {
-	Offset int `json:"offset"`
-	Blocks int `json:"blocks"`
-	Total  int `json:"total"`
+	Compact bool   `json:"-"`
+	Leader  string `json:"-"`
+	history map[string]*DecisionHistory
+	Offset  int `json:"offset"`
+	Blocks  int `json:"blocks"`
+	Total   int `json:"total"`
 }
 
 type DecisionFilter struct {
@@ -201,28 +209,29 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			where dl.application_element_id = d.application_element_id and lower(en.name) = lower(d.environment)
 			  and lower(dl.version) = lower(d.version) and (d.service_id is null or dl.service_id=d.service_id) and dl.status = 'succeeded'), false), d.override_scope is not null,coalesce(d.artifact_digest,'')
 		from gate_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.actor_member_id
-		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where
-exists(select 1 from elements a where a.id=d.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
+		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where `
+	where := `exists(select 1 from elements a where a.id=d.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
 and (d.request_element_id is null or exists(select 1 from elements a where a.id=d.request_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))))`
 	args := []any{}
 	if f.Application != "" {
 		args = append(args, f.Application)
-		q += ` and d.application_element_id::text = $` + itoa(len(args))
+		where += ` and d.application_element_id::text = $` + itoa(len(args))
 	}
 	if f.Request != "" {
 		args = append(args, f.Request)
-		q += ` and d.request_element_id::text = $` + itoa(len(args))
+		where += ` and d.request_element_id::text = $` + itoa(len(args))
 	}
 	if f.Change != "" {
 		args = append(args, f.Change)
-		q += ` and d.change_number = upper($` + itoa(len(args)) + `)`
+		where += ` and d.change_number = upper($` + itoa(len(args)) + `)`
 	}
 	if f.Result != "" {
 		args = append(args, f.Result)
-		q += ` and d.outcome = $` + itoa(len(args))
+		where += ` and d.outcome = $` + itoa(len(args))
 	}
+	q += where
 	if f.Page != nil {
-		ids, err := s.gatePage(ctx, tx, f.Page, f.Limit)
+		ids, err := s.gatePage(ctx, tx, f.Page, f.Limit, where, args)
 		if err != nil {
 			return nil, err
 		}
@@ -278,7 +287,7 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	}
 	ovs := map[string]OverrideView{}
 	if len(ids) > 0 {
-		all, err := s.loadOverrides(ctx, tx, "o.decision_id::text = any($1)", ids)
+		all, err := s.loadOverrides(ctx, tx, nil, "o.id in (select distinct on (decision_id) id from gate_overrides where decision_id=any($1::uuid[]) order by decision_id, requested_at desc,id desc)", ids)
 		if err != nil {
 			return nil, err
 		}
@@ -315,6 +324,9 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	}
 	out := make([]DecisionView, 0, len(list))
 	for _, r := range list {
+		if f.Page != nil {
+			r.v.History = f.Page.history[r.v.ID]
+		}
 		if r.v.Application, err = ref(r.app); err != nil {
 			return nil, err
 		}
@@ -416,6 +428,8 @@ type GateCell struct {
 
 // GatePanel è la scheda «Gate di rilascio» dell'applicazione, della richiesta e del change.
 type GatePanel struct {
+	Page         *GatePage      `json:"page,omitempty"`
+	OverridePage *HistoryPage   `json:"override_page,omitempty"`
 	Partial      bool           `json:"partial,omitempty"`
 	Subject      GateSubject    `json:"subject"`
 	Cells        []GateCell     `json:"cells"`
@@ -437,6 +451,10 @@ type GateSubject struct {
 // prossimo rilascio pianificato, altrimenti la versione in esercizio con il suo change (cellSeed); per una richiesta
 // le applicazioni sono quelle dei suoi impatti; per un change le versioni collegate, ciascuna nel suo ambiente.
 func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*GatePanel, error) {
+	return s.GatePanelPage(ctx, tx, actor, ref, nil, nil)
+}
+
+func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, page *GatePage, overrides *HistoryPage) (*GatePanel, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -447,7 +465,8 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	p := &GatePanel{Subject: GateSubject{ID: el.ID, Key: el.Key, Title: el.Title, Type: el.TypeKey}, Cells: []GateCell{}, Decisions: []DecisionView{},
 		Overrides: []OverrideView{}, CanConfigure: CanConfigure(actor)}
 	var appIDs []string
-	f := DecisionFilter{Limit: 15}
+	p.Page, p.OverridePage = page, overrides
+	f := DecisionFilter{Limit: 15, Page: page}
 	changeID, changeNumber := "", ""
 	switch el.TypeKey {
 	case "application":
@@ -611,7 +630,12 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case "change":
 		where, arg = "o.decision_id in (select id from gate_decisions where change_number = $1)", changeNumber
 	}
-	if p.Overrides, err = s.loadOverrides(ctx, tx, where, arg); err != nil {
+	where += ` and exists(select 1 from elements a where a.id=o.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
+ and (o.request_element_id is null or exists(select 1 from elements r where r.id=o.request_element_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))))`
+	if err = overrides.count(ctx, tx, "from gate_overrides o where "+where, arg); err != nil {
+		return nil, err
+	}
+	if p.Overrides, err = s.loadOverrides(ctx, tx, overrides, where, arg); err != nil {
 		return nil, err
 	}
 	return p, nil

@@ -1,13 +1,14 @@
-import { useFilteredPages } from "../../components/Pages";
+import { useHistoryPage } from "../../components/HistoryPages";
+import { useHistorySearch } from "../../components/HistoryPages";
 // Vista per CVE (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go). Nelle ondate (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 import { HandoffPanel } from "./Handoff";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
 import { Criticality, ErrorNote, ago } from "../../ui";
@@ -20,7 +21,7 @@ import { CampagneDellaCVE } from "./Campagne";
 import { CorrezioneDellaCVE } from "./Correzioni";
 import { StatoOperazione } from "./Operazioni";
 
-const PAGE = 50;
+const PAGE = 25;
 
 const TRIAGE_NAME: Record<Triage, string> = {
   get none() { return tr("vulnerabilita.triage_stato.none"); },
@@ -165,10 +166,19 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
 /** Il dettaglio di una CVE: le applicazioni colpite, le dichiarazioni e il modulo di triage. */
 function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
   const only = !featureOn(useMe().data,"operations");
-  const q = useQuery({ queryKey: ["vuln", "cve", cve], queryFn: () => vulnApi.cve(cve) });
+  const pager = useHistorySearch(cve);
+  const first = !pager.params.search && !pager.params.offset;
+  // La scheda resta montata mentre si sfogliano le occorrenze. Le bozze
+  // di triage e il perimetro della campagna restano legati alla CVE.
+  const q = useQuery({ queryKey: ["vuln", "cve", cve], queryFn: () => vulnApi.cve(cve, { limit: pager.params.limit, offset: 0 }) });
+  const rows = useQuery({
+    queryKey: ["vuln", "cve", cve, "rows", pager.params],
+    queryFn: () => vulnApi.cve(cve, { ...pager.params, rows: true }),
+    enabled: !first,
+  });
+  const table = first ? q.data : rows.data;
   const [msg, setMsg] = useState("");
   const d = q.data && only ? { ...q.data, operations: [] } : q.data;
-  const pager=useFilteredPages(d?.items??[],x=>[x.application,x.application_key,x.service,x.package,x.version,x.stage_name],25,-1,cve);
   const e = testoEpss(d?.epss);
   return (
     <div className="flex flex-col gap-4 border-t border-hair bg-sel/40 px-3 py-3 md:px-4" data-testid="dettaglio-cve">
@@ -179,7 +189,6 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
             <span><span className="label text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{" "}{dataOra(d.first_seen)}</span>
             <span className="basis-full text-muted">{tr("cveOps.cveScope")}</span>
-            {d.items.length < d.total && <span className="basis-full text-flag">{tr("cveOps.limited", { n: d.items.length, total: d.total })}</span>}
             {e && <span title={tr("vulnerabilita.epss.title")}><span className="label text-muted">{tr("vulnerabilita.epss.etichetta")}</span>{" "}{e}</span>}
             {d.aliases.length > 0 && <span className="text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{d.aliases.join(", ")}</span></span>}
           </div>
@@ -188,7 +197,8 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
           <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.cve.colpite")}>
             <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
-            {pager.controls}
+            {!first && <ErrorNote error={rows.error} />}
+            {pager.controls(table?.page?.total, first ? q.isFetching : rows.isFetching)}
             {/* Sotto i 768 px ogni applicazione è una riga-scheda (L42): date e nomi non si spezzano su cinque colonne. */}
             <div className="md:overflow-x-auto">
               <table className="block w-full border-collapse text-[12.5px] md:table">
@@ -202,7 +212,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                   </tr>
                 </thead>
                 <tbody className="block md:table-row-group">
-                  {pager.items.map((it) => (
+                  {table?.items.map((it) => (
                     <tr key={it.id} className="block border-b border-hair py-2 align-top md:table-row md:py-0" data-testid="cve-applicazione">
                       <td className="block py-0.5 md:table-cell md:py-2 md:pr-3">
                         {it.application_key ? (
@@ -233,7 +243,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.team")}</span>
                         {it.assignee && <span className="block font-medium">{it.assignee}</span>}
                         {it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}
-                        <HandoffPanel item={it} prior={d.handoffs?.[it.id]} can={d.can_assign} />
+                        <HandoffPanel item={it} prior={table?.handoffs?.[it.id]} can={d.can_assign} />
                       </td>
                       <td className="block py-0.5 md:table-cell md:py-2 md:pl-2 md:text-right">
                         <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.scadenza")}</span>
@@ -248,7 +258,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
             </div>
           </section>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
-            <StatementList items={d.statements} onDone={setMsg} />
+            <StatementList d={d} onDone={setMsg} />
             {d.open > 0 ? <TriageForm d={d} onDone={setMsg} /> : <p className="m-0 max-w-md text-[12.5px] text-muted" data-testid="triage-non-serve">{tr("vulnerabilita.triage.non_serve")}</p>}
             <CampagneDellaCVE d={d} />
           </div>
@@ -271,11 +281,10 @@ export function PerCVE({ base, stage, setStage, due, setDue, sort, setSort, soon
   openCve: string;
   onOpen: (cve: string) => void;
 }) {
-  const [limit, setLimit] = useState(PAGE);
-  const f: CVEFilters = { ...base, stage, due, sort, limit };
-  const list = useQuery({ queryKey: ["vuln", "cves", f], queryFn: () => vulnApi.cves(f), placeholderData: keepPreviousData });
-  const baseKey = JSON.stringify(base);
-  useEffect(() => setLimit(PAGE), [baseKey, stage, due, sort]);
+  const filters: CVEFilters = { ...base, stage, due, sort };
+  const history = useHistoryPage(filters, PAGE);
+  const f = { ...filters, ...history.params };
+  const list = useQuery({ queryKey: ["vuln", "cves", f], queryFn: () => vulnApi.cves(f) });
   const items = list.data?.items ?? [];
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilita.cve.elenco")}>
@@ -307,6 +316,7 @@ export function PerCVE({ base, stage, setStage, due, setDue, sort, setSort, soon
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.cve.n_cve", { count: list.data.total }) : ""}</span>
       </div>
       <ErrorNote error={list.error} />
+      {list.data && list.data.total > PAGE && history.controls(list.data.total, list.isFetching)}
       {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("vulnerabilita.cve.nessuna")}</p>}
       {/* Una CVE aperta dall'indirizzo ma fuori da questa pagina dell'elenco: il dettaglio sta in alto. */}
       {openCve && list.data && !items.some((c) => c.cve === openCve) && (
@@ -321,9 +331,7 @@ export function PerCVE({ base, stage, setStage, due, setDue, sort, setSort, soon
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((c) => <CVELine key={c.cve} c={c} soon={soon} open={openCve === c.cve} onOpen={() => onOpen(openCve === c.cve ? "" : c.cve)} />)}
       </ul>
-      {list.data && list.data.total > items.length && (
-        <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
-      )}
+      {history.controls(list.data?.total, list.isFetching)}
     </section>
   );
 }

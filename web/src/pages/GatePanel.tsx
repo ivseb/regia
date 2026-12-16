@@ -1,3 +1,4 @@
+import { useHistoryPage } from "../components/HistoryPages";
 // Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
 // - GatePanel: scheda «Gate di rilascio» dell'applicazione e della richiesta, con lo stato per
 //   ambiente adesso, i motivi, lo storico delle decisioni e gli override;
@@ -180,7 +181,12 @@ function when(iso: string): string {
 // Scheda dell'applicazione e della richiesta
 
 export function GatePanel({ refKey }: { refKey: string }) {
-  const panel = useQuery({ queryKey: ["gate-panel", refKey], queryFn: () => gateApi.panel(refKey) });
+  const releases = useHistoryPage(refKey, 15);
+  const overrides = useHistoryPage(refKey, 15);
+  const panel = useQuery({
+    queryKey: ["gate-panel", refKey, releases.params, overrides.params],
+    queryFn: () => gateApi.panel(refKey, releases.params.offset, overrides.params.offset),
+  });
   const p = panel.data;
   if (panel.isPending) return <Loading className="m-0 text-muted" />;
   if (!p) return <ErrorNote error={panel.error} />;
@@ -214,7 +220,9 @@ export function GatePanel({ refKey }: { refKey: string }) {
         <ApplicationStatus key={k} cells={p.cells.filter((c) => c.application.key === k)} showApp={isRequest || isChange} />
       ))}
       <Decisions items={p.decisions} refKey={refKey} showApp={isRequest || isChange} />
+      {releases.controls(p.page?.total, panel.isFetching)}
       <Overrides items={p.overrides} refKey={refKey} canRevoke={p.can_configure} />
+      {overrides.controls(p.override_page?.total, panel.isFetching)}
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         <Link to="/devsecops/gate" className="text-[12.5px]">{tr("gate.decisioni.tutte")}</Link>
         {p.can_configure && p.configured && <Link to="/configurazione/gate" className="text-[12.5px]">{tr("governance.gatepanel.configurazione_gate_di_rilascio")}</Link>}
@@ -432,7 +440,7 @@ export function groupReleases(items: DecisionView[]): { latest: DecisionView; ol
   const groups: { latest: DecisionView; older: DecisionView[] }[] = [];
   const byRelease = new Map<string, { latest: DecisionView; older: DecisionView[] }>();
   for (const d of sorted) {
-    const k = d.version ? JSON.stringify([d.application.key,d.service,d.environment,d.version,d.change,d.request?.key]) : "";
+    const k = !d.history && d.version ? JSON.stringify([d.application.key,d.service,d.environment,d.version,d.change,d.request?.key]) : "";
     const g = k ? byRelease.get(k) : undefined;
     if (g) {
       g.older.push(d);
@@ -450,19 +458,31 @@ export function groupReleases(items: DecisionView[]): { latest: DecisionView; ol
   });
 }
 
-export function ReleaseHistory({ older, refKey, showApp }: { older: DecisionView[]; refKey?: string; showApp: boolean }) {
-  if (older.length === 0) return null;
+export function ReleaseHistory({ latest, older, refKey, showApp }: { latest: DecisionView; older: DecisionView[]; refKey?: string; showApp: boolean }) {
+  const [open, setOpen] = useState(false);
+  const history = useHistoryPage(latest.id);
+  const count = latest.history?.older ?? older.length;
+  const prior = useQuery({
+    queryKey: ["gate-decisions", "history", latest.id, history.params],
+    queryFn: () => gateApi.decisions({ leader: latest.id, ...history.params }),
+    enabled: open && !!latest.history && count > 0,
+  });
+  if (!count) return null;
   return (
-    <details className="mt-2 text-[12.5px]">
-      <summary className="cursor-pointer text-muted">{tr("governance.gatepanel.cronologia_di_questo_rilascio", { length: older.length })}{" "}{older.length === 1 ? tr("governance.gatepanel.decisione_precedente") : tr("governance.gatepanel.decisioni_precedenti")})
+    <details className="mt-2 text-[12.5px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-muted">{tr("governance.gatepanel.cronologia_di_questo_rilascio", { length: count })}{" "}{count === 1 ? tr("governance.gatepanel.decisione_precedente") : tr("governance.gatepanel.decisioni_precedenti")})
       </summary>
+      {open && <>
+      <ErrorNote error={prior.error} />
+      {history.controls(prior.data?.page?.total, prior.isFetching)}
       <ul className="m-0 mt-1 flex list-none flex-col border-l-2 border-hair p-0 pl-3">
-        {older.map((o) => (
+        {(prior.data?.items ?? older).map((o) => (
           <li key={o.id} className="py-2">
             <DecisionRow d={o} refKey={refKey} showApp={showApp} superseded />
           </li>
         ))}
       </ul>
+      </>}
     </details>
   );
 }
@@ -478,7 +498,7 @@ function Decisions({ items, refKey, showApp }: { items: DecisionView[]; refKey: 
         {groups.map(({ latest, older }) => (
           <li key={latest.id} className="border-b border-hair py-2.5">
             <DecisionRow d={latest} refKey={refKey} showApp={showApp} />
-            <ReleaseHistory older={older} refKey={refKey} showApp={showApp} />
+            <ReleaseHistory latest={latest} older={older} refKey={refKey} showApp={showApp} />
           </li>
         ))}
       </ul>

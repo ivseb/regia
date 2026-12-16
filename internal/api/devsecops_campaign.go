@@ -225,8 +225,11 @@ func (s *Server) vulnSaveRenovatePolicy(w http.ResponseWriter, r *http.Request, 
 func (s *Server) vulnCampaigns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.dso.ListCampaigns(r.Context(), tx, actorOf(r, p), devsecops.CampaignFilter{Status: q.Get("status"), CVE: q.Get("cve")})
-		return map[string]any{"items": items, "can_manage": devsecops.CanSecure(actorOf(r, p))}, err
+		page := historyPage(r)
+		items, err := s.dso.ListCampaigns(r.Context(), tx, actorOf(r, p), devsecops.CampaignFilter{Page: page, Status: q.Get("status"), CVE: q.Get("cve")})
+		result := historyResult(items, page)
+		result["can_manage"] = devsecops.CanSecure(actorOf(r, p))
+		return result, err
 	})
 }
 

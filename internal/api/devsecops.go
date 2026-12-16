@@ -282,7 +282,15 @@ func (s *Server) dsoOverview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 
 func (s *Server) dsoPanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Panel(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		if r.URL.Query().Get("section") == "changes" {
+			page := historyPage(r)
+			if page == nil {
+				page = &devsecops.HistoryPage{}
+			}
+			items, err := s.dso.PanelChanges(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("group"), page)
+			return historyResult(items, page), err
+		}
+		return s.dso.ProductionPanel(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("summary") == "1")
 	})
 }
 
@@ -324,7 +332,7 @@ func (s *Server) dsoElementCommits(w http.ResponseWriter, r *http.Request, p *au
 
 func (s *Server) dsoService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.ServiceHistory(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return s.dso.ServiceHistory(r.Context(), tx, actorOf(r, p), r.PathValue("id"), historyPage(r))
 	})
 }
 
@@ -380,7 +388,15 @@ func (s *Server) dsoUpdateInstallation(w http.ResponseWriter, r *http.Request, p
 
 func (s *Server) dsoConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Config(r.Context(), tx, actorOf(r, p))
+		if section := r.URL.Query().Get("section"); section != "" {
+			page := historyPage(r)
+			if page == nil {
+				page = &devsecops.HistoryPage{}
+			}
+			items, err := s.dso.ConfigHistory(r.Context(), tx, actorOf(r, p), section, page)
+			return historyResult(items, page), err
+		}
+		return s.dso.Config(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("summary") == "1")
 	})
 }
 

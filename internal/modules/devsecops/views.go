@@ -80,6 +80,11 @@ type ManualDecl struct {
 	Reason string    `json:"reason"`
 }
 
+const releaseChangeJoin = `
+	left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
+	  join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id and c2.kind <> 'version' order by c2.created_at desc,c2.id desc limit 1)) and c.kind <> 'version'
+`
+
 const selectRelease = `
 	select r.id::text, r.service_id::text, sv.name, sv.application_element_id::text, ap.title, coalesce(en.name, ''), coalesce(en.is_production, false), r.version,
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
@@ -94,8 +99,7 @@ const selectRelease = `
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 	left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 	left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id
-	left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
-	  join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id and c2.kind <> 'version' order by c2.created_at desc limit 1)) and c.kind <> 'version'
+` + releaseChangeJoin + `
 	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 	left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
@@ -232,6 +236,7 @@ type EnvView struct {
 
 // ChangeGroup sono i rilasci di un change (o quelli senza change).
 type ChangeGroup struct {
+	Total    int           `json:"total,omitempty"`
 	Change   *ChangeRef    `json:"change"`
 	Releases []ReleaseView `json:"releases"`
 	Last     time.Time     `json:"last"`
@@ -291,31 +296,44 @@ func assetApps(ctx context.Context, tx pgx.Tx, assetID string) ([]string, error)
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// Panel compone il pannello di un asset logico (le sue applicazioni) o di un'applicazione.
-func (s *Service) Panel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Panel, error) {
+func panelScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (map[string]string, []string, error) {
 	if !actor.Has(PermRead) {
-		return nil, engine.ErrForbidden
+		return nil, nil, engine.ErrForbidden
 	}
 	id, key, title, typ, err := elementRef(ctx, tx, ref)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var appIDs []string
 	switch typ {
 	case architecture.AssetType:
 		if appIDs, err = assetApps(ctx, tx, id); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	case architecture.AppType:
 		appIDs = []string{id}
 	default:
-		return nil, engine.InvalidCode("validation.devsecops.pipeline_ref_scope", "ref", "il pannello è di un asset logico o di un'applicazione")
+		return nil, nil, engine.InvalidCode("validation.devsecops.pipeline_ref_scope", "ref", "il pannello è di un asset logico o di un'applicazione")
+	}
+
+	return map[string]string{"id": id, "key": key, "title": title, "type": typ}, appIDs, nil
+}
+
+// Panel compone il pannello di un asset logico (le sue applicazioni) o di un'applicazione.
+func (s *Service) Panel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Panel, error) {
+	return s.ProductionPanel(ctx, tx, actor, ref, false)
+}
+
+func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, summary bool) (*Panel, error) {
+	subject, appIDs, err := panelScope(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
 	}
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	p := &Panel{Subject: map[string]string{"id": id, "key": key, "title": title, "type": typ}, CanConfigure: CanConfigure(actor)}
+	p := &Panel{Subject: subject, CanConfigure: CanConfigure(actor)}
 	if p.Applications, err = appsOf(ctx, tx, appIDs); err != nil {
 		return nil, err
 	}
@@ -334,13 +352,63 @@ func (s *Service) Panel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	if p.Environments, err = envsOf(ctx, tx, svcIDs); err != nil {
 		return nil, err
 	}
-	// Rilasci raggruppati per change: gli ultimi 120 dei servizi del pannello.
-	rels, err := loadReleases(ctx, tx, "r.service_id = any($1) order by r.released_at desc limit 120", svcIDs)
+	if summary {
+		p.Changes = []ChangeGroup{}
+		return p, nil
+	}
+	// Compatibilità con il riepilogo usato dalla scheda.
+	rels, err := loadReleases(ctx, tx, "r.service_id = any($1) order by r.released_at desc,r.id desc limit 120", svcIDs)
 	if err != nil {
 		return nil, err
 	}
 	p.Changes = groupByChange(rels)
 	return p, nil
+}
+
+// PanelChanges pagina per change, senza dividere un cambio fra applicativi.
+// Ogni gruppo ha la sua finestra di rilasci, anche quello senza change.
+func (s *Service) PanelChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, group string, page *HistoryPage) ([]ChangeGroup, error) {
+	_, apps, err := panelScope(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	const base = `with scoped as (
+   select r.id,r.released_at,coalesce(c.id::text,'none') bucket
+   from releases r join services s on s.tenant_id=r.tenant_id and s.id=r.service_id ` + releaseChangeJoin + `
+   where s.archived_at is null and s.application_element_id=any($1::uuid[])
+ ) `
+	var ids []string
+	var totals map[string]int
+	if group != "" {
+		err = tx.QueryRow(ctx, base+`select count(*),array(select id::text from scoped where bucket=$2 order by released_at desc,id desc `+page.window("")+`)
+   from scoped where bucket=$2`, apps, group).Scan(&page.Total, &ids)
+		totals = map[string]int{group: page.Total}
+	} else {
+		err = tx.QueryRow(ctx, base+`, groups as (select bucket,max(released_at) last_at,count(*) n from scoped group by bucket),
+   wanted as (select * from groups order by bucket='none',last_at desc,bucket `+page.window("")+`),
+   ranked as (select id,row_number() over(partition by bucket order by released_at desc,id desc) rn from scoped join wanted using(bucket))
+   select count(*),array(select id::text from ranked where rn<=10),
+   (select jsonb_object_agg(bucket,n) from wanted) from groups`, apps).Scan(&page.Total, &ids, &totals)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []ChangeGroup{}, nil
+	}
+	releases, err := loadReleases(ctx, tx, "r.id=any($1::uuid[]) order by r.released_at desc,r.id desc", ids)
+	if err != nil {
+		return nil, err
+	}
+	groups := groupByChange(releases)
+	for i, g := range groups {
+		key := "none"
+		if g.Change != nil {
+			key = g.Change.ID
+		}
+		groups[i].Total = totals[key]
+	}
+	return groups, nil
 }
 
 func groupByChange(rels []ReleaseView) []ChangeGroup {
@@ -533,6 +601,7 @@ func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []Serv
 
 // ServiceView è un servizio con il suo storico dei rilasci.
 type ServiceView struct {
+	Page *HistoryPage `json:"page,omitempty"`
 	ServiceRow
 	Declared *string       `json:"declared_application"`
 	Mapping  *string       `json:"mapping_source"`
@@ -558,8 +627,8 @@ func (s *Service) serviceView(ctx context.Context, tx pgx.Tx, id string) (*Servi
 	return v, nil
 }
 
-// ServiceHistory: il servizio e i suoi rilasci, dal più recente (al massimo 200).
-func (s *Service) ServiceHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*ServiceView, error) {
+// ServiceHistory: il servizio e i suoi rilasci, dal più recente.
+func (s *Service) ServiceHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, page *HistoryPage) (*ServiceView, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -567,7 +636,11 @@ func (s *Service) ServiceHistory(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if v.History, err = loadReleases(ctx, tx, "r.service_id = $1 order by r.released_at desc limit 200", v.ID); err != nil {
+	v.Page = page
+	if err = page.count(ctx, tx, "from releases where service_id=$1", v.ID); err != nil {
+		return nil, err
+	}
+	if v.History, err = loadReleases(ctx, tx, "r.service_id = $1 order by r.released_at desc,r.id desc"+page.window(" limit 200"), v.ID); err != nil {
 		return nil, err
 	}
 	return v, nil

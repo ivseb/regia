@@ -108,4 +108,10 @@ export default {
   "presidio.enable": "Enable authorized actions for each service. A receipt alone does not enable automatic fixes.",
   "presidio.commit": "Require an exact service and commit",
   "presidio.checkAge": "Maximum age of checks in days · 0 for no limit",
+  "presidio.firstPage": "First page",
+  "presidio.lastPage": "Last page",
+  "presidio.loadingPage": "Loading page…",
+  "presidio.changeFilter": "Search by number or title",
+  "presidio.serviceFilter": "Find a service or application",
+  "presidio.archivedFilter": "Search archived services",
 } satisfies Source;

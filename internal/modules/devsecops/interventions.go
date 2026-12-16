@@ -199,6 +199,35 @@ func versionSets(ctx context.Context, tx pgx.Tx, svcs, vers []string) (map[strin
 }
 
 // InterventionFilter restringe il pannello per applicazione, origine e gravità.
+// Le due viste usano la stessa regola. Solo una scansione della fonte
+// originale può confermare la correzione in una versione successiva.
+func fixedVersionLookup(ctx context.Context, tx pgx.Tx, by map[string]*boardService) (func(remedyRow) string, error) {
+	// Le versioni più avanti, per sapere che cosa è già corretto.
+	ahead := map[string][]string{}
+	var svcs, vers []string
+	for id, b := range by {
+		if b.Origin == "third_party" {
+			continue
+		}
+		ahead[id] = b.aheadVersions()
+		for _, v := range ahead[id] {
+			svcs, vers = append(svcs, id), append(vers, strings.ToLower(v))
+		}
+	}
+	sets, err := versionSets(ctx, tx, svcs, vers)
+	if err != nil {
+		return nil, err
+	}
+	return func(r remedyRow) string {
+		for _, v := range ahead[r.ServiceID] {
+			if set, ok := sets[r.ServiceID+"|"+strings.ToLower(v)]; ok && set.scanners[r.Source] && !set.findings[r.CVE+"|"+strings.ToLower(r.Pkg)] {
+				return v
+			}
+		}
+		return ""
+	}, nil
+}
+
 type InterventionFilter struct {
 	summaryOnly bool // i conteggi della home e della vista per CVE non richiedono installazioni e prove
 	MatrixFilter
@@ -246,19 +275,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	out := &InterventionList{Items: []Intervention{}, Counts: map[string]int{}, Truncated: meta.Truncated, Manual: meta.Manual}
 	now := s.now()
 
-	// Le versioni più avanti, per sapere che cosa è già corretto.
-	ahead := map[string][]string{}
-	var svcs, vers []string
-	for id, b := range by {
-		if b.Origin == "third_party" {
-			continue
-		}
-		ahead[id] = b.aheadVersions()
-		for _, v := range ahead[id] {
-			svcs, vers = append(svcs, id), append(vers, strings.ToLower(v))
-		}
-	}
-	sets, err := versionSets(ctx, tx, svcs, vers)
+	fixedVersion, err := fixedVersionLookup(ctx, tx, by)
 	if err != nil {
 		return nil, err
 	}
@@ -275,13 +292,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			vendor = append(vendor, r)
 			continue
 		}
-		fixed := ""
-		for _, v := range ahead[r.ServiceID] {
-			if set, ok := sets[r.ServiceID+"|"+strings.ToLower(v)]; ok && set.scanners[r.Source] && !set.findings[r.CVE+"|"+strings.ToLower(r.Pkg)] {
-				fixed = v
-				break
-			}
-		}
+		fixed := fixedVersion(r)
 		if fixed == "" {
 			todo = append(todo, r)
 			continue

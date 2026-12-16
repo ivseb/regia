@@ -1,3 +1,4 @@
+import type { WindowParams } from "./components/HistoryPages";
 // API delle vulnerabilità governate (DevSecOps, fase 2; replica/devsecops.md §3.2): cruscotto,
 // elenco con azioni in blocco, eccezioni, politica di SLA e di escalation con l'anteprima.
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
@@ -164,7 +165,7 @@ export type Exception = {
   renewal_of?: string | null;
 };
 export type PlanStep = { id: string; ordinal: number; action: string; due: string; days_left: number; late: boolean; owner: string | null; done: boolean; note: string };
-export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null; manual?: ManualInfo };
+export type Detail = Item & { event_page?: { total: number }; aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null; manual?: ManualInfo };
 
 export type KPIs = {
   open: number;
@@ -294,7 +295,12 @@ export type Handoff = {
   owner: string; backup: string; ticket: string; change: string; next: string; revision: number;
   owner_name: string; backup_name: string; owner_active: boolean; backup_active: boolean; by: string; at: string;
 };
-export type CVEDetail = CVERow & {
+export type CVEDetail = Omit<CVERow, "statements"> & {
+  statement_page?: { total: number };
+  page?: { total: number };
+  services: string[];
+  advisory?: string;
+  urls: string[];
   can_assign: boolean;
   handoffs: Record<string, Handoff>;
   campaign_references?: Record<string, { at: string; due_at: string; rule: "sla" | "sample48" | "planning" }>;
@@ -427,24 +433,24 @@ function qs(f: Record<string, string | number | boolean | undefined>): string {
 export const vulnApi = {
   dashboard: (f: Filters) => call<Dashboard>("GET", `/devsecops/vuln/dashboard${qs(f)}`),
   items: (f: Filters) => call<{ items: Item[]; total: number; distinct: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
-  item: (id: string) => call<Detail>("GET", `/devsecops/vuln/items/${q(id)}`),
+  item: (id: string, page: WindowParams) => call<Detail>("GET", `/devsecops/vuln/items/${q(id)}${qs(page)}`),
   bulk: (b: BulkBody) => call<BulkResult>("POST", "/devsecops/vuln/bulk", b),
-  exceptions: (status = "") => call<{ items: Exception[] }>("GET", `/devsecops/vuln/exceptions${status ? `?status=${q(status)}` : ""}`),
+  exceptions: (status: string, page: WindowParams) => call<{ items: Exception[]; page: { total: number } }>("GET", `/devsecops/vuln/exceptions${qs({ status, ...page })}`),
   requestException: (b: ExceptionBody) => call<{ items: Exception[] }>("POST", "/devsecops/vuln/exceptions", b),
   setRisk: (id: string, risk: string) => call<Exception>("PATCH", `/devsecops/vuln/exceptions/${q(id)}`, { risk }),
   revoke: (id: string, comment: string) => call<Exception>("POST", `/devsecops/vuln/exceptions/${q(id)}/revoke`, { comment }),
   risks: (text = "") => call<{ items: IDName[] }>("GET", `/devsecops/vuln/risks?q=${q(text)}`),
   config: () => call<Config>("GET", "/devsecops/vuln/config"),
   cves: (f: CVEFilters) => call<{ items: CVERow[]; total: number }>("GET", `/devsecops/vuln/cves${qs(f)}`),
-  cve: (cve: string, f: Filters = {}) => call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
-  statements: (cve = "", state = "") => call<{ items: Statement[] }>("GET", `/devsecops/vuln/statements${qs({ cve, state })}`),
+  cve: (cve: string, f: Filters & { search?: string; rows?: boolean } = {}) => call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
+  statements: (state: string, page: WindowParams & { search?: string }, cve = "") => call<{ items: Statement[]; page: { total: number } }>("GET", `/devsecops/vuln/statements${qs({ state, ...page, cve, related: !!cve })}`),
   createStatement: (b: StatementBody) => call<StatementResult>("POST", "/devsecops/vuln/statements", b),
   revokeStatement: (id: string, note: string) => call<StatementResult>("POST", `/devsecops/vuln/statements/${q(id)}/revoke`, { note }),
   fixes: (f: FixFilters) => call<{ items: FixItem[]; total: number }>("GET", `/devsecops/vuln/fixes${qs(f)}`),
   fix: (id: string) => call<FixDetail>("GET", `/devsecops/vuln/fixes/${q(id)}`),
   decideFix: (id: string, decision: "approved" | "rejected", note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/decision`, { decision, note }),
   withdrawFix: (id: string, note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/withdraw`, { note }),
-  overrideDebts: () => call<{ items: OverrideDebt[] }>("GET", "/devsecops/vuln/override-debts"),
+  overrideDebts: (page: WindowParams & { search: string }) => call<{ items: OverrideDebt[]; page: { total: number } }>("GET", `/devsecops/vuln/override-debts${qs({ ...page })}`),
   fixPolicy: () => call<FixPolicyView>("GET", "/devsecops/vuln/config/fix-policy"),
   saveFixPolicy: (p: FixPolicy) => call<{ policy: FixPolicyView; recomputed: number }>("PUT", "/devsecops/vuln/config/fix-policy", p),
   savePolicy: (p: Policy) => call<{ policy: Policy; recomputed: number }>("PUT", "/devsecops/vuln/config/policy", p),

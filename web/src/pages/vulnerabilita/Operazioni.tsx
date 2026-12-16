@@ -1,10 +1,11 @@
+import { useHistoryPage } from "../../components/HistoryPages";
 // Operazioni fuori produzione (DevSecOps, passo 4; internal/modules/devsecops/ops.go e opsview.go):
 // Regia avvia nel CI solo le azioni del catalogo approvate dalla sicurezza («Rilancia l'analisi»,
 // «Prepara la correzione»), mai in produzione. Qui il pulsante che le avvia (nel dettaglio della
 // vulnerabilità, nella vista per CVE e sul servizio) e la cronologia con i filtri.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 import { Select } from "../../select";
@@ -16,7 +17,7 @@ import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
 import { day } from "./parti";
 import { nomeAmbiente } from "../../ambienti";
 
-const PAGE = 50;
+const PAGE = 25;
 
 export const OP_KIND_NAME: Record<OpKind, string> = {
   get rescan() { return tr("vulnerabilita.op.tipo.rescan"); },
@@ -315,14 +316,18 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
 export function Operazioni({ base, openOp, onOpen }: { base: Pick<OpsFilters, "application" | "q">; openOp: string; onOpen: (op: string) => void }) {
   const [filtro, setFiltro] = useState<Filtro>("");
   const [kind, setKind] = useState("");
-  const [limit, setLimit] = useState(PAGE);
-  const f: OpsFilters = { ...base, status: filtro, kind, limit };
-  const list = useQuery({ queryKey: ["vuln-ops", f], queryFn: () => opsApi.list(f), placeholderData: keepPreviousData });
-  const baseKey = JSON.stringify(base);
-  useEffect(() => setLimit(PAGE), [baseKey, filtro, kind]);
+  const filters: OpsFilters = { ...base, status: filtro, kind };
+  const history = useHistoryPage(filters, PAGE);
+  const f = { ...filters, ...history.params };
+  const list = useQuery({ queryKey: ["vuln-ops", f], queryFn: () => opsApi.list(f) });
   const items = list.data?.items ?? [];
   const counts = list.data?.counts;
   const isOpen = (x: OpItem) => openOp !== "" && (openOp.toUpperCase() === x.code || openOp === x.id);
+  // Un link diretto può puntare oltre la prima pagina. Dopo una scelta
+  // esplicita di pagina o filtro mostriamo solo le righe richieste.
+  const unfiltered = !filtro && !kind && !base.q && !base.application && !history.params.offset;
+  const outside = !!(unfiltered && openOp && list.data && !items.some(isOpen));
+  const linked = useQuery({ queryKey: ["vuln-ops", "linked", openOp], queryFn: () => opsApi.get(openOp), enabled: outside, retry: false });
   const title = tr("vulnerabilita.op.elenco");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title} data-testid="operazioni">
@@ -347,15 +352,16 @@ export function Operazioni({ base, openOp, onOpen }: { base: Pick<OpsFilters, "a
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.op.n_operazioni", { count: list.data.total }) : ""}</span>
       </div>
       <ErrorNote error={list.error} />
+      {list.data && list.data.total > PAGE && history.controls(list.data.total, list.isFetching)}
+      {outside && <ErrorNote error={linked.error} />}
+      {outside && linked.data && <ul className="m-0 list-none border border-hair p-0"><OpLine op={linked.data} open onOpen={() => onOpen("")} /></ul>}
       {list.data && items.length === 0 && (
         <p className="m-0 py-6 text-muted" data-testid="operazioni-vuote">{tr(filtro || kind ? "vulnerabilita.op.nessuna" : "vulnerabilita.op.nessuna_mai")}</p>
       )}
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((x) => <OpLine key={x.id} op={x} open={isOpen(x)} onOpen={() => onOpen(isOpen(x) ? "" : x.code)} />)}
       </ul>
-      {list.data && list.data.total > items.length && (
-        <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
-      )}
+      {history.controls(list.data?.total, list.isFetching)}
     </section>
   );
 }

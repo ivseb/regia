@@ -74,11 +74,11 @@ type OverrideView struct {
 	ApprovalID  *string    `json:"approval_request_id,omitempty"`
 }
 
-func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]OverrideView, error) {
+func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, page *HistoryPage, where string, args ...any) ([]OverrideView, error) {
 	rows, err := tx.Query(ctx, `select o.id::text, o.decision_id::text, o.application_element_id::text, o.request_element_id::text, o.environment, coalesce(o.version, ''),
 		o.reason, o.hours, o.status, coalesce(m.display_name, ''), o.requested_at, o.decided_at, o.expires_at, o.approval_request_id::text
 		from gate_overrides o left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
-		where `+where+` order by o.requested_at desc limit 50`, args...)
+		where `+where+` order by o.requested_at desc,o.id desc`+page.window(""), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		"application": appID, "environment": env, "decision": decisionID, "hours": hours, "approval": rq}); err != nil {
 		return nil, err
 	}
-	list, err := s.loadOverrides(ctx, tx, "o.id::text = $1", id)
+	list, err := s.loadOverrides(ctx, tx, nil, "o.id::text = $1", id)
 	if err != nil || len(list) == 0 {
 		return nil, errors.Join(err, engine.ErrNotFound)
 	}
