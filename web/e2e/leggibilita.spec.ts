@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { moduleOfPath } from "../src/modules";
 import { call, login, reteFerma } from "./fixtures";
 import { misuraLeggibilita } from "./leggibilita";
+import { misuraNellaPagina } from "./controllo-visivo";
 import { pagineStatiche } from "./pagine";
 
 // 1474 riproduce il pannello Capability, 768 e 790 includono la barra laterale aperta.
@@ -89,6 +90,18 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
     expect(await page.evaluate(misuraLeggibilita)).toMatchObject([
       { causa: "pagina più larga della finestra" }, { causa: "testo compresso", testo: "Gateway pagamenti" },
     ]);
+  });
+
+  test("le schede scorrevoli si sovrappongono alle frecce solo nella parte visibile", async ({ page }) => {
+    await page.setContent(`<style>button { width:80px; height:44px }</style>
+      <div style="display:flex">
+        <nav style="width:100px; overflow-x:auto; white-space:nowrap"><button>Pipeline</button><button>Rami</button></nav>
+        <button id="next">Avanti</button>
+      </div>`);
+    const overlaps = async () => (await page.evaluate(misuraNellaPagina, 375)).filter((d) => d.tipo === "e");
+    expect(await overlaps()).toHaveLength(0);
+    await page.locator("#next").evaluate((el) => { el.style.marginLeft = "-12px"; });
+    expect(await overlaps()).toHaveLength(1);
   });
 
   test("tutti i moduli attivi hanno pagine operative in prova", async ({ page }) => {

@@ -102,6 +102,7 @@ for (const { w, h } of larghezze) {
             if ((await t.count()) === 0) { await page.evaluate(marcaTrigger, DA_NON_APRIRE.source); t = page.locator(`[data-cv-t="${i}"]`).first(); }
             if ((await t.count()) === 0) continue;
             const nome = ((await t.innerText({ timeout: 1000 }).catch(() => "")) || (await t.getAttribute("aria-label", { timeout: 500 }).catch(() => null)) || (await t.getAttribute("aria-haspopup", { timeout: 500 }).catch(() => null)) || "controllo").replace(/\s+/g, " ").slice(0, 40);
+            const apreFinestra = await t.getAttribute("aria-haspopup", { timeout: 500 }).catch(() => null) === "dialog";
             let cliccato = false;
             for (let giro = 0; giro < 2 && !cliccato; giro++) {
               try {
@@ -119,6 +120,19 @@ for (const { w, h } of larghezze) {
               }
             }
             if (!cliccato) continue;
+            // Alla prima apertura React può ancora dover caricare il dialogo.
+            // Inviare Esc prima che sia comparso salta la misura e lo lascia aperto.
+            if (apreFinestra) {
+              const visibile = await page.locator('dialog[open]:visible,[role="dialog"]:visible,[role="alertdialog"]:visible,[aria-modal="true"]:visible')
+                .first().waitFor({ state: "visible", timeout: 4000 }).then(() => true, () => false);
+              if (!visibile) {
+                fallite.push(`${nome}: finestra non comparsa`);
+                await page.goto(path, { timeout: 25000 });
+                await pronta(page);
+                await page.evaluate(marcaTrigger, DA_NON_APRIRE.source);
+                continue;
+              }
+            }
             aperture++;
             console.log(`[${v.etichetta}] ${aperture}/${n} ${nome} ${Math.round((Date.now() - t0) / 1000)}s`);
             await page.waitForTimeout(180);

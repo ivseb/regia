@@ -152,19 +152,30 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
 
   // e) sovrapposizioni di elementi interattivi
   const inter = Array.from(document.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea,[role=combobox],[role=button],[role=tab],[role=menuitem],summary')).filter((e) => visibile(e) && !sr(e) && !e.closest("svg"));
-  // Si scartano gli elementi tagliati dal loro contenitore a scorrimento.
-  const tagliato = (el: Element): boolean => {
-    const r = el.getBoundingClientRect();
+  // Le schede scorrevoli possono avere parte del rettangolo dietro una
+  // freccia. Solo la parte effettivamente visibile può sovrapporsi.
+  const visibili = new Map<Element, DOMRect>();
+  const inVista = (el: Element): boolean => {
+    let { left, right, top, bottom } = el.getBoundingClientRect();
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
-      if (/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) {
+      if (s.overflowX !== "visible" || s.overflowY !== "visible") {
         const pr = p.getBoundingClientRect();
-        if (r.right < pr.left + 1 || r.left > pr.right - 1 || r.bottom < pr.top + 1 || r.top > pr.bottom - 1) return true;
+        if (s.overflowX !== "visible") {
+          left = Math.max(left, pr.left);
+          right = Math.min(right, pr.right);
+        }
+        if (s.overflowY !== "visible") {
+          top = Math.max(top, pr.top);
+          bottom = Math.min(bottom, pr.bottom);
+        }
+        if (right - left < 1 || bottom - top < 1) return false;
       }
     }
-    return false;
+    visibili.set(el, new DOMRect(left, top, right - left, bottom - top));
+    return true;
   };
-  const vis = inter.filter((e) => !tagliato(e));
+  const vis = inter.filter(inVista);
   // Strato: l'antenato posizionato con z-index (elenco, finestra, intestazione fissa) in cui sta l'elemento.
   const cacheStrato = new Map<Element, Element | null>();
   const strato = (el: Element): Element | null => {
@@ -191,7 +202,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
       // Un elenco o una finestra aperti stanno sopra la pagina apposta: si confrontano solo elementi dello stesso strato.
       if (strato(a) !== strato(b)) continue;
       if (a.hasAttribute("data-cv-e") && b.hasAttribute("data-cv-e")) continue;
-      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      const ra = visibili.get(a)!, rb = visibili.get(b)!;
       const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (ox > 4 && oy > 4) {
