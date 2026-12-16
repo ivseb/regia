@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Configurazione → Collegamenti (/configurazione/collegamenti): che cosa la pipeline racconta a Regia, con un
 // esempio per ogni evento, come si collega, che cosa arriva oggi da ogni applicazione (GET /devsecops/signals)
 // e quali azioni Regia può chiedere ai repository. Ciò che non arriva si vede come mancante, mai come a posto.
@@ -59,6 +60,7 @@ export function CollegamentiPage() {
   const [ev, setEv] = useState<Evento | null>(null);
   const q = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => pannelliApi.segnali() });
   const items = q.data?.items ?? [];
+  const slice=useFilteredPages(items,s=>[s.service,s.application,s.application_ref,s.repository,s.provider]);
   return (
     <>
       <PageHeader path={crumbs("configuration", "devsecops")} title={tr("pannelli.col.titolo")} aiuto={tr("pannelli.col.intro")} />
@@ -68,6 +70,7 @@ export function CollegamentiPage() {
           <ErrorNote error={q.error} />
           {q.isPending && <Loading className="pt-4" rows={4} />}
           {q.data && items.length === 0 && <p className="mt-4 mb-0 text-muted">{tr("pannelli.col.vuoto")}</p>}
+          {slice.controls}
           {items.length > 0 && (
             <table className="tab-schede">
               <thead>
@@ -77,7 +80,7 @@ export function CollegamentiPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((s) => (
+                {slice.items.map((s) => (
                   <tr key={s.service_id} data-testid={`segnali-${s.service}`}>
                     <td className="intera"><NomeServizio name={s.service} app={s.application_ref} title={s.application} origin={s.origin} /><span className="block text-[13px] text-muted">{[s.provider && nomeProvider(s.provider), s.repository].filter(Boolean).join(", ")}</span>{s.last_seen_at && <span className="block text-[12px] text-muted">{tr("adozione.real")} · {new Date(s.last_seen_at).toLocaleString()}</span>}</td>
                     {SEGNALI.map((k) => <td key={k} data-l={tr(`pannelli.col.seg.${k}`)}><UnSegnale s={s[k]} /></td>)}

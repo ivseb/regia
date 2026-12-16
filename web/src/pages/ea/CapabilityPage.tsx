@@ -1,3 +1,4 @@
+import { usePages,useFilteredPages } from "../../components/Pages";
 // Mappa delle capability di business (replica/architettura-ea.md §2): livelli annidati,
 // colore per copertura applicativa o per criticità, collegamenti con applicazioni e asset.
 import { Select } from "../../select";
@@ -80,6 +81,10 @@ export function CapabilityPage() {
     for (const r of children.get("") ?? []) walk(r);
     return out;
   }, [children, dupMin]);
+  const [query,filter]=useState("");
+  const term=query.trim().toLowerCase();
+  const matches=term?list.filter(c=>[c.key,c.name,c.code,...c.path,...c.applications.map(a=>a.code)].join(" ").toLowerCase().includes(term)):(children.get("")??[]);
+  const slice=usePages(matches,term,24);
   const empty = !!caps.data && list.length === 0;
   const sel = list.find((c) => c.id === selected);
   const counts = useMemo(() => {
@@ -137,10 +142,15 @@ export function CapabilityPage() {
       )}
       {creating !== null && <NewCapability parent={creating} list={list} onClose={() => setCreating(null)} onCreated={(id) => setSelected(id)} />}
       <ErrorNote error={caps.error} />
+      {list.length>0&&<div className="flex flex-wrap gap-3">
+        <input type="search" className="field max-w-md" value={query} onChange={e=>filter(e.target.value)} placeholder={t("scala.cap")} aria-label={t("scala.cap")}/>
+        {slice.controls}
+        {term&&!matches.length&&<p role="status">{t("scala.empty")}</p>}
+      </div>}
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
         <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
-          {(children.get("") ?? []).map((c) => (
-            <CapBox key={c.id} cap={c} childrenOf={children} coverage={coverage} mode={mode} selected={selected} onSelect={setSelected} />
+          {slice.items.map((c) => (
+            <CapBox key={c.id} cap={c} childrenOf={term?new Map():children} coverage={coverage} mode={mode} selected={selected} onSelect={setSelected} />
           ))}
         </div>
         {sel && (
@@ -177,6 +187,7 @@ function CapBox({
 }) {
   const t = useT();
   const kids = childrenOf.get(cap.id) ?? [];
+  const page=usePages(kids,cap.id,12,kids.findIndex(k=>k.id===selected));
   const cov = coverage.get(cap.id)!;
   const border = mode === "copertura" ? STATUS[cov.status].border : cap.criticality ? CRIT_BORDER[cap.criticality] : "border-hair";
   const on = selected === cap.id;
@@ -203,7 +214,8 @@ function CapBox({
         {cap.code && <span className="-mt-1.5 font-mono text-[11px] text-muted">{cap.code}</span>}
         {kids.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            {kids.map((k) => (
+            {page.controls}
+            {page.items.map((k) => (
               <CapBox key={k.id} cap={k} childrenOf={childrenOf} coverage={coverage} mode={mode} selected={selected} onSelect={onSelect} />
             ))}
           </div>
@@ -216,7 +228,8 @@ function CapBox({
       {label}
       {kids.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pl-1">
-          {kids.map((k) => (
+          {page.controls}
+          {page.items.map((k) => (
             <CapBox key={k.id} cap={k} childrenOf={childrenOf} coverage={coverage} mode={mode} selected={selected} onSelect={onSelect} />
           ))}
         </div>
@@ -364,6 +377,8 @@ function CapDetail({
     },
   });
   const remove = useMutation({ mutationFn: (id: string) => eaApi.unlinkCapability(cap.id, id), onSuccess: done });
+  const systems=useFilteredPages(cap.applications,a=>[a.name,a.code,a.key],12,-1,cap.id);
+  const assetsPage=useFilteredPages(cap.assets,a=>[a.name],12,-1,cap.id);
   const linked = new Set([...cap.applications.map((a) => a.id), ...cap.assets.map((a) => a.id)]);
   // Sui telefoni il pannello sta sotto la mappa: ci si porta lì quando si sceglie.
   const panel = useRef<HTMLElement>(null);
@@ -397,7 +412,8 @@ function CapDetail({
       <SectionTitle>{t("altro.ea.cap.supportedBy")}</SectionTitle>
       {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.cap.noApps")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {cap.applications.map((a) => (
+        {systems.controls&&<li>{systems.controls}</li>}
+        {systems.items.map((a) => (
           <li key={a.id} className="flex min-w-0 flex-col gap-1 border-b border-hair py-2 text-[12.5px] [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <Link to="/e/$key" params={{ key: a.key }} className={`min-w-0 flex-[1_1_12rem] text-[14px] font-semibold text-accent no-underline hover:underline ${a.retired ? "line-through" : ""}`}>
@@ -416,7 +432,8 @@ function CapDetail({
             <Criticality value={a.criticality} critical={a.dora} wrap />
           </li>
         ))}
-        {cap.assets.map((a) => (
+        {assetsPage.controls&&<li>{assetsPage.controls}</li>}
+        {assetsPage.items.map((a) => (
           <li key={a.id} className="flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {a.name} <span className="text-muted">· {t("altro.ea.cap.logicalAsset")}</span>

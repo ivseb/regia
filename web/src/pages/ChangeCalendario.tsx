@@ -1,3 +1,5 @@
+import {ChangeRegister} from "./change/ChangeRegister";
+import {DeliveryGuide} from "./change/DeliveryGuide";
 // Calendario dei change: /change/calendario (router.tsx, changeCalendarRoute).
 // Per mese: i change con la loro finestra (colore per classe), i blocchi dei rilasci, le sedute del CAB e
 // del CAB ristretto, e i conflitti da guardare. Sotto il tablet la griglia lascia il posto a un elenco.
@@ -32,14 +34,15 @@ export function ChangeCalendarPage() {
   const canEdit = perms.some((p) => ["*", "tenant.admin", "devsecops.admin"].includes(p));
   const canCreate = useCanCreateChange();
   // ⌘K → «Nuovo change» arriva qui con ?nuovo=1 e il riquadro già aperto.
-  const search = useSearch({ strict: false }) as { nuovo?: boolean };
+  const search = useSearch({ strict: false }) as { nuovo?: boolean; vista?:string; filtro?:string; q?:string };
+  const registry=search.vista==="registro";
   const [creating, setCreating] = useState(!!search.nuovo);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const { from, to } = monthRange(month);
-  const cal = useQuery({ queryKey: ["change-calendar", from, to], queryFn: () => calendarioChangeApi.calendar(from, to) });
+  const cal = useQuery({ queryKey: ["change-calendar", from, to], enabled:!registry,queryFn: () => calendarioChangeApi.calendar(from, to) });
   const data = useMemo(() => cal.data && ({...cal.data, can_plan: releases && cal.data.can_plan, meetings:cab ? cal.data.meetings : [], releases:releases ? cal.data.releases : []}),[cal.data,cab,releases]);
   const conflicted = useMemo(() => new Set((data?.conflicts ?? []).flatMap((c) => c.changes)), [data]);
   const classLabel = (c: string) => (c ? t(`calendario.class.${c as "standard" | "normale" | "emergenza"}`) : t("calendario.class.none"));
@@ -107,11 +110,11 @@ export function ChangeCalendarPage() {
   const step = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   return (
     <>
-      <PageHeader path={`${crumbs("delivery")} / ${t("calendario.crumb")}`} title={t("calendario.title")} actions={
-          data ? (
+      <PageHeader path={`${crumbs("delivery")} / ${t("calendario.crumb")}`} title={t(registry?"scala.register":"calendario.title")} actions={
+          (data||registry) ? (
             <span className="flex flex-wrap items-start gap-2">
-              {canCreate && !creating && <BottoneNuovoChange onClick={() => setCreating(true)} />}
-              {releases && <BottonePianifica canPlan={!!data.can_plan} />}
+              {registry&&<Link className="btn no-underline" to="/change/calendario">{t("calendario.title")}</Link>}
+              {registry&&canCreate&&!creating&&<BottoneNuovoChange onClick={()=>setCreating(true)}/>}
               {cab && <Link to="/change/cab" className="btn no-underline">{t("rilasci.desk.cab")}</Link>}
             </span>
           ) : undefined
@@ -120,6 +123,8 @@ export function ChangeCalendarPage() {
       <RilasciTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         {canCreate && creating && <NuovoChange onClose={() => setCreating(false)} />}
+        {registry?<ChangeRegister key={JSON.stringify([search.filtro,search.q])} filter={search.filtro} text={search.q}/>:<>
+        {!creating&&data&&<DeliveryGuide change={canCreate&&<BottoneNuovoChange onClick={()=>setCreating(true)}/>} plan={releases&&<BottonePianifica canPlan={!!data.can_plan}/>}/>}
         <p className="m-0 max-w-3xl text-muted">{t("calendario.intro")}</p>
         <section className="flex flex-col gap-3">
           <SectionTitle
@@ -174,6 +179,7 @@ export function ChangeCalendarPage() {
             onChanged={() => qc.invalidateQueries({ queryKey: ["change-calendar"] })}
           />
         )}
+        </>}
       </div>
     </>
   );

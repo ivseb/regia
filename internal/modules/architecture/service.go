@@ -240,12 +240,16 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, q string) ([]Appl
 // ApplicationsSearch: come Applications, con massimo di righe (0 = tutte) e restrizione a certi
 // identificativi (per leggere i nomi delle voci già scelte in un selettore).
 func (s *Service) ApplicationsSearch(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string) ([]Application, error) {
+	return s.ApplicationsPage(ctx, tx, q, limit, ids, 0)
+}
+
+func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string, offset int) ([]Application, error) {
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
 	rows, err := tx.Query(ctx, selectApp+` and ($1 = '' or e.title ilike '%' || $1 || '%' or a.code ilike $1 || '%' or (e.ref) ilike $1)
 		and (cardinality($2::text[]) = 0 or e.id::text = any($2))
-		order by e.title, e.id limit nullif($3, 0)`, strings.TrimSpace(q), ids, limit)
+		order by e.title, e.id limit nullif($3, 0) offset $4`, strings.TrimSpace(q), ids, limit, max(0, offset))
 	if err != nil {
 		return nil, err
 	}

@@ -106,7 +106,7 @@ export type ReleaseList = {
   grantors: string[];
 };
 
-export type ReleaseFilter = { change?: string; environment?: string; status?: ReleaseStatus | ""; application?: string };
+export type ReleaseFilter = { exact?: string; limit?: number; offset?: number; q?: string; change?: string; environment?: string; status?: ReleaseStatus | ""; application?: string };
 
 /** La finestra di un rilascio: dal change quando ha la sua, altrimenti dal piano. */
 export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
@@ -506,7 +506,7 @@ export const rilasciApi = {
   // Elenco, rilasci pianificati ed elementi collegati a mano (devsecops/plans.go).
   list: (f: ReleaseFilter) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries(f)) if (v) p.set(k, String(v));
     const s = p.toString();
     return call<ReleaseList>("GET", `/devsecops/releases${s ? `?${s}` : ""}`);
   },

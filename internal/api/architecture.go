@@ -146,19 +146,25 @@ func (s *Server) removeComponent(w http.ResponseWriter, r *http.Request, p *auth
 func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := searchParams(r)
-		if limit == 0 {
-			limit = 500
+		fetch := limit
+		if limit > 0 {
+			fetch++
 		}
-		items, err := s.arch.ApplicationsSearch(r.Context(), tx, q, limit, ids)
+		_, offset := pageParams(r)
+		items, err := s.arch.ApplicationsPage(r.Context(), tx, q, fetch, ids, offset)
+		more := limit > 0 && len(items) > limit
+		if more {
+			items = items[:limit]
+		}
 		if err == nil && portalOnly(p) {
 			// Al richiedente l'applicazione serve solo per indicarla: nome e codice, non criticità, dati e team.
 			names := make([]nameOnly, len(items))
 			for i, a := range items {
 				names[i] = nameOnly{ID: a.ID, Key: a.Key, Code: a.Code, Name: a.Name}
 			}
-			return map[string]any{"items": names}, nil
+			return map[string]any{"items": names, "more": more}, nil
 		}
-		return map[string]any{"items": items}, err
+		return map[string]any{"items": items, "more": more}, err
 	})
 }
 

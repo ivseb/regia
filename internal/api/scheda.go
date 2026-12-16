@@ -925,12 +925,12 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	// DevSecOps: vulnerabilità e SLA, rilasci, gate, aderenza.
 	if !off["devsecops"] && s.dso != nil {
 		out.HasDevsecops = true
-		dash, err := s.dso.VulnDashboard(ctx, tx, actor, devsecops.VulnFilter{Application: el.ID})
+		kpi, err := s.dso.ApplicationKPIs(ctx, tx, actor, el.ID)
 		if ok, e := soft(err); e != nil {
 			return nil, e
 		} else if ok {
-			v := &a360Vulns{Open: dash.KPIs.Open, Overdue: dash.KPIs.Overdue, Soon: dash.KPIs.Soon, CriticalOpen: dash.KPIs.CriticalOpen,
-				CriticalProd: dash.KPIs.CriticalProd, KEVOpen: dash.KPIs.KEVOpen, Exceptions: dash.KPIs.Exceptions, Items: []a360Vuln{}}
+			v := &a360Vulns{Open: kpi.Open, Overdue: kpi.Overdue, Soon: kpi.Soon, CriticalOpen: kpi.CriticalOpen,
+				CriticalProd: kpi.CriticalProd, KEVOpen: kpi.KEVOpen, Exceptions: kpi.Exceptions, Items: []a360Vuln{}}
 			// I numeri restano a tutti; l'elenco con CVE e pacchetto è di chi legge le vulnerabilità.
 			list := &devsecops.VulnList{}
 			if actor.Has(rbac.VulnRead) || actor.Has(rbac.TenantAdmin) {

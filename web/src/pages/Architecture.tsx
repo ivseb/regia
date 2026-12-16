@@ -1,3 +1,5 @@
+import {useDebounced} from "../casaApi";
+import { Pages } from "../components/Pages";
 import { Quality } from "./ea/Coverage";
 import { EntitySelect, Select } from "../select";
 import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from "react";
@@ -197,13 +199,15 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
 
 function Applications({ canWrite }: { canWrite: boolean }) {
   const [search, setSearch] = useState("");
-  const apps = useQuery({ queryKey: ["applications", search], queryFn: () => api.applications(search) });
+  const [page,setPage]=useState(0);
+  const needle=useDebounced(search.trim(),200);
+  const apps = useQuery({ queryKey: ["applications",needle,"catalog",page], queryFn: () => api.applications(needle,page*25,25) });
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("governance.architecture.nome_codice_o_chiave")} />
+          <input className="field" value={search} onChange={(e) => {setPage(0);setSearch(e.target.value)}} placeholder={tr("governance.architecture.nome_codice_o_chiave")} />
         </label>
       </div>
       {canWrite && (
@@ -213,6 +217,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
       <ErrorNote error={apps.error} />
+      <Pages page={page} change={setPage} busy={apps.isFetching} more={!!apps.data?.more}/>
       <div className="@container/catalogo min-w-0 overflow-x-auto">
         <table className="tab-schede ux-catalog">
           <thead>

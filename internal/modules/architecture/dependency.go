@@ -366,6 +366,10 @@ func scanRelations(rows pgx.Rows) ([]Relation, error) {
 // Relations elenca le relazioni di una categoria (vuota = tutte quelle dell'architettura),
 // eventualmente di un solo elemento (in entrambi i versi).
 func (s *Service) Relations(ctx context.Context, tx pgx.Tx, actor engine.Actor, category, elementRef string) ([]Relation, error) {
+	return s.RelationsPage(ctx, tx, actor, category, elementRef, "", 5000, 0)
+}
+
+func (s *Service) RelationsPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, category, elementRef, filter string, limit, offset int) ([]Relation, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -380,7 +384,8 @@ func (s *Service) Relations(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	rows, err := tx.Query(ctx, selectRelation+`
 		where rt.ea_category is not null and ($1 = '' or rt.ea_category = $1)
 		  and ($2 = '' or r.source_id::text = $2 or r.target_id::text = $2)
-		order by se.title, rt.outward_name, te.title limit 5000`, category, elementID)
+		  and ($3='' or strpos(lower(concat_ws(' ',se.title,se.ref,sa.code,sc.code,rt.outward_name,te.title,te.ref,ta.code,tc.code,r.attrs::text)),lower($3))>0)
+        order by se.title,rt.outward_name,te.title,r.id limit $4 offset $5`, category, elementID, filter, limit, offset)
 	if err != nil {
 		return nil, err
 	}

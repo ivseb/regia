@@ -778,8 +778,9 @@ const veilNumbers = (n: Numbers): Numbers => ({
 });
 
 export const projectsApi = {
-  list: (closed = false) =>
-    call<{ items: ProjectSummary[] }>("GET", `/projects${closed ? "?closed=true" : ""}`).then((r) => ({
+  list: (closed = false,search="",offset=0,limit=0) =>
+    call<{ items: ProjectSummary[]; more?:boolean }>("GET", limit?`/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}`:`/projects${closed ? "?closed=true" : ""}`).then((r) => ({
+      more:r.more,
       items: r.items.map((p) => ({ ...p, next_milestone: p.next_milestone && veil(p.next_milestone) })),
     })),
   create: (p: NewProject) => call<Element>("POST", "/projects", p),

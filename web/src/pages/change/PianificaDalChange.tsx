@@ -1,3 +1,4 @@
+import {Pages} from "../../components/Pages";
 // Pianificare dal change (docs/rilasci.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
 // ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
 // Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
@@ -25,7 +26,9 @@ const STATUS_TEXT: Record<ReleaseStatus, Key> = {
 export function ChangeReleasePlans({ c }: { c: ChangeView }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const q = useQuery({ queryKey: ["releases", { change: c.number }], queryFn: () => rilasciApi.list({ change: c.number }) });
+  const [page,setPage]=useState(0);
+  const filter={change:c.number,exact:"1",limit:25,offset:page*25};
+  const q = useQuery({ queryKey: ["releases", filter], queryFn: () => rilasciApi.list(filter) });
   const rows = (q.data?.items ?? []).filter((r) => r.change_number?.toUpperCase() === c.number.toUpperCase() || r.request_key === c.number);
   return (
     <div className="flex flex-col gap-2" data-testid="change-rilasci-pianificati">
@@ -37,6 +40,7 @@ export function ChangeReleasePlans({ c }: { c: ChangeView }) {
           </button>
         )}
       </div>
+      <Pages page={page} change={setPage} more={!!q.data?.truncated} busy={q.isFetching}/>
       {q.error != null && <ErrorNote error={q.error} />}
       {q.data && rows.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.pianifica.nessuno")}</p>}
       {rows.length > 0 && (

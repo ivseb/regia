@@ -519,6 +519,7 @@ export const api = {
   updateDemand: (id: string, d: Partial<Pick<DemandView, "estimate_low_cents" | "estimate_high_cents" | "estimate_effort_days" | "requesting_unit_id" | "budget_period_id">>) =>
     call<void>("PATCH", `/demand/requests/${id}`, d),
 
+  changeInbox: () => call<{items:InboxItem[]}>("GET","/approvals/inbox?type=change"),
   inbox: () => call<{ items: InboxItem[] }>("GET", "/approvals/inbox"),
   decide: (stepId: string, decision: string, comment?: string, conditions?: string) =>
     call<void>("POST", `/approvals/steps/${stepId}/decision`, { decision, comment, conditions }),
@@ -537,7 +538,7 @@ export const api = {
   addComponent: (assetId: string, application_id: string, relation: string) =>
     call<void>("POST", `/architecture/assets/${assetId}/components`, { application_id, relation }),
   removeComponent: (assetId: string, appId: string) => call<void>("DELETE", `/architecture/assets/${assetId}/components/${appId}`),
-  applications: (search = "") => call<{ items: Application[] }>("GET", `/architecture/applications?q=${q(search)}`),
+  applications: (search = "", offset = 0, limit = 0) => call<{ items: Application[]; more?:boolean }>("GET", `/architecture/applications?q=${q(search)}` + (limit ? "&limit="+limit+"&offset="+offset : "")),
   updateApplication: (id: string, in_: ApplicationInput) => call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),
   createApplication: (a: Partial<Omit<Application, "id" | "key" | "state" | "state_category" | "team" | "assets">>) =>
     call<Application>("POST", "/architecture/applications", a),

@@ -46,6 +46,7 @@ export function NuovoChange({ onClose }: { onClose: () => void }) {
     mutationFn: () => changeApi.create({ title: title.trim(), class: cls, applications: apps, window_start: toIso(start), window_end: toIso(end) }),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["change-calendar"] });
+      void qc.invalidateQueries({queryKey:["change-register"]});
       void qc.invalidateQueries({ queryKey: ["releases"] });
       void navigate({ to: "/e/$key", params: { key: c.key } });
     },
@@ -54,7 +55,7 @@ export function NuovoChange({ onClose }: { onClose: () => void }) {
   return (
     <section className="flex max-w-3xl flex-col gap-3 border border-hair bg-bg p-3" aria-label={t("change.nuovo.titolo")} data-testid="nuovo-change-form">
       <h2 className="m-0 text-[16px] font-bold">{t("change.nuovo.titolo")}</h2>
-      <p className="m-0 text-[13px] text-muted">{t("change.nuovo.aiuto")}</p>
+      <p className="m-0 text-[13px] text-muted">{t("change.nuovo.aiuto")} {t("scala.create")}</p>
       <form
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         onSubmit={(e: FormEvent) => {

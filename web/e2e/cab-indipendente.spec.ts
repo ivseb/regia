@@ -34,6 +34,8 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
   await expect(file).toHaveAttribute("data-version",original!);
   const {plan}=await post(api + "/devsecops/release-plans",{application:"PRI",environment:"prod",version:"2026.12.3",change:change.number,planned_for:"2026-12-17"});
   await page.goto("/change/cab/sedute/"+meeting.id);
+  await expect(page.getByTestId("cab-role")).toContainText("Presiedi la seduta");
+  await page.screenshot({path:test.info().outputPath("cab-presidente.png")});
   await expect(file).toContainText("Aggiornamenti dal riesame");
   await expect(file).toContainText(plan.version);
   await expect(file).not.toHaveAttribute("data-version",original!);

@@ -250,10 +250,17 @@ type Panel struct {
 
 // elementRef risolve una chiave (ARC-3) o un id in elemento con il tipo.
 func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ string, err error) {
+	// Mantiene la ricerca sull'indice per id. Nel precedente OR la funzione
+	// element_ref_id veniva ripetuta per ogni elemento dell'organizzazione.
+	ref = strings.TrimSpace(ref)
+	match := "e.number is not null and e.id=(select element_ref_id($1))"
+	if engine.IsUUID(ref) {
+		match = "e.id=$1::uuid"
+	}
 	err = tx.QueryRow(ctx, `select e.id::text, e.ref, e.title, t.key from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or (e.number is not null and e.id = element_ref_id($1)))`, strings.TrimSpace(ref)).
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and `+match, ref).
 		Scan(&id, &key, &title, &typ)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.ErrNotFound

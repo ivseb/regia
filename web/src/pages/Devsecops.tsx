@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../components/Pages";
 // DevSecOps, fase 1 (piano, passo 21; replica/devsecops.md §3.1): cosa gira in produzione per
 // un asset o un'applicazione, con quali CVE, approvato da chi e per quale richiesta.
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
@@ -757,14 +758,18 @@ function ServicesConfig({ c }: { c: Config }) {
   });
   const active = c.services.filter((s) => !s.archived_at);
   const archived = c.services.filter((s) => s.archived_at);
+  const mappedNames=new Map(c.applications.map(a=>[a.id,[a.code,a.name].join(" ")]));
+  const slice=useFilteredPages(active,s=>[s.name,s.repository,s.declared_application,mappedNames.get(s.application_id??"")]);
+  const past=useFilteredPages(archived,s=>[s.name,s.repository,s.declared_application]);
   const unmapped = active.filter((s) => !s.application_id).length;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionTitle aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.da_associare", { unmapped })}</span>}>{tr("governance.devsecops.servizi_e_applicazioni")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.devsecops.la_pipeline_dichiara_l_applicazione")}</p>
       {active.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
+      {slice.controls}
       <ul className="m-0 flex list-none flex-col p-0">
-        {active.map((s) => (
+        {slice.items.map((s) => (
           <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px_auto]">
             <span className="min-w-0">
               <span className="font-medium">{s.name}</span>
@@ -788,8 +793,9 @@ function ServicesConfig({ c }: { c: Config }) {
         <details className="border-t border-rule pt-2">
           <summary className="cursor-pointer font-medium">{tr("governance.servizi.gruppo", { n: archived.length })}</summary>
           <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.gruppo_aiuto")}</p>
+          {past.controls}
           <ul className="m-0 flex list-none flex-col p-0">
-            {archived.map((s) => (
+            {past.items.map((s) => (
               <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <span className="min-w-0">
                   <span className="font-medium">{s.name}</span>

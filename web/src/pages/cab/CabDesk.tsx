@@ -1,3 +1,4 @@
+import { usePages } from "../../components/Pages";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -21,7 +22,11 @@ export function CabDesk(){
   const [edit,setEdit]=useState<GovBody | "new">();
   const sessions=meetings.data?.items??[];
   const closed=sessions.filter(m=>m.status==="minuted"||m.status==="cancelled");
-  const open=sessions.filter(m=>!closed.includes(m));
+  const open=sessions.filter(m=>m.status!=="minuted"&&m.status!=="cancelled");
+  const [needle,setNeedle]=useState("");
+  const matching=(m:(typeof sessions)[number])=>[m.title,m.body,dayTime(m.scheduled_at)].join(" ").toLowerCase().includes(needle.trim().toLowerCase());
+  const pending=usePages(open.filter(matching),needle,15);
+  const past=usePages(closed.reverse().filter(matching),needle,15);
   return <CabContext.Provider value={true}>
     <PageHeader path={t("rilasci.desk.change")} title={t("rilasci.desk.cab")} />
     <main className="flex max-w-6xl flex-col gap-5 px-4 py-5 md:px-7" data-testid="cab-desk">
@@ -34,19 +39,24 @@ export function CabDesk(){
       <ErrorNote error={bodies.error || meetings.error}/>
       {creating && <NewMeeting bodies={manageable} onDone={()=>show(false)}/>}
       {edit && <BodyForm key={edit==="new"?"new":edit.id} body={edit==="new"?undefined:edit} onDone={()=>setEdit(undefined)}/>}
+      <p className="m-0 max-w-3xl text-muted">{t("scala.cabText")}</p>
+      <Link to="/change/calendario" search={{vista:"registro",filtro:"decisioni"}}>{t("scala.inbox")}</Link>
       <CabInbox/>
+      {sessions.length>15&&<input className="field max-w-sm" type="search" value={needle} onChange={e=>setNeedle(e.target.value)} placeholder={t("scala.meet")} aria-label={t("scala.meet")}/>}
       {(meetings.isPending||bodies.isPending) && <Loading/>}
       <section className="grid gap-4 md:grid-cols-2">
         {bodies.data?.items.map(b=><div key={b.id} className="flex min-w-0 flex-col gap-1 border-l-2 border-accent pl-3 [overflow-wrap:anywhere]">
           <strong>{b.name}</strong>
-          <span>{[b.chair,b.secretary].filter(Boolean).join(" · ")}</span>
+          <span>{t("lavoro.governance.chair")} · {b.chair||t("scala.unspecified")}</span>
+          {b.secretary&&<span>{t("lavoro.governance.secretary")} · {b.secretary}</span>}
           <span>{t("lavoro.governance.quorum")} · {b.quorum_required}</span>
           {b.ratify_offsession && <><span>{t("rilasci.desk.ratify")}</span><DaRatificare bodyId={b.id} cab/></>}
           {b.can_edit && <button className="self-start text-accent underline" onClick={()=>setEdit(b)}>{t("rilasci.desk.configure")}</button>}
         </div>)}
       </section>
-      {[open,closed.reverse()].map((group,i)=><section key={i} className="flex flex-col gap-2">
+      {[pending,past].map(({items:group,controls},i)=><section key={i} className="flex flex-col gap-2">
         <h2>{t(i?"rilasci.desk.historyTitle":"rilasci.desk.pending")}</h2>
+        {controls}
         {!group.length && <span className="text-muted">{t("rilasci.desk.noMeetings")}</span>}
         {group.map(m=><Link className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-hair py-3 [overflow-wrap:anywhere]" key={m.id} to="/change/cab/sedute/$id" params={{id:m.id}}>
           <span>{m.body} · {m.title || dayTime(m.scheduled_at)}</span>

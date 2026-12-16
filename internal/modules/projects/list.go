@@ -38,25 +38,44 @@ type Summary struct {
 
 // List elenca i progetti aperti (o tutti), i più recenti prima.
 func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) ([]Summary, error) {
+	return s.ListPage(ctx, tx, actor, includeClosed, "", 200, 0)
+}
+
+func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int) ([]Summary, error) {
 	if !actor.Has("element.read") {
 		return nil, engine.ErrForbidden
+	}
+	hidden, err := s.eng.HiddenSpaces(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if hidden == nil {
+		hidden = []string{}
+	}
+	roles, err := engine.RolesWith(ctx, tx, engine.CapPlans)
+	if err != nil {
+		return nil, err
 	}
 	q := `select e.id::text from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
+        and not(e.space_id=any($1::uuid[]))
+        and ($2='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower($2))>0 or exists(
+          select 1 from stakeholders sh
+          join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
+          left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
+          left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
+          where sh.element_id=e.id and (r.key='project_manager' or r.key=any($3::text[]))
+          and strpos(lower(concat_ws(' ',r.name,m.display_name,g.name)),lower($2))>0))`
 	if !includeClosed {
 		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
 	}
-	rows, err := tx.Query(ctx, q+` order by e.created_at desc limit 200`)
+	rows, err := tx.Query(ctx, q+` order by e.created_at desc,e.id limit $4 offset $5`, hidden, filter, roles, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	roles, err := engine.RolesWith(ctx, tx, engine.CapPlans)
 	if err != nil {
 		return nil, err
 	}

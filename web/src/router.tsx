@@ -412,7 +412,7 @@ const certificationRoute = createRoute({
 const changeCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/change/calendario",
-  validateSearch: (s: Record<string, unknown>): { nuovo?: boolean } => ({ nuovo: vero(s.nuovo) }),
+  validateSearch: (s: Record<string, unknown>): { nuovo?: boolean; vista?: "registro"; filtro?: string; q?: string } => ({ nuovo: vero(s.nuovo), vista: s.vista === "registro" ? "registro" : undefined, filtro: typeof s.filtro==="string" ? s.filtro : undefined, q:typeof s.q==="string"?s.q.slice(0,140):undefined }),
   component: lazyRouteComponent(() => import("./pages/ChangeCalendario"), "ChangeCalendarPage"),
 });
 // «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
@@ -437,7 +437,7 @@ const cabFileRoute = createRoute({
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; rilascio?: string; giorno?: string; vista?: "pianificazione"; filtro?: string; piano?: string } => {
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; pagina?: number; q?:string; rilascio?: string; giorno?: string; vista?: "pianificazione"; filtro?: string; piano?: string } => {
     const str = testo;
     return {
       vista: s.vista === "pianificazione" ? "pianificazione" : undefined,
@@ -445,6 +445,7 @@ const releasesRoute = createRoute({
       piano: str(s.piano),
       elenco: vero(s.elenco),
       rilascio: str(s.rilascio),
+      q: str(s.q), pagina: Number.isSafeInteger(Number(s.pagina)) && Number(s.pagina)>0 && Number(s.pagina)<10000000 ? Number(s.pagina) : undefined,
       app: str(s.app),
       change: str(s.change),
       ambiente: str(s.ambiente),
@@ -460,7 +461,7 @@ const releasesRoute = createRoute({
   component: function ReleasesRoute() {
     const search = releasesRoute.useSearch();
     const navigate = releasesRoute.useNavigate();
-    const elenco = search.elenco || search.change || search.ambiente || search.stato || search.app || search.pianifica;
+    const elenco = search.elenco || search.q || search.pagina || search.change || search.ambiente || search.stato || search.app || search.pianifica;
     if (!elenco) return <RilasciPannello aperto={search.rilascio} planning={search.vista === "pianificazione"} filter={search.filtro} selected={search.piano} />;
     return <ReleasesPage search={search} onSearch={(next) => navigate({ search: { ...next, elenco: true }, replace: true })} />;
   },

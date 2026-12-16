@@ -226,10 +226,13 @@ type ReleaseRow struct {
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
 // ambiente, stato (vuoto = tutti tranne gli annullati) e applicazione (chiave o codice).
 type ReleaseFilter struct {
-	Change      string
-	Environment string
-	Status      string
-	Application string
+	Exact         bool
+	Limit, Offset int
+	Query         string
+	Change        string
+	Environment   string
+	Status        string
+	Application   string
 }
 
 // ReleaseApp è un'applicazione del filtro dell'elenco dei rilasci.
@@ -268,6 +271,10 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
+	}
+	limit := f.Limit
+	if limit < 1 || limit > maxReleaseRows {
+		limit = maxReleaseRows
 	}
 	rows, err := tx.Query(ctx, `with x as (
 			select 'release' as kind, r.id::text as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
@@ -322,12 +329,13 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
 			change_number, request_key, request_title, plan_id, manual_items, is_cur, running_in, manual_at, manual_by, manual_reason
 		from x
-		where ($1 = '' or strpos(upper(coalesce(change_number, '')), upper($1)) > 0 or upper(coalesce(request_key, '')) = upper($1))
+		where ($1 = '' or upper(change_number)=upper($1) or (not $9 and strpos(upper(coalesce(change_number, '')), upper($1)) > 0) or upper(coalesce(request_key, '')) = upper($1))
 		  and ($2 = '' or lower(environment) = lower($2) or $2 in (select lower(n) from unnest(running_in) n))
 		  and (($3 = '' and status <> 'cancelled') or status = $3)
 		  and ($4 = '' or upper(app_key) = upper($4) or lower(app_code) = lower($4))
-		order by (status = 'planned') desc, sort_at desc nulls last, version
-		limit $6`, strings.TrimSpace(f.Change), normEnv(f.Environment), f.Status, strings.TrimSpace(f.Application), st.ProductionEnvs, maxReleaseRows+1)
+		  and ($7 = '' or strpos(lower(concat_ws(' ', version, service, application, app_code, change_number, request_key)), lower($7))>0)
+        order by (status = 'planned') desc, sort_at desc nulls last, version, kind, id
+        limit $6 offset $8`, strings.TrimSpace(f.Change), normEnv(f.Environment), f.Status, strings.TrimSpace(f.Application), st.ProductionEnvs, limit+1, strings.TrimSpace(f.Query), max(f.Offset, 0), f.Exact)
 	if err != nil {
 		return nil, err
 	}
@@ -354,8 +362,8 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if out.Items == nil {
 		out.Items = []ReleaseRow{}
 	}
-	if len(out.Items) > maxReleaseRows {
-		out.Items, out.Truncated = out.Items[:maxReleaseRows], true
+	if len(out.Items) > limit {
+		out.Items, out.Truncated = out.Items[:limit], true
 	}
 	numbers, planIDs := []string{}, []string{}
 	for _, x := range out.Items {

@@ -1,3 +1,4 @@
+import { Pages, usePages } from "../components/Pages";
 import { moduleOn } from "../modules";
 import { proposeSpaceKey } from "../kbKey";
 import { EntitySelect, Select } from "../select";
@@ -616,7 +617,26 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
     } else move.mutate({ key: src.key, parent: parentKey, [zone]: target.key });
   };
   const f = filter.trim().toLowerCase();
-  const matches = f ? view.pages.filter((p) => p.title.toLowerCase().includes(f) || p.key.toLowerCase().includes(f)).slice(0, 200) : [];
+  const matches = useMemo(()=>f ? view.pages.filter((p) => p.title.toLowerCase().includes(f) || p.key.toLowerCase().includes(f)) : [],[f,view.pages]);
+  const roots=useMemo(()=>byProject(idx.byParent.get("") ?? []),[idx]);
+  const focused=useMemo(()=>{
+    if(!current)return -1;
+    const parents=ancestors(idx,current);
+    const relevant=(p:TreeNode)=>p.key===current||parents.has(p.id);
+    return roots.findIndex(p=>"pages" in p?p.pages.some(relevant):relevant(p));
+  },[roots,idx,current]);
+  const top=usePages(roots,JSON.stringify([view.space.name,current]),40,focused);
+  const found=usePages(matches,f,40);
+  const [expanded,setExpanded]=useState<Record<string,number>>({});
+  const branch=(id:string,rows:TreeNode[],depth:number)=>{
+    const start=(expanded[id]??0)*40;
+    const target=rows.findIndex(r=>r.key===current||open.has(r.id));
+    const page=Math.min(expanded[id]===undefined&&target>=0?Math.floor(target/40):start/40,Math.max(0,Math.ceil(rows.length/40)-1));
+    return <>
+      {rows.length>40&&<li role="none"><Pages page={page} more={rows.length>(page+1)*40} size={40} total={rows.length} change={n=>setExpanded(s=>({...s,[id]:n}))}/></li>}
+      {rows.slice(page*40,page*40+40).map(r=>node(r,depth))}
+    </>;
+  };
   const node = (p: TreeNode, depth: number): ReactNode => {
     const kids = idx.byParent.get(p.id) ?? [];
     const isOpen = open.has(p.id);
@@ -669,7 +689,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
         </div>
         {kids.length > 0 && isOpen && (
           <ul role="group" className="m-0 flex list-none flex-col p-0">
-            {kids.map((c) => node(c, depth + 1))}
+            {branch(p.id,kids,depth+1)}
           </ul>
         )}
       </li>
@@ -679,9 +699,10 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
     <div className="flex min-w-0 flex-col gap-2">
       <input className="field py-1.5" type="search" placeholder={t("knowledge.main.tree.filter")} aria-label={t("knowledge.main.tree.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <ErrorNote error={move.error} />
+      {f?found.controls:top.controls}
       {f ? (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("knowledge.main.tree.found")}>
-          {matches.map((p) => (
+          {found.items.map((p) => (
             <li key={p.id}>
               <Link to="/documenti/$key" params={{ key: p.key }} onClick={onPick} className="flex min-w-0 flex-col py-1 text-fg no-underline hover:text-accent max-md:min-h-11 max-md:justify-center">
                 <span className="min-w-0 break-words">{p.title}</span>
@@ -693,7 +714,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
         </ul>
       ) : (
         <ul role="tree" aria-label={t("knowledge.main.tree.pagesOf", { name: view.space.name })} className="m-0 flex list-none flex-col p-0 text-[13px]">
-          {byProject(idx.byParent.get("") ?? []).map((x) => {
+          {top.items.map((x) => {
             if (!("pages" in x)) return node(x, 0);
             const id = "project:" + x.key;
             const isOpen = open.has(id);
@@ -708,7 +729,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
                 </button>
                 {isOpen && (
                   <ul role="group" className="m-0 flex list-none flex-col p-0">
-                    {x.pages.map((p) => node(p, 1))}
+                    {branch("project:"+x.key,x.pages,1)}
                   </ul>
                 )}
               </li>
@@ -917,7 +938,8 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
   const v = view.data;
   const [transfer, setTransfer] = useState<"export" | "import" | null>(null);
   const recent = useMemo(() => [...(v?.pages ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 12), [v]);
-  const roots = (v?.pages ?? []).filter((p) => !p.parent_id);
+  const roots = useMemo(()=>(v?.pages ?? []).filter((p) => !p.parent_id),[v]);
+  const sections=usePages(roots,spaceKey,30);
   useEffect(() => {
     if (v) document.title = t("knowledge.main.space.docTitle", { name: v.space.name });
     return () => {
@@ -964,9 +986,10 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-8">
             <section className="flex flex-col gap-1">
               <SectionTitle>{t("knowledge.main.space.sections")}</SectionTitle>
+              {sections.controls}
               {roots.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("knowledge.main.space.noItems")} {v.space.rights.write ? t("knowledge.main.space.start", { create: tn.create("page", t("knowledge.main.page.noun")) }) : ""}</p>}
               <ul className="m-0 flex list-none flex-col p-0">
-                {roots.map((p) => (
+                {sections.items.map((p) => (
                   <li key={p.id}>
                     <Link to="/documenti/$key" params={{ key: p.key }} className="flex items-baseline gap-2 py-1 text-fg no-underline hover:text-accent">
                       <span className="min-w-0 break-words">{p.title}</span>

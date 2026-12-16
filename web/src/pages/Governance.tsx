@@ -679,6 +679,7 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
   const t = useT();
   const portfolioApi = useMeetingApi();
   const qc = useQueryClient();
+  const memberId=useMe().data?.active_tenant?.member_id;
   const key = ["meeting", id, ...(cab ? ["cab"] : [])];
   const mt = useQuery({ queryKey: key, queryFn: () => portfolioApi.meeting(id) });
   const [mode, setMode] = useState<"" | "edit" | "start" | "cancel">("");
@@ -702,6 +703,8 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
   const m: MeetingMore = mt.data;
   const d = new Date(m.scheduled_at);
   const when = t("lavoro.governance.when", { date: fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
+  const officer=!!memberId && (memberId===m.chair_id||memberId===m.secretary_id);
+  const attendee=m.attendance.find(a=>a.member_id===memberId);
   const idx = STEPS.indexOf(m.status);
   const decided = m.items.filter((i) => i.outcome).length;
 
@@ -743,10 +746,17 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
             </span>
           </span>
         )}
+        {cab && <section data-testid="cab-role" className="my-2 flex min-w-0 flex-col gap-1 rounded-lg bg-sel p-3 text-sm [overflow-wrap:anywhere]">
+          <strong>{m.status==="minuted"||m.status==="cancelled"?t("scala.past"):
+            m.can_decide?t(officer?"scala.official":"scala.asAdmin"):t(attendee?.voting?"scala.voter":"scala.reader")}</strong>
+          <div>{t("lavoro.governance.chair")} · {m.chair||t("scala.unspecified")}{m.secretary&&"  ·  "+t("lavoro.governance.secretary")+" · "+m.secretary}</div>
+          {m.status==="held"&&<span>{t("scala.attendance",{count:m.quorum.present,required:m.quorum.required})}</span>}
+          {(m.status==="planned"||m.status==="convened")&&<span>{t("scala.before")}</span>}
+        </section>}
         {cab && <div className="flex flex-wrap items-center gap-3">
           <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
           {m.can_manage && (m.status === "planned" || m.status === "convened") && <button className="btn" disabled={compose.isPending} onClick={() => compose.mutate()}>{t("rilasci.desk.compose")}</button>}
-          {!m.quorum.reached && <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>}
+          {m.status==="held" && !m.quorum.reached && <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>}
           <ErrorNote error={compose.error} />
         </div>}
         <ErrorNote error={status.error} />

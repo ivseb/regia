@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../components/Pages";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,6 +38,8 @@ export function Roadmap() {
   const all = (rm.data?.items ?? []).filter((r) => !onlyRegulatory || r.is_mandatory || r.regulatory_deadline);
   const items = projectsOn ? all.filter((r) => !r.in_project) : all;
   const merged = all.length - items.length;
+  const roadmap=useFilteredPages(projects,v=>[v.title,v.key],30);
+  const slice=useFilteredPages(items,r=>[r.title,r.key],35);
   return (
     <>
       <PageHeader
@@ -76,7 +79,7 @@ export function Roadmap() {
               <p className="m-0 text-[13px] text-muted">{t("progetti.passo6.roadmap.noProjects")}</p>
             ) : (
               <Suspense fallback={null}>
-                <ProjectsRoadmap projects={projects} />
+                {roadmap.controls}<ProjectsRoadmap projects={roadmap.items} />
               </Suspense>
             )}
           </section>
@@ -86,7 +89,8 @@ export function Roadmap() {
           {t("lavoro.roadmap.help")}
           {projectsOn && merged > 0 && ` ${t("progetti.passo6.roadmap.merged", { count: merged })}`}
         </p>
-        <RoadmapChart items={items} zoom={zoom} error={rm.error} />
+        {slice.controls}
+        <RoadmapChart items={slice.items} zoom={zoom} error={rm.error} />
         {items.length === 0 && rm.data && <p className="text-muted">{t("lavoro.roadmap.empty")}</p>}
       </div>
     </>

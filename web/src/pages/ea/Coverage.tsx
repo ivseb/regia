@@ -1,3 +1,4 @@
+import {usePages} from "../../components/Pages";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ export function Quality() {
       checks.some((k) => (filter === "all" || filter === k) && r[k]) &&
       [r.n.name, r.n.code, r.n.team].join(" ").toLowerCase().includes(search.toLowerCase().trim()),
   );
+  const slice=usePages(items,JSON.stringify([search,filter]),25);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -82,8 +84,9 @@ export function Quality() {
                   {items.length} / {rows.length}
                 </b>
               </div>
+              {slice.controls}
               <div className="max-h-80 divide-y divide-hair overflow-auto">
-                {items.map(({ n, ...r }) => (
+                {slice.items.map(({ n, ...r }) => (
                   <div className="flex flex-wrap items-center gap-2 py-2" key={n.id}>
                     <Link className="font-semibold text-accent underline" to="/e/$key" params={{ key: n.key }}>
                       {n.name}
@@ -123,6 +126,7 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
         .toLowerCase()
         .includes(search.toLowerCase().trim()),
   );
+  const slice=usePages(rows,JSON.stringify([search,gaps]),25);
   return (
     <details className="rounded border border-hair p-3 text-[13px]">
       <summary className="cursor-pointer font-semibold">{t("altro.regia.matrix")}</summary>
@@ -141,8 +145,9 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
           {rows.length} / {list.length}
         </b>
       </div>
+      {slice.controls}
       <div className="max-h-96 divide-y divide-hair overflow-auto">
-        {rows.map((c) => (
+        {slice.items.map((c) => (
           <div key={c.id} className="grid gap-1 py-2 md:grid-cols-3">
             <div>
               <button className="font-semibold text-accent underline" onClick={() => pick(c.id)}>

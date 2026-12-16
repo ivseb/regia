@@ -131,6 +131,7 @@ const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => (
 import { AGENDA_TYPES, PortaAComitato, PrenotazioniElemento, useNumeroPrenotazioni, usePortaAComitato } from "./agenda/AgendaElemento";
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
+const ChangeGuide=lazy(()=>import("./change/DeliveryGuide").then(m=>({default:m.ChangeGuide})));
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
 const CaseFactsSide = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseFactsSide })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
@@ -539,6 +540,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         </span>
       </div>
       <Title detail={detail} />
+      {el.type==="change" && <Suspense fallback={null}><ChangeGuide detail={detail} active={active} onTab={onTab}/></Suspense>}
       {readOnly === "closed" && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="chiuso-sola-lettura">
           {closedText}
@@ -557,7 +559,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
       {detail.element.confidential && <ConfidentialLabel />}
       {!haFasi && obbligo}
       {/* Nella vista breve la decisione è in «Cosa tocca a te». */}
-      {waiting && !brief && (
+      {waiting && el.type!=="change" && !brief && (
         <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2">
           <span className="flex min-w-0 flex-col">
             <span className="font-semibold">{t("lavoro.elementpage.awaitingDecision")}</span>
@@ -574,7 +576,7 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         </div>
       )}
       {/* Tocca ad altri, ma chi amministra la può decidere d'ufficio: lo dice qui, con chi si aspetta. */}
-      {!waiting && byAdmin && active !== "approvazioni" && (
+      {!waiting && byAdmin && el.type!=="change" && active !== "approvazioni" && (
         <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2" data-testid="approvazione-di-altri">
           <span className="flex min-w-0 flex-1 basis-60 flex-col">
             <span className="font-semibold">{t("separazione.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}</span>

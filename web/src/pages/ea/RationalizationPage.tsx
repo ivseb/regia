@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Ciclo di vita e razionalizzazione (replica/architettura-ea.md §5): valutazione TIME,
 // capability con più applicazioni, fine supporto vicina, applicazioni senza capability,
 // tecnologie con le date di fine supporto e fine vita, impostazioni del tenant.
@@ -52,6 +53,8 @@ export function RationalizationPage() {
   const canWrite = canWriteEA(perms);
   const r = useQuery({ queryKey: ["ea", "rationalization"], queryFn: eaApi.rationalization });
   const d = r.data;
+  const repeated=useFilteredPages(d?.duplicates??[],x=>[x.capability_name,x.capability_key,...x.applications.flatMap(a=>[a.name,a.code])],15);
+  const orphans=useFilteredPages(d?.orphans??[],a=>[a.name,a.key,a.code]);
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   return (
     <EaPage active="razionalizzazione" title={t("altro.ea.rat.title")}>
@@ -79,7 +82,8 @@ export function RationalizationPage() {
           <section className="flex flex-col gap-2">
             <SectionTitle aside={<span className="text-[12px] text-muted">{t("altro.ea.rat.threshold", { count: d.settings.duplicate_min })}</span>}>{t("altro.ea.rat.multiApps")}</SectionTitle>
             {d.duplicates.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.noMultiApps")}</p>}
-            {d.duplicates.map((x) => (
+            {repeated.controls}
+            {repeated.items.map((x) => (
               <div key={x.capability_id} className="flex flex-col gap-1 border-b border-hair py-2">
                 <span>
                   <Link to="/architettura/capability" className="font-semibold text-fg no-underline hover:underline">
@@ -164,8 +168,9 @@ export function RationalizationPage() {
             <section className="flex flex-col gap-2">
               <SectionTitle>{t("altro.ea.rat.orphans")}</SectionTitle>
               {d.orphans.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.noOrphans")}</p>}
+              {orphans.controls}
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-                {d.orphans.map((a) => (
+                {orphans.items.map((a) => (
                   <AppName key={a.id} a={a} />
                 ))}
               </p>
@@ -213,8 +218,10 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
   const t = useT();
   const [filter, setFilter] = useState("");
   const shown = apps.filter((a) => !filter || (filter === "none" ? !a.time : a.time === filter));
+  const slice=useFilteredPages(shown,a=>[a.name,a.key,a.code,a.team],25,-1,filter);
   return (
     <section className="flex flex-col gap-2" id="valutazione-time">
+      {slice.controls}
       <SectionTitle
         aside={
           <Select aria-label={t("altro.ea.rat.filterByRating")} className="field w-auto py-0.5 text-[12px]" value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -244,7 +251,7 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {shown.map((a) => (
+            {slice.items.map((a) => (
               <TimeRow key={a.id} app={a} canWrite={canWrite} />
             ))}
           </tbody>

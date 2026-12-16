@@ -65,7 +65,8 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 
 func (s *Server) dsoReleases(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	f := devsecops.ReleaseFilter{Change: q.Get("change"), Environment: q.Get("environment"), Status: q.Get("status"), Application: q.Get("application")}
+	limit, offset := pageParams(r)
+	f := devsecops.ReleaseFilter{Exact: q.Get("exact") == "1", Limit: limit, Offset: offset, Query: q.Get("q"), Change: q.Get("change"), Environment: q.Get("environment"), Status: q.Get("status"), Application: q.Get("application")}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if s.dso == nil {
 			return nil, engine.ErrNotFound

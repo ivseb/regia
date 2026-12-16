@@ -1179,6 +1179,16 @@ type InboxItem struct {
 // Gli assegnatari dei passi attivi sono già risolti (approval_step_assignees, migrazione
 // 0004), quindi il costo dipende dai passi dell'attore, non da quelli del tenant.
 func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]InboxItem, error) {
+	return s.assignedInbox(ctx, tx, actor, false)
+}
+
+// ChangeInbox esclude le decisioni d'ufficio e non perde un change dietro
+// centinaia di altre pratiche nella coda generale.
+func (s *Service) ChangeInbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]InboxItem, error) {
+	return s.assignedInbox(ctx, tx, actor, true)
+}
+
+func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Actor, changesOnly bool) ([]InboxItem, error) {
 	rows, err := tx.Query(ctx, `
 		with who as (
 			select $1::uuid as member_id
@@ -1215,8 +1225,9 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.element_id is null)
 		  -- la variazione di un progetto chiuso o annullato non ha più oggetto: torna se il progetto si riapre
 		  and not (rq.subject = 'change_request' and e.resolved_at is not null)
-		order by rq.requested_at
-		limit 500`, actor.MemberID, AdminDecides(actor))
+          and (not $3::boolean or et.key='change')
+		order by rq.requested_at,st.id
+		limit case when $3 then null else 500 end`, actor.MemberID, AdminDecides(actor) && !changesOnly, changesOnly)
 	if err != nil {
 		return nil, err
 	}

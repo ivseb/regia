@@ -268,8 +268,16 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.proj.List(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("closed") == "true")
-		return map[string]any{"items": items}, err
+		limit, offset := pageParams(r)
+		if limit == 0 || limit > 200 {
+			limit = 200
+		}
+		items, err := s.proj.ListPage(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("closed") == "true", r.URL.Query().Get("q"), limit+1, offset)
+		more := len(items) > limit
+		if more {
+			items = items[:limit]
+		}
+		return map[string]any{"items": items, "more": more}, err
 	})
 }
 

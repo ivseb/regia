@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // «Prepara le vulnerabilità» (internal/modules/devsecops/prepare.go): per ogni applicazione con
 // servizi, la lista di controllo dei cinque passi perché Regia veda e governi le sue vulnerabilità
 // (repository collegato, SBOM e scansione al rilascio, scansione settimanale, azioni consentite,
@@ -337,6 +338,7 @@ export function PreparaPage() {
   const focus = cveOnly(useMe().data);
   const v = focus && q.data ? {...q.data, can_connect:false, can_policy:false, can_actions:false} : q.data;
   const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
+  const slice=useFilteredPages(items,a=>[a.application,a.application_key,a.team,...a.services.flatMap(s=>[s.name,s.repository])],12,-1,team+soloDaFare);
   const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
   // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
   // quella che interessa (null = nessuna scelta ancora: vale la regola delle poche).
@@ -403,8 +405,9 @@ export function PreparaPage() {
             )}
             {(v.items.length > 0 || team) && items.length === 0 && <p className="m-0 text-muted">{tr("prepara.vuoto_filtro")}</p>}
             {soloDaFare && <p className="m-0 text-[13px] tabular" role="status">{tr("prepara.visibili", { shown: items.length, total: v.items.length })}</p>}
-            {items.length > 1 && <Matrice items={items} apri={(a) => cambia(a.application_id, true)} />}
-            {items.map((a) => <Applicazione key={a.application_id} app={a} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
+            {slice.controls}
+            {slice.items.length > 1 && <Matrice items={slice.items} apri={(a) => cambia(a.application_id, true)} />}
+            {slice.items.map((a) => <Applicazione key={a.application_id} app={a} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
           </>
         )}
       </div>

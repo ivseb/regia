@@ -1,3 +1,6 @@
+import {useState} from "react";
+import {DeliveryGuide} from "../change/DeliveryGuide";
+import {usePages} from "../../components/Pages";
 import { PlanOverview } from "../Scope";
 // DevSecOps, «Rilasci e certificazioni» (/rilasci): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/relboard.go). Approvato e installato sono due
@@ -289,7 +292,12 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
 export function RilasciPannello({ aperto, planning, filter, selected }: { aperto?: string; planning?: boolean; filter?: string; selected?: string }) {
   const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci(), enabled: !planning });
   const d = planning ? undefined : q.data;
-  const checks = (d?.groups ?? []).map(releaseChecks);
+  const [filterGroups,setFilter]=useState("");
+  const needle=filterGroups.trim().toLowerCase();
+  const groups=(d?.groups??[]).filter(g=>!needle||[g.title,g.change,...g.components.flatMap(c=>[c.service,c.to])].join(" ").toLowerCase().includes(needle));
+  const page=usePages(groups,JSON.stringify([needle,aperto]),15,groups.findIndex(g=>g.key===aperto));
+  const planPage=usePages(d?.plans??[],"",12);
+  const checks = page.items.map(releaseChecks);
   const gates = useGateRilascio(checks.flat());
   const coverage = checks.map(items => gateCoverage(items, gates));
   const me = useMe().data;
@@ -300,20 +308,13 @@ export function RilasciPannello({ aperto, planning, filter, selected }: { aperto
       aiuto={tr("pannelli.ril.intro")}
       title={tr("pannelli.rilasci")}
       testid="pannello-rilasci"
-      actions={
-        d && (
-          <span className="flex flex-wrap items-start gap-2">
-            {/* «Nuovo change» si scrive nel calendario dei change, dove il change ha la sua finestra. */}
-            {pathOn(me,"/change/calendario") && canCreateChange && <Link to="/change/calendario" search={{ nuovo: true }} className="btn touch-44 no-underline" data-testid="nuovo-change">{tr("change.nuovo.apri")}</Link>}
-            <BottonePianifica canPlan={d.can_plan} />
-          </span>
-        )
-      }
     >
+      {d&&<DeliveryGuide plan={<BottonePianifica canPlan={d.can_plan} />} change={canCreateChange&&<Link to="/change/calendario" search={{nuovo:true}} className="btn touch-44 no-underline" data-testid="nuovo-change">{tr("change.nuovo.apri")}</Link>}/>}
       <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-hair pb-3">
         <Link className="btn no-underline aria-[current=page]:bg-sel" aria-current={planning ? "page" : undefined} to="/rilasci" search={{ vista: "pianificazione" }}>{tr("rilasci.scope.plan")}</Link>
         <Link className="btn no-underline aria-[current=page]:bg-sel" aria-current={!planning ? "page" : undefined} to="/rilasci">{tr("rilasci.scope.active")}</Link>
         {pathOn(me,"/change/cab") && <Link className="btn no-underline" to="/change/cab">{tr("rilasci.desk.cab")}</Link>}
+        <Link className="btn no-underline" to="/rilasci" search={{elenco:true}}>{tr("scala.allReleases")}</Link>
         <Link className="btn no-underline" to="/rilasci" search={{elenco:true,stato:"production"}}>{tr("rilasci.scope.history")}</Link>
       </div>
       {planning?<PlanOverview filter={filter} selected={selected}/>:<>
@@ -323,8 +324,9 @@ export function RilasciPannello({ aperto, planning, filter, selected }: { aperto
         <>
           <div className="flex flex-col border-t-2 border-rule">
             {d.groups.length === 0 && <p className="mt-4 mb-0 max-w-[70ch] text-muted" data-testid="rilasci-vuoto">{tr("pannelli.ril.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></p>}
-            {d.groups.map((g, i) => (
-              <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
+            {(d.truncated||d.groups.length>15)&&<div className="flex flex-wrap items-center gap-2 py-2"><input type="search" className="field max-w-md" placeholder={tr("scala.groups")} aria-label={tr("scala.groups")} value={filterGroups} onChange={e=>setFilter(e.target.value)}/>{page.controls}<Link to="/rilasci" search={{elenco:true,q:filterGroups.trim()||undefined}}>{tr("scala.findAll")}</Link>{!groups.length&&<p role="status">{tr("scala.empty")}</p>}</div>}
+            {page.items.map((g, i) => (
+              <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0 && groups.length<=15} data-testid="rilascio">
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
                   <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
                   <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b>
@@ -342,7 +344,8 @@ export function RilasciPannello({ aperto, planning, filter, selected }: { aperto
           {d.plans.length > 0 && (
             <Sezione title={tr("pannelli.ril.piani")} note={tr("pannelli.ril.piani.nota")}>
               <ul className="m-0 list-none p-0">
-                {d.plans.map((p) => (
+                {d.plans.length>12&&<li className="py-2">{planPage.controls}</li>}
+                {planPage.items.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 border-b border-hair py-2.5">
                     <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold">{releaseName(p.application ?? p.space ?? "", p.version)}</Link>
                     <span className="text-muted">{[p.environment, p.planned_for ? tr("pannelli.previsto", { day: giorno(p.planned_for) }) : tr("pannelli.ril.senza_data")].filter(Boolean).join(", ")}</span>

@@ -1,7 +1,7 @@
 name: e2e
 
 # Test end-to-end con Playwright (web/e2e), a ogni push su main e su ogni pull request,
-# in parallelo a ci.yml. Nessun segreto. Quattro shard funzionali e un controllo di leggibilità.
+# in parallelo a ci.yml. Nessun segreto. Quattro shard funzionali e due controlli di leggibilità e volume.
 # Ogni job ha un server con dati demo propri. Il deploy richiede il successo di tutti.
 
 on:
@@ -19,13 +19,13 @@ permissions:
 
 jobs:
   e2e:
-    name: ${{ matrix.shard == 'leggibilita' && 'Leggibilità · tutti i moduli' || format('e2e ({0}/4)', matrix.shard) }}
+    name: ${{ matrix.shard == 'leggibilita' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumi' && 'Volumi · percorsi critici' || format('e2e ({0}/4)', matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, leggibilita]
+        shard: [1, 2, 3, 4, leggibilita, volumi]
     steps:
       - uses: actions/checkout@v4
 
@@ -56,10 +56,17 @@ jobs:
         run: cd web && pnpm exec playwright install --with-deps chromium
 
       - name: Test end-to-end
-        if: matrix.shard != 'leggibilita'
-        run: cd web && pnpm e2e --grep-invert @leggibilita --shard=${{ matrix.shard }}/4
+        if: matrix.shard != 'leggibilita' && matrix.shard != 'volumi'
+        run: cd web && pnpm e2e --grep-invert '@leggibilita|volumi[.]spec[.]ts' --shard=${{ matrix.shard }}/4
         env:
           E2E_CHANNEL: chromium
+
+      - name: Volumi sintetici su database temporaneo dedicato
+        if: matrix.shard == 'volumi'
+        run: cd web && pnpm e2e e2e/volumi.spec.ts --workers=1 --retries=0
+        env:
+          E2E_CHANNEL: chromium
+          E2E_VOLUME: "1"
 
       - name: Leggibilità su desktop, tablet e telefono
         if: matrix.shard == 'leggibilita'

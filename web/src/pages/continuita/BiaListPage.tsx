@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // Elenco delle BIA (/architettura/continuita/bia): l'albero delle capability con lo stato della
 // BIA, RTO e MTPD in vigore, applicazioni critiche e «Avvia la BIA» dove manca.
 import { useEffect, useRef } from "react";
@@ -17,6 +18,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
   const withBia = items.filter((i) => i.bia).length;
   // Applicazioni critiche senza capability: la BIA si fa sulle capability, quindi non si può avviare.
   const ov = useQuery({ queryKey: ["continuity", "overview", "", "", ""], queryFn: () => continuityApi.overview({}), enabled: list.data != null && items.length === 0 });
+  const slice=useFilteredPages(items,i=>[i.capability.title,i.capability.code,i.capability.key],25,items.findIndex(i=>i.capability.id===capability||i.capability.key===capability),capability);
   const criticalOnly = (ov.data?.summary.critical_functions ?? 0) > 0;
   return (
     <EaPage active="continuita" title={t("continuita.bia.title")}>
@@ -29,6 +31,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
           <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.bia.count", { n: withBia, total: items.length })}</span>}>
             {t("continuita.bia.tree")}
           </SectionTitle>
+          {slice.controls}
           {items.length === 0 && <p className="m-0 text-muted">{t("continuita.bia.empty")}</p>}
           {items.length === 0 && criticalOnly && (
             <p role="status" className="m-0 max-w-3xl border-l-2 border-warn pl-3">
@@ -45,7 +48,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
             <span />
           </div>
           <ul className="m-0 flex list-none flex-col p-0">
-            {items.map((i) => (
+            {slice.items.map((i) => (
               <BiaRow key={i.capability.id} item={i} can={list.data.can} highlight={capability === i.capability.id || capability === i.capability.key} />
             ))}
           </ul>

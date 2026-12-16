@@ -255,7 +255,7 @@ export const eaApi = {
   relationTypes: () => call<{ items: RelationType[] }>("GET", `${B}/relation-types`),
   createRelationType: (t: RelationTypeInput) => call<RelationType>("POST", `${B}/relation-types`, t),
   updateRelationType: (key: string, t: RelationTypeInput) => call<RelationType>("PATCH", `${B}/relation-types/${q(key)}`, t),
-  relations: (category = "", element = "") => call<{ items: Relation[] }>("GET", `${B}/relations?category=${q(category)}&element=${q(element)}`),
+  relations: (category = "", element = "",filter="",offset=0,limit=0) => call<{ items: Relation[];more?:boolean }>("GET", `${B}/relations?category=${q(category)}&element=${q(element)}`+(limit?`&q=${q(filter)}&offset=${offset}&limit=${limit}`:"")),
   createRelation: (type: string, source: string, target: string, attrs: Record<string, unknown> = {}) =>
     call<Relation>("POST", `${B}/relations`, { type, source, target, attrs }),
   updateRelation: (id: string, attrs: Record<string, unknown>) => call<Relation>("PATCH", `${B}/relations/${q(id)}`, { attrs }),

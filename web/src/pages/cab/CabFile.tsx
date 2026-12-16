@@ -1,3 +1,4 @@
+import {useFilteredPages} from "../../components/Pages";
 import { useEffect } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,10 +22,13 @@ export function CabInbox() {
   const t = useT();
   const me = useMe();
   const q = useQuery({ queryKey:["cab-inbox",me.data?.active_tenant?.member_id], enabled: !!me.data && pathOn(me.data,"/change/cab") && me.data.active_tenant?.permissions.some(p=> p==="*"||p==="element.read"), queryFn:()=>call<{items:CabTask[]}>("GET","/devsecops/cab/inbox") });
+  const page=useFilteredPages(q.data?.items??[],x=>[x.title,x.key,x.body,fmtDateTime(x.at)],12);
+  if(q.error)return <ErrorNote error={q.error}/>;
   if (!q.data?.items.length) return null;
   return <section className="flex flex-col gap-2 border-l-2 border-accent pl-3" data-testid="cab-inbox">
     <strong>{t("rilasci.desk.inbox")}</strong>
-    {q.data.items.map(x=><div key={x.meeting+x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
+    {page.controls}
+    {page.items.map(x=><div key={x.meeting+x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
       <Link to="/change/cab/fascicolo/$ref" params={{ref:x.key}}>{x.key} · {x.title}</Link>
       <Link to="/change/cab/sedute/$id" params={{id:x.meeting}}>{x.body} · {fmtDateTime(x.at)}</Link>
     </div>)}
@@ -68,10 +72,13 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
       </div>
       <div>
         <b>{t("rilasci.desk.owners")}</b>
-        <div>{[c.change_manager,c.application_owner,c.operations_owner].filter(Boolean).join(" · ") || t("rilasci.desk.unknown")}</div>
+        <div>{t("scala.who")} · {c.change_manager||t("scala.unspecified")}</div>
+        <div>{t("scala.appOwner")} · {c.application_owner||t("scala.unspecified")}</div>
+        <div>{t("scala.opsOwner")} · {c.operations_owner||t("scala.unspecified")}</div>
         <div>{t("rilasci.desk.window")} · {c.window_start ? fmtDateTime(c.window_start) : t("rilasci.desk.unknown")}{c.window_end && " – "+fmtDateTime(c.window_end)}</div>
       </div>
     </div>
+    {!onVersion&&<div className="font-semibold">{t("scala.exam")}</div>}
     <div><b>{t("change.rollbackPlan")}</b> · {c.rollback || t("rilasci.desk.unknown")}</div>
     {!!x.references?.length && <div>{t("rilasci.desk.references")} · {x.references.join(" · ")}</div>}
     {x.conflicts.map((f,i)=><div className="text-flag" key={i}>{f.message}</div>)}

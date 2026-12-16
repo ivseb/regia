@@ -1,3 +1,5 @@
+import {useDebounced} from "../../casaApi";
+import { Pages,usePages } from "../../components/Pages";
 // Dipendenze tra applicazioni e tipi di relazione configurabili (replica/architettura-ea.md
 // §3): elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
 // creazione con i soli tipi ammessi, configurazione dei tipi, import ed export.
@@ -51,19 +53,19 @@ export function DependenciesPage() {
   const t = useT();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
-  const rels = useQuery({ queryKey: ["ea", "relations", "dependency"], queryFn: () => eaApi.relations("dependency") });
   const types = useQuery({ queryKey: ["ea", "relation-types"], queryFn: eaApi.relationTypes });
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
   const depTypes = (types.data?.items ?? []).filter((x) => x.category === "dependency");
   const schemaOf = useMemo(() => new Map((types.data?.items ?? []).map((x) => [x.key, x.attrs_schema?.fields ?? []])), [types.data]);
-  const shown = (rels.data?.items ?? []).filter((r) => {
-    const f = filter.trim().toLowerCase();
-    return !f || `${r.source_name} ${r.source_code ?? ""} ${r.source_key} ${r.type_name} ${r.target_name} ${r.target_code ?? ""} ${r.target_key} ${Object.values(r.attrs).join(" ")}`.toLowerCase().includes(f);
-  });
-  const noneAtAll = !!rels.data && rels.data.items.length === 0;
+  const needle=useDebounced(filter.trim(),220);
+  const [page,setPage]=useState(0);
+  const rels=useQuery({queryKey:["ea","relations","dependency",needle,page],queryFn:()=>eaApi.relations("dependency","",needle,page*25,25)});
+  const shown=rels.data?.items??[];
+  const noneAtAll=!!rels.data&&!filter&&!needle&&!page&&shown.length===0;
   const archRows = shown.filter((r) => isArchNode(r.source_type, r.source_code) && isArchNode(r.target_type, r.target_code));
-  const workRows = shown.filter((r) => !archRows.includes(r));
+  const inCatalog=new Set(archRows);
+  const workRows = shown.filter((r) => !inCatalog.has(r));
   return (
     <EaPage active="dipendenze" title={t("altro.ea.deps.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.ea.deps.intro")}</p>
@@ -88,17 +90,15 @@ export function DependenciesPage() {
         )}
         <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
           <span className="label">{t("altro.ea.deps.filter")}</span>
-          <input className="field" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("altro.ea.deps.filterPlaceholder")} />
+          <input className="field" value={filter} onChange={(e) => {setPage(0);setFilter(e.target.value)}} placeholder={t("altro.ea.deps.filterPlaceholder")} />
         </label>
-        <span className="pb-2 font-mono text-[12px] text-muted">
-          {t("altro.ea.deps.shownOf", { shown: shown.length, total: rels.data?.items.length ?? 0 })}
-        </span>
+        <Pages page={page} more={!!rels.data?.more} busy={rels.isFetching} change={setPage}/>
       </div>
       {/* Le dipendenze fra applicazioni e asset prima; quelle fra oggetti di lavoro (work package,
           impatti) a parte, con tipo e oggetto padre: i titoli spesso ripetono il nome di un'applicazione. */}
       <section className="flex flex-col gap-2" aria-label={t("ondata2.b.dip.architettura")} data-testid="dipendenze-architettura">
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{archRows.length}</span>}>{t("ondata2.b.dip.architettura")}</SectionTitle>
-        <DependencyTable rows={archRows} schemaOf={schemaOf} canWrite={canWrite} empty={rels.data && archRows.length === 0 ? (filter ? t("altro.ea.deps.noneFiltered") : t("altro.ea.deps.noneEmpty")) : undefined} />
+        <DependencyTable rows={archRows} schemaOf={schemaOf} canWrite={canWrite} empty={rels.data && archRows.length === 0 && !page && !rels.data.more ? (filter ? t("altro.ea.deps.noneFiltered") : t("altro.ea.deps.noneEmpty")) : undefined} />
       </section>
       {workRows.length > 0 && (
         <section className="flex flex-col gap-2" aria-label={t("ondata2.b.dip.lavoro")} data-testid="dipendenze-lavoro">
@@ -122,8 +122,10 @@ function isArchNode(type: string, code: string | null): boolean {
 
 function DependencyTable({ rows, schemaOf, canWrite, empty }: { rows: Relation[]; schemaOf: Map<string, AttrField[]>; canWrite: boolean; empty?: string }) {
   const t = useT();
+  const slice=usePages(rows,rows[0]?.id+"-"+rows.length);
   return (
     <div className="overflow-x-auto">
+      {slice.controls}
       <table className="w-full min-w-[820px] border-collapse">
         <thead>
           <tr className="label h-9 text-left">
@@ -135,7 +137,7 @@ function DependencyTable({ rows, schemaOf, canWrite, empty }: { rows: Relation[]
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {slice.items.map((r) => (
             <DependencyRow key={r.id} rel={r} fields={schemaOf.get(r.type) ?? []} canWrite={canWrite} />
           ))}
           {empty && (

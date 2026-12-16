@@ -1,3 +1,5 @@
+import {DeliveryGuide} from "./change/DeliveryGuide";
+import {Pages} from "../components/Pages";
 // Elenco dei rilasci (/rilasci): quelli dichiarati dalla pipeline e quelli pianificati dal release
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
@@ -24,6 +26,8 @@ import { ManualNote } from "./RilascioPianificato";
 import { BottoneNuovoChange, NuovoChange, useCanCreateChange } from "./change/NuovoChange";
 
 export type ReleasesSearch = {
+  pagina?:number;
+  q?:string;
   change?: string;
   ambiente?: string;
   stato?: ReleaseStatus;
@@ -60,7 +64,8 @@ function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): 
 
 export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
-  const f: ReleaseFilter = { change: search.change ?? "", environment: search.ambiente ?? "", status: search.stato ?? "", application: search.app ?? "" };
+  const page=(search.pagina??1)-1;
+  const f: ReleaseFilter = { limit:25,offset:page*25,q:search.q,change: search.change ?? "", environment: search.ambiente ?? "", status: search.stato ?? "", application: search.app ?? "" };
   const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
   const d = q.data;
   const [planning, setPlanning] = useState(!!search.pianifica);
@@ -71,19 +76,13 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
       <PageHeader
         path={crumbs("delivery")}
         title={t("ondata.rilasci.titolo")}
-        actions={
-          d && !planning ? (
-            <span className="flex flex-wrap items-start gap-2">
-              {canCreate && !newChange && <BottoneNuovoChange onClick={() => setNewChange(true)} />}
-              <BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />
-            </span>
-          ) : undefined
-        }
       />
       <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
-        <WhoCreates d={d} />
+        {d&&!newChange&&!planning&&<DeliveryGuide plan={<BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={()=>setPlanning(true)}/>} change={canCreate&&<BottoneNuovoChange onClick={()=>setNewChange(true)}/>}/>}
+        {d?.can_plan&&planning&&<p className="m-0 text-muted">{t("scala.planNotice")}</p>}
+        <details><summary className="cursor-pointer text-sm text-accent">{t("ondata.rilasci.chi.titolo")}</summary><WhoCreates d={d}/></details>
         {canCreate && newChange && <NuovoChange onClose={() => setNewChange(false)} />}
         {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
@@ -91,11 +90,12 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
             {t("ondata.rilasci.elenco")}
           </SectionTitle>
           <Filters d={d} search={search} onSearch={onSearch} />
+          <Pages page={page} busy={q.isFetching} more={!!d?.truncated} change={p=>onSearch({...search,pagina:p+1})}/>
           <ErrorNote error={q.error} />
           {q.isPending && <Loading rows={4} />}
           {d && d.items.length === 0 && <p className="m-0 text-muted">{t("ondata.rilasci.vuoto")}</p>}
           {d && d.items.length > 0 && <Table rows={d.items} />}
-          {d?.truncated && <p className="m-0 text-[12.5px] text-muted">{t("ondata.rilasci.troncato")}</p>}
+
         </section>
         <Link to="/devsecops/gate" className="self-start text-accent underline" data-testid="vai-decisioni-gate">{t("gate.decisioni.vaiPannello")}</Link>
       </div>
@@ -120,7 +120,8 @@ function WhoCreates({ d }: { d?: ReleaseList }) {
 function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
   const [change, setChange] = useState(search.change ?? "");
-  const set = (patch: Partial<ReleasesSearch>) => onSearch({ change: search.change, ambiente: search.ambiente, stato: search.stato, app: search.app, ...patch });
+  const [text,setText]=useState(search.q??"");
+  const set = (patch: Partial<ReleasesSearch>) => onSearch({ q:text.trim()||undefined, change: change.trim()||undefined, ambiente: search.ambiente, stato: search.stato, app: search.app, ...patch });
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -130,6 +131,10 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
         set({ change: change.trim() || undefined });
       }}
     >
+      <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+        <span className="label">{t("scala.releaseQ")}</span>
+        <input className="field" type="search" maxLength={140} value={text} onChange={e=>setText(e.target.value)} />
+      </label>
       <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <span className="label">{t("ondata.rilasci.filtro.change")}</span>
         <input className="field" value={change} onChange={(e) => setChange(e.target.value)} onBlur={() => set({ change: change.trim() || undefined })} placeholder={t("ondata.rilasci.filtro.change_esempio")} />
@@ -155,6 +160,7 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
           {RELEASE_STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_TEXT[s])}</option>)}
         </Select>
       </label>
+      <button className="btn" type="submit">{t("scala.submit")}</button>
     </form>
   );
 }

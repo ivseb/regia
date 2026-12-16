@@ -139,8 +139,10 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 	} else if fl.Team != "" {
 		cond = append(cond, "f.team_id::text = "+arg(fl.Team))
 	}
-	if fl.Application != "" {
-		cond = append(cond, "(f.application_element_id::text = "+arg(fl.Application)+" or ae.id = element_ref_id("+arg(fl.Application)+"))")
+	if engine.IsUUID(fl.Application) {
+		cond = append(cond, "f.application_element_id = "+arg(fl.Application)+"::uuid")
+	} else if fl.Application != "" {
+		cond = append(cond, "ae.id = (select element_ref_id("+arg(fl.Application)+"))")
 	}
 	if sev := splitList(fl.Severity); len(sev) > 0 {
 		cond = append(cond, "f.severity = any("+arg(sev)+"::text[])")
@@ -697,6 +699,20 @@ type IDName struct {
 // VulnDashboard calcola il cruscotto. I filtri su team, applicazione, gravità e testo valgono per
 // tutto; stadio e scadenza no (il cruscotto fissa da sé cosa conta).
 func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (*VulnDashboard, error) {
+	return s.vulnDashboard(ctx, tx, actor, fl, false)
+}
+
+// ApplicationKPIs usa gli stessi conteggi e lo stesso perimetro del cruscotto,
+// senza costruire trend, classifiche e distribuzioni per la scheda applicazione.
+func (s *Service) ApplicationKPIs(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string) (VulnKPIs, error) {
+	dash, err := s.vulnDashboard(ctx, tx, actor, VulnFilter{Application: app}, true)
+	if err != nil {
+		return VulnKPIs{}, err
+	}
+	return dash.KPIs, nil
+}
+
+func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, kpiOnly bool) (*VulnDashboard, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
@@ -735,6 +751,21 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
+	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
+	exWhere, exArgs := "", []any{s.today()}
+	if fl.Application != "" {
+		exWhere = ` and (x.application_id::text = $2 or xe.id = (select element_ref_id($2)))`
+		exArgs = append(exArgs, fl.Application)
+	}
+	if err := tx.QueryRow(ctx, `select count(*) filter (where x.status = 'approved' and x.until >= $1), count(*) filter (where x.status = 'pending')
+		from vuln_exceptions x join elements xe on xe.tenant_id = x.tenant_id and xe.id = x.application_id
+		join spaces xs on xs.tenant_id = xe.tenant_id and xs.id = xe.space_id where true`+exWhere, exArgs...).Scan(&d.KPIs.Exceptions, &d.KPIs.Pending); err != nil {
+		return nil, err
+	}
+
+	if kpiOnly {
+		return d, nil
+	}
 	// Le terze parti, senza il filtro di origine: gli altri filtri restano.
 	flTP := fl
 	flTP.Origin = "third_party"
@@ -746,18 +777,6 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		Scan(&d.ThirdParty.Open, &d.ThirdParty.Critical, &d.ThirdParty.High); err != nil {
 		return nil, err
 	}
-	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
-	exWhere, exArgs := "", []any{s.today()}
-	if fl.Application != "" {
-		exWhere = ` and (x.application_id::text = $2 or xe.id = element_ref_id($2))`
-		exArgs = append(exArgs, fl.Application)
-	}
-	if err := tx.QueryRow(ctx, `select count(*) filter (where x.status = 'approved' and x.until >= $1), count(*) filter (where x.status = 'pending')
-		from vuln_exceptions x join elements xe on xe.tenant_id = x.tenant_id and xe.id = x.application_id
-		join spaces xs on xs.tenant_id = xe.tenant_id and xs.id = xe.space_id where true`+exWhere, exArgs...).Scan(&d.KPIs.Exceptions, &d.KPIs.Pending); err != nil {
-		return nil, err
-	}
-
 	// Età delle vulnerabilità da correggere per gravità.
 	rows, err := tx.Query(ctx, `select f.severity,
 		`+countVulns(`$1::timestamptz - f.first_seen < interval '8 days'`)+`,

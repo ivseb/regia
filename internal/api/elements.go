@@ -446,7 +446,11 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	var items []approval.InboxItem
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		items, err = s.approvals.Inbox(r.Context(), tx, actorOf(r, p))
+		if r.URL.Query().Get("type") == "change" {
+			items, err = s.approvals.ChangeInbox(r.Context(), tx, actorOf(r, p))
+		} else {
+			items, err = s.approvals.Inbox(r.Context(), tx, actorOf(r, p))
+		}
 		return err
 	})
 	if err != nil {

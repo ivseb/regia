@@ -147,8 +147,16 @@ func (s *Server) eaUpdateRelationType(w http.ResponseWriter, r *http.Request, p 
 func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.arch.Relations(r.Context(), tx, actorOf(r, p), q.Get("category"), q.Get("element"))
-		return map[string]any{"items": items}, err
+		limit, offset := pageParams(r)
+		if limit == 0 || limit > 5000 {
+			limit = 5000
+		}
+		items, err := s.arch.RelationsPage(r.Context(), tx, actorOf(r, p), q.Get("category"), q.Get("element"), r.URL.Query().Get("q"), limit+1, offset)
+		more := len(items) > limit
+		if more {
+			items = items[:limit]
+		}
+		return map[string]any{"items": items, "more": more}, err
 	})
 }
 

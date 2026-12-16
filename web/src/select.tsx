@@ -288,9 +288,12 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   const opts = useMemo(() => staticOpts ?? (srvFilter ? fetchedOpts.filter(srvFilter) : fetchedOpts), [staticOpts, srvFilter, fetchedOpts]);
   const noneOpt: Opt | undefined = p.noneLabel != null && !p.multiple ? { value: "", label: p.noneLabel } : undefined;
   const meOpt: Opt | undefined = meId ? { value: meId, label: tr("altro.select.meSuffix", { name: meLabels[meId] || me.data?.display_name || tr("altro.select.me") }) } : undefined;
+  // Mentre cambia la ricerca non si mostrano né si possono scegliere
+  // i risultati della parola precedente, neppure con Invio.
+  const stale = server && (res.isPlaceholderData || dq.trim() !== query.trim());
   const sections = useMemo(
     () =>
-      buildSections({
+      stale ? [] : buildSections({
         opts: staticOpts ? staticOpts.filter((o) => o.value !== "" || !noneOpt) : opts,
         query: dq,
         serverFiltered: server,
@@ -303,7 +306,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
       }),
     // resolve dipende solo dai dati qui sotto
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [staticOpts, opts, dq, server, p.noneLabel, p.multiple, p.values.join("|"), meOpt?.label, recentIds.join("|"), res.data],
+    [stale,staticOpts, opts, dq, server, p.noneLabel, p.multiple, p.values.join("|"), meOpt?.label, recentIds.join("|"), res.data],
   );
   const flat = useMemo(() => flatten(sections), [sections]);
   // Voce "nessuno" statica già presente come <option value="">: con noneOpt la si riconosce dal valore vuoto.
@@ -314,6 +317,9 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
     return cur >= 0 ? cur : flat.findIndex((o) => !o.disabled);
   };
   const [active, setActive] = useState(initialActive);
+  const [visibleCount,showCount]=useState(80);
+  const rendered=Math.max(visibleCount,active+1);
+  useEffect(()=>showCount(80),[query]);
   useEffect(() => {
     // Nuovo elenco (ricerca o risposta del server): la voce attiva riparte dalla prima corrispondenza.
     setActive(query.trim() ? flat.findIndex((o) => !o.disabled) : initialActive());
@@ -384,7 +390,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   }, [active, flatKey]);
 
   const pick = (o: Opt | undefined) => {
-    if (!o || o.disabled) return;
+    if (!o || o.disabled || stale) return;
     if (o.value !== "" && p.memory) pushRecent(safeStorage(), p.memory, o.value);
     if (server && o.value) remember(kind, [o]);
     if (p.multiple) {
@@ -485,7 +491,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
           let n = -1;
           return sections.map((s, si) => (
             <div key={si} role="group" aria-label={sectionTitle(s.title)}>
-              {s.title && (
+              {s.title && n+1<rendered && (
                 <div aria-hidden="true" className="label px-2.5 pb-1 pt-2 text-muted">
                   {sectionTitle(s.title)}
                 </div>
@@ -493,6 +499,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
               {s.opts.map((o) => {
                 n++;
                 const i = n;
+                if(i>=rendered) return null;
                 const selected = o.value === "" ? !p.multiple && !p.values.some(Boolean) : p.values.includes(o.value);
                 return (
                   <div
@@ -533,6 +540,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
         {failed && <div className="px-2.5 py-2 text-[12.5px] text-danger">{tr("altro.select.failed")}</div>}
         {server && !loading && flat.length >= 20 && !query.trim() && <div className="px-2.5 py-1.5 text-[12px] text-muted">{tr("altro.select.typeToNarrow")}</div>}
       </div>
+      {flat.length>rendered&&<button type="button" className="touch-44 px-2 py-1 text-left text-xs text-accent underline" onMouseDown={e=>e.preventDefault()} onClick={()=>showCount(rendered+80)}>{tr("scala.more",{n:flat.length-rendered})}</button>}
       <div role="status" aria-live="polite" className="sr-only">
         {loading ? tr("altro.select.searchingSr") : noResults ? tr("altro.select.noResults") : tr("altro.select.results", { count: flat.length })}
       </div>

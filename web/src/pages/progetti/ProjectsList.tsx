@@ -1,3 +1,5 @@
+import {Pages} from "../../components/Pages";
+import {useDebounced} from "../../casaApi";
 import { Avviato } from "./Avviato";
 // Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
 import { BriefEntry } from "../BriefEntry";
@@ -48,12 +50,14 @@ export function ProjectsPage() {
   const onMap = tab === "semafori";
   const tabKeys = withPrograms ? (["progetti", "programmi", "semafori"] as const) : (["progetti", "semafori"] as const);
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
-  const q = useQuery({ queryKey: [...projectKeys.list, closed], queryFn: () => projectsApi.list(closed) });
+  const needle=useDebounced(term.trim(),240);
+  const stateKey=JSON.stringify([closed,needle]);
+  const [pos,setPos]=useState({key:"",page:0});
+  const page=pos.key===stateKey?pos.page:0;
+  const q = useQuery({ queryKey: [...projectKeys.list,closed,needle,page], queryFn: () => projectsApi.list(closed,needle,page*25,25),enabled:!onPrograms&&!onMap });
   const none = t("progetti.list.noDates");
   const all = q.data?.items ?? [];
-  const needle = term.trim().toLowerCase();
-  const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)) &&
-    (!needle || [p.key, p.title, p.project_manager, p.coordinators, p.state].join(" ").toLowerCase().includes(needle)));
+  const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)));
   const lead = (p: ProjectSummary) => p.project_manager ?? (p.coordinators ? t("progetti.list.coordOnly", { who: p.coordinators }) : t("progetti.list.noPm"));
   // Le colonne vuote per tutti i progetti non si mostrano (verifica di usabilità, P13): sul telefono resta la riga.
   const anyDates = items.some((p) => p.start || p.end);
@@ -125,10 +129,12 @@ export function ProjectsPage() {
           {q.data && <span className="tabular text-muted" role="status">{t("progetti.list.count", { shown: items.length, n: all.length })}</span>}
           {(term || attention || held || closed) && <button className="touch-44 font-semibold text-accent underline" onClick={() => { setTerm(""); setAttention(false); setHeld(false); setClosed(false); }}>{t("progetti.list.reset")}</button>}
         </div>
-        {all.length === 200 && <p className="m-0 text-muted">{t("progetti.list.max")}</p>}
+        {(page>0||q.data?.more)&&<p className="m-0 text-sm text-muted">{t("scala.local")}</p>}
+        <Pages page={page} more={!!q.data?.more} change={page=>setPos({key:stateKey,page})} busy={q.isFetching}/>
+        {q.data&&items.length===0&&(page>0||!!needle||all.length>0)&&<p role="status">{t("scala.empty")}</p>}
         {q.error && <ErrorNote error={q.error} />}
         {!q.data && !q.error && <Loading className="m-0 text-muted" />}
-        {q.data && all.length === 0 && (
+        {q.data && all.length === 0 && !needle && !page && (
           <EmptyState
             title={t("progetti.list.emptyTitle")}
             text={t("progetti.list.emptyText")}

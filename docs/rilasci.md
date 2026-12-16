@@ -1,5 +1,24 @@
 # Rilasci, note di rilascio e certificazione
 
+## Da dove parto?
+
+| Cosa devo fare | Dove vado | Cosa succede |
+| --- | --- | --- |
+| Organizzare una versione | Rilasci → Pianifica un rilascio | Scelgo versione, contenuto, ambiente e data. Posso collegare un change esistente anche in seguito. |
+| Chiedere di intervenire | Rilasci → Nuovo change | Registro l'intervento, completo il piano con rischio, finestra e ripristino, poi chiedo l'autorizzazione dalla scheda. |
+| Seguire una richiesta | Registro change → Creati da me | Apro la scheda. Distinguo chi prepara il piano, chi ha chiesto l'autorizzazione e chi è chiamato a decidere. Per una richiesta predisposta da altri uso Tutti. |
+| Decidere | Rilasci → Le mie decisioni | Trovo i passi assegnati a me o ricevuti per delega. Posso esaminare la richiesta in Approvazioni, oppure entrare nel fascicolo se serve una seduta. |
+| Preparare una seduta | CAB e sedute | Controllo versione del fascicolo, conflitti, condizioni ed evidenze. Segnare la lettura serve a riconoscere le successive modifiche. |
+| Ritrovare una versione | Tutti i rilasci | Cerco versione, applicazione o servizio. Posso combinare la ricerca con il filtro per change, ambiente e stato. |
+
+Per esempio, per aggiornare insieme portale e servizio di calcolo del premio preparo due versioni. Se condividono finestra, responsabilità e autorizzazione, posso collegarle allo stesso change. Il rilascio rimane un piano fino alla consegna. L'autorizzazione riguarda l'intervento, mentre il gate controlla la specifica versione e destinazione. L'effettiva installazione richiede la relativa evidenza.
+
+Il percorso dipende dalla politica dell'organizzazione. Le regole iniziali indirizzano il rischio alto al CAB, le emergenze al CAB ristretto e le altre valutazioni al responsabile dell'applicazione. Un modello standard approvato vale solo alle condizioni previste. Di norma presidente o segretario registrano l'esito in seduta con quorum. L'amministratore conserva le facoltà d'ufficio e vede separatamente gli incarichi personali.
+
+Il registro comprende anche change privi di versione o finestra. Si possono condividere i collegamenti `/change/calendario?vista=registro` e `/change/calendario?vista=registro&filtro=decisioni`. Chi li apre vede i dati consentiti al proprio profilo.
+
+## Contenuto del rilascio
+
 Regia collega i rilasci al lavoro che contengono. Così risponde a domande che di solito richiedono un giro di email:
 - che cosa è uscito con la versione 2.4?
 - la richiesta DEM-12 è in produzione? Da quando?

@@ -36,6 +36,8 @@ async function waitHealthy(url: string, server: ChildProcess, log: string) {
 }
 
 export default async function globalSetup() {
+  const volume=process.env.E2E_VOLUME==="1";
+  if(volume && (process.env.E2E_URL || process.env.E2E_DATA)) throw new Error("I dati di volume richiedono un ambiente temporaneo dedicato");
   if (process.env.E2E_URL) return;
   const port = Number(process.env.E2E_PORT || 8140);
   const url = `http://e2e.localhost:${port}`;
@@ -44,7 +46,7 @@ export default async function globalSetup() {
   if (await portBusy(port)) throw new Error(`la porta ${port} è occupata: ferma l'altro server o usa E2E_PORT (8140-8149)`);
 
   // Percorso corto: il socket di Postgres (<dati>/run/.s.PGSQL.5432) ha un limite di ~100 caratteri.
-  const dir = process.env.E2E_DATA ? resolve(process.env.E2E_DATA) : mkdtempSync(join(tmpdir(), "regia-e2e-"));
+  const dir = volume ? mkdtempSync("/tmp/regia-scala.") : process.env.E2E_DATA ? resolve(process.env.E2E_DATA) : mkdtempSync(join(tmpdir(), "regia-e2e-"));
   const data = join(dir, "data");
   const log = join(dir, "server.log");
   const env = { ...process.env, DATA: data, M: bin, REGIA_LOG_FORMAT: "text", REGIA_PG_TEST_NOFSYNC: "1" };
@@ -78,6 +80,10 @@ export default async function globalSetup() {
     await waitHealthy(url, server, log);
     const demoLog = openSync(join(dir, "demo.log"), "a");
     execFileSync("bash", [join(root, "scripts/dev-demo-data.sh"), url], { cwd: root, env, stdio: ["ignore", demoLog, demoLog] });
+    if(volume) {
+      const psql=process.env.REGIA_PG_BIN ? join(process.env.REGIA_PG_BIN,"psql") : "psql";
+      execFileSync(psql,["-X","-v","ON_ERROR_STOP=1","-h",join(data,"run"),"-p","5432","-U","mytrack_owner","-d","mytrack","-f",join(root,"scripts/dev-volume.sql")],{cwd:root,env,stdio:["ignore",demoLog,demoLog]});
+    }
   } catch (e) {
     process.env.E2E_KEEP = "1"; // si tengono i log per capire cosa è andato storto
     await stop();

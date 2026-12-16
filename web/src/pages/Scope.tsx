@@ -1,3 +1,4 @@
+import { usePages } from "../components/Pages";
 import { EntitySelect } from "../select";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -397,6 +398,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
   const me = useMe();
   const navigate = useNavigate({ from: "/rilasci" });
   const result = plans.filter(p => [label(p), p.change, ...p.keys].join(" ").toLowerCase().includes(filter.toLowerCase().trim()));
+  const slice=usePages(result,JSON.stringify([filter,selected]),20,result.findIndex(p=>p.id===selected));
   const preview = useQuery({ queryKey: ["release", selected], queryFn: () => rilasciApi.release(selected!), enabled: !!selected && result.some(p => p.id === selected) });
   return (
     <div className="flex min-w-0 flex-col gap-3 py-3">
@@ -416,8 +418,8 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
       </div>
       <ErrorNote error={error} />
       {!result.length && <p>{t("rilasci.scope.nothing")}</p>}
-      {result
-        .map((p) => (
+      {slice.controls}
+      {slice.items.map((p) => (
           <article
             key={p.id}
             className="grid min-w-0 items-center gap-4 rounded-lg border border-hair p-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]"

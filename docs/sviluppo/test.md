@@ -71,3 +71,19 @@ Dalla radice del progetto esegui `make web build` e poi `cd web && pnpm e2e:read
 - Ogni vista viene misurata a 1474×900, 1366×768, 1280×800, 1024×768, 790×1024, 768×1024, 390×844 e 350×700 pixel. A 768 appare la navigazione laterale. La prova attende il titolo, la rete, i font e il ridisegno, poi verifica lo scorrimento orizzontale della pagina e i testi compressi su righe molto corte. Tabelle e Gantt possono scorrere localmente.
 - Se il difetto persiste alla seconda misura, il job fallisce. In Actions scarica `playwright-report-leggibilita` e apri il rapporto HTML. Nel test della pagina trovi lo screenshot per ogni larghezza interessata e `leggibilita.json` con percorso, utente, testo, larghezza e righe. Le evidenze restano disponibili sette giorni.
 - Il controllo misura geometria e ritorni a capo. La valutazione del contenuto e degli stati interattivi richiede anche una verifica manuale. Per esplorare menu e controlli usa `CONTROLLO_VISIVO=1 pnpm exec playwright test e2e/controllo-visivo.spec.ts`.
+
+## Volumi su database isolato
+
+Il job **Volumi · percorsi critici** di `e2e.yml` usa il vero frontend e un database temporaneo dedicato. Per riprodurlo eseguire dalla radice con Node 24, PostgreSQL 18, psql e il Chromium di Playwright disponibili.
+
+```sh
+make web build
+cd web
+E2E_CHANNEL=chromium E2E_VOLUME=1 pnpm e2e e2e/volumi.spec.ts --workers=1 --retries=0
+```
+
+Con `E2E_VOLUME=1` il setup rifiuta `E2E_URL` ed `E2E_DATA`. Il percorso riservato, il socket locale, il profilo PostgreSQL dei test e il nome della demo sono verificati prima di caricare i dati sintetici. Il setup rimuove il database dopo la prova.
+
+Il campione aggiunge 3.000 anagrafiche, 500 applicazioni, 800 capability, 10.000 legami, 3.000 servizi, 30.000 change, 5.000 versioni fra piani e storico, 1.500 progetti, 20.000 richieste, 150.000 storie, 50.000 pagine e 100.000 segnalazioni. I controlli misurano il numero di elementi della pagina e la durata di apertura, verificano la leggibilità a tre larghezze e cercano record oltre la prima pagina. Si confrontano anche i conteggi della scheda e del cruscotto. I tempi dipendono dal runner. Il profilo serve a rilevare regressioni con archivi ampi e non stima la concorrenza sostenibile in produzione.
+
+Il test funzionale `scala-rilasci.spec.ts` usa la demo ordinaria. Verifica una stessa richiesta come autore, responsabile applicativo e amministratore prima e dopo la decisione.

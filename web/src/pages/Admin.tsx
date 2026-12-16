@@ -1,3 +1,4 @@
+import { usePages } from "../components/Pages";
 import { Responsibilities, DerivedAccess } from "./Responsibilities";
 import { TabRail } from "../TabRail";
 // Configurazione → Persone e accessi (piano, passo 15): membri, inviti, sospensioni,
@@ -163,6 +164,7 @@ function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?:
   }, [text]);
   const list = useQuery({ queryKey: ["admin-members", search], queryFn: () => adminApi.members(search) });
   const items = (list.data?.items ?? []).filter((m) => !status || m.status === status);
+  const slice=usePages(items,JSON.stringify([search,status,selected]),25,items.findIndex(i=>i.id===selected));
   const panel = useScrollOnMobile(selected);
   return (
     <>
@@ -186,6 +188,7 @@ function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?:
       <div className="flex flex-wrap">
         <div className="min-w-0 flex-[999_1_560px] px-4 md:px-7">
           <ErrorNote error={list.error} />
+          {slice.controls}
           <table className="w-full border-collapse tabular">
             <thead>
               <tr className="label h-9 text-left">
@@ -196,7 +199,7 @@ function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?:
               </tr>
             </thead>
             <tbody>
-              {items.map((m) => (
+              {slice.items.map((m) => (
                 <MemberRow key={m.id} m={m} on={selected === m.id} me={list.data?.me} onSelect={() => onSelect(m.id)} />
               ))}
               {!list.isPending && items.length === 0 && (

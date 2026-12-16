@@ -10,6 +10,7 @@ const risoluzioni = [
   [790, 1024], [768, 1024], [390, 844], [350, 700],
 ];
 const viste = [
+  "/change/calendario?vista=registro", "/change/calendario?vista=registro&filtro=decisioni", "/rilasci?vista=pianificazione",
   "/e/PRJ-1", "/e/PRJ-1?scheda=piano", "/e/ARC-6", "/e/DEM-3?scheda=analisi",
   "/e/DEM-3?scheda=requisiti", "/e/DEM-5", "/e/WEB-1", "/e/RIS-1", "/e/INC-1", "/e/CHG-1",
   "/processi/demand_standard", "/richieste/DEM-3/piano", "/conformita?tab=controlli",
