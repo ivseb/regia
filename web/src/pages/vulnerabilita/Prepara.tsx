@@ -9,7 +9,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { UnmappedServices } from "../devsecops/PipelineGuide";
-import { cveOnly } from "../../modules";
+import { cveOnly,featureOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { crumbs } from "../../crumbs";
 import { Select } from "../../select";
@@ -283,7 +283,7 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
           {tr("prepara.completati", { n: app.steps.filter((s) => s.state === "done").length, total: app.steps.length })}
         </span>
         <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold md:ml-auto md:w-auto">
-          {app.ready ? <Stato state="done" /> : tr("prepara.prossimo", { step: nomePasso(app.next_step) })}
+          {app.ready ? <Stato state="done" /> : !app.next_step ? tr("presidio.missingTeam") : tr("prepara.prossimo", { step: nomePasso(app.next_step) })}
           <button type="button" className="touch-44 font-normal text-accent underline" aria-expanded={aperta} aria-controls={bodyId} onClick={cambia} data-testid="prepara-apri">
             {tr(aperta ? "prepara.chiudi_passi" : "prepara.apri_passi")}
           </button>
@@ -335,11 +335,22 @@ export function PreparaPage() {
   const [team, setTeam] = useState("");
   const [soloDaFare, setSoloDaFare] = useState(false);
   const q = useQuery({ queryKey: ["vuln-prepare", team], queryFn: () => prepareApi.view(team) });
-  const focus = cveOnly(useMe().data);
+  const me=useMe().data;
+  const focus = cveOnly(me);
+  const operations=featureOn(me,"operations");
+  const [picked,choose]=useState<"observe"|"govern"|"automate">(focus?"observe":"automate");
+  const goal=picked==="automate"&&!operations?"observe":picked;
   const v = focus && q.data ? {...q.data, can_connect:false, can_policy:false, can_actions:false} : q.data;
-  const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
-  const slice=useFilteredPages(items,a=>[a.application,a.application_key,a.team,...a.services.flatMap(s=>[s.name,s.repository])],12,-1,team+soloDaFare);
-  const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
+  const portfolio = useMemo(()=>(v?.items??[]).map((a):PrepApp=>{
+    if(goal==="automate")return a;
+    const steps=a.steps.map(s=>goal==="observe"&&s.key!=="weekly_scan"||goal==="govern"&&s.key!=="weekly_scan"&&s.key!=="release_scan"?{...s,state:"na" as const}:s);
+    const next=steps.find(s=>s.state==="todo");
+    return {...a,steps,ready:!next&&(goal!=="govern"||!!a.team_id),next_step:next?.key??""};
+  }),[v,goal]);
+  const items=portfolio.filter(a=>!soloDaFare||!a.ready);
+  const slice=useFilteredPages(items,a=>[a.application,a.application_key,a.team,...a.services.flatMap(s=>[s.name,s.repository])],12,-1,team+soloDaFare+goal);
+  const r=riepilogo(portfolio);
+  const unassigned=goal==="govern"&&portfolio.some(a=>!a.team_id);
   // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
   // quella che interessa (null = nessuna scelta ancora: vale la regola delle poche).
   const [aperte, setAperte] = useState<Set<string> | null>(null);
@@ -367,12 +378,20 @@ export function PreparaPage() {
         {q.isPending && <Loading rows={4} />}
         {v && (
           <>
+            <section className="flex flex-col gap-2" data-testid="adoption-goal">
+              <SectionTitle>{tr("presidio.goal")}</SectionTitle>
+              <div className="flex flex-wrap gap-2">
+                {(["observe","govern","automate"] as const).map(k=>(operations||k!=="automate")&&<button type="button" className="btn" aria-pressed={goal===k} key={k} onClick={()=>choose(k)}>{tr(k==="observe"?"presidio.observe":k==="govern"?"presidio.govern":"presidio.automate")}</button>)}
+              </div>
+              <p className="m-0 max-w-3xl">{tr(goal==="observe"?"presidio.observeNote":goal==="govern"?"presidio.governNote":"presidio.automateNote")}</p>
+              <p className="m-0 max-w-3xl text-sm text-muted">{tr("presidio.stepsNote")}</p>
+            </section>
             <section className="flex flex-col gap-2" aria-label={tr("prepara.riepilogo.titolo")} data-testid="prepara-riepilogo">
               <SectionTitle>{tr("prepara.riepilogo.titolo")}</SectionTitle>
               <p className="m-0 border-l-2 border-rule pl-3 text-[15px] font-semibold tabular">{tr("prepara.riepilogo.pronte", { ready: r.ready, count: r.total })}</p>
               {r.total > 0 && (
                 <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px]">
-                  {r.most ? tr("prepara.riepilogo.manca", { step: nomePasso(r.most), count: r.mostCount }) : tr("prepara.riepilogo.tutto_fatto")}
+                  {unassigned ? tr("presidio.missingTeam") : r.most ? tr("prepara.riepilogo.manca", { step: nomePasso(r.most), count: r.mostCount }) : tr("prepara.riepilogo.tutto_fatto")}
                 </p>
               )}
               {v.truncated && <p className="m-0 text-[12.5px] text-flag">{tr("prepara.troncato", { max: v.items.length })}</p>}
@@ -406,8 +425,8 @@ export function PreparaPage() {
             {(v.items.length > 0 || team) && items.length === 0 && <p className="m-0 text-muted">{tr("prepara.vuoto_filtro")}</p>}
             {soloDaFare && <p className="m-0 text-[13px] tabular" role="status">{tr("prepara.visibili", { shown: items.length, total: v.items.length })}</p>}
             {slice.controls}
-            {slice.items.length > 1 && <Matrice items={slice.items} apri={(a) => cambia(a.application_id, true)} />}
-            {slice.items.map((a) => <Applicazione key={a.application_id} app={a} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
+            {slice.items.length > 1 && <Matrice items={slice.items.map(a=>v.items.find(o=>o.application_id===a.application_id)??a)} apri={(a) => cambia(a.application_id, true)} />}
+            {slice.items.map((a) => <Applicazione key={a.application_id} app={{...a,steps:v.items.find(o=>o.application_id===a.application_id)?.steps??a.steps}} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
           </>
         )}
       </div>

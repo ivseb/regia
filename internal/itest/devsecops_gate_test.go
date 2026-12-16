@@ -173,7 +173,7 @@ func TestGateRilascio(t *testing.T) {
 
 	// --- Dati della pipeline per orders-api 1.4.0: controlli del commit, SBOM e una CVE alta correggibile.
 	svc := map[string]any{"name": "orders-api", "repository": "shop/orders-api", "provider": "github", "application": "ORD"}
-	push("check-runs", map[string]any{"service": svc, "commit": "c0ffee1234567890", "run_id": "7", "verdict": "passed", "at": "2026-11-30T08:00:00Z", "checks": []any{
+	push("check-runs", map[string]any{"service": svc, "commit": "c0ffee1234567890", "run_id": "7", "duration_ms": 34100, "verdict": "passed", "at": "2026-11-30T08:00:00Z", "checks": []any{
 		map[string]any{"name": "test", "mode": "block", "outcome": "passed"}, map[string]any{"name": "secrets", "mode": "block", "outcome": "passed"}}}, http.StatusAccepted)
 	push("vuln-reports", map[string]any{"service": svc, "version": "1.4.0", "scanner": "grype", "scanned_at": "2026-11-30T08:10:00Z", "vulnerabilities": []any{
 		map[string]any{"id": "CVE-2026-40001", "package": "lodash", "purl": "pkg:npm/lodash@4.17.20", "version": "4.17.20", "fixed_in": "4.17.21", "severity": "high", "layer": "app"}}}, http.StatusAccepted)
@@ -365,6 +365,19 @@ func TestGateRilascio(t *testing.T) {
 	if g3["result"] != "pass" || g3["overridden"] != true || g3["raw_result"] != "fail" || obj(g3["override"])["id"] != ov["id"] {
 		t.Fatalf("gate con override approvato: %v", g3)
 	}
+	for _, field := range []string{"commit", "digest"} {
+		changed := map[string]any{}
+		for k, v := range ask1 {
+			changed[k] = v
+		}
+		changed[field] = "feedface12345678"
+		if field == "digest" {
+			changed[field] = "sha256:" + strings.Repeat("a", 64)
+		}
+		if g := ask(gateTok, changed, http.StatusConflict); g["overridden"] == true {
+			t.Fatalf("override riutilizzato dopo cambio %s", field)
+		}
+	}
 	overridden := 0
 	for _, r := range list(g3["reasons"]) {
 		if obj(r)["overridden"] == true {
@@ -537,6 +550,63 @@ func TestGateRilascio(t *testing.T) {
 		t.Fatalf("requisito senza applicazione, regola che avvisa: %v", r)
 	}
 
+	t.Run("presidio", func(t *testing.T) {
+		base := "/api/v1/devsecops/"
+		view := func(path string) map[string]any { return admin.do("GET", base+path, nil, http.StatusOK) }
+		for _, commit := range []string{"", "c0ffee1234567890"} {
+			checks := pol("block", []any{rule("checks", "block", map[string]any{"names": []string{"test"}, "require_commit": true, "max_age_days": 2})})
+			body := map[string]any{"application": "ORD", "environment": "prod", "service": "orders-api", "version": "1.4.0", "commit": commit, "policy": checks}
+			result := admin.do("POST", base+"gate/preview", body, http.StatusOK)
+			if (result["result"] == "pass") != (commit != "") {
+				t.Fatalf("commit non verificato: %v", result)
+			}
+		}
+		strict := pol("block", []any{rule("vulnerabilities", "block", map[string]any{"severity": "critical", "sources": []string{"grype", "trivy"}, "max_age_days": 1, "require_report": true, "require_digest": true})})
+		pv := admin.do("POST", base+"gate/preview", map[string]any{"application": "ORD", "environment": "prod", "service": "orders-api", "version": "1.4.0", "digest": "sha256:" + strings.Repeat("b", 64), "policy": strict}, http.StatusOK)
+		if obj(list(pv["reasons"])[0])["status"] != "fail" {
+			t.Fatalf("mancano fonte e impronta: %v", pv)
+		}
+		for i, status := range []string{"failed", "failed", "succeeded"} {
+			item := map[string]any{"service": svc, "environment": "prod", "version": "1.4.0", "status": status, "at": now().Add(time.Duration(i-3) * time.Minute).Format(time.RFC3339)}
+			if i == 2 {
+				item["rework_for"] = "INC-42"
+			}
+			push("deployments", item, http.StatusAccepted)
+		}
+		del := view("delivery-summary")
+		if del["reworked"] != float64(1) || del["recovery_seconds"] != float64(120) {
+			t.Fatalf("ripristino e rilavorazioni: %v", del)
+		}
+		ex := view("vuln/exposure")
+		if ex["installs"] != float64(1) || ex["open"] != float64(1) {
+			t.Fatalf("rischio in produzione: %v", ex)
+		}
+		if ex2 := adminB.do("GET", base+"vuln/exposure", nil, http.StatusOK); ex2["installs"] != float64(0) {
+			t.Fatal("visibilità fra organizzazioni")
+		}
+		if _, err := d.Owner.Exec(ctx, `insert into services(tenant_id,name,application_element_id)
+ select $1,'extra-'||i,$2 from generate_series(1,605) i`, ten.TenantID, appID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Owner.Exec(ctx, `insert into gate_decisions(tenant_id,application_element_id,service_id,environment,version,outcome,raw_outcome,mode,digest,created_at)
+ select $1,$2,id,'prod','multi-1',res,res,'block',name,case when res='fail' then '2020-01-01'::timestamptz else now() end
+ from (select *,case when name='extra-605' then 'fail' else 'pass' end res from services where tenant_id=$1 and name like 'extra-%') x`, ten.TenantID, appID); err != nil {
+			t.Fatal(err)
+		}
+		pg := view("gate/decisions?view=portfolio&limit=20")
+		if obj(pg["page"])["total"].(float64) < 605 || obj(pg["page"])["blocks"].(float64) < 1 || len(list(pg["items"])) < 20 {
+			t.Fatalf("gruppi: %v", pg["page"])
+		}
+		rows := view("pipelines?application=" + appKey + "&offset=600")
+		if rows["total"].(float64) < 606 || len(list(rows["items"])) < 6 {
+			t.Fatalf("services: %v", rows["total"])
+		}
+		pipeline := view("pipelines?q=orders-api")
+		hist := view("pipelines?service=" + obj(list(pipeline["items"])[0])["id"].(string))
+		if len(list(hist["items"])) == 0 || obj(list(hist["items"])[0])["duration_ms"] != float64(34100) {
+			t.Fatalf("cronologia: %v", hist)
+		}
+	})
 	// --- Isolamento tra tenant.
 	if l := list(adminB.do("GET", "/api/v1/devsecops/gate/decisions", nil, http.StatusOK)["items"]); len(l) != 0 {
 		t.Fatalf("decisioni di un altro tenant: %v", l)

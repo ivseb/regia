@@ -1,6 +1,8 @@
+import { Priorita } from "./Presidio";
 // DevSecOps, «Da decidere» (/devsecops): l'ingresso. Solo ciò che chiede una decisione a qualcuno,
 // una riga per servizio e motivo (internal/modules/devsecops/decisions.go). Chi non chiede niente non
 // compare. I codici del server diventano frasi qui sotto, in `racconta`.
+import { usePages } from "../../components/Pages";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -101,9 +103,11 @@ export function DeciderePage() {
   const [filter, setFilter] = useState("");
   const q = useQuery({ queryKey: ["pannelli", "decisioni", mine], queryFn: () => pannelliApi.decisioni({ mine }), placeholderData: keepPreviousData });
   const d = q.data;
+  const query = filter.trim().toLocaleLowerCase();
+  const found = (d?.items ?? []).filter((x) => [x.application, x.service, x.team, x.supplier].join(" ").toLocaleLowerCase().includes(query));
+  const page=usePages(found,JSON.stringify([per,filter,mine]));
   const gruppi = useMemo<{ key: string; title: string; items: Decisione[] }[]>(() => {
-    const query = filter.trim().toLocaleLowerCase();
-    const items = (d?.items ?? []).filter((x) => [x.application, x.service, x.team, x.supplier].join(" ").toLocaleLowerCase().includes(query));
+    const items = page.items;
     if (per === "urgenza") {
       return [
         { key: "vicine", title: tr("pannelli.dec.vicine"), items: items.filter((x) => x.urgent) },
@@ -115,9 +119,10 @@ export function DeciderePage() {
     const by = new Map<string, Decisione[]>();
     for (const x of items) by.set(nome(x), [...(by.get(nome(x)) ?? []), x]);
     return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([title, list]) => ({ key: title, title, items: list }));
-  }, [d, per, filter]);
+  }, [page.items, per]);
   return (
     <Pannello title={tr("pannelli.decidere")} testid="pannello-decidere">
+      <Priorita mine={mine} />
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
       {d && (
@@ -148,6 +153,7 @@ export function DeciderePage() {
             <input type="search" className="field max-w-xl" placeholder={tr("ux.findService")} aria-label={tr("ux.findService")} value={filter} onChange={(e) => setFilter(e.target.value)} />
           )}
           {filter && gruppi.length === 0 && <p role="status" className="text-muted">{tr("ux.none")}</p>}
+          {page.controls}
           {gruppi.map((g) => (
             <Sezione key={g.key} title={g.title}>
               <ul className="m-0 list-none p-0">

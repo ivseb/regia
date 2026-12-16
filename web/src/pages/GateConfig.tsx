@@ -459,9 +459,16 @@ function RuleEditor({ rule, cfg, disabled, startOpen = false, onChange, onRemove
                 {t("configurazione.gate.contaSoloQuelleCon")}
               </label>
               <label className="flex items-center gap-2 text-[13px]">
-                <input type="checkbox" disabled={disabled} checked={p.require_report === true} onChange={(e) => set({ require_report: e.target.checked })} />
+                <input type="checkbox" disabled={disabled || asNum(p.max_age_days,0)>0 || p.require_digest===true || asList<string>(p.sources).length>0} checked={p.require_report === true || asNum(p.max_age_days,0)>0 || p.require_digest===true || asList<string>(p.sources).length>0} onChange={(e) => set({ require_report: e.target.checked })} />
                 {t("configurazione.gate.senzaUnaScansioneDella")}
               </label>
+              <label className="flex flex-col gap-1">{t("presidio.age")}
+                <input className="field max-w-36" type="number" disabled={disabled} min={0} max={3650} value={asNum(p.max_age_days,0)} onChange={e=>set({max_age_days:Number(e.target.value)})}/>
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">{t("presidio.sources")}
+                <input className="field" disabled={disabled} defaultValue={asList<string>(p.sources).join(", ")} onChange={e=>set({sources:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})}/>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={disabled} checked={p.require_digest===true} onChange={e=>set({require_digest:e.target.checked})}/>{t("presidio.digest")}</label>
             </>
           )}
           {rule.kind === "change_approved" && (
@@ -487,7 +494,10 @@ function RuleEditor({ rule, cfg, disabled, startOpen = false, onChange, onRemove
               <ServiceNowApproval value={asStr(p.servicenow, "") as ChangeServiceNow} phases={asList<string>(p.phases).length} disabled={disabled} onChange={(v) => set({ servicenow: v || undefined })} />
             </>
           )}
-          {rule.kind === "checks" && <ChecksField names={asList<string>(p.names)} known={cfg.evidence.check_names} disabled={disabled} onChange={(names) => set({ names })} />}
+          {rule.kind === "checks" && <>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={disabled} checked={p.require_commit===true} onChange={(e)=>set({require_commit:e.target.checked})}/>{t("presidio.commit")}</label>
+            <label className="flex flex-col gap-1">{t("presidio.checkAge")}<input className="field max-w-36" type="number" disabled={disabled} min={0} max={3650} value={asNum(p.max_age_days,0)} onChange={(e)=>set({max_age_days:Number(e.target.value)})}/></label>
+            <ChecksField names={asList<string>(p.names)} known={cfg.evidence.check_names} disabled={disabled} onChange={(names) => set({ names })} /></>}
           {rule.kind === "tests" && <TestsFields p={testsParams(p)} disabled={disabled} onChange={(x) => onChange({ ...rule, params: x })} />}
           {rule.kind === "code_quality" && <QualityFields p={qualityParams(p)} disabled={disabled} onChange={(x) => onChange({ ...rule, params: x })} />}
           {rule.kind === "window" && <WindowFields p={p} disabled={disabled} set={set} />}

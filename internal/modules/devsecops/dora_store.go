@@ -90,7 +90,7 @@ func insertPoints(ctx context.Context, tx pgx.Tx, pts []Point) error {
 }
 
 // Recompute ricalcola i punti (ricalcolo a richiesta: tutta la finestra), con
-// architecture.write o tenant.admin.
+// devsecops.admin o tenant.admin.
 func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) (RecomputeReport, error) {
 	if !CanConfigure(actor) {
 		return RecomputeReport{}, engine.ErrForbidden

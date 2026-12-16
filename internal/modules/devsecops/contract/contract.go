@@ -29,12 +29,13 @@ type Service struct {
 
 // CheckResult è l'esito di un controllo della pipeline.
 type CheckResult struct {
-	Name    string         `json:"name"`              // es. test, lint, secrets, dependencies, sonar, semgrep, image
-	Mode    string         `json:"mode,omitempty"`    // off | warn | block
-	Outcome string         `json:"outcome"`           // passed | failed | skipped | not_run; running solo mentre la pipeline gira
-	Skip    *SkipException `json:"skip,omitempty"`    // eccezione concessa (es. etichetta skip-checks)
-	Summary string         `json:"summary,omitempty"` // una riga leggibile
-	URL     string         `json:"url,omitempty"`
+	DurationMS int64          `json:"duration_ms,omitempty"`
+	Name       string         `json:"name"`              // es. test, lint, secrets, dependencies, sonar, semgrep, image
+	Mode       string         `json:"mode,omitempty"`    // off | warn | block
+	Outcome    string         `json:"outcome"`           // passed | failed | skipped | not_run; running solo mentre la pipeline gira
+	Skip       *SkipException `json:"skip,omitempty"`    // eccezione concessa (es. etichetta skip-checks)
+	Summary    string         `json:"summary,omitempty"` // una riga leggibile
+	URL        string         `json:"url,omitempty"`
 	// Stage: la fase della pipeline a cui appartiene (Costruzione, Prove, Analisi…), nell'ordine in cui arriva.
 	Stage string `json:"stage,omitempty"`
 }
@@ -47,14 +48,15 @@ type SkipException struct {
 
 // CheckRun è l'esito complessivo dei controlli su un commit (il "verdict").
 type CheckRun struct {
-	Service Service       `json:"service"`
-	Commit  string        `json:"commit"`
-	Ref     string        `json:"ref,omitempty"` // branch o PR
-	RunID   string        `json:"run_id,omitempty"`
-	URL     string        `json:"url,omitempty"`
-	Verdict string        `json:"verdict"` // passed | failed
-	Checks  []CheckResult `json:"checks"`
-	At      time.Time     `json:"at"`
+	DurationMS int64         `json:"duration_ms,omitempty"`
+	Service    Service       `json:"service"`
+	Commit     string        `json:"commit"`
+	Ref        string        `json:"ref,omitempty"` // branch o PR
+	RunID      string        `json:"run_id,omitempty"`
+	URL        string        `json:"url,omitempty"`
+	Verdict    string        `json:"verdict"` // passed | failed
+	Checks     []CheckResult `json:"checks"`
+	At         time.Time     `json:"at"`
 	// Status: queued | running | completed (predefinito). Finché non è completed non c'è un verdetto.
 	Status string `json:"status,omitempty"`
 	// Target e PullRequest: il ramo di destinazione e il numero della pull request, se la pipeline gira per una.
@@ -107,6 +109,7 @@ type Release struct {
 
 // Deployment è una versione in esecuzione (o tentata) in un ambiente.
 type Deployment struct {
+	ReworkFor   string    `json:"rework_for,omitempty"` // riferimento all’incidente che ha richiesto la consegna fuori piano
 	Service     Service   `json:"service"`
 	Environment string    `json:"environment"`
 	Version     string    `json:"version"`

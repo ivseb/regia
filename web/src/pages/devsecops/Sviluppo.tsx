@@ -1,3 +1,4 @@
+import { usePages } from "../../components/Pages";
 // DevSecOps, «Sviluppo» (/devsecops/sviluppo): una riga per ogni ramo o pull request attiva, con la
 // pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/development.go).
 // L'altra vista sono gli aggiornamenti proposti dai robot e le immagini da ricostruire. Si seguono i rami,
@@ -294,6 +295,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
   // Chi non ha lavoro in corso sta dietro un pulsante, ma solo se resta qualcosa da vedere.
   const fermi = filtrato ? [] : services.filter(fermo);
   const raccolti = fermi.length > 1 && fermi.length < services.length;
+  const page=usePages(raccolti && !mostra ? services.filter((s) => !fermi.includes(s)) : services,JSON.stringify([search,mostra]));
   return (
     <Pannello aiuto={tr("pannelli.svi.intro")} title={tr("pannelli.sviluppo")} testid="pannello-sviluppo">
       <div className="flex flex-col gap-4">
@@ -339,7 +341,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
               {filtrato ? tr("pannelli.svi.vuoto_filtri") : <>{tr("pannelli.svi.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></>}
             </p>
           )}
-          {services.length > 0 && <Rami services={raccolti && !mostra ? services.filter((s) => !fermi.includes(s)) : services} />}
+          {page.controls}
+          {services.length > 0 && <Rami services={page.items} />}
           {raccolti && (
             <p className="m-0">
               <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-left text-accent underline" onClick={() => setMostra((v) => !v)} data-testid="mostra-fermi">

@@ -46,6 +46,10 @@ export const STATUS_NAME: Record<Status, string> = {
 };
 export type Counts = { total: number } & Record<Status, number>;
 export type Impact = {
+  review:{key:string;name:string;team:string;plans:number}[];
+  teams:number;
+  plans:number;
+  unowned:number;
   before_configured: boolean;
   before: { apps: Counts; services: Counts };
   after: { apps: Counts; services: Counts };

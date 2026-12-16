@@ -150,7 +150,7 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 		q += " and e.id = any($2)"
 		args = append(args, only)
 	}
-	rows, err := tx.Query(ctx, q+" order by e.title limit 3000", args...)
+	rows, err := tx.Query(ctx, q+" order by e.title", args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -192,7 +192,7 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 		sq += " and s.application_element_id = any($1)"
 		sargs = append(sargs, only)
 	}
-	srows, err := tx.Query(ctx, sq+" order by s.name limit 6000", sargs...)
+	srows, err := tx.Query(ctx, sq+" order by s.name", sargs...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -339,8 +339,6 @@ type AdherenceOverview struct {
 	Observed *ObservedPipelines `json:"observed"`
 }
 
-const overviewApps = 400
-
 // Adherence calcola l'aderenza del portafoglio.
 func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*AdherenceOverview, error) {
 	if !actor.Has(PermRead) {
@@ -400,9 +398,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		}
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	if len(all) > overviewApps {
-		all, o.Truncated = all[:overviewApps], true
-	}
+
 	o.Applications = all
 	// Per asset: le applicazioni che l'asset compone o usa.
 	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
@@ -411,7 +407,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join relation_types rt on rt.tenant_id = e.tenant_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
 		left join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id and r.type_id = rt.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title limit 500`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title`)
 	if err != nil {
 		return nil, err
 	}
@@ -456,8 +452,19 @@ type ImpactItem struct {
 	Of   string `json:"of,omitempty"` // per un servizio, l'applicazione
 }
 
+type ImpactReview struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Team  string `json:"team"`
+	Plans int    `json:"plans"`
+}
+
 // Impact è quanto cambia salvando una politica.
 type Impact struct {
+	Review           []ImpactReview  `json:"review"`
+	Teams            int             `json:"teams"`
+	Plans            int             `json:"plans"`
+	Unowned          int             `json:"unowned"`
 	BeforeConfigured bool            `json:"before_configured"`
 	Before           ImpactSide      `json:"before"`
 	After            ImpactSide      `json:"after"`
@@ -475,15 +482,13 @@ type ImpactSide struct {
 	Services Counts `json:"services"`
 }
 
-const impactItems = 80
-
 // PolicyImpact confronta la politica salvata con una bozza: quante applicazioni e servizi
 // cambiano stato, senza salvare niente.
 func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, draft PolicyDef) (*Impact, error) {
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	im := &Impact{Transitions: []Transition{}, Items: []ImpactItem{}, Changes: []Change{}, Problems: []PolicyProblem{}}
+	im := &Impact{Review: []ImpactReview{}, Transitions: []Transition{}, Items: []ImpactItem{}, Changes: []Change{}, Problems: []PolicyProblem{}}
 	if ps := draft.Normalize(); len(ps) > 0 {
 		im.Problems = ps
 		return im, nil
@@ -525,8 +530,12 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			t.Services++
 		}
 	}
+	var review []string
 	for _, a := range apps {
 		af := evalApp(&draft, a)
+		if af.Status != StAdherent {
+			review = append(review, a.ID)
+		}
 		im.After.Apps.add(af.Status)
 		bf, had := before[a.ID]
 		if had {
@@ -539,7 +548,7 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if had && bf.Status != af.Status {
 			im.ChangedApps++
 			bump(from, af.Status, true)
-			if len(im.Items) < impactItems {
+			{
 				im.Items = append(im.Items, ImpactItem{Kind: "application", ID: a.ID, Key: a.Key, Name: a.Name, From: from, To: af.Status})
 			}
 		}
@@ -556,11 +565,37 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if ok && b.Status != sv.Status {
 				im.ChangedServices++
 				bump(b.Status, sv.Status, false)
-				if len(im.Items) < impactItems {
+				{
 					im.Items = append(im.Items, ImpactItem{Kind: "service", ID: sv.ID, Name: sv.Name, From: b.Status, To: sv.Status, Of: a.Key})
 				}
 			}
 		}
+	}
+	if len(review) > 0 {
+		rows, err := tx.Query(ctx, `select e.ref,e.title,coalesce(t.name,''),coalesce(t.id::text,''),count(p.id)
+  from elements e join ext_application a on a.element_id=e.id left join teams t on t.id=a.owner_team_id
+  left join release_plans p on p.application_id=e.id and p.status='planned'
+  where e.id=any($1::uuid[]) group by e.id,e.ref,e.title,t.name,t.id order by count(p.id) desc,e.title,e.id`, review)
+		if err != nil {
+			return nil, err
+		}
+		var entry ImpactReview
+		var team string
+		teams := map[string]bool{}
+		_, err = pgx.ForEachRow(rows, []any{&entry.Key, &entry.Name, &entry.Team, &team, &entry.Plans}, func() error {
+			im.Review = append(im.Review, entry)
+			im.Plans += entry.Plans
+			if team == "" {
+				im.Unowned++
+			} else {
+				teams[team] = true
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		im.Teams = len(teams)
 	}
 	for _, t := range trans {
 		im.Transitions = append(im.Transitions, *t)

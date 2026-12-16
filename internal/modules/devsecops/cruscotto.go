@@ -63,7 +63,7 @@ type DashInstall struct {
 	// Today è nil se la versione che gira non è mai stata analizzata: non vuol dire pulita.
 	Today     *Severities `json:"today"`
 	ScannedAt *time.Time  `json:"scanned_at"`
-	// OldScan: l'ultima analisi ha più di scanFreshDays giorni, quindi le CVE uscite dopo non si vedono.
+	// OldScan: la più vecchia fra le ultime analisi per fonte ha più di scanFreshDays giorni, quindi le CVE uscite dopo non si vedono.
 	OldScan bool `json:"old_scan"`
 	// AtRelease: com'era la stessa versione quando è arrivata: dichiarato dalla pipeline, o l'ultima analisi di prima
 	// dell'arrivo, o la prima di dopo.
@@ -274,7 +274,7 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 			join rep on rep.sid = run.sid and rep.v = lower(run.version) and rep.scanned_at <= run.t
 			order by run.n, run.k, rep.scanner, rep.scanned_at desc
 		)
-		select n::int - 1, k::int - 1, array_agg(id::text order by id), max(scanned_at) from valid group by 1, 2
+		select n::int - 1, k::int - 1, array_agg(id::text order by id), min(scanned_at) from valid group by 1, 2
 		union all
 		-- la versione che gira adesso com'era al suo arrivo: per ogni scanner l'ultima analisi di prima, o la prima di dopo
 		select n::int - 1, -1, array_agg(id::text order by id), max(scanned_at) from (

@@ -568,16 +568,16 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 	return nil
 }
 
-// allVulns legge l'elenco pagina per pagina, fino a duemila righe.
+// allVulns legge l'elenco pagina per pagina, senza escludere le decisioni in coda.
 func (s *Service) allVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter) ([]VulnItem, error) {
 	var out []VulnItem
-	for vf.Limit, vf.Offset = 200, 0; vf.Offset < 2000; vf.Offset += 200 {
+	for vf.Limit, vf.Offset = 200, 0; ; vf.Offset += 200 {
 		l, err := s.ListVulns(ctx, tx, actor, vf)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, l.Items...)
-		if len(out) >= l.Total {
+		if len(l.Items) == 0 || len(out) >= l.Total {
 			break
 		}
 	}

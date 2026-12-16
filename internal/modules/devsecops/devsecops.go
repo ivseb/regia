@@ -28,7 +28,7 @@ import (
 
 // Permessi: l'invio dei dati è devsecops.write (ruolo "Pipeline"); la lettura è element.read;
 // la configurazione (ambienti, giorni, associazioni, gate, SLA, politica, soglie DORA) è di
-// devsecops.admin (chi ha architecture.write lo ha per implicazione, rbac.Expand) o
+// devsecops.admin o
 // dell'amministratore del tenant.
 const (
 	PermWrite = "devsecops.write"

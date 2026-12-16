@@ -47,3 +47,34 @@ Per verificare solo identità e connettività, senza registrare servizi o lancia
 - Il token arriva da un segreto del sistema.
 - I valori che vengono da persone (nomi di rami, titoli) passano come variabili d'ambiente, mai dentro il testo di uno script.
 - Le azioni di terzi sono fissate a una versione maggiore (`actions/checkout@v4`).
+
+## Adozione per servizio
+
+1. **Ricezione.** Esegui la prova in Collegamenti e verifica la ricevuta. Invia le scansioni periodiche. In Vulnerabilità → Prepara scegli *Ricevere scansioni*. Una prova di connessione non attesta la copertura.
+2. **Evidenze.** Associa il servizio all’applicazione e al team. Invia versione, distinta dei componenti, report e controlli dello stesso commit. In Politica della pipeline simula l’impatto su team e piani. Configura per ambiente i controlli, gli scanner richiesti e la loro età massima. Parti in avviso. Prima di imporre l’impronta, verifica che ogni scanner la trasmetta.
+3. **Blocco.** Abilita la politica bloccante e usa `gate --require-block` prima di installare. Ogni servizio della stessa change ha la propria versione e impronta. Un errore di comunicazione o una risposta priva di esito impedisce di proseguire. Le deroghe anteriori alla migrazione 0439 richiedono una nuova valutazione e, se necessario, una nuova approvazione.
+4. **Automazione.** Attiva soltanto le azioni previste per i servizi scelti. La scelta dell’obiettivo in Prepara valuta lo stato dei dati, senza modificare i permessi.
+
+Esempio per una singola consegna su un agente Linux. La CI fornisce `REGIA_URL`, `REGIA_TOKEN` come segreto, `REGIA_APPLICATION`, `REGIA_SERVICE` e `REGIA_VERSION`. Assegna al token solo gli ambiti necessari. Lo script locale `installa` deve usare il file appena verificato.
+
+```bash
+set -euo pipefail
+export REGIA_DIGEST="sha256:$(sha256sum pacchetto/regia | cut -d' ' -f1)"
+regia-ci scan --file pacchetto/regia
+regia-ci gate --environment prod --require-block --change "$CHANGE"
+if ./installa pacchetto/regia; then
+  regia-ci deploy --environment prod --status succeeded --change "$CHANGE"
+else
+  regia-ci deploy --environment prod --status failed --change "$CHANGE"
+  exit 1
+fi
+```
+
+Il workflow di prova di questo repository usa `REGIA_DEPLOY_POLICY`. Se omesso o `observe` attende l’analisi senza imporne il successo. Con `enforce` l’installazione richiede l’esito positivo del job di analisi e la verifica di una politica bloccante nell’ambiente configurato. Predisponi prima gli ambiti del token e la politica. La demo pubblica segue l’installazione di prova.
+
+## Interpretare i dati
+
+- `check --duration-ms 5200` comunica una durata misurata. La pagina Pipeline confronta gli esiti di uno stesso commit e ramo e calcola il tempo tra un’esecuzione fallita e la successiva riuscita. Esiti discordanti richiedono un’indagine.
+- `deploy --rework-for INC-42` segnala una riconsegna fuori piano. La percentuale è un limite inferiore quando le fonti non dichiarano tutte le rilavorazioni. Le misure a 90 giorni riguardano il processo di deploy, senza monitorare il servizio.
+- L’esposizione considera una volta ogni rilievo per installazione in produzione. La verifica di freschezza usa otto giorni per segnalare l’assenza di una scansione settimanale recente. Le soglie dei gate sono configurabili separatamente. Le deroghe restano visibili nel rischio residuo.
+- La configurazione è riservata a chi ha `devsecops.admin` o amministra l’organizzazione. Per delegarla a un architetto, assegnagli esplicitamente il permesso. La modifica del catalogo è indipendente.

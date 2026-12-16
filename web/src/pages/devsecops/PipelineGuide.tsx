@@ -105,6 +105,11 @@ export function PipelineGuide({items,refresh}:{items:SegnaliServizio[];refresh:(
     catch {setCopyError(true);}
   }
   return <section data-testid="pipeline-guide" className="flex min-w-0 flex-col gap-3 border border-hair p-4">
+    <ol className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
+      <li className="border-l-2 border-rule pl-3"><strong>{t("presidio.firstSend")}</strong><div>{t("presidio.send")}</div></li>
+      <li className="border-l-2 border-rule pl-3"><strong>{t("presidio.second")}</strong><div>{t("presidio.verify")}</div></li>
+      {featureOn(me,"operations")&&<li className="border-l-2 border-rule pl-3"><strong>{t("presidio.third")}</strong><div>{t("presidio.enable")}</div></li>}
+    </ol>
     <h2 className="m-0 text-xl">{t("adozione.titleGuide")}</h2>
     <p className="m-0 text-muted">{t("adozione.levels")}</p>
     <div className="grid min-w-0 gap-3 md:grid-cols-3">

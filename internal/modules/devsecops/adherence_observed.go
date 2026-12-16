@@ -26,9 +26,6 @@ import (
 // observedDays: i check_runs più vecchi non dicono cosa fanno oggi le pipeline.
 const observedDays = 90
 
-// maxObservedServices: oltre, l'elenco si tronca (e lo dice).
-const maxObservedServices = 400
-
 // maxSilentNames: quanti nomi dei servizi senza dati si riportano.
 const maxSilentNames = 8
 
@@ -173,10 +170,6 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 			if len(out.SilentNames) < maxSilentNames {
 				out.SilentNames = append(out.SilentNames, sv.Name)
 			}
-			return nil
-		}
-		if len(out.Services) == maxObservedServices {
-			out.Truncated = true
 			return nil
 		}
 		x := sv

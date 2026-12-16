@@ -133,6 +133,7 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 
 // DecisionView è una decisione registrata.
 type DecisionView struct {
+	Digest      string       `json:"artifact_digest,omitempty"`
 	ID          string       `json:"id"`
 	Application GateRef      `json:"application"`
 	Request     *GateRef     `json:"request,omitempty"`
@@ -169,7 +170,14 @@ type DecisionView struct {
 }
 
 // DecisionFilter limita l'elenco.
+type GatePage struct {
+	Offset int `json:"offset"`
+	Blocks int `json:"blocks"`
+	Total  int `json:"total"`
+}
+
 type DecisionFilter struct {
+	Page        *GatePage
 	Application string
 	Request     string
 	Change      string // numero del change
@@ -191,9 +199,11 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		coalesce(d.created_at > (select max(dl.started_at) + interval '10 minutes' from deployments_live dl
 			join environments en on en.tenant_id = dl.tenant_id and en.id = dl.environment_id
 			where dl.application_element_id = d.application_element_id and lower(en.name) = lower(d.environment)
-			  and lower(dl.version) = lower(d.version) and dl.status = 'succeeded'), false)
+			  and lower(dl.version) = lower(d.version) and (d.service_id is null or dl.service_id=d.service_id) and dl.status = 'succeeded'), false), d.override_scope is not null,coalesce(d.artifact_digest,'')
 		from gate_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.actor_member_id
-		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where true`
+		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where
+exists(select 1 from elements a where a.id=d.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
+and (d.request_element_id is null or exists(select 1 from elements a where a.id=d.request_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))))`
 	args := []any{}
 	if f.Application != "" {
 		args = append(args, f.Application)
@@ -211,24 +221,36 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		args = append(args, f.Result)
 		q += ` and d.outcome = $` + itoa(len(args))
 	}
-	args = append(args, f.Limit)
-	q += ` order by d.created_at desc limit $` + itoa(len(args))
+	if f.Page != nil {
+		ids, err := s.gatePage(ctx, tx, f.Page, f.Limit)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return []DecisionView{}, nil
+		}
+		args = append(args, ids)
+		q += " and d.id=any($" + itoa(len(args)) + "::uuid[]) order by d.created_at desc,d.id desc"
+	} else {
+		args = append(args, f.Limit)
+		q += ` order by d.created_at desc,d.id desc limit $` + itoa(len(args))
+	}
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
 	type raw struct {
-		v        DecisionView
-		app, req string
-		hasReq   bool
-		reasons  []byte
+		v              DecisionView
+		app, req       string
+		hasReq, scoped bool
+		reasons        []byte
 	}
 	var list []raw
 	for rows.Next() {
 		var r raw
 		var req *string
 		if err := rows.Scan(&r.v.ID, &r.app, &req, &r.v.Service, &r.v.Environment, &r.v.Version, &r.v.Commit, &r.v.Change, &r.v.Result,
-			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID, &r.v.AfterInstall); err != nil {
+			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID, &r.v.AfterInstall, &r.scoped, &r.v.Digest); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -271,12 +293,12 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Una versione che gira già non si sblocca (L28): sulle sue decisioni passate non si chiede l'override, da qualunque
 	// pagina le si guardi (applicazione, richiesta, change, elenco).
 	live := map[string]string{}
-	runs := func(app, env, version string) (bool, error) {
-		k := app + "|" + strings.ToLower(env)
+	runs := func(app, env, version, service string) (bool, error) {
+		k := app + "|" + strings.ToLower(env) + "|" + service
 		v, ok := live[k]
 		if !ok {
 			err := tx.QueryRow(ctx, `select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-				where d.application_element_id::text = $1 and lower(e.name) = lower($2) and d.status = 'succeeded' order by d.started_at desc limit 1`, app, env).Scan(&v)
+				where d.application_element_id::text = $1 and lower(e.name) = lower($2) and ($3='' or d.service_id in (select id from services where name=$3)) and d.status = 'succeeded' order by d.started_at desc limit 1`, app, env, service).Scan(&v)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return false, err
 			}
@@ -312,10 +334,10 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		r.v.CanPlan, r.v.CanLinkChange = canPlan, canLink
 		pol := policyFor(policies, r.v.Environment)
-		possible := r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
+		possible := r.scoped && r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
 			(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")
 		if possible {
-			on, err := runs(r.app, r.v.Environment, r.v.Version)
+			on, err := runs(r.app, r.v.Environment, r.v.Version, r.v.Service)
 			if err != nil {
 				return nil, err
 			}

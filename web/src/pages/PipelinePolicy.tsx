@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../components/Pages";
 import { TabRail } from "../TabRail";
 // Politica centrale della pipeline (DevSecOps, fase 3; replica/devsecops.md §3.3): quali controlli
 // sono obbligatori, e in quale modalità, per ogni classe di applicazione. Si modifica con una
@@ -584,6 +585,8 @@ function ControlsEditor({ draft, edit, state, ro }: { draft: PolicyDef; edit: (f
 }
 
 function ImpactPanel({ impact, loading, dirty, configured, error }: { impact?: Impact; loading: boolean; dirty: boolean; configured: boolean; error: unknown }) {
+  const changed=useFilteredPages(impact?.items??[],x=>[x.name,x.key,x.of],15);
+  const review=useFilteredPages(impact?.review??[],x=>[x.key,x.name,x.team],15);
   return (
     <section className="flex flex-col gap-3 border-t-2 border-rule pt-3" aria-label={tr("governance.pipelinepolicy.anteprima_dell_impatto")} aria-busy={loading}>
       <h3 className="label m-0">{tr("governance.pipelinepolicy.cosa_cambia")}</h3>
@@ -609,6 +612,15 @@ function ImpactPanel({ impact, loading, dirty, configured, error }: { impact?: I
               )}
               <StatusCounts c={impact.after.apps} label={tr("governance.pipelinepolicy.applicazioni_dopo")} />
               <StatusCounts c={impact.after.services} label={tr("governance.pipelinepolicy.servizi_dopo")} />
+              <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="policy-impact">
+                <strong>{tr("presidio.dry")}</strong>
+                <span>{tr("presidio.affected")} · {impact.review.length} · {tr("presidio.plans")} · {impact.plans}</span>
+                <span>{tr("presidio.teams")} · {impact.teams} · {tr("presidio.missingTeams")} · {impact.unowned}</span>
+                <span className="text-sm text-muted">{tr("presidio.dryNote")}</span>
+                {impact.review.length>0&&<details><summary className="cursor-pointer">{tr("presidio.serviceRisk")}</summary>
+                  {review.controls}{review.items.map(a=><div key={a.key} className="border-b border-hair py-1 text-sm">{a.key} · {a.name} · {a.team||tr("presidio.noOwner")} · {tr("presidio.plans")} {a.plans}</div>)}
+                </details>}
+              </div>
               {impact.transitions.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {impact.transitions.map((t) => (
@@ -621,9 +633,9 @@ function ImpactPanel({ impact, loading, dirty, configured, error }: { impact?: I
               )}
               {impact.items.length > 0 && (
                 <details>
-                  <summary className="cursor-pointer text-[12.5px] text-muted">{tr("governance.pipelinepolicy.elenco", { length: impact.items.length })}{impact.items.length >= 80 ? "+" : ""})</summary>
+                  <summary className="cursor-pointer text-[12.5px] text-muted">{tr("governance.pipelinepolicy.elenco", { length: impact.items.length })})</summary>{changed.controls}
                   <ul className="m-0 mt-1 flex list-none flex-col p-0">
-                    {impact.items.map((i) => (
+                    {changed.items.map((i) => (
                       <li key={i.kind + i.id} className="border-b border-hair py-1 text-[12.5px]">
                         <span className="font-medium">{i.name}</span> <span className="text-muted">{i.kind === "service" ? tr("governance.pipelinepolicy.servizio_di", { of: i.of ?? "" }) : i.key}</span>
                         <span className="block text-muted">{STATUS_NAME[i.from as Status] ?? i.from} → {STATUS_NAME[i.to as Status] ?? i.to}</span>

@@ -142,6 +142,7 @@ export type OverrideView = {
 };
 
 export type DecisionView = {
+  artifact_digest?:string;
   id: string;
   application: GateRef;
   request?: GateRef;
@@ -302,12 +303,13 @@ export type ProvaInput = { application: string; environment: string; version?: s
 export const gateApi = {
   config: () => call<GateConfig>("GET", "/devsecops/gate/config"),
   panel: (ref: string) => call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate`),
-  decisions: (p: { result?: string; limit?: number; change?: string } = {}) => {
+  decisions: (p: { offset?:number; result?: string; limit?: number; change?: string } = {}) => {
     const s = new URLSearchParams();
+    if (p.offset != null) { s.set("view","portfolio"); s.set("offset",String(p.offset)); }
     if (p.result) s.set("result", p.result);
     if (p.change) s.set("change", p.change);
     if (p.limit) s.set("limit", String(p.limit));
-    return call<{ items: DecisionView[] }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
+    return call<{ items: DecisionView[]; page?:{total:number;blocks:number} }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
   },
   savePolicy: (env: string, p: Omit<GatePolicy, "environment">) => call<GatePolicy>("PUT", `/devsecops/gate/policies/${q(env)}`, p),
   policyHistory: (env: string) => call<{ items: GatePolicyVersion[] }>("GET", `/devsecops/gate/policies/${q(env)}/history`),

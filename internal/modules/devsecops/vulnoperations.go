@@ -112,7 +112,6 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
 
 	// Le prove sono correnti. Una chiusura storica è misurata sul suo timestamp
 	// esatto e rimane distinta dalla copertura e dalla presenza odierne.
-	const limit = 5000
 	rows, err = tx.Query(ctx, `with prod as (`+envRunningSQL("d.service_id=any($1::uuid[]) and e.is_production and d.status='succeeded'")+`),
  rep as (select distinct on (p.service_id,p.environment_id,r.scanner)
     p.service_id,p.environment_id,r.scanner,r.id,r.scanned_at
@@ -122,7 +121,7 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
     f.assignee_id,f.team_id,f.exception_id
     from findings f where f.service_id=any($1::uuid[]) and f.category='vulnerability' and f.severity='critical'
     and (f.stage in ('open','taken','in_progress','exception') or (f.stage in ('resolved','closed') and f.closed_at between $2 and $3))
-    order by (f.stage in ('closed','resolved')),f.first_seen,f.id limit $5)
+    order by (f.stage in ('closed','resolved')),f.first_seen,f.id)
  select f.id::text,f.service_id::text,f.cve,f.pkg,f.stage,f.first_seen,f.due_at,f.closed_at,
     m.display_name,t.name,to_char(x.until,'YYYY-MM-DD'),
     count(distinct r.environment_id),count(distinct r.environment_id) filter (where r.scanner=f.source and r.scanned_at between $4 and $3),
@@ -132,7 +131,7 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
  left join members m on m.tenant_id=f.tenant_id and m.id=f.assignee_id left join teams t on t.tenant_id=f.tenant_id and t.id=f.team_id
  left join vuln_exceptions x on x.tenant_id=f.tenant_id and x.id=f.exception_id
  group by f.id,f.service_id,f.cve,f.pkg,f.stage,f.first_seen,f.due_at,f.closed_at,m.display_name,t.name,x.until
- order by (f.stage in ('closed','resolved')),f.first_seen,f.id`, ids, now.Add(-PhaseDays*24*time.Hour), now, now.Add(-scanFreshDays*24*time.Hour), limit+1)
+ order by (f.stage in ('closed','resolved')),f.first_seen,f.id`, ids, now.Add(-PhaseDays*24*time.Hour), now, now.Add(-scanFreshDays*24*time.Hour))
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +140,7 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
 	_, err = pgx.ForEachRow(rows, []any{&c.ID, &id, &c.CVE, &c.Package, &c.Stage, &c.First, &c.Due, &c.Closed, &c.Assignee, &c.Team, &c.Until, &c.Production, &c.Evidence, &c.Exposed}, func() error {
 		b := by[id]
 		c.Service, c.Application, c.AppRef = b.Name, b.App, b.AppRef
-		if len(result.Cases) < limit {
-			result.Cases = append(result.Cases, c)
-		} else {
-			result.Truncated = true
-		}
+		result.Cases = append(result.Cases, c)
 		return nil
 	})
 	return result, err

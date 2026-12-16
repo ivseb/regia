@@ -27,12 +27,6 @@ import (
 //     ma senza guardare chi chiede: la pagina descrive il servizio, non i permessi di chi legge);
 //  5. renovate: il file di Renovate del repository è allineato alla politica.
 //
-// Tutto si calcola con poche query per l'intero elenco (al massimo PrepareMaxApps applicazioni),
-// non una per servizio.
-
-// PrepareMaxApps è il numero massimo di applicazioni nell'elenco.
-const PrepareMaxApps = 500
-
 // PrepareRecentDays: entro quanti giorni la scansione periodica è «recente».
 const PrepareRecentDays = 8
 
@@ -208,15 +202,15 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 
-	// Le applicazioni con servizi (al massimo PrepareMaxApps) e i loro servizi, con il repository
+	// Le applicazioni con servizi e i loro servizi, con il repository
 	// visto dai connettori (prima quello confermato).
 	rows, err = tx.Query(ctx, `with apps as (
 		  select ae.id, ae.ref, ae.title, a.owner_team_id, a.criticality from elements ae
 		  join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
 		  left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-		  where ae.deleted_at is null and exists (select 1 from services s where s.tenant_id = ae.tenant_id and s.application_element_id = ae.id and s.archived_at is null)
+		  where ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id)) and exists (select 1 from services s where s.tenant_id = ae.tenant_id and s.application_element_id = ae.id and s.archived_at is null)
 		    and ($1 = '' or ($1 = 'none' and a.owner_team_id is null) or a.owner_team_id::text = $1)
-		  order by lower(ae.title), ae.id limit $2)
+		  order by lower(ae.title), ae.id)
 		select ap.id::text, ap.ref, ap.title, t.id::text, t.name, ap.criticality,
 		  sv.id::text, sv.name, coalesce(sv.repository, ''), coalesce(sv.provider, ''),
 		  cr.integration_id::text, coalesce(cr.full_name, ''), coalesce(cr.mapping_status, '')
@@ -227,7 +221,7 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		  join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind in ('github', 'gitea', 'gitlab')
 		  where r.missing_since is null and (lower(r.full_name) = lower(coalesce(sv.repository, '')) or lower(r.service_name) = lower(sv.name))
 		  order by (r.mapping_status = 'confirmed') desc, r.last_synced_at desc nulls last limit 1) cr on true
-		order by lower(ap.title), ap.id, lower(sv.name)`, strings.TrimSpace(fl.Team), PrepareMaxApps+1)
+		order by lower(ap.title), ap.id, lower(sv.name)`, strings.TrimSpace(fl.Team))
 	if err != nil {
 		return nil, err
 	}
@@ -248,19 +242,6 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}); err != nil {
 		return nil, err
 	}
-	// Una applicazione in più della soglia: l'elenco è troncato.
-	appSeen := map[string]bool{}
-	cut := len(all)
-	for i, x := range all {
-		if !appSeen[x.appID] {
-			if len(appSeen) == PrepareMaxApps {
-				cut, v.Truncated = i, true
-				break
-			}
-			appSeen[x.appID] = true
-		}
-	}
-	all = all[:cut]
 	ids := make([]string, len(all))
 	for i, x := range all {
 		ids[i] = x.svc.ID

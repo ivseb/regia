@@ -420,6 +420,9 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 			return nil, engine.InvalidValue("checks", "controllo %s: esito non ammesso (passed, failed, skipped, not_run)", c.Name)
 		}
 		c.Outcome = o
+		if c.DurationMS < 0 || c.DurationMS > 2592000000 {
+			return nil, engine.InvalidValue("duration_ms", "durata non valida")
+		}
 		c.Summary, c.URL, c.Stage = clip(c.Summary, 500), cleanURL(c.URL), clip(strings.TrimSpace(c.Stage), 80)
 		if c.Skip != nil {
 			c.Skip.By, c.Skip.Reason = clip(c.Skip.By, 120), clip(c.Skip.Reason, 1000)
@@ -439,6 +442,9 @@ func (s *Service) IngestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) (*Receipt, error) {
+	if c.DurationMS < 0 || c.DurationMS > 2592000000 {
+		return nil, engine.InvalidValue("duration_ms", "durata non valida")
+	}
 	commit := clip(c.Commit, 80)
 	if commit == "" {
 		return nil, engine.Required("commit", "serve il commit")
@@ -479,16 +485,16 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	raw, _ := json.Marshal(checks)
 	var id string
 	var inserted bool
-	if err := tx.QueryRow(ctx, `insert into check_runs (tenant_id, id, service_id, commit, ref, run_id, url, verdict, checks, at, target, pull_request)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, 0))
+	if err := tx.QueryRow(ctx, `insert into check_runs (tenant_id, id, service_id, commit, ref, run_id, url, verdict, checks, at, target, pull_request,duration_ms)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, 0),nullif($12::bigint,0))
 		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = excluded.url, verdict = excluded.verdict,
-		checks = excluded.checks, at = excluded.at, target = excluded.target, pull_request = excluded.pull_request, received_at = now()
+		duration_ms=coalesce(excluded.duration_ms,check_runs.duration_ms), checks = excluded.checks, at = excluded.at, target = excluded.target, pull_request = excluded.pull_request, received_at = now()
         where excluded.at >= check_runs.at and
-          (excluded.at,excluded.ref,excluded.url,excluded.verdict,excluded.checks,excluded.target,excluded.pull_request)
-          is distinct from (check_runs.at,check_runs.ref,check_runs.url,check_runs.verdict,check_runs.checks,check_runs.target,check_runs.pull_request)
+          (coalesce(excluded.duration_ms,check_runs.duration_ms),excluded.at,excluded.ref,excluded.url,excluded.verdict,excluded.checks,excluded.target,excluded.pull_request)
+          is distinct from (check_runs.duration_ms,check_runs.at,check_runs.ref,check_runs.url,check_runs.verdict,check_runs.checks,check_runs.target,check_runs.pull_request)
         returning id::text, (xmax = 0)`,
 		db.NewID(), ref.ID, commit, nullable(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), nullable(cleanURL(c.URL)), verdict, raw, at,
-		cleanRef(c.Target), max(c.PullRequest, 0)).Scan(&id, &inserted); errors.Is(err, pgx.ErrNoRows) {
+		cleanRef(c.Target), max(c.PullRequest, 0), c.DurationMS).Scan(&id, &inserted); errors.Is(err, pgx.ErrNoRows) {
 		// Il vincolo e il lock del servizio serializzano i reinvii. Un esito tardivo non annulla il successivo.
 		var current string
 		if err := tx.QueryRow(ctx, `select id::text,verdict from check_runs where service_id=$1 and commit=$2 and run_id=$3`, ref.ID, commit, clip(c.RunID, 120)).Scan(&id, &current); err != nil {
@@ -943,16 +949,16 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if status == "waiting" {
 		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
 	}
-	auth := []any{nullable(changeID), nullable(clip(d.RequestedBy, 200)), nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt}
+	auth := []any{nullable(changeID), nullable(clip(d.RequestedBy, 200)), nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt, nullable(clip(strings.TrimSpace(d.ReworkFor), 200))}
 	// Un aggiornamento di stato che non ripete change e approvazione non li cancella.
 	const keepAuth = `, change_id = coalesce(excluded.change_id, deployments.change_id), requested_by = coalesce(excluded.requested_by, deployments.requested_by),
-			approved_by = coalesce(excluded.approved_by, deployments.approved_by), approved_at = coalesce(excluded.approved_at, deployments.approved_at)`
+			approved_by = coalesce(excluded.approved_by, deployments.approved_by), approved_at = coalesce(excluded.approved_at, deployments.approved_at), rework_for=coalesce(excluded.rework_for,deployments.rework_for)`
 	var id string
 	var inserted bool
 	if extRef != "" {
 		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			external_ref, service_id, digest, source, change_id, requested_by, approved_by, approved_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			external_ref, service_id, digest, source, change_id, requested_by, approved_by, approved_at,rework_for)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 			on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
 			do update set status = excluded.status, environment_id = excluded.environment_id, version = excluded.version,
 			finished_at = coalesce(excluded.finished_at, deployments.finished_at), digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
@@ -960,8 +966,8 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 			append([]any{db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, nullable(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
 	} else {
 		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			service_id, digest, source, change_id, requested_by, approved_by, approved_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			service_id, digest, source, change_id, requested_by, approved_by, approved_at,rework_for)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 			on conflict (tenant_id, service_id, environment_id, version, started_at) where service_id is not null and external_ref is null
 			do update set status = excluded.status, finished_at = coalesce(excluded.finished_at, deployments.finished_at),
 			digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`

@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 // «Cosa fanno oggi le pipeline» in /devsecops/aderenza: prima il colpo d'occhio (una riga per
 // servizio, una colonna per famiglia di controlli), poi, richiudibili, ogni controllo riportato
 // servizio per servizio e tutti i nomi dei job così come arrivano. La guida in testa dice a cosa
@@ -272,16 +273,18 @@ function TuttiINomi({ obs }: { obs: ObservedPipelines }) {
 }
 
 export function ObservedSection({ obs, configured }: { obs: ObservedPipelines; configured: boolean }) {
+  const pager = useFilteredPages(obs.services,s=>[s.name,s.repository,s.application,s.application_key],20);
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={tr("aderenza.osservata.titolo")} data-testid="aderenza-osservata">
       <SectionTitle aside={<span className="text-[12px] text-muted">{tr("aderenza.osservata.servizi_n", { count: obs.services.length })}</span>}>{tr("aderenza.osservata.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{configured ? tr("aderenza.osservata.aiuto_con_politica") : tr("aderenza.osservata.aiuto_senza_politica")}</p>
-      {obs.services.length === 0 ? <p className="m-0 text-muted">{tr("aderenza.osservata.nessun_dato")}</p> : <Matrice obs={obs} />}
+      {pager.controls}
+      {obs.services.length === 0 ? <p className="m-0 text-muted">{tr("aderenza.osservata.nessun_dato")}</p> : <Matrice obs={{...obs,services:pager.items}} />}
       {configured && <div className="max-w-3xl border-l-2 border-rule pl-3"><CreaPolitica obs={obs} configured /></div>}
       {obs.services.length > 0 && (
         <div className="flex flex-col">
           <span className="label pb-1">{tr("aderenza.dettaglio.titolo")}</span>
-          {obs.services.map((s) => <DettaglioServizio key={s.id} s={s} />)}
+          {pager.items.map((s) => <DettaglioServizio key={s.id} s={s} />)}
           <TuttiINomi obs={obs} />
         </div>
       )}

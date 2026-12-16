@@ -1,6 +1,7 @@
 // Decisioni del gate (/devsecops/gate): che cosa ha risposto il gate alla pipeline. In cima i blocchi ancora aperti
 // (la risposta più recente per quel rilascio è «bloccato»), con il perché una versione bloccata può risultare anche
 // rilasciata; sotto le altre decisioni, una riga per rilascio. Prima stavano in fondo a «Pianifica un rilascio».
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gateApi, type DecisionView } from "../gateApi";
 import { PageHeader } from "../shell";
@@ -25,7 +26,10 @@ function note(t: ReturnType<typeof useT>, g: Group): string | null {
 
 export function DecisioniGatePage() {
   const t = useT();
-  const q = useQuery({ queryKey: ["gate-decisions", "tutte"], queryFn: () => gateApi.decisions({ limit: 200 }) });
+  const [offset,setOffset]=useState(0);
+  const size=20;
+  const q = useQuery({ queryKey: ["gate-decisions", "tutte",offset], queryFn: () => gateApi.decisions({ limit:size, offset }) });
+  const page=q.data?.page;
   const groups = groupReleases(q.data?.items ?? []);
   const blocchi = groups.filter((g) => g.latest.result === "fail" && !g.latest.overridden);
   const altre = groups.filter((g) => !blocchi.includes(g));
@@ -38,9 +42,17 @@ export function DecisioniGatePage() {
         {q.isPending && <Loading rows={4} />}
         {q.data && (
           <>
+            {page && <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="gate-portfolio">
+              <strong>{t("presidio.groups",{count:page.total})}</strong>
+              <span>{t("presidio.gateScope")}</span>
+              {offset>0 && <button className="btn" onClick={()=>setOffset(offset-size)}>{t("presidio.prev")}</button>}
+              {page.total>size && <span>{Math.floor(offset/size)+1} / {Math.ceil(page.total/size)}</span>}
+              {offset+size<page.total && <button className="btn" onClick={()=>setOffset(offset+size)}>{t("presidio.next")}</button>}
+            </div>}
             <section className="flex min-w-0 flex-col gap-2" aria-label={t("gate.decisioni.bloccati")} data-testid="gate-blocchi">
-              <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{t("gate.decisioni.conteggio", { count: blocchi.length })}</span>}>{t("gate.decisioni.bloccati")}</SectionTitle>
-              {blocchi.length === 0 && <p className="m-0 text-muted">{t("gate.decisioni.nessunBlocco")}</p>}
+              <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{t("gate.decisioni.conteggio", { count: page?.blocks ?? blocchi.length })}</span>}>{t("gate.decisioni.bloccati")}</SectionTitle>
+              {(page?.blocks ?? blocchi.length) === 0 && <p className="m-0 text-muted">{t("gate.decisioni.nessunBlocco")}</p>}
+              {page && page.blocks>0 && blocchi.length===0 && <button className="btn self-start" onClick={()=>setOffset(0)}>{t("presidio.first")}</button>}
               <GroupList groups={blocchi} t={t} />
             </section>
             <section className="flex min-w-0 flex-col gap-2" aria-label={t("gate.decisioni.altre")}>

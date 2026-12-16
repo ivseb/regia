@@ -55,13 +55,14 @@ type gateBody struct {
 	Request     string `json:"request"`
 	Version     string `json:"version"`
 	Commit      string `json:"commit"`
+	Digest      string `json:"digest"`
 	// At: solo per l'anteprima e per l'override dalla simulazione: l'istante da simulare (RFC 3339).
 	At string `json:"at"`
 }
 
 func (b gateBody) input() devsecops.GateInput {
 	return devsecops.GateInput{Application: b.Application, Service: b.Service, Environment: b.Environment, Change: b.Change,
-		Request: b.Request, Version: b.Version, Commit: b.Commit}
+		Request: b.Request, Version: b.Version, Commit: b.Commit, Digest: b.Digest}
 }
 
 // inputProva è la domanda di una simulazione: come input, più l'istante da simulare (vuoto = adesso) e il change
@@ -196,8 +197,16 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		var page *devsecops.GatePage
+		if q.Get("view") == "portfolio" {
+			offset, _ := strconv.Atoi(q.Get("offset"))
+			page = &devsecops.GatePage{Offset: offset}
+		}
 		items, err := s.dso.Decisions(langCtx(r.Context(), tx, p), tx, actorOf(r, p), devsecops.DecisionFilter{
-			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit})
+			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit, Page: page})
+		if page != nil {
+			return map[string]any{"items": items, "page": page}, err
+		}
 		return map[string]any{"items": items}, err
 	})
 }

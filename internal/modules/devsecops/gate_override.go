@@ -31,6 +31,9 @@ func (s *Service) SetGate(g *grc.Service, ap *approval.Service) {
 
 // activeOverride: l'override approvato e non scaduto che copre la domanda.
 func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *gateCtx) (*OverrideRef, error) {
+	if g.policy == nil || !g.policy.OverrideEnabled || g.overrideScope == "" {
+		return nil, nil
+	}
 	var o OverrideRef
 	var exp *time.Time
 	reqID := any(nil)
@@ -41,11 +44,11 @@ func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *gateCtx) (*O
 			coalesce((select array_agg(distinct dm.display_name) from approval_steps st
 				join members dm on dm.tenant_id = st.tenant_id and dm.id = st.decided_by
 				where st.tenant_id = o.tenant_id and st.request_id = o.approval_request_id and st.decision in ('approved', 'approved_with_conditions')), '{}'::text[])
-		from gate_overrides o left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
+		from gate_overrides o join gate_decisions dg on dg.id=o.decision_id and dg.tenant_id=o.tenant_id and dg.override_scope=$6 left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
 		where o.application_element_id = $1 and o.environment = $2 and o.status = 'approved' and o.expires_at > $3
 		  and (o.version is null or lower(o.version) = lower($4))
 		  and (o.request_element_id is null or o.request_element_id = $5::uuid)
-		order by o.expires_at desc limit 1`, g.appID, g.env, g.now, g.in.Version, reqID).Scan(&o.ID, &o.Status, &o.Reason, &exp, &o.RequestedBy, &o.DecidedAt, &o.ApprovedBy)
+		order by o.expires_at desc limit 1`, g.appID, g.env, g.now, g.in.Version, reqID, g.overrideScope).Scan(&o.ID, &o.Status, &o.Reason, &exp, &o.RequestedBy, &o.DecidedAt, &o.ApprovedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -153,13 +156,22 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	var appID, env, version, outcome, mode string
 	var reqID *string
-	err := tx.QueryRow(ctx, `select application_element_id::text, request_element_id::text, environment, coalesce(version, ''), raw_outcome, mode
-		from gate_decisions where id::text = $1`, decisionID).Scan(&appID, &reqID, &env, &version, &outcome, &mode)
+	var scoped bool
+	err := tx.QueryRow(ctx, `select application_element_id::text, request_element_id::text, environment, coalesce(version, ''), outcome, mode,override_scope is not null
+		from gate_decisions where id::text = $1`, decisionID).Scan(&appID, &reqID, &env, &version, &outcome, &mode, &scoped)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !scoped {
+		return nil, engine.InvalidValue("decision", "ripeti il gate per confermare il perimetro della deroga")
+	}
+	if reqID != nil {
+		if _, err := s.eng.Get(ctx, tx, actor, *reqID); err != nil {
+			return nil, err
+		}
 	}
 	if outcome != "fail" {
 		return nil, engine.InvalidCode("validation.devsecops.override_only_fail", "decision", "si supera solo una decisione con esito fail")
@@ -182,8 +194,11 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	if err := lock(ctx, tx, "dso/gate/"+appID); err != nil {
+		return nil, err
+	}
 	var pending bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from gate_overrides where application_element_id = $1 and environment = $2 and status = 'pending')`, appID, env).Scan(&pending); err != nil {
+	if err := tx.QueryRow(ctx, `select exists (select 1 from gate_overrides o join gate_decisions d on d.id=o.decision_id where o.application_element_id = $1 and o.environment = $2 and o.status='pending' and (o.decision_id::text=$3 or d.override_scope=(select override_scope from gate_decisions where id::text=$3)))`, appID, env, decisionID).Scan(&pending); err != nil {
 		return nil, err
 	}
 	if pending {

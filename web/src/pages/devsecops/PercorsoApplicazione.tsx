@@ -1,3 +1,4 @@
+import { Percorso as PercorsoOperativo } from "./Presidio";
 // Il percorso di un'applicazione (/devsecops/applicazioni/$key): in cima che cosa gira in ogni ambiente e a che punto è
 // ogni ramo, con la sicurezza di oggi (StatoInstallazioni.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
 // tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
@@ -78,6 +79,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {q.isPending && <Loading rows={6} />}
       {q.data && items.length === 0 && <p className="m-0 max-w-[70ch] text-muted">{tr("pannelli.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></p>}
       {q.data && items.length > 0 && <StatoApplicazione application={application} />}
+      {q.data&&<PercorsoOperativo application={application} canVuln={canVuln}/>}
       {interventi.length > 0 && (
         <Sezione title={tr("pannelli.vulnerabilita")}>
           <ul className="m-0 list-none p-0">

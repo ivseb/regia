@@ -1,7 +1,6 @@
 package rbac
 
-// Permesso della configurazione DevSecOps (configurazione delegata, terza ondata). Prima stava
-// sotto architecture.write: chi ha architecture.write continua ad averlo (Implied).
+// La configurazione della sicurezza richiede una delega esplicita, distinta dal catalogo.
 const (
 	// DevsecopsAdmin: gate di rilascio, SLA delle vulnerabilità, politica della pipeline, soglie
 	// DORA, ambienti e associazioni dei servizi.
@@ -9,7 +8,7 @@ const (
 	// DevsecopsVuln: lavorare sulle vulnerabilità da sicurezza (terza ondata di correzioni di
 	// usabilità, G21): prendere in carico, assegnare, chiedere eccezioni, chiudere anche le
 	// critiche, segnare i falsi positivi e riaprire. Non dà la politica né le SLA. Non viene da
-	// devsecops.admin: chi configura DevSecOps per conto di architecture.write (gli architetti)
+	// devsecops.admin: chi configura DevSecOps
 	// regola gate e SLA ma non agisce sulle vulnerabilità. Il ruolo «Responsabile DevSecOps» lo
 	// ha in modo esplicito (migrazione 0189 per i ruoli già salvati).
 	DevsecopsVuln = "devsecops.vuln"
@@ -26,5 +25,5 @@ func init() {
 		// Sicurezza operativa segnala anche rischi e incidenti (quinta ondata, risk.report).
 		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln, RiskReport, RiskRead, IncidentRead, VulnRead}},
 	)
-	Implied[ArchWrite] = append(Implied[ArchWrite], DevsecopsAdmin)
+	// La lettura del catalogo CVE resta esplicita nei ruoli che la richiedono.
 }

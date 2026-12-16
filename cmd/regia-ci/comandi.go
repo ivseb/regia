@@ -147,7 +147,7 @@ func (a *app) cmdInfo(args []string) int {
 func (a *app) cmdSBOM(args []string) int {
 	fs := a.nuovoFlagSet("sbom", true)
 	file := fs.String("file", "", "")
-	digest := fs.String("digest", "", "")
+	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -179,7 +179,7 @@ func (a *app) cmdVuln(args []string) int {
 	file := fs.String("file", "", "")
 	scanner := fs.String("scanner", "grype", "")
 	ramo := fs.String("branch", "", "")
-	digest := fs.String("digest", "", "")
+	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -217,6 +217,7 @@ func (a *app) inviaVuln(rep json.RawMessage, scanner, ramo, digest string) int {
 
 func (a *app) cmdScan(args []string) int {
 	fs := a.nuovoFlagSet("scan", true)
+	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	img := fs.String("image", "", "")
 	dir := fs.String("dir", "", "")
 	file := fs.String("file", "", "")
@@ -312,14 +313,14 @@ func (a *app) cmdScan(args []string) int {
 		a.errore("syft non ha trovato nessun componente in %s: non invio niente, perché Regia leggerebbe «0 vulnerabilità». Se regia-ci gira in un contenitore, controlla che la cartella del progetto ci sia arrivata (ls). Se il progetto è davvero senza dipendenze, aggiungi --allow-empty.", bersaglio)
 		return 2
 	}
-	if u := a.inviaSBOM(doc, ""); u != 0 {
+	if u := a.inviaSBOM(doc, *digest); u != 0 {
 		return u
 	}
 	rep, err := leggiJSON(a, grype)
 	if err != nil {
 		return 2
 	}
-	return a.inviaVuln(rep, "grype", *ramo, "")
+	return a.inviaVuln(rep, "grype", *ramo, *digest)
 }
 
 // haTag dice se un riferimento a un'immagine ha già tag o digest (l'ultimo segmento, perché
@@ -339,8 +340,13 @@ func (a *app) cmdCheck(args []string) int {
 	modo := fs.String("mode", "block", "")
 	fase := fs.String("stage", "", "")
 	stato := fs.String("status", "completed", "")
+	duration := fs.Int64("duration-ms", 0, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
+	}
+	if *duration < 0 || *duration > 2592000000 {
+		a.errore("durata fuori intervallo")
+		return 2
 	}
 	if *stato != "completed" && *stato != "running" && *stato != "queued" {
 		a.errore("--status deve essere queued, running o completed.")
@@ -391,6 +397,10 @@ func (a *app) cmdCheck(args []string) int {
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "commit": a.amb.Commit, "verdict": verdetto,
 		"checks": []any{c}, "at": a.adesso()}
+	if *duration > 0 {
+		corpo["duration_ms"] = *duration
+		c["duration_ms"] = *duration
+	}
 	if *stato != "completed" {
 		corpo["status"] = *stato
 	}
@@ -419,7 +429,7 @@ func (a *app) cmdRelease(args []string) int {
 	note := fs.String("notes-file", "", "")
 	change := fs.String("change", "", "")
 	img := fs.String("image", "", "")
-	digest := fs.String("digest", "", "")
+	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	stato := fs.String("state", "", "")
 	titolo := fs.String("change-title", "", "")
 	provvisorio := fs.Bool("provisional", false, "")
@@ -497,10 +507,10 @@ func (a *app) cmdRelease(args []string) int {
 func (a *app) cmdDeploy(args []string) int {
 	fs := a.nuovoFlagSet("deploy", true)
 	stato := fs.String("status", "succeeded", "")
-	digest := fs.String("digest", "", "")
+	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	rif := fs.String("ref", "", "")
 	// Dove risponde l'installazione (--url è già l'indirizzo di Regia) e chi ha autorizzato l'arrivo.
-	altri := map[string]*string{"url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
+	altri := map[string]*string{"rework_for": fs.String("rework-for", "", ""), "url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
 		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", ""),
 		"health": fs.String("health", "", ""), "note": fs.String("note", "", ""), "branch": fs.String("branch", "", "")}
 	temporaneo := fs.Bool("temporary", false, "")
@@ -578,6 +588,8 @@ func (a *app) cmdGate(args []string) int {
 	fs := a.nuovoFlagSet("gate", true)
 	change := fs.String("change", "", "")
 	richiesta := fs.String("request", "", "")
+	strict := fs.Bool("require-block", false, "")
+	fingerprint := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -597,6 +609,7 @@ func (a *app) cmdGate(args []string) int {
 	set("commit", a.amb.Commit)
 	set("change", *change)
 	set("request", *richiesta)
+	set("digest", *fingerprint)
 	r, err := a.inviaJSON("/api/v1/devsecops/gate", corpo, false, 409)
 	if err != nil {
 		return 2
@@ -605,6 +618,7 @@ func (a *app) cmdGate(args []string) int {
 		return 0
 	}
 	var g struct {
+		Mode       string `json:"mode"`
 		Result     string `json:"result"`
 		Summary    string `json:"summary"`
 		Overridden bool   `json:"overridden"`
@@ -613,13 +627,12 @@ func (a *app) cmdGate(args []string) int {
 			Label, Status, Message, URL string
 		} `json:"reasons"`
 	}
-	_ = json.Unmarshal(r.Corpo, &g)
-	if g.Result == "" {
+	if err := json.Unmarshal(r.Corpo, &g); err != nil || (g.Result != "pass" && g.Result != "fail" && g.Result != "warn") {
 		if r.Stato == 409 {
-			g.Result = "fail"
-		} else {
-			g.Result = "pass"
+			return 1
 		}
+		a.errore("nessun esito valido per il gate")
+		return 2
 	}
 	fmt.Fprintf(a.out, "Gate: %s", g.Result)
 	if g.Overridden {
@@ -638,7 +651,11 @@ func (a *app) cmdGate(args []string) int {
 	if g.URL != "" {
 		fmt.Fprintf(a.out, "Dettaglio: %s\n", g.URL)
 	}
-	if r.Stato == 409 {
+	if *strict && g.Mode != "block" {
+		a.errore("l’ambiente richiede una politica bloccante")
+		return 2
+	}
+	if r.Stato == 409 || g.Result == "fail" {
 		fmt.Fprintln(a.err, "regia-ci: rilascio bloccato dal gate di Regia.")
 		return 1
 	}

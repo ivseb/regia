@@ -482,6 +482,7 @@ const devsecopsRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
   cruscottoRoute,
+  createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/pipeline", component: lazyRouteComponent(() => import("./pages/devsecops/Presidio"), "PipelinesPage") }),
   sviluppoRoute,
   ambientiRoute,
   percorsoRoute,

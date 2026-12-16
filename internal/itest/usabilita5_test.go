@@ -120,12 +120,12 @@ func TestUsabilita5Vulnerabilita(t *testing.T) {
 	}
 	stage := func(id string) string { return u5Str(admin.do("GET", V+"/items/"+id, nil, http.StatusOK), "stage") }
 
-	// L'architetto configura DevSecOps (compatibilità) ma non decide da sicurezza.
-	if d := arch.do("GET", V+"/dashboard", nil, http.StatusOK); d["can_configure"] != true || d["can_secure"] != false {
+	// L'architetto consulta, la configurazione richiede un incarico distinto.
+	if d := arch.do("GET", V+"/dashboard", nil, http.StatusOK); d["can_configure"] != false || d["can_secure"] != false {
 		t.Fatalf("architetto: configura %v, sicurezza %v", d["can_configure"], d["can_secure"])
 	}
 	policy := u5Obj(admin.do("GET", V+"/config", nil, http.StatusOK)["policy"])
-	arch.do("PUT", V+"/config/policy", policy, http.StatusOK)
+	arch.do("PUT", V+"/config/policy", policy, http.StatusForbidden)
 	if r := bulk(arch, "false_positive", "Non raggiungibile", vetMed); u5Num(r["changed"]) != 0 || u5Num(r["reserved"]) != 1 {
 		t.Fatalf("falso positivo dell'architetto: %v", r)
 	}

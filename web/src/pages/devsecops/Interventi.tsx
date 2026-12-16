@@ -1,3 +1,4 @@
+import { Esposizione } from "./Esposizione";
 // DevSecOps, «Vulnerabilità» (/devsecops/vulnerabilita): per intervento, cioè per cosa da fare, non per
 // singola segnalazione (internal/modules/devsecops/interventions.go). Ogni vulnerabilità sta in un posto solo:
 // da fare, già corretta e in attesa del rilascio, senza correzione, decisa. L'elenco delle singole CVE, le
@@ -219,6 +220,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
         {!!items.length && <span className="text-[13px] text-muted">{tr("cveOps.counts")} {!search.tutte && tr("cveOps.priority")}</span>}
       </div>
       {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}
+      {d&&<Esposizione key={JSON.stringify([search.app,origine])} application={search.app} origin={origine}/>}
       {d?.operations && <CicloOperativo key={JSON.stringify([search.app, origine])} data={d.operations} app={search.app} />}
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={6} />}

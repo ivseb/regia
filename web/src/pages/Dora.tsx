@@ -1,3 +1,4 @@
+import { Delivery } from "./devsecops/Presidio";
 // Metriche di consegna (DevSecOps, fase 5a; replica/devsecops.md §3.6): le quattro chiavi DORA
 // dai rilasci, dai deploy, dai controlli e dagli incidenti già in Regia.
 // - DoraPage: /devsecops/metriche, cruscotto con trend, grafici, confronto e approfondimento;
@@ -860,6 +861,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
         }
       />
       <div className="flex flex-col gap-8 px-4 pb-10 md:px-7">
+        {d && (scope==="tenant"||((scope==="team"||scope==="application")&&search.soggetto))&& <Delivery application={scope==="application"?search.soggetto:undefined} team={scope==="team"?search.soggetto:undefined}/>}
         <p className="m-0 max-w-3xl text-muted">{tr("governance.dora.le_quattro_misure_dora_dai")}</p>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <div role="group" aria-label={tr("governance.dora.periodo")} className="flex">

@@ -43,7 +43,7 @@ func CanAct(a engine.Actor) bool { return canAct(a) }
 // canSecure: chi decide da sicurezza (terza ondata, G21). Chiude anche le critiche e segna i
 // falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
 // che guidano (reservedFor). Configurare DevSecOps non basta: gli architetti lo fanno per
-// compatibilità (architecture.write ⇒ devsecops.admin) e non devono chiudere le critiche.
+// delega di configurazione e non devono chiudere le critiche.
 func canSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || a.Has(rbac.TenantAdmin) }
 
 // reservedFor sono, tra le vulnerabilità indicate, quelle che l'attore non può chiudere con

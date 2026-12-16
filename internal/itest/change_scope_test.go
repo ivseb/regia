@@ -3,6 +3,7 @@ package itest
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestChangeScopeRevision(t *testing.T) {
@@ -127,5 +128,26 @@ func TestChangeScopeVersionFromPipeline(t *testing.T) {
 	e.release("collaudo", "1.0.1", key)
 	if scope()["review"] != "version" {
 		t.Fatal("la pubblicazione della nuova versione non ha riaperto il controllo")
+	}
+}
+
+func TestChangeScopeImpronta(t *testing.T) {
+	e := newChgEnv(t, "scopehash")
+	const key = "CHG-W-1"
+	e.admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": map[string]any{"phases": []string{}, "require_change": true}}}}, 200)
+	post := func(digest, env string) {
+		e.push("deployments", map[string]any{"service": map[string]any{"name": "polizze-core", "application": "POL"}, "change_number": key, "version": "1.0.0", "environment": env, "status": "succeeded", "digest": digest, "at": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)})
+	}
+	a, b := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
+	post(a, "collaudo")
+	for digest, want := range map[string]string{a: "pass", b: "fail"} {
+		r := e.admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL", "service": "polizze-core", "version": "1.0.0", "environment": "prod", "change": key, "digest": digest}, 200)
+		if r["result"] != want {
+			t.Fatalf("confronto artefatto %s %v", want, r)
+		}
+	}
+	post(b, "prod")
+	if chgObj(e.admin.do("GET", "/api/v1/changes/"+key, nil, 200)["scope"])["review"] != "version" {
+		t.Fatal("cambio binario senza revisione")
 	}
 }

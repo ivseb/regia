@@ -145,7 +145,7 @@ test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste"
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
 });
 
-const PAGINE = ["/devsecops", "/devsecops/cruscotto", "/devsecops/cruscotto?per=asset&env=tutti&giorni=90", "/devsecops/applicazioni/ARC-1", "/devsecops/sviluppo", "/devsecops/sviluppo?vista=aggiornamenti", "/rilasci", "/devsecops/ambienti?tipo=tutti", "/devsecops/vulnerabilita", "/configurazione/collegamenti"];
+const PAGINE = ["/devsecops", "/devsecops/pipeline", "/devsecops/cruscotto", "/devsecops/cruscotto?per=asset&env=tutti&giorni=90", "/devsecops/applicazioni/ARC-1", "/devsecops/sviluppo", "/devsecops/sviluppo?vista=aggiornamenti", "/rilasci", "/devsecops/ambienti?tipo=tutti", "/devsecops/vulnerabilita", "/configurazione/collegamenti"];
 for (const width of [1440, 375]) {
   test(`i pannelli a ${width} px: niente scorrimento di lato, niente errori di accessibilità`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -176,4 +176,27 @@ test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
     await page.goto(prima);
     await expect(page).toHaveURL(dopo);
   }
+});
+
+test("presidio operativo, ricerca e cronologia del servizio", async ({page})=>{
+  await login(page,"admin","esempio");
+  await page.goto("/devsecops");
+  await page.getByTestId("presidio").getByRole("link",{name:/pipeline fallita/i}).click();
+  const panel=page.getByTestId("pipeline-list");
+  await expect(panel.getByTestId("pipeline-service").first()).toBeVisible();
+  await panel.getByRole("searchbox").fill("zzzero-servizi-corrispondenti");
+  await expect(panel).toContainText("Nessun risultato");
+  await panel.getByRole("searchbox").clear();
+  await panel.getByRole("button",{name:"Cronologia e controlli"}).first().click();
+  await expect(panel.getByTestId("pipeline-history")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.goto("/devsecops/vulnerabilita");
+  await page.getByTestId("exposure").getByRole("button",{name:/Tutte le esposizioni/}).click();
+  await expect(page.getByTestId("exposure-list")).toBeVisible();
+  await page.goto("/devsecops/vulnerabilita/prepara");
+  const goal=page.getByTestId("adoption-goal");
+  await goal.getByRole("button",{name:"Ricevere scansioni"}).click();
+  await expect(goal).toContainText("senza accesso al repository");
+  await page.goto("/devsecops/metriche");
+  await expect(page.getByTestId("delivery-summary")).toContainText("rework_for");
 });

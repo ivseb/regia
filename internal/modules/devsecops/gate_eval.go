@@ -25,6 +25,7 @@ import (
 
 // GateInput è la domanda della pipeline: dove si vuole rilasciare e che cosa.
 type GateInput struct {
+	Digest      string `json:"digest,omitempty"`
 	Application string `json:"application"` // codice, chiave o id; si può omettere se c'è il servizio associato
 	Service     string `json:"service"`     // nome del servizio (facoltativo)
 	Environment string `json:"environment"`
@@ -107,18 +108,20 @@ func (s *Service) elementLink(key, tab string) string {
 }
 
 type gateCtx struct {
-	in      GateInput
-	appID   string
-	app     GateRef
-	reqID   string
-	req     *GateRef
-	reqEl   *engine.Element
-	appEl   *engine.Element
-	svcIDs  []string
-	svcName map[string]string
-	policy  *GatePolicy
-	env     string
-	now     time.Time
+	overrideScope string
+	evidence      []string
+	in            GateInput
+	appID         string
+	app           GateRef
+	reqID         string
+	req           *GateRef
+	reqEl         *engine.Element
+	appEl         *engine.Element
+	svcIDs        []string
+	svcName       map[string]string
+	policy        *GatePolicy
+	env           string
+	now           time.Time
 }
 
 func (s *Service) elementRefByID(ctx context.Context, tx pgx.Tx, id string) (GateRef, error) {
@@ -151,6 +154,13 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		g.now = in.At.UTC()
 	}
 	g.in.Environment = normEnv(in.Environment)
+	g.in.Digest = strings.ToLower(strings.TrimSpace(in.Digest))
+	if g.in.Digest != "" {
+		b, e := hex.DecodeString(strings.TrimPrefix(g.in.Digest, "sha256:"))
+		if e != nil || len(b) != 32 || !strings.HasPrefix(g.in.Digest, "sha256:") {
+			return nil, engine.InvalidValue("digest", "indica sha256 seguito da due punti e 64 cifre esadecimali")
+		}
+	}
 	g.env = g.in.Environment
 	if g.env == "" {
 		return nil, engine.Required("environment", "indica l'ambiente di destinazione")
@@ -424,6 +434,9 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 		out.Result = "warn"
 	}
 	if out.Result == "fail" {
+		if err := g.seal(ctx, tx, out); err != nil {
+			return nil, err
+		}
 		ov, err := s.activeOverride(ctx, tx, g)
 		if err != nil {
 			return nil, err
@@ -620,6 +633,12 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 		what += " con correzione disponibile"
 	}
 	link := s.elementLinkOf("application", g.app.Key, "produzione")
+	if (p.RequireDigest || p.MaxAgeDays > 0 || len(p.Sources) > 0) && (g.in.Version == "" || len(g.svcIDs) != 1) {
+		return []GateReason{g.reason(r, "fail", "Per verificare le prove indica un singolo servizio e la versione da installare.", link)}, nil
+	}
+	if p.RequireDigest && g.in.Digest == "" {
+		return []GateReason{g.reason(r, "fail", "Manca l’impronta SHA-256 dell’artefatto da installare.", link)}, nil
+	}
 	if len(g.svcIDs) == 0 {
 		if p.RequireReport {
 			return []GateReason{g.reason(r, "fail", "Nessun servizio dell'applicazione è sulla pipeline: non c'è una scansione delle vulnerabilità.", link)}, nil
@@ -649,6 +668,10 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	if err != nil {
 		return nil, err
 	}
+	issues, err := g.reportIssues(ctx, tx, p, versions)
+	if err != nil {
+		return nil, err
+	}
 	// Correzioni di queste versioni gialle o rosse senza firma (o respinte): la versione aspetta.
 	pending, err := pendingFixesFor(ctx, tx, g.svcIDs, versions)
 	if err != nil {
@@ -657,6 +680,10 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	out := []GateReason{}
 	for i, id := range g.svcIDs {
 		name := g.svcName[id] + " " + versions[i]
+		if len(issues[id]) > 0 {
+			out = append(out, g.reason(r, "fail", name+" · "+strings.Join(issues[id], ", "), link))
+			continue
+		}
 		if p := pending[id]; len(p) > 0 {
 			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s: la correzione %s.", strings.TrimSpace(name), strings.Join(p, ", ")), link))
 		}
@@ -743,6 +770,8 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		}
 		err := tx.QueryRow(ctx, `select
     (snapshot->'apps') ? $3
+    and not exists (select from change_artifacts a where a.change_id=$1 and a.revision=$2 and a.svc::text=$4 and a.version=$5 and a.digest<>$7 and ($7<>'' or not $8))
+    and not exists (select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3 and t->>'svc'=$4 and t->>'version'=$5 and coalesce(t->>'digest','')<>'' and t->>'digest'<>$7 and ($7<>'' or not $8))
     and not exists(select from change_scope_bindings b where b.change_id=$1 and b.revision=$2 and b.app::text=$3
      and ($4='' or b.svc::text=$4) and (b.version<>$5 or $4=''))
     and (not exists(select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3)
@@ -750,12 +779,12 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
       and (t->>'svc' is null or t->>'svc'=$4) and t->>'version'=$5
       and (t->>'origin'<>'plan' or t->>'env'='' or lower(t->>'env')=$6)))
     from change_scope_revisions where change_id=$1 and revision=$2 and superseded_at is null and granted_at is not null`,
-			ca.ID, ca.Revision, g.appID, svc, g.in.Version, g.env).Scan(&allowed)
+			ca.ID, ca.Revision, g.appID, svc, g.in.Version, g.env, g.in.Digest, g.in.Prova).Scan(&allowed)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		if !allowed {
-			return []GateReason{g.reason(r, "fail", "Applicazione, servizio, versione o ambiente fuori dal perimetro autorizzato del change.", "")}, nil
+			return []GateReason{g.reason(r, "fail", "Applicazione, servizio, versione, impronta o ambiente fuori dal perimetro autorizzato del change.", "")}, nil
 		}
 	}
 	var sn *snChange
@@ -1163,20 +1192,30 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	out := []GateReason{}
 	for _, id := range g.svcIDs {
 		var raw []byte
-		var commit string
-		q := "select checks, commit from check_runs where service_id = $1 order by (pull_request is null) desc, at desc limit 1"
+		if p.RequireCommit && (len(g.svcIDs) != 1 || g.in.Commit == "") {
+			return []GateReason{g.reason(r, "fail", "Indica il servizio e il commit da verificare.", link)}, nil
+		}
+		var commit, run string
+		var at time.Time
+		q := "select checks, commit,id::text,at from check_runs where service_id = $1 order by (pull_request is null) desc, at desc limit 1"
 		args := []any{id}
 		if g.in.Commit != "" {
-			q = "select checks, commit from check_runs where service_id = $1 and commit = $2 order by at desc limit 1"
+			q = "select checks, commit,id::text,at from check_runs where service_id = $1 and commit = $2 order by at desc limit 1"
 			args = append(args, g.in.Commit)
 		}
-		err := tx.QueryRow(ctx, q, args...).Scan(&raw, &commit)
+		err := tx.QueryRow(ctx, q, args...).Scan(&raw, &commit, &run, &at)
 		if errors.Is(err, pgx.ErrNoRows) {
 			out = append(out, g.reason(r, "fail", "Nessun esito dei controlli per "+g.svcName[id]+commitText(g.in.Commit)+".", link))
 			continue
 		}
 		if err != nil {
 			return nil, err
+		}
+		hash := sha256.Sum256(raw)
+		g.evidence = append(g.evidence, run+"|"+at.UTC().Format(time.RFC3339Nano)+"|"+hex.EncodeToString(hash[:]))
+		if at.After(g.now.Add(time.Minute)) || p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
+			out = append(out, g.reason(r, "fail", "La data dei controlli è futura o supera il limite consentito.", link))
+			continue
 		}
 		var checks []contract.CheckResult
 		_ = json.Unmarshal(raw, &checks)
@@ -1234,7 +1273,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if g.req != nil {
 		reqID = g.req.ID
 	}
-	h := sha256.Sum256([]byte(strings.Join([]string{g.appID, g.env, g.in.Version, g.in.Commit, normChange(g.in.Change), reqID, out.Result, out.RawResult, string(reasons)}, "\x00")))
+	h := sha256.Sum256([]byte(strings.Join([]string{g.appID, strings.Join(g.svcIDs, ","), g.in.Digest, g.overrideScope, g.env, g.in.Version, g.in.Commit, normChange(g.in.Change), reqID, out.Result, out.RawResult, string(reasons)}, "\x00")))
 	digest := hex.EncodeToString(h[:])
 	var existing string
 	err = tx.QueryRow(ctx, `select id::text from gate_decisions where application_element_id = $1 and digest = $2 and created_at > now() - interval '5 minutes'
@@ -1256,10 +1295,10 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		overrideID = out.Override.ID
 	}
 	if _, err := tx.Exec(ctx, `insert into gate_decisions (tenant_id, id, application_element_id, request_element_id, service_id, environment, version, commit,
-		change_number, outcome, raw_outcome, mode, overridden, override_id, reasons, digest, actor_member_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		change_number, outcome, raw_outcome, mode, overridden, override_id, reasons, digest, actor_member_id,artifact_digest,override_scope)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,$17,$18)`,
 		id, g.appID, nullable(reqID), svc, g.env, nullable(g.in.Version), nullable(g.in.Commit), nullable(normChange(g.in.Change)),
-		out.Result, out.RawResult, out.Mode, out.Overridden, overrideID, reasons, digest, nullable(actor.MemberID)); err != nil {
+		out.Result, out.RawResult, out.Mode, out.Overridden, overrideID, reasons, digest, nullable(actor.MemberID), nullable(g.in.Digest), nullable(g.overrideScope)); err != nil {
 		return nil, err
 	}
 	out.DecisionID = id

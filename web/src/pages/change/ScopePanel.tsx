@@ -6,7 +6,7 @@ import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { ErrorNote } from "../../ui";
 
-const key = (r: ScopeTarget) => [r.application, r.title, r.service, r.version, r.environment].filter(Boolean).join(" · ");
+const key = (r: ScopeTarget) => [r.application, r.title, r.service, r.version, r.digest, r.environment].filter(Boolean).join(" · ");
 function Targets({ rows }: { rows: ScopeTarget[] }) {
   const t = useT();
   const page = useFilteredPages(rows, (r) => [key(r)], 5);
@@ -20,6 +20,7 @@ function Targets({ rows }: { rows: ScopeTarget[] }) {
             {r.title && <span>{r.title}</span>}
             {r.service && <span>{r.service}</span>}
             <span className="font-semibold">{r.version || t("scala.scope.unbound")}</span>
+            {r.digest && <code className="text-xs [overflow-wrap:anywhere]">{r.digest}</code>}
             {r.environment && <span>{r.environment}</span>}
             {r.origin && <span className="text-muted">{t(`scala.scope.${r.origin}`)}</span>}
           </li>

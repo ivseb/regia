@@ -23,6 +23,19 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 		}
 	}
 	read := func(path string, f board) { mux.HandleFunc("GET /api/v1/devsecops/"+path, inTenant(serve(f))) }
+	read("delivery-summary", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+		return s.dso.DeliveryDesk(r.Context(), tx, a, fl)
+	})
+	read("pipelines", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+		q := r.URL.Query()
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		return s.dso.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
+	})
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+		q := r.URL.Query()
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		return s.dso.ExposureDesk(r.Context(), tx, a, fl, q.Get("status"), offset)
+	})))
 	read("dashboard", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		days := 0
 		if v := r.URL.Query().Get("days"); v != "" {

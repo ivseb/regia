@@ -56,10 +56,13 @@ type GateRule struct {
 
 // Parametri delle regole.
 type vulnParams struct {
-	Severity      string `json:"severity"`       // critical | high (critiche e alte) | medium (critiche, alte e medie)
-	OnlyFixable   bool   `json:"only_fixable"`   // solo con correzione disponibile
-	Max           int    `json:"max"`            // quante se ne tollerano
-	RequireReport bool   `json:"require_report"` // senza scansione il gate fallisce
+	MaxAgeDays    int      `json:"max_age_days,omitempty"`
+	RequireDigest bool     `json:"require_digest,omitempty"`
+	Sources       []string `json:"sources,omitempty"`
+	Severity      string   `json:"severity"`       // critical | high (critiche e alte) | medium (critiche, alte e medie)
+	OnlyFixable   bool     `json:"only_fixable"`   // solo con correzione disponibile
+	Max           int      `json:"max"`            // quante se ne tollerano
+	RequireReport bool     `json:"require_report"` // senza scansione il gate fallisce
 }
 
 type changeParams struct {
@@ -104,7 +107,9 @@ type conditionParams struct {
 }
 
 type checksParams struct {
-	Names []string `json:"names"`
+	RequireCommit bool     `json:"require_commit,omitempty"`
+	MaxAgeDays    int      `json:"max_age_days,omitempty"`
+	Names         []string `json:"names"`
 }
 
 // testsParams sono le soglie della regola sui test del change. Si contano i test pianificati
@@ -194,6 +199,18 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		if p.Severity != "critical" && p.Severity != "high" && p.Severity != "medium" {
 			return r, bad("la gravità è critical (critiche), high (critiche e alte) o medium (critiche, alte e medie)")
 		}
+		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 || len(p.Sources) > 32 {
+			return r, bad("età massima tra 0 e 3650 giorni e fino a 32 fonti")
+		}
+		for i, k := range p.Sources {
+			p.Sources[i] = strings.ToLower(strings.TrimSpace(k))
+			if p.Sources[i] == "" || len(k) > 120 {
+				return r, bad("indica nomi di fonti validi")
+			}
+		}
+		if p.MaxAgeDays > 0 || p.RequireDigest || len(p.Sources) > 0 {
+			p.RequireReport = true
+		}
 		if p.Max < 0 || p.Max > 100000 {
 			return r, bad("il numero tollerato va da 0 a 100000")
 		}
@@ -268,6 +285,9 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		var p checksParams
 		if err := strictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
+		}
+		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
+			return r, bad("età dei controlli non valida")
 		}
 		names := []string{}
 		for _, n := range p.Names {

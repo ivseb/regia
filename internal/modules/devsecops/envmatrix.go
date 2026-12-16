@@ -44,9 +44,6 @@ type MatrixAppRef struct {
 	Origin string `json:"origin"`
 }
 
-// maxNoData: oltre, l'elenco delle applicazioni senza dati si ferma.
-const maxNoData = 50
-
 // MatrixApp è un'applicazione con i suoi servizi. ID vuoto: servizi senza applicazione.
 type MatrixApp struct {
 	ID       string          `json:"id"`
@@ -146,9 +143,6 @@ const branchDays = 60
 // maxBranches per servizio, le più recenti.
 const maxBranches = 6
 
-// maxMatrixServices: oltre, la matrice si tronca (e lo dice).
-const maxMatrixServices = 400
-
 // envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione. I
 // servizi di un'applicazione riservata si vedono solo se chi guarda può vedere l'applicazione.
 func envServiceScope(team, application, origin string, mine bool, member, q string, args *[]any) string {
@@ -198,7 +192,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
 		  or exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id)
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
-		order by lower(ae.title) nulls last, lower(sv.name) limit `+strconv.Itoa(maxMatrixServices+1), args...)
+		order by lower(ae.title) nulls last, lower(sv.name)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -214,10 +208,6 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err := rows.Scan(&sid, &sname, &appID, &ref, &title, &teamID, &team, &origin); err != nil {
 			rows.Close()
 			return nil, err
-		}
-		if len(ids) == maxMatrixServices {
-			out.Truncated = true
-			break
 		}
 		key := ""
 		if appID != nil {
@@ -536,7 +526,7 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rows, err := tx.Query(ctx, `select ae.ref, ae.title, a.origin from elements ae
 		join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-		where `+cond+` order by lower(ae.title) limit `+strconv.Itoa(maxNoData), args...)
+		where `+cond+` order by lower(ae.title)`, args...)
 	if err != nil {
 		return err
 	}

@@ -47,6 +47,7 @@ export type ChangeVerifications = {
 export type ChangeRelease = { service: string; version: string; environment: string; production: boolean; status: string; at: string };
 
 export type ScopeTarget = {
+  digest?: string;
   application: string;
   title?: string;
   service?: string;

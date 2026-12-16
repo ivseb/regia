@@ -30,8 +30,8 @@ func TestPermessiSeparati(t *testing.T) {
 	if p := perms(pa); !slices.Contains(p, "requirements.admin") {
 		t.Fatalf("process.admin deve portare requirements.admin: %v", p)
 	}
-	if p := perms(arch); !slices.Contains(p, "devsecops.admin") {
-		t.Fatalf("architecture.write deve portare devsecops.admin: %v", p)
+	if p := perms(arch); slices.Contains(p, "devsecops.admin") {
+		t.Fatalf("architecture.write non deve portare devsecops.admin: %v", p)
 	}
 	if p := perms(req); slices.Contains(p, "process.admin") {
 		t.Fatalf("requirements.admin non porta process.admin: %v", p)
@@ -59,10 +59,10 @@ func TestPermessiSeparati(t *testing.T) {
 
 	// DevSecOps: soglie DORA di chi ha devsecops.admin (anche per implicazione).
 	settings := e.admin.do("GET", "/api/v1/devsecops/dora/settings", nil, http.StatusOK)
-	for _, u := range []*user{arch, dso, e.admin} {
+	for _, u := range []*user{dso, e.admin} {
 		u.do("PUT", "/api/v1/devsecops/dora/settings", settings, http.StatusOK)
 	}
-	for _, u := range []*user{pa, req, viewer} {
+	for _, u := range []*user{arch, pa, req, viewer} {
 		u.do("PUT", "/api/v1/devsecops/dora/settings", settings, http.StatusForbidden)
 	}
 	// Il responsabile DevSecOps non modifica il catalogo dell'architettura.
@@ -84,7 +84,7 @@ func TestPermessiSeparati(t *testing.T) {
 	r.Header.Set("Authorization", "Bearer "+tokArch)
 	r.Header.Set("Content-Type", "application/json")
 	resp, err = http.DefaultClient.Do(r)
-	if err != nil || resp.StatusCode != http.StatusOK {
+	if err != nil || resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("token con architecture.write sulle soglie DORA: %v %v", resp, err)
 	}
 	resp.Body.Close()

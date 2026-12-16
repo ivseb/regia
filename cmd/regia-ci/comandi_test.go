@@ -174,7 +174,7 @@ func TestScan(t *testing.T) {
 		}
 		return nil
 	}
-	if c := p.a.run([]string{"scan", "--image", "registry.it:5000/clienti-api"}); c != 0 {
+	if c := p.a.run([]string{"scan", "--image", "registry.it:5000/clienti-api", "--digest", "sha256:" + strings.Repeat("a", 64)}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
 	if len(lanciati) != 2 || !strings.HasPrefix(lanciati[0], "syft scan registry:registry.it:5000/clienti-api:1.4.0 -o cyclonedx-json=") ||
@@ -185,6 +185,11 @@ func TestScan(t *testing.T) {
 		t.Errorf("invii: %+v", p.chiam)
 	}
 
+	for _, ch := range p.chiam {
+		if campo(t, ch.Corpo, "digest") != "sha256:"+strings.Repeat("a", 64) {
+			t.Fatal("impronta persa")
+		}
+	}
 	// Un SBOM senza componenti (cartella non arrivata nel contenitore) non si invia: direbbe «0 vulnerabilità».
 	sbom = `{"components":[]}`
 	p.chiam = nil
@@ -217,12 +222,12 @@ func TestHaTag(t *testing.T) {
 
 func TestCheck(t *testing.T) {
 	p := nuova(t, nil, nil)
-	if c := p.a.run([]string{"check", "--name", "test", "--outcome", "failed", "--url", "https://ci/job/1"}); c != 0 {
+	if c := p.a.run([]string{"check", "--name", "test", "--outcome", "failed", "--url", "https://ci/job/1", "--duration-ms", "5200"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
 	c := p.uno(t)
 	controlla(t, c, "/api/v1/devsecops/check-runs")
-	if campo(t, c.Corpo, "verdict") != "failed" || campo(t, c.Corpo, "commit") != "0123456789abcdef0123" ||
+	if c.Corpo["duration_ms"] != float64(5200) || campo(t, c.Corpo, "verdict") != "failed" || campo(t, c.Corpo, "commit") != "0123456789abcdef0123" ||
 		campo(t, c.Corpo, "run_id") != "99" || campo(t, c.Corpo, "ref") != "v1.4.0" {
 		t.Errorf("corpo: %s", c.Grezzo)
 	}
@@ -707,5 +712,17 @@ func TestUpdates(t *testing.T) {
 	cc := r.uno(t)
 	if l, ok := cc.Corpo["updates"].([]any); !ok || len(l) != 0 || campo(t, cc.Corpo, "engine") != "dependabot" {
 		t.Errorf("corpo: %s", cc.Grezzo)
+	}
+}
+
+func TestGateEsplicito(t *testing.T) {
+	for body, want := range map[string]int{`{}`: 2, `{"result":"pass","mode":"warn"}`: 2, `{"result":"fail","mode":"block"}`: 1, `{"result":"pass","mode":"block"}`: 0} {
+		p := nuova(t, map[string]string{"REGIA_APPLICATION": "APP", "REGIA_DIGEST": "sha256:" + strings.Repeat("a", 64)}, func(int, chiamata) (int, string) { return 200, body })
+		if got := p.a.run([]string{"gate", "--environment", "prod", "--require-block"}); got != want {
+			t.Errorf("%s: %d", body, got)
+		}
+		if campo(t, p.uno(t).Corpo, "digest") != "sha256:"+strings.Repeat("a", 64) {
+			t.Fatal("impronta persa")
+		}
 	}
 }

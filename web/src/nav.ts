@@ -155,6 +155,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ? [
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
         { to: "/devsecops/cruscotto", label: tr("pannelli.cruscotto") },
+        { to: "/devsecops/pipeline", label: tr("presidio.pipeline") },
         { to: "/devsecops/sviluppo", label: tr("pannelli.sviluppo") },
         { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
         // Il referente di un team la tiene anche senza leggerle tutte: lì trova quelle del suo team.
@@ -172,7 +173,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     : [];
 
   const isAdmin = has("tenant.admin");
-  // DevSecOps: devsecops.admin (chi ha architecture.write lo ha per implicazione) o l'organizzazione.
+  // DevSecOps: devsecops.admin o l'organizzazione.
   const dsoAdmin = has("devsecops.admin", "tenant.admin");
   const config: NavItem[] = [
     // Chi è responsabile di un processo, di un questionario, di un catalogo… (config_owners) trova
@@ -295,7 +296,7 @@ const PORTFOLIO = ["/cabina", "/campagne", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
-export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
+export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/pipeline", "/devsecops/sviluppo", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
 /** Rilasci e il loro calendario: una voce di Delivery con due schede (R1, L26). */
 export const RILASCI_TABS = ["/rilasci", "/change/calendario"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];

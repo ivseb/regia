@@ -86,6 +86,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       versione: ${{ steps.build.outputs.versione }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,6 +125,7 @@ jobs:
           } > pacchetto/MANIFEST
           cat pacchetto/MANIFEST
           echo "versione=$versione" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:$(sha256sum pacchetto/regia | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Firma
         env:
           DEPLOY_FIRMA: ${{ secrets.DEPLOY_FIRMA }}
@@ -152,6 +154,8 @@ jobs:
       # Con regia-ci, lo stesso comando che Regia propone a chi collega la propria pipeline (ci/).
       - name: SBOM e analisi del binario installato, inviati a Regia
         uses: ivseb/regia/ci/github@main
+        env:
+          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
         with:
           comando: scan --file pacchetto/regia
           regia-url: ${{ env.REGIA_URL }}
@@ -159,9 +163,25 @@ jobs:
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
 
+      # La richiesta di una politica bloccante è esplicita e per ambiente.
+      - name: Verifica il gate per il binario da installare
+        if: vars.REGIA_DEPLOY_POLICY == 'enforce'
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: gate --require-block --digest ${{ needs.pacchetto.outputs.digest }}
+          environment: ${{ vars.REGIA_AMBIENTE || 'prod' }}
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+          service: regia
+          version: ${{ needs.pacchetto.outputs.versione }}
+
   prova:
     name: Istanza di prova
-    needs: pacchetto
+    needs: [pacchetto, analisi]
+    if: >-
+      !cancelled() && needs.pacchetto.result == 'success' &&
+      (vars.REGIA_DEPLOY_POLICY == '' || vars.REGIA_DEPLOY_POLICY == 'observe' ||
+      (vars.REGIA_DEPLOY_POLICY == 'enforce' && needs.analisi.result == 'success'))
     runs-on: regia-casa
     timeout-minutes: 20
     steps:
@@ -180,6 +200,8 @@ jobs:
     steps:
       - name: Dichiara il deploy
         uses: ivseb/regia/ci/github@main
+        env:
+          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
         with:
           # Il nome dell'ambiente come lo conosce Regia: variabile del repository, «prod» se manca.
           comando: deploy --environment ${{ vars.REGIA_AMBIENTE || 'prod' }}
@@ -209,6 +231,8 @@ jobs:
     steps:
       - name: Dichiara il deploy
         uses: ivseb/regia/ci/github@main
+        env:
+          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
         with:
           comando: deploy --environment demo
           regia-url: ${{ env.REGIA_URL }}

@@ -40,9 +40,9 @@ func TestDutiesWellFormed(t *testing.T) {
 			}
 		}
 	}
-	// Il release manager o chi configura DevSecOps (anche l'architetto, per implicazione).
+	// Il release manager o chi configura DevSecOps.
 	d := DutiesFor(ReleaseManage)[0]
-	if !d.Covers(Expand([]string{ArchWrite})) || d.Covers([]string{ElementWrite}) {
+	if d.Covers(Expand([]string{ArchWrite})) || !d.Covers(Expand([]string{DevsecopsAdmin})) || d.Covers([]string{ElementWrite}) {
 		t.Errorf("Covers di %q sbagliato", d.Key)
 	}
 }

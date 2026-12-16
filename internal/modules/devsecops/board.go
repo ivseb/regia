@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -109,7 +108,7 @@ type boardBranch struct {
 }
 
 const (
-	maxBoardServices = 600
+	boardBatch       = 300
 	maxBoardReleases = 8
 	activeRunHours   = 6 // dopo, una pipeline mai conclusa non è più «in corso»
 )
@@ -231,7 +230,7 @@ func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 			t.id::text, t.name, (select sp.name from supplier_assignments sa join suppliers sp on sp.tenant_id = sa.tenant_id and sp.id = sa.supplier_id
 				where sa.tenant_id = ae.tenant_id and sa.application_element_id = ae.id and sa.revoked_at is null and current_date between sa.starts_on and sa.ends_on
 				  and sp.archived_at is null order by sa.starts_on desc limit 1), sv.stages`+envServiceFrom+`
-		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name) limit `+strconv.Itoa(maxBoardServices+1), args...)
+		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name),sv.id`, args...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -245,13 +244,19 @@ func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 	if err != nil {
 		return nil, false, err
 	}
-	truncated := len(out) > maxBoardServices
-	if truncated {
-		out = out[:maxBoardServices]
-	}
 	if len(out) == 0 {
 		return out, false, nil
 	}
+	// I limiti dei lotti non devono escludere un servizio dal riepilogo.
+	for batch := range slices.Chunk(out, boardBatch) {
+		if err := s.hydrateBoard(ctx, tx, batch); err != nil {
+			return nil, false, err
+		}
+	}
+	return out, false, nil
+}
+
+func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*boardService) error {
 	by := make(map[string]*boardService, len(out))
 	ids := make([]string, len(out))
 	for i, b := range out {
@@ -261,17 +266,17 @@ func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 		boardRunning, boardWaitingRows, boardCandidates, boardReleases, boardBranches, s.boardPipelines, boardCommits, boardScans,
 	} {
 		if err := f(ctx, tx, by, ids); err != nil {
-			return nil, false, err
+			return err
 		}
 	}
 	ups, err := s.openUpdates(ctx, tx, ids)
 	if err != nil {
-		return nil, false, err
+		return err
 	}
 	for _, u := range ups {
 		by[u.ServiceID].Updates = append(by[u.ServiceID].Updates, u)
 	}
-	return out, truncated, nil
+	return nil
 }
 
 func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {

@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../../components/Pages";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 // DevSecOps, «Ambienti» (/devsecops/ambienti): quali versioni girano davvero, e quante critiche e alte hanno,
@@ -130,10 +131,11 @@ function Schede({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
 function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
   const narrow = useNarrow();
   const [aperti, setAperti] = useState<string[]>([]);
-  if (narrow) return <Schede apps={apps} envs={envs} />;
+  const page=useFilteredPages(apps,a=>[a.title,a.ref,...a.services.map(s=>s.name)]);
+  if (narrow) return <>{page.controls}<Schede apps={page.items} envs={envs} /></>;
   const solo = apps.length === 1;
   return (
-    <div className="overflow-x-auto" data-testid="matrice-ambienti">
+    <div className="overflow-x-auto" data-testid="matrice-ambienti">{page.controls}
       <table className="w-full border-collapse">
         <thead>
           <tr className="align-bottom">
@@ -150,7 +152,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
           </tr>
         </thead>
         <tbody>
-          {apps.map((a) => {
+          {page.items.map((a) => {
             const k = a.id || "senza";
             return <Prodotto key={k} a={a} envs={envs} aperto={solo || aperti.includes(k)} onApri={() => setAperti((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]))} />;
           })}

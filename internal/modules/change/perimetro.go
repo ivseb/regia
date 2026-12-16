@@ -13,6 +13,7 @@ import (
 )
 
 type ScopeTarget struct {
+	Digest      string `json:"digest,omitempty"`
 	Title       string `json:"title,omitempty"`
 	Application string `json:"application"`
 	Service     string `json:"service,omitempty"`
@@ -80,7 +81,7 @@ func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engi
  )
  select c.scope_revision,c.scope_review,md5(c.current_scope::text),v.n,v.legacy,v.at,v.granted,v.who,v.admin,v.reason,
  coalesce((select jsonb_agg(jsonb_build_object('title',e.title,'application',coalesce(nullif(a.code,''),e.ref),'service',coalesce(s.name,''),
- 'version',coalesce(x->>'version',''),'environment',coalesce(x->>'env',''),'origin',coalesce(x->>'origin',''))
+ 'digest',coalesce(x->>'digest',''),'version',coalesce(x->>'version',''),'environment',coalesce(x->>'env',''),'origin',coalesce(x->>'origin',''))
  order by e.ref,s.name,x->>'env',x->>'version')
  from jsonb_array_elements_text(v.doc->'apps') app
  join elements e on e.tenant_id=c.tenant_id and e.id=app::uuid and e.deleted_at is null

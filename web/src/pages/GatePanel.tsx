@@ -432,7 +432,7 @@ export function groupReleases(items: DecisionView[]): { latest: DecisionView; ol
   const groups: { latest: DecisionView; older: DecisionView[] }[] = [];
   const byRelease = new Map<string, { latest: DecisionView; older: DecisionView[] }>();
   for (const d of sorted) {
-    const k = d.version ? `${d.application.key}|${d.environment}|${d.version}` : "";
+    const k = d.version ? JSON.stringify([d.application.key,d.service,d.environment,d.version,d.change,d.request?.key]) : "";
     const g = k ? byRelease.get(k) : undefined;
     if (g) {
       g.older.push(d);
@@ -510,7 +510,10 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
             <span className="font-mono text-[12px] text-muted"> · {d.application.code || d.application.key}</span>
           </Link>
         )}
+        {d.service && <span className="font-medium [overflow-wrap:anywhere]">{d.service}</span>}
+        {d.change && <span className="text-muted">{d.change}</span>}
         {d.version && <span className="font-mono text-[12px]">{d.version}</span>}
+        {d.artifact_digest && <details className="max-w-full text-xs [overflow-wrap:anywhere]"><summary className="cursor-pointer font-mono">{d.artifact_digest.slice(0,19)}…</summary><code>{d.artifact_digest}</code></details>}
         {superseded && <span className="text-[12px] text-muted" title={tr("governance.gatepanel.per_lo_stesso_rilascio_c")}>{tr("governance.gatepanel.superata")}</span>}
         {d.request && (
           <Link to="/e/$key" params={{ key: d.request.key }} className="text-[12.5px] no-underline">

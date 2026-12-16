@@ -178,8 +178,8 @@ Comandi
   findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif [--branch b] [--scanner S]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
               o una versione non ancora uscita:  --state candidate|approved|published|withdrawn [--change CHG --provisional] [--change-title T] [--change-alias VECCHIO] [--planned-for DATA]
-  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed|waiting|removed] [--health healthy|degraded] [--note TESTO] [--temporary [--branch R] [--expires-at DATA]] [--ref TESTO] [--address URL] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
-  gate        chiede il via libera al rilascio:  --environment prod [--change X]  (uscita 1 se bloccato)
+  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed|waiting|removed] [--rework-for INC-1] [--health healthy|degraded] [--note TESTO] [--temporary [--branch R] [--expires-at DATA]] [--ref TESTO] [--address URL] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
+  gate        chiede il via libera al rilascio:  --environment prod [--change X] [--require-block]  (uscita 1 se bloccato)
   junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
   commits     invia i commit letti da git:  [--since RIF]
   inventory   dichiara l'elenco completo dei servizi che il repository gestisce:  --file elenco.txt [--source NOME] [--create-applications [--origin third_party|internal]]
@@ -200,6 +200,8 @@ Configurazione (la variabile d'ambiente; il flag, se c'è, vince)
 Opzione globale
   --dry-run   stampa metodo, indirizzo e corpo (i primi 2000 caratteri) senza chiamare Regia
 
+Impronta SHA-256 per scan, sbom, vuln, gate, release e deploy con --digest sha256:… o REGIA_DIGEST.
+Per check, --duration-ms indica la durata dell'esecuzione completata in millisecondi.
 Uscita: 0 bene; 1 gate bloccato; 2 errore.
 
 Esempio

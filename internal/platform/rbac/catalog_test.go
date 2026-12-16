@@ -15,7 +15,10 @@ func TestCatalogoSenzaVociNude(t *testing.T) {
 // Le implicazioni di compatibilità: nessun ruolo esistente perde poteri.
 func TestImplicazioni(t *testing.T) {
 	got := Expand([]string{ProcessAdmin, ArchWrite})
-	for _, want := range []string{ProcessAdmin, ArchWrite, RequirementsAdmin, DevsecopsAdmin} {
+	if contains(got, DevsecopsAdmin) {
+		t.Fatal("il catalogo non amministra DevSecOps")
+	}
+	for _, want := range []string{ProcessAdmin, ArchWrite, RequirementsAdmin} {
 		if !contains(got, want) {
 			t.Errorf("Expand: manca %s in %v", want, got)
 		}
@@ -26,7 +29,7 @@ func TestImplicazioni(t *testing.T) {
 	// Chi gestisce un modulo lo legge; il revisore legge tutti e quattro (letture.go).
 	for perm, want := range map[string][]string{
 		RiskAdmin: {RiskRead, ProviderRead}, IncidentManage: {IncidentRead}, DevsecopsVuln: {VulnRead},
-		ArchWrite: {VulnRead}, AuditRead: ModuleReads,
+		DevsecopsAdmin: {VulnRead}, AuditRead: ModuleReads,
 	} {
 		got := Expand([]string{perm})
 		for _, w := range want {

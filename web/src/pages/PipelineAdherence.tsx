@@ -1,3 +1,4 @@
+import { useFilteredPages } from "../components/Pages";
 // Aderenza della pipeline alla politica e adozione guidata (DevSecOps, fase 3;
 // replica/devsecops.md §3.3 e §3.4).
 // - Aderenza: la scheda «Chi la segue» della politica, per applicazione e per asset;
@@ -88,6 +89,7 @@ export function Aderenza() {
   const [open, setOpen] = useState<string | null>(null);
   const [wizard, setWizard] = useState<AppAdherence | null>(null);
   const apps = (d?.applications ?? []).filter((a) => !filter || a.status === filter);
+  const pager = useFilteredPages(apps,a=>[a.key,a.name,a.code,...a.services.map(s=>s.name)],20,-1,String(filter));
   return (
     <>
       <div className="flex min-w-0 flex-col gap-7">
@@ -131,7 +133,8 @@ export function Aderenza() {
                     <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`bg-transparent p-0 pb-1 ${view === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}>{n}</button>
                   ))}
                 </div>
-                {view === "app" && (
+                {view==="app" && pager.controls}
+              {view === "app" && (
                   <div role="group" aria-label={tr("governance.pipelineadherence.filtro_per_stato")} className="ml-auto flex flex-wrap gap-1.5">
                     <button className={`border px-2 py-0.5 text-[12.5px] ${filter === "" ? "border-accent bg-sel font-semibold text-accent" : "border-hair text-muted"}`} aria-pressed={filter === ""} onClick={() => setFilter("")}>{tr("governance.pipelineadherence.tutte", { total: d.apps.total })}</button>
                     {STATUSES.map((s) => (
@@ -142,10 +145,11 @@ export function Aderenza() {
                   </div>
                 )}
               </div>
+              {view==="app" && pager.controls}
               {view === "app" && (
                 <ul className="m-0 flex list-none flex-col p-0">
                   {apps.length === 0 && <li className="py-3 text-muted">{tr("governance.pipelineadherence.nessuna_applicazione_in_questo_stato")}</li>}
-                  {apps.map((a) => (
+                  {pager.items.map((a) => (
                     <li key={a.id} className="border-b border-hair py-2.5">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <button className="flex min-w-0 flex-1 basis-[220px] flex-col items-start bg-transparent p-0 text-left" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>

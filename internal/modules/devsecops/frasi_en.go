@@ -11,6 +11,8 @@ import (
 // cambia anche la riga qui: TestFrasiInglesi la trova.
 func init() {
 	i18n.RegisterPhrases([][2]string{
+		{"Indica il servizio e il commit da verificare.", "Provide the service and commit to verify."},
+		{"La data dei controlli è futura o supera il limite consentito.", "The checks are dated in the future or older than the allowed limit."},
 		// Nomi delle regole
 		{"Requisiti di progetto", "Project requirements"},
 		{"Vulnerabilità", "Vulnerabilities"},
@@ -98,6 +100,9 @@ func init() {
 		{"Il change {x} non è tra quelli letti da ServiceNow: controlla il numero o la sincronizzazione del connettore.", "Change {x} is not among those read from ServiceNow: check the number or the connector sync."},
 		{"Nessun numero di change: serve per controllare l'approvazione in ServiceNow.", "No change number: it is needed to check the approval in ServiceNow."},
 		{"Perimetro del change modificato. Serve una nuova autorizzazione.", "The change scope has changed. A new authorization is required."},
+		{"Per verificare le prove indica un singolo servizio e la versione da installare.", "Provide a single service and the version to deploy to verify the evidence."},
+		{"Manca l’impronta SHA-256 dell’artefatto da installare.", "Missing SHA-256 digest of the artifact to deploy."},
+		{"Applicazione, servizio, versione, impronta o ambiente fuori dal perimetro autorizzato del change.", "The application, service, version, digest or environment is outside the authorized change scope."},
 		{"Applicazione, servizio, versione o ambiente fuori dal perimetro autorizzato del change.", "The application, service, version or environment is outside the authorized change scope."},
 		{"Il change {x} è autorizzato d’ufficio dall’amministratore (revisione {rev}, il {date}).", "Change {x} was authorized by an administrator (revision {rev}, on {date})."},
 		{"Nessuna richiesta di change collegata: la regola non si applica.", "No change request linked: the rule does not apply."},

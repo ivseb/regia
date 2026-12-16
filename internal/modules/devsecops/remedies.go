@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -31,9 +30,6 @@ const (
 	RemedyLibrary = "library"
 	RemedyNoFix   = "no_fix"
 )
-
-// maxRemedyFindings: oltre questo numero di vulnerabilità aperte il resto non entra nei gruppi.
-const maxRemedyFindings = 20000
 
 // Remedy è un intervento che chiude una o più vulnerabilità di un servizio.
 type Remedy struct {
@@ -130,7 +126,7 @@ func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
 		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null,coalesce(am.display_name,''), f.first_seen, f.source`+
 		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
-		where f.service_id is not null and `+where+` order by f.cve, f.id limit `+strconv.Itoa(maxRemedyFindings+1), args...)
+		where f.service_id is not null and `+where+` order by f.cve, f.id`, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -150,9 +146,6 @@ func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	out := &RemedyList{Items: []Remedy{}}
 	if err := tx.QueryRow(ctx, "select count(*)::int "+vulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
 		return nil, nil, err
-	}
-	if len(all) > maxRemedyFindings {
-		all, out.Truncated = all[:maxRemedyFindings], true
 	}
 	return all, out, nil
 }
