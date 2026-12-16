@@ -194,7 +194,7 @@ function CapBox({
   const retired = cap.state_category === "done";
   const label = (
     <button
-      className={`flex w-full min-w-0 items-baseline gap-2 text-left ${on ? "text-accent" : "text-fg hover:text-accent"}`}
+      className={`flex w-full min-w-0 items-baseline gap-2 text-left max-md:min-h-11 max-md:items-center ${on ? "text-accent" : "text-fg hover:text-accent"}`}
       aria-pressed={on}
       onClick={(e) => {
         e.stopPropagation();
@@ -420,7 +420,7 @@ function CapDetail({
                 {a.name}
               </Link>
               {canWrite && (
-                <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
+                <button className="touch-44 text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
                   {t("altro.ea.cap.unlink")}
                 </button>
               )}
@@ -439,7 +439,7 @@ function CapDetail({
               {a.name} <span className="text-muted">· {t("altro.ea.cap.logicalAsset")}</span>
             </span>
             {canWrite && (
-              <button className="text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
+              <button className="touch-44 text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
                 {t("altro.ea.cap.unlink")}
               </button>
             )}

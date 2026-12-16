@@ -171,7 +171,7 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
     <div className="@container/rilascio flex min-w-0 flex-col gap-5 pt-4 pb-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong>{tr("testing.qa.live")}</strong>
-        {pathOn(me,"/devsecops/ambienti") && <Link to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>}
+        {pathOn(me,"/devsecops/ambienti") && <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/devsecops/ambienti" search={{tipo:"tutti"}}>{tr("testing.qa.compare")}</Link>}
       </div>
       <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
       {g.components.flatMap(c => (c.replaced ?? []).map(x =>
@@ -180,8 +180,8 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
           {x.version===c.to && <b className="text-flag">{tr("rilasci.desk.artifactChanged")}</b>}
           <span>{tr("rilasci.desk.recheck")}</span>
           <div className="flex flex-wrap gap-3">
-            {c.release_id && <Link to="/rilasci/$id" params={{id:c.release_id}}>{tr("rilasci.desk.original")}</Link>}
-            {x.release_id && <Link to="/rilasci/$id" params={{id:x.release_id}}>{tr("rilasci.desk.successor")}</Link>}
+            {c.release_id && <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/rilasci/$id" params={{id:c.release_id}}>{tr("rilasci.desk.original")}</Link>}
+            {x.release_id && <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/rilasci/$id" params={{id:x.release_id}}>{tr("rilasci.desk.successor")}</Link>}
           </div>
         </section>))}
       <GateDelRilascio coverage={coverage} showApp={g.components.length > 1} />
@@ -223,8 +223,8 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
                   <td data-l={tr("pannelli.ril.col.da")}>{c.from ? <Mono>{c.from}</Mono> : <span className="text-muted whitespace-nowrap">{tr("pannelli.ril.prima_volta")}</span>}</td>
                   <td data-l={tr("pannelli.ril.col.a")}>
                     <div>
-                      {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
-                      {testing && c.application_ref && g.change && <Link className="mt-1 block text-[13px]" to="/test/cicli" search={{app:c.application_ref,change:g.change,versione:c.to,tipo:"accettazione",stato:"all"}}>{tr("testing.qa.uat",{version:c.to})}</Link>}
+                      {c.release_id ? <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
+                      {testing && c.application_ref && g.change && <Link className="touch-44 max-md:inline-flex max-md:items-center mt-1 block text-[13px]" to="/test/cicli" search={{app:c.application_ref,change:g.change,versione:c.to,tipo:"accettazione",stato:"all"}}>{tr("testing.qa.uat",{version:c.to})}</Link>}
                       {c.planned && <span className="block text-[13px] text-flag">{tr("pannelli.ril.era_prevista", { version: c.planned })}</span>}
                       {c.downgrade && <span className="block text-[13px] font-semibold text-flag" data-testid="componente-indietro">{tr("pannelli.ril.indietro", { from: c.from })}</span>}
                       {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}
@@ -255,7 +255,7 @@ function CorpoRilascio({ g, canCertify, canPlan, coverage }: { g: Rilascio; canC
               <tr key={e.plan_id} data-testid="atteso">
                 <td className="intera"><NomeServizio name={e.name} app={e.application_ref} title={e.application} /></td>
                 <td data-l={tr("pannelli.ril.col.da")}>{e.from && <Mono>{e.from}</Mono>}</td>
-                <td data-l={tr("pannelli.ril.col.a")}><Link to="/rilasci/$id" params={{ id: e.plan_id }}><Mono>{e.version}</Mono></Link></td>
+                <td data-l={tr("pannelli.ril.col.a")}><Link className="touch-44 max-md:inline-flex max-md:items-center" to="/rilasci/$id" params={{ id: e.plan_id }}><Mono>{e.version}</Mono></Link></td>
                 <td colSpan={2} className={`intera ${e.arrived ? "text-ok" : "font-semibold text-flag"}`}>{tr(e.installed ? "pannelli.ril.gia_installata" : e.arrived ? "pannelli.ril.arrivata" : "pannelli.ril.attesa")}</td>
               </tr>
             ))}
@@ -347,7 +347,7 @@ export function RilasciPannello({ aperto, planning, filter, selected }: { aperto
                 {d.plans.length>12&&<li className="py-2">{planPage.controls}</li>}
                 {planPage.items.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 border-b border-hair py-2.5">
-                    <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold">{releaseName(p.application ?? p.space ?? "", p.version)}</Link>
+                    <Link className="touch-44 max-md:inline-flex max-md:items-center font-semibold" to="/rilasci/$id" params={{ id: p.id }}>{releaseName(p.application ?? p.space ?? "", p.version)}</Link>
                     <span className="text-muted">{[p.environment, p.planned_for ? tr("pannelli.previsto", { day: giorno(p.planned_for) }) : tr("pannelli.ril.senza_data")].filter(Boolean).join(", ")}</span>
                   </li>
                 ))}
@@ -405,8 +405,8 @@ export function RilasciPannello({ aperto, planning, filter, selected }: { aperto
             )}
           </Sezione>}
           <p className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
-            <Link to="/rilasci" search={{ elenco: true }} data-testid="tutti-i-rilasci">{tr("pannelli.ril.tutti")}</Link>
-            <Link to="/devsecops/metriche">{tr("shell.nav.metrics")}</Link>
+            <Link to="/rilasci" search={{ elenco: true }} className="touch-44 max-md:inline-flex max-md:items-center" data-testid="tutti-i-rilasci">{tr("pannelli.ril.tutti")}</Link>
+            <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/devsecops/metriche">{tr("shell.nav.metrics")}</Link>
           </p>
         </>
       )}

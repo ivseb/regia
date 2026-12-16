@@ -73,7 +73,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
       {canLink && (
         <>
           {" "}
-          <button type="button" className="text-[12.5px] text-accent underline" onClick={() => setEditing(true)} data-testid="apri-collega-change">
+          <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={() => setEditing(true)} data-testid="apri-collega-change">
             {request ? t("selettori.change.cambia") : t("selettori.change.apri")}
           </button>
         </>

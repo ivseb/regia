@@ -475,7 +475,7 @@ export function EditLink({ onClick, label, on = true }: { onClick: () => void; l
   const ro = useReadOnly();
   if (!on || ro) return null;
   return (
-    <button type="button" className="text-[12px] text-accent underline" onClick={onClick}>
+    <button type="button" className="touch-44 text-[12px] text-accent underline" onClick={onClick}>
       {label ?? tr("accordatura2.a.edit")}
     </button>
   );
@@ -678,7 +678,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
       )}
       {!forcing && editable && (
         <span className="flex flex-wrap gap-x-3 gap-y-1">
-          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={open}>
+          <button type="button" className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={open}>
             {f.override ? tr("scheda.calcolato.changeForce") : tr("scheda.calcolato.force")}
             <span className="sr-only"> {f.name}</span>
           </button>
@@ -795,7 +795,7 @@ export function CustomFields({ detail, only, emptyNote = true, compact }: { deta
   return (
     <div className="flex flex-col gap-3">
       {folded && (
-        <button type="button" className="self-start text-[12.5px] text-accent underline" aria-expanded={allShown} onClick={() => setAllShown(!allShown)} data-testid="campi-mostra-tutti">
+        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-expanded={allShown} onClick={() => setAllShown(!allShown)} data-testid="campi-mostra-tutti">
           {allShown ? tr("altro.fields.showLess") : tr("altro.fields.showAll", { count: total })}
         </button>
       )}

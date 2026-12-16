@@ -42,7 +42,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
   const relationOf = (key: string) => links.data?.relations.find((r) => r.relation_key === "documents" && r.key === key && r.can_remove)?.relation_id;
   return (
     <details open={open || (!!docs.data && items.length === 0) || touched} className="group flex flex-col">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between max-md:min-h-11 max-md:items-center border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="label m-0">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {t("knowledge.sections.title")}

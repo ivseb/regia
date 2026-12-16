@@ -40,7 +40,7 @@ export function CabDesk(){
       {creating && <NewMeeting bodies={manageable} onDone={()=>show(false)}/>}
       {edit && <BodyForm key={edit==="new"?"new":edit.id} body={edit==="new"?undefined:edit} onDone={()=>setEdit(undefined)}/>}
       <p className="m-0 max-w-3xl text-muted">{t("scala.cabText")}</p>
-      <Link to="/change/calendario" search={{vista:"registro",filtro:"decisioni"}}>{t("scala.inbox")}</Link>
+      <Link className="btn touch-44 self-start no-underline" to="/change/calendario" search={{vista:"registro",filtro:"decisioni"}}>{t("scala.inbox")}</Link>
       <CabInbox/>
       {sessions.length>15&&<input className="field max-w-sm" type="search" value={needle} onChange={e=>setNeedle(e.target.value)} placeholder={t("scala.meet")} aria-label={t("scala.meet")}/>}
       {(meetings.isPending||bodies.isPending) && <Loading/>}
@@ -51,7 +51,7 @@ export function CabDesk(){
           {b.secretary&&<span>{t("lavoro.governance.secretary")} · {b.secretary}</span>}
           <span>{t("lavoro.governance.quorum")} · {b.quorum_required}</span>
           {b.ratify_offsession && <><span>{t("rilasci.desk.ratify")}</span><DaRatificare bodyId={b.id} cab/></>}
-          {b.can_edit && <button className="self-start text-accent underline" onClick={()=>setEdit(b)}>{t("rilasci.desk.configure")}</button>}
+          {b.can_edit && <button className="touch-44 self-start text-accent underline" onClick={()=>setEdit(b)}>{t("rilasci.desk.configure")}</button>}
         </div>)}
       </section>
       {[pending,past].map(({items:group,controls},i)=><section key={i} className="flex flex-col gap-2">

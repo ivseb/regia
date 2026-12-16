@@ -41,7 +41,7 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
           {apps.map((a) => (
             <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="change-applicazione">
-              <Link to="/e/$key" params={{ key: a.key }} className="font-mono">{a.code || a.key}</Link>
+              <Link to="/e/$key" params={{ key: a.key }} className="touch-44 max-md:inline-flex max-md:items-center font-mono">{a.code || a.key}</Link>
               <span className="min-w-0 break-words">{a.title}</span>
               {canEdit && removing !== a.key && (
                 <button type="button" className="touch-44 text-[12.5px] text-muted underline" aria-label={t("change.apps.togliAria", { name: a.title })} onClick={() => setRemoving(a.key)}>

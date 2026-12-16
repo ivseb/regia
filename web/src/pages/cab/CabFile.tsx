@@ -29,8 +29,8 @@ export function CabInbox() {
     <strong>{t("rilasci.desk.inbox")}</strong>
     {page.controls}
     {page.items.map(x=><div key={x.meeting+x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
-      <Link to="/change/cab/fascicolo/$ref" params={{ref:x.key}}>{x.key} · {x.title}</Link>
-      <Link to="/change/cab/sedute/$id" params={{id:x.meeting}}>{x.body} · {fmtDateTime(x.at)}</Link>
+      <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/fascicolo/$ref" params={{ref:x.key}}>{x.key} · {x.title}</Link>
+      <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/sedute/$id" params={{id:x.meeting}}>{x.body} · {fmtDateTime(x.at)}</Link>
     </div>)}
   </section>;
 }
@@ -40,7 +40,7 @@ export function CabFile(){
   const t=useT();
   return <><PageHeader path={t("rilasci.desk.cab")} title={t("rilasci.desk.file") + " · " + ref}/>
     <div className="flex max-w-5xl flex-col gap-4 px-4 py-4 md:px-7">
-      <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
+      <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab">{t("rilasci.desk.cab")}</Link>
       <CabEvidence reference={ref}/>
     </div></>;
 }
@@ -61,7 +61,7 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
   const pending=c.conditions.filter(cond=>cond.status==="open");
   return <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-hair bg-sel/30 p-4 text-sm [overflow-wrap:anywhere]" data-testid="cab-evidence" data-version={x.version}>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      {!onVersion && <Link to="/e/$key" params={{key:c.key}} className="text-base font-bold">{c.key} · {c.title}</Link>}
+      {!onVersion && <Link to="/e/$key" params={{key:c.key}} className="touch-44 max-md:inline-flex max-md:items-center text-base font-bold">{c.key} · {c.title}</Link>}
       <span className="text-muted">{t("rilasci.desk.version")} <code>{x.version.slice(0,12)}</code></span>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
@@ -99,11 +99,11 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
           <span className={r.proofs.review || r.proofs.missing || r.proofs.blocked ? "text-flag" : "text-muted"}>{t("rilasci.desk.summary",{valid:r.proofs.valid,review:r.proofs.review,missing:r.proofs.missing,blocked:r.proofs.blocked})}
             {r.proofs.latest_at && " · "+fmtDateTime(r.proofs.latest_at)}</span>
         </>}
-        {releases && <Link to="/rilasci/$id" params={{id:r.id}} hash={r.planned ? undefined : "artifact-evidence"}>{t("rilasci.desk.original")}</Link>}
+        {releases && <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/rilasci/$id" params={{id:r.id}} hash={r.planned ? undefined : "artifact-evidence"}>{t("rilasci.desk.original")}</Link>}
       </div>)}
     </div>
     {x.sessions.map(m=><div key={m.meeting}>
-      <Link to="/change/cab/sedute/$id" params={{id:m.meeting}}>{m.body} · {fmtDateTime(m.at)}</Link>
+      <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/sedute/$id" params={{id:m.meeting}}>{m.body} · {fmtDateTime(m.at)}</Link>
       {m.version && <span> · {t("rilasci.desk.decided")} <code>{m.version.slice(0,12)}</code></span>}
     </div>)}
     {(c.meetings ?? []).filter(m=>m.note).map((m,i)=><div key={i}>{m.body} · {m.note}</div>)}
@@ -113,7 +113,7 @@ export function CabEvidence({reference,onVersion,decided=false}:{reference:strin
     <div className="flex flex-wrap items-center gap-2">
       {!decided && x.previous!==x.version && <button className="btn" disabled={review.isPending} onClick={()=>review.mutate(x.version)}>{t("rilasci.desk.review")}</button>}
       <button className="btn" disabled={q.isFetching} onClick={()=>q.refetch()}>{t("rilasci.desk.refresh")}</button>
-      {onVersion && <Link to="/change/cab/fascicolo/$ref" params={{ref:c.key}}>{t("rilasci.desk.file")}</Link>}
+      {onVersion && <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/fascicolo/$ref" params={{ref:c.key}}>{t("rilasci.desk.file")}</Link>}
     </div>
     <ErrorNote error={review.error}/>
   </section>;

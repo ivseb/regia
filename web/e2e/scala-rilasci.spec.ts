@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { login, call, apiAs, expectNoHorizontalScroll, uniq } from "./fixtures";
 
 test("la stessa change vista da chi chiede, chi decide e l’amministratore", async ({ page, browser, playwright, baseURL }) => {
@@ -34,6 +34,7 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   const registry = "/change/calendario?vista=registro";
   await page.goto(registry + "&filtro=miei&q=" + c.key);
   const mine = page.getByTestId("change-register");
+  await expect(mine).toContainText("creato da un collega");
   await mine.getByText(title, { exact: true }).click();
   const guide = page.getByTestId("change-guide");
   await expect(guide).toContainText("In attesa di autorizzazione");
@@ -69,4 +70,28 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   await expect(guide).toContainText("Autorizzazione registrata");
   await reviewer.close();
   await admin.req.dispose();
+});
+
+test("sul telefono si raggiungono il registro, la coda e il CAB con comandi di almeno 44 px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, "admin");
+  const touch = async (control: Locator) => {
+    await expect(control).toBeVisible();
+    // Misura il layout in pixel CSS senza le frazioni delle animazioni di ingresso.
+    const side = await control.evaluate((el: HTMLElement) => Math.min(el.offsetWidth, el.offsetHeight));
+    expect(side).toBeGreaterThanOrEqual(44);
+  };
+  for (const url of ["/rilasci", "/change/calendario"]) {
+    await page.goto(url);
+    const guide = page.getByTestId("delivery-guide");
+    await touch(guide.getByRole("link", { name: "Registro change" }));
+    await touch(guide.getByRole("link", { name: "Le mie decisioni" }));
+    await expectNoHorizontalScroll(page);
+  }
+  await page.goto("/change/cab");
+  const inbox = page.getByTestId("cab-desk").getByRole("link", { name: "Le mie decisioni" });
+  await touch(inbox);
+  await inbox.click();
+  await expect(page.getByTestId("change-register").getByRole("button", { name: "Devo decidere" })).toHaveAttribute("aria-pressed", "true");
+  await expectNoHorizontalScroll(page);
 });

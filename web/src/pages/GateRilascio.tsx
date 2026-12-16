@@ -101,8 +101,8 @@ export function GateDelRilascio({ coverage, showApp = false, summary = false }: 
               </p>
               <MotiviDelGate reasons={g.reasons.filter((r) => r.status === "fail")} />
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-                <Link to="/e/$key" params={{ key: g.application.key }} search={{ scheda: "gate" }} data-testid="gate-apri-pannello">{g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}</Link>
-                {canConfigure && <Link to="/configurazione/gate" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: nomeAmbiente(g.environment) })}</Link>}
+                <Link to="/e/$key" params={{ key: g.application.key }} search={{ scheda: "gate" }} className="touch-44 max-md:inline-flex max-md:items-center" data-testid="gate-apri-pannello">{g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}</Link>
+                {canConfigure && <Link to="/configurazione/gate" className="touch-44 max-md:inline-flex max-md:items-center" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: nomeAmbiente(g.environment) })}</Link>}
               </p>
             </div>
           ))}

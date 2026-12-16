@@ -19,6 +19,7 @@ export default {
   "scala.browse": "Find changes even without a window or a linked release.",
   "scala.all": "All",
   "scala.open": "Open",
+  "scala.creatorHint": "These are the changes you created. If you requested approval for a change created by a colleague, look under “All”.",
   "scala.mine": "Reported by me",
   "scala.history": "Closed",
   "scala.waiting": "Awaiting authorization",

@@ -662,7 +662,7 @@ function Title({ detail }: { detail: ElementDetail }) {
         {canEdit ? (
           <button
             type="button"
-            className={`-mx-1 px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
+            className={`max-md:min-h-11 -mx-1 px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
             title={t("lavoro.elementpage.editTitle")}
             onClick={() => {
               setDraft(detail.element.title);
@@ -1604,7 +1604,7 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
         </div>
       )}
       {n > LINKS_TOP_FOLD && (
-        <button type="button" className="self-start text-[12.5px] text-accent underline" aria-expanded={everything} onClick={() => setEverything(!everything)} data-testid="collegamenti-mostra-tutti">
+        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-expanded={everything} onClick={() => setEverything(!everything)} data-testid="collegamenti-mostra-tutti">
           {everything ? t("lavoro.elementpage.linksTopHide") : t("lavoro.elementpage.linksTopShow", { count: n })}
         </button>
       )}

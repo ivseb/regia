@@ -31,7 +31,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <p className="m-0 grow text-sm text-muted">{t("scala.request")}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {change}
-            <Link to="/change/calendario" search={{ vista: "registro" }} className="text-sm">
+            <Link to="/change/calendario" search={{ vista: "registro" }} className="touch-44 max-md:inline-flex max-md:items-center text-sm">
               {t("scala.register")}
             </Link>
           </div>
@@ -161,7 +161,7 @@ export function ChangeGuide({
           </button>
         )}
         {session && pathOn(me, "/change/cab") && (
-          <Link to="/change/cab/fascicolo/$ref" params={{ ref }}>
+          <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/fascicolo/$ref" params={{ ref }}>
             {t("rilasci.desk.file")}
           </Link>
         )}

@@ -79,10 +79,10 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
       />
       <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
-        <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
+        <Link to="/rilasci" className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         {d&&!newChange&&!planning&&<DeliveryGuide plan={<BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={()=>setPlanning(true)}/>} change={canCreate&&<BottoneNuovoChange onClick={()=>setNewChange(true)}/>}/>}
         {d?.can_plan&&planning&&<p className="m-0 text-muted">{t("scala.planNotice")}</p>}
-        <details><summary className="cursor-pointer text-sm text-accent">{t("ondata.rilasci.chi.titolo")}</summary><WhoCreates d={d}/></details>
+        <details><summary className="touch-44 cursor-pointer text-sm text-accent max-md:py-3">{t("ondata.rilasci.chi.titolo")}</summary><WhoCreates d={d}/></details>
         {canCreate && newChange && <NuovoChange onClose={() => setNewChange(false)} />}
         {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
@@ -97,7 +97,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           {d && d.items.length > 0 && <Table rows={d.items} />}
 
         </section>
-        <Link to="/devsecops/gate" className="self-start text-accent underline" data-testid="vai-decisioni-gate">{t("gate.decisioni.vaiPannello")}</Link>
+        <Link to="/devsecops/gate" className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline" data-testid="vai-decisioni-gate">{t("gate.decisioni.vaiPannello")}</Link>
       </div>
     </>
   );
@@ -192,7 +192,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
           {rows.map((r) => (
             <tr key={r.kind + r.id} className="border-b border-hair align-top">
               <td className="py-2 pr-3">
-                <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular">{r.version}</Link>
+                <Link to="/rilasci/$id" params={{ id: r.id }} className="touch-44 max-md:inline-flex max-md:items-center font-mono tabular">{r.version}</Link>
               </td>
               <td className="px-3 py-2">
                 {r.application ? (
@@ -217,7 +217,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
               <td className="px-3 py-2">
                 {r.change_number && r.change_number !== r.request_key && <span className="block font-mono text-[12.5px]">{r.change_number}</span>}
                 {r.request_key ? (
-                  <Link to="/e/$key" params={{ key: r.request_key }} className="no-underline">
+                  <Link to="/e/$key" params={{ key: r.request_key }} className="touch-44 max-md:inline-flex max-md:items-center no-underline">
                     {r.request_title} <span className="font-mono text-[12px] text-muted">· {r.request_key}</span>
                   </Link>
                 ) : (

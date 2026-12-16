@@ -76,7 +76,7 @@ export function NomeServizio({ name, app, title, origin }: { name: string; app: 
   return (
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
       {app ? (
-        <Link to="/devsecops/applicazioni/$key" params={{ key: app }} className="nome font-semibold [overflow-wrap:anywhere]" title={title ?? undefined}>{name}</Link>
+        <Link to="/devsecops/applicazioni/$key" params={{ key: app }} className="touch-44 max-md:inline-flex max-md:items-center nome font-semibold [overflow-wrap:anywhere]" title={title ?? undefined}>{name}</Link>
       ) : (
         <span className="font-semibold">{name}</span>
       )}

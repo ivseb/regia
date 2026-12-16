@@ -130,11 +130,11 @@ export function ChangeCalendarPage() {
           <SectionTitle
             aside={
               <span className="flex items-center gap-1">
-                <button className="btn px-2 py-0.5" aria-label={t("calendario.prevMonth")} onClick={() => step(-1)}>
+                <button className="btn touch-44 px-2 py-0.5" aria-label={t("calendario.prevMonth")} onClick={() => step(-1)}>
                   ←
                 </button>
                 <span className="w-32 text-center text-[13px] font-semibold capitalize">{fmtDate(month, { month: "long", year: "numeric" })}</span>
-                <button className="btn px-2 py-0.5" aria-label={t("calendario.nextMonth")} onClick={() => step(1)}>
+                <button className="btn touch-44 px-2 py-0.5" aria-label={t("calendario.nextMonth")} onClick={() => step(1)}>
                   →
                 </button>
               </span>
@@ -236,7 +236,7 @@ function AgendaList({ data, classLabel, conflicted }: { data: ChangeCalendar; cl
       at: m.scheduled_at,
       key: `m-${m.id}`,
       node: (
-        <button type="button" className="cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } })}>
+        <button type="button" className="touch-44 cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } })}>
           {m.body}
         </button>
       ),
@@ -249,7 +249,7 @@ function AgendaList({ data, classLabel, conflicted }: { data: ChangeCalendar; cl
             key: `r-${r.id}`,
             node: (
               <span>
-                <button type="button" className="cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/rilasci/$id", params: { id: r.id } })}>
+                <button type="button" className="touch-44 cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/rilasci/$id", params: { id: r.id } })}>
                   {t("rilasci.calendario.rilascio", { nome: r.name, versione: r.version })}
                 </button>{" "}
                 <span className="text-muted">· {r.finestra ? finestraTesto(r.finestra) : t("rilasci.calendario.senza_finestra")}{r.change ? ` · ${r.change}` : ""}</span>
@@ -263,7 +263,7 @@ function AgendaList({ data, classLabel, conflicted }: { data: ChangeCalendar; cl
       key: `c-${c.id}`,
       node: (
         <span>
-          <button type="button" className="cursor-pointer bg-transparent p-0 font-mono text-accent underline" onClick={() => nav({ to: "/e/$key", params: { key: c.key } })}>
+          <button type="button" className="touch-44 cursor-pointer bg-transparent p-0 font-mono text-accent underline" onClick={() => nav({ to: "/e/$key", params: { key: c.key } })}>
             {c.key}
           </button>{" "}
           {c.title} <span className="text-muted">· {classLabel(c.class)} · {c.phase}</span>
@@ -344,7 +344,7 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
               <span className="text-[12px] text-muted">{b.environments.length ? b.environments.join(", ") : t("calendario.allEnvs")}</span>
               <span className="text-[12px] text-muted">{b.source === "shared" ? t("calendario.sourceShared") : t("calendario.sourceRule")}</span>
               {canEdit && b.id && (
-                <button type="button" className="text-[12px] text-muted underline" disabled={remove.isPending} onClick={() => remove.mutate(b.id!)}>
+                <button type="button" className="touch-44 text-[12px] text-muted underline" disabled={remove.isPending} onClick={() => remove.mutate(b.id!)}>
                   {t("calendario.remove")}
                 </button>
               )}

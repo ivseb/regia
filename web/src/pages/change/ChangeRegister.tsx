@@ -55,7 +55,7 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
   const rows = items.data;
   return (
     <section className="flex max-w-6xl min-w-0 flex-col gap-3" data-testid="change-register">
-      <p className="m-0 text-muted">{t("scala.browse")}</p>
+      <p className="m-0 text-muted">{tab[0] === "miei" ? t("scala.creatorHint") : t("scala.browse")}</p>
       <div className="flex flex-wrap gap-2">
         {filters.map(([id, label]) => (
           <button
@@ -116,11 +116,11 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
                 </span>
               </div>
               {s.inline_decision || !pathOn(me, "/change/cab") ? (
-                <Link to="/e/$key" params={{ key: s.element_key }} search={{ scheda: "approvazioni" }}>
+                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/e/$key" params={{ key: s.element_key }} search={{ scheda: "approvazioni" }}>
                   {t("scala.read")}
                 </Link>
               ) : (
-                <Link to="/change/cab/fascicolo/$ref" params={{ ref: s.element_key }}>
+                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/fascicolo/$ref" params={{ ref: s.element_key }}>
                   {t("scala.board")}
                 </Link>
               )}

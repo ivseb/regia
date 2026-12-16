@@ -19,6 +19,7 @@ export default {
   "scala.browse": "Trova un intervento anche senza finestra o rilascio collegato.",
   "scala.all": "Tutti",
   "scala.open": "Aperti",
+  "scala.creatorHint": "Qui trovi i change che hai creato. Se hai chiesto l’autorizzazione per un change creato da un collega, cercalo in «Tutti».",
   "scala.mine": "Creati da me",
   "scala.history": "Conclusi",
   "scala.waiting": "In attesa di autorizzazione",
