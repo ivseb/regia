@@ -7,7 +7,7 @@ export default {
   "scala.scope.due": "Sedute da svolgere",
   "scala.scope.minutes": "Da verbalizzare",
   "scala.scope.archive": "Archivio delle sedute",
-  "scala.scope.decided": "{done} decisioni su {total}",
+  "scala.scope.decided": "Decisioni registrate · {done} su {total}",
   "scala.scope.held": "La seduta si è svolta. Verifica gli esiti e completa il verbale.",
   "scala.scope.scope": "Perimetro del change",
   "scala.scope.revision": "Revisione {n}",

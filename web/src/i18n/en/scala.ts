@@ -7,7 +7,7 @@ export default {
   "scala.scope.due": "Upcoming sessions",
   "scala.scope.minutes": "Awaiting minutes",
   "scala.scope.archive": "Meeting archive",
-  "scala.scope.decided": "{done} of {total} decisions",
+  "scala.scope.decided": "Decisions recorded · {done} of {total}",
   "scala.scope.held": "The meeting took place. Verify decisions and complete the minutes.",
   "scala.scope.scope": "Change scope",
   "scala.scope.revision": "Revision {n}",

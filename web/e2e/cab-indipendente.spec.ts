@@ -22,7 +22,10 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
   await page.goto("/change/cab");
   await expect(page.getByTestId("cab-desk")).toContainText(body.name);
   const held=page.getByRole("heading",{name:"Da verbalizzare",exact:true}).locator("..");
-  await expect(held.locator('a[href$="/'+meeting.id+'"]')).toBeVisible();
+  const row=held.locator('a[href$="/'+meeting.id+'"]');
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Decisioni registrate · 0 su 1");
+  await expect(held.getByRole("heading")).toHaveAccessibleDescription("1");
   await expect(page.getByRole("heading",{name:"Sedute da svolgere",exact:true}).locator("..").locator('a[href$="/'+meeting.id+'"]')).toHaveCount(0);
   await page.goto("/da-fare");
   await page.getByTestId("cab-inbox").getByRole("link",{name:/Calcolo premio/}).click();

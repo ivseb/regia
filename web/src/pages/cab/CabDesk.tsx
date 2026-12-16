@@ -27,13 +27,17 @@ export function CabDesk() {
   const [needle, setNeedle] = useState("");
   const matching = (m: (typeof sessions)[number]) =>
     [m.title, m.body, dayTime(m.scheduled_at)].join(" ").toLowerCase().includes(needle.trim().toLowerCase());
-  const pending = usePages(open.filter(matching), needle, 15);
-  const held = usePages(
-    sessions.filter((m) => m.status === "held" && matching(m)),
-    needle,
-    15,
-  );
-  const past = usePages(closed.reverse().filter(matching), needle, 15);
+  const upcoming = open.filter(matching);
+  const toRecord = sessions.filter((m) => m.status === "held" && matching(m));
+  const history = closed.reverse().filter(matching);
+  const pending = usePages(upcoming, needle, 15);
+  const held = usePages(toRecord, needle, 15);
+  const past = usePages(history, needle, 15);
+  const groups = [
+    { ...pending, title: t("scala.scope.due"), count: upcoming.length, hint: undefined },
+    { ...held, title: t("scala.scope.minutes"), count: toRecord.length, hint: t("scala.scope.held") },
+    { ...past, title: t("scala.scope.archive"), count: history.length, hint: undefined },
+  ];
   return (
     <CabContext.Provider value={true}>
       <PageHeader path={t("rilasci.desk.change")} title={t("rilasci.desk.cab")} />
@@ -106,10 +110,13 @@ export function CabDesk() {
             </div>
           ))}
         </section>
-        {[pending, held, past].map(({ items: group, controls }, i) => (
-          <section key={i} className="flex flex-col gap-2">
-            <h2>{t(i === 0 ? "scala.scope.due" : i === 1 ? "scala.scope.minutes" : "scala.scope.archive")}</h2>
-            {i === 1 && group.length > 0 && <p className="m-0 text-sm text-muted">{t("scala.scope.held")}</p>}
+        {groups.map(({ items: group, controls, title, count, hint }, i) => (
+          <section key={i} className="flex min-w-0 flex-col gap-2">
+            <h2 className="m-0 flex items-center gap-2 text-[17px] font-semibold" aria-label={title} aria-describedby={`cab-conta-${i}`}>
+              {title}
+              <span id={`cab-conta-${i}`} className="rounded-full bg-sel px-2 py-0.5 text-sm tabular">{count}</span>
+            </h2>
+            {hint && count > 0 && <p className="m-0 text-sm text-muted">{hint}</p>}
             {controls}
             {!group.length && <span className="text-muted">{t("rilasci.desk.noMeetings")}</span>}
             {group.map((m) => (
@@ -119,12 +126,14 @@ export function CabDesk() {
                 to="/change/cab/sedute/$id"
                 params={{ id: m.id }}
               >
-                <span>
-                  {m.body} · {m.title || dayTime(m.scheduled_at)}
+                <span className="min-w-0 font-semibold">
+                  {!m.title || m.title === m.body || m.title.startsWith(`${m.body} `) || m.title.startsWith(`${m.body}:`)
+                    ? m.title || m.body
+                    : `${m.body} · ${m.title}`}
                 </span>
-                <span>
-                  {dayTime(m.scheduled_at)} · {t(`lavoro.governance.status.${m.status}`)} ·{" "}
-                  {t("scala.scope.decided", { done: m.decided, total: m.items })}
+                <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+                  <span>{dayTime(m.scheduled_at)} · {t(`lavoro.governance.status.${m.status}`)}</span>
+                  <span>{t("scala.scope.decided", { done: m.decided, total: m.items })}</span>
                 </span>
               </Link>
             ))}
