@@ -391,7 +391,7 @@ function BudgetPanel(props: {
               step={step}
               value={budget ?? 0}
               onChange={(e) => props.onBudget(Number(e.target.value))}
-              className="w-full accent-[var(--accent)]"
+              className="w-full accent-[var(--accent)] max-md:min-h-11"
             />
             <span className="flex justify-between text-[11.5px] text-muted tabular">
               <span>0</span>

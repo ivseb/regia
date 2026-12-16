@@ -991,7 +991,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
         </>
       )}
       <form
-        className="flex gap-2"
+        className="flex min-w-0 flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault();
           if (ref.trim()) add.mutate(ref.trim());
@@ -1009,7 +1009,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
           onChange={setRef}
           data-testid="punto-seduta"
         />
-        <button className="btn" disabled={add.isPending || !ref.trim()}>
+        <button className="btn shrink-0" disabled={add.isPending || !ref.trim()}>
           {t("lavoro.governance.addItem")}
         </button>
       </form>

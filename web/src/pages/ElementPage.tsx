@@ -366,9 +366,9 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {active !== "sintesi" && !req && !project && <Description detail={d} />}
           {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
           <CriteriInVista detail={d} />
-          {/* Nella richiesta, fuori dalla Sintesi, l'assistente sta in fondo: prima ciò che la scheda mostra. Resta lo
+          {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
-          <CardAssistantGate detail={d} onTab={onTab} className={req && active !== "sintesi" ? "order-last" : ""} />
+          <CardAssistantGate detail={d} onTab={onTab} className={req && active !== "sintesi" ? "order-last" : req && decideHere ? "max-md:order-last" : ""} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
           {d.element.type === "epic" && d.element.key && (
             <Suspense fallback={null}>

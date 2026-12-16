@@ -312,11 +312,11 @@
    delle celle di calendari, diagrammi, editor e assi temporali. */
 @media (max-width: 767px), (pointer: coarse) {
   :is(main, [role="dialog"], [role="menu"]) :is(
-    button.underline, button.text-left, button.text-accent, button.btn, button.cursor-help,
+    button.underline, button.text-left, button.text-accent, button.cursor-help,
     button[role="menuitem"], button[role="tab"], button[role="radio"], button.border,
     details > summary, nav > a, a.block.underline, li > a.flex, li > a.block, .ux-key > a,
     :is(.flex,.grid,.inline-flex) > a, :is(.flex,.inline-flex) > button:not([class*="size-"])
-  ):not(:where(.touch-44,.absolute,.sr-only,[contenteditable] *,[role="grid"] *,svg *,[class*="gantt"] *,.react-flow *)) {
+  ):not(:where(.btn,.touch-44,.absolute,.sr-only,[contenteditable] *,[role="grid"] *,svg *,[class*="gantt"] *,.react-flow *)) {
     min-block-size: 44px;
     min-inline-size: min(32px, 100%);
   }

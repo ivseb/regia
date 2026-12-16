@@ -336,15 +336,15 @@ function SettingsEditor({ c }: { c: Config }) {
                 />
                 {c.can_edit && (
                   <span className="flex shrink-0 gap-2 text-[12px]">
-                    <button type="button" aria-label={t("configurazione.risk.up")} className="text-muted hover:text-fg" onClick={() => move(i, -1)}>
+                    <button type="button" aria-label={t("configurazione.risk.up")} className="touch-44 text-muted hover:text-fg" onClick={() => move(i, -1)}>
                       ↑
                     </button>
-                    <button type="button" aria-label={t("configurazione.risk.giu")} className="text-muted hover:text-fg" onClick={() => move(i, 1)}>
+                    <button type="button" aria-label={t("configurazione.risk.giu")} className="touch-44 text-muted hover:text-fg" onClick={() => move(i, 1)}>
                       ↓
                     </button>
                     <button
                       type="button"
-                      className="text-muted underline hover:text-danger"
+                      className="touch-44 text-muted underline hover:text-danger"
                       onClick={() => setS({ ...s, register_columns: s.register_columns.filter((_, j) => j !== i) })}
                     >
                       {t("configurazione.common.togli2")}
