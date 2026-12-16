@@ -8,9 +8,8 @@ import (
 	"testing"
 )
 
-// Permessi separati per requisiti e DevSecOps (configurazione delegata, terza ondata):
-// requirements.admin e devsecops.admin si danno da soli, e chi aveva process.admin o
-// architecture.write non perde nulla, anche con un token limitato.
+// process.admin comprende requirements.admin. La configurazione DevSecOps
+// richiede una delega distinta dal catalogo, anche con un token limitato.
 func TestPermessiSeparati(t *testing.T) {
 	e := newAdminEnv(t)
 	pa := e.createMember("processi", "process_admin")
@@ -35,6 +34,19 @@ func TestPermessiSeparati(t *testing.T) {
 	}
 	if p := perms(req); slices.Contains(p, "process.admin") {
 		t.Fatalf("requirements.admin non porta process.admin: %v", p)
+	}
+
+	// Leggere gli esiti delle pipeline non concede accesso ai dettagli delle CVE.
+	for _, profile := range []struct {
+		member   *user
+		exposure int
+	}{
+		{e.admin, http.StatusOK}, {dso, http.StatusOK}, {arch, http.StatusOK},
+		{pa, http.StatusForbidden}, {req, http.StatusForbidden}, {viewer, http.StatusForbidden},
+	} {
+		profile.member.do("GET", "/api/v1/devsecops/pipelines", nil, http.StatusOK)
+		profile.member.do("GET", "/api/v1/devsecops/delivery-summary", nil, http.StatusOK)
+		profile.member.do("GET", "/api/v1/devsecops/vuln/exposure", nil, profile.exposure)
 	}
 
 	// Requisiti: modifica chi ha requirements.admin (anche per implicazione), non gli altri.

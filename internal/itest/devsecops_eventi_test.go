@@ -57,8 +57,11 @@ func TestDevsecopsEventiPipeline(t *testing.T) {
 	}
 	// same: l'evento è giusto ma non cambia niente, perché ripetuto o più vecchio di quello che c'è.
 	const ok, same, bad = http.StatusAccepted, http.StatusOK, http.StatusUnprocessableEntity
+	// Il reinvio deve conservare l'istante dell'evento anche se fra le due
+	// richieste cambia il secondo. Una nuova scanned_at identifica un'altra scansione.
+	baseTime := time.Now().UTC()
 	at := func(hours float64) string {
-		return time.Now().UTC().Add(-time.Duration(hours * float64(time.Hour))).Format(time.RFC3339)
+		return baseTime.Add(-time.Duration(hours * float64(time.Hour))).Format(time.RFC3339)
 	}
 	rows := func() map[string]map[string]any {
 		out := map[string]map[string]any{}

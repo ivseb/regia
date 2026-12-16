@@ -2,11 +2,9 @@ package rbac
 
 import "slices"
 
-// Implied sono i permessi che un permesso porta con sé. Servono alla compatibilità quando un
-// potere esce da un permesso più ampio e diventa un permesso a sé: chi aveva il permesso di
-// prima non perde nulla (process.admin ⇒ requirements.admin, architecture.write ⇒
-// devsecops.admin). Si applicano in un solo punto, Expand, quando si calcolano i permessi del
-// membro e quelli di un token.
+// Implied raccoglie i permessi impliciti, per esempio process.admin ⇒ requirements.admin.
+// Expand applica le stesse regole ai membri e ai token. La configurazione DevSecOps
+// resta separata dalla modifica del catalogo di architettura.
 var Implied = map[string][]string{}
 
 // Expand restituisce i permessi con quelli implicati, senza doppioni. "*" resta "*".
