@@ -96,3 +96,36 @@ func TestChangeScopeServices(t *testing.T) {
 		t.Fatal("build diversa")
 	}
 }
+
+func TestChangeScopeVersionFromPipeline(t *testing.T) {
+	e := newChgEnv(t, "scopeauto")
+	const key = "CHG-W-1"
+	scope := func() map[string]any {
+		return chgObj(e.admin.do("GET", "/api/v1/changes/"+key, nil, 200)["scope"])
+	}
+	e.admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": map[string]any{"phases": []string{}, "require_change": true}}}}, 200)
+	// Approvato il perimetro applicativo prima che la pipeline produca la versione.
+	e.release("collaudo", "1.0.0", key)
+	s := scope()
+	if s["review"] != nil || chgObj(chgList(s["targets"])[0])["version"] != "1.0.0" {
+		t.Fatalf("prima versione %v", s)
+	}
+	h := chgObj(chgList(s["history"])[0])
+	if chgObj(chgList(h["targets"])[0])["version"] != nil {
+		t.Fatal("la versione arrivata dopo la firma ha alterato lo storico")
+	}
+	if st, msg := e.gate(key); st != "pass" {
+		t.Fatal(msg)
+	}
+	r := e.admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL", "service": "polizze-core", "environment": "prod", "version": "1.0.1", "change": key}, 200)
+	if r["result"] != "fail" {
+		t.Fatal("il gate ha accettato una versione diversa da quella fissata")
+	}
+	if scope()["review"] != nil {
+		t.Fatal("la sola simulazione ha invalidato la decisione")
+	}
+	e.release("collaudo", "1.0.1", key)
+	if scope()["review"] != "version" {
+		t.Fatal("la pubblicazione della nuova versione non ha riaperto il controllo")
+	}
+}

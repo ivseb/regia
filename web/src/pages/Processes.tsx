@@ -769,7 +769,7 @@ function Versions({ proc, selected, onSelect, onRestored }: { proc: ProcessInfo;
             {proc.versions.map((v) => (
               <tr key={v.id} className={`border-b border-hair ${v.number === selected ? "bg-sel" : ""}`}>
                 <td className="w-16 py-2 pr-3">
-                  <button className="font-mono text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onSelect(v.number)}>
+                  <button className="touch-44 whitespace-nowrap font-mono text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onSelect(v.number)}>
                     v{v.number}
                   </button>
                 </td>

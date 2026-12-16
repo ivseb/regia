@@ -649,7 +649,7 @@ function Notes({ d }: { d: ReleaseDetail }) {
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-[12.5px]">
               <span className="text-muted">{t("rilasci.business.indicazioni")}</span>
-              <input value={hint} maxLength={500} onChange={(e) => setHint(e.target.value)} placeholder={t("rilasci.business.esempio")} />
+              <input className="field min-w-0" value={hint} maxLength={500} onChange={(e) => setHint(e.target.value)} placeholder={t("rilasci.business.esempio")} />
             </label>
             <button type="button" className="btn" disabled={rewrite.isPending} onClick={() => rewrite.mutate()}>
               {rewrite.isPending ? t("rilasci.business.in_corso") : t("rilasci.business.riscrivi")}

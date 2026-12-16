@@ -320,6 +320,7 @@
     min-block-size: 44px;
     min-inline-size: min(32px, 100%);
   }
+  :is(main,[role="dialog"]) th > button.label,
   :is(main,[role="dialog"]) :is(td,th,.grid) > button.underline {
     min-inline-size: 32px;
   }

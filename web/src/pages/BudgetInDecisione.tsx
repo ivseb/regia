@@ -54,7 +54,7 @@ function ImportoApprovato({ stepId, review }: { stepId: string; review: BudgetRe
         <input
           id={inputId}
           inputMode="decimal"
-          className="w-40 border border-rule bg-bg px-2 py-1 text-right font-mono"
+          className="w-40 border border-rule bg-bg px-2 py-1 text-right font-mono max-md:min-h-11"
           value={text}
           placeholder={centsToInput(presented)}
           aria-describedby={`${inputId}-h`}

@@ -383,9 +383,9 @@ function Values({ values, suggestions, onChange }: { values: string[]; suggestio
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div className="flex flex-wrap gap-1">
         {values.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 border border-rule px-1.5 py-0.5 text-[12.5px]">
-            {v}
-            <button type="button" className="text-muted hover:text-danger" aria-label={t("configurazione.common.removeNamed", { name: v })} onClick={() => onChange(values.filter((x) => x !== v))}>
+          <span key={v} className="inline-flex min-w-0 max-w-full items-center gap-1 border border-rule px-1.5 py-0.5 text-[12.5px]">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{v}</span>
+            <button type="button" className="touch-44 shrink-0 text-muted hover:text-danger" aria-label={t("configurazione.common.removeNamed", { name: v })} onClick={() => onChange(values.filter((x) => x !== v))}>
               ×
             </button>
           </span>

@@ -408,7 +408,7 @@ function CsvImport({ existing, onApply, onClose }: { existing: string[]; onApply
       </p>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.catalogEditor.csvFile")}</span>
-        <input type="file" accept=".csv,text/csv,text/plain" className="text-[12.5px]" onChange={(e) => e.target.files?.[0]?.text().then(setText)} />
+        <input type="file" accept=".csv,text/csv,text/plain" className="min-w-0 max-w-full text-[12.5px] max-md:min-h-11 max-md:file:min-h-11" onChange={(e) => e.target.files?.[0]?.text().then(setText)} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.catalogEditor.csvText")}</span>
