@@ -56,6 +56,8 @@ export default {
   "scala.apps": "Applicazioni",
   "scala.rollback": "Ripristino",
   "scala.more": "Altre {n} voci. Affina la ricerca oppure mostra le successive.",
+  "scala.findProject": "Cerca progetto per titolo o codice",
+  "scala.findRequest": "Cerca richiesta per titolo o codice",
   "scala.narrow": "Filtra i risultati",
   "scala.scopeHint": "Indica versione, ambiente, data e contenuti. Potrai completare il piano in seguito.",
   "scala.recheck": "Decisione in corso. Controlla le persone indicate nelle approvazioni.",

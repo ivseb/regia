@@ -158,6 +158,12 @@ test("mappa dei semafori del portafoglio con i filtri e roadmap di portafoglio c
   // La roadmap di portafoglio mostra i progetti accanto alle richieste.
   await page.goto("/roadmap");
   const projects = page.getByTestId("roadmap-progetti");
+  // Le date possono collocare i due progetti su pagine diverse. La ricerca copre l’intero portafoglio.
+  const search = projects.getByRole("searchbox", { name: "Cerca progetto per titolo o codice" });
+  await search.fill(ok.key);
+  await expect(projects).toContainText(ok.key);
+  await expect(projects).not.toContainText(late.key);
+  await search.fill(label);
   await expect(projects).toContainText(late.key);
   await expect(projects).toContainText(ok.key);
   await expect(page.getByText("Richieste non ancora diventate progetto")).toBeVisible();

@@ -38,8 +38,8 @@ export function Roadmap() {
   const all = (rm.data?.items ?? []).filter((r) => !onlyRegulatory || r.is_mandatory || r.regulatory_deadline);
   const items = projectsOn ? all.filter((r) => !r.in_project) : all;
   const merged = all.length - items.length;
-  const roadmap=useFilteredPages(projects,v=>[v.title,v.key],30);
-  const slice=useFilteredPages(items,r=>[r.title,r.key],35);
+  const roadmap = useFilteredPages(projects, (v) => [v.title, v.key], { size: 30, searchLabel: t("scala.findProject") });
+  const slice = useFilteredPages(items, (r) => [r.title, r.key], { size: 35, searchLabel: t("scala.findRequest") });
   return (
     <>
       <PageHeader
@@ -79,7 +79,8 @@ export function Roadmap() {
               <p className="m-0 text-[13px] text-muted">{t("progetti.passo6.roadmap.noProjects")}</p>
             ) : (
               <Suspense fallback={null}>
-                {roadmap.controls}<ProjectsRoadmap projects={roadmap.items} />
+                {roadmap.controls}
+                {roadmap.items.length > 0 && <ProjectsRoadmap projects={roadmap.items} />}
               </Suspense>
             )}
           </section>

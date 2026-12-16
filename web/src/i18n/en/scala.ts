@@ -56,6 +56,8 @@ export default {
   "scala.apps": "Applications",
   "scala.rollback": "Rollback",
   "scala.more": "{n} more items. Refine the search or show more.",
+  "scala.findProject": "Find project by title or key",
+  "scala.findRequest": "Find request by title or key",
   "scala.narrow": "Filter results",
   "scala.scopeHint": "Set version, environment, date and scope. You can finish the plan later.",
   "scala.recheck": "Decision in progress. See the approval steps for participants.",

@@ -37,8 +37,9 @@ export function usePages<T>(rows: readonly T[], key: string, size = 25, focus = 
   };
 }
 
-export function useFilteredPages<T>(rows: readonly T[], describe: (item: T) => unknown[], size = 25, focus = -1, reset = "") {
+export function useFilteredPages<T>(rows: readonly T[], describe: (item: T) => unknown[], limit: number | { size: number; searchLabel: string } = 25, focus = -1, reset = "") {
   const t = useT();
+  const { size, searchLabel } = typeof limit === "number" ? { size: limit, searchLabel: "" } : limit;
   const [value, setValue] = useState({ reset, word: "" });
   const word = value.reset === reset ? value.word : "";
   const setWord = (word: string) => setValue({ reset, word });
@@ -48,13 +49,13 @@ export function useFilteredPages<T>(rows: readonly T[], describe: (item: T) => u
   return {
     ...paged,
     controls:
-      rows.length > size || word ? (
+      (searchLabel && rows.length > 0) || rows.length > size || word ? (
         <div className="flex flex-wrap items-center gap-2 py-2">
           <input
             type="search"
             className="field max-w-xs"
-            aria-label={t("scala.narrow")}
-            placeholder={t("scala.narrow")}
+            aria-label={searchLabel || t("scala.narrow")}
+            placeholder={searchLabel || t("scala.narrow")}
             value={word}
             onChange={(e) => setWord(e.target.value)}
           />
