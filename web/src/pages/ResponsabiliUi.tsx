@@ -58,7 +58,7 @@ const AREA_HOME: Record<ConfigArea, string> = {
 };
 
 /** Per un oggetto, la pagina in cui si modifica (dove la rotta lo permette). */
-function objectLink(area: ConfigArea, kind: string, key: string): { to: string; params?: Record<string, string> } {
+export function objectLink(area: ConfigArea, kind: string, key: string): { to: string; params?: Record<string, string> } {
   if (area === "processes" && kind === "process") return { to: "/processi/$key", params: { key } };
   return { to: AREA_HOME[area] };
 }

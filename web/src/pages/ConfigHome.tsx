@@ -8,6 +8,7 @@ import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
 import { cercaDomande, cosaFare } from "../casa/domande";
+import { LaunchTasks } from "./LaunchTasks";
 import { MyAreas } from "./ResponsabiliUi";
 import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
 
@@ -96,6 +97,7 @@ export function ConfigHome() {
         {!cerca && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
+          {admin && <Link className="btn justify-self-start" to="/configurazione/avvio" search={{ tab: "guida" }}>{t("guidaAvvio.openGuide")}</Link>}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
             {admin && (
               <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-avvio">
@@ -120,6 +122,7 @@ export function ConfigHome() {
               </div>
             </nav>
           )}
+          {!admin && !!me.data?.active_tenant?.config?.length && <LaunchTasks />}
           <MyAreas />
           </div>
           {domande.length > 0 && (

@@ -1,3 +1,4 @@
+import { LaunchTasks } from "./LaunchTasks";
 import { LaunchProcesses } from "./LaunchProcesses";
 import { LaunchPeople } from "./LaunchPeople";
 import { useState, type ReactNode } from "react";
@@ -63,7 +64,7 @@ function Wizard({initial,models}:{initial:LaunchDraft;models:Models}){
   {step===1&&<ModulePlan plan={plan} models={models}/>}
   {step===2&&<LaunchPeople draft={draft}/>}
   {step===3&&<LaunchProcesses plan={plan}/>}
-  {step===4&&<a href="/configurazione/persone?tab=responsabili">{t("guidaAvvio.delegates")}</a>}
+  {step===4&&<LaunchTasks admin/>}
   {step===5&&<a href="/configurazione/avvio?tab=passi">{t("guidaAvvio.checks")}</a>}
   <div className="flex flex-wrap justify-between gap-2 border-t border-hair pt-4">
    <button className="btn" disabled={pending||step===0} onClick={()=>update({step:step-1})}>{t("guidaAvvio.back")}</button>
