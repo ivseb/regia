@@ -23,4 +23,4 @@ Con «campione» si copiano fino a 6 elementi per tipo, solo dei tipi senza este
 Codici `validation.sandbox.*` (`errors-prova.ts`): `not_linked`, `exists`, `in_sandbox`, `slug_taken`, `nothing_selected`, `item_unknown`, `dependency`.
 
 ## Prova
-`internal/itest/prova_test.go` (crea, cambia processo, campo, tipo, organo e gate nella prova, il principale non cambia, diff, promozione selettiva, audit, nessuna fuga, ricrea) e `web/e2e/ondata3-prova.spec.ts` (tenant `prova`, account `prova@demo.test`, creato da `scripts/dev-seed.sh`).
+`internal/itest/prova_test.go` (crea, cambia processo, campo, tipo, organo e gate nella prova, il principale non cambia, diff, promozione selettiva, audit, nessuna fuga, ricrea) e `web/e2e/governance/ondata3-prova.spec.ts` (tenant `prova`, account `prova@demo.test`, creato da `scripts/dev-seed.sh`).

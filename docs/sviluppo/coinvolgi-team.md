@@ -20,4 +20,4 @@ Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area az
 
 **Testi**: `configurazione-coinvolgi.ts` e `errors-coinvolgi.ts` (it/en); testi del server (questionario, nome della regola) in `internal/api/coinvolgi.go`, nella lingua di chi conferma.
 
-**Test**: `internal/itest/coinvolgi_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/semplicita-coinvolgi.spec.ts`.
+**Test**: `internal/itest/coinvolgi_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/demand/semplicita-coinvolgi.spec.ts`.

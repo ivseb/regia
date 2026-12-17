@@ -25,4 +25,4 @@ Configurare un processo senza sapere come, e niente più JSON o sintassi nelle s
 
 ## Test
 
-`web/test/processiGuidati.test.ts` (modello), `internal/itest/process_editor_test.go` (priorità obbligatoria), `web/e2e/ondata3-processi.spec.ts` (percorsi e 375 px).
+`web/test/processiGuidati.test.ts` (modello), `internal/itest/process_editor_test.go` (priorità obbligatoria), `web/e2e/configurazione/ondata3-processi.spec.ts` (percorsi e 375 px).

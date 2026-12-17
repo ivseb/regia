@@ -16,4 +16,4 @@ Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu Â
 
 **Interfaccia**: `web/src/pages/Privacy.tsx` (pagina, home, violazioni, flussi), `PrivacyRegister.tsx` (registro, scheda, DPIA), `privacy-ui.tsx`; testi in `i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts`, `errors-privacy.ts`. Telefono prima: una colonna, bersagli da 44 px.
 
-**Test**: `internal/itest/ondata3_dpo_test.go` (trattamento, DPIA, violazioni, flussi, CSV, RLS tra tenant) e `web/e2e/ondata3-dpo.spec.ts`.
+**Test**: `internal/itest/ondata3_dpo_test.go` (trattamento, DPIA, violazioni, flussi, CSV, RLS tra tenant) e `web/e2e/governance/ondata3-dpo.spec.ts`.

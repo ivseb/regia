@@ -184,7 +184,7 @@ Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il
   - Crea `code_quality`, con RLS: una riga per progetto associato (`repository_id` → `connector_repositories`), sovrascritta a ogni lettura. Stato del gate (`ok`, `warn`, `error`, `none`), `conditions` in jsonb, metriche (bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni, righe), rating A-E, `analysis_at`, `url`, `branch`.
   - L'applicazione non si copia: è quella confermata in `connector_repositories`, così un cambio di associazione vale subito.
   - Per i progetti riusa `connector_repositories`: `external_id` e `full_name` = chiave del progetto, `description` `project`, `service_name` con prefisso `sonar:`, `last_error` per l'errore dell'ultima lettura del progetto.
-- **Test:** `go test ./internal/itest -run Sonar` e i package `connectors/sonar/...`; e2e `web/e2e/sonar.spec.ts`.
+- **Test:** `go test ./internal/itest -run Sonar` e i package `connectors/sonar/...`; e2e `web/e2e/devsecops/sonar.spec.ts`.
 - **Codice:**
   - `connectors/sonar/sonarapi`: client con la sola libreria standard.
     - Token come `Authorization: Bearer`; a un 401 riprova una volta come utente di Basic (SonarQube 9.x) e lo ricorda (`Basic()`).

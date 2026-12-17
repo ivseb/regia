@@ -7,7 +7,7 @@ Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne
 - **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/middleware.go` (lo imposta per sessione e token), `internal/api/swr.go` (`confClass`, chiave delle cache).
 - **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements.go`); il dettaglio dell'elemento porta `confidential`.
 - **Interfaccia:** `web/src/pages/Riservatezza.tsx` (sezione «Riservatezza»), `web/src/riservatezza.tsx` (etichetta e segno), `web/src/riservatezzaApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
-- **Test:** `internal/itest/riservatezza_test.go`, `web/e2e/riservatezza.spec.ts`.
+- **Test:** `internal/itest/riservatezza_test.go`, `web/e2e/accessi/riservatezza.spec.ts`.
 - Guida per chi usa Regia: `docs/riservatezza.md`.
 
 ## Chi vede una richiesta riservata

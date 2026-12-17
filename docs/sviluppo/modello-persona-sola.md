@@ -57,4 +57,4 @@ archiviano), campi, processi (una nuova versione ciascuno), team e board.
   modello la creazione di una Story fallisce (tipo archiviato). Idea non è nel dialogo. Lo sistema il lavoro su
   `web/src/pages/Board.tsx` e sul work management.
 - `engine.UpdateType` rifiuta ancora di archiviare i tipi di sistema, per questo l'archiviazione è un update diretto.
-- Prova: `internal/itest/modello_persona_test.go` e `web/e2e/modello-persona.spec.ts`.
+- Prova: `internal/itest/modello_persona_test.go` e `web/e2e/accessi/modello-persona.spec.ts`.

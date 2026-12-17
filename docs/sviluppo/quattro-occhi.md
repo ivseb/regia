@@ -93,7 +93,7 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 
 - `internal/itest/quattro_occhi_test.go` (`go test -run QuattroOcchi ./internal/itest/`): proposta di un responsabile con il valore ancora vecchio, il proponente non approva, un estraneo non vede né decide, «Da fare» e avviso del secondo responsabile, approvazione e valore nuovo, rifiuto con motivazione, ritiro, proposta superata (409), audit «senza seconda approvazione», elenco delle voci sensibili solo da `tenant.admin`, voce non sensibile applicata subito.
 - Aggiornati perché ora una modifica sensibile di un non amministratore è una proposta: `chi_approva_test.go`, `responsabili_iter_test.go`, `responsabili_test.go`, `process_test.go`, `versioni_vigore_test.go`, `grc_rischi_test.go`, `grc_conformita_test.go` e l'e2e `chi-approva.spec.ts`.
-- `web/test/quattro-occhi.test.ts`, `web/e2e/quattro-occhi.spec.ts` (proposta, «Da fare» dell'altro responsabile, approvazione, telefono a 375 px).
+- `web/test/quattro-occhi.test.ts`, `web/e2e/governance/quattro-occhi.spec.ts` (proposta, «Da fare» dell'altro responsabile, approvazione, telefono a 375 px).
 
 ## Limiti noti
 

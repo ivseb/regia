@@ -93,4 +93,4 @@ Dove si usa: scheda «Chi approva» di `Processes.tsx` (`?vista=chi-approva&poli
 
 - `internal/itest/chi_approva_test.go` (`go test -run ChiApprova ./internal/itest/`): elenco con il «dove», errori di validazione, anteprima con le approvazioni aperte, salvataggio con versione, storico e audit, 409, una richiesta aperta prima della modifica che chiude con gli esiti di prima, permessi d'area, creazione dell'accettazione dei rischi.
 - `web/test/chi-approva.test.ts`: etichette delle soglie, «Aggiungi una soglia», frasi dell'anteprima.
-- `web/e2e/chi-approva.spec.ts`: budget modificato da chi gestisce la finanza (anteprima, storico, ritorno com'era), scheda del processo, sola lettura, documenti e gate, telefono.
+- `web/e2e/demand/chi-approva.spec.ts`: budget modificato da chi gestisce la finanza (anteprima, storico, ritorno com'era), scheda del processo, sola lettura, documenti e gate, telefono.

@@ -75,7 +75,7 @@ Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`ChiApprova
 
 - `internal/platform/audit`: `TestOgniAzioneHaLEtichetta`, `TestOgniAzioneHaUnArea`, `TestAreaOf`.
 - `internal/itest/registro_config_test.go`: il responsabile di un processo legge le sue modifiche (chi, payload, ordine, limite) e non quelle di un altro (403); 403 per area intera, altra area e chi non configura; filtro per area di `/audit`; 400 per dati sbagliati.
-- `web/e2e/registro-config.spec.ts`: frase nel registro, filtro per area, riquadro nella pagina del processo (con e senza link al registro) e telefono a 375 px.
+- `web/e2e/configurazione/registro-config.spec.ts`: frase nel registro, filtro per area, riquadro nella pagina del processo (con e senza link al registro) e telefono a 375 px.
 
 ## Lacune note
 

@@ -171,4 +171,4 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 - `go test ./internal/itest -run GestioneTestMigrazione` (migrazione completa contro il finto ALM, ripetizione, annullamento, certificazione con lo storico);
 - `go test ./internal/itest -run GestioneTestRegressione` (regressione per rischio con e senza AI, decisioni, resa);
 - `go test ./internal/modules/testmgmt`;
-- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/test-management-alm.spec.ts e2e/test-regressione.spec.ts e2e/lingua-configurazione.spec.ts`.
+- `cd web && pnpm e2e e2e/delivery/test-management.spec.ts e2e/delivery/test-management-alm.spec.ts e2e/delivery/test-regressione.spec.ts e2e/interfaccia/lingua-configurazione.spec.ts`.

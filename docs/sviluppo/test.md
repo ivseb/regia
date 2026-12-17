@@ -33,7 +33,7 @@ Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@
 make e2e                                 # ricompila frontend e binario, poi esegue tutti i test
 # oppure a mano: make web build && cd web && pnpm e2e
 cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con il binario già compilato
-pnpm e2e e2e/board.spec.ts                # un solo file
+pnpm e2e e2e/lavoro/board.spec.ts                # un solo file
 pnpm e2e --grep-invert @leggibilita --shard=1/4  # primo job funzionale della CI
 pnpm e2e:readability                      # leggibilità su tutti i moduli
 pnpm e2e --headed --workers=1             # per guardarli

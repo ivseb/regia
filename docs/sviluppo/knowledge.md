@@ -31,7 +31,7 @@ Preferiti e pagine recenti sono locali al browser e alla persona. Si conservano 
 
 La pagina e il fascicolo generano i file nel browser. `documentFile.ts` legge il contenuto preparato per l’esportazione e carica su richiesta `pdfmake` oppure `docx`. Il generatore riusa la versione scelta e la visibilità del fascicolo. Le immagini incorporate provengono dagli allegati accessibili. Se non è possibile ottenere un’immagine, l’esportazione segnala l’errore. I file allegati separatamente restano disponibili con l’opzione dedicata nell’archivio Markdown. La copia Word è modificabile e non certifica le modifiche successive al download.
 
-Le prove di regressione sono in `internal/itest/knowledge_test.go`, `web/e2e/ricerca-documenti.spec.ts` e `web/e2e/piano-documentale.spec.ts`.
+Le prove di regressione sono in `internal/itest/knowledge_test.go`, `web/e2e/conoscenza/ricerca-documenti.spec.ts` e `web/e2e/progetti/piano-documentale.spec.ts`.
 
 ## Verifica con due profili
 

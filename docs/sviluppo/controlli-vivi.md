@@ -67,4 +67,4 @@ La copertura pesata per criticità (`coverage.go`, `coverage_weighted_test.go`) 
 che si apre su «Conformità» (`ElementPage.tsx`). Non fatta: la dichiarazione di applicabilità ISO 27001
 come vista della matrice.
 
-Test: `internal/itest/grc_vivi_test.go`, `web/e2e/ondata3-controlli.spec.ts`.
+Test: `internal/itest/grc_vivi_test.go`, `web/e2e/governance/ondata3-controlli.spec.ts`.

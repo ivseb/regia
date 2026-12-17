@@ -26,4 +26,4 @@ Undici passi che portano di pagina in pagina seguendo una richiesta vera: richie
 
 ## Test
 
-`go test ./internal/api -run TestProfilesOf`; `web/e2e/visita-guidata.spec.ts` (DEM-3 di pagina in pagina, progetto compreso, pannello «?», tastiera, ricaricamento, 375 px con axe, organizzazione senza richieste, «?» dei termini) e `web/e2e/dafare-ruolo.spec.ts` (profili di dm, lead, sponsor, sicurezza, finanza; avvio della visita).
+`go test ./internal/api -run TestProfilesOf`; `web/e2e/avvio/visita-guidata.spec.ts` (DEM-3 di pagina in pagina, progetto compreso, pannello «?», tastiera, ricaricamento, 375 px con axe, organizzazione senza richieste, «?» dei termini) e `web/e2e/lavoro/dafare-ruolo.spec.ts` (profili di dm, lead, sponsor, sicurezza, finanza; avvio della visita).

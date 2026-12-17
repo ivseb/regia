@@ -1,6 +1,6 @@
 # AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio, impatti dalla richiesta, story dall'epic, proposte dal client MCP, OAuth del server MCP
 
-Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_wiki_condivisione_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-condivisione.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
+Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_wiki_condivisione_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-condivisione.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
 
 ## Pezzi
 
@@ -172,7 +172,7 @@ Funzione `grc` (approfondito). Le istruzioni (`grcSystem` più il compito, con i
 
 ## Questionari precompilati (`internal/ai/questionnaire.go`, `internal/modules/reviews/ai_fonti.go`, `ai_proposte.go`)
 
-Funzione `questionari` (approfondito, senza strumenti). Migrazione `0115_questionari_ai.sql`; test `internal/itest/ai_questionari_test.go`, `TestHighlights` in `reviews`, `TestCapConfidence` in `ai`, `web/e2e/ai-questionari.spec.ts`.
+Funzione `questionari` (approfondito, senza strumenti). Migrazione `0115_questionari_ai.sql`; test `internal/itest/ai_questionari_test.go`, `TestHighlights` in `reviews`, `TestCapConfidence` in `ai`, `web/e2e/ai/ai-questionari.spec.ts`.
 
 ### Fonti
 `reviews.AIContext` è una lettura con i permessi della persona, e serve poter compilare la sezione adesso (`perms.canAnswer`). Raccoglie:
@@ -260,7 +260,7 @@ Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da 
 
 ## Casi di test dalla story (`internal/ai/testcases.go`, `internal/api/testing_ai.go`, ondata A)
 
-Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_casi_test_test.go`, `web/e2e/ai-casi-test.spec.ts`.
+Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_casi_test_test.go`, `web/e2e/ai/ai-casi-test.spec.ts`.
 
 - **Campo:** `criteri_accettazione` (testo, `settings.markdown = true`, `is_system`) sulla story, sezione «Accettazione». Lo aggiunge `work.Provision` (`provisionCriteria`, file `starter/work_fields_criteri.json`) se la chiave non c'è: tenant nuovi ed esistenti con `regia tenant provision`; un campo già presente, anche rinominato o archiviato, non si tocca. `FieldSettings.Markdown` vale solo per `text`; `web/src/fields.tsx` mostra il valore con `Markdown`.
 - **Contesto** (`Service.TestCases`, letto con i permessi della persona, `Engine.Get` per ogni elemento): la story (titolo, fase, descrizione, criteri, fino a 4000 caratteri l'uno), fino a 20 requisiti (`requirement`) e bug collegati in tutte e due le direzioni (600 caratteri di testo), fino a 50 casi che la verificano (`verifies` dal caso alla story) con i primi 10 passi. Solo le story: altrimenti `ai.test_cases_story_only` (422).
@@ -290,11 +290,11 @@ Funzione `regressione` (rapido, senza strumenti, facoltativa). I candidati e il 
 - **Stato:** `regressione` in `Status.features`; la pagina usa `ai_ready` della risposta per il testo d'aiuto.
 - **Fornitore finto** (`internal/devtools/fakeai/regressione.go`): prima i candidati con «fallito» nei motivi, poi per punteggio; motivo «Da rieseguire: » più il primo motivo; in più una chiave inventata (`NONCE-999`) che Regia deve scartare.
 
-Test: `internal/itest/test_regressione_test.go`, `web/e2e/test-regressione.spec.ts`.
+Test: `internal/itest/test_regressione_test.go`, `web/e2e/delivery/test-regressione.spec.ts`.
 
 ## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand_ai_impacts.go`, ondata C)
 
-Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impatti_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai-impatti.spec.ts`.
+Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impatti_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai/ai-impatti.spec.ts`.
 
 - **Fonti** (`impactsContext`, una transazione in lettura con il membro; tutto con i permessi della persona):
   - la richiesta (`Engine.Get`, solo `business_request`, altrimenti `ai.impacts_request_only` 422) con unità (`ext_demand.requesting_unit_id`) e richiedente (ruolo `requester`);
@@ -319,7 +319,7 @@ Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_pro
 
 ## Analisi all'invio (`internal/ai/submit.go`, `internal/api/demand_ai_intake.go`)
 
-Categoria di rischio e applicazioni impattate proposte dopo l'invio di una richiesta. Migrazione `0162_analisi_all_invio.sql`; test `internal/itest/ai_analisi_invio_test.go` (`TestAIAnalisiInvio`), `web/e2e/ai-analisi-invio.spec.ts`.
+Categoria di rischio e applicazioni impattate proposte dopo l'invio di una richiesta. Migrazione `0162_analisi_all_invio.sql`; test `internal/itest/ai_analisi_invio_test.go` (`TestAIAnalisiInvio`), `web/e2e/ai/ai-analisi-invio.spec.ts`.
 
 - **Interruttore:** `ai_settings.submit_analysis` (spento di default), in `Settings`/`SettingsInput` come `submit_analysis`; `Status.submit_analysis` è vero con l'AI accesa e l'interruttore acceso.
 - **Avvio** (`Server.startSubmitAnalysis`): dopo `createRequest` (creazione interna, `POST /api/v1/demand/requests`) e dopo `submitPortalDraft` (invio dal portale), a transazione chiusa, solo per `business_request`. `StartSubmitAnalysis` legge le impostazioni in una transazione breve: AI spenta o interruttore spento → niente. Altrimenti inserisce la riga `request_ai_intake` (`state = 'running'`, `on conflict do nothing`) e lavora in una goroutine (contesto staccato dalla richiesta, 15 minuti). Non restituisce errori: vanno nel log e nell'esito. Le altre vie di creazione (importazione, strumenti MCP) non la avviano.
@@ -340,7 +340,7 @@ Solo chi fa l'analisi della richiesta (`intakeAIGate`: `Arch.Analysis` e `CanEdi
 
 ## Story dall'epic (`internal/ai/stories.go`, `internal/api/work_ai_stories.go`, ondata D)
 
-Funzione `story` (approfondito, senza strumenti). Migrazione `0155_story_proposte_ai.sql`; test `internal/ai/stories_test.go` (`SimilarTitle`, `checkStories`), `internal/itest/ai_story_test.go` (`TestAIStory`), `web/e2e/ai-story.spec.ts`.
+Funzione `story` (approfondito, senza strumenti). Migrazione `0155_story_proposte_ai.sql`; test `internal/ai/stories_test.go` (`SimilarTitle`, `checkStories`), `internal/itest/ai_story_test.go` (`TestAIStory`), `web/e2e/ai/ai-story.spec.ts`.
 
 - **Fonti** (`storiesContext`, una transazione in lettura con il membro; ogni elemento con `Engine.Get`, quindi con i permessi della persona):
   - l'epic (solo `epic`, altrimenti `ai.stories_epic_only` 422): titolo, fase, descrizione (4000 caratteri);
@@ -362,7 +362,7 @@ Funzione `story` (approfondito, senza strumenti). Migrazione `0155_story_propost
 
 ## Proposte dal client MCP (`internal/ai/mcpproposals.go`, `internal/ai/mcpserver/proposals.go`, ondata E)
 
-Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive casi di test, story o impatti; Regia li controlla e li conserva come proposte da decidere nell'interfaccia. Nessuna chiamata a un fornitore di Regia, nessun costo né budget. Migrazione `0158_proposte_dal_client_mcp.sql`; test `internal/ai/mcpproposals_test.go` (`checkTestCases`, `checkImpacts` con i motivi), `internal/ai/tools/schema_test.go` (schemi e nomi), `internal/itest/ai_mcp_proposte_test.go` (`TestAIMCPProposte`, chiamate MCP JSON-RPC con l'SDK), `web/e2e/ai-mcp-proposte.spec.ts`.
+Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive casi di test, story o impatti; Regia li controlla e li conserva come proposte da decidere nell'interfaccia. Nessuna chiamata a un fornitore di Regia, nessun costo né budget. Migrazione `0158_proposte_dal_client_mcp.sql`; test `internal/ai/mcpproposals_test.go` (`checkTestCases`, `checkImpacts` con i motivi), `internal/ai/tools/schema_test.go` (schemi e nomi), `internal/itest/ai_mcp_proposte_test.go` (`TestAIMCPProposte`, chiamate MCP JSON-RPC con l'SDK), `web/e2e/ai/ai-mcp-proposte.spec.ts`.
 
 - **Origine.** `test_case_ai_proposals`, `story_ai_proposals` e `impact_ai_proposals` hanno `origin` (`regia` di default, `mcp`); il trigger di immutabilità delle story la protegge. Le viste (`OpenTestCases`, `OpenStories`, `OpenImpacts`) e le API la restituiscono (`origin`).
 - **Strumenti** (nome, descrizione e schema in `tools.ProposalSpecs()`, `internal/ai/tools/proposals.go`; esecuzione in `mcpserver/proposals.go`):
@@ -386,7 +386,7 @@ Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive
 
 ## OAuth del server MCP (`internal/platform/auth/oauth.go`, `oauth_tokens.go`, `internal/api/oauth.go`)
 
-Regia fa da **authorization server** del proprio server MCP, che è la **risorsa protetta**, secondo la specifica MCP «Authorization» (revisioni 2025-06-18 e 2025-11-25): OAuth 2.1 con codice di autorizzazione e PKCE, metadati della risorsa (RFC 9728) e del server (RFC 8414), registrazione dinamica (RFC 7591), indicatore di risorsa (RFC 8707), revoca (RFC 7009), `iss` nella risposta di autorizzazione (RFC 9207). Migrazione `0161_oauth_server_mcp.sql`; test `internal/itest/oauth_mcp_test.go` (`TestOAuthMCP` con i casi negativi, `TestOAuthMCPWithSDKClient` con il client OAuth dell'SDK MCP, come un client vero) e `web/e2e/oauth-mcp.spec.ts`. Guida in [ai-mcp.md](../ai-mcp.md#2-ogni-persona-collegare-lapp).
+Regia fa da **authorization server** del proprio server MCP, che è la **risorsa protetta**, secondo la specifica MCP «Authorization» (revisioni 2025-06-18 e 2025-11-25): OAuth 2.1 con codice di autorizzazione e PKCE, metadati della risorsa (RFC 9728) e del server (RFC 8414), registrazione dinamica (RFC 7591), indicatore di risorsa (RFC 8707), revoca (RFC 7009), `iss` nella risposta di autorizzazione (RFC 9207). Migrazione `0161_oauth_server_mcp.sql`; test `internal/itest/oauth_mcp_test.go` (`TestOAuthMCP` con i casi negativi, `TestOAuthMCPWithSDKClient` con il client OAuth dell'SDK MCP, come un client vero) e `web/e2e/accessi/oauth-mcp.spec.ts`. Guida in [ai-mcp.md](../ai-mcp.md#2-ogni-persona-collegare-lapp).
 
 - **Indirizzi.** Issuer = `REGIA_BASE_URL` (`Server.publicBase`); senza, quello della richiesta (https, tranne `--dev` o loopback senza TLS: in produzione va impostato). Risorsa canonica = issuer + `/api/v1/mcp` (`mcpResource`); come `resource` si accettano anche l'issuer e la barra finale, salvati sempre in forma canonica (`canonicalResource`). Le rotte stanno in `oauthRoutes`, chiamata una volta da `Handler`:
   - `GET /.well-known/oauth-protected-resource/api/v1/mcp` (risorsa = server MCP) e `GET /.well-known/oauth-protected-resource` (risorsa = issuer, RFC 9728 §3.3): `authorization_servers`, `scopes_supported` (`mcp:read`, `mcp:write`), `bearer_methods_supported`;
@@ -454,7 +454,7 @@ reqs := fakeai.Requests("maschera") // ciò che è «uscito» verso il fornitore
 
 ```bash
 go test ./internal/ai/... ./internal/platform/textextract && go test ./internal/itest -run 'TestAIFondamenta|TestAIMCP|TestAIOndata2|TestAIOndata6|TestAITriageFormFields|TestAIScheda|TestAIWiki|TestAIGRC|TestAITriageAltriTipi|TestAIImpatti|TestAIAnalisiInvio|TestQueryRelazioni|TestQueryImpatti|TestAuditChiavePerTenant'
-cd web && pnpm exec playwright test e2e/ai.spec.ts e2e/ai-ondata2.spec.ts e2e/ai-scheda.spec.ts e2e/ai-wiki.spec.ts e2e/ai-wiki-condivisione.spec.ts e2e/ai-grc.spec.ts e2e/ai-ondata6.spec.ts e2e/ai-analisi-invio.spec.ts
+cd web && pnpm exec playwright test e2e/ai/ai.spec.ts e2e/ai/ai-ondata2.spec.ts e2e/ai/ai-scheda.spec.ts e2e/ai/ai-wiki.spec.ts e2e/ai/ai-wiki-condivisione.spec.ts e2e/ai/ai-grc.spec.ts e2e/ai/ai-ondata6.spec.ts e2e/ai/ai-analisi-invio.spec.ts
 ```
 
 In sviluppo: Configurazione → Intelligenza artificiale → Aggiungi fornitore → «Fornitore finto», scegli un livello, accendi l'AI e apri «Chiedi all'assistente» dal menu (anche in modo «Domanda sul grafo»).
@@ -488,4 +488,4 @@ Su Apple Silicon, in un ambiente Python 3.12 dedicato con `mlx-lm==0.32.2`, usar
 python3 scripts/brief-local.py /percorso/brief.regia-input.json --model /percorso/modello --out /percorso/esito.regia.json
 ```
 
-Il programma condivide il prompt `internal/ai/brief.txt` con il servizio. Limita la richiesta a 16.384 token e la risposta a 3.400. Il JSON contiene estratti riservati in chiaro e si apre da **Apri risultato locale**. Per la gestione dei materiali locali seguire le regole aziendali. Riferimenti di prova in `web/test/brief.test.ts`, `web/e2e/brief.spec.ts` e `internal/ai/brief_test.go`.
+Il programma condivide il prompt `internal/ai/brief.txt` con il servizio. Limita la richiesta a 16.384 token e la risposta a 3.400. Il JSON contiene estratti riservati in chiaro e si apre da **Apri risultato locale**. Per la gestione dei materiali locali seguire le regole aziendali. Riferimenti di prova in `web/test/brief.test.ts`, `web/e2e/discovery/brief.spec.ts` e `internal/ai/brief_test.go`.

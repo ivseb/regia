@@ -42,9 +42,9 @@ La CI esegue i test Go su PostgreSQL, i test web e gli scenari browser. Ogni ese
 | `TestVulnerabilitaCicloOperativo` | Due produzioni, collaudo, fonte assente, confine delle 48 ore, eccezione e rollback |
 | `TestDemoAccessi` | Prima e seconda esecuzione coerenti, incarichi distinti e caso negativo isolato |
 | `web/test/pipelineExample.test.ts` | CLI e corpo del passo GitHub mandano lo stesso contratto a un ricevitore su loopback |
-| `web/e2e/adozione-modulare.spec.ts` | 24 viste, combinazioni, controllo della rete, prova da telefono, associazione tardiva ed entrata e uscita dal gruppo |
-| `web/e2e/gate-rilasci-copertura.spec.ts` | Esiti diversi per destinazione, superamento del limite di 60 e ripetizione del lotto fallito |
-| `web/e2e/simula-utente.spec.ts` | Anteprima persistente, rifiuto delle scritture, ripristino dell’amministratore e diagnosi da entrambi i punti di ingresso |
+| `web/e2e/avvio/adozione-modulare.spec.ts` | 24 viste, combinazioni, controllo della rete, prova da telefono, associazione tardiva ed entrata e uscita dal gruppo |
+| `web/e2e/delivery/gate-rilasci-copertura.spec.ts` | Esiti diversi per destinazione, superamento del limite di 60 e ripetizione del lotto fallito |
+| `web/e2e/accessi/simula-utente.spec.ts` | Anteprima persistente, rifiuto delle scritture, ripristino dell’amministratore e diagnosi da entrambi i punti di ingresso |
 
 Per verificare le quattro responsabilità della demo già popolata usa `scripts/demo-accessi.py` con `--coverage-only`. Senza `--apply` stampa soltanto la situazione. La prova completa con utenti, CAB e progetti sintetici è descritta nella [guida agli accessi](simula-utente.md).
 

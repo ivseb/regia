@@ -17,4 +17,4 @@ Ondata «semplicità»: un amministratore nuovo deve capire a colpo d'occhio cos
 - Da telefono (375 px) le fasi sono un elenco verticale; da tablet in su una riga con le frecce.
 
 ## Test
-`go test ./internal/api -run TestBuildMap`; e2e `web/e2e/semplicita-guida-admin.spec.ts` (con `ondata3-avvio.spec.ts`, che condivide il tenant «avvio»: la nuova spec lo legge soltanto).
+`go test ./internal/api -run TestBuildMap`; e2e `web/e2e/avvio/semplicita-guida-admin.spec.ts` (con `ondata3-avvio.spec.ts`, che condivide il tenant «avvio»: la nuova spec lo legge soltanto).

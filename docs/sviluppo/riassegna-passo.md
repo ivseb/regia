@@ -67,4 +67,4 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
   riassegnato da `process.admin`, casella della persona nuova e non più dello sponsor, decisione e avanzamento,
   storia, audit e avviso; motivazione obbligatoria, persona del solo portale, stessa persona, passo già deciso,
   `finance.write` che non tocca uno stage-gate, `can_reassign` falso per chi non amministra.
-- `web/e2e/riassegna.spec.ts`: dalla scheda Approvazioni, dialogo, riga del passo, storia, casella; da telefono.
+- `web/e2e/demand/riassegna.spec.ts`: dalla scheda Approvazioni, dialogo, riga del passo, storia, casella; da telefono.

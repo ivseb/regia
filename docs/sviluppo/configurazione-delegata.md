@@ -12,13 +12,13 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **Interfaccia**: `web/src/pages/CorreggiFase.tsx` nel pannello Percorso, accanto a «Riprendi» (`PercorsoVersioni.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
 
-**Test**: `internal/itest/correggi_fase_test.go`, `web/e2e/correggi-fase.spec.ts`.
+**Test**: `internal/itest/correggi_fase_test.go`, `web/e2e/progetti/correggi-fase.spec.ts`.
 
 ## Pubblicazione che sposta le richieste toccate (R2)
 
 `DefaultTransitionRule(prev, next)` (`internal/engine/versioni.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
 
-**Test**: `TestVersioniUnit`, `internal/itest/pubblica_uscite_test.go`, `web/e2e/sposta-uscite.spec.ts`.
+**Test**: `TestVersioniUnit`, `internal/itest/pubblica_uscite_test.go`, `web/e2e/governance/sposta-uscite.spec.ts`.
 
 ## «Coinvolgi un team» (R6)
 
@@ -26,7 +26,7 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 ## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
 
-`web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione-cosa-fare.spec.ts`.
+`web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione/configurazione-cosa-fare.spec.ts`.
 
 ## Seconda ondata: chi approva, sostituti, passi fermi
 

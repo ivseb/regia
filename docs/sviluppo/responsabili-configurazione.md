@@ -87,7 +87,7 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 ## Test
 
 - `internal/itest/responsabili_test.go` e `responsabili_iter_test.go`: un membro con solo `element.read` responsabile di un solo processo (modifica e pubblica quello, non apre né modifica gli altri, vede l'elenco con `can_edit`); responsabile tramite gruppo; responsabile di un team valutatore (modello e tipo del suo team sì, quelli dell'altro no); responsabile di un catalogo; responsabile di un iter («Chi approva» e riassegnazione); area DevSecOps; revoca; amministratore e `process.admin`.
-- `web/e2e/responsabili.spec.ts`: l'amministratore assegna dalla pagina Persone, la persona usa l'area, l'amministratore toglie.
+- `web/e2e/lavoro/responsabili.spec.ts`: l'amministratore assegna dalla pagina Persone, la persona usa l'area, l'amministratore toglie.
 
 ## Cosa resta fuori
 

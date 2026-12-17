@@ -120,5 +120,5 @@ Il ruolo di sistema «Responsabile degli accessi» (`access_manager`) ha `elemen
   - `internal/itest/revisione_accessi_test.go`: `TestScadenzeAccessi`, `TestRevisioneAccessiRegia`, `TestRevisioneAccessiApplicazioni`;
   - il giro si lancia con `Server.Access().RunOnce`.
 - **e2e:**
-  - `web/e2e/revisione-accessi.spec.ts`;
-  - la prova in inglese in `web/e2e/lingua-configurazione.spec.ts`.
+  - `web/e2e/accessi/revisione-accessi.spec.ts`;
+  - la prova in inglese in `web/e2e/interfaccia/lingua-configurazione.spec.ts`.

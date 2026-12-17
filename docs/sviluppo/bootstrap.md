@@ -20,7 +20,7 @@ Dalla radice del progetto, con le dipendenze di sviluppo e Chrome installati, es
 ```sh
 make web build
 cd web
-pnpm e2e e2e/bootstrap.spec.ts e2e/login.spec.ts e2e/lingua.spec.ts e2e/themes.spec.ts
+pnpm e2e e2e/avvio/bootstrap.spec.ts e2e/accessi/login.spec.ts e2e/interfaccia/lingua.spec.ts e2e/interfaccia/themes.spec.ts
 ```
 
 La build esegue `web/compress.mjs` prima che Go incorpori il frontend. Il server serve le copie gzip di JS e CSS ai client compatibili, conserva gli originali e varia la risposta in base ad `Accept-Encoding`. Gli asset con hash restano in cache per un anno. L'HTML viene riverificato a ogni apertura.
