@@ -23,6 +23,7 @@ const paths = [
   ["10", "Documenti e ricerca", /knowledge|diagram|ea\/Proposal|document|wiki|search|palette|pianodoc|portalDocumenti/],
   ["11", "Ruoli, regole e simulazione", /admin|access|rbac|responsibilit|chifacosa|chi-fa-cosa|approv|process|simulautente|audit|moduliconfig|modulesconfig|configHome|sostitut/],
   ["12", "Voltaria, schermate e rimandi", /analysis|portal|richiest|demand|portfolio|cabina|budget|progett|project|approv|backlog|board|rilasc|testmgmt|testing|risk|incident|architect|knowledge/],
+  ["13", "Discovery e Vision", /discovery|project_brief|guided_context|modulesconfig/],
 ];
 
 if (args.length && !((args[0] === "--base" && args.length === 2) || (args[0] === "--files" && args.length > 1))) {

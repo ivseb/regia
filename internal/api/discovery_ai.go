@@ -1,0 +1,312 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"regia/internal/ai"
+	"regia/internal/engine"
+	dsc "regia/internal/modules/discovery"
+	"regia/internal/modules/knowledge"
+	"regia/internal/platform/auth"
+)
+
+type discoveryContext struct {
+	Goal   string
+	Texts  []string
+	Labels []string
+	Model  string
+	Scope  string
+}
+
+func (c *discoveryContext) add(label, body string) {
+	c.Texts = append(c.Texts, body)
+	c.Labels = append(c.Labels, label)
+}
+func (c discoveryContext) fingerprint() string { b, _ := json.Marshal(c); return dsc.Hash(string(b)) }
+func discoveryChunks(t string) []string {
+	a := []rune(t)
+	out := []string{}
+	for len(a) > 0 {
+		n := min(len(a), 12000)
+		out = append(out, string(a[:n]))
+		a = a[n:]
+	}
+	return out
+}
+func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discoveryRequest) (discoveryContext, error) {
+	var c discoveryContext
+	h, err := e.load(tx, id, false)
+	if err != nil {
+		return c, err
+	}
+	if h.Rev != in.Rev || h.Archived {
+		return c, engine.ErrConflict
+	}
+	var model bool
+	var repos []string
+	err = tx.QueryRow(e.ctx, `select ai,repositories from discovery_config`).Scan(&model, &repos)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return c, err
+	}
+	if in.Project != "" {
+		if !e.admin || e.off["devsecops"] || !slices.Contains(repos, in.Project) || s.gh == nil {
+			return c, engine.ErrForbidden
+		}
+		if in.Action == "file" {
+			return c, nil
+		}
+	}
+	if !in.Consent || !model || s.ai == nil || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask"}, in.Action) || len(in.Selected) > 20 || len(in.Text) > 3000 {
+		return c, engine.ErrForbidden
+	}
+	if !in.Private && (in.Project != "" || in.Kind != "" || h.Access == "read") {
+		return c, engine.ErrForbidden
+	}
+	t, _, err := s.ai.Resolve(e.ctx, tx, ai.FeatureDrafts)
+	if err != nil {
+		return c, err
+	}
+	c.Model = t.Provider.ID + "@" + t.Model
+	if quick, _, x := s.ai.Resolve(e.ctx, tx, ai.FeatureSummary); x == nil {
+		c.Model += "/" + quick.Provider.ID + "@" + quick.Model
+	}
+	c.Goal = h.Title + "\n" + h.Goal
+	c.Scope = h.Access
+	for _, ref := range in.Selected {
+		sid, version, ok := strings.Cut(ref, ":")
+		if !ok || !engine.IsUUID(sid) {
+			return c, engine.ErrNotFound
+		}
+		var body, title, v string
+		var private bool
+		err = tx.QueryRow(e.ctx, `select version::text,title,body,private from discovery_sources where discovery_id=$1 and id=$2 order by version desc limit 1`, id, sid).Scan(&v, &title, &body, &private)
+		if err != nil || v != version || private && !in.Private {
+			return c, engine.ErrNotFound
+		}
+		c.add(title+" · v"+v, body)
+	}
+	rows, err := tx.Query(e.ctx, `select kind,content from (select distinct on(id) id,kind,content,version from discovery_notes where discovery_id=$1 and kind in('vision','decision','question') order by id,version desc) t where content->>'confirmed'='true' order by kind desc,id limit 12`, id)
+	if err != nil {
+		return c, err
+	}
+	for rows.Next() {
+		var kind string
+		var p dsc.Proposal
+		if err = rows.Scan(&kind, &p); err != nil {
+			rows.Close()
+			return c, err
+		}
+		c.add(kind+" · "+p.Title, p.Body+" "+p.Answer)
+	}
+	if err = rows.Err(); err != nil {
+		return c, err
+	}
+	if in.Kind != "" {
+		query := in.Mapping["query"]
+		item, x := s.discoveryContext(tx, e, h, discoveryRequest{Kind: in.Kind, Title: in.Mapping["space"], Text: query})
+		if x != nil {
+			return c, x
+		}
+		switch data := item.(type) {
+		case map[string]any:
+			if hits, ok := data["hits"].([]knowledge.SearchHit); ok {
+				for _, hit := range hits {
+					var b strings.Builder
+					for _, seg := range hit.Excerpt {
+						b.WriteString(seg.Text)
+					}
+					c.add(hit.Key+" · "+hit.Title, b.String())
+				}
+			}
+			if hits, ok := data["matches"].([]guideMatch); ok {
+				for _, hit := range hits {
+					c.add(hit.Key, hit.Code+" "+hit.App+" "+hit.Capability+" "+hit.Via)
+				}
+			}
+		}
+	}
+	return c, nil
+}
+
+type discoveryPart struct {
+	digest, text string
+	index        int
+}
+
+func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	quiet(r)
+	w.Header().Set("Cache-Control", "private, no-store")
+	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
+	defer cancel()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(60 * time.Second))
+	e, err := s.discoverySession(r.WithContext(ctx), p)
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	var input discoveryRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	id := r.PathValue("id")
+	if input.Tenant != p.TenantID || !engine.IsUUID(id) {
+		s.engineError(w, r, engine.ErrForbidden)
+		return
+	}
+	var c discoveryContext
+	var work []discoveryPart
+	var missing []discoveryPart
+	lang := s.memberLang(r, p)
+	err = s.discoveryTx(e, true, func(tx pgx.Tx) error {
+		var x error
+		c, x = s.discoveryInput(tx, e, id, input)
+		if x != nil {
+			return x
+		}
+		if input.Action == "file" {
+			if input.Project == "" {
+				return engine.ErrForbidden
+			}
+			return nil
+		}
+		total := 0
+		for i, t := range c.Texts {
+			total += len(t)
+			for _, part := range discoveryChunks(t) {
+				if len(work) >= 48 {
+					return engine.InvalidValue("sources", "Seleziona meno fonti per questa analisi.")
+				}
+				work = append(work, discoveryPart{dsc.Hash("dsc1|" + lang + "|" + c.Model + "|" + c.Scope + "|" + part), part, i})
+			}
+		}
+		if total > 18000 {
+			for i, part := range work {
+				if len(part.text) < 1200 {
+					continue
+				}
+				var summary string
+				x = tx.QueryRow(ctx, `select result->>'summary' from discovery_summaries where discovery_id=$1 and member_id=app_member() and digest=$2 and expires>now()`, id, part.digest).Scan(&summary)
+				if errors.Is(x, pgx.ErrNoRows) {
+					missing = append(missing, part)
+				} else if x != nil {
+					return x
+				} else {
+					work[i].text = summary
+				}
+			}
+		}
+		return nil
+	})
+	fail := func(x error) {
+		if errors.Is(x, pgx.ErrNoRows) {
+			x = engine.ErrNotFound
+		}
+		s.aiError(w, r, x)
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	before := c.fingerprint()
+	var file, commit string
+	if input.Project != "" {
+		file, commit, err = s.gh.DiscoveryFile(ctx, p.TenantID, input.Project, input.ID)
+		if err != nil {
+			fail(engine.ErrNotFound)
+			return
+		}
+		file = string([]rune(file)[:min(12000, len([]rune(file)))])
+		if input.Action != "file" && input.Mapping["commit"] != commit {
+			fail(engine.ErrConflict)
+			return
+		}
+	}
+	recheck := func(tx pgx.Tx) error {
+		fresh, x := s.discoveryInput(tx, e, id, input)
+		if x != nil {
+			return x
+		}
+		if fresh.fingerprint() != before {
+			return engine.ErrConflict
+		}
+		return nil
+	}
+	if input.Action == "file" {
+		err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
+			if x := recheck(tx); x != nil {
+				return x
+			}
+			return e.auditDiscovery(tx, id, "repository.read", map[string]any{"commit": commit})
+		})
+		if err != nil {
+			fail(err)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"file": file, "commit": commit})
+		return
+	}
+	sources := make([]string, len(c.Texts))
+	for _, part := range work {
+		sources[part.index] += part.text + "\n"
+	}
+	for i := range sources {
+		sources[i] = c.Labels[i] + "\n" + sources[i]
+	}
+	if commit != "" {
+		label := input.Project + "/" + input.ID + "@" + commit
+		sources = append(sources, label+"\n"+file)
+		c.Labels = append(c.Labels, label)
+	}
+	if len(sources) == 0 {
+		fail(engine.InvalidValue("sources", "Seleziona almeno una fonte."))
+		return
+	}
+	in := ai.DiscoveryInput{Task: input.Action, Question: input.Text, Goal: c.Goal, Sources: sources, Lang: lang}
+	if len(missing) > 0 {
+		in = ai.DiscoveryInput{Task: "extract", Lang: lang, Sources: []string{missing[0].text}}
+	}
+	if len(strings.Join(in.Sources, "")) > 105000 {
+		fail(engine.InvalidValue("sources", "Riduci le fonti della sintesi."))
+		return
+	}
+	if err = s.discoveryTx(e, true, recheck); err != nil {
+		fail(err)
+		return
+	}
+	out, err := s.ai.Discover(ctx, p.TenantID, e.actor, in)
+	if err != nil {
+		fail(err)
+		return
+	}
+	err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
+		if x := recheck(tx); x != nil {
+			return x
+		}
+		if len(missing) > 0 {
+			if _, x := tx.Exec(ctx, `delete from discovery_summaries where expires<now() and member_id=app_member()`); x != nil {
+				return x
+			}
+			_, x := tx.Exec(ctx, `insert into discovery_summaries(discovery_id,member_id,digest,result)values($1,app_member(),$2,jsonb_build_object('summary',$3::text)) on conflict do nothing`, id, missing[0].digest, out.Summary)
+			if x != nil {
+				return x
+			}
+		}
+		return e.auditDiscovery(tx, id, "ai."+in.Task, map[string]any{"tokens": out.Tokens, "sources": len(in.Sources)})
+	})
+	if err != nil {
+		fail(err)
+		return
+	}
+	if len(missing) > 0 {
+		writeJSON(w, 200, map[string]any{"remaining": len(missing) - 1, "partial": true, "cost": out.Cost, "tokens": out.Tokens})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"result": out, "labels": c.Labels, "personal": input.Private, "cost": out.Cost, "tokens": out.Tokens})
+}

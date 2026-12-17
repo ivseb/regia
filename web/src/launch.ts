@@ -2,6 +2,7 @@ import type { ModuleKey } from "./modules";
 import type { ModelKey } from "./avvioApi";
 
 export const goals = [
+  "discovery",
   "demand",
   "projects",
   "work",

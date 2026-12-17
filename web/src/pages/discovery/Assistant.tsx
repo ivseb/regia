@@ -1,0 +1,437 @@
+import { createPortal } from "react-dom";
+import { Select } from "../../select";
+import { useEffect, useRef, useState } from "react";
+import { AiMark } from "../../AiMark";
+import { ErrorNote } from "../../ui";
+import { key, send, useD, type Desk, type Kind, type Label, type Proposal } from "./model";
+import type { Draft } from "./Records";
+
+type Mode = "ask" | "interview" | "vision" | "analysis" | "candidate";
+type ContextMode = "architecture" | "knowledge" | "repository";
+type Evidence = {
+  matches?: { key: string; app: string; code: string; capability: string; via?: string }[];
+  hits?: { key: string; title: string; excerpt: { t: string }[] }[];
+  file?: string;
+  commit?: string;
+};
+type Output = {
+  title: string;
+  summary: string;
+  citations: number[];
+  facts?: string[];
+  gaps?: string[];
+  questions?: string[];
+  criteria?: string;
+  requirements?: string[];
+  impacts?: string;
+  tasks?: string[];
+  estimate?: string;
+};
+type Answer = {
+  labels: string[];
+  result: Output;
+  personal: boolean;
+  partial?: boolean;
+  remaining?: number;
+  tokens: number;
+  cost: number;
+};
+type Props = { host: HTMLDivElement | null; d: Desk; edit: (draft: Draft) => void; mode: Mode };
+const modes: Mode[] = ["ask", "interview", "vision", "analysis", "candidate"];
+export function Assistant({ d, edit, mode, host }: Props) {
+  const t = useD(),
+    v = d.view;
+  const [action, choose] = useState<Mode>(mode),
+    [personal, privacy] = useState(!d.edit),
+    [selected, select] = useState<string[]>([]),
+    [text, set] = useState("");
+  const [ok, accept] = useState(false),
+    [result, display] = useState<Answer>(),
+    [busy, run] = useState(false),
+    [progress, tick] = useState<number>(),
+    [error, fail] = useState<unknown>();
+  const controller = useRef<AbortController | null>(null);
+  const [seconds, elapsed] = useState(0);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!busy) return;
+    const start = Date.now();
+    const tm = setInterval(() => elapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(tm);
+  }, [busy]);
+  const [query, search] = useState(""),
+    [space, scope] = useState(""),
+    [ctx, context] = useState<ContextMode>("architecture");
+  const [match, found] = useState<Evidence>(),
+    [useMatch, include] = useState(false);
+  const contexts = (["architecture", "knowledge", "repository"] as const).filter((k) => v[k]);
+  const source = contexts.includes(ctx) ? ctx : contexts[0];
+  const files = v.sources.filter((f) => !f.private || personal);
+  const reset = () => {
+    display(undefined);
+    accept(false);
+    fail(undefined);
+  };
+  const resetContext = () => {
+    reset();
+    found(undefined);
+    include(false);
+  };
+  async function analyse(lookup: boolean) {
+    if (busy) return;
+    const ac = new AbortController();
+    controller.current = ac;
+    const cost = { tokens: 0, cost: 0 };
+    run(true);
+    elapsed(0);
+    fail(undefined);
+    tick(undefined);
+    display(undefined);
+    try {
+      if (lookup) {
+        const file = source === "repository";
+        const evidence = await send<Evidence>(
+          d,
+          file
+            ? { action: "file", project: space.trim(), id: query.trim() }
+            : { action: "context", kind: source, title: space.trim(), text: query },
+          file,
+          ac.signal,
+        );
+        if (!ac.signal.aborted) found(evidence);
+        return;
+      }
+      const extra =
+        useMatch && personal && match
+          ? source === "repository"
+            ? { project: space.trim(), id: query.trim(), mapping: { commit: match.commit } }
+            : { kind: source, mapping: { space: space.trim(), query } }
+          : {};
+      for (let i = 0; i < 50 && !ac.signal.aborted; i++) {
+        const a = await send<Answer>(
+          d,
+          { action, private: personal, selected, text, consent: ok, ...extra },
+          true,
+          ac.signal,
+        );
+        if (ac.signal.aborted) return;
+        cost.tokens += a.tokens;
+        cost.cost += a.cost;
+        if (a.partial) {
+          tick(a.remaining);
+          continue;
+        }
+        display({ ...a, ...cost });
+        return;
+      }
+    } catch (x) {
+      if (!ac.signal.aborted) fail(x);
+    } finally {
+      if (ac === controller.current) {
+        run(false);
+        accept(false);
+      }
+    }
+  }
+  const answer = result?.result;
+  useEffect(() => {
+    if (answer && host) host.scrollIntoView({ block: "start" });
+  }, [answer, host]);
+  function draft(kind: Kind, q?: string) {
+    if (!answer || result?.personal || !d.edit) return;
+    const entry = kind === "vision" ? v.records.find((x) => x.kind === "vision") : undefined;
+    const c: Proposal = {
+      title: q?.slice(0, 120) || answer.title || t(kind),
+      body: q || [answer.summary, ...(answer.gaps ?? [])].join("\n\n"),
+      evidence: answer.citations.map((n) => selected[n - 1]).filter(Boolean),
+    };
+    if (kind === "candidate" || kind === "analysis")
+      Object.assign(c, {
+        requirements: answer.requirements,
+        criteria: answer.criteria,
+        estimate: answer.estimate,
+        impacts: answer.impacts,
+        tasks: kind === "candidate" ? answer.tasks?.map((title) => ({ title })) : [],
+      });
+    edit({ kind, entry, content: c });
+  }
+  const groups: (Label | "tasks")[] = ["facts", "gaps", "questions", "requirements", "tasks"];
+  return (
+    <aside className="ds-assistant ds-stack">
+      <h2 className="ds-flex">
+        <AiMark busy={busy} />
+        {t("ai")}
+      </h2>
+      {!!contexts.length && (
+        <details className="ds-context">
+          <summary>{t("context")}</summary>
+          <fieldset disabled={busy} className="ds-stack ds-gap">
+            <Select
+              className="field"
+              aria-label={t("context")}
+              value={source}
+              onChange={(ev) => {
+                resetContext();
+                context(ev.target.value as ContextMode);
+                search("");
+                scope("");
+              }}
+            >
+              {contexts.map((c) => (
+                <option key={c} value={c}>
+                  {t(c)}
+                </option>
+              ))}
+            </Select>
+            {source !== "architecture" && (
+              <label>
+                {source === "repository" ? t("repoName") : t("space")}
+                <input
+                  className="field"
+                  value={space}
+                  onChange={(e) => {
+                    scope(e.target.value);
+                    resetContext();
+                  }}
+                />
+              </label>
+            )}
+            <label>
+              {t(source === "repository" ? "file" : "query")}
+              <input
+                className="field"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  resetContext();
+                }}
+              />
+            </label>
+            <button
+              className="btn"
+              disabled={!query.trim() || (source !== "architecture" && !space.trim())}
+              onClick={() => void analyse(true)}
+            >
+              {t("lookup")}
+            </button>
+            {match?.matches?.map((m) => (
+              <div key={m.key}>
+                <strong>
+                  {m.key} · {m.app}
+                </strong>
+                <small>
+                  {m.capability} {m.via && " ← " + m.via}
+                </small>
+              </div>
+            ))}
+            {match?.hits?.map((m) => (
+              <div key={m.key}>
+                <strong>
+                  {m.key} · {m.title}
+                </strong>
+                <small>{m.excerpt.map((s) => s.t).join("")}</small>
+              </div>
+            ))}
+            {match?.commit && (
+              <>
+                <small>
+                  {match.commit} · {t("codeLimit")}
+                </small>
+                <div className="ds-read ds-code">{match.file}</div>
+              </>
+            )}
+            {match && !(match.matches?.length || match.hits?.length || match.commit) ? (
+              <small>{t("noMatch")}</small>
+            ) : (
+              match &&
+              v.ai && (
+                <label className="ds-check">
+                  <input
+                    type="checkbox"
+                    checked={useMatch}
+                    onChange={(e) => {
+                      include(e.target.checked);
+                      if (e.target.checked) privacy(true);
+                      reset();
+                    }}
+                  />
+                  {t("useContext")}
+                </label>
+              )
+            )}
+          </fieldset>
+        </details>
+      )}
+      {!v.ai ? (
+        <small>{t("noAI")}</small>
+      ) : (
+        <>
+          <small>{t("aiHint")}</small>
+          <fieldset disabled={busy} className="ds-stack">
+            <Select
+              className="field"
+              aria-label={t("ai")}
+              value={action}
+              onChange={(ev) => {
+                choose(ev.target.value as Mode);
+                reset();
+              }}
+            >
+              {modes.map((k) => (
+                <option key={k} value={k}>
+                  {t(k === "interview" ? "interviewAI" : k)}
+                </option>
+              ))}
+            </Select>
+            {d.edit && (
+              <label className="ds-check">
+                <input
+                  type="checkbox"
+                  checked={personal}
+                  onChange={(e) => {
+                    privacy(e.target.checked);
+                    select([]);
+                    include(false);
+                    reset();
+                  }}
+                />
+                {t("personal")}
+              </label>
+            )}
+            <details open={files.length <= 5}>
+              <summary>
+                {t("sources")} · {selected.length}/{files.length}
+              </summary>
+              {files.map((f) => {
+                const ref = key(f);
+                return (
+                  <label className="ds-check" key={ref}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(ref)}
+                      disabled={selected.length >= 20 && !selected.includes(ref)}
+                      onChange={(ev) => {
+                        select(ev.target.checked ? [...selected, ref] : selected.filter((k) => k !== ref));
+                        reset();
+                      }}
+                    />
+                    <span>
+                      {f.title} · v{f.version}
+                      {f.private && " · " + t("private")}
+                    </span>
+                  </label>
+                );
+              })}
+            </details>
+            <label>
+              {t("askText")}
+              <textarea
+                rows={3}
+                className="field"
+                maxLength={1500}
+                value={text}
+                onChange={(e) => {
+                  set(e.target.value);
+                  reset();
+                }}
+              />
+            </label>
+            <label className="ds-check">
+              <input type="checkbox" checked={ok} onChange={(e) => accept(e.target.checked)} />
+              {t("consent")}
+            </label>
+            <button
+              className="btn btn-primary"
+              onClick={() => void analyse(false)}
+              disabled={
+                !ok ||
+                (!selected.length &&
+                  !useMatch &&
+                  !v.records.some((r) => r.content.confirmed && ["vision", "decision", "question"].includes(r.kind)))
+              }
+            >
+              {t("run")}
+            </button>
+          </fieldset>
+        </>
+      )}
+      {busy && (
+        <div role="status" className="ds-stack">
+          <span>
+            {t("busy")} · {seconds}s
+          </span>
+          {progress !== undefined && (
+            <span>
+              {t("chunks")} · {progress}
+            </span>
+          )}
+          <button className="btn" onClick={() => controller.current?.abort()}>
+            {t("stop")}
+          </button>
+        </div>
+      )}
+      <ErrorNote error={error} />
+      {host &&
+        answer &&
+        result &&
+        createPortal(
+          <div className="ds-stack ds-answer" role="status">
+            <div className="ds-line">
+              <span className="ds-pill">
+                <AiMark />
+                {t("reviewAI")} · {t("private")}
+              </span>
+              <button className="ds-link" type="button" aria-label={t("closeResult")} onClick={reset}>
+                ×
+              </button>
+            </div>
+            <h3>{answer.title}</h3>
+            <div className="ds-read">{answer.summary}</div>
+            {groups.map((name) => {
+              const values = answer[name as "gaps" | "facts" | "questions" | "requirements" | "tasks"];
+              return (
+                !!values?.length && (
+                  <div key={name}>
+                    <strong>{t(name === "tasks" ? "work" : name === "questions" ? "suggestions" : name)}</strong>
+                    <ul>
+                      {values.map((v, i) => (
+                        <li key={i}>
+                          {v}
+                          {name === "questions" && !result.personal && d.edit && (
+                            <button type="button" className="ds-link ds-inline" onClick={() => draft("question", v)}>
+                              + {t("add")}
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              );
+            })}
+            {[answer.criteria, answer.impacts, answer.estimate].filter(Boolean).map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+            <strong>{t("citations")}</strong>
+            {answer.citations.map((n, i) => (
+              <small key={i}>
+                [{n}] {result.labels[n - 1]}
+              </small>
+            ))}
+            <small>
+              {result.tokens} {t("tokens")} · {t("cost")} {result.cost.toFixed(5)} USD
+            </small>
+            {d.edit && !result.personal && (
+              <button
+                className="btn"
+                onClick={() => draft(action === "candidate" || action === "vision" ? action : "analysis")}
+              >
+                {t("draft")}
+              </button>
+            )}
+          </div>,
+          host,
+        )}
+    </aside>
+  );
+}

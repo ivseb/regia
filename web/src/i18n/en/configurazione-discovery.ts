@@ -1,0 +1,25 @@
+import type {Source} from "../types";
+export default {
+  "configurazione.audit.action.discovery.create": "Discovery created",
+  "configurazione.audit.action.discovery.settings": "Discovery settings changed",
+  "configurazione.audit.action.discovery.grant": "Discovery creation granted",
+  "configurazione.audit.action.discovery.remove": "Discovery creation revoked",
+  "configurazione.audit.action.discovery.override": "Logged administrative access to Discovery",
+  "configurazione.audit.action.discovery.end_override": "Administrative access to Discovery ended",
+  "configurazione.audit.action.discovery.archive": "Discovery archived",
+  "configurazione.audit.action.discovery.restore": "Discovery reopened",
+  "configurazione.audit.action.discovery.invite": "Discovery access granted",
+  "configurazione.audit.action.discovery.revoke": "Discovery access revoked",
+  "configurazione.audit.action.discovery.source": "Discovery source saved",
+  "configurazione.audit.action.discovery.note": "Discovery revision saved",
+  "configurazione.audit.action.discovery.publish": "Proposal published in Demand",
+  "configurazione.audit.action.discovery.transfer": "Discovery materials transferred to project",
+  "configurazione.audit.action.discovery.project": "Project linked from Discovery",
+  "configurazione.audit.action.discovery.repository.read": "Repository file consulted in Discovery",
+  "configurazione.audit.action.discovery.ai.extract": "Discovery excerpt summarised",
+  "configurazione.audit.action.discovery.ai.ask": "Discovery sources queried",
+  "configurazione.audit.action.discovery.ai.interview": "AI interview guide generated",
+  "configurazione.audit.action.discovery.ai.analysis": "AI analysis for Discovery",
+  "configurazione.audit.action.discovery.ai.vision": "AI Vision proposal generated",
+  "configurazione.audit.action.discovery.ai.candidate": "AI initiative proposal generated"
+} satisfies Source;

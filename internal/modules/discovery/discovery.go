@@ -1,0 +1,105 @@
+// Package discovery keeps pre-demand evidence and proposals outside the operational graph.
+package discovery
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type Task struct {
+	Title string  `json:"title"`
+	App   string  `json:"app,omitempty"`
+	Start string  `json:"start,omitempty"`
+	End   string  `json:"end,omitempty"`
+	Days  float64 `json:"days,omitempty"`
+}
+type Proposal struct {
+	Title        string   `json:"title"`
+	Body         string   `json:"body"`
+	Answer       string   `json:"answer,omitempty"`
+	Confirmed    bool     `json:"confirmed,omitempty"`
+	Evidence     []string `json:"evidence,omitempty"`
+	Requirements []string `json:"requirements,omitempty"`
+	Criteria     string   `json:"criteria,omitempty"`
+	Impacts      string   `json:"impacts,omitempty"`
+	Estimate     string   `json:"estimate,omitempty"`
+	Tasks        []Task   `json:"tasks,omitempty"`
+}
+type Record struct {
+	ID      string    `json:"id"`
+	Kind    string    `json:"kind"`
+	Version int       `json:"version"`
+	Name    string    `json:"name"`
+	At      time.Time `json:"at"`
+	Content Proposal  `json:"content"`
+}
+type Source struct {
+	ID      string    `json:"id"`
+	Version int       `json:"version"`
+	Name    string    `json:"name"`
+	Title   string    `json:"title"`
+	Kind    string    `json:"kind"`
+	Private bool      `json:"private"`
+	At      time.Time `json:"at"`
+	Mine    bool      `json:"mine"`
+	Body    string    `json:"body,omitempty"`
+}
+
+func Hash(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
+func Valid(s string, max int) bool {
+	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0) && utf8.RuneCountInString(s) <= max
+}
+func (p Proposal) Valid(kind string) bool {
+	if !slices.Contains([]string{"vision", "question", "decision", "analysis", "candidate"}, kind) || !Valid(p.Title, 160) || !Valid(p.Body, 8000) || len(p.Evidence) > 80 || len(p.Answer) > 4000 || len(p.Requirements) > 15 || len(p.Impacts) > 1800 || len(p.Estimate) > 800 || len(p.Criteria) > 1800 || len(p.Tasks) > 25 {
+		return false
+	}
+	for _, r := range p.Requirements {
+		if !Valid(r, 500) {
+			return false
+		}
+	}
+	seen := map[string]bool{}
+	for _, t := range p.Tasks {
+		key := strings.ToLower(strings.TrimSpace(t.Title))
+		if !Valid(t.Title, 150) || len(t.App) > 65 || seen[key] || t.Days < 0 || t.Days > 5000 {
+			return false
+		}
+		seen[key] = true
+		if t.Start != "" || t.End != "" {
+			a, x := time.Parse(time.DateOnly, t.Start)
+			b, y := time.Parse(time.DateOnly, t.End)
+			if x != nil || y != nil || b.Before(a) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Publication deliberately omits transcripts, citations, discussion and membership.
+func (p Proposal) Publication() string {
+	parts := []string{strings.TrimSpace(p.Body)}
+	for _, v := range []string{strings.Join(p.Requirements, "\n"), p.Criteria, p.Impacts, p.Estimate} {
+		if strings.TrimSpace(v) != "" {
+			parts = append(parts, v)
+		}
+	}
+	for _, t := range p.Tasks {
+		line := t.Title
+		if t.App != "" {
+			line += " · " + t.App
+		}
+		if t.Start != "" {
+			line += " · " + t.Start + " – " + t.End
+		}
+		if t.Days > 0 {
+			line += fmt.Sprintf(" · %g gg", t.Days)
+		}
+		parts = append(parts, line)
+	}
+	return strings.Join(parts, "\n\n")
+}

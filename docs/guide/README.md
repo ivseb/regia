@@ -1,6 +1,6 @@
 # Guide pratiche
 
-I dodici capitoli seguono una richiesta dall’idea alla produzione. Puoi cominciare dal compito che ti interessa. I primi undici capitoli comprendono dodici filmati sottotitolati, due dei quali su sicurezza e rilasci. Il caso Voltaria chiude la serie con quattordici schermate. [Leggi in inglese](en/README.md).
+I tredici capitoli seguono una richiesta dall’idea alla produzione. Puoi cominciare dal compito che ti interessa. I primi undici capitoli comprendono dodici filmati sottotitolati, due dei quali su sicurezza e rilasci. Il caso Voltaria chiude la serie con quattordici schermate. [Leggi in inglese](en/README.md).
 
 **Prima di ripetere una prova**, controlla organizzazione, ruolo e moduli attivi. Nella demo i nomi dei processi e alcune voci di catalogo sono quelli scelti da Demo S.p.A. I video preparano i dati di ciascun esercizio separatamente. Usa le chiavi della tua prova, anche quando il titolo coincide.
 
@@ -18,6 +18,7 @@ I dodici capitoli seguono una richiesta dall’idea alla produzione. Puoi cominc
 10. [Documenti e conoscenza](10-documenti.md) · Scrivi in privato, condividi, cerca, esporta in PDF o DOCX e verifica le letture.
 11. [Amministrazione: persone, ruoli e processi](11-amministrazione.md) · Verifica ruoli, firme e regole. Simula il portale e torna al profilo Admin.
 12. [Un anno di lavoro: l'esempio Voltaria](12-esempio-voltaria.md) · Segui quindici richieste per 9,5 milioni di euro fino al rilascio e al collaudo.
+13. [Discovery e Vision](13-discovery.md) · Dalle interviste a due Demand, uno approvato e uno sospeso.
 
 ## Per seguire i passi sul proprio computer
 

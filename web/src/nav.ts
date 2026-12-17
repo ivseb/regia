@@ -253,6 +253,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   if (config.length > 0) config.unshift({ to: "/configurazione", label: tr("casa.nav.config") });
   // Menu personale: «Da fare» è la prima voce (ondata 2, proposta 1), poi le Attività (gli avvisi).
   const personal: NavItem[] = [
+    ...(me.active_tenant?.discovery ? [{to: "/discovery", label: tr("discovery.name")}] : []),
     { to: "/da-fare", label: tr("dafare.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
     { to: "/notifiche", label: tr("dafare.nav.activity"), count: c.activity },
   ];

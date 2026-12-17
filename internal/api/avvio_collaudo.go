@@ -121,6 +121,7 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
  join members lead on lead.id=t.lead_id and lead.status='active'
  join team_members tm on tm.team_id=t.id join members m on m.id=tm.member_id and m.status='active'
  where not t.archived)`, 2, true},
+		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", 3, false},
 		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", 3, true},
 		{"apps", "architecture", "exists(select from ext_application)", 3, false},
 		{"framework", "grc", "exists(select from frameworks f join framework_versions v on v.framework_id=f.id where f.owner_tenant_id=app_tenant() and v.status='published')", 3, false},

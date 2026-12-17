@@ -141,7 +141,8 @@ func TestAvvioTuttiIModuli(t *testing.T) {
 	a := newAdminEnv(t)
 	const guide = "/api/v1/avvio/guida"
 	plan := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)
-	plan["modules"] = []string{"demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"}
+	a.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
+	plan["modules"] = []string{"discovery", "demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"}
 	plan["access"] = "scim"
 	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": plan}, 200)
 	out := a.admin.do("POST", "/api/v1/avvio/collaudo", map[string]any{"revision": 1}, 200)
@@ -152,7 +153,7 @@ func TestAvvioTuttiIModuli(t *testing.T) {
 	for _, raw := range out["checks"].([]any) {
 		seen[raw.(map[string]any)["key"].(string)] = true
 	}
-	for _, k := range []string{"teamReady", "documents", "apps", "framework", "connector", "project", "sync"} {
+	for _, k := range []string{"discoveryCreators", "teamReady", "documents", "apps", "framework", "connector", "project", "sync"} {
 		if !seen[k] {
 			t.Errorf("verifica mancante: %s", k)
 		}

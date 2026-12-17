@@ -72,6 +72,7 @@ export function ModulesConfig() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <label htmlFor={id} className="cursor-pointer font-semibold">{m.name}</label>
                   <span className="text-muted">{m.description}</span>
+                  {m.key === "discovery" && m.enabled && <a href="/discovery" className="text-accent underline">{t("discovery.manage")}</a>}
                   <span className="text-[12px] text-muted">{t("configurazione.modules.ifOff", { effect: m.effect })}</span>
                 </div>
                 <span className={`shrink-0 font-mono text-[11.5px] ${checked ? "text-ok" : "text-muted"}`}>{checked ? t("configurazione.modules.on") : t("configurazione.modules.off")}</span>

@@ -5,6 +5,7 @@ import { suggest, template, toggleGoal, type Plan } from "../src/launch.ts";
 const p: Plan = { sector: "general", size: "small", level: "basic", access: "local", modules: ["demand"], step: 0 };
 test("La guida propone solo attività richieste e conserva le dipendenze", () => {
   assert.deepEqual(suggest(p), ["demand"]);
+  assert.deepEqual(toggleGoal([], "discovery"), ["discovery"]);
   assert.deepEqual(toggleGoal(["work"], "continuity"), ["work", "architecture", "continuity"]);
   assert.deepEqual(toggleGoal(["architecture", "continuity"], "architecture"), ["architecture", "continuity"]);
   assert.deepEqual(p.modules, ["demand"]);

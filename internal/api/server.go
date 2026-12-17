@@ -408,6 +408,7 @@ func (s *Server) Handler() http.Handler {
 	s.portalDocumentsRoutes(mux) // documenti da scrivere dal portale (portale_documenti.go)
 	s.aiRoutes(mux)
 	s.guidedRoutes(mux)
+	s.discoveryRoutes(mux)
 	// OAuth del server MCP: /.well-known/*, /oauth/*, consenso e app collegate (oauth.go).
 	s.oauthRoutes(mux)
 	s.wikiRoutes(mux)
@@ -797,6 +798,7 @@ type activeTenant struct {
 	Config []engine.ConfigMineArea `json:"config"`
 	// Committees: la persona siede in un organo (presidente, segretario o membro): il menu ha «Comitati».
 	Committees bool `json:"committees"`
+	Discovery  bool `json:"discovery,omitempty"`
 	// OwnRisks: la persona è titolare, segnalatore o assegnataria di almeno un rischio o incidente. Il menu le
 	// lascia «Rischi e incidenti» anche se non legge i registri (lettura per modulo): lì trova i suoi.
 	OwnRisks bool `json:"own_risks"`

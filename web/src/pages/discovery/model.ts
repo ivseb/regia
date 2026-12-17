@@ -1,0 +1,124 @@
+import type it from "../../i18n/it/discovery";
+import { useT } from "../../i18n/react";
+import { call } from "../../api";
+
+type Key = keyof typeof it;
+type Suffix<T> = T extends `discovery.${infer K}` ? K : never;
+export type Label = Suffix<Key>;
+export function useD() {
+  const t = useT();
+  return (k: Label) => t(("discovery." + k) as Key);
+}
+export type Access = "owner" | "read" | "edit" | "publish" | "admin";
+export type Person = { id: string; name: string; access: Access };
+export type Head = {
+  id: string;
+  rev: number;
+  title: string;
+  goal: string;
+  access: Access;
+  changed: string;
+  archived: boolean;
+  unread: boolean;
+};
+export type Index = {
+  items: Head[];
+  admin: boolean;
+  create: boolean;
+  configured?: boolean;
+  repositories?: string[];
+  creators?: Person[];
+};
+export type Source = {
+  id: string;
+  kind: "interview" | "minutes" | "note" | "document";
+  title: string;
+  version: number;
+  private: boolean;
+  name: string;
+  body?: string;
+  at: string;
+  mine: boolean;
+};
+export type Task = { title: string; app?: string; start?: string; end?: string; days?: number };
+export type Proposal = {
+  title: string;
+  body: string;
+  answer?: string;
+  confirmed?: boolean;
+  evidence?: string[];
+  requirements?: string[];
+  criteria?: string;
+  impacts?: string;
+  estimate?: string;
+  tasks?: Task[];
+};
+export type Kind = "question" | "decision" | "analysis" | "vision" | "candidate";
+export type Entry = { id: string; kind: Kind; version: number; content: Proposal; name: string; at: string };
+type Approval = "pending" | "deferred" | "approved" | "approved_with_conditions" | "rejected" | "cancelled";
+export type Connection = {
+  id: string;
+  version: number;
+  demand: string;
+  state: string;
+  project?: string;
+  decision?: Approval;
+  can_project: boolean;
+  transferred: boolean;
+  changed: boolean;
+  locked: boolean;
+  decisions?: { version: number; decision: Approval; matches: boolean; open: boolean }[];
+};
+export type View = {
+  space: Head;
+  people: Person[];
+  sources: Source[];
+  records: Entry[];
+  links: Connection[];
+  ai: boolean;
+  projects: boolean;
+  demand: boolean;
+  knowledge: boolean;
+  architecture: boolean;
+  repository: boolean;
+};
+export type Change = { action: string; [k: string]: unknown };
+export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };
+export type Desk = {
+  member: string;
+  view: View;
+  tenant: string;
+  busy: boolean;
+  edit: boolean;
+  manage: boolean;
+  publish: boolean;
+  save: (ch: Change, after?: (r: Result) => void) => void;
+};
+export const url = "/discovery";
+export const key = (s: Source) => s.id + ":" + s.version;
+export const day = (at: string) => new Date(at).toLocaleDateString();
+export const send = <T>(d: Desk, ch: Change, assist = false, signal?: AbortSignal) =>
+  call<T>(
+    "POST",
+    url + "/" + d.view.space.id + (assist ? "/assist" : ""),
+    { ...ch, tenant: d.tenant, rev: d.view.space.rev },
+    undefined,
+    signal,
+  );
+export const proposalText = (c: Proposal) =>
+  [
+    c.body.trim(),
+    c.requirements?.join("\n"),
+    c.criteria,
+    c.impacts,
+    c.estimate,
+    ...(c.tasks ?? []).map((t) =>
+      [t.title, t.app, t.start && t.start + " – " + t.end, t.days ? t.days + " gg" : ""].filter(Boolean).join(" · "),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+export const isPublish = (r: Access) => r === "publish" || r === "owner" || r === "admin";
+export const disclosure = (c: Proposal) => c.title + "\n\n" + proposalText(c);
+export type Page = "home" | "vision" | "sources" | "questions" | "analysis" | "candidates" | "people";
+export const pages: Page[] = ["home", "vision", "sources", "questions", "analysis", "candidates", "people"];

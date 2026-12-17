@@ -2,6 +2,8 @@
 
 I capitoli da 01 a 11 hanno dodici filmati per lingua. Il 06 ha due parti, `06-` e `06b-`. Il 12 è il caso illustrato Voltaria. Le sue schermate italiane sono d’archivio. Quando cambia un percorso verifica i rimandi in entrambe le versioni del caso.
 
+Il 13 mostra Discovery e Vision. Crea un’organizzazione isolata nel laboratorio locale per provare le due modalità di approvazione del budget.
+
 ## Quando rivedere una guida
 
 Dalla radice del progetto confronta il codice con quello dell’ultimo collaudo oppure indica una revisione o un elenco di file.

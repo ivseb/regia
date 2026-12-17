@@ -64,7 +64,7 @@ var prefissiArea = map[string][]string{
 	AreaSicurezza: {"auth", "tenant.security", "tenant.idp", "oauth", "api_token", "webhook", "scim", "idp", "access",
 		"admin.by_admin", "tenant.platform_admin_join"},
 	AreaArchitetture: {"application", "capability", "diagram", "technology", "relation", "relation_type", "architecture"},
-	AreaConoscenza:   {"kb", "page", "wiki"},
+	AreaConoscenza:   {"kb", "page", "wiki", "discovery"},
 	AreaProgetti:     {"plan", "project", "projects", "pianodoc", "portfolio", "board", "demand", "problem", "status_report", "sprint"},
 	AreaTest:         {"testing", "test"},
 	AreaIA:           {"ai"},

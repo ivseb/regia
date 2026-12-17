@@ -1,0 +1,198 @@
+package itest
+
+import (
+	"context"
+	"log/slog"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"regia/internal/api"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/architecture"
+	"regia/internal/modules/demand"
+	"regia/internal/modules/finance"
+	"regia/internal/modules/knowledge"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/requirements"
+	"regia/internal/modules/reviews"
+	"regia/internal/modules/work"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/tenant"
+)
+
+func TestDiscoveryIsolationAndPublication(t *testing.T) {
+	e := newSGEnv(t, "discover")
+	a := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	owner := e.member("anna", tenant.MemberInput{Roles: []string{"editor"}})
+	reader := e.member("luca", tenant.MemberInput{Roles: []string{"viewer"}})
+	stranger := e.member("ignoto", tenant.MemberInput{Roles: []string{"editor"}})
+	const path = "/api/v1/discovery"
+	set := func(on bool) {
+		a.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": on}}, 200)
+	}
+	post := func(u *user, url string, rev int, action string, body map[string]any, status int) map[string]any {
+		if body == nil {
+			body = map[string]any{}
+		}
+		body["action"] = action
+		body["rev"] = rev
+		body["tenant"] = e.tenantID
+		return u.do("POST", url, body, status)
+	}
+	owner.do("GET", path, nil, 404)
+	set(true)
+	create := map[string]any{"title": "Visione riservata", "text": "Ridurre tempi e rilavorazioni"}
+	post(owner, path, 0, "create", create, 403)
+	post(a, path, 0, "grant", map[string]any{"member": owner.member}, 200)
+	id := post(owner, path, 0, "create", create, 200)["id"].(string)
+	url := path + "/" + id
+	stranger.do("GET", url, nil, 404)
+	a.do("GET", url, nil, 404)
+	post(owner, url, 1, "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+	post(owner, url, 1, "archive", nil, 409)
+	post(reader, url, 2, "seen", nil, 200)
+	doc := map[string]any{"kind": "interview", "title": "Private 7171", "text": "Nota riservata A-3435", "private": true}
+	source := post(owner, url, 2, "source", doc, 200)["id"].(string)
+	if post(owner, url, 2, "source", doc, 200)["duplicate"] != true {
+		t.Fatal("mancata deduplicazione")
+	}
+	post(reader, url, 2, "source", doc, 403)
+	reader.do("GET", url+"/history/"+source, nil, 404)
+	if reader.do("GET", url, nil, 200)["space"].(map[string]any)["unread"] != false || strings.Contains(reader.raw(url, 200), "7171") || strings.Contains(stranger.raw(path, 200), "Visione") {
+		t.Fatal("fonte o titolo riservato")
+	}
+	post(owner, url, 2, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "Una sintesi", "evidence": []string{source + ":1"}}}, 403)
+	share := map[string]any{"kind": "minutes", "title": "Verbale", "text": "Prova condivisa", "consent": true}
+	pub := post(owner, url, 2, "source", share, 200)["id"].(string)
+	reader.do("GET", url+"/history/"+pub, nil, 200)
+	post(owner, url, 3, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "Una sintesi", "confirmed": true, "evidence": []string{pub + ":1"}}}, 200)
+	ids := []string{}
+	for i, key := range []string{"Correlazione CVE", "BR guidati"} {
+		item := post(owner, url, 4+i, "note", map[string]any{"kind": "candidate", "content": map[string]any{"title": key, "body": "Pilota · " + key, "confirmed": true}}, 200)
+		ids = append(ids, item["id"].(string))
+	}
+	batch := map[string]any{"selected": ids, "consent": true, "private": true}
+	post(reader, url, 6, "publish", batch, 403)
+	keys := post(owner, url, 6, "publish", batch, 200)["requests"].([]any)
+	if len(keys) != 2 || keys[0] == keys[1] {
+		t.Fatal(keys)
+	}
+	post(owner, url, 6, "publish", batch, 409)
+	again := post(owner, url, 7, "publish", batch, 200)["requests"].([]any)
+	if keys[0] != again[0] || keys[1] != again[1] {
+		t.Fatal("pubblicazioni duplicate")
+	}
+	if strings.Contains(stranger.raw("/api/v1/elements/"+keys[0].(string), 404), "Pilota") {
+		t.Fatal("richiesta esposta")
+	}
+	post(owner, url, 8, "revoke", map[string]any{"member": reader.member}, 200)
+	reader.do("GET", url, nil, 404)
+	reader.do("GET", url+"/history/"+pub, nil, 404)
+	post(reader, url+"/assist", 9, "ask", map[string]any{"consent": true, "selected": []string{pub + ":1"}}, 404)
+	post(a, url, 0, "override", map[string]any{"text": "Verifica accessi su richiesta del titolare"}, 200)
+	a.do("GET", url+"/history/"+source, nil, 200)
+	post(a, url, 9, "end_override", nil, 200)
+	a.do("GET", url, nil, 404)
+	set(false)
+	owner.do("GET", url, nil, 404)
+	set(true)
+	owner.do("GET", url, nil, 200)
+}
+
+func TestDiscoveryBranches(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	slug := strings.ReplaceAll("dspr-"+time.Now().Format("150405.000"), ".", "")
+	prov := []tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, work.Provision, projects.Provision, knowledge.Provision, reviews.Provision, requirements.Provision}
+	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Progetti", AdminEmail: "admin@" + slug + ".test",
+		AdminPassword: testPassword, Provision: prov})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []struct{ email, roles string }{{"sponsor", "editor"}, {"lead", "viewer"}} {
+		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: m.email + "@" + slug + ".test", Name: strings.ToUpper(m.email[:1]) + m.email[1:],
+			Password: testPassword, Roles: strings.Split(m.roles, ",")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	dm := demand.Register(eng, ap)
+	arc := architecture.Register(eng)
+	apiSrv := api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc, Knowledge: knowledge.Register(eng, ap),
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+	})
+	srv := httptest.NewServer(apiSrv.Handler())
+	defer srv.Close()
+	defer apiSrv.Close()
+	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
+	sponsor := login(t, srv.URL, "sponsor@"+slug+".test", testPassword)
+
+	const path = "/api/v1/discovery"
+	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
+	post := func(url string, rev int, action string, body map[string]any, status int) map[string]any {
+		t.Helper()
+		body["action"] = action
+		body["rev"] = rev
+		body["tenant"] = ten.TenantID
+		return admin.do("POST", url, body, status)
+	}
+	url := path + "/" + post(path, 0, "create", map[string]any{"title": "Industrializzazione", "text": "Ridurre i tempi di verifica"}, 200)["id"].(string)
+	ids := []string{}
+	for i, title := range []string{"Vulnerabilità", "Requisiti guidati"} {
+		c := map[string]any{"title": title, "body": "Pilota per l'organizzazione", "confirmed": true, "requirements": []string{"Mostrare gli esiti al responsabile"}, "criteria": "Esito leggibile", "tasks": []map[string]any{{"title": "Verificare il flusso", "start": "2027-01-11", "end": "2027-01-15", "days": 3}}}
+		ids = append(ids, post(url, i+1, "note", map[string]any{"kind": "candidate", "content": c}, 200)["id"].(string))
+	}
+	post(url, 3, "publish", map[string]any{"selected": ids, "consent": true}, 200)
+	links := func() map[string]map[string]any {
+		out := map[string]map[string]any{}
+		for _, v := range admin.do("GET", url, nil, 200)["links"].([]any) {
+			l := v.(map[string]any)
+			out[l["id"].(string)] = l
+		}
+		return out
+	}
+	initial := links()
+	for i, decision := range []string{"approved", "deferred"} {
+		k := initial[ids[i]]["demand"].(string)
+		id := admin.do("GET", "/api/v1/elements/"+k, nil, 200)["element"].(map[string]any)["id"].(string)
+		admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/sponsor", map[string]any{"member_id": sponsor.member, "reason": "Nomina del referente"}, 200)
+		admin.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 500000, "estimate_high_cents": 1000000}, 204)
+		budgetApprovato(t, id)
+		for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
+			admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, 200)
+		}
+		inbox := sponsor.do("GET", "/api/v1/approvals/inbox", nil, 200)["items"].([]any)
+		if len(inbox) != 1 {
+			t.Fatal(inbox)
+		}
+		sponsor.do("POST", "/api/v1/approvals/steps/"+inbox[0].(map[string]any)["step_id"].(string)+"/decision", map[string]any{"decision": decision, "comment": "Verifica dei dati di progetto"}, 204)
+	}
+	now := links()
+	a, b := now[ids[0]], now[ids[1]]
+	if a["project"] == nil || a["decision"] != "approved" || b["decision"] != "deferred" || b["project"] != nil {
+		t.Fatalf("Rami non distinti %v", now)
+	}
+	post(url, 4, "project", map[string]any{"id": ids[1], "version": 1, "consent": true}, 409)
+	preview := post(url, 4, "preview", map[string]any{"id": ids[0], "version": 1}, 200)
+	save := map[string]any{"id": ids[0], "version": 1, "project": a["project"], "consent": true, "mapping": map[string]string{"Verificare il flusso": "create"}, "text": "superata"}
+	post(url, 4, "transfer", save, 409)
+	save["text"] = preview["check"]
+	post(url, 4, "transfer", save, 200)
+	post(url, 5, "transfer", save, 409)
+	if links()[ids[0]]["transferred"] != true {
+		t.Fatal("manca trasferimento")
+	}
+	post(url, 5, "note", map[string]any{"id": ids[1], "version": 1, "kind": "candidate", "content": map[string]any{"title": "Requisiti guidati", "body": "Pilota integrato", "confirmed": true}}, 200)
+	post(url, 6, "publish", map[string]any{"selected": []string{ids[1]}, "consent": true}, 200)
+	after := links()
+	if after[ids[1]]["demand"] != b["demand"] || after[ids[1]]["version"] != float64(2) || after[ids[0]]["project"] != a["project"] {
+		t.Fatal(after)
+	}
+}

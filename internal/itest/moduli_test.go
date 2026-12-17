@@ -27,17 +27,17 @@ func TestTenantModules(t *testing.T) {
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	utente := e.member("utente", tenant.MemberInput{Roles: []string{"viewer"}})
 
-	// Di partenza: nove moduli, tutti accesi anche in /me, tranne la continuità operativa e la gestione
+	// Di partenza: dieci moduli, tutti accesi anche in /me, tranne Discovery, la continuità operativa e la gestione
 	// dei test, che partono spente («partire piccoli») e si accendono da Configurazione → Moduli o con
 	// il modello di avvio.
 	got := admin.do("GET", "/api/v1/tenant/modules", nil, http.StatusOK)
 	items, _ := got["items"].([]any)
-	if len(items) != 9 {
+	if len(items) != 10 {
 		t.Fatalf("moduli: %v", got)
 	}
 	for _, it := range items {
 		m := it.(map[string]any)
-		if m["enabled"] != (m["key"] != "continuity" && m["key"] != "testing") || m["name"] == "" || m["effect"] == "" {
+		if m["enabled"] != (m["key"] != "continuity" && m["key"] != "testing" && m["key"] != "discovery") || m["name"] == "" || m["effect"] == "" {
 			t.Fatalf("modulo di partenza: %v", m)
 		}
 	}
@@ -63,11 +63,11 @@ func TestTenantModules(t *testing.T) {
 	after := admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"knowledge": false, "architecture": false}}, http.StatusOK)
 	for _, it := range after["items"].([]any) {
 		m := it.(map[string]any)
-		want := m["key"] != "knowledge" && m["key"] != "architecture" && m["key"] != "continuity" && m["key"] != "testing"
+		want := m["key"] != "knowledge" && m["key"] != "architecture" && m["key"] != "continuity" && m["key"] != "testing" && m["key"] != "discovery"
 		if m["enabled"] != want {
 			t.Fatalf("dopo lo spegnimento: %v", m)
 		}
-		if !want && m["key"] != "continuity" && m["key"] != "testing" && (m["updated_at"] == nil || m["updated_by"] == nil) {
+		if !want && m["key"] != "continuity" && m["key"] != "testing" && m["key"] != "discovery" && (m["updated_at"] == nil || m["updated_by"] == nil) {
 			t.Fatalf("manca chi ha cambiato: %v", m)
 		}
 	}

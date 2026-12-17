@@ -469,6 +469,10 @@ func wikiRules(req ai.Request) Step {
 
 // rules è il comportamento a regole dei modelli non programmati.
 func rules(req ai.Request) Step {
+	if strings.HasPrefix(req.System, "REGIA_DISCOVERY_1") {
+		return Step{Text: `{"title":"Governare le vulnerabilità in produzione","summary":"Identificare le applicazioni esposte e avvisare i responsabili [1].","citations":[1],"facts":["Il team raccoglie segnalazioni [1]."],"gaps":["Da chiarire le eccezioni."],"questions":["Chi valida le eccezioni?"],"requirements":["Associare la vulnerabilità al rilascio."],"tasks":["Importazione degli esiti"],"criteria":"Un responso per versione","impacts":"Catalogo","estimate":""}`}
+	}
+
 	if strings.HasPrefix(req.System, "REGIA_GUIDED_DRAFT_1") {
 		return Step{Text: `{"title":"Verificare il premio al pagamento","summary":"L’agenzia vuole evitare di ricalcolare a mano il premio della polizza.","question":"Una polizza emessa a dicembre e incassata a gennaio segue la data di incasso?","why":"Evitiamo esiti diversi fra sportello e portale.","check":"Una collega verifica lo stesso esempio nei due canali."}`}
 	}

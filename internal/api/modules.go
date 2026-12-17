@@ -25,7 +25,7 @@ import (
 // Un modulo spento sparisce da barra laterale, ⌘K e cruscotto e le sue API rispondono 404
 // (codice module.disabled); i dati restano. Un modulo senza riga in tenant_modules è acceso:
 // i tenant esistenti e quelli nuovi partono con tutto acceso, tranne i moduli «defaultOff»
-// (la continuità operativa), che si accendono da Configurazione → Moduli o con il modello di avvio.
+// (Discovery, continuità operativa e gestione dei test), che si accendono da Configurazione → Moduli o con il modello di avvio.
 
 // Module è un modulo del prodotto che il tenant può accendere o spegnere.
 type Module struct {
@@ -43,6 +43,7 @@ type Module struct {
 
 // Le chiavi devono coincidere con web/src/modules.ts.
 var moduleDefs = []Module{
+	{Key: "discovery", Name: "Discovery", Description: "Interviste, Vision e iniziative prima del Demand.", Effect: "Le Discovery restano salvate. Demand e progetti pubblicati proseguono il loro iter.", prefixes: []string{"discovery"}, defaultOff: true},
 	{
 		Key: "demand", Name: "Demand e portafoglio",
 		Description: "Richieste, valutazioni, graduatoria, roadmap, cruscotto, governance, finanza e portale dei richiedenti.",
@@ -300,6 +301,11 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 		var err error
 		if out.Active.CVEOnly, out.Active.CVEFeatures, err = cveFocus(ctx, tx, p); err != nil {
 			return err
+		}
+		if on["discovery"] && p.MemberID != "" && p.TokenID == "" {
+			if err = tx.QueryRow(ctx, `select $2 or exists(select from discovery_config where $1=any(creators)) or exists(select from discoveries where owner_id=$1) or exists(select from discovery_members where member_id=$1)`, p.MemberID, p.Can("tenant.admin")).Scan(&out.Active.Discovery); err != nil {
+				return err
+			}
 		}
 		if out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID); err != nil {
 			return err

@@ -1,6 +1,6 @@
 # Hands-on guides
 
-The twelve chapters follow a request from idea to production. Start with the task you need. Chapters 1–11 include twelve captioned videos, with two on security and releases. The Voltaria case closes the series with fourteen screenshots. [Read in Italian](../README.md).
+The thirteen chapters follow a request from idea to production. Start with the task you need. Chapters 1–11 include twelve captioned videos, with two on security and releases. The Voltaria case closes the series with fourteen screenshots. [Read in Italian](../README.md).
 
 **Before trying a task**, check the organisation, role and enabled modules. Demo S.p.A. supplies its own process names and catalogue entries, some in Italian. Each recording uses a separate exercise. Use your own item keys even when titles match.
 
@@ -18,6 +18,7 @@ The twelve chapters follow a request from idea to production. Start with the tas
 10. [Documents and knowledge](10-documenti.md) · Draft privately, share, search, export to PDF or DOCX and track reading confirmations.
 11. [Administration: people, roles and processes](11-amministrazione.md) · Check roles, signatures and rules. View the portal as a user and return to Admin.
 12. [A year of work: the Voltaria example](12-esempio-voltaria.md) · Follow fifteen requests worth €9.5 million through acceptance testing and release.
+13. [Discovery and Vision](13-discovery.md) · Follow two requests from the same interviews, one approved and one deferred.
 
 ## Follow along on your own machine
 

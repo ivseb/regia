@@ -13,6 +13,7 @@ const Testing = lazy(() => import("./test/TestConfigPage").then((m) => ({ defaul
 const Gate = lazy(() => import("./GateConfig").then((m) => ({ default: m.GateConfigPageForm })));
 const Approvers = lazy(() => import("./chiApprova/ChiApprova").then((m) => ({ default: m.ChiApprova })));
 const tools: Partial<Record<ModuleKey, Record<string, string>>> = {
+  discovery: { discoverySetup: "/discovery" },
   demand: { flow: "/processi", reviews: "/configurazione/valutazioni", bodies: "/governance", budget: "/budget" },
   work: { board: "/tempo/team" },
   knowledge: { docs: "/documenti", templates: "/documenti/modelli-comuni" },

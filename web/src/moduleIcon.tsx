@@ -82,6 +82,7 @@ export function uiModuleOfPath(path: string): UiModule {
   if (under("/finanza") || under("/budget") || under("/da-fare") || under("/notifiche")) return "budget";
   const m = moduleOfPath(path);
   if (!m) return "platform";
+  if (m === "discovery") return "knowledge";
   // I progetti hanno il colore del lavoro: il piano del PM sta sopra le board dei team.
   // La continuità sta dentro Architettura e ne prende il colore.
   // La gestione dei test sta nel lavoro e ne prende il colore.

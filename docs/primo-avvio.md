@@ -31,3 +31,7 @@ Il collaudo crea una richiesta temporanea e prova il primo passaggio in avanti. 
 ## Prima di estendere l’accesso
 
 I controlli su posta, HTTPS e collegamenti leggono la configurazione. Il controllo dei backup cerca un archivio recente. Verifica la ricezione di un invito, l’accesso reale dei colleghi, i profili dei fornitori e il ripristino di un backup. Vedi [identità aziendale](identita-aziendale.md), [simulazione utente](simula-utente.md) e [gestione dell’istanza](operativo.md).
+
+## Partire dalle interviste
+
+Si può scegliere [Discovery e Vision](guide/13-discovery.md) come primo modulo indipendente. Nella guida apri Discovery, abilita gli analisti e verifica insieme a loro gli inviti e la riservatezza delle fonti. Il collaudo segnala se mancano creatori abilitati. I suggerimenti AI sono facoltativi e richiedono un’autorizzazione separata. Attiva Demand e Progetti quando vuoi rendere operative le proposte.

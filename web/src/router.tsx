@@ -135,6 +135,16 @@ const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: "/prof
 const WikiHomePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiHome })));
 const WikiPagePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiPageView })));
 const wikiLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
+const Discovery = lazy(() => import("./pages/discovery/Discovery"));
+const discoveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/discovery",
+  validateSearch: (q: Record<string, unknown>): {id?:string} => typeof q.id === "string" ? {id:q.id} : {},
+  component: function DiscoveryRoute(){
+    const {id} = discoveryRoute.useSearch();
+    return <Suspense fallback={wikiLoading}><Discovery key={id ?? "index"} id={id}/></Suspense>;
+  },
+});
 const wikiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/profilo/wiki",
@@ -1601,6 +1611,7 @@ export const router = createRouter({
     planRoute,
     notificationsRoute,
     profileRoute,
+    discoveryRoute,
     wikiRoute,
     wikiPageRoute,
     ...portfolioRoutes,
