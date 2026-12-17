@@ -35,13 +35,15 @@ function canon(v: unknown): unknown {
 }
 const norm = (f: EntryForm) => JSON.stringify(canon(f));
 
-export function PortalCatalogConfig() {
+export function PortalCatalogConfig() { return <PortalCatalogConfigForm />; }
+
+export function PortalCatalogConfigForm({embedded=false}:{embedded?:boolean}) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["portal-catalog"], queryFn: catalogApi.config });
   const [sel, setSel] = useState<string | null>(null);
   return (
     <>
-      <PageHeader path={t("configurazione.path.portale")} title={t("configurazione.portale.title")} />
+      {!embedded && <PageHeader path={t("configurazione.path.portale")} title={t("configurazione.portale.title")} />}
       <div className="flex max-w-6xl flex-col gap-8 px-4 pb-12 md:px-7">
         <ErrorNote error={cfg.error} />
         {!cfg.data && !cfg.error && <Loading className="m-0 text-muted" />}

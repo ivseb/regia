@@ -1,3 +1,4 @@
+import { LaunchProcesses } from "./LaunchProcesses";
 import { LaunchPeople } from "./LaunchPeople";
 import { useState, type ReactNode } from "react";
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ function Wizard({initial,models}:{initial:LaunchDraft;models:Models}){
   </div>}
   {step===1&&<ModulePlan plan={plan} models={models}/>}
   {step===2&&<LaunchPeople draft={draft}/>}
-  {step===3&&<a href="/processi">{t("guidaAvvio.rules")}</a>}
+  {step===3&&<LaunchProcesses plan={plan}/>}
   {step===4&&<a href="/configurazione/persone?tab=responsabili">{t("guidaAvvio.delegates")}</a>}
   {step===5&&<a href="/configurazione/avvio?tab=passi">{t("guidaAvvio.checks")}</a>}
   <div className="flex flex-wrap justify-between gap-2 border-t border-hair pt-4">

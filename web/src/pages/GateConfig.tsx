@@ -67,14 +67,16 @@ function useDebounced<T>(v: T, ms: number): T {
   return d;
 }
 
-export function GateConfigPage() {
+export function GateConfigPage() { return <GateConfigPageForm />; }
+
+export function GateConfigPageForm({embedded=false}:{embedded?:boolean}) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["gate-config"], queryFn: gateApi.config });
   const c = cfg.data;
   registraNomiDati(c?.facts);
   return (
     <>
-      <PageHeader path={t("configurazione.path.devsecops")} title={t("configurazione.gate.gateDiRilascio")} />
+      {!embedded && <PageHeader path={t("configurazione.path.devsecops")} title={t("configurazione.gate.gateDiRilascio")} />}
       <div className="flex flex-col gap-9 px-4 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">
           {t("configurazione.gate.primaDelDeployLa")}

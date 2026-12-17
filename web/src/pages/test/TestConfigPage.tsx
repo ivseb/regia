@@ -13,7 +13,9 @@ import type { Key } from "../../i18n/core";
 
 const SOURCES: TestSource[] = ["alm", "native", "both"];
 
-export function TestConfigPage() {
+export function TestConfigPage() { return <TestConfigPageForm />; }
+
+export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
   const t = useT();
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["testing", "settings"], queryFn: testingApi.settings });
@@ -26,7 +28,7 @@ export function TestConfigPage() {
   const admin = !!d?.can.admin;
   return (
     <div>
-      <PageHeader path={t("testing.config.path")} title={t("testing.config.title")} aiuto={t("testing.config.intro")} />
+      {!embedded && <PageHeader path={t("testing.config.path")} title={t("testing.config.title")} aiuto={t("testing.config.intro")} />}
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
         {st.isPending && <Loading />}
         <ErrorNote error={st.error ?? save.error} />

@@ -26,7 +26,7 @@ export function ProjectSettingsPage() {
   );
 }
 
-function SettingsForm() {
+export function SettingsForm() {
   const t = useT();
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings });
