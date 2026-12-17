@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
@@ -39,13 +40,16 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	tenantJSON(s, w, r, p, !write, 200, func(tx pgx.Tx) (any, error) {
 		if write {
 			var sql string
+			args := []any{p.MemberID, in.Owner, in.Revision, in.State}
 			switch {
 			case admin && in.State == "open" && in.Revision == 0:
+				args = []any{p.MemberID, in.Owner}
 				sql = `insert into avvio_incarichi(tenant_id,owner_id,changed_by)
- select app_tenant(),id,$1 from config_owners where id=$2 and $3::int=0 and $4::text='open'
+ select app_tenant(),id,$1 from config_owners where id=$2
  on conflict do nothing`
 			case admin && in.State == "cancel":
-				sql = `delete from avvio_incarichi where owner_id=$2 and revision=$3 and $1::uuid is not null and $4::text='cancel'`
+				args = []any{in.Owner, in.Revision}
+				sql = `delete from avvio_incarichi where owner_id=$1 and revision=$2`
 			case admin && (in.State == "done" || in.State == "open"):
 				sql = `update avvio_incarichi set changed_by=$1,state=$4,revision=revision+1,changed_at=now()
  where owner_id=$2 and revision=$3 and state<>$4`
@@ -55,14 +59,14 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			default:
 				return nil, engine.ErrForbidden
 			}
-			tag, err := tx.Exec(ctx, sql, p.MemberID, in.Owner, in.Revision, in.State)
+			tag, err := tx.Exec(ctx, sql, args...)
 			if err != nil {
 				return nil, err
 			}
 			if tag.RowsAffected() != 1 {
 				return nil, staleGuide()
 			}
-			if err = avvioAudit(ctx, tx, r, p, "avvio.incarico", map[string]any{"owner": in.Owner, "state": in.State, "revision": in.Revision}); err != nil {
+			if err = avvioAudit(ctx, tx, r, p, "avvio.step.incarico", map[string]any{"owner": in.Owner, "state": in.State, "revision": in.Revision}); err != nil {
 				return nil, err
 			}
 		}

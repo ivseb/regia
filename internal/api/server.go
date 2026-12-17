@@ -65,6 +65,7 @@ import (
 const sessionCookie = "regia_session"
 
 type Server struct {
+	backupDir string
 	setup     *InitialSetup
 	db        *db.DB
 	auth      *auth.Service
@@ -159,6 +160,7 @@ type Server struct {
 }
 
 type Options struct {
+	BackupDir string
 	Setup     *InitialSetup
 	DB        *db.DB
 	Auth      *auth.Service
@@ -247,7 +249,7 @@ type Options struct {
 func New(o Options) *Server {
 	trustedProxies = o.TrustedProxies
 	cs := newCollab(o)
-	s := &Server{setup: o.Setup, collab: cs, db: o.DB, auth: o.Auth, eng: o.Engine, approvals: o.Approvals, fe: engine.NewFourEyes(), demand: o.Demand, arch: o.Arch, plan: planning.New(o.Engine), events: newHub(), log: o.Log, web: o.Web, version: o.Version, commit: o.Commit, source: o.SourceURL, dev: o.Dev, ttl: o.SessionTTL}
+	s := &Server{backupDir: o.BackupDir, setup: o.Setup, collab: cs, db: o.DB, auth: o.Auth, eng: o.Engine, approvals: o.Approvals, fe: engine.NewFourEyes(), demand: o.Demand, arch: o.Arch, plan: planning.New(o.Engine), events: newHub(), log: o.Log, web: o.Web, version: o.Version, commit: o.Commit, source: o.SourceURL, dev: o.Dev, ttl: o.SessionTTL}
 	s.oidc, s.stateKey = o.OIDC, o.StateKey
 	// Budget e costi: l'esito delle approvazioni di budget e trasferimenti lo applica il modulo.
 	if o.Approvals != nil {

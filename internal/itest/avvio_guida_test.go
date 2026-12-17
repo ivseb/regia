@@ -3,9 +3,10 @@ package itest
 import (
 	"context"
 	"errors"
+	"testing"
+
 	"regia/internal/api"
 	"regia/internal/platform/tenant"
-	"testing"
 )
 
 func TestAvvioGuida(t *testing.T) {
@@ -56,8 +57,16 @@ func TestAvvioGuida(t *testing.T) {
 	change(a.admin, "done", 1, 422)
 	change(a.admin, "done", 2, 200)
 	change(a.admin, "open", 3, 200)
+	change(ownerUser, "cancel", 4, 403)
+	change(a.admin, "cancel", 3, 422)
+	change(a.admin, "cancel", 4, 200)
+	if got := ownerUser.do("GET", tasks, nil, 200)["items"].([]any); len(got) != 0 {
+		t.Fatal(got)
+	}
+	// Ritirare la verifica lascia in vigore la delega.
+	change(a.admin, "open", 0, 200)
 	a.admin.do("DELETE", "/api/v1/config-owners/"+owner, nil, 204)
-	change(ownerUser, "review", 4, 422)
+	change(ownerUser, "review", 1, 422)
 	if got := a.admin.do("GET", tasks, nil, 200)["items"].([]any); len(got) != 0 {
 		t.Fatal(got)
 	}
@@ -73,5 +82,98 @@ func TestAvvioIstanzaGiaConfigurata(t *testing.T) {
 	_, err := tenant.Create(ctx, d, tenant.CreateInput{FirstInstance: true, Slug: "second", Name: "Seconda", AdminEmail: "x@example.test", AdminPassword: testPassword})
 	if !errors.Is(err, tenant.ErrInitialized) {
 		t.Fatal(err)
+	}
+}
+
+func TestAvvioCollaudo(t *testing.T) {
+	a := newAdminEnv(t)
+	const guide = "/api/v1/avvio/guida"
+	const run = "/api/v1/avvio/collaudo"
+	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": a.admin.do("GET", guide, nil, 200)["plan"]}, 200)
+	req := map[string]any{"revision": 1}
+	if a.admin.do("POST", run, req, 200)["ready"] != false {
+		t.Fatal("nessun collega")
+	}
+	user := a.createMember("autore", "editor")
+	sp := a.createMember("sponsor", "editor")
+	user.do("POST", run, req, 403)
+	req["requester"] = user.member
+	req["sponsor"] = sp.member
+	var n int
+	count := func() int {
+		if err := needDB(t).Owner.QueryRow(context.Background(), "select count(*) from elements where tenant_id=$1", a.ten.TenantID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := needDB(t).Owner.Exec(context.Background(), "insert into org_units(tenant_id,name) values($1,'Vendite')", a.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	before := count()
+	routes := func() map[int]string {
+		out := a.admin.do("POST", run, req, 200)
+		statuses := map[int]string{}
+		for _, raw := range out["checks"].([]any) {
+			c := raw.(map[string]any)
+			if c["key"] == "route" {
+				statuses[int(c["amount"].(float64))] = c["status"].(string)
+			}
+		}
+		if len(statuses) != 3 {
+			t.Fatalf("iter mancanti: %v", out)
+		}
+		if count() != before {
+			t.Fatal("prova persistita")
+		}
+		return statuses
+	}
+	if r := routes(); r[40000] != "ok" || r[80000] != "blocked" {
+		t.Fatalf("PMO solo amministrativo: %v", r)
+	}
+	pmo := a.createMember("pmo", "editor")
+	a.admin.do("POST", "/api/v1/admin/groups/"+a.groupID("PMO")+"/members", map[string]string{"member_id": pmo.member}, 204)
+	if r := routes(); r[80000] != "ok" || r[300000] != "blocked" {
+		t.Fatalf("quorum solo amministrativo: %v", r)
+	}
+}
+
+func TestAvvioTuttiIModuli(t *testing.T) {
+	a := newAdminEnv(t)
+	const guide = "/api/v1/avvio/guida"
+	plan := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)
+	plan["modules"] = []string{"demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"}
+	plan["access"] = "scim"
+	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": plan}, 200)
+	out := a.admin.do("POST", "/api/v1/avvio/collaudo", map[string]any{"revision": 1}, 200)
+	if out["ready"] != false {
+		t.Fatal("mancano le responsabilità")
+	}
+	seen := map[string]bool{}
+	for _, raw := range out["checks"].([]any) {
+		seen[raw.(map[string]any)["key"].(string)] = true
+	}
+	for _, k := range []string{"teamReady", "documents", "apps", "framework", "connector", "project", "sync"} {
+		if !seen[k] {
+			t.Errorf("verifica mancante: %s", k)
+		}
+	}
+}
+
+func TestAvvioIncaricoGruppo(t *testing.T) {
+	a := newAdminEnv(t)
+	colleague := a.createMember("gruppo", "editor")
+	group := a.groupID("PMO")
+	const tasks = "/api/v1/avvio/incarichi"
+	owner := a.admin.do("POST", "/api/v1/config-owners", map[string]any{"group_id": group, "area": "approvals"}, 201)["id"].(string)
+	a.admin.do("POST", tasks, map[string]any{"owner": owner, "state": "open"}, 200)
+	base := "/api/v1/admin/groups/" + group + "/members"
+	a.admin.do("POST", base, map[string]string{"member_id": colleague.member}, 204)
+	if len(colleague.do("GET", tasks, nil, 200)["items"].([]any)) != 1 {
+		t.Fatal("manca l'incarico del gruppo")
+	}
+	a.admin.do("DELETE", base+"/"+colleague.member, nil, 204)
+	colleague.do("POST", tasks, map[string]any{"owner": owner, "state": "review", "revision": 1}, 422)
+	if len(colleague.do("GET", tasks, nil, 200)["items"].([]any)) != 0 {
+		t.Fatal("incarico ancora visibile")
 	}
 }

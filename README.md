@@ -60,7 +60,15 @@ With Docker (the image includes Postgres 18):
 docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 ghcr.io/ivseb/regia:latest
 ```
 
-Create the first organisation and its administrator (the command asks for the password):
+On an empty instance, wait for the service to start and read the one-time setup code in a private terminal.
+
+```bash
+docker exec -it regia cat /data/keys/setup.code
+```
+
+Open Regia locally or over HTTPS. Enter the code within one hour and create the first organisation. The first account administers both the instance and the organisation. Sign in to choose pilot modules, prepare access and test approval routes. Existing administrators can resume the guide under **Settings → Start here → Setup**.
+
+Alternatively, create the organisation from the command line. The command prompts for the password.
 
 ```bash
 docker exec -it regia regia tenant create --data /data --slug acme --name "ACME Inc." --admin-email you@example.com --platform-admin

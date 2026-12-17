@@ -151,7 +151,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	if setup != nil {
 		log.Info("istanza vuota: codice di primo avvio in keys/setup.code, valido 60 minuti")
 	}
-	apiSrv := api.New(api.Options{
+	backups, _ := config.BackupSettings(cfg.DataDir)
+	apiSrv := api.New(api.Options{BackupDir: backups.Dir,
 		Setup:             setup,
 		LocalBriefTenants: strings.FieldsFunc(os.Getenv("REGIA_BRIEF_LOCAL_TENANTS"), func(r rune) bool { return r == ',' || r == ' ' }),
 		OCR:               ocr,

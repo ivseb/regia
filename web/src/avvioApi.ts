@@ -88,7 +88,9 @@ export type Tappa = {
 };
 export type Percorso = { tappe: Tappa[]; done: number; total: number; fresh: boolean; model: string; closed: boolean; next: string };
 
+export type LaunchTask = {owner:string;revision:number;area:import("./responsabiliModel").ConfigArea;kind:string;key:string;state:"open"|"review"|"done"};
 export const avvioApi = {
+  tasks: () => call<{items:LaunchTask[]}>("GET","/avvio/incarichi"),
   percorso: () => call<Percorso>("GET", "/avvio/percorso"),
   state: () => call<AvvioState>("GET", "/avvio"),
   review: (step: StepKey) => call<AvvioState>("POST", `/avvio/passi/${step}/rivisto`),

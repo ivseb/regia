@@ -32,6 +32,14 @@ Per un'installazione vera, con Docker (l'immagine contiene già Postgres 18):
 
 ```bash
 docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 ghcr.io/ivseb/regia:latest
+docker exec -it regia cat /data/keys/setup.code
+```
+
+Quando Regia è pronto, apri la pagina di accesso sulla macchina locale o tramite HTTPS. Inserisci il codice monouso, valido un’ora, e crea la prima organizzazione. Il primo account amministra anche l’istanza. Dopo l’accesso si apre la [guida al primo avvio](docs/primo-avvio.md).
+
+In alternativa, crea l’organizzazione dal terminale con il comando seguente.
+
+```bash
 docker exec -it regia regia tenant create --data /data --slug acme --name "ACME S.p.A." --admin-email nome@azienda.it --platform-admin
 ```
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
@@ -24,6 +25,7 @@ type launchPlan struct {
 	Modules []string `json:"modules"`
 	Step    int      `json:"step"`
 }
+
 type launchDraft struct {
 	Revision int        `json:"revision"`
 	Plan     launchPlan `json:"plan"`
@@ -45,6 +47,7 @@ func (p launchPlan) valid() bool {
 	}
 	return !slices.Contains(p.Modules, "continuity") || slices.Contains(p.Modules, "architecture")
 }
+
 func loadLaunch(ctx context.Context, tx pgx.Tx) (launchDraft, error) {
 	d := launchDraft{Plan: launchPlan{Sector: "general", Size: "small", Level: "basic", Access: "local", Modules: []string{"demand"}}}
 	err := tx.QueryRow(ctx, "select revision,plan,updated_at from avvio_guida").Scan(&d.Revision, &d.Plan, &d.Updated)
@@ -57,10 +60,12 @@ func loadLaunch(ctx context.Context, tx pgx.Tx) (launchDraft, error) {
 func (s *Server) launchRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/avvio/incarichi", sessionTenant(internalOnly(s.launchTasks)))
 	mux.HandleFunc("POST /api/v1/avvio/incarichi", sessionTenant(internalOnly(s.launchTasks)))
+	mux.HandleFunc("POST /api/v1/avvio/collaudo", can(rbac.TenantAdmin, s.launchTest))
 	for _, method := range []string{"GET", "PUT"} {
 		mux.HandleFunc(method+" /api/v1/avvio/guida", can(rbac.TenantAdmin, s.launchGuide))
 	}
 }
+
 func staleGuide() error {
 	return engine.InvalidCode("validation.avvio.stale", "revision", "Configurazione aggiornata da un altro utente. Ricarica prima di continuare.")
 }
@@ -90,7 +95,7 @@ func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			if tag.RowsAffected() != 1 {
 				return nil, staleGuide()
 			}
-			if err := avvioAudit(ctx, tx, r, p, "avvio.guida", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {
+			if err := avvioAudit(ctx, tx, r, p, "avvio.step.guida", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {
 				return nil, err
 			}
 		}
