@@ -9,6 +9,8 @@
 
 # Impostazioni locali dell'editor
 /.claude/
+/.idea/
+/test-results/
 
 # Esiti degli e2e (Playwright)
 /web/test-results/

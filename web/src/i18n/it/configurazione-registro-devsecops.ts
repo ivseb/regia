@@ -1,9 +1,36 @@
-// Registro di audit: etichette delle azioni, DevSecOps. Una frase breve al participio, per chi non è tecnico.
-// Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-// il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
 import type { Source } from "../types";
 
 export default {
+  // Registro di audit: etichette delle azioni pronte (docs/sviluppo/azioni-pronte.md).
+  "configurazione.audit.action.azione_pronta.domanda": "Domanda aggiunta o tolta in un questionario",
+  "configurazione.audit.action.azione_pronta.campo": "Campo reso obbligatorio per una fase",
+  "configurazione.audit.action.azione_pronta.sla": "Giorni di scadenza di una gravità cambiati",
+  "configurazione.audit.action.azione_pronta.norma": "Norma estesa a un'applicazione",
+  "configurazione.audit.action.azione_pronta.indietro": "Passaggio per tornare indietro aggiunto",
+
+  // Registro di audit: campagna di demand per esercizio (internal/modules/demand/campaign*.go).
+  "configurazione.audit.action.demand.campaign.create": "Campagna di demand creata",
+  "configurazione.audit.action.demand.campaign.update": "Campagna di demand modificata",
+  "configurazione.audit.action.demand.campaign.open": "Campagna di demand aperta",
+  "configurazione.audit.action.demand.campaign.close": "Campagna di demand chiusa",
+  "configurazione.audit.action.demand.campaign.invite": "Invito alla campagna di demand",
+  "configurazione.audit.action.demand.campaign.deadline": "Scadenza della campagna di demand",
+  "configurazione.audit.action.demand.campaign.baseline": "Baseline del portafoglio scritta",
+
+  // Registro di audit: Renovate governato e campagne (internal/modules/devsecops/renovate.go, campaigns.go).
+  "configurazione.audit.action.devsecops.campaign_open": "Campagna aperta",
+  "configurazione.audit.action.devsecops.campaign_close": "Campagna chiusa",
+  "configurazione.audit.action.devsecops.recipe_save": "Ricetta salvata",
+  "configurazione.audit.action.devsecops.renovate_policy": "Politica di Renovate modificata",
+  "configurazione.audit.action.devsecops.renovate_pr": "Configurazione di Renovate proposta con una pull request",
+  "configurazione.audit.action.devsecops.dependency_updates": "Aggiornamenti delle dipendenze ricevuti",
+
+  // Registro di audit: etichetta dell'azione sui nomi della criticità delle applicazioni.
+  "configurazione.audit.action.architecture.criticality_labels": "Nomi della criticità delle applicazioni modificati",
+
+  // Registro di audit: etichette delle azioni, DevSecOps. Una frase breve al participio, per chi non è tecnico.
+  // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
+  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
   "configurazione.audit.action.devsecops.settings": "Impostazioni DevSecOps modificate",
   "configurazione.audit.action.devsecops.policy.save": "Politica DevSecOps salvata",
   "configurazione.audit.action.devsecops.gate": "Gate di rilascio cambiato",
@@ -123,4 +150,13 @@ export default {
   "configurazione.audit.action.devsecops.blackout.updated": "Periodo di blocco dei change modificato",
   "configurazione.audit.action.devsecops.blackout.deleted": "Periodo di blocco dei change eliminato",
   "configurazione.audit.action.devsecops.vuln_manual.update": "Rilievo inserito a mano corretto",
+
+  // Registro di audit: operazioni fuori produzione (internal/modules/devsecops/ops.go, opsview.go).
+  "configurazione.audit.action.devsecops.ops_action": "Azione consentita creata o modificata",
+  "configurazione.audit.action.devsecops.ops_approve": "File di un'azione approvato",
+  "configurazione.audit.action.devsecops.ops_revoke": "Approvazione di un file tolta",
+  "configurazione.audit.action.devsecops.ops_check": "File delle azioni verificati",
+  "configurazione.audit.action.devsecops.ops_settings": "Limiti delle operazioni modificati",
+  "configurazione.audit.action.devsecops.ops_request": "Operazione richiesta",
+  "configurazione.audit.action.devsecops.ops_status": "Stato di un'operazione aggiornato dal CI",
 } satisfies Source;

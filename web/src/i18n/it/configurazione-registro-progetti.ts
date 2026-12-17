@@ -1,0 +1,73 @@
+import type { Source } from "../types";
+
+export default {
+  // Registro di audit: etichette delle azioni dell'agenda prenotabile degli organi (finestre e prenotazioni).
+  "configurazione.audit.action.governance.slot.publish": "Finestre di un organo pubblicate",
+  "configurazione.audit.action.governance.slot.cancel": "Finestra di un organo annullata",
+  "configurazione.audit.action.governance.slot.move": "Finestra di un organo spostata",
+  "configurazione.audit.action.governance.booking.create": "Finestra di un organo prenotata",
+  "configurazione.audit.action.governance.booking.cancel": "Prenotazione di una finestra annullata",
+  "configurazione.audit.action.governance.booking.promise": "Data dell'esito promessa dall'organo",
+  "configurazione.audit.action.governance.booking.deliver": "Esito dell'organo consegnato",
+
+  // Registro di audit: etichette delle azioni, Finanza. Una frase breve al participio, per chi non è tecnico.
+  // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
+  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  "configurazione.audit.action.finance.settings": "Impostazioni della finanza modificate",
+  "configurazione.audit.action.finance.portfolio_sync": "Portafoglio allineato alla finanza",
+  "configurazione.audit.action.exchange_rate.set": "Tasso di cambio impostato",
+  "configurazione.audit.action.funding_source.create": "Fonte di finanziamento creata",
+  "configurazione.audit.action.funding_source.update": "Fonte di finanziamento modificata",
+  "configurazione.audit.action.rate.delete": "Tariffa eliminata",
+  "configurazione.audit.action.rate.create": "Tariffa creata",
+  "configurazione.audit.action.rate.update": "Tariffa modificata",
+  "configurazione.audit.action.cost_category.create": "Categoria di costo creata",
+  "configurazione.audit.action.cost_category.update": "Categoria di costo modificata",
+  "configurazione.audit.action.fiscal_year.create": "Esercizio creato",
+  "configurazione.audit.action.fiscal_year.update": "Esercizio modificato",
+  "configurazione.audit.action.cost.create": "Costo registrato",
+  "configurazione.audit.action.cost.delete": "Costo eliminato",
+  "configurazione.audit.action.budget.create": "Budget creato",
+  "configurazione.audit.action.budget.delete": "Budget eliminato",
+  "configurazione.audit.action.budget.settings": "Impostazioni del budget modificate",
+  "configurazione.audit.action.budget.lines": "Righe del budget modificate",
+  "configurazione.audit.action.budget.submit": "Budget inviato per approvazione",
+  "configurazione.audit.action.budget.approve": "Budget approvato",
+  "configurazione.audit.action.budget.returned": "Budget rimandato indietro",
+  "configurazione.audit.action.budget.transfer": "Trasferimento di budget richiesto",
+  "configurazione.audit.action.budget.transfer.approved": "Trasferimento di budget approvato",
+  "configurazione.audit.action.budget.transfer.rejected": "Trasferimento di budget respinto",
+  "configurazione.audit.action.budget.root.create": "Struttura del budget creata",
+  "configurazione.audit.action.budget.node.create": "Voce di budget creata",
+  "configurazione.audit.action.budget.node.update": "Voce di budget modificata",
+  "configurazione.audit.action.budget.node.amount": "Importo di una voce di budget cambiato",
+  "configurazione.audit.action.budget.distribute": "Importo distribuito sulle voci di budget",
+  "configurazione.audit.action.budget.allocation.link": "Assegnazione di budget collegata",
+  "configurazione.audit.action.budget.allocation.unlink": "Assegnazione di budget scollegata",
+  "configurazione.audit.action.budget.alloc_transfer": "Trasferimento tra assegnazioni richiesto",
+  "configurazione.audit.action.budget.alloc_transfer.approved": "Trasferimento tra assegnazioni approvato",
+  "configurazione.audit.action.budget.alloc_transfer.rejected": "Trasferimento tra assegnazioni respinto",
+  "configurazione.audit.action.budget.periods": "Periodi di budget modificati",
+  "configurazione.audit.action.budget.period.open": "Periodo di budget aperto",
+  "configurazione.audit.action.budget.period.closing": "Chiusura del periodo di budget avviata",
+  "configurazione.audit.action.budget.period.close": "Periodo di budget chiuso",
+  "configurazione.audit.action.budget.period.undo_close": "Chiusura del periodo di budget annullata",
+
+  // Etichette del registro per il lavoro gestibile dalla scheda.
+  "configurazione.audit.action.element.due": "Scadenza cambiata",
+  "configurazione.audit.action.element.labels": "Etichette cambiate",
+  "configurazione.audit.action.element.move_space": "Lavoro spostato in un altro team",
+  "configurazione.audit.action.element.change_type": "Tipo del lavoro cambiato",
+  "configurazione.audit.action.element.watcher_add": "Persona aggiunta a chi segue",
+  "configurazione.audit.action.element.watcher_remove": "Persona tolta da chi segue",
+  "configurazione.audit.action.work.label_rename": "Etichetta rinominata",
+  "configurazione.audit.action.work.label_delete": "Etichetta eliminata",
+  "configurazione.audit.action.testing.run.bug_link": "Bug esistente collegato a un passo di test",
+  "configurazione.audit.action.testing.run.bug_unlink": "Bug staccato da un passo di test",
+
+  // Etichette del registro per progetti e fornitori (terza ondata di correzioni di usabilità: G24, G25, G27).
+  "configurazione.audit.action.plan.claim.revoke": "Accettazione di uno stato avanzamento annullata",
+  "configurazione.audit.action.plan.deliverable.revoke": "Accettazione di un deliverable annullata",
+  "configurazione.audit.action.plan.supplier.contact_invite": "Contatto del fornitore invitato",
+  "configurazione.audit.action.project.deadline": "Scadenza del progetto cambiata",
+} satisfies Source;

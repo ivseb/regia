@@ -1,7 +1,7 @@
-// Errori della revisione degli accessi e delle scadenze (internal/modules/access, admin/expiry.go).
 import type { Source } from "../types";
 
 export default {
+  // Errori della revisione degli accessi e delle scadenze (internal/modules/access, admin/expiry.go).
   "errors.admin.no_lasting_admin": "Operazione non consentita: deve restare almeno un amministratore attivo senza scadenza.",
   "errors.access.expiry_self": "Non puoi mettere una scadenza al tuo accesso: lo fa un altro amministratore.",
   "errors.access.closed": "La campagna è chiusa: non cambia più.",
@@ -40,4 +40,140 @@ export default {
   "errors.validation.access.too_many": "Troppe voci per una campagna: restringi il perimetro.",
   "errors.validation.access.too_many_accounts": "Al massimo 50.000 conti per import.",
   "errors.validation.access.undecided": "Alla chiusura le voci non decise si mantengono o si revocano.",
+
+  // Messaggi di validazione dello spazio dell'auditor.
+  "errors.validation.audit.conclusion_invalid": "Conclusione non ammessa: esaminato o da chiarire.",
+  "errors.validation.audit.control_not_in_scope": "Il controllo non è nel perimetro dell'incarico.",
+  "errors.validation.audit.engagement_closed": "L'incarico è chiuso: non si può aggiungere altro.",
+  "errors.validation.audit.evidence_not_found": "Evidenza inesistente: controlla la chiave.",
+  "errors.validation.audit.finding_closed": "Il rilievo è già chiuso.",
+  "errors.validation.audit.framework_unknown": "La norma indicata non esiste.",
+  "errors.validation.audit.no_assignee": "Il controllo non ha un responsabile: indica a chi chiedere l'evidenza.",
+  "errors.validation.audit.note_required": "Scrivi una nota: serve per un esito non conforme o da chiarire e per chiudere un rilievo.",
+  "errors.validation.audit.outcome_invalid": "Esito non ammesso: conforme, non conforme o da chiarire.",
+  "errors.validation.audit.period_invalid": "La fine del periodo precede l'inizio.",
+  "errors.validation.audit.plan_required": "Scrivi il piano d'azione.",
+  "errors.validation.audit.request_not_open": "La richiesta non è più aperta.",
+  "errors.validation.audit.response_required": "Scrivi la risposta o indica un link o un'evidenza.",
+  "errors.validation.audit.sample_empty": "Il controllo non ha evidenze nel periodo da campionare.",
+  "errors.validation.audit.sample_size_invalid": "La dimensione del campione va da 1 a 200.",
+  "errors.validation.audit.severity_invalid": "Gravità non ammessa: bassa, media, alta o critica.",
+
+  // Errori di «Chi approva» per la condizione libera di una regola (C13).
+  "errors.validation.chi_approva.if_invalid": "La regola {rule} ha una condizione che non si capisce: {error}",
+  "errors.validation.chi_approva.if_order": "La regola {rule} non scatta mai: una regola prima, senza condizione, vale già per tutti i casi. Mettila per ultima.",
+  "errors.validation.chi_approva.if_uncovered": "L'ultima regola deve valere per tutto il resto: toglile la condizione.",
+
+  // Messaggi di «Chi approva» (politiche di approvazione, configurazione delegata).
+  "errors.validation.chi_approva.independent": "Per la verifica indipendente scegli un passo del piano con una firma tra persone, gruppi o incarichi.",
+  "errors.approval.policy_changed": "Qualcun altro ha modificato chi approva mentre lavoravi: ricarica la pagina e rifai la modifica.",
+  "errors.validation.chi_approva.rules_count": "Servono da 1 a {max} soglie.",
+  "errors.validation.chi_approva.no_thresholds": "Qui non si usano soglie: un solo elenco di passi vale sempre.",
+  "errors.validation.chi_approva.threshold_kind": "Soglia {rule}: qui le soglie si scrivono su un altro valore (l'importo oppure il livello di rischio).",
+  "errors.validation.chi_approva.threshold_empty": "Soglia {rule}: nessun valore la fa scattare.",
+  "errors.validation.chi_approva.no_steps": "Soglia {rule}: serve almeno un passo di approvazione.",
+  "errors.validation.chi_approva.too_many_steps": "Soglia {rule}: al massimo {max} passi.",
+  "errors.validation.chi_approva.step_empty": "Soglia {rule}, passo {step}: scegli da 1 a {max} persone, ruoli o organi.",
+  "errors.validation.chi_approva.approver_choice": "Soglia {rule}, passo {step}: ogni approvatore è una persona, un ruolo o un organo.",
+  "errors.validation.chi_approva.role_unknown": "Soglia {rule}, passo {step}: il ruolo «{role}» non esiste più.",
+  "errors.validation.chi_approva.body_unknown": "Soglia {rule}, passo {step}: nessun organo attivo «{body}».",
+  "errors.validation.chi_approva.member_unknown": "Soglia {rule}, passo {step}: la persona scelta non c'è o non è attiva.",
+  "errors.validation.chi_approva.threshold_order": "La soglia {rule} non scatta mai: quelle prima coprono già i suoi valori. Mettile in ordine crescente.",
+  "errors.validation.chi_approva.uncovered": "Alcuni valori restano senza soglia: l'ultima deve valere per tutto il resto («Oltre»).",
+  "errors.validation.chi_approva.outcome_phase": "La fase «{phase}» non esiste nel processo.",
+  "errors.validation.chi_approva.stage_not_creatable": "Questo iter di approvazione non si crea da qui ({stage}).",
+
+  // Messaggi di «Chi può farlo» (internal/api/chi_fa_cosa.go).
+  "errors.validation.chi_puo.perm": "Permesso sconosciuto: non si può dire chi lo ha.",
+
+  // Errori dei comandi per cambiare ciò che si vede (conformità gestibile, C13-C21).
+  "errors.validation.devsecops.campaign_closed_edit": "Una campagna chiusa non si modifica: aprine una nuova.",
+  "errors.validation.risk.fix_reason": "Spiega perché si corregge: resta nella storia.",
+  "errors.validation.risk.fix_not_sent": "Si corregge solo un invio già registrato.",
+  "errors.validation.risk.fix_nothing": "Non è cambiato niente: modifica la data, il protocollo o il canale.",
+  "errors.validation.risk.reopen_not_waived": "Si torna indietro solo da una notifica dichiarata non dovuta.",
+  "errors.validation.problems.not_work": "Si collega un lavoro del team: task, storia, bug o epic.",
+  "errors.validation.problems.already_linked": "Questo lavoro è già collegato al problema.",
+  "errors.validation.problems.unlink_not_work": "Si toglie solo il collegamento a un lavoro.",
+  "errors.validation.grc.evidence_auto_locked": "Un'evidenza automatica non si modifica: la rifà chi la invia.",
+  "errors.validation.grc.evidence_signed_locked": "L'evidenza è già approvata e firmata: revocala e carica quella giusta.",
+  "errors.validation.grc.evidence_closed_locked": "Un'evidenza respinta o revocata non si modifica: caricane una nuova.",
+  "errors.validation.grc.evidence_nothing": "Non è cambiato niente.",
+  "errors.validation.audit.control_has_work": { one: "{count} controllo ha già campioni, esami, richieste o rilievi: non si toglie dall'incarico.", other: "{count} controlli hanno già campioni, esami, richieste o rilievi: non si tolgono dall'incarico." },
+  "errors.validation.audit.nothing_changed": "Non è cambiato niente.",
+
+  // Errori dell'identità aziendale e della chiusura della scalata (internal/platform/admin).
+  "errors.admin.escalation": "Operazione non consentita: servono permessi che non hai. Si possono dare (e togliere) solo ruoli che si hanno.",
+  "errors.group.idp_managed": "Il gruppo è governato dall'IdP aziendale: l'appartenenza si cambia nell'IdP, non in Regia.",
+  "errors.idp.group_scim": "Il gruppo arriva da SCIM: lo toglie l'IdP.",
+  "errors.idp.mapping_exists": "La mappatura c'è già.",
+  "errors.scim.too_many_tokens": "Al massimo 5 token SCIM attivi: revocane uno.",
+
+  // Errori del collegamento delle app con OAuth (internal/api/oauth.go).
+  "errors.oauth.request_not_found": "Richiesta di collegamento inesistente o scaduta: ricomincia dall'app.",
+  "errors.oauth.disabled": "Il collegamento delle app con OAuth è spento in questa istanza.",
+  "errors.oauth.tenant_unavailable": "In questa organizzazione il collegamento delle app non è disponibile.",
+  "errors.oauth.csrf": "Modulo del consenso non valido: ricarica la pagina.",
+  "errors.oauth.too_many_grants": "Hai già 50 app collegate: scollegane qualcuna dal profilo.",
+  "errors.oauth.grant_not_found": "App collegata inesistente o già scollegata.",
+  "errors.oauth.invalid_request": "Richiesta di collegamento non valida: ricomincia dall'app.",
+  "errors.oauth.client_not_found": "App inesistente o già revocata.",
+
+  // Errori della Vista DPO: trattamenti, DPIA e notifica delle violazioni.
+  "errors.validation.privacy.name_required": "Serve un nome per il trattamento.",
+  "errors.validation.privacy.dpia_approved": "La DPIA è approvata: riaprila per modificarla.",
+  "errors.validation.privacy.dpia_incomplete": "Per metterla in revisione servono la descrizione e la valutazione dei rischi.",
+  "errors.validation.privacy.dpia_opinion_required": "Per approvarla serve il parere del DPO.",
+  "errors.validation.privacy.dpia_transition": "Da questo stato non si può passare a quello richiesto.",
+  "errors.validation.privacy.reason_required": "Indica perché la notifica non è dovuta.",
+  "errors.validation.privacy.notified_future": "La notifica non può essere nel futuro.",
+
+  // Errori delle schede dei progetti gestibili: richiesta tolta, deliverable modificato, epic collegata, autore del documento.
+  "errors.validation.projects.request_origin_started": "La richiesta {request} ha dato origine al progetto e {count} work package nati dai suoi impatti sono già avviati: non si toglie.",
+  "errors.validation.projects.item_has_proofs": "Ci sono SAL o deliverable già consegnati: non si elimina, si annulla dalla testata.",
+  "errors.validation.projects.deliverable_edit_status": "Si modifica solo un deliverable ancora da consegnare.",
+  "errors.validation.work.epic_already_here": "L'epic {epic} è già di questo work package.",
+  "errors.validation.work.epic_other_wp": "L'epic {epic} è già del work package {work_package}: si stacca da lì prima.",
+  "errors.validation.work.epic_has_parent": "L'epic {epic} dipende già da {parent}.",
+  "errors.validation.work.epic_detach_impact": "L'epic {epic} nasce dall'impatto della richiesta: non si stacca.",
+  "errors.validation.work.epic_confidential": "Un elemento riservato non si collega: chiedi all'amministratore.",
+  "errors.validation.pianodoc.author_one": "Scegli una persona oppure un gruppo.",
+  "errors.validation.pianodoc.author_status": "L'autore si cambia finché il documento non è approvato.",
+  "errors.validation.pianodoc.author_inactive": "Questa persona non è attiva: scegline un'altra.",
+  "errors.validation.pianodoc.author_group": "Il gruppo indicato non esiste.",
+
+  // Errori dei «quattro occhi» (internal/engine/quattro_occhi.go, internal/api/quattro_occhi.go).
+  "errors.quattro_occhi.closed": "La modifica è già stata decisa o ritirata.",
+  "errors.quattro_occhi.stale": "L'oggetto è cambiato dopo che la modifica era stata preparata, quindi non vale più. Va preparata di nuovo.",
+  "errors.validation.quattro_occhi.kind": "Questa modifica sensibile non esiste.",
+  "errors.validation.quattro_occhi.payload": "La proposta non si riesce a leggere. Preparala di nuovo.",
+
+  // Messaggi di validazione dei responsabili della configurazione (internal/engine/config_owner.go).
+  "errors.validation.responsabili.area": "Scegli un'area valida.",
+  "errors.validation.responsabili.kind": "Questa area non ha quel tipo di oggetto.",
+  "errors.validation.responsabili.key": "Scegli un oggetto, oppure lascia tutta l'area.",
+  "errors.validation.responsabili.owner": "Scegli un gruppo oppure una persona, non tutti e due.",
+
+  // Messaggi di validazione della riservatezza (internal/engine/riservatezza.go).
+  "errors.validation.confidential_inherited": "La riservatezza viene dalla richiesta madre: si cambia da lì.",
+  "errors.validation.group_not_found": "Il gruppo indicato non esiste.",
+
+  // Errori delle capacità dei ruoli: chi nomina un ruolo (internal/api/stakeholders_nomina.go).
+  "errors.validation.stakeholders.not_appointer": "Questo ruolo lo assegna solo chi è indicato nella configurazione del ruolo (e l'amministratore).",
+
+  // Errori dell'editor dei ruoli nella scheda (internal/api/stakeholders.go).
+  "errors.validation.stakeholder_holder": "Indica una persona o un gruppo.",
+  "errors.validation.stakeholder_confidential": "La richiesta ha l'accesso ristretto e chi hai scelto non la vede: aggiungilo prima in «Chi la vede».",
+
+  // Messaggi di validazione dei sostituti per assenza (internal/engine/approval/sostituti.go).
+  "errors.validation.delegation.self": "Non puoi essere il sostituto di te stesso: scegli un'altra persona.",
+  "errors.validation.delegation.member_inactive": "{name} non è attivo in Regia: scegli un'altra persona.",
+  "errors.validation.delegation.not_eligible": "{name} non può fare da sostituto: usa solo il portale, è un revisore o un servizio.",
+  "errors.validation.delegation.dates": "L'ultimo giorno viene prima del primo: controlla le date.",
+  "errors.validation.delegation.past": "Il periodo è già finito: scegli date da oggi in poi.",
+  "errors.validation.delegation.too_long": "Il periodo è troppo lungo: al massimo un anno ({max} giorni).",
+  "errors.validation.delegation.overlap": "In quei giorni c'è già un sostituto: {name}, dal {from} al {to}. Revoca quello o cambia le date.",
+  "errors.validation.delegation.cycle": "{name} è assente dal {from} al {to} e il suo sostituto è proprio chi ora si assenta: due persone non possono sostituirsi a vicenda nello stesso periodo.",
+  "errors.validation.delegation.chain": "{name} è assente dal {from} al {to} (lo sostituisce {substitute}): scegli un'altra persona o cambia le date.",
+  "errors.validation.delegation.ended": "Questa sostituzione è già finita: non c'è niente da revocare.",
 } satisfies Source;

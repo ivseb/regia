@@ -2,6 +2,31 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-devsecops";
 
 export default {
+  "configurazione.audit.action.azione_pronta.domanda": "Question added or removed in a questionnaire",
+  "configurazione.audit.action.azione_pronta.campo": "Field made required for a phase",
+  "configurazione.audit.action.azione_pronta.sla": "Due days of a severity changed",
+  "configurazione.audit.action.azione_pronta.norma": "Requirement extended to an application",
+  "configurazione.audit.action.azione_pronta.indietro": "Step to go back added",
+
+  "configurazione.audit.action.demand.campaign.create": "Demand campaign created",
+  "configurazione.audit.action.demand.campaign.update": "Demand campaign changed",
+  "configurazione.audit.action.demand.campaign.open": "Demand campaign opened",
+  "configurazione.audit.action.demand.campaign.close": "Demand campaign closed",
+  "configurazione.audit.action.demand.campaign.invite": "Invitation to the demand campaign",
+  "configurazione.audit.action.demand.campaign.deadline": "Demand campaign deadline",
+  "configurazione.audit.action.demand.campaign.baseline": "Portfolio baseline taken",
+
+  // Audit log: governed Renovate and campaigns (internal/modules/devsecops/renovate.go, campaigns.go).
+  "configurazione.audit.action.devsecops.campaign_open": "Campaign opened",
+  "configurazione.audit.action.devsecops.campaign_close": "Campaign closed",
+  "configurazione.audit.action.devsecops.recipe_save": "Recipe saved",
+  "configurazione.audit.action.devsecops.renovate_policy": "Renovate policy changed",
+  "configurazione.audit.action.devsecops.renovate_pr": "Renovate configuration proposed with a pull request",
+  "configurazione.audit.action.devsecops.dependency_updates": "Dependency updates received",
+
+  // Audit log: label of the action on application criticality names.
+  "configurazione.audit.action.architecture.criticality_labels": "Application criticality names changed",
+
   "configurazione.audit.action.devsecops.settings": "DevSecOps settings changed",
   "configurazione.audit.action.devsecops.policy.save": "DevSecOps policy saved",
   "configurazione.audit.action.devsecops.gate": "Release gate changed",
@@ -121,4 +146,13 @@ export default {
   "configurazione.audit.action.devsecops.blackout.updated": "Change blackout period changed",
   "configurazione.audit.action.devsecops.blackout.deleted": "Change blackout period deleted",
   "configurazione.audit.action.devsecops.vuln_manual.update": "Manually entered finding corrected",
+
+  // Audit log: operations outside production (internal/modules/devsecops/ops.go, opsview.go).
+  "configurazione.audit.action.devsecops.ops_action": "Allowed action created or changed",
+  "configurazione.audit.action.devsecops.ops_approve": "Action file approved",
+  "configurazione.audit.action.devsecops.ops_revoke": "File approval removed",
+  "configurazione.audit.action.devsecops.ops_check": "Action files checked",
+  "configurazione.audit.action.devsecops.ops_settings": "Operation limits changed",
+  "configurazione.audit.action.devsecops.ops_request": "Operation requested",
+  "configurazione.audit.action.devsecops.ops_status": "Operation status updated by CI",
 } satisfies Translation<typeof it>;

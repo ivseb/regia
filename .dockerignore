@@ -1,6 +1,12 @@
 data
 bin
 web/node_modules
+.idea
+.claude
+test-results
+web/test-results
+web/playwright-report
+site/node_modules
 internal/webui/dist/app
 replica
 .git

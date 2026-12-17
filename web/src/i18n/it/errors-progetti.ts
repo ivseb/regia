@@ -1,7 +1,69 @@
-// Messaggi di validazione dei progetti: piano, dipendenze, avanzamento, cancelli di fase (replica/progetti.md).
 import type { Source } from "../types";
 
 export default {
+  // Errori dell'agenda prenotabile degli organi (internal/modules/governance/booking.go e slots.go).
+  "errors.validation.agenda.not_bookable": "Questo organo non ha un'agenda prenotabile: si attiva nelle impostazioni dell'organo.",
+  "errors.validation.agenda.not_a_window": "Questa seduta non è una finestra prenotabile.",
+  "errors.validation.agenda.window_closed": "La finestra è {status}: non si prenota più.",
+  "errors.validation.agenda.window_past": "La finestra è già passata: scegli una data futura.",
+  "errors.validation.agenda.window_exists": "C'è già una finestra a quella data e ora: scegli un altro giorno o un'altra ora.",
+  "errors.validation.agenda.window_full": "La finestra è piena: ci stanno {capacity} iniziative.",
+  "errors.validation.agenda.element_type": "Un elemento di tipo «{type}» non si prenota: servono un progetto, una richiesta o un work package.",
+  "errors.validation.agenda.already_booked": "{key} è già prenotato: annulla la prenotazione che c'è prima di sceglierne un'altra.",
+  "errors.validation.agenda.attachment_invalid": "Uno degli allegati scelti non è dell'iniziativa.",
+  "errors.validation.agenda.booking_locked": "La prenotazione non si annulla più: la seduta si è già tenuta.",
+  "errors.validation.agenda.promise_before": "La data promessa non può essere prima della seduta.",
+  "errors.validation.agenda.promise_after": "L'esito si promette e si consegna a seduta svolta.",
+  "errors.validation.agenda.already_delivered": "L'esito è già stato consegnato.",
+  "errors.validation.agenda.time_invalid": "L'ora non è valida: scrivila come ore e minuti, per esempio 10:00.",
+
+  // Messaggi di validazione della board per team (colonne, bozza, modelli).
+  "errors.validation.board.type_lacks_phase": "Un elemento di tipo {type} non ha fasi nella colonna «{column}»: assegna alla colonna una fase del suo processo o spostalo a mano.",
+  "errors.validation.board.type_unknown": "Colonna «{name}»: il tipo {type} non è tra quelli della board.",
+  "errors.validation.board.sort_invalid": "L'ordinamento della board può essere manuale o per scadenza.",
+  "errors.validation.board.no_draft": "Non c'è una bozza da pubblicare: modifica prima le colonne.",
+  "errors.validation.board.no_columns": "La board deve avere almeno una colonna.",
+  "errors.validation.board.page_needs_all": "Le pagine per colonna valgono solo quando la board mostra tutto lo spazio, senza sprint.",
+  "errors.validation.board.cursor": "La card da cui si riparte non è più in questa colonna: ricarica la board.",
+
+  // Budget a tranche (internal/modules/projects/tranche.go): la quota oltre lo sbloccato e lo sblocco di una tranche.
+  "errors.validation.projects.part_over_unlocked": "Con questa quota le parti arrivano a {total}, ma del budget approvato ({approved}) sono sbloccati {unlocked}: questa parte può avere al massimo {room}. Per andare oltre chiedi a chi governa il budget di sbloccare un'altra tranche.",
+  "errors.validation.projects.tranche_amount": "L'importo della tranche deve essere maggiore di zero.",
+  "errors.validation.projects.tranche_note": "La nota è troppo lunga (al massimo {max} caratteri).",
+  "errors.validation.projects.tranche_off": "L'organizzazione non usa il budget a tranche: il budget approvato è già tutto disponibile.",
+  "errors.validation.projects.tranche_no_budget": "Il progetto non ha ancora un budget approvato: non c'è niente da sbloccare.",
+  "errors.validation.projects.tranche_over_approved": "Le tranche non superano il budget approvato ({approved}): già sbloccati {unlocked}, restano da sbloccare {room}.",
+  "errors.validation.projects.tranche_closed": "Il progetto è chiuso o annullato: non si sbloccano altre tranche.",
+
+  "errors.validation.finance.mapping_hours_or_minutes": "Mappa una sola colonna tra ore e minuti.",
+  "errors.validation.finance.import_target": "La destinazione dell'import non è ammessa: costi oppure ore.",
+
+  // Errori del lavoro gestibile dalla scheda (scadenza, etichette, spostamento, cambio di tipo, chi segue).
+  "errors.validation.work.label_exists": "Esiste già un'etichetta «{name}».",
+  "errors.validation.work.move_same_space": "È già nello spazio {space}.",
+  "errors.validation.work.move_not_team_space": "Lo spazio di arrivo non è quello di un team.",
+  "errors.validation.work.move_type_not_admitted": "Il team di {space} non lavora con questi tipi: {types}.",
+  "errors.validation.work.change_type_parent": "Come {type} non può stare sotto {parent}: staccalo prima o scegli un altro tipo.",
+  "errors.validation.work.change_type_children": "Come {type} non può avere i figli che ha: spostali o eliminali prima.",
+  "errors.validation.work.change_type_key": "La chiave di un {type} è diversa: il tipo non si cambia da qui.",
+  "errors.validation.work.change_type_same": "È già di tipo {type}.",
+  "errors.validation.work.no_matching_phase": "Il processo di destinazione non ha una fase come «{phase}»: portalo prima in un'altra fase.",
+  "errors.validation.watcher_cannot_read": "Questa persona non può leggere l'elemento: non lo vedrebbe.",
+  "errors.validation.testing.run_imported": "L'esecuzione è stata importata: i bug restano dove sono.",
+  "errors.validation.testing.not_a_bug": "Questo elemento non è un bug.",
+  "errors.validation.testing.step_no_bug": "Il passo non ha un bug collegato.",
+
+  // Errori dei tipi del lavoro: tipo non ammesso e archiviazione dei tipi di sistema.
+  "errors.validation.work.item_type_invalid": "Tipo non ammesso: scegli tra {types}.",
+  "errors.validation.type.archive_in_use": "Il tipo ha {count} elementi: si archivia solo quando non ne ha più.",
+
+  // Errori di progetti e fornitori della terza ondata di correzioni di usabilità (G24, G25).
+  "errors.validation.projects.revoke_reason": "Spiega perché l'accettazione va annullata.",
+  "errors.validation.projects.revoke_status": "Si annulla solo un'accettazione: il SAL o il deliverable non è accettato.",
+  "errors.validation.projects.contact_email": "Indirizzo email non valido.",
+  "errors.validation.projects.contact_suspended": "Questa persona è sospesa: chiedi all'amministratore di riattivarla.",
+
+  // Messaggi di validazione dei progetti: piano, dipendenze, avanzamento, cancelli di fase (replica/progetti.md).
   "errors.validation.projects.dep_kind": "Tipo di dipendenza non ammesso: fine→inizio, inizio→inizio o fine→fine.",
   "errors.validation.projects.dep_lag": "Il ritardo va da 0 a 365 giorni lavorativi.",
   "errors.validation.projects.dep_self": "Una voce non può dipendere da sé stessa.",
@@ -46,4 +108,10 @@ export default {
   "errors.validation.projects.manager_required": "Il responsabile è obbligatorio: indica una persona.",
   "errors.validation.work.epic_agile_only": "L'epic serve solo ai work package agili.",
   "errors.validation.work.wp_no_team": "Il work package non ha un team responsabile.",
+
+  "errors.validation.work.timesheet_no_defer": "Il timesheet si approva o si respinge: non si rimanda.",
+
+  // Errori delle valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
+  "errors.validation.reviews.scope_mismatch": "Il tipo «{name}» non si apre qui: guarda il suo ambito (richiesta e impatto, oppure progetto e work package).",
+  "errors.validation.reviews.wp_not_of_project": "Il work package non è di questo progetto.",
 } satisfies Source;
