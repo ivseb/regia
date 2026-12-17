@@ -1,3 +1,4 @@
+import { LaunchGuide } from "./LaunchGuide";
 import { currentSteps, STEP_LINK } from "../avvioPassi";
 import { pathOn } from "../modules";
 // Configurazione → Inizia da qui (replica/usabilita.md, proposta 7B): la checklist del primo avvio con
@@ -17,8 +18,8 @@ import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
-export type AvvioTab = "passi" | "modelli" | "applicato";
-const TABS: AvvioTab[] = ["passi", "modelli", "applicato"];
+export type AvvioTab = "guida" | "passi" | "modelli" | "applicato";
+const TABS: AvvioTab[] = ["guida", "passi", "modelli", "applicato"];
 
 
 /** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
@@ -63,6 +64,7 @@ export function AvvioPage({ tab }: { tab: AvvioTab }) {
             </Link>
           ))}
         </div>
+        {tab === "guida" && <LaunchGuide models={k => <Models key={k} suggested={k} />} />}
         {tab === "passi" && <Steps />}
         {tab === "modelli" && <Models />}
         {tab === "applicato" && <AppliedTab />}
@@ -266,11 +268,11 @@ const KIND_ORDER: ItemKind[] = [
   "setting", "space", "plan_template", "document_plan", "approval_policy", "gate_rule", "waiver_class", "change_model", "agenda",
 ];
 
-function Models() {
+function Models({suggested}:{suggested?: ModelKey}) {
   const t = useT();
   const qc = useQueryClient();
   const models = useQuery({ queryKey: ["avvio", "modelli"], queryFn: avvioApi.models });
-  const [open, setOpen] = useState<ModelKey | null>(null);
+  const [open, setOpen] = useState<ModelKey | null>(suggested ?? null);
   const [result, setResult] = useState<AvvioPreview | null>(null);
   // Prima di applicare si chiede conferma: il modello non si toglie con un pulsante.
   const [confirming, setConfirming] = useState(false);
@@ -310,7 +312,7 @@ function Models() {
       {models.isPending && <Loading />}
       <ErrorNote error={models.error} />
       <ul className="m-0 flex list-none flex-col p-0">
-        {MODEL_KEYS.map((k) => {
+        {(suggested ? [suggested] : MODEL_KEYS).map((k) => {
           const row = rows.get(k);
           const available = !!row?.available;
           return (

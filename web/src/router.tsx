@@ -940,7 +940,7 @@ const ModulesConfig = lazyRouteComponent(() => import("./pages/ModulesConfig"), 
 const modulesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/moduli", component: ModulesConfig });
 // Primo avvio guidato (proposta 7B): «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
 const AvvioPage = lazyRouteComponent(() => import("./pages/Avvio"), "AvvioPage");
-const AVVIO_TABS = ["passi", "modelli", "applicato"] as const;
+const AVVIO_TABS = ["guida","passi", "modelli", "applicato"] as const;
 const avvioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/avvio",

@@ -28,6 +28,7 @@ import (
 //
 // Tutto richiede tenant.admin: i passi sono per chi configura l'organizzazione.
 func (s *Server) avvioRoutes(mux *http.ServeMux) {
+	s.launchRoutes(mux)
 	mux.HandleFunc("GET /api/v1/avvio", can(rbac.TenantAdmin, s.avvioSteps))
 	mux.HandleFunc("POST /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(true)))
 	mux.HandleFunc("DELETE /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(false)))
