@@ -20,6 +20,7 @@ export default {
   "discovery.reasonOrg": "AI is off for this organisation.",
   "discovery.reasonLocal": "AI suggestions are turned off in Discovery settings.",
   "discovery.reasonModel": "A model is required for drafting.",
+  "discovery.reasonBilling": "The AI provider suspended calls because of a credit or billing issue. Check the provider account.",
   "discovery.reasonBudget": "The organisation’s AI budget has been exhausted.",
   "discovery.reasonDrafts": "AI drafting is disabled.",
   "discovery.configureAI": "Check AI settings",

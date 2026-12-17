@@ -24,7 +24,7 @@ export default {
   "ai.feature.classificazione": "Classification and duplicates",
   "ai.feature.classificazione.d": "On creation: likely duplicates and suggested field values, to accept one by one.",
   "ai.feature.bozze": "Drafts",
-  "ai.feature.bozze.d": "Drafts of descriptions, comments and replies to the requester on an item's page.",
+  "ai.feature.bozze.d": "Descriptions, comments, replies, briefs, guided requests, Discovery proposals and release text. Disabling drafts suspends generation for all these features across the organisation.",
   "ai.feature.wiki": "Personal wiki",
   "ai.feature.wiki.d": "The pages AI keeps up to date for each person.",
   "ai.feature.grc": "Assisted GRC",

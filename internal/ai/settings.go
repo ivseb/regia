@@ -300,7 +300,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return Settings{}, invalid("routes", "ai.reasoning_invalid", "ragionamento sconosciuto per la funzione "+key)
 		}
 		switch {
-		case key == FeaturePlan && r.Disabled:
+		case (key == FeaturePlan || key == FeatureDrafts) && r.Disabled:
 			routes[key] = Route{Disabled: true}
 		case r.ProviderID != "":
 			if !has(r.ProviderID) || r.Model == "" || utf8.RuneCountInString(r.Model) > 200 {

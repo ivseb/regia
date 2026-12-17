@@ -28,7 +28,7 @@ An administrator can choose a connected GitHub repository allowed for Discovery.
 
 To prepare the next interview, select the combined Vision, impacts and follow-up questions task. You can also authorise a single-source analysis on save. Check assumptions and inconsistencies with participants. To update the group Vision, use shared sources only, review the draft and confirm a version.
 
-AI is optional. If unavailable, check Discovery settings, organisation AI settings, draft model and remaining budget. Manual work remains available.
+AI is optional. If unavailable, check Discovery settings, organisation AI settings, the **Drafts** feature and the remaining budget. Use Discovery settings to suspend only its suggestions. Disabling **Drafts** also suspends brief generation and other drafts throughout the organisation. If Regia reports a billing issue, check your provider account. Manual work remains available.
 
 ## Two initiatives, independent decisions
 

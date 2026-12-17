@@ -25,7 +25,7 @@ export default {
   "ai.feature.classificazione": "Classificazione e duplicati",
   "ai.feature.classificazione.d": "Alla creazione: duplicati probabili e valori proposti per i campi, da accettare uno per uno.",
   "ai.feature.bozze": "Bozze",
-  "ai.feature.bozze.d": "Bozze di descrizioni, commenti e risposte al richiedente nella scheda.",
+  "ai.feature.bozze.d": "Descrizioni, commenti, risposte, BR, richieste guidate, proposte di Discovery e testi di rilascio. Disattivando le bozze sospendi queste generazioni per tutta l’organizzazione.",
   "ai.feature.wiki": "Wiki personale",
   "ai.feature.wiki.d": "Le pagine che l'AI tiene aggiornate per ogni persona.",
   "ai.feature.grc": "GRC assistito",

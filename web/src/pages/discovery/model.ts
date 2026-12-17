@@ -76,7 +76,7 @@ export type View = {
   records: Entry[];
   links: Connection[];
   ai: boolean;
-  ai_reason: "local" | "organisation" | "budget" | "drafts" | "model" | "service";
+  ai_reason: "local" | "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
   configure: boolean;
   repositories?: string[];
   projects: boolean;

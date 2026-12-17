@@ -20,6 +20,7 @@ export function AIUnavailable({ view }: { view: View }) {
   const messages = {
     local: "reasonLocal",
     budget: "reasonBudget",
+    billing: "reasonBilling",
     organisation: "reasonOrg",
     drafts: "reasonDrafts",
     model: "reasonModel",

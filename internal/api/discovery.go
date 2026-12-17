@@ -361,6 +361,8 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 			reason = "organisation"
 		case settings.Routes[ai.FeatureDrafts].Disabled:
 			reason = "drafts"
+		case errors.Is(x, ai.ErrBilling):
+			reason = "billing"
 		case x != nil:
 			reason = "model"
 		default:

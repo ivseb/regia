@@ -36,7 +36,7 @@ Per il codice un amministratore può scegliere un repository GitHub già collega
 
 Per preparare la prossima intervista scegli **Aggiorna Vision, impatti e prossime domande**. Puoi anche autorizzare l’analisi della singola fonte al salvataggio. Verifica le ipotesi e le contraddizioni con gli interessati. Per aggiornare la Vision del gruppo parti dalle sole fonti condivise, rivedi la bozza e conferma la versione.
 
-L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, il modello per le bozze e il budget. Puoi continuare a lavorare manualmente.
+L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, la funzione **Bozze** e il budget. Per sospendere solo i suggerimenti di Discovery usa le impostazioni del modulo. Disattivare **Bozze** sospende anche la generazione dei BR e delle altre bozze aziendali. Se Regia segnala un problema di fatturazione, verifica il credito presso il fornitore. Puoi continuare a lavorare manualmente.
 
 ## Due proposte, due esiti
 

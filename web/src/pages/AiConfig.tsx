@@ -446,7 +446,7 @@ function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["fea
             else onChange(keep({ tier: v as TierKey }));
           }}
         >
-          {f.key === "piano" && <option value="off">{t("ai.plan.off")}</option>}
+          {(f.key === "piano" || f.key === "bozze") && <option value="off">{t("ai.plan.off")}</option>}
           <option value="">{t("ai.cfg.routeDefault", { tier: tierName(f.tier) })}</option>
           <option value="rapido">{tierName("rapido")}</option>
           <option value="approfondito">{tierName("approfondito")}</option>

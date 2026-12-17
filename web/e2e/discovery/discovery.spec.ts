@@ -264,4 +264,16 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   expect(await status(run)).toBe(409);
   expect((await post(target + "/assist", { ...data, action: "explore" })).evidence.documents).toBeFalsy();
   expect(state.records).toHaveLength(0);
+
+  const deep = { provider_id: provider.id, model: "finto-approfondito" };
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { bozze: { disabled: true } } });
+  await page.reload();
+  await expect(desk).toContainText("La funzione AI Bozze è disattivata");
+  await expect(desk.getByRole("button", { name: "Analizza", exact: true })).toHaveCount(0);
+  expect(await status(run)).toBe(409);
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep });
+  expect((await call(api, "GET", "/api/v1/" + target)).ai).toBe(true);
+  await post("discovery", { action: "settings", tenant, consent: false });
+  expect((await call(api, "GET", "/api/v1/" + target)).ai_reason).toBe("local");
+  expect(await status(run)).toBe(403);
 });

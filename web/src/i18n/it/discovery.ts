@@ -20,6 +20,7 @@ export default {
   "discovery.reasonOrg": "L’AI è disattivata per l’organizzazione.",
   "discovery.reasonLocal": "I suggerimenti sono disattivati nelle impostazioni di Discovery.",
   "discovery.reasonModel": "Serve un modello configurato per le bozze.",
+  "discovery.reasonBilling": "Il fornitore AI ha sospeso le chiamate per un problema di credito o fatturazione. Verifica il conto del fornitore.",
   "discovery.reasonBudget": "Il budget AI dell’organizzazione è esaurito.",
   "discovery.reasonDrafts": "La funzione AI Bozze è disattivata.",
   "discovery.configureAI": "Controlla le impostazioni AI",
