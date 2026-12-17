@@ -5,8 +5,8 @@
 // Per ogni pagina e larghezza: misura la pagina ferma, poi apre uno alla volta i controlli che
 // aprono elenchi o pannelli (mai pulsanti che salvano o cambiano stato) e misura ogni apertura.
 import { test, type Page } from "@playwright/test";
-import { pagineStatiche } from "./pagine";
-import { call, login } from "./fixtures";
+import { accediPerVista, pagineStatiche } from "./pagine";
+import { call } from "./fixtures";
 import { DA_NON_APRIRE, marcaTrigger, misuraNellaPagina, riga, rigaPagina, schermata, type Difetto } from "./controllo-visivo";
 
 test.skip(!process.env.CONTROLLO_VISIVO, "controllo visivo: parte solo con CONTROLLO_VISIVO=1");
@@ -66,7 +66,7 @@ for (const { w, h } of larghezze) {
       for (const utente of v.utenti) {
         test(`${v.etichetta} · ${utente} · ${w}`, async ({ page }) => {
           test.setTimeout(150_000);
-          await login(page, utente);
+          await accediPerVista(page, utente, v.etichetta);
           page.setDefaultTimeout(5000);
           const path = typeof v.path === "string" ? v.path : await v.path(page);
           if (!path) { rigaPagina({ pagina: v.etichetta, larghezza: w, utente, aperture: 0, esito: "dato demo mancante" }); return; }

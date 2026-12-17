@@ -3,7 +3,7 @@ import { moduleOfPath } from "../src/modules";
 import { call, login, reteFerma } from "./fixtures";
 import { misuraLeggibilita } from "./leggibilita";
 import { misuraNellaPagina } from "./controllo-visivo";
-import { pagineStatiche } from "./pagine";
+import { accediPerVista, pagineStatiche } from "./pagine";
 
 // 1474 riproduce il pannello Capability, 768 e 790 includono la barra laterale aperta.
 const risoluzioni = [
@@ -11,6 +11,7 @@ const risoluzioni = [
   [790, 1024], [768, 1024], [390, 844], [350, 700],
 ];
 const viste = [
+  "/configurazione/avvio?tab=guida",
   "/change/calendario?vista=registro", "/change/calendario?vista=registro&filtro=decisioni", "/rilasci?vista=pianificazione",
   "/e/PRJ-1", "/e/PRJ-1?scheda=piano", "/e/ARC-6", "/e/DEM-3?scheda=analisi",
   "/e/DEM-3?scheda=requisiti", "/e/DEM-5", "/e/WEB-1", "/e/RIS-1", "/e/INC-1", "/e/CHG-1",
@@ -72,7 +73,9 @@ async function apri(page: Page, path: string) {
   await expect(titolo).toBeVisible();
   await reteFerma(page, 2500);
   await expect(titolo).toHaveText(/\S/);
-  await expect(titolo).not.toHaveText(/^(accedi|accesso negato|pagina non trovata|modulo disattivato|errore|caricamento.*)$/i);
+  await expect(titolo).not.toHaveText(/^(accedi|accesso negato|pagina non trovata|modulo (spento|disattivato)|errore|caricamento.*)$/i);
+  if (path === "/discovery") await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
+  if (path === "/configurazione/avvio?tab=guida") await expect(page.getByRole("button", { name: /1 · Obiettivi/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }
 
@@ -104,11 +107,11 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
     expect(await overlaps()).toHaveLength(1);
   });
 
-  test("tutti i moduli attivi hanno pagine operative in prova", async ({ page }) => {
+  test("tutti i moduli, anche quelli su attivazione, hanno pagine operative in prova", async ({ page }) => {
     await login(page, "admin");
     const { items } = await call<{ items: { key: string; enabled: boolean }[] }>(page.request, "GET", "/api/v1/tenant/modules");
     const moduli = new Set(pagineStatiche.filter((p) => !p.startsWith("/configurazione/")).map(moduleOfPath).filter(Boolean));
-    expect(items.filter((m) => !m.enabled)).toEqual([]);
+    expect(items.filter((m) => !m.enabled).map((m) => m.key)).toEqual(["discovery"]);
     expect([...moduli].sort()).toEqual(items.map((m) => m.key).sort());
     expect(pagineStatiche).toContain("/architettura/capability");
     expect(pagineStatiche.length).toBeGreaterThan(100);
@@ -117,7 +120,7 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
   for (const path of [...pagineStatiche.map(indirizzo), ...viste]) {
     const utente = path.startsWith("/portale") ? "richiedente" : "admin";
     test(`${path} · ${utente}`, async ({ page }, info) => {
-      await login(page, utente);
+      await accediPerVista(page, utente, path);
       await apri(page, path);
       await verifica(page, info, path, utente);
     });

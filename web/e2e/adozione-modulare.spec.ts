@@ -18,7 +18,7 @@ async function sandbox(page:Page, prefix:string) {
   };
 }
 
-test("Moduli · 24 viste isolate, pagine complementari e ripristino",async({page})=>{
+test("Moduli · 25 viste isolate, pagine complementari e ripristino",async({page})=>{
   test.setTimeout(180_000);
   const {only,restore}=await sandbox(page,"isolamento");
   const api=page.request;
@@ -33,6 +33,7 @@ test("Moduli · 24 viste isolate, pagine complementari e ripristino",async({page
   const docTab="/e/"+pj.key+"?scheda=documenti";
   const workPackage="/e/"+wp.key;
   const paths:Record<string,string[]>={
+    discovery:["/discovery"],
     projects:["/progetti",docTab,"/e/"+pj.key+"?scheda=requisiti",workPackage],
     knowledge:["/documenti","/documenti/"+doc.key],
     work:["/delivery/board","/delivery/backlog"],
@@ -62,6 +63,7 @@ test("Moduli · 24 viste isolate, pagine complementari e ripristino",async({page
     for(const [key,views] of Object.entries(paths)){
       await only(key);
       for(const path of views) await visit(path);
+      if(key==="discovery") await expect(page.getByTestId("discovery").getByRole("button",{name:/Nuova Discovery/})).toBeVisible();
       if(key==="devsecops") await expect(page.getByTestId("passo-richiesta")).toHaveCount(0);
     }
     await only("projects","knowledge");
