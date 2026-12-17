@@ -1,3 +1,4 @@
+import { LaunchPeople } from "./LaunchPeople";
 import { useState, type ReactNode } from "react";
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
 import { call } from "../http";
@@ -59,7 +60,7 @@ function Wizard({initial,models}:{initial:LaunchDraft;models:Models}){
     {plan.modules.includes("continuity")&&<p>{t("guidaAvvio.depends")}</p>}
   </div>}
   {step===1&&<ModulePlan plan={plan} models={models}/>}
-  {step===2&&<a href="/configurazione/persone">{t("guidaAvvio.people")}</a>}
+  {step===2&&<LaunchPeople draft={draft}/>}
   {step===3&&<a href="/processi">{t("guidaAvvio.rules")}</a>}
   {step===4&&<a href="/configurazione/persone?tab=responsabili">{t("guidaAvvio.delegates")}</a>}
   {step===5&&<a href="/configurazione/avvio?tab=passi">{t("guidaAvvio.checks")}</a>}

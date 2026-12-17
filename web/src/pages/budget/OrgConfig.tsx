@@ -17,7 +17,9 @@ const ROLES: OrgRole[] = ["manager", "finance_ref", "member"];
 
 type Panel = { unit: string; kind: "add" | "edit" | "move" | "people" };
 
-export function OrgConfig() {
+export function OrgConfig() { return <OrgStructure />; }
+
+export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
@@ -75,7 +77,7 @@ export function OrgConfig() {
   const forbidden = units.error instanceof ApiError && units.error.status === 403;
   return (
     <>
-      <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} aiuto={t("budget.org.intro")} />
+      {!embedded && <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} aiuto={t("budget.org.intro")} />}
       <div className="flex max-w-[1100px] flex-col gap-8 px-4 pb-10 md:px-7">
         {forbidden ? <p className="text-muted">{t("budget.org.forbidden")}</p> : <ErrorNote error={units.error ?? move.error ?? archive.error} />}
         {units.isPending && <Loading />}

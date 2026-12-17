@@ -153,7 +153,7 @@ const NEW = "nuovo";
 /** Il contenitore del pannello di dettaglio: fermo in vista sullo schermo largo, con lo scorrimento suo. */
 const PANEL_WRAP = "flex min-w-0 scroll-mt-14 md:sticky md:top-0 md:max-h-screen md:self-start md:overflow-y-auto";
 
-function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
+export function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -1044,7 +1044,7 @@ function usageText(u: AdminGroup["usage"]): string[] {
   return out;
 }
 
-function GroupsTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
+export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const panel = useScrollOnMobile(selected);
@@ -1422,7 +1422,7 @@ const POLICIES: { v: Security["mfa_policy"]; label: string; help: ReactNode }[] 
   { v: "all", get label() { return tr("configurazione.admin.mfa.all"); }, get help() { return tr("configurazione.admin.mfa.allHelp"); } },
 ];
 
-function SecurityTab() {
+export function SecurityTab() {
   const t = useT();
   const qc = useQueryClient();
   const sec = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });

@@ -24,7 +24,9 @@ import { TeamReferente } from "./TeamReferente";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
 
-export function TeamsPage() {
+export function TeamsPage() { return <TeamSetup />; }
+
+export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const teams = useQuery({ queryKey: ["tempo", "teams"], queryFn: tempoApi.teams });
@@ -55,7 +57,7 @@ export function TeamsPage() {
   const canCreate = perms.includes("*") || perms.includes("architecture.write") || perms.includes("tenant.admin");
   return (
     <>
-      <PageHeader
+      {!embedded && <><PageHeader
         path={t("lavoro.teamspage.path")}
         title={t("lavoro.teamspage.title")}
         actions={
@@ -64,7 +66,7 @@ export function TeamsPage() {
           </Link>
         }
       />
-      <TempoTabs active="team" />
+      <TempoTabs active="team" /></>}
       <div className="@container/team flex max-w-[1080px] flex-col gap-8 px-4 pt-4 pb-12 md:px-7">
         <p className="m-0 max-w-[68ch] text-muted">
           <Trans
