@@ -23,10 +23,13 @@ import (
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
 type CreateInput struct {
-	Slug       string
-	Name       string
-	AdminEmail string
-	AdminName  string
+	// FirstInstance è riservato al setup con codice locale. Il controllo e la
+	// promozione del primo account sono atomici anche rispetto alla CLI.
+	FirstInstance bool
+	Slug          string
+	Name          string
+	AdminEmail    string
+	AdminName     string
 	// AdminPassword serve solo se l'account non esiste ancora.
 	AdminPassword string
 	BaseCurrency  string
@@ -53,6 +56,8 @@ func init() {
 	i18n.Register(map[string]i18n.Msg{"tenant.all_members": {It: "Tutti i membri", En: "All members"}})
 }
 
+var ErrInitialized = errors.New("istanza già configurata")
+
 var ErrSlugTaken = errors.New("esiste già un tenant con questo identificativo")
 
 func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
@@ -77,6 +82,18 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 	out := Created{TenantID: db.NewID(), AdminMemberID: db.NewID()}
 
 	err := pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
+		if in.FirstInstance {
+			if _, err := tx.Exec(ctx, "lock table tenants, accounts in share row exclusive mode"); err != nil {
+				return err
+			}
+			var used bool
+			if err := tx.QueryRow(ctx, "select exists(select from tenants) or exists(select from accounts)").Scan(&used); err != nil {
+				return err
+			}
+			if used {
+				return ErrInitialized
+			}
+		}
 		if _, err := tx.Exec(ctx, "insert into tenants (id, slug, name, base_currency) values ($1, $2, $3, $4)",
 			out.TenantID, in.Slug, in.Name, in.BaseCurrency); err != nil {
 			var pgErr *pgconn.PgError
@@ -161,10 +178,24 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 		if err := Localize(ctx, tx, lang); err != nil {
 			return fmt.Errorf("lingua dei dati di partenza: %w", err)
 		}
+		if in.FirstInstance {
+			if !out.NewAccount {
+				return ErrInitialized
+			}
+			if _, err := tx.Exec(ctx, "reset role"); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "update accounts set is_platform_admin=true where id=$1", out.AdminAccountID); err != nil {
+				return err
+			}
+			if err := bindTenant(ctx, tx, out.TenantID); err != nil {
+				return err
+			}
+		}
 		return audit.Append(ctx, tx, audit.Event{
 			Action: "tenant.create", EntityType: "tenant", EntityID: out.TenantID,
 			ActorAccountID: out.AdminAccountID, ActorMemberID: out.AdminMemberID,
-			Payload: map[string]any{"slug": in.Slug, "base_currency": in.BaseCurrency},
+			Payload: map[string]any{"slug": in.Slug, "base_currency": in.BaseCurrency, "first_instance": in.FirstInstance},
 		})
 	})
 	return out, err

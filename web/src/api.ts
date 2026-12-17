@@ -717,7 +717,7 @@ export const collab = {
 };
 
 // Accesso unico OIDC, profilo e token API personali (piano, passo 15).
-export type OIDCConfig = { enabled: boolean; name: string; password_login: boolean };
+export type OIDCConfig = { setup?: boolean; enabled: boolean; name: string; password_login: boolean };
 export type LinkedIdentity = { issuer: string; linked_at: string; last_login_at: string | null };
 export type Account = {
   account_id: string;

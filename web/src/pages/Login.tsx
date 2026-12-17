@@ -10,6 +10,7 @@ import { LANGUAGES, isLang } from "../i18n/languages";
 import { setLang, type Key } from "../i18n/core";
 
 // Secondo passo del login con MFA (piano, passo 15): si carica solo quando serve.
+const InitialSetup = lazy(() => import("./InitialSetup"));
 const MfaLoginStep = lazy(() => import("./MfaLogin").then((m) => ({ default: m.MfaLoginStep })));
 
 // Esiti dell'accesso unico: il backend torna a /?sso_error=codice.
@@ -97,6 +98,7 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
   const ssoOn = !!sso.data?.enabled;
   const passwordOn = sso.data ? sso.data.password_login : !sso.isPending;
   const showForm = passwordOn || emergency;
+  if (sso.data?.setup) return <Suspense fallback={null}><InitialSetup picker={<LanguagePicker />} ssoOnly={!passwordOn} /></Suspense>;
   return (
     <div className="grid min-h-screen grid-cols-1 md:grid-cols-[minmax(0,1fr)_480px]">
       <section className="flex flex-col justify-between bg-fg p-10 text-bg">

@@ -144,7 +144,15 @@ func cmdServe(ctx context.Context, args []string) error {
 	if err != nil {
 		log.Warn("OCR non disponibile, lettura locale invariata", "err", err)
 	}
+	setup, err := api.PrepareInitialSetup(ctx, rt.db, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	if setup != nil {
+		log.Info("istanza vuota: codice di primo avvio in keys/setup.code, valido 60 minuti")
+	}
 	apiSrv := api.New(api.Options{
+		Setup:             setup,
 		LocalBriefTenants: strings.FieldsFunc(os.Getenv("REGIA_BRIEF_LOCAL_TENANTS"), func(r rune) bool { return r == ',' || r == ' ' }),
 		OCR:               ocr,
 		DB:                rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),

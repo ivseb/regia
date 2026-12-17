@@ -34,6 +34,9 @@ func (s *Server) oidcConfig(w http.ResponseWriter, r *http.Request) {
 	if s.oidc != nil {
 		out["name"] = s.oidc.Name()
 	}
+	if s.setup != nil && s.setup.available(r.Context(), s.db) {
+		out["setup"] = true
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
