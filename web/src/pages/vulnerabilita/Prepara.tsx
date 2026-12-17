@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { UnmappedServices } from "../devsecops/PipelineGuide";
+import { FlowHealth } from "./FlowHealth";
 import { cveOnly,featureOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { crumbs } from "../../crumbs";
@@ -371,6 +372,7 @@ export function PreparaPage() {
         <Link to="/devsecops/vulnerabilita" className="btn no-underline">{tr("prepara.torna")}</Link>
       } />
       <div className="flex max-w-5xl flex-col gap-6 px-4 pb-24 md:px-7" data-testid="prepara-vulnerabilita">
+        <FlowHealth />
         <UnmappedServices />
         <p className="m-0 max-w-3xl text-muted">{tr("prepara.intro")}</p>
         {!focus && cfg.data && <AmbientiOrganizzazione c={cfg.data} />}

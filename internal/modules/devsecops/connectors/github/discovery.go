@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"path"
+	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,12 +14,7 @@ import (
 // repository allowlist and the actor's access before and after the network round trip.
 func (s *Service) DiscoveryFile(ctx context.Context, tenant, repo, file string) (string, string, error) {
 	invalid := errors.New("file non disponibile per Discovery")
-	if file == "" || len(file) > 260 || path.IsAbs(file) || path.Clean(file) != file || strings.HasPrefix(file, ".") || strings.Contains(file, "/.") || strings.ContainsAny(file, "\\%?#:") {
-		return "", "", invalid
-	}
-	switch strings.ToLower(path.Ext(file)) {
-	case ".md", ".go", ".ts", ".tsx", ".java", ".cs", ".kt", ".py", ".rs", ".js", ".rb", ".php", ".sql", ".txt":
-	default:
+	if !safeDiscoveryPath(file) {
 		return "", "", invalid
 	}
 	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
@@ -33,8 +30,109 @@ func (s *Service) DiscoveryFile(ctx context.Context, tenant, repo, file string) 
 		return "", "", invalid
 	}
 	b, _, err := cl.File(ctx, r.fullName, file, commit)
-	if err != nil || len(b) > 256*1024 || !utf8.Valid(b) {
+	if err != nil || !safeContent(b) {
 		return "", "", invalid
 	}
 	return string(b), commit, nil
+}
+
+var sensitiveContent = regexp.MustCompile(`(?i)-----BEGIN [^\n]*PRIVATE KEY|(?:password|client_secret|api[_-]?key|access[_-]?token)\s*["']?\s*[:=]+\s*["'][^"'\n]{6,}|gh[pousr]_[a-z0-9]{20,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}`)
+
+func safeContent(b []byte) bool {
+	return len(b) > 0 && len(b) <= 256*1024 && utf8.Valid(b) && !sensitiveContent.Match(b)
+}
+func safeDiscoveryPath(file string) bool {
+	if file == "" || len(file) > 260 || path.IsAbs(file) || path.Clean(file) != file || strings.HasPrefix(file, ".") || strings.Contains(file, "/.") || strings.ContainsAny(file, "\\%?#:\n\r") {
+		return false
+	}
+	lower := "/" + strings.ToLower(file)
+	for _, skip := range []string{"/vendor/", "/dist/", "/node_modules/", "/build/", "/test-results/", "secret", "credential", "password", "private_key", ".min."} {
+		if strings.Contains(lower, skip) {
+			return false
+		}
+	}
+	switch path.Ext(lower) {
+	case ".md", ".go", ".ts", ".tsx", ".java", ".cs", ".kt", ".py", ".rs", ".js", ".rb", ".php", ".sql", ".txt", ".swift", ".cpp", ".scala", ".vue", ".cbl", ".cob", ".jsx", ".cshtml", ".c", ".h", ".dart", ".html":
+		return true
+	}
+	return false
+}
+
+type Evidence struct {
+	Repo   string `json:"repo"`
+	Path   string `json:"path"`
+	Commit string `json:"commit"`
+	Text   string `json:"text"`
+}
+
+func rankPaths(paths, terms []string) []string {
+	type scored struct {
+		name  string
+		score int
+	}
+	var ranked []scored
+	for _, p := range paths {
+		if !safeDiscoveryPath(p) {
+			continue
+		}
+		low := strings.ToLower(p)
+		score := 0
+		for _, term := range terms {
+			if len(term) >= 3 && strings.Contains(low, term) {
+				score++
+				if strings.Contains(path.Base(low), term) {
+					score += 3
+				}
+			}
+		}
+		if score > 0 {
+			ranked = append(ranked, scored{p, score})
+		}
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].score == ranked[j].score {
+			return ranked[i].name < ranked[j].name
+		}
+		return ranked[i].score > ranked[j].score
+	})
+	var out []string
+	for _, p := range ranked[:min(5, len(ranked))] {
+		out = append(out, p.name)
+	}
+	return out
+}
+
+// Only the selected, allowlisted repository is read. No clone, no checkout,
+// no execution and no indexing of unrelated source files.
+func (s *Service) DiscoverEvidence(ctx context.Context, tenant, repo string, terms []string) ([]Evidence, bool, error) {
+	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
+	if err != nil {
+		return nil, false, err
+	}
+	cl, err := s.client(r.integrationID, it.Config, sec)
+	if err != nil {
+		return nil, false, err
+	}
+	sha, err := cl.BranchHead(ctx, r.fullName, r.branch)
+	if err != nil {
+		return nil, false, err
+	}
+	files, partial, err := cl.SourcePaths(ctx, r.fullName, sha)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []Evidence
+	for _, file := range rankPaths(files, terms) {
+		b, _, err := cl.File(ctx, r.fullName, file, sha)
+		if err != nil || !safeContent(b) {
+			partial = true
+			continue
+		}
+		text := []rune(string(b))
+		out = append(out, Evidence{repo, file, sha, string(text[:min(3200, len(text))])})
+		if len(out) == 3 {
+			break
+		}
+	}
+	return out, partial, nil
 }

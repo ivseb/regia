@@ -3,7 +3,7 @@
 ## Attivazione progressiva
 
 1. In **Configurazione → Persone e accessi** crea il gruppo pilota. Identifica un responsabile della coda e un sostituto. Verifica prima gli incarichi con «Chi fa cosa» e poi l’accesso a un caso reale con «Vedi come». Il ruolo Sicurezza operativa è il punto di partenza per il triage.
-2. In **Configurazione → Moduli** conserva DevSecOps acceso e scegli «Gruppo pilota». Il profilo si applica al caricamento alle sole persone del gruppo che hanno già il diritto di leggere le vulnerabilità. Verifica prima in un gruppo ristretto, poi valuta «Tutti i lettori di CVE». L’amministratore conserva il menu completo.
+2. In **Configurazione → Moduli** conserva DevSecOps acceso. In **DevSecOps → Vulnerabilità → Prepara → Perimetro operativo CVE** scegli «Gruppo pilota». Il profilo si applica al caricamento alle sole persone del gruppo che hanno già il diritto di leggere le vulnerabilità. Verifica prima in un gruppo ristretto, poi valuta «Tutti i lettori di CVE». L’amministratore conserva il menu completo.
 3. In **Configurazione → Collegamenti delle pipeline** prepara una ricevuta. Per censire una prima esposizione servono dati effettivi. Una prova di connessione attesta che la pipeline raggiunge l’organizzazione. Un report attesta la scansione di una versione. L’installazione richiede un evento riferito alla stessa versione e all’ambiente.
 4. In **Vulnerabilità → Prepara** controlla i servizi da associare. Il responsabile DevSecOps può assegnare un referente del censimento prima di collegare un servizio al catalogo. Il referente segue l’associazione senza ricevere altri permessi. Conserva la prima osservazione per la misura dei tempi.
 5. Confronta la copertura degli ambienti, i casi critici e i lavori aperti. Se usi un ticket o un change esterno registra il riferimento nella campagna. Le 48 ore sono un confronto per il pilota. Il responsabile del processo deve validare la regola e le deroghe prima di usarle come misura aziendale.
@@ -18,13 +18,19 @@
 
 Il profilo facilita il lavoro. Per limitare l’accesso ai dati nei servizi comuni, nelle esportazioni, negli oggetti collegati e tramite integrazioni occorre verificare ruoli e perimetri. L’appartenenza al gruppo non aggiunge permessi. Le regole di notifica, i connettori e le automazioni già programmati per l’organizzazione vanno verificati separatamente. La scelta del profilo non li riprogramma.
 
+### Personalizzare il menu
+
+Per facilitare l’avvio di un gruppo, vai in **Configurazione → Persone e accessi → Gruppi**, apri il gruppo e scegli le aree in **Profilo di navigazione**. Salva il menu e ricarica la sessione del destinatario. Chi appartiene a più gruppi vede l’unione delle aree scelte, nei limiti del ruolo e dei moduli attivi. Per annullare la selezione scegli **Ripristina menu abituale** e salva.
+
+Il profilo di navigazione regola il menu e la ricerca delle pagine. Un link diretto resta accessibile se il ruolo lo consente. Il perimetro operativo del pilota CVE limita anche le operazioni disponibili tramite API e prevale sulle preferenze di navigazione.
+
 ### Collegare una sorgente
 
 - Predisponi un’identità tecnica con il permesso `devsecops.write` e un token con quel solo ambito. Configura `REGIA_TOKEN` nei segreti del sistema CI e `REGIA_URL` con l’origine pubblica di Regia, senza `/api/v1` e senza barra finale.
 - Inserisci il percorso del repository e un nome stabile per ogni servizio, ad esempio `acquisti/api` con `ordini-api` e `ordini-worker`. Usa prove separate se i servizi hanno applicazioni, ambienti o versioni diverse. L’associazione al catalogo può attendere. Per il test di destinazione compila sia ambiente sia versione.
 - Scarica il workflow manuale oppure esegui il file CLI con `sh regia.sh`. Il modello usa il contratto `regia.devsecops/v1`, il runner GitHub `ubuntu-24.04` e curl. Non richiede checkout, connettori, permessi di scrittura sul repository o un agente sul PC dell’utente.
 - Aggiorna le ricevute. Controlla il log della CI se manca la risposta. La scheda mostra le prove recenti, distinte dall’ora di ricezione dei dati e dalla data del rapporto. Passa poi agli [esempi di invio](devsecops-api.md) e alla [guida della CLI](../ci/README.md).
-- Dopo la riattivazione apri **Configurazione → Moduli → Confronta fonti e ricevute**. Indica per ciascuna fonte conservazione, modalità di reinvio e identificativi attesi. Verifica gli scostamenti prima di confermare. Il reinvio va eseguito alla fonte. Vedi [procedura e limiti del recupero](prove-artefatti.md#dopo-la-sospensione-degli-invii).
+- Dopo la riattivazione apri **DevSecOps → Vulnerabilità → Prepara → Confronta fonti e ricevute**. Indica per ciascuna fonte conservazione, modalità di reinvio e identificativi attesi. Verifica gli scostamenti prima di confermare. Il reinvio va eseguito alla fonte. Vedi [procedura e limiti del recupero](prove-artefatti.md#dopo-la-sospensione-degli-invii).
 
 ## Prove ripetibili
 
@@ -44,7 +50,7 @@ Per verificare le quattro responsabilità della demo già popolata usa `scripts/
 
 ## Aggiungere una funzione per volta
 
-Nella sezione del profilo CVE in **Configurazione → Moduli**, scegli gruppo o tutti i lettori. Attiva le funzioni desiderate e premi **Applica profilo**. La scelta vale per l’intero profilo. L’amministratore conserva i suoi accessi.
+In **DevSecOps → Vulnerabilità → Prepara → Perimetro operativo CVE**, scegli gruppo o tutti i lettori. Attiva le funzioni desiderate e premi **Applica profilo**. La scelta vale per l’intero profilo. L’amministratore conserva i suoi accessi.
 
 | Scelta | Cosa apre | Prova di ritorno |
 |---|---|---|

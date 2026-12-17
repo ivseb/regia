@@ -1,8 +1,17 @@
 import type { Source } from "../types";
 
 export default {
-  "adozione.title": "Start with vulnerabilities",
-  "adozione.intro": "The profile limits navigation to vulnerabilities, pipeline setup and selected workflows. Existing permissions still apply. Ingestion continues and administrators keep full navigation.",
+  "adozione.navigation": "Navigation profile",
+  "adozione.navFind": "Select a group to customize its menu.",
+  "adozione.navLink": "Customize group menus in People and access",
+  "adozione.navHelp": "Choose areas for navigation and page search. Multiple groups combine their menus. Permissions stay unchanged and administrators retain full navigation.",
+  "adozione.navDefault": "Usual role menu",
+  "adozione.navCustom": "Custom menu",
+  "adozione.navSave": "Save menu",
+  "adozione.navReset": "Reset to usual menu",
+  "adozione.reception": "Pipeline delivery and data recovery",
+  "adozione.pilot": "CVE operating scope",
+  "adozione.intro": "Restrict CVE pilot workflows, including API access. Customize group menus in People and access. Administrators retain all functions.",
   "adozione.chooseFeatures": "Which other features should be available?",
   "adozione.featureExplanation": "Clear all choices to focus on CVEs only. CAB requires changes. Disabling changes disables CAB as well.",
   "adozione.feature.inventory": "Environments and inventory",

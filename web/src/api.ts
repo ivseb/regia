@@ -41,6 +41,7 @@ export type Me = {
     /** Moduli accesi del tenant (chiave → acceso); un modulo assente vale acceso. */
     modules?: Record<string, boolean>;
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */
+    navigation_modules?: string[];
     menu_profile?: string;
     cve_only?: boolean;
     cve_features?: string[] | null;

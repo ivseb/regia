@@ -36,6 +36,7 @@ function useHistory(d: Desk, id: string, open: boolean) {
 }
 export function SourceForm({ d, source, close }: { d: Desk; source?: Source; close: () => void }) {
   const t = useD();
+  const [analyse, setAnalyse] = useState(false);
   const [title, setTitle] = useState(source?.title ?? ""),
     [body, setBody] = useState(source?.body ?? "");
   const [kind, setKind] = useState<Source["kind"]>(source?.kind ?? "interview"),
@@ -75,6 +76,7 @@ export function SourceForm({ d, source, close }: { d: Desk; source?: Source; clo
           },
           (r) => {
             if (r.duplicate) message(t("duplicate"));
+            else if (analyse && d.view.ai) d.afterSource(r.id + ":" + ((source?.version ?? 0) + 1));
             else close();
           },
         );
@@ -113,7 +115,13 @@ export function SourceForm({ d, source, close }: { d: Desk; source?: Source; clo
         </label>
         <label>
           {t("title")}
-          <input className="field" value={title} required maxLength={240} onChange={(ev) => setTitle(ev.target.value)} />
+          <input
+            className="field"
+            value={title}
+            required
+            maxLength={240}
+            onChange={(ev) => setTitle(ev.target.value)}
+          />
         </label>
       </div>
       <label>
@@ -146,6 +154,12 @@ export function SourceForm({ d, source, close }: { d: Desk; source?: Source; clo
         <label className="ds-check">
           <input type="checkbox" checked={shared} onChange={(ev) => share(ev.target.checked)} />
           {t("share")}
+        </label>
+      )}
+      {d.view.ai && (
+        <label className="ds-check">
+          <input type="checkbox" checked={analyse} disabled={d.busy} onChange={(ev) => setAnalyse(ev.target.checked)} />
+          {t("autoSave")}
         </label>
       )}
       <div className="ds-flex">
@@ -482,7 +496,9 @@ export function Editor({ d, draft, close }: { d: Desk; draft: Draft; close: () =
                 <input
                   type="checkbox"
                   checked={list.includes(ref)}
-                  onChange={(e) => change({ evidence: e.target.checked ? [...list, ref] : list.filter((v) => v !== ref) })}
+                  onChange={(e) =>
+                    change({ evidence: e.target.checked ? [...list, ref] : list.filter((v) => v !== ref) })
+                  }
                 />
                 {s.title} · v{s.version}
               </label>
@@ -571,7 +587,9 @@ export function RecordCard({ d, item, edit }: { d: Desk; item: Entry; edit: (dra
         <span className="ds-meta">
           {t(item.kind)} · v{item.version} · {day(item.at)} · {item.name}
         </span>
-        <span className={c.confirmed ? "ds-pill ds-ok" : "ds-pill"}>{t(c.confirmed ? "verifiedContent" : "review")}</span>
+        <span className={c.confirmed ? "ds-pill ds-ok" : "ds-pill"}>
+          {t(c.confirmed ? "verifiedContent" : "review")}
+        </span>
       </div>
       {item.kind !== "candidate" && <h2>{c.title}</h2>}
       {obsolete && item.kind !== "question" && <small className="ds-warn">{t("compare")}</small>}

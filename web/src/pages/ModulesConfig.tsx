@@ -8,7 +8,6 @@ import { modulesApi, type ModuleKey } from "../modules";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { CVEProfile } from "./CVEProfile";
 import { ModuloCompiti } from "./ChiFaCosa";
 
 export function ModulesConfig() {
@@ -54,7 +53,7 @@ export function ModulesConfig() {
         </p>
         {list.isPending && <Loading />}
         <ErrorNote error={list.error} />
-        {list.data && <CVEProfile on={items.some(m => m.key === "devsecops" && m.enabled)} disabling={turningOff.some(m => m.key === "devsecops")} />}
+        <a className="text-accent underline" href="/configurazione/persone?tab=gruppi">{t("adozione.navLink")}</a>
         <section aria-label={t("configurazione.modules.moduliDellOrganizzazione")} className="flex flex-col">
           <SectionTitle>{t("configurazione.modules.moduli")}</SectionTitle>
           {items.map((m) => {
@@ -72,6 +71,7 @@ export function ModulesConfig() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <label htmlFor={id} className="cursor-pointer font-semibold">{m.name}</label>
                   <span className="text-muted">{m.description}</span>
+                  {m.key === "devsecops" && m.enabled && !checked && <strong role="alert" className="text-flag">{t("adozione.warning")}</strong>}
                   {m.key === "discovery" && m.enabled && <a href="/discovery" className="text-accent underline">{t("discovery.manage")}</a>}
                   <span className="text-[12px] text-muted">{t("configurazione.modules.ifOff", { effect: m.effect })}</span>
                 </div>

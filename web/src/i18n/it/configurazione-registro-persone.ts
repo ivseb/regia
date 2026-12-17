@@ -23,6 +23,7 @@ export default {
   "configurazione.audit.action.tenant.idp.update": "Provider di identità modificato",
   "configurazione.audit.action.tenant.appearance.update": "Aspetto dell'organizzazione modificato",
   "configurazione.audit.action.tenant.language.update": "Lingua dell'organizzazione cambiata",
+  "configurazione.audit.action.tenant.group_navigation": "Profilo di navigazione del gruppo aggiornato",
   "configurazione.audit.action.tenant.cve_profile": "Profilo CVE aggiornato",
   "configurazione.audit.action.tenant.cve_reconciled": "Ricezione delle pipeline riconciliata",
   "configurazione.audit.action.tenant.modules.update": "Moduli dell'organizzazione cambiati",

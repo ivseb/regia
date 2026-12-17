@@ -20,7 +20,15 @@ The owner controls invitations and archiving. Readers see shared material. Edito
 4. To get help from the AI assistant, select the purpose and the sources. Check the goal and confirmed contributions before authorising a model call. Inspect the citations and edit the draft before sharing it. Personal analysis may include private notes or individually authorised context. Its output cannot be turned directly into shared content.
 5. Save versions as you go. You can export the reviewed material to PDF or DOCX.
 
-AI is optional. It requires the Discovery setting, a configured draft model and available budget. You can check applications, capabilities and accessible document spaces. An administrator with an enabled GitHub integration can look up one file from an allowed repository. The preview is tied to a revision and limited to 12,000 characters.
+## Review company context
+
+Regia extracts topics from the goal, selected sources and confirmed decisions. It suggests related applications, capabilities, dependencies and passages from pages you can read. Expand the evidence and check the excerpts. The initial search does not call the model. If you choose to include the matches, the analysis stays personal. Refresh and review the evidence if permissions or sources change.
+
+An administrator can choose a connected GitHub repository allowed for Discovery. Regia looks for relevant paths and shows up to three excerpts at one commit. Manual lookup also accepts a specific path. Missing or partial matches cannot rule out other impacts. Review the excerpts before sending them.
+
+To prepare the next interview, select the combined Vision, impacts and follow-up questions task. You can also authorise a single-source analysis on save. Check assumptions and inconsistencies with participants. To update the group Vision, use shared sources only, review the draft and confirm a version.
+
+AI is optional. If unavailable, check Discovery settings, organisation AI settings, draft model and remaining budget. Manual work remains available.
 
 ## Two initiatives, independent decisions
 

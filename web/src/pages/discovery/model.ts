@@ -76,6 +76,9 @@ export type View = {
   records: Entry[];
   links: Connection[];
   ai: boolean;
+  ai_reason: "local" | "organisation" | "budget" | "drafts" | "model" | "service";
+  configure: boolean;
+  repositories?: string[];
   projects: boolean;
   demand: boolean;
   knowledge: boolean;
@@ -92,6 +95,7 @@ export type Desk = {
   edit: boolean;
   manage: boolean;
   publish: boolean;
+  afterSource: (ref: string) => void;
   save: (ch: Change, after?: (r: Result) => void) => void;
 };
 export const url = "/discovery";

@@ -100,8 +100,15 @@ test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async (
   await expect(desk.locator('.ds-status a[href^="/richieste/"]')).toHaveCount(2);
   await shot("03-iniziative");
   const requestKey = async (title: string) =>
-    (await desk.locator(".ds-branch").filter({ hasText: title }).locator(".ds-status a").first().innerText()).split(" ")[0];
-  await decideDiscovery(api, me.member_id, await requestKey("Vulnerabilità per ambiente"), await requestKey("BR guidati"));
+    (await desk.locator(".ds-branch").filter({ hasText: title }).locator(".ds-status a").first().innerText()).split(
+      " ",
+    )[0];
+  await decideDiscovery(
+    api,
+    me.member_id,
+    await requestKey("Vulnerabilità per ambiente"),
+    await requestKey("BR guidati"),
+  );
   await page.reload();
   await button(/^Iniziative ·/).click();
   await expect(desk).toContainText("Sospeso");
@@ -122,7 +129,7 @@ test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async (
   await shot("06-panoramica");
   await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, consent: false, repositories: [] });
   await page.reload();
-  await expect(desk).toContainText("AI non disponibile");
+  await expect(desk).toContainText("I suggerimenti sono disattivati nelle impostazioni di Discovery");
   await expect(button("Analizza")).toHaveCount(0);
 });
 
@@ -160,6 +167,9 @@ test("Discovery · consenso, memoria personale e analisi incrementale @leggibili
     const result = await api.post(target + "/assist", { data: obj });
     expect([403, 404]).toContain(result.status());
   };
+  expect((await call(api, "GET", target)).ai).toBe(true);
+  await call(api, "POST", path, { action: "settings", tenant, consent: false });
+  expect((await call(api, "GET", target)).ai_reason).toBe("local");
   await reject(data);
   await call(api, "POST", path, { action: "settings", tenant, consent: true });
   await reject({ ...data, consent: false });
@@ -187,4 +197,71 @@ test("Discovery · consenso, memoria personale e analisi incrementale @leggibili
   await reject(data);
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: false } });
   await reject(data);
+});
+
+test("Discovery · dalla fonte alla Vision, confronto personale e controllo delle versioni @leggibilita", async ({
+  page,
+}) => {
+  const api = page.request,
+    slug = "discovery-auto-" + randomUUID().slice(0, 8);
+  await login(page, "admin");
+  await createTenant(api, "Portale acquisti", slug);
+  const tenant = (await login(page, "admin", slug)).active_tenant!.tenant_id;
+  const post = (path: string, data: object) => call(api, "POST", "/api/v1/" + path, data);
+  await call(api, "PUT", "/api/v1/tenant/modules", {
+    modules: { discovery: true, knowledge: true, architecture: true },
+  });
+  await post("architecture/applications", { code: "FORN", name: "Portale acquisti" });
+  await post("kb/spaces", { key: "ACQ", name: "Acquisti" });
+  await post("kb/spaces/ACQ/pages", {
+    title: "Limiti di acquisto",
+    body: "Gli acquisti sopra la soglia devono essere confermati.",
+  });
+  const provider = await post("ai/providers", { kind: "fake", name: "Assistente di collaudo" });
+  await call(api, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: provider.id, model: "finto-approfondito" },
+  });
+  const { id } = await post("discovery", {
+    action: "create",
+    tenant,
+    title: "Portale acquisti",
+    text: "Semplificare gli acquisti e le approvazioni dei fornitori.",
+  });
+  const target = "discovery/" + id;
+  await page.goto("/discovery?id=" + id);
+  const desk = page.getByTestId("discovery");
+  await desk
+    .getByRole("button", { name: /Aggiungi fonte/ })
+    .first()
+    .click();
+  await desk.getByLabel("Titolo", { exact: true }).fill("Intervista al magazzino");
+  await desk
+    .locator("form textarea")
+    .fill("Gli acquisti da FORN richiedono approvazione. Sugli acquisti urgenti il responsabile chiede un’eccezione.");
+  await desk.getByLabel(/Condividi con tutti/).check();
+  await desk.getByLabel(/Al salvataggio autorizzo/).check();
+  await desk.getByRole("button", { name: "Salva · Con il gruppo" }).click();
+  await expect(desk.getByRole("button", { name: "Rivedi come bozza" })).toBeVisible();
+  const panel = desk.getByTestId("company-evidence");
+  await panel.getByText(/Mostra le fonti e gli estratti/).click();
+  await expect(panel).toContainText("FORN");
+  await expect(panel).toContainText("Limiti di acquisto");
+  await panel.getByLabel(/Confronta anche questi riscontri/).check();
+  await desk.getByLabel(/Domanda, interlocutore/).fill("Quali controlli dobbiamo aggiungere sulle eccezioni?");
+  await desk.getByLabel(/Autorizzo l’invio al modello/).check();
+  await desk.getByRole("button", { name: "Analizza", exact: true }).click();
+  await expect(desk.getByRole("button", { name: /Prepara con le sole fonti condivise/ })).toBeVisible();
+  await expect(desk.getByRole("button", { name: "Rivedi come bozza" })).toHaveCount(0);
+  const state = await call(api, "GET", "/api/v1/" + target);
+  const data = { tenant, rev: state.space.rev, kind: "auto", private: true, selected: [state.sources[0].id + ":1"] };
+  const { snapshot } = await post(target + "/assist", { ...data, action: "explore" });
+  const run = { ...data, action: "synthesis", consent: true, mapping: { snapshot } };
+  const status = async (body: object) => (await api.post("/api/v1/" + target + "/assist", { data: body })).status();
+  expect(await status({ ...run, private: false })).toBe(403);
+  expect(await status({ ...run, mapping: { repo: "not/allowed" } })).toBe(403);
+  await call(api, "PUT", "/api/v1/tenant/modules", { modules: { knowledge: false } });
+  expect(await status(run)).toBe(409);
+  expect((await post(target + "/assist", { ...data, action: "explore" })).evidence.documents).toBeFalsy();
+  expect(state.records).toHaveLength(0);
 });

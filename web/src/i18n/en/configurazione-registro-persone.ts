@@ -21,6 +21,7 @@ export default {
   "configurazione.audit.action.tenant.idp.update": "Identity provider changed",
   "configurazione.audit.action.tenant.appearance.update": "Organisation appearance changed",
   "configurazione.audit.action.tenant.language.update": "Organisation language changed",
+  "configurazione.audit.action.tenant.group_navigation": "Group navigation updated",
   "configurazione.audit.action.tenant.cve_profile": "CVE profile updated",
   "configurazione.audit.action.tenant.cve_reconciled": "Pipeline submissions reconciled",
   "configurazione.audit.action.tenant.modules.update": "Organisation modules changed",

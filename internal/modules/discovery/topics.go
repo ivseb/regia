@@ -1,0 +1,58 @@
+package discovery
+
+import (
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+)
+
+var words = regexp.MustCompile(`[\pL\pN]+`)
+var ignored = map[string]bool{}
+
+func init() {
+	for _, word := range strings.Fields("abbiamo about alcuni alla alle altre altro anche avere azienda before che chi come con cosa could dal dalla data degli dell della delle deve devono essere fare from già gruppo hanno have improve interview intervista into lavoro loro migliorare more must need nel nella nelle non nostro nuova nuovo obiettivo ogni per più possiamo possibile prima progetto project proposta quale quanto quello questa queste questo regole rendere richiesta richieste rispetto should solo sono stato sulla sulle team that their these this trascrizione tutti tutto una user utente utenti verbale viene vogliamo voglio vorrei want what when which will with would") {
+		ignored[word] = true
+	}
+}
+
+// Topics ranks terms locally. Short application codes survive the natural language
+// filter. Repetition in a single interview matters less than independent sources.
+func Topics(sources ...string) []string {
+	score := map[string]int{}
+	for _, source := range sources {
+		seen := map[string]int{}
+		for _, token := range words.FindAllString(source, -1) {
+			word := strings.ToLower(token)
+			n := len([]rune(word))
+			if n < 3 || n > 36 || ignored[word] || strings.IndexFunc(word, unicode.IsLetter) < 0 {
+				continue
+			}
+			acronym := token == strings.ToUpper(token) && n <= 12
+			if !acronym && n < 5 {
+				continue
+			}
+			if seen[word] == 0 {
+				score[word] += 4
+				if acronym {
+					score[word] += 6
+				}
+			}
+			if seen[word] < 3 {
+				score[word]++
+			}
+			seen[word]++
+		}
+	}
+	out := make([]string, 0, len(score))
+	for word := range score {
+		out = append(out, word)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if score[out[i]] == score[out[j]] {
+			return out[i] < out[j]
+		}
+		return score[out[i]] > score[out[j]]
+	})
+	return out[:min(12, len(out))]
+}

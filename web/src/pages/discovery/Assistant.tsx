@@ -1,3 +1,4 @@
+import { AIUnavailable, CompanyEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
 import { Select } from "../../select";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { ErrorNote } from "../../ui";
 import { key, send, useD, type Desk, type Kind, type Label, type Proposal } from "./model";
 import type { Draft } from "./Records";
 
-type Mode = "ask" | "interview" | "vision" | "analysis" | "candidate";
+type Mode = "synthesis" | "ask" | "interview" | "vision" | "analysis" | "candidate";
 type ContextMode = "architecture" | "knowledge" | "repository";
 type Evidence = {
   matches?: { key: string; app: string; code: string; capability: string; via?: string }[];
@@ -36,16 +37,34 @@ type Answer = {
   tokens: number;
   cost: number;
 };
-type Props = { host: HTMLDivElement | null; d: Desk; edit: (draft: Draft) => void; mode: Mode };
-const modes: Mode[] = ["ask", "interview", "vision", "analysis", "candidate"];
-export function Assistant({ d, edit, mode, host }: Props) {
+type Props = {
+  launch?: string;
+  consume: () => void;
+  host: HTMLDivElement | null;
+  evidenceHost: HTMLDivElement | null;
+  d: Desk;
+  edit: (draft: Draft) => void;
+  mode: Mode;
+};
+const modes: Mode[] = ["synthesis", "ask", "interview", "vision", "analysis", "candidate"];
+export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }: Props) {
   const t = useD(),
     v = d.view;
-  const [action, choose] = useState<Mode>(mode),
-    [personal, privacy] = useState(!d.edit),
-    [selected, select] = useState<string[]>([]),
+  const initial = launch && v.ai ? v.sources.find((f) => key(f) === launch) : undefined;
+  const [job] = useState(initial);
+  const [evidence, attach] = useState({ snapshot: "", repo: "" });
+  const [action, choose] = useState<Mode>(job || mode === "ask" ? "synthesis" : mode),
+    [personal, privacy] = useState(!d.edit || !!job?.private),
+    [selected, select] = useState<string[]>(
+      job
+        ? [key(job)]
+        : v.sources
+            .filter((f) => !f.private)
+            .slice(0, 5)
+            .map(key),
+    ),
     [text, set] = useState("");
-  const [ok, accept] = useState(false),
+  const [ok, accept] = useState(!!job),
     [result, display] = useState<Answer>(),
     [busy, run] = useState(false),
     [progress, tick] = useState<number>(),
@@ -64,6 +83,14 @@ export function Assistant({ d, edit, mode, host }: Props) {
     [ctx, context] = useState<ContextMode>("architecture");
   const [match, found] = useState<Evidence>(),
     [useMatch, include] = useState(false);
+  useEffect(() => {
+    if (!job) return;
+    const timer = setTimeout(() => {
+      consume();
+      void analyse(false);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [job]);
   const contexts = (["architecture", "knowledge", "repository"] as const).filter((k) => v[k]);
   const source = contexts.includes(ctx) ? ctx : contexts[0];
   const files = v.sources.filter((f) => !f.private || personal);
@@ -102,11 +129,13 @@ export function Assistant({ d, edit, mode, host }: Props) {
         return;
       }
       const extra =
-        useMatch && personal && match
-          ? source === "repository"
-            ? { project: space.trim(), id: query.trim(), mapping: { commit: match.commit } }
-            : { kind: source, mapping: { space: space.trim(), query } }
-          : {};
+        evidence.snapshot && personal
+          ? { kind: "auto", mapping: evidence }
+          : useMatch && personal && match
+            ? source === "repository"
+              ? { project: space.trim(), id: query.trim(), mapping: { commit: match.commit } }
+              : { kind: source, mapping: { space: space.trim(), query } }
+            : {};
       for (let i = 0; i < 50 && !ac.signal.aborted; i++) {
         const a = await send<Answer>(
           d,
@@ -156,15 +185,32 @@ export function Assistant({ d, edit, mode, host }: Props) {
     edit({ kind, entry, content: c });
   }
   const groups: (Label | "tasks")[] = ["facts", "gaps", "questions", "requirements", "tasks"];
+  const evidencePanel = v.ai && (
+    <CompanyEvidence
+      d={d}
+      selected={selected}
+      busy={busy}
+      active={!!evidence.snapshot}
+      include={(snapshot, repo) => {
+        attach({ snapshot, repo });
+        if (snapshot) {
+          privacy(true);
+          include(false);
+        }
+        reset();
+      }}
+    />
+  );
   return (
     <aside className="ds-assistant ds-stack">
       <h2 className="ds-flex">
         <AiMark busy={busy} />
         {t("ai")}
       </h2>
+      {evidenceHost ? createPortal(evidencePanel, evidenceHost) : evidencePanel}
       {!!contexts.length && (
         <details className="ds-context">
-          <summary>{t("context")}</summary>
+          <summary>{t("manualSearch")}</summary>
           <fieldset disabled={busy} className="ds-stack ds-gap">
             <Select
               className="field"
@@ -251,7 +297,10 @@ export function Assistant({ d, edit, mode, host }: Props) {
                     checked={useMatch}
                     onChange={(e) => {
                       include(e.target.checked);
-                      if (e.target.checked) privacy(true);
+                      if (e.target.checked) {
+                        privacy(true);
+                        attach({ snapshot: "", repo: "" });
+                      }
                       reset();
                     }}
                   />
@@ -263,10 +312,14 @@ export function Assistant({ d, edit, mode, host }: Props) {
         </details>
       )}
       {!v.ai ? (
-        <small>{t("noAI")}</small>
+        <AIUnavailable view={v} />
       ) : (
         <>
-          <small>{t("aiHint")}</small>
+          <small>{personal ? t("infoPersonal") : t("aiHint")}</small>
+          {!v.sources.length && <small>{t("goalOnly")}</small>}
+          {v.records.some(
+            (r) => r.kind === "vision" && r.content.confirmed && v.sources.some((f) => !f.private && f.at > r.at),
+          ) && <strong>{t("updatePrompt")}</strong>}
           <fieldset disabled={busy} className="ds-stack">
             <Select
               className="field"
@@ -291,6 +344,7 @@ export function Assistant({ d, edit, mode, host }: Props) {
                   onChange={(e) => {
                     privacy(e.target.checked);
                     select([]);
+                    attach({ snapshot: "", repo: "" });
                     include(false);
                     reset();
                   }}
@@ -311,6 +365,7 @@ export function Assistant({ d, edit, mode, host }: Props) {
                       checked={selected.includes(ref)}
                       disabled={selected.length >= 20 && !selected.includes(ref)}
                       onChange={(ev) => {
+                        attach({ snapshot: "", repo: "" });
                         select(ev.target.checked ? [...selected, ref] : selected.filter((k) => k !== ref));
                         reset();
                       }}
@@ -338,14 +393,15 @@ export function Assistant({ d, edit, mode, host }: Props) {
             </label>
             <label className="ds-check">
               <input type="checkbox" checked={ok} onChange={(e) => accept(e.target.checked)} />
-              {t("consent")}
+              {t(evidence.snapshot || useMatch ? "autoSent" : "consent")}
             </label>
             <button
               className="btn btn-primary"
               onClick={() => void analyse(false)}
               disabled={
                 !ok ||
-                (!selected.length &&
+                (!["vision", "synthesis", "ask", "interview"].includes(action) &&
+                  !selected.length &&
                   !useMatch &&
                   !v.records.some((r) => r.content.confirmed && ["vision", "decision", "question"].includes(r.kind)))
               }
@@ -386,6 +442,17 @@ export function Assistant({ d, edit, mode, host }: Props) {
               </button>
             </div>
             <h3>{answer.title}</h3>
+            {["synthesis", "vision"].includes(action) &&
+              v.records
+                .filter((r) => r.kind === "vision")
+                .map((r) => (
+                  <details key={r.id}>
+                    <summary>
+                      {t("wasVision")} · v{r.version}
+                    </summary>
+                    <div className="ds-read">{r.content.body}</div>
+                  </details>
+                ))}
             <div className="ds-read">{answer.summary}</div>
             {groups.map((name) => {
               const values = answer[name as "gaps" | "facts" | "questions" | "requirements" | "tasks"];
@@ -421,10 +488,42 @@ export function Assistant({ d, edit, mode, host }: Props) {
             <small>
               {result.tokens} {t("tokens")} · {t("cost")} {result.cost.toFixed(5)} USD
             </small>
+            {d.edit && result.personal && (
+              <>
+                <small>{t("sourceOnly")}</small>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    resetContext();
+                    privacy(false);
+                    set("");
+                    attach({ snapshot: "", repo: "" });
+                    choose("synthesis");
+                    select(
+                      v.sources
+                        .filter((f) => !f.private)
+                        .slice(0, 5)
+                        .map(key),
+                    );
+                  }}
+                >
+                  {t("groupRun")}
+                </button>
+              </>
+            )}
             {d.edit && !result.personal && (
               <button
                 className="btn"
-                onClick={() => draft(action === "candidate" || action === "vision" ? action : "analysis")}
+                onClick={() =>
+                  draft(
+                    action === "synthesis"
+                      ? "vision"
+                      : action === "candidate" || action === "vision"
+                        ? action
+                        : "analysis",
+                  )
+                }
               >
                 {t("draft")}
               </button>

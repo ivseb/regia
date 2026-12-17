@@ -1,3 +1,4 @@
+import { GroupNavigation, useNavigationProfiles } from "./people/GroupNavigation";
 import { usePages } from "../components/Pages";
 import { Responsibilities, DerivedAccess } from "./Responsibilities";
 import { TabRail } from "../TabRail";
@@ -1050,6 +1051,7 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
   const panel = useScrollOnMobile(selected);
   const items = groups.data?.items ?? [];
   const tree = treeOrder(items);
+  const profiles = useNavigationProfiles();
   const group = items.find((g) => g.id === selected);
   const sec = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
   // Il testo segue l'impostazione reale del tenant (scheda Sicurezza), non una frase fissa.
@@ -1058,7 +1060,7 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
         <p className="m-0 max-w-[620px] flex-1 text-muted">
-          {t("configurazione.admin.groupsReceive")}{" "}
+          {t("adozione.navFind")}{" "}{t("configurazione.admin.groupsReceive")}{" "}
           {inherits === undefined
             ? t("configurazione.admin.laGerarchiaOrdinaL")
             : inherits
@@ -1078,6 +1080,7 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
                   <button className="flex w-full flex-wrap items-baseline gap-x-2 text-left" aria-current={selected === g.id ? "true" : undefined} onClick={() => onSelect(g.id)}>
                     {depth > 0 && <span className="text-muted" aria-hidden="true">└</span>}
                     <span className="font-medium hover:underline">{g.name}</span>
+                    {profiles.data?.items.some(p=>p.group_id===g.id) && <Tag>{t("adozione.navCustom")}</Tag>}
                     {g.system && <Tag>{t("configurazione.common.diSistema")}</Tag>}
                     <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{t("configurazione.admin.memberCount", { count: g.members.length })}</span>
                   </button>
@@ -1204,6 +1207,7 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
         <h2 className="m-0 text-[22px] font-bold">{group.name}</h2>
         {group.system && <span className="text-muted">{t("configurazione.admin.gruppoDiSistemaComprende")}</span>}
       </div>
+      {!group.system && <GroupNavigation group={group.id} />}
       {!group.system && <GroupForm key={group.name + group.parent_id} group={group} groups={groups} onSaved={() => undefined} />}
       {u.processes.length > 0 && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">

@@ -1,8 +1,17 @@
 import type { Source } from "../types";
 
 export default {
-  "adozione.title": "Partire dalle vulnerabilità",
-  "adozione.intro": "Il profilo limita il menu alle vulnerabilità, ai collegamenti e alle funzioni selezionate. Restano validi i permessi di ogni ruolo. Le pipeline continuano a inviare dati e gli amministratori conservano il menu completo.",
+  "adozione.navigation": "Profilo di navigazione",
+  "adozione.navFind": "Scegli un gruppo per personalizzare il suo menu.",
+  "adozione.navLink": "Personalizza il menu per gruppo in Persone e accessi",
+  "adozione.navHelp": "Seleziona le aree da mostrare nel menu e nella ricerca delle pagine. I profili di più gruppi si sommano. I permessi restano invariati e gli amministratori conservano il menu completo.",
+  "adozione.navDefault": "Menu abituale del ruolo",
+  "adozione.navCustom": "Menu personalizzato",
+  "adozione.navSave": "Salva menu",
+  "adozione.navReset": "Ripristina menu abituale",
+  "adozione.reception": "Ricezione delle pipeline e recupero dei dati",
+  "adozione.pilot": "Perimetro operativo CVE",
+  "adozione.intro": "Limita le funzioni operative del pilota CVE, anche via API. Il menu dei gruppi si personalizza in Persone e accessi. Gli amministratori mantengono tutte le funzioni.",
   "adozione.chooseFeatures": "Quali altre funzioni servono al gruppo?",
   "adozione.featureExplanation": "Per iniziare dalle sole CVE deseleziona tutte le opzioni. Il CAB richiede i change. Togliendo i change si disattiva anche il CAB.",
   "adozione.feature.inventory": "Ambienti e inventario",

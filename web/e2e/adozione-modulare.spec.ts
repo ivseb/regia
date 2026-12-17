@@ -116,7 +116,7 @@ test("Pipeline · dal repository alla prova e alla prima ricezione con il solo D
     await call(api,"POST","/api/v1/architecture/applications/import",{csv:"codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nVT;Vendite;media;no;nessuno;Team Vendite;\n"});
     await call(api,"PATCH","/api/v1/devsecops/services/"+before.service_id,{application:"VT"});
     expect(await signals()).toMatchObject([{service_id:before.service_id,first_seen_at:before.first_seen_at,application:"Vendite"}]);
-    await page.goto("/configurazione/moduli");
+    await page.goto("/devsecops/vulnerabilita/prepara");
     await expect(page.getByTestId("cve-profile")).toContainText("Servizi 1");
     await expectNoHorizontalScroll(page);
   } finally {await restore()}
@@ -133,8 +133,9 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
   const act="/api/v1/admin/impersonation";
   const me=async()=> (await call(api,"GET","/api/v1/me")).active_tenant;
   try {
-    await page.goto("/configurazione/moduli");
+    await page.goto("/devsecops/vulnerabilita/prepara");
     const panel=page.getByTestId("cve-profile");
+    await panel.getByText(/Perimetro operativo CVE/).click();
     const trigger=panel.getByRole("combobox");
     await scegli(trigger.first(),"Gruppo pilota");
     const apply=panel.getByRole("button",{name:"Applica profilo"});
@@ -215,4 +216,38 @@ test("Ingressi alternativi · richiesta minima e ripresa senza AI o doppioni",as
     await expect(again.getByText("Crea dal riferimento")).toHaveCount(0);
     await expectNoHorizontalScroll(page);
   } finally {await restore()}
+});
+
+test("Navigazione · profili combinati, admin escluso e nessun nuovo permesso",async({page})=>{
+  const {restore}=await sandbox(page,"menu");
+  const api=page.request;
+  const roles=await call(api,"GET","/api/v1/admin/roles");
+  const group=async(name:string)=>(await call(api,"POST","/api/v1/admin/groups",{name})).id;
+  const a=await group("Acquisti"), b=await group("Qualità");
+  const endpoint="/api/v1/tenant/navigation",act="/api/v1/admin/impersonation";
+  const {member_id}=await call(api,"POST","/api/v1/admin/members",{email:randomUUID()+"@example.org",display_name:"Giulia Test",mode:"create",member_type:"standard",role_ids:[roles.items.find((x:{key:string})=>x.key==="editor").id],group_ids:[a,b]});
+  const write=(id:string,modules:string[],revision="")=>call(api,"PUT",endpoint,{group_id:id,modules,revision});
+  const state=async()=> (await call(api,"GET","/api/v1/me")).active_tenant;
+  await page.goto("/configurazione/moduli");
+  await expect(page.getByRole("link",{name:/Personalizza il menu/})).toBeVisible();
+  await expect(page.getByTestId("cve-profile")).toHaveCount(0);
+  await page.goto("/configurazione/persone?tab=gruppi&sel="+a);
+  const card=page.getByTestId("group-navigation");
+  await card.getByLabel("Progetti",{exact:true}).check();
+  await card.getByRole("button",{name:"Salva menu"}).click();
+  await expect(card).toContainText("Profilo salvato");
+  const p1=(await call(api,"GET",endpoint)).items.find((x:{group_id:string})=>x.group_id===a);
+  const p2=await write(b,["demand","projects"]);
+  expect((await api.put(endpoint,{data:{group_id:a,modules:["work"],revision:""}})).status()).toBe(409);
+  expect((await state()).navigation_modules).toBeUndefined();
+  await call(api,"POST",act,{member_id,read_only:true});
+  try {
+    expect((await state()).navigation_modules).toEqual(["demand","projects"]);
+    expect((await api.get(endpoint)).status()).toBe(403);
+    await page.goto("/progetti");
+    await expect(page.locator("a[href='/progetti']:visible").first()).toBeVisible();
+    await expect(page.locator("a[href='/documenti']:visible")).toHaveCount(0);
+  }finally{await call(api,"DELETE",act)}
+  await write(a,[],p1.revision);await write(b,[],p2.revision);
+  await restore();
 });

@@ -18,11 +18,12 @@ import (
 )
 
 type discoveryContext struct {
-	Goal   string
-	Texts  []string
-	Labels []string
-	Model  string
-	Scope  string
+	Goal    string
+	Texts   []string
+	Labels  []string
+	Model   string
+	Scope   string
+	Company *discoveryEvidence
 }
 
 func (c *discoveryContext) add(label, body string) {
@@ -51,7 +52,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 	}
 	var model bool
 	var repos []string
-	err = tx.QueryRow(e.ctx, `select ai,repositories from discovery_config`).Scan(&model, &repos)
+	err = tx.QueryRow(e.ctx, `select coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&model, &repos)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -63,7 +64,8 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 			return c, nil
 		}
 	}
-	if !in.Consent || !model || s.ai == nil || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask"}, in.Action) || len(in.Selected) > 20 || len(in.Text) > 3000 {
+	preview := in.Action == "explore" && in.Kind == "auto" && in.Private
+	if !preview && (!in.Consent || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask", "synthesis"}, in.Action)) || !model || s.ai == nil || len(in.Selected) > 20 || len(in.Text) > 3000 {
 		return c, engine.ErrForbidden
 	}
 	if !in.Private && (in.Project != "" || in.Kind != "" || h.Access == "read") {
@@ -106,6 +108,13 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		c.add(kind+" · "+p.Title, p.Body+" "+p.Answer)
 	}
 	if err = rows.Err(); err != nil {
+		return c, err
+	}
+	if len(c.Texts) == 0 && (in.Action == "synthesis" || in.Action == "explore" || in.Action == "vision" || in.Action == "interview" || in.Action == "ask") {
+		c.add(h.Title, h.Goal)
+	}
+	if in.Kind == "auto" {
+		err = s.relatedEvidence(tx, e, h, in, &c, repos)
 		return c, err
 	}
 	if in.Kind != "" {
@@ -170,6 +179,9 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		if x != nil {
 			return x
 		}
+		if input.Action == "explore" {
+			return nil
+		}
 		if input.Action == "file" {
 			if input.Project == "" {
 				return engine.ErrForbidden
@@ -183,7 +195,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 				if len(work) >= 48 {
 					return engine.InvalidValue("sources", "Seleziona meno fonti per questa analisi.")
 				}
-				work = append(work, discoveryPart{dsc.Hash("dsc1|" + lang + "|" + c.Model + "|" + c.Scope + "|" + part), part, i})
+				work = append(work, discoveryPart{dsc.Hash("dsc2|" + lang + "|" + c.Model + "|" + c.Scope + "|" + part), part, i})
 			}
 		}
 		if total > 18000 {
@@ -238,6 +250,36 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		return nil
 	}
+	if c.Company != nil {
+		info := *c.Company
+		s.exploreCode(ctx, p.TenantID, &info)
+		digest := info.digest(before)
+		if input.Action == "explore" {
+			err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
+				if x := recheck(tx); x != nil {
+					return x
+				}
+				if info.Repository != "" {
+					return e.auditDiscovery(tx, id, "repository.read", map[string]any{"files": len(info.Files)})
+				}
+				return nil
+			})
+			if err != nil {
+				fail(err)
+				return
+			}
+			writeJSON(w, 200, map[string]any{"evidence": info, "snapshot": digest})
+			return
+		}
+		if input.Mapping["snapshot"] != digest {
+			fail(engine.ErrConflict)
+			return
+		}
+		for _, f := range info.Files {
+			work = append(work, discoveryPart{text: f.Text, index: len(c.Texts)})
+			c.add(f.Repo+"/"+f.Path+"@"+f.Commit, f.Text)
+		}
+	}
 	if input.Action == "file" {
 		err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
 			if x := recheck(tx); x != nil {
@@ -252,6 +294,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		writeJSON(w, 200, map[string]string{"file": file, "commit": commit})
 		return
 	}
+
 	sources := make([]string, len(c.Texts))
 	for _, part := range work {
 		sources[part.index] += part.text + "\n"

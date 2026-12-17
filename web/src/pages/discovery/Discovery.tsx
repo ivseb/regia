@@ -91,7 +91,13 @@ function Directory({ tenant, member }: Session) {
             <h2>{t("new")}</h2>
             <label>
               {t("title")}
-              <input className="field" maxLength={160} required value={title} onChange={(ev) => setTitle(ev.target.value)} />
+              <input
+                className="field"
+                maxLength={160}
+                required
+                value={title}
+                onChange={(ev) => setTitle(ev.target.value)}
+              />
             </label>
             <label>
               {t("goal")}
@@ -228,7 +234,9 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     [draft, write] = useState<Draft>(),
     [adding, add] = useState(false),
     [msg, notice] = useState("");
+  const [launch, setLaunch] = useState<string>();
   const [base, setBase] = useState<number>();
+  const [evidenceHost, setEvidenceHost] = useState<HTMLDivElement | null>(null);
   const [answerHost, host] = useState<HTMLDivElement | null>(null);
   const topic = ["discovery", tenant, member, id];
   const view = useQuery({
@@ -259,6 +267,7 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     setBase(undefined);
   }
   function open(p: Page) {
+    setLaunch(undefined);
     tab(p);
     close();
     notice("");
@@ -281,7 +290,9 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     const ac = new AbortController();
     const timer = setTimeout(() => {
       if (document.visibilityState === "visible")
-        void call("POST", "/discovery/" + id, { tenant, action: "seen", rev: seen }, undefined, ac.signal).catch(() => {});
+        void call("POST", "/discovery/" + id, { tenant, action: "seen", rev: seen }, undefined, ac.signal).catch(
+          () => {},
+        );
     }, 700);
     return () => {
       clearTimeout(timer);
@@ -309,6 +320,10 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     publish: isPublish(h.access),
     edit: h.access !== "read" && !h.archived,
     busy: mutation.isPending,
+    afterSource: (ref) => {
+      open("vision");
+      setLaunch(ref);
+    },
     save: (ch, after) => {
       notice("");
       mutation.mutate(ch, { onSuccess: (r) => after?.(r) });
@@ -376,7 +391,10 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
           ) : adding ? (
             <SourceForm d={{ ...d, busy: d.busy || stale }} close={close} />
           ) : page === "home" ? (
-            <Overview d={d} open={open} />
+            <>
+              <Overview d={d} open={open} />
+              {side && v.ai && <div ref={setEvidenceHost} />}
+            </>
           ) : page === "people" ? (
             <People d={d} />
           ) : page === "candidates" ? (
@@ -415,11 +433,23 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
         </div>
         {side && (
           <Assistant
-            key={page + ":" + h.rev + ":" + v.sources.map(keyOf).join(",") + ":" + v.ai}
+            key={[
+              page,
+              h.rev,
+              h.access,
+              v.sources.map(keyOf).join(","),
+              v.ai,
+              v.knowledge,
+              v.architecture,
+              v.repositories?.join(","),
+            ].join(":")}
+            launch={launch}
+            consume={() => setLaunch(undefined)}
             d={d}
             edit={edit}
             mode={mode}
             host={answerHost}
+            evidenceHost={evidenceHost}
           />
         )}
       </div>

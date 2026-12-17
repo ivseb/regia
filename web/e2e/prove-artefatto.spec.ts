@@ -74,11 +74,15 @@ test("Recupero · replay verificato e conservato in un’organizzazione isolata"
   }
   await deliver("a100",new Date(Date.now()-10000).toISOString());
   await status(false);
-  const at=new Date().toISOString();
   await status(true);
+  // L'intervallo è [inizio, ripresa). Il browser tronca i microsecondi e
+  // può datare l'evento prima della pausa. Usa il confine registrato dal server.
+  const [gap]=(await call(api,"GET","/api/v1/tenant/cve-profile")).gaps;
+  expect(gap.resumed_at).toBeTruthy();
+  const at=gap.started_at;
   await deliver("b200",at);
   await deliver("b200",at);
-  await page.goto("/configurazione/moduli");
+  await page.goto("/devsecops/vulnerabilita/prepara");
   const panel=page.getByTestId("cve-profile");
   await panel.getByText("Confronta fonti e ricevute",{exact:true}).last().click();
   await panel.getByLabel(/Conservazione presso la fonte/).fill("30");

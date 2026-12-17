@@ -28,7 +28,15 @@ In **Partecipanti** cerca la persona e scegli cosa potrà fare. Puoi cambiare il
 4. Per usare l’**Assistente AI**, scegli lo scopo e le fonti. Controlla cosa autorizzi a inviare al modello, inclusi obiettivo e contributi confermati. Puoi interrompere l’elaborazione. Verifica le citazioni, scegli **Rivedi come bozza** e correggi il testo. La conferma è una decisione umana.
 5. Con **Analisi personale** puoi selezionare anche le tue fonti riservate. I risultati che includono contesto aziendale o materiale personale rimangono nella tua sessione e non hanno il comando per pubblicarli. Per le proposte condivise seleziona solo fonti comuni. Le schede salvate sono versionate ed esportabili in PDF e DOCX.
 
-L’assistente è facoltativo. Richiede il consenso dell’organizzazione in Discovery, un modello per le bozze e budget disponibile. **Contesto aziendale** consente ricerche mirate su applicazioni e capability o in uno spazio Documenti accessibile. Per il codice serve un amministratore, un’integrazione GitHub e un repository abilitato. Il confronto riguarda un file specifico del ramo principale, fino a 12.000 caratteri. Ogni lettura è legata a una revisione.
+## Cosa trova il contesto aziendale
+
+Regia individua i temi nell’obiettivo, nelle fonti selezionate e nelle decisioni confermate. Cerca applicazioni, capability, dipendenze e passaggi pertinenti della documentazione accessibile a te. Apri **Mostra le fonti e gli estratti** per verificare i risultati. La ricerca iniziale non contatta il modello. Se autorizzi il confronto, l’analisi resta personale. Se cambiano le fonti o le autorizzazioni, aggiorna i riscontri e rileggili.
+
+Per il codice un amministratore può scegliere un repository GitHub già collegato e abilitato per Discovery. Regia cerca nei percorsi pertinenti e propone fino a tre estratti della stessa revisione. Puoi anche indicare un file preciso nella ricerca manuale. Un esito parziale o senza riscontri non esclude altri impatti. Controlla sempre gli estratti prima di inviarli.
+
+Per preparare la prossima intervista scegli **Aggiorna Vision, impatti e prossime domande**. Puoi anche autorizzare l’analisi della singola fonte al salvataggio. Verifica le ipotesi e le contraddizioni con gli interessati. Per aggiornare la Vision del gruppo parti dalle sole fonti condivise, rivedi la bozza e conferma la versione.
+
+L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, il modello per le bozze e il budget. Puoi continuare a lavorare manualmente.
 
 ## Due proposte, due esiti
 

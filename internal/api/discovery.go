@@ -178,7 +178,7 @@ func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, e
 func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
 	var create, model bool
 	var repos []string
-	err := tx.QueryRow(e.ctx, `select exists(select from discovery_config where app_member()=any(creators)),exists(select from discovery_config where ai),coalesce((select repositories from discovery_config),'{}')`).Scan(&create, &model, &repos)
+	err := tx.QueryRow(e.ctx, `select exists(select from discovery_config where app_member()=any(creators)),coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&create, &model, &repos)
 	if err != nil {
 		return nil, err
 	}
@@ -340,26 +340,44 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	var model, repository bool
-	if err = tx.QueryRow(e.ctx, `select exists(select from discovery_config where ai),exists(select from discovery_config where cardinality(repositories)>0)`).Scan(&model, &repository); err != nil {
+	var model bool
+	var repos []string
+	if err = tx.QueryRow(e.ctx, `select coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&model, &repos); err != nil {
 		return nil, err
 	}
-	if model && s.ai != nil {
-		_, _, err = s.ai.Resolve(e.ctx, tx, ai.FeatureDrafts)
-		model = err == nil
-		if model {
-			b, x := s.ai.Budget(e.ctx, tx)
-			model = x == nil && b.State != ai.BudgetBlocked
+	if !e.admin || s.gh == nil || e.off["devsecops"] {
+		repos = nil
+	}
+	reason := ""
+	switch {
+	case !model:
+		reason = "local"
+	case s.ai == nil:
+		reason = "service"
+	default:
+		_, settings, x := s.ai.Resolve(e.ctx, tx, ai.FeatureDrafts)
+		switch {
+		case x != nil && !settings.Enabled:
+			reason = "organisation"
+		case settings.Routes[ai.FeatureDrafts].Disabled:
+			reason = "drafts"
+		case x != nil:
+			reason = "model"
+		default:
+			budget, x := s.ai.Budget(e.ctx, tx)
+			if x != nil {
+				reason = "service"
+			} else if budget.State == ai.BudgetBlocked {
+				reason = "budget"
+			}
 		}
-	} else {
-		model = false
 	}
 	links, err := s.discoveryLinks(tx, e, h.ID)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": model,
+	return map[string]any{"space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos,
 		"demand": !e.off["demand"] && e.actor.Has("element.write"), "projects": !e.off["projects"] && e.actor.Has("projects.plan"),
 		"knowledge": !e.off["knowledge"], "architecture": !e.off["architecture"] && e.actor.Has("element.read"),
-		"repository": repository && s.gh != nil && !e.off["devsecops"] && e.admin}, nil
+		"repository": len(repos) > 0}, nil
 }

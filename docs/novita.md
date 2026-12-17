@@ -4,7 +4,7 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 ## 15 dicembre 2026 · Adozione per gruppo, vulnerabilità e accessi
 
-Da **Configurazione → Moduli** puoi proporre il profilo CVE a un gruppo. **Collegamenti delle pipeline** genera una prova per uno o più servizi. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](adozione-cve.md).
+Puoi personalizzare la navigazione da **Persone e accessi → Gruppi**. Il pilota CVE e il recupero dei dati si gestiscono da **DevSecOps → Vulnerabilità → Prepara**. **Collegamenti delle pipeline** genera una prova per uno o più servizi. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](adozione-cve.md).
 
 In [Vulnerabilità](vulnerabilita.md) puoi risalire dai conteggi alle installazioni e distinguere una correzione disponibile dalle verifiche sugli ambienti. In [Rilasci](rilasci.md) puoi verificare ciascuna destinazione e riprovare i controlli incompleti.
 

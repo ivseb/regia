@@ -299,6 +299,9 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	out.Active.Config = []engine.ConfigMineArea{}
 	if err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
+		if out.Active.NavigationModules, err = navigationModules(ctx, tx, p); err != nil {
+			return err
+		}
 		if out.Active.CVEOnly, out.Active.CVEFeatures, err = cveFocus(ctx, tx, p); err != nil {
 			return err
 		}
@@ -464,6 +467,8 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 // moduleRoutes registra le rotte dei moduli (chiamata da Handler).
 func (s *Server) moduleRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/tenant/navigation", can(rbac.TenantAdmin, s.getNavigation))
+	mux.HandleFunc("PUT /api/v1/tenant/navigation", can(rbac.TenantAdmin, s.setNavigation))
 	mux.HandleFunc("GET /api/v1/tenant/cve-profile", can(rbac.TenantAdmin, s.getCVEProfile))
 	mux.HandleFunc("PUT /api/v1/tenant/cve-profile", can(rbac.TenantAdmin, s.setCVEProfile))
 	mux.HandleFunc("POST /api/v1/tenant/cve-gaps/{id}", can(rbac.TenantAdmin, s.checkCVEGap))
