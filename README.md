@@ -88,7 +88,7 @@ Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).
 
 ## Documentation
 
-- The hands-on guides in [English](docs/guide/en/README.md) and [Italian](docs/guide/README.md) follow a request from idea to production. Each language includes 12 chapters, 12 captioned videos across chapters 1–11 and an illustrated case study in chapter 12.
+- The hands-on guides in [English](docs/guide/en/README.md) and [Italian](docs/guide/README.md) follow a request from idea to production. Each language includes 13 chapters and 13 captioned videos. Chapter 12 covers the illustrated Voltaria case study. [Chapter 13](docs/guide/en/13-discovery.md) follows two requests from the same interviews through separate decisions.
 - **How things connect**: the objects, who uses them and a glossary, in [docs/come-funziona.md](docs/come-funziona.md).
 - **Administration, connectors and APIs**: installing, running and connecting Regia, in [`docs/`](docs/).
 - **For developers**: how the code is built, module by module, from [docs/sviluppo.md](docs/sviluppo.md).

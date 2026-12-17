@@ -57,7 +57,7 @@ Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md
 
 ## Documentazione
 
-- Le guide pratiche in [italiano](docs/guide/README.md) e [inglese](docs/guide/en/README.md) seguono una richiesta dall’idea alla produzione. Per ogni lingua trovi 12 capitoli, 12 video sottotitolati nei capitoli 1–11 e un caso illustrato nel capitolo 12.
+- Le guide pratiche in [italiano](docs/guide/README.md) e [inglese](docs/guide/en/README.md) seguono una richiesta dall’idea alla produzione. Per ogni lingua trovi 13 capitoli e 13 video sottotitolati. Il capitolo 12 presenta il caso illustrato di Voltaria. Il [capitolo 13](docs/guide/13-discovery.md) parte dalle interviste e segue due Demand con esiti diversi.
 - **Come si collegano le cose**: gli oggetti, chi li usa e un glossario, in [docs/come-funziona.md](docs/come-funziona.md).
 - **Amministrazione, connettori e API**: installare, gestire e collegare Regia, in [`docs/`](docs/).
 - **Per chi sviluppa**: come è fatto il codice, modulo per modulo, da [docs/sviluppo.md](docs/sviluppo.md).

@@ -49,7 +49,7 @@ Alla chiusura Regia scrive la baseline del portafoglio. → [Campagna di demand]
 
 ## 8 dicembre 2026: ogni vulnerabilità si conta una volta
 
-**Numeri più piccoli e più veri.** La stessa CVE in più pacchetti dello stesso servizio ora vale uno in tutte le pagine, nei grafici e nel gate. Prima valeva una per pacchetto: un'immagine con molti pacchetti di sistema ne mostrava anche tre volte tante. L'elenco completo ha ancora una riga per pacchetto, perché è lì che si corregge, e dice tutti e due i numeri. → [Vulnerabilità](vulnerabilita.md#come-si-contano)
+**Numeri più piccoli e più veri.** La stessa CVE in più pacchetti dello stesso servizio ora vale uno in tutte le pagine, nei grafici e nel gate. Prima valeva una per pacchetto: un'immagine con molti pacchetti di sistema ne mostrava anche tre volte tante. L'elenco completo ha ancora una riga per pacchetto, perché è lì che si corregge, e dice tutti e due i numeri. → [Vulnerabilità](vulnerabilita.md#come-leggere-la-pagina)
 
 ## 8 dicembre 2026: più applicazioni con un solo change
 

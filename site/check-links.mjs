@@ -92,7 +92,7 @@ const guideDirs = { it: "documentazione/guide/", en: "en/documentation/guides/" 
 const chapters = (lang) => fs.readdirSync(path.join(DIST, guideDirs[lang])).filter((s) => /^\d\d-/.test(s)).sort();
 const italian = chapters("it");
 const english = chapters("en");
-if (italian.length !== 12 || italian.join() !== english.join()) errors.push("I 12 capitoli devono corrispondere in italiano e inglese");
+if (italian.length !== 13 || italian.join() !== english.join()) errors.push("I 13 capitoli devono corrispondere in italiano e inglese");
 for (const [lang, dir] of Object.entries(guideDirs)) {
   const other = lang === "en" ? "it" : "en";
   for (const slug of chapters(lang)) {
