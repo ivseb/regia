@@ -159,10 +159,15 @@ func TestDiscoveryBranches(t *testing.T) {
 		return out
 	}
 	initial := links()
+	lead := login(t, srv.URL, "lead@"+slug+".test", testPassword)
 	for i, decision := range []string{"approved", "deferred"} {
 		k := initial[ids[i]]["demand"].(string)
 		id := admin.do("GET", "/api/v1/elements/"+k, nil, 200)["element"].(map[string]any)["id"].(string)
 		admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/sponsor", map[string]any{"member_id": sponsor.member, "reason": "Nomina del referente"}, 200)
+		if i == 0 {
+			admin.do("PUT", "/api/v1/elements/"+id+"/confidential", map[string]any{"on": true}, 200)
+			lead.do("GET", "/api/v1/elements/"+k, nil, 404)
+		}
 		admin.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 500000, "estimate_high_cents": 1000000}, 204)
 		budgetApprovato(t, id)
 		for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
@@ -189,6 +194,26 @@ func TestDiscoveryBranches(t *testing.T) {
 	if links()[ids[0]]["transferred"] != true {
 		t.Fatal("manca trasferimento")
 	}
+	if a["confidential"] != true {
+		t.Fatal("manca avviso di riservatezza")
+	}
+	public := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto condiviso", "template": "mixed"}, 201)
+	admin.do("POST", "/api/v1/projects/"+public["key"].(string)+"/requests", map[string]any{"request": a["demand"]}, 422)
+	project := a["project"].(string)
+	plan := "/api/v1/projects/" + project + "/plan"
+	items := admin.do("GET", plan, nil, 200)["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("work package dopo il secondo consolidamento: %v", items)
+	}
+	wp := items[0].(map[string]any)["key"].(string)
+	for _, key := range []string{project, wp} {
+		lead.do("GET", "/api/v1/elements/"+key, nil, 404)
+		conf := sponsor.do("GET", "/api/v1/elements/"+key, nil, 200)["confidential"].(map[string]any)
+		if conf["root_key"] != a["demand"] || conf["inherited"] != true {
+			t.Fatalf("%s non eredita la riservatezza del Demand: %v", key, conf)
+		}
+	}
+	lead.do("GET", plan, nil, 404)
 	post(url, 5, "note", map[string]any{"id": ids[1], "version": 1, "kind": "candidate", "content": map[string]any{"title": "Requisiti guidati", "body": "Pilota integrato", "confirmed": true}}, 200)
 	post(url, 6, "publish", map[string]any{"selected": []string{ids[1]}, "consent": true}, 200)
 	after := links()

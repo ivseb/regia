@@ -182,6 +182,7 @@ export default {
   "discovery.approved_with_conditions": "Approvato con condizioni",
   "discovery.changed": "Testo modificato nel Demand. Confronta le versioni prima di procedere.",
   "discovery.project": "Crea o collega progetto",
+  "discovery.privateProject": "Il progetto, il piano e i work package erediteranno la visibilità del Demand riservato.",
   "discovery.destination": "Codice progetto esistente, vuoto per crearne uno",
   "discovery.transfer": "Consolida nel progetto",
   "discovery.transferred": "Materiali trasferiti",

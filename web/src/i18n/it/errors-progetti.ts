@@ -76,6 +76,7 @@ export default {
   "errors.validation.projects.no_approvals": "Il motore delle approvazioni non è disponibile.",
   "errors.validation.projects.percent": "La percentuale va da 0 a 100.",
   "errors.validation.projects.progress_milestone": "La milestone non avanza: si segna come raggiunta.",
+  "errors.validation.projects.confidential_target": "Il progetto non eredita la riservatezza di questo Demand. Verifica gli accessi prima del trasferimento.",
   "errors.validation.projects.request_not_approved": "La richiesta non è ancora approvata: diventa un progetto dopo l'approvazione.",
   "errors.validation.projects.template": "Modello di progetto non ammesso: agile, a cascata, misto o commessa.",
   "errors.validation.projects.weight": "Il peso deve essere maggiore di zero.",

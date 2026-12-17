@@ -162,16 +162,20 @@ function Outcome({ d, l }: { d: Desk; l: Connection }) {
           <Consolidate d={d} l={l} close={() => show(false)} />
         ) : (
           <div className="ds-stack">
-            <label>
-              {t("destination")}
-              <input className="field" value={project} onChange={(e) => set(e.target.value)} />
-            </label>
+            {l.confidential ? (
+              <p>{t("privateProject")}</p>
+            ) : (
+              <label>
+                {t("destination")}
+                <input className="field" value={project} onChange={(e) => set(e.target.value)} />
+              </label>
+            )}
             <div className="ds-flex">
               <button
                 className="btn btn-primary"
                 disabled={d.busy}
                 onClick={() =>
-                  d.save({ action: "project", id: l.id, version: l.version, consent: true, project }, () => show(false))
+                  d.save({ action: "project", id: l.id, version: l.version, consent: true, project: l.confidential ? "" : project }, () => show(false))
                 }
               >
                 {t("project")}

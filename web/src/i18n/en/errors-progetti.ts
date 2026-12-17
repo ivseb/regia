@@ -73,6 +73,7 @@ export default {
   "errors.validation.projects.no_approvals": "The approval engine is not available.",
   "errors.validation.projects.percent": "The percentage goes from 0 to 100.",
   "errors.validation.projects.progress_milestone": "A milestone does not progress: mark it as reached.",
+  "errors.validation.projects.confidential_target": "The project does not inherit this request’s confidentiality. Review access before transferring its content.",
   "errors.validation.projects.request_not_approved": "The request is not approved yet: it becomes a project after approval.",
   "errors.validation.projects.template": "Project template not allowed: agile, waterfall, mixed, or contract.",
   "errors.validation.projects.weight": "The weight must be greater than zero.",

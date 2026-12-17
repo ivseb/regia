@@ -178,6 +178,7 @@ export default {
   "discovery.approved_with_conditions": "Approved with conditions",
   "discovery.changed": "Demand text changed. Compare versions before proceeding.",
   "discovery.project": "Create or link project",
+  "discovery.privateProject": "The project, plan and work packages will inherit visibility from the restricted request.",
   "discovery.destination": "Existing project reference, leave blank to create",
   "discovery.transfer": "Consolidate in project",
   "discovery.transferred": "Materials transferred",

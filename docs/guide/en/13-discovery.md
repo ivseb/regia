@@ -38,6 +38,8 @@ Under **Initiatives**, create a candidate for each decision. Give each one a bri
 
 Confirm the contents, select the candidates and review exactly what will leave Discovery. Check the requesting unit, sponsor and confidentiality setting. Saving creates drafts in Demand. Complete any mandatory fields and follow the usual submission, budget and approval process. Destination permissions apply to the released content. Source transcripts and Discovery membership remain separate.
 
+For a restricted request, grant participants access to the request separately. Discovery invitations apply only to the workspace. New projects created from restricted requests inherit their visibility, including the plan and work packages. Regia blocks transfers to existing projects with a different access scope. Review older projects with the administrator.
+
 - **Approved**. Open the project created by the workflow or create or link one if required. Resolve outstanding conditions. Review the approved version, match existing work packages, create missing items or skip them. Confirm the transfer once.
 - **Deferred**. Revise this brief, confirm a new version and update the same request when editable. Resume its approval process independently.
 - **Changed in Demand**. Compare the request and original version. Regia blocks automatic overwrites and handover of mismatched material.

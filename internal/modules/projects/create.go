@@ -53,6 +53,8 @@ type ProjectInput struct {
 	NoPhases bool `json:"no_phases"`
 	// ManagerID: il project manager scelto alla creazione; vuoto = chi crea.
 	ManagerID string `json:"manager_id"`
+	// Solo per i progetti nati da una richiesta riservata. Non impostabile via API.
+	confidentialParent string
 }
 
 // CreateProject crea un progetto da zero: obblighi, manutenzioni, progetti imposti dall'alto, home lab.
@@ -127,7 +129,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProject, Title: in.Title,
-		BodyText: in.BodyText, DeferStart: true})
+		BodyText: in.BodyText, ParentID: in.confidentialParent, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -235,6 +237,9 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if ok, err := canPlan(ctx, tx, actor, p.ID); err != nil || !ok {
 			return nil, false, firstErr(err, engine.ErrForbidden)
 		}
+		if err := CheckTransferScope(ctx, tx, req.ID, p.ID); err != nil {
+			return nil, false, err
+		}
 		targetID = p.ID
 	}
 	return s.fromRequest(ctx, tx, sysActor(actor), req, targetID)
@@ -293,6 +298,24 @@ func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor eng
 	return proj, true, nil
 }
 
+// CheckTransferScope impedisce che una richiesta riservata porti testi e
+// incarichi in un progetto con altri lettori. Anche due radici riservate
+// distinte possono avere lettori diversi oggi o dopo una revoca.
+func CheckTransferScope(ctx context.Context, tx pgx.Tx, requestID, projectID string) error {
+	var compatible bool
+	err := tx.QueryRow(ctx, `select r.confidential_root_id is null or
+     r.confidential_root_id is not distinct from p.confidential_root_id
+     from elements r join elements p on p.tenant_id=r.tenant_id
+     where r.id=$1 and p.id=$2`, requestID, projectID).Scan(&compatible)
+	if err != nil {
+		return err
+	}
+	if !compatible {
+		return engine.InvalidCode("validation.projects.confidential_target", "project", "Il progetto non eredita la riservatezza della richiesta. Verifica gli accessi prima del trasferimento.")
+	}
+	return nil
+}
+
 // hasAnyHolder dice se qualcuno (persona o gruppo) ha il ruolo sull'elemento.
 func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bool, error) {
 	var ok bool
@@ -331,7 +354,13 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	var proj *engine.Element
 	created := targetID == ""
 	if created {
-		if proj, err = s.createProject(ctx, tx, actor, ProjectInput{Title: req.Title, BodyText: req.BodyText}); err != nil {
+		in := ProjectInput{Title: req.Title, BodyText: req.BodyText}
+		// Copiamo titolo e testo. Il legame in project_requests da solo non propaga
+		// la riservatezza al progetto e ai suoi figli (WP, attività e milestone).
+		if req.Confidential {
+			in.confidentialParent = req.ID
+		}
+		if proj, err = s.createProject(ctx, tx, actor, in); err != nil {
 			return nil, false, err
 		}
 		if req.StartAt != nil && req.DueAt != nil {

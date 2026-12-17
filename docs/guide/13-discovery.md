@@ -46,6 +46,8 @@ In **Iniziative** crea un candidato per ciascuna decisione indipendente. Salva i
 
 Seleziona le proposte confermate e scegli **Prepara i Demand**. Rivedi il testo in uscita, l’unità, lo sponsor e la riservatezza delle nuove richieste. Con **Salva in Demand** crei bozze. Completa i campi obbligatori, invia e segui le regole aziendali per stime, budget e approvazioni. Le nuove richieste seguono i permessi di destinazione. Le trascrizioni, i riferimenti interni e l’elenco dei partecipanti restano nella Discovery. Controlla anche il testo libero prima di pubblicare.
 
+Per un Demand riservato, assegna ai referenti le autorizzazioni per il Demand. L’invito alla Discovery vale solo nello spazio di lavoro. I nuovi progetti nati dalla richiesta riservata ne ereditano la visibilità, compresi piano e work package. Se un progetto esistente ha una visibilità diversa, Regia ferma il trasferimento. Per i progetti creati in precedenza verifica i permessi con l’amministratore.
+
 - **Vulnerabilità approvato**. Apri il progetto generato dal processo oppure crealo o collegalo se previsto. Con **Consolida nel progetto** verifica il BR approvato, associa i work package già esistenti, creane di nuovi o escludili. La conferma applica il trasferimento una volta sola. In presenza di condizioni aperte, risolvile nel Demand.
 - **BR guidati sospeso**. Lascia la prima iniziativa invariata. Integra il secondo BR con **Nuova versione**, conferma e aggiorna la stessa richiesta quando modificabile. Restano la versione valutata e il nuovo testo. Riprendi l’iter dal Demand.
 - **Testo cambiato nel Demand**. Confronta la richiesta con la versione pubblicata. Regia blocca la sovrascrittura e il trasferimento automatico di contenuti diversi da quelli valutati.

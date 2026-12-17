@@ -13,17 +13,18 @@ import (
 )
 
 type discoveryLink struct {
-	ID          string              `json:"id"`
-	Version     int                 `json:"version"`
-	Demand      string              `json:"demand,omitempty"`
-	State       string              `json:"state,omitempty"`
-	Decision    string              `json:"decision,omitempty"`
-	Project     string              `json:"project,omitempty"`
-	Transferred bool                `json:"transferred"`
-	CanProject  bool                `json:"can_project"`
-	Changed     bool                `json:"changed"`
-	Locked      bool                `json:"locked"`
-	Decisions   []discoveryDecision `json:"decisions,omitempty"`
+	ID           string              `json:"id"`
+	Version      int                 `json:"version"`
+	Confidential bool                `json:"confidential,omitempty"`
+	Demand       string              `json:"demand,omitempty"`
+	State        string              `json:"state,omitempty"`
+	Decision     string              `json:"decision,omitempty"`
+	Project      string              `json:"project,omitempty"`
+	Transferred  bool                `json:"transferred"`
+	CanProject   bool                `json:"can_project"`
+	Changed      bool                `json:"changed"`
+	Locked       bool                `json:"locked"`
+	Decisions    []discoveryDecision `json:"decisions,omitempty"`
 }
 type discoveryDecision struct {
 	Version  int    `json:"version"`
@@ -61,6 +62,7 @@ func (s *Server) discoveryLinks(tx pgx.Tx, e *discoveryEnv, id string) ([]discov
 			return nil, err
 		}
 		link.Demand = req.Key
+		link.Confidential = req.Confidential
 		link.State = req.State
 		link.Changed = item.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText)
 		rows, err = tx.Query(e.ctx, `select coalesce(g.version,0),a.status,coalesce(g.unchanged,false),exists(select from approval_conditions c where c.request_id=a.id and c.tenant_id=a.tenant_id and c.status='open') from approval_requests a left join discovery_gates g on g.tenant_id=a.tenant_id and g.approval_id=a.id where a.element_id=$1 and a.subject='stage_gate' order by a.requested_at desc,a.id desc limit 25`, req.ID)
@@ -243,7 +245,7 @@ type transferPlan struct {
 
 func (s *Server) discoveryPreview(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (transferPlan, error) {
 	var out transferPlan
-	_, content, l, err := s.discoveryDestination(tx, e, h, in)
+	req, content, l, err := s.discoveryDestination(tx, e, h, in)
 	if err != nil {
 		return out, err
 	}
@@ -259,6 +261,9 @@ func (s *Server) discoveryPreview(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 	}
 	project, err := s.eng.Get(e.ctx, tx, e.actor, l.Project)
 	if err != nil {
+		return out, err
+	}
+	if err := projects.CheckTransferScope(e.ctx, tx, req.ID, project.ID); err != nil {
 		return out, err
 	}
 	if project.StateCategory == "done" || project.StateCategory == "cancelled" {

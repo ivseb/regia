@@ -60,6 +60,7 @@ export type Connection = {
   id: string;
   version: number;
   demand: string;
+  confidential?: boolean;
   state: string;
   project?: string;
   decision?: Approval;
