@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { portfolioApi, type BodyAway, type BodyInput, type GovBody } from "../../api";
+import { portfolioApi, type BodyAway, type GovBody } from "../../api";
 import { ErrorNote } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { dayOf } from "../agenda/parti";
-import { campiAgendaDi, campiAgendaInput } from "../agenda/CampiPrenotabile";
 import { Chip } from "../DaFareParti";
 import type { Key } from "../../i18n/core";
 
@@ -191,27 +190,6 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
   );
 }
 
-/** Quel che il server già sa dell'organo, da rimandare uguale cambiando solo «archiviato». */
-function inputDi(b: GovBody, archived: boolean): BodyInput {
-  return {
-    name: b.name,
-    kind: b.kind,
-    description: b.description,
-    chair_id: b.chair_id ?? "",
-    secretary_id: b.secretary_id ?? undefined,
-    quorum: b.quorum,
-    approval_limit_cents: b.approval_limit_cents,
-    inline_decision: b.inline_decision,
-    auto_agenda: b.auto_agenda,
-    sample_size: b.sample_size,
-    ratify_offsession: b.ratify_offsession,
-    ...campiAgendaInput(campiAgendaDi(b)),
-    archived,
-    members: b.members.map((m) => ({ member_id: m.member_id, voting: m.voting })),
-    groups: b.groups.map((g) => ({ group_id: g.group_id, voting: g.voting })),
-  };
-}
-
 /** «Archivia» e «Ripristina» un organo, con la conferma in pagina che dice cosa cambia. */
 export function ArchiviaOrgano({ body }: { body: GovBody }) {
   const t = useT();
@@ -219,7 +197,7 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
   const [ask, setAsk] = useState(false);
   const usage = useQuery({ queryKey: ["bodies", "usage", body.id], queryFn: () => portfolioApi.bodyUsage(body.id), enabled: ask && !body.archived });
   const run = useMutation({
-    mutationFn: () => portfolioApi.updateBody(body.id, inputDi(body, !body.archived)),
+    mutationFn: () => portfolioApi.updateBody(body.id, { archived: !body.archived }),
     onSuccess: () => {
       setAsk(false);
       qc.invalidateQueries({ queryKey: ["bodies"] });

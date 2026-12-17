@@ -6,6 +6,8 @@ package governance
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
@@ -341,6 +343,12 @@ type BodyInput struct {
 	SecretaryID        string `json:"secretary_id"`
 	Quorum             *int   `json:"quorum"`
 	ApprovalLimitCents *int64 `json:"approval_limit_cents"`
+	Archived           bool   `json:"archived"`
+	BodyOptions
+}
+
+// BodyOptions contiene le opzioni che distinguono già i valori assenti da quelli espliciti.
+type BodyOptions struct {
 	// InlineDecision: assente = invariato in modifica, «sì» alla creazione.
 	InlineDecision *bool `json:"inline_decision"`
 	// AutoAgenda e SampleSize: assenti = invariati in modifica, «no» e 0 alla creazione.
@@ -348,7 +356,6 @@ type BodyInput struct {
 	SampleSize *int  `json:"sample_size"`
 	// RatifyOffsession: assente = invariato in modifica, «no» alla creazione.
 	RatifyOffsession *bool         `json:"ratify_offsession"`
-	Archived         bool          `json:"archived"`
 	Members          []MemberInput `json:"members"`
 	// Bookable, SlotMinutes e OutcomeDays: l'agenda prenotabile; assenti = invariati in modifica, «no», 30 e 10 alla creazione.
 	Bookable    *bool `json:"bookable"`
@@ -356,6 +363,73 @@ type BodyInput struct {
 	OutcomeDays *int  `json:"outcome_days"`
 	// Groups sostituisce i gruppi dell'organo; assente = invariati.
 	Groups *[]GroupInput `json:"groups"`
+}
+
+// Un PATCH distingue un campo omesso (invariato) da null (rimuove il valore).
+type bodyField[T any] struct {
+	value   T
+	present bool
+}
+
+func (f *bodyField[T]) UnmarshalJSON(data []byte) error {
+	f.present = true
+	var value T
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	f.value = value
+	return nil
+}
+
+func (f bodyField[T]) apply(dst *T) {
+	if f.present {
+		*dst = f.value
+	}
+}
+
+type BodyPatch struct {
+	BodyOptions
+	Name               bodyField[string] `json:"name"`
+	Kind               bodyField[string] `json:"kind"`
+	Description        bodyField[string] `json:"description"`
+	ChairID            bodyField[string] `json:"chair_id"`
+	SecretaryID        bodyField[string] `json:"secretary_id"`
+	Quorum             bodyField[*int]   `json:"quorum"`
+	ApprovalLimitCents bodyField[*int64] `json:"approval_limit_cents"`
+	Archived           bodyField[bool]   `json:"archived"`
+}
+
+func (p BodyPatch) merge(ctx context.Context, tx pgx.Tx, id string) (BodyInput, error) {
+	in := BodyInput{BodyOptions: p.BodyOptions}
+	err := tx.QueryRow(ctx, `select name,kind,description,coalesce(chair_id::text,''),coalesce(secretary_id::text,''),
+ quorum,approval_limit_cents,archived from governance_bodies where id::text=$1 for update`, id).Scan(
+		&in.Name, &in.Kind, &in.Description, &in.ChairID, &in.SecretaryID, &in.Quorum, &in.ApprovalLimitCents, &in.Archived)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return in, engine.ErrNotFound
+	}
+	if err != nil {
+		return in, err
+	}
+	p.Name.apply(&in.Name)
+	p.Kind.apply(&in.Kind)
+	p.Description.apply(&in.Description)
+	p.ChairID.apply(&in.ChairID)
+	p.SecretaryID.apply(&in.SecretaryID)
+	p.Quorum.apply(&in.Quorum)
+	p.ApprovalLimitCents.apply(&in.ApprovalLimitCents)
+	p.Archived.apply(&in.Archived)
+	// Solo le nomine dirette. I gruppi continuano a essere risolti al momento della lettura.
+	if in.Members == nil {
+		rows, err := tx.Query(ctx, `select member_id::text,voting from governance_body_members where body_id=$1`, id)
+		if err != nil {
+			return in, err
+		}
+		in.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[MemberInput])
+		if err != nil {
+			return in, err
+		}
+	}
+	return in, nil
 }
 
 // GroupInput è un gruppo membro dell'organo.
@@ -423,7 +497,7 @@ func (in *BodyInput) normalize() error {
 		return engine.InvalidCode("validation.governance.quorum_min", "quorum", "il quorum è almeno 1")
 	}
 	// Con i gruppi i votanti dipendono dai loro membri: il limite si controlla dopo la scrittura.
-	if in.Quorum != nil && (in.Groups == nil || len(*in.Groups) == 0) && *in.Quorum > voting {
+	if in.Quorum != nil && in.Groups != nil && len(*in.Groups) == 0 && *in.Quorum > voting {
 		return engine.OutOfRange("quorum", 1, voting, "il quorum va da 1 al numero dei membri votanti (%d)", voting)
 	}
 	return nil
@@ -484,19 +558,16 @@ func (s *Service) CreateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 // UpdateBody modifica un organo (permesso portfolio.admin).
-func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in BodyInput) (*Body, error) {
+func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, patch BodyPatch) (*Body, error) {
 	if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaGovernance, engine.KindGovernanceBody, id); err != nil {
+		return nil, err
+	}
+	in, err := patch.merge(ctx, tx, id)
+	if err != nil {
 		return nil, err
 	}
 	if err := in.normalize(); err != nil {
 		return nil, err
-	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from governance_bodies where id::text = $1)", id).Scan(&ok); err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, engine.ErrNotFound
 	}
 	if err := s.writeBody(ctx, tx, id, in, false); err != nil {
 		return nil, err

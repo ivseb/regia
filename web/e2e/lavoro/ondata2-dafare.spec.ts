@@ -72,7 +72,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
   const bodies = await call(admin.req, "GET", "/api/v1/governance/bodies");
   const body = bodies.items.find((b: { kind: string }) => b.kind === "investment_committee");
   const patch = (inline: boolean) =>
-    call(admin.req, "PATCH", `/api/v1/governance/bodies/${body.id}`, { name: body.name, kind: body.kind, chair_id: body.chair_id, inline_decision: inline });
+    call(admin.req, "PATCH", `/api/v1/governance/bodies/${body.id}`, { inline_decision: inline });
   // Una richiesta da 300 k€ arriva al comitato dopo sponsor e PMO.
   const { id, key } = await requestInApproval(playwright, baseURL!, "Migrazione del data warehouse", 300);
   const pmo = await apiAs(playwright, baseURL!, "pmo");
@@ -99,8 +99,11 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
     await mostraTutteDaFare(page);
     await expect(page.getByRole("listitem", { name: key, exact: true }).getByRole("button", { name: "Approva", exact: true })).toBeVisible();
   } finally {
-    await patch(true);
+    const restored = await patch(body.inline_decision);
     await admin.req.dispose();
+    expect(restored.secretary_id).toBe(body.secretary_id);
+    expect(restored.members).toEqual(body.members);
+    expect(restored.quorum).toBe(body.quorum);
   }
 });
 

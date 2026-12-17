@@ -1132,7 +1132,7 @@ export const portfolioApi = {
   /** Anche gli organi archiviati (per ripristinarli). */
   bodiesAll: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies?archived=true"),
   createBody: (b: BodyInput) => call<GovBody>("POST", "/governance/bodies", b),
-  updateBody: (id: string, b: BodyInput) => call<GovBody>("PATCH", `/governance/bodies/${q(id)}`, b),
+  updateBody: (id: string, b: Partial<BodyInput>) => call<GovBody>("PATCH", `/governance/bodies/${q(id)}`, b),
   /** «Riunisci questi organi»: con preview = true dice solo cosa si sposta. */
   mergeBodies: (from: string, into: string, preview: boolean) => call<BodyMerge>("POST", `/governance/bodies/${q(from)}/merge`, { into, preview }),
   /** Dove interviene l'organo: le regole di «Chi approva» che lo nominano. */

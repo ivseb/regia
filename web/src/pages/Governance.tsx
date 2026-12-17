@@ -423,7 +423,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         name,
         kind,
         chair_id: chair,
-        secretary_id: secretary || undefined,
+        secretary_id: secretary,
         quorum: quorum ? Number(quorum) : null,
         inline_decision: inline,
         auto_agenda: autoAgenda,

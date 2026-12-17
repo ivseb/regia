@@ -125,7 +125,9 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   await expect(riga.getByRole("button", { name: "Copia link" })).toBeVisible();
   await input.press("Tab");
   await input.press("Enter");
-  await expect(page.getByRole("status")).toContainText(`${item.key} è assegnato a te.`);
+  // Anche il conteggio della paginazione ha ruolo status quando la lista supera una pagina.
+  const conferma = `${item.key} è assegnato a te.`;
+  await expect(page.getByRole("status").filter({ hasText: conferma })).toHaveText(conferma);
   await expect(palette(page)).toHaveCount(0);
   const dopo = await call<{ element: { assignee_id: string | null } }>(page.request, "GET", `/api/v1/elements/${item.key}`);
   const me = await call<{ active_tenant: { member_id: string } }>(page.request, "GET", "/api/v1/me");

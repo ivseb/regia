@@ -363,6 +363,18 @@ func TestGovernanceMeetings(t *testing.T) {
 	if len(upd["members"].([]any)) != 3 || num(upd["quorum_required"]) != 2 {
 		t.Fatalf("organo aggiornato: %v", upd)
 	}
+	// Una preferenza parziale non deve revocare incarichi o cambiare il quorum.
+	pathBody := "/api/v1/governance/bodies/" + bodyID
+	patchBody := func(delta map[string]any) map[string]any { return admin.do("PATCH", pathBody, delta, http.StatusOK) }
+	partial := patchBody(map[string]any{"inline_decision": false})
+	if partial["secretary_id"] != seg.member || num(partial["quorum"]) != 2 || len(partial["members"].([]any)) != 3 || partial["inline_decision"] != false {
+		t.Fatalf("modifica parziale: %v", partial)
+	}
+	cleared := patchBody(map[string]any{"secretary_id": nil, "quorum": nil})
+	if cleared["secretary_id"] != nil || cleared["quorum"] != nil || len(cleared["members"].([]any)) != 3 {
+		t.Fatalf("rimozione esplicita: %v", cleared)
+	}
+	patchBody(map[string]any{"secretary_id": seg.member, "quorum": 2, "inline_decision": true})
 	// Un secondo organo (steering) con tipo e quorum di default (maggioranza).
 	st := admin.do("POST", "/api/v1/governance/bodies", map[string]any{"name": "Steering trasformazione", "kind": "steering", "chair_id": pmo.member,
 		"members": []any{map[string]any{"member_id": spo.member}, map[string]any{"member_id": dmU.member}}}, http.StatusCreated)

@@ -101,7 +101,7 @@ func (s *Server) bodyUsage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) updateBody(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in governance.BodyInput
+	var in governance.BodyPatch
 	if !decodeJSON(w, r, &in) {
 		return
 	}
