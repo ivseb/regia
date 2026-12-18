@@ -1,0 +1,144 @@
+package workareas
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/jackc/pgx/v5"
+	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
+	"strings"
+)
+
+func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
+	if !a.Has("tenant.admin") {
+		return nil, engine.ErrForbidden
+	}
+	var data json.RawMessage
+	err := tx.QueryRow(ctx, `select json_build_object(
+ 'areas',array(select json_build_object('id',w.id,'name',w.name,'revision',w.revision,'mode',w.mode,'unit',coalesce(unit_id::text,''),'owner',owner_id,'triage',coalesce(triage_id::text,''),
+ 'descendants',descendants,'archived',archived,'until',coalesce(expires_on::text,''),
+ 'assignments',array(select json_build_object('member',coalesce(member_id::text,''),'team',coalesce(team_id::text,''),'group',coalesce(group_id::text,''),
+ 'duty',duty,'until',coalesce(x.expires_on::text,'')) from area_assignments x where x.area_id=w.id order by x.id),
+ 'applications',array(select json_build_object('id',application_id,'team',team_id) from area_applications where area_id=w.id order by application_id))
+ from work_areas w order by w.name),
+ 'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
+ 'groups',array(select json_build_object('id',id,'name',name) from groups order by name),
+ 'teams',array(select json_build_object('id',id,'name',name,'ready',exists(select from spaces sp where sp.id=delivery_space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted')) from teams where not archived order by name),
+ 'units',array(select json_build_object('id',id,'name',name) from org_units order by name),
+ 'applications',array(select json_build_object('id',e.id,'name',e.title,'team',x.owner_team_id) from ext_application x
+ join elements e on e.id=x.element_id where e.deleted_at is null and e.confidential_root_id is null order by e.title))`).Scan(&data)
+	return data, err
+}
+
+func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
+	var data json.RawMessage
+	err := tx.QueryRow(ctx, `with mine as materialized(select * from area_duties($1)), accessible as (
+ select w.* from work_areas w where not archived and (expires_on is null or expires_on>=current_date)
+ and ($2 or id in(select area_id from mine))
+ )
+ select json_build_object('admin',$2,'explore',$3 and exists(select from members where id=$1 and member_type='standard'),
+ 'conditions',array(select json_build_object('id',c.id,'name',d.external_id,'cycle',c.cycle_id,'app',e.title,'application',e.id,
+ 'due',c.due_on,'target',c.target_version,'canClose',(c.verifier_id=$1 or $2) and not d.open,'workaround',c.workaround)
+ from acceptance_conditions c join test_sets s on s.id=c.cycle_id and s.acceptance_status='signed'
+ join test_defects d on d.id=c.defect_id join elements e on e.id=s.application_element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+ where c.closed_at is null and ($2 or c.verifier_id=$1 or c.owner_id=$1 or s.acceptance_signed_by=$1) order by c.due_on),
+ 'tasks',array(select distinct jsonb_build_object('id',i.id,'name',e.title,'cycle',s.name,'version',s.release)
+ from test_set_items i join test_sets s on i.test_set_id=s.id and s.origin='native' and s.status='open'
+ join acceptance_targets t on t.cycle_id=s.id join mine m on m.area_id=t.area_id and m.duty in ('test','business','coordinate')
+ join elements e on e.id=i.test_case_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+ where i.assignee_id=$1 and i.status not in ('passed','na')),
+ 'areas',array(select json_build_object('name',w.name,'id',w.id,'mode',w.mode,
+ 'duties',array(select duty from mine where area_id=w.id),
+ 'apps',array(select json_build_object('id',e.id,'name',e.title) from area_applications x join elements e on e.id=x.application_id
+ where x.area_id=w.id and e.deleted_at is null and e.confidential_root_id is null and ($2 or exists(select from mine where area_id=w.id and duty in ('business','test','coordinate'))) order by e.title)
+ ) from accessible w order by w.name))`, sqlval.Nullable(a.MemberID), a.Has("tenant.admin"), a.Has("element.read")).Scan(&data)
+	return data, err
+}
+
+type Publication struct {
+	Ref          string   `json:"ref"`
+	Area         string   `json:"area"`
+	Participants []string `json:"participants"`
+	Headline     string   `json:"headline"`
+	Summary      string   `json:"summary"`
+	Milestone    string   `json:"milestone"`
+	Reason       string   `json:"reason"`
+}
+
+func Publish(ctx context.Context, tx pgx.Tx, a engine.Actor, p Publication) error {
+	if !a.Has("tenant.admin") {
+		return engine.ErrForbidden
+	}
+	if !engine.IsUUID(p.Area) || !validDate(p.Milestone) || len(p.Summary) > 1000 || len(p.Headline) > 200 {
+		return invalid(ctx)
+	}
+	var id string
+	var private bool
+	err := tx.QueryRow(ctx, `select e.id::text,e.confidential_root_id is not null or coalesce(s.settings->>'access'='restricted',false)
+ from elements e join element_types t on t.id=e.type_id join spaces s on s.id=e.space_id
+ where e.ref=$1 and t.key in ('project','business_request') and e.deleted_at is null
+ and (e.area_root_id is null or e.area_root_id=e.id) for update of e`, strings.ToUpper(strings.TrimSpace(p.Ref))).Scan(&id, &private)
+	if err != nil {
+		return engine.ErrNotFound
+	}
+	published := strings.TrimSpace(p.Headline) != "" && strings.TrimSpace(p.Summary) != ""
+	if private && (published || len(p.Participants) > 0) {
+		return engine.ErrForbidden
+	}
+	if err = record(ctx, tx, a, "area.share", "element", id, p.Reason); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `insert into area_publications(tenant_id,element_id,area_id,headline,summary,milestone,published)
+ values(app_tenant(),$1,$2,$3,$4,$5::text::date,$6)
+ on conflict(tenant_id,element_id) do update set area_id=$2,headline=$3,summary=$4,milestone=$5::text::date,published=$6`,
+		id, p.Area, p.Headline, p.Summary, sqlval.Nullable(p.Milestone), published)
+	if err != nil {
+		return invalid(ctx)
+	}
+	if _, err = tx.Exec(ctx, "delete from area_participants where element_id=$1", id); err != nil {
+		return err
+	}
+	for _, pid := range p.Participants {
+		if !engine.IsUUID(pid) || pid == p.Area {
+			return invalid(ctx)
+		}
+		if _, err = tx.Exec(ctx, "insert into area_participants values(app_tenant(),$1,$2)", id, pid); err != nil {
+			return invalid(ctx)
+		}
+	}
+	_, err = tx.Exec(ctx, `with recursive tree(id) as (select $1::uuid union
+ select e.id from elements e join tree t on e.parent_id=t.id where e.area_root_id is null or e.area_root_id=$1)
+ update elements set area_root_id=$1 where id in(select id from tree) and area_root_id is null`, id)
+	return err
+}
+
+func Items(ctx context.Context, tx pgx.Tx, a engine.Actor, area string, mine bool) (json.RawMessage, error) {
+	if !a.Has("element.read") {
+		return nil, engine.ErrForbidden
+	}
+	if area != "" && area != "all" && !engine.IsUUID(area) {
+		return nil, invalid(ctx)
+	}
+	var data json.RawMessage
+	err := tx.QueryRow(ctx, itemsSQL, a.MemberID, area, mine, a.Has("tenant.admin")).Scan(&data)
+	return data, err
+}
+
+// La sintesi non contiene chiave, titolo originale, stato tecnico o collegamenti.
+// Il dettaglio deriva da elements, con i controlli dell'area e della riservatezza.
+const itemsSQL = `with mine as materialized(select area_id from area_duties($1)),
+ visible as (select p.*,w.name,w.owner_id,w.mode from area_publications p join work_areas w on w.id=p.area_id
+ where not w.archived and (w.expires_on is null or w.expires_on>=current_date)
+ and ($2='all' or exists(select from (select p.area_id as area union select x.area_id from area_participants x where x.element_id=p.element_id) ids
+ where ($2='' or ids.area::text=$2) and ($4 or ids.area in(select area_id from mine)))))
+ select coalesce(json_agg(result),'[]') from (
+ select p.name as area, m.display_name as owner,p.milestone,e.ref,
+ case when e.id is null then p.headline else e.title end as title,p.summary
+ from visible p join members m on m.id=p.owner_id
+ left join elements e on e.id=p.element_id and e.deleted_at is null
+ and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+ and not exists(select from spaces s where s.id=e.space_id and s.settings->>'access'='restricted' and not $4)
+ where (e.id is not null or (p.published and p.mode='summary' and exists(select from members where id=$1 and member_type='standard')))
+ and (not $3 or e.assignee_id=$1 or e.reporter_id=$1 or exists(select from stakeholders sh
+ where sh.element_id=e.id and (sh.member_id=$1 or sh.group_id in (select member_groups($1)))))
+ order by p.milestone nulls last,title limit 300) result`

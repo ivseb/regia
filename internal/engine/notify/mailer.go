@@ -300,6 +300,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 			b.WriteString("\n  " + m.baseURL + TimesheetLink(mem, wk))
 		} else if m.baseURL != "" && it.Kind == KindApproval {
 			b.WriteString("\n  " + m.baseURL + "/budget") // un trasferimento tra due aree: si decide lì
+		} else if m.baseURL != "" && it.Kind == KindWorkArea {
+			b.WriteString("\n  " + m.baseURL + "/portal/areas")
 		} else if m.baseURL != "" && it.Kind == KindAccess {
 			b.WriteString("\n  " + m.baseURL + AccessLink(it.Payload))
 		} else if m.baseURL != "" && it.Kind == KindConfigChange {

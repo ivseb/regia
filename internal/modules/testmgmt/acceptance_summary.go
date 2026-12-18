@@ -37,11 +37,13 @@ type ReviewDefect struct {
 
 // AcceptanceReview è il riepilogo del ciclo da firmare.
 type AcceptanceReview struct {
-	Cycle   CycleBrief     `json:"cycle"`
-	Project Ref            `json:"project"`
-	Exit    *ExitResult    `json:"exit"`
-	Cases   []ReviewCase   `json:"cases"`
-	Defects []ReviewDefect `json:"defects"`
+	Cycle       CycleBrief      `json:"cycle"`
+	Project     Ref             `json:"project"`
+	Exit        *ExitResult     `json:"exit"`
+	Cases       []ReviewCase    `json:"cases"`
+	Obligations json.RawMessage `json:"obligations,omitempty"`
+	Conditions  json.RawMessage `json:"conditions,omitempty"`
+	Defects     []ReviewDefect  `json:"defects"`
 	// Matrix: la matrice ridotta (le prime righe, con i non coperti in cima) e i totali.
 	Matrix struct {
 		Rows    []TraceRow `json:"rows"`
@@ -60,9 +62,11 @@ type AcceptanceReview struct {
 
 // acceptanceSnapshot: ciò che si fotografa alla richiesta della firma.
 type acceptanceSnapshot struct {
-	Exit    *ExitResult    `json:"exit"`
-	Cases   []ReviewCase   `json:"cases"`
-	Defects []ReviewDefect `json:"defects"`
+	Exit        *ExitResult     `json:"exit"`
+	Cases       []ReviewCase    `json:"cases"`
+	Obligations json.RawMessage `json:"obligations,omitempty"`
+	Conditions  json.RawMessage `json:"conditions,omitempty"`
+	Defects     []ReviewDefect  `json:"defects"`
 }
 
 // SnapshotAcceptance fotografa il riepilogo del ciclo al momento della richiesta di firma.
@@ -71,8 +75,17 @@ func (s *Service) SnapshotAcceptance(ctx context.Context, tx pgx.Tx, cycleID, re
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(acceptanceSnapshot{Exit: rv.Exit, Cases: rv.Cases, Defects: rv.Defects})
+	b, err := json.Marshal(acceptanceSnapshot{Exit: rv.Exit, Cases: rv.Cases, Obligations: rv.Obligations, Conditions: rv.Conditions, Defects: rv.Defects})
 	if err != nil {
+		return err
+	}
+	rv.Matrix.Rows = []TraceRow{}
+	record, err := json.Marshal(rv)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `insert into acceptance_records(tenant_id,request_id,cycle_id,review)
+ values(app_tenant(),$1,$2,$3) on conflict do nothing`, requestID, cycleID, record); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `update test_sets set acceptance_snapshot = $2, acceptance_snapshot_at = now() where id::text = $1`, cycleID, b)
@@ -86,7 +99,7 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	var cycleID string
 	err := tx.QueryRow(ctx, `select id::text from test_sets where acceptance_request_id::text = $1`, requestID).Scan(&cycleID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
+		return archivedReview(ctx, tx, requestID)
 	}
 	if err != nil {
 		return nil, err
@@ -138,6 +151,18 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	}); err != nil {
 		return nil, err
 	}
+	err = tx.QueryRow(ctx, `select coalesce(json_agg(row),'[]') from (
+ select w.name,t.mandatory,coalesce(s.acceptance_status,'missing') as status,m.display_name as signer
+ from acceptance_targets t join work_areas w on w.id=t.area_id join members m on m.id=t.signer_id
+ left join test_sets s on s.id=t.cycle_id where t.anchor_id in(select anchor_id from acceptance_targets where cycle_id=$1)
+ order by w.name) row`, v.ID).Scan(&out.Obligations)
+	if err != nil {
+		return nil, err
+	}
+	out.Conditions, err = conditionSnapshot(ctx, tx, v.ID)
+	if err != nil {
+		return nil, err
+	}
 	// La fotografia della richiesta, se c'è: si firma su quei dati, e si avvisa se nel frattempo sono cambiati.
 	var snapRaw []byte
 	var snapAt *time.Time
@@ -148,6 +173,8 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 		var snap acceptanceSnapshot
 		if err := json.Unmarshal(snapRaw, &snap); err == nil {
 			out.Changed = !slices.Equal(snap.Cases, out.Cases) || !slices.Equal(snap.Defects, out.Defects)
+			out.Obligations = snap.Obligations
+			out.Conditions = snap.Conditions
 			out.Exit, out.Cases, out.Defects, out.SnapshotAt = snap.Exit, snap.Cases, snap.Defects, snapAt
 			if out.Cases == nil {
 				out.Cases = []ReviewCase{}
@@ -168,4 +195,34 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 		out.Matrix.Shown = len(out.Matrix.Rows)
 	}
 	return out, nil
+}
+
+func archivedReview(ctx context.Context, tx pgx.Tx, request string) (*AcceptanceReview, error) {
+	var out AcceptanceReview
+	var raw []byte
+	var created time.Time
+	var status string
+	err := tx.QueryRow(ctx, `select a.review,a.created_at,r.status from acceptance_records a join approval_requests r on r.id=a.request_id
+ where a.request_id::text=$1`, request).Scan(&raw, &created, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err = json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	out.SnapshotAt = &created
+	out.Changed = true
+	switch status {
+	case "approved", "approved_with_conditions":
+		out.Status = AcceptSigned
+	case "rejected":
+		out.Status = AcceptRejected
+	default:
+		out.Status = AcceptNone
+	}
+	out.Cycle.AcceptanceStatus = out.Status
+	return &out, nil
 }

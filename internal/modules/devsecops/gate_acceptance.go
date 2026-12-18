@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/i18n"
 )
 
 // Regola del gate «acceptance» («UAT firmato»): per l'applicazione e la versione del rilascio c'è un ciclo di test di tipo accettazione firmato dal business. Legge le tabelle dei test con le sue
@@ -83,6 +84,9 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	if strings.TrimSpace(g.in.Version) == "" {
 		return []GateReason{g.reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
 	}
+	if planned, err := plannedAcceptance(ctx, tx, g, r, link, numbers); err != nil || planned != nil {
+		return planned, err
+	}
 	var id, name, status string
 	var signedBy *string
 	var signedAt *time.Time
@@ -134,6 +138,26 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 		why = "la firma non è stata ancora chiesta"
 	}
 	return []GateReason{g.reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
+}
+
+func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule, link string, numbers []string) ([]GateReason, error) {
+	var exists, valid, residual bool
+	err := tx.QueryRow(ctx, `with plans as (select p.anchor_id,s.change_number from acceptance_plans p join test_sets s on s.id=p.anchor_id
+ where s.application_element_id::text=$1 and lower(s.release)=lower($2)),
+ matched as (select * from plans where (cardinality($3::text[])=0 or change_number='' or change_number=any($3)))
+ select exists(select from plans),exists(select from matched) and not exists(select from matched m where acceptance_uncovered(m.anchor_id)
+ or exists(select from acceptance_gaps(m.anchor_id))),exists(select from matched m join acceptance_targets t on t.anchor_id=m.anchor_id
+ join acceptance_conditions c on c.cycle_id=t.cycle_id where t.mandatory and c.closed_at is null)`, g.appID, g.in.Version, numbers).Scan(&exists, &valid, &residual)
+	if err != nil || !exists {
+		return nil, err
+	}
+	status, key := "pass", "areas.clear"
+	if !valid {
+		status, key = "fail", "areas.gap"
+	} else if residual {
+		key = "areas.residual"
+	}
+	return []GateReason{g.reason(r, status, i18n.Tc(ctx, key), link)}, nil
 }
 
 func countPhrase(n int, one, many string) string {

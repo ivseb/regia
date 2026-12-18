@@ -1,3 +1,4 @@
+import { useLabels } from "./areas/Fields";
 // Portale: «Da firmare» (/portal/signature/$step). La persona di business trova qui, con il solo ruolo «Richiedente»,
 // ciò che deve firmare: il riepilogo di un ciclo di accettazione dei test o la versione di un documento controllato.
 // Non apre l'elemento (non ha il ruolo per leggerlo): il server dà il riepilogo dal passo (GET /approvals/steps/{id}/signature).
@@ -32,6 +33,7 @@ export function PortalSignature({ step }: { step: string }) {
   });
   const d = q.data;
   const isAcc = d?.kind === "test_acceptance";
+  const conditional = isAcc && !!d.review.conditions?.length;
   return (
     <div className="mx-auto max-w-4xl" data-testid="portale-firma">
       <header className="flex flex-col gap-2 px-4 pt-6 pb-4 md:px-7">
@@ -110,7 +112,9 @@ export function PortalSignature({ step }: { step: string }) {
                         disabled={decide.isPending}
                         onClick={() => decide.mutate(confirm)}
                       >
-                        {confirm === "approved" ? t("test.firma.confirm.yesSign") : t("test.firma.confirm.yesReject")}
+                        {confirm === "approved"
+                          ? t(conditional ? "areas.signConditional" : "test.firma.confirm.yesSign")
+                          : t("test.firma.confirm.yesReject")}
                       </button>
                       <button type="button" className="btn touch-44" onClick={() => setConfirm(null)}>
                         {t("test.firma.confirm.back")}
@@ -128,10 +132,10 @@ export function PortalSignature({ step }: { step: string }) {
                           disabled={decide.isPending}
                           onClick={() => setConfirm("approved")}
                         >
-                          {t("test.firma.sign")}
+                          {t(conditional ? "areas.signConditional" : "test.firma.sign")}
                         </button>
                         <span className="text-[12px] text-muted">
-                          {t(isAcc ? "test.firma.ifSignAcc" : "test.firma.ifSignDoc")}
+                          {t(conditional ? "areas.signHint" : isAcc ? "test.firma.ifSignAcc" : "test.firma.ifSignDoc")}
                         </span>
                       </span>
                       <span className="flex max-w-xs flex-col gap-1">
@@ -208,6 +212,7 @@ function AtSign({ r }: { r: AcceptanceReview }) {
 
 function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean }) {
   const t = useT();
+  const l = useLabels();
   return (
     <div className="flex flex-col gap-5">
       {/* il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
@@ -223,6 +228,37 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
             })}
       </p>
       <Riepilogo r={r} decided={decided} />
+      {!!r.obligations?.length && (
+        <section className="grid gap-2">
+          <h2 className="m-0 text-lg font-bold">{l("plan")}</h2>
+          {r.obligations.map((x) => (
+            <span key={x.name}>
+              {x.name} · {x.signer} · {l(x.mandatory ? "mandatory" : "advisory")} · {l("status." + x.status)}
+            </span>
+          ))}
+        </section>
+      )}
+      {!!r.conditions?.length && (
+        <section className="grid gap-3 rounded-lg border border-rule p-4">
+          <h2 className="m-0 text-lg font-bold">{t("areas.conditional")}</h2>
+          {r.conditions.map((x) => (
+            <div className="grid gap-1" key={x.ref}>
+              <strong>
+                {x.ref} · {x.rationale}
+              </strong>
+              <span>
+                {t("areas.workaround")} · {x.workaround}
+              </span>
+              <span>
+                {x.owner} · {x.target_version} · {date(x.due_on)}
+              </span>
+              <span>
+                {t("areas.verifier")} · {x.verifier}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
       <section className="flex flex-col gap-2" aria-label={t("test.exit.title")}>
         <SectionTitle>{t("test.exit.title")}</SectionTitle>
         <ExitLines exit={r.exit} />

@@ -78,8 +78,11 @@ type CycleRef struct {
 
 // Run restituisce un'esecuzione con i suoi passi.
 func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*RunView, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
+	executor, denied := runActor(ctx, tx, actor, id, true)
+	if denied == nil {
+		actor = executor
+	} else if !errors.Is(denied, engine.ErrForbidden) || !canRead(actor) {
+		return nil, denied
 	}
 	v := &RunView{Steps: []RunStep{}, BugSpaces: []string{}, BugPriorities: []string{}, Links: []Link{}}
 	var links []byte
@@ -124,11 +127,12 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		v.Cycle = &cyc
 	}
 	v.InProgress = v.Origin == "native" && completed == nil
-	rows, err := tx.Query(ctx, `select rs.position, rs.action, rs.expected, rs.data, rs.status, rs.actual, rs.bug_id::text, b.ref, b.title, rs.executed_at
+	rows, err := tx.Query(ctx, `select rs.position, rs.action, rs.expected, rs.data, rs.status, rs.actual, rs.bug_id::text, coalesce(b.ref,sd.ref),coalesce(b.title,sd.headline), rs.executed_at
 		from test_run_steps rs
-		left join elements b on b.tenant_id = rs.tenant_id and b.id = rs.bug_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
+ left join shared_defects sd on sd.element_id=rs.bug_id and not sd.hidden and (sd.reporter_id=$2 or exists(select from defect_checks where element_id=sd.element_id and member_id=$2))
+ left join elements b on b.tenant_id = rs.tenant_id and b.id = rs.bug_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
 		left join spaces sp on sp.tenant_id = b.tenant_id and sp.id = b.space_id
-		where rs.run_id = $1 order by rs.position`, v.ID)
+		where rs.run_id = $1 order by rs.position`, v.ID, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -152,8 +156,8 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	v.Can.Execute = v.InProgress && actor.Has(PermExecute)
-	v.Can.Bug = v.Origin == "native" && actor.Has(PermExecute)
+	v.Can.Execute = v.InProgress && denied == nil
+	v.Can.Bug = v.Origin == "native" && denied == nil
 	if v.Can.Bug {
 		if v.BugSpaces, err = s.bugSpaces(ctx, tx, actor, caseID); err != nil {
 			return nil, err
@@ -183,13 +187,19 @@ func (s *Service) bugSpaces(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	var caseSpace string
+	if caseID != nil {
+		if err := tx.QueryRow(ctx, "select space_id from elements where id=$1", *caseID).Scan(&caseSpace); err != nil {
+			return nil, err
+		}
+	}
 	out := []string{}
 	for _, x := range all {
 		r, err := s.eng.Rights(ctx, tx, actor, x.id)
 		if err != nil {
 			return nil, err
 		}
-		if r.Write {
+		if r.Write || (actor.Has(PermExecute) && r.Read && !r.Restricted && len(out) == 0 && x.id == caseSpace) {
 			out = append(out, x.key)
 		}
 	}
@@ -208,8 +218,9 @@ func bugPriorities(ctx context.Context, tx pgx.Tx) ([]string, error) {
 
 // StartRun avvia (o riprende) l'esecuzione di un caso pianificato (testing.execute).
 func (s *Service) StartRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemID string) (*RunView, error) {
-	if !actor.Has(PermExecute) {
-		return nil, engine.ErrForbidden
+	actor, authErr := runActor(ctx, tx, actor, itemID, false)
+	if authErr != nil {
+		return nil, authErr
 	}
 	cycleID, origin, status, err := s.itemOf(ctx, tx, itemID)
 	if err != nil {
@@ -271,8 +282,9 @@ func (s *Service) StartRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 // openRun legge un'esecuzione in corso e la blocca per la scrittura.
 func (s *Service) openRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*RunView, error) {
-	if !actor.Has(PermExecute) {
-		return nil, engine.ErrForbidden
+	actor, authErr := runActor(ctx, tx, actor, id, true)
+	if authErr != nil {
+		return nil, authErr
 	}
 	if _, err := tx.Exec(ctx, `select 1 from test_runs where id::text = $1 for update`, id); err != nil {
 		return nil, err
@@ -422,6 +434,7 @@ func (s *Service) AbortRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 
 // BugInput apre un bug da un passo.
 type BugInput struct {
+	Severity string `json:"severity"`
 	Space    string `json:"space"`
 	Title    string `json:"title"`
 	Priority string `json:"priority"`
@@ -430,8 +443,9 @@ type BugInput struct {
 
 // bugRun apre l'esecuzione per i bug dei passi: in corso o conclusa (le esecuzioni importate no, non sono di Regia).
 func (s *Service) bugRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*RunView, error) {
-	if !actor.Has(PermExecute) {
-		return nil, engine.ErrForbidden
+	actor, authErr := runActor(ctx, tx, actor, id, true)
+	if authErr != nil {
+		return nil, authErr
 	}
 	if _, err := tx.Exec(ctx, `select 1 from test_runs where id::text = $1 for update`, id); err != nil {
 		return nil, err
@@ -506,6 +520,17 @@ func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			test_set_ids, change_numbers, element_id, source_updated_at)
 		values (app_tenant(), gen_random_uuid(), 'native', $1::text, $2, $3, left($4, 300), $5, true, test_defect_severity($6), left($6, 60), $7, $8, $1::uuid, now())`,
 		bug.ID, bug.Key, bug.SpaceKey, bug.Title, bug.State, prio, sets, changes); err != nil {
+		return nil, err
+	}
+	if in.Severity != "" {
+		if !slices.Contains([]string{"critical", "high", "medium", "low"}, in.Severity) {
+			return nil, planError(ctx)
+		}
+		if _, err = tx.Exec(ctx, "update test_defects set severity=$2,raw_severity=$2 where element_id=$1", bug.ID, in.Severity); err != nil {
+			return nil, err
+		}
+	}
+	if err := shareStepBug(ctx, tx, actor, v, bug, st); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.run.bug", EntityType: "test_run", EntityID: v.ID,
@@ -650,6 +675,9 @@ func (s *Service) LinkBug(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
+	}
+	if err := trackStepBug(ctx, tx, actor, v, bug.ID); err != nil {
+		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.run.bug_link", EntityType: "test_run", EntityID: v.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"bug": bug.Key, "step": pos}}); err != nil {

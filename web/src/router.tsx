@@ -1137,6 +1137,16 @@ const progressRoutes = [
   whoApprovesPageRoute,
   dashboardRoute,
   portalRoute,
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/portal/areas",
+    component: lazyRouteComponent(() => import("./pages/areas/AreaPage"), "AreaPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/work-areas",
+    component: lazyRouteComponent(() => import("./pages/areas/AreaSettings"), "AreaSettings"),
+  }),
   portalNewRoute,
   portalRequestRoute,
   portalSignatureRoute,

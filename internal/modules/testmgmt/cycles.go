@@ -485,7 +485,7 @@ func (s *Service) UpdateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	// Il perimetro di una firma resta immutabile anche durante l'approvazione.
 	var locked bool
 	var app, version, env, change string
-	if err := tx.QueryRow(ctx, `select acceptance_status in ('requested','signed'),coalesce(application_element_id::text,''), release, environment, change_number from test_sets where id=$1 for update`, v.ID).Scan(&locked, &app, &version, &env, &change); err != nil {
+	if err := tx.QueryRow(ctx, `select acceptance_status in ('requested','signed') or exists(select from acceptance_targets where cycle_id=$1),coalesce(application_element_id::text,''), release, environment, change_number from test_sets where id=$1 for update`, v.ID).Scan(&locked, &app, &version, &env, &change); err != nil {
 		return nil, err
 	}
 	if err := s.applyCycle(ctx, tx, actor, v.ID, in); err != nil {

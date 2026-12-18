@@ -34,7 +34,7 @@ Codice:
   - Esito alla conclusione (`runOutcome`): fallito > bloccato > tutti N/A = `na` > tutti superati o N/A = `passed` > `not_completed`. Con i passi non si può dichiarare `passed` se i passi non lo dicono.
   - Un'esecuzione annullata si cancella e il caso torna all'esito dell'ultima conclusa; non si annulla se ha aperto bug.
 - **Bug dal passo:** elemento `bug` del motore (descrizione con i testi `testing.bug.*` del server) e riga di `test_defects` con `origin = 'native'`, `element_id`, `test_set_ids = {ciclo}`, `change_numbers` dal ciclo. Relazione `verifies` dal caso al bug.
-  - Il trigger `elements_test_defects` (0126) allinea `open` (fase non finale), `status`, `summary`, `severity` e `raw_severity` a ogni modifica di fase, titolo, campi o cancellazione del bug. La gravità viene dalla priorità con `test_defect_severity()` (Bloccante/Blocker → critical, Alta/High → high, Normale/Media → medium, Bassa/Low → low).
+  - Il trigger `elements_test_defects` allinea stato e titolo. Il bug condiviso resta aperto fino alla verifica. La gravità esplicita prevale sulla priorità. Se manca, `test_defect_severity()` propone la gravità iniziale dal valore della priorità. Spostare il bug nel backlog o cambiare la priorità lascia invariata la gravità registrata.
   - Cambiare il numero di change del ciclo riallinea `change_numbers` dei suoi difetti nativi.
 - **Ultimo esito di un caso** (`lastOutcomes`): l'esecuzione conclusa più recente in qualunque ciclo (nativo o importato).
 
@@ -81,7 +81,8 @@ Codice:
 ## Modulo e permessi
 
 - Modulo `testing` in `internal/api/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`setup_models.go`).
-- Permessi in `internal/platform/rbac/testing.go`: `testing.write`, `testing.execute`, `testing.admin`. Ruoli di sistema `test_manager` (Responsabile dei test) e `tester`.
+- Permessi in `internal/platform/rbac/testing.go`: `testing.write`, `testing.execute`, `testing.admin`. Ruoli di sistema `test_manager` (Responsabile dei test) e `tester`. Quest’ultimo esegue le prove e segnala anomalie dal passo senza ottenere `element.write`.
+- [Aree di lavoro e collaudo](work-areas.md) descrive gli incarichi sul portale, le firme per consegna e le riserve. Per eseguire un caso dal portale occorrono sia l’assegnazione puntuale sia un incarico valido nell’area del piano.
 - Lettura: `element.read` e i diritti sullo spazio (`engine.Rights`); gli elementi con visibilità limitata passano da `engine.CanRead`.
 - Nomi inglesi in `internal/platform/i18n/names_en_testing.go`.
 

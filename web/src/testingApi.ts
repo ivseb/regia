@@ -319,6 +319,16 @@ export type CycleFilter = {
 
 /** Ciò che si firma dal passo: il riepilogo del ciclo di accettazione o la versione di un documento controllato. */
 export type AcceptanceReview = {
+  obligations?: { name: string; mandatory: boolean; signer: string; status: string }[];
+  conditions?: {
+    ref: string;
+    owner: string;
+    verifier: string;
+    rationale: string;
+    workaround: string;
+    target_version: string;
+    due_on: string;
+  }[];
   cycle: CycleBrief;
   project: Ref;
   exit: ExitResult;
@@ -545,8 +555,11 @@ export const testingApi = {
   run: (id: string) => call<RunView>("GET", `${B}/runs/${q(id)}`),
   recordStep: (id: string, n: number, s: { status?: StepStatus; actual?: string }) =>
     call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}`, s),
-  bugFromStep: (id: string, n: number, b: { space?: string; title?: string; priority?: string; notes?: string }) =>
-    call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
+  bugFromStep: (
+    id: string,
+    n: number,
+    b: { severity?: string; space?: string; title?: string; priority?: string; notes?: string },
+  ) => call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
   /** Collega al passo un bug che c'è già (anche a esecuzione conclusa). */
   linkBug: (id: string, n: number, bug: string) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}/bug`, { bug }),
   /** Stacca dal passo il bug collegato. */

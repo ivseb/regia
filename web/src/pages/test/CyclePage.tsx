@@ -12,6 +12,7 @@ import { Dialog } from "../work-ui";
 import { executedPct, folderPathOf, testingApi, type CycleView } from "../../testingApi";
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
+import { AcceptancePlan } from "../areas/AcceptancePlan";
 import { AcceptanceBlock, kindName } from "./Acceptance";
 import { RegressionProposals } from "./RegressionProposals";
 import { Markdown } from "../../markdown";
@@ -172,6 +173,9 @@ export function CyclePage({ id }: { id: string }) {
                 ))}
               </ul>
             </section>
+            {d.kind === "acceptance" && d.origin === "native" && d.can.edit && d.project && (
+              <AcceptancePlan cycle={d.id} />
+            )}
             <AcceptanceBlock d={d} />
             {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <Defects d={d} />

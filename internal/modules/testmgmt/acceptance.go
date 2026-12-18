@@ -163,7 +163,14 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	if !exit.Met {
+	ready, err := conditionReady(ctx, tx, v.ID, exit)
+	if err != nil {
+		return nil, err
+	}
+	if !ready {
+		if exit.Met {
+			return nil, planError(ctx)
+		}
 		return nil, engine.InvalidParams("validation.testing.exit_not_met", "criteria", map[string]any{"lines": exit.UnmetText()},
 			"i criteri di uscita non sono soddisfatti: %s", exit.UnmetText())
 	}
@@ -175,14 +182,14 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	label := i18n.Tc(ctx, "testing.acceptance.label", i18n.P{"cycle": v.Name})
-	rq, err := s.ap.OpenSubjectWith(ctx, tx, actor, project, SubjectAcceptance, StageAcceptance, label, approval.Facts{})
+	rq, err := s.openAcceptance(ctx, tx, actor, project, v.ID, label)
 	if err != nil {
 		return nil, err
 	}
 	if rq == "" {
 		return nil, engine.InvalidCode("validation.testing.acceptance_no_approvers", "approval", "nessuno è indicato per firmare l'accettazione: configuralo in Chi approva")
 	}
-	if _, err := tx.Exec(ctx, `update test_sets set acceptance_status = 'requested', acceptance_request_id = $2, acceptance_signed_by = null,
+	if _, err := tx.Exec(ctx, `update test_sets set acceptance_status = 'requested', acceptance_request_id = $2, acceptance_signed_by = null, acceptance_snapshot=null, acceptance_snapshot_at=null,
 			acceptance_signed_at = null, acceptance_note = '', updated_at = now() where id = $1`, v.ID, rq); err != nil {
 		return nil, err
 	}
@@ -231,6 +238,9 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 		status, field = AcceptNone, "acceptance_withdrawn"
 	}
 	if status == AcceptSigned {
+		if err := s.verifyDecision(ctx, tx, id, requestID); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `update test_sets set acceptance_status = 'signed', acceptance_signed_by = $2, acceptance_signed_at = now(),
 			acceptance_note = left($3, 4000), updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID), comment)
 	} else {
@@ -276,6 +286,16 @@ func (s *Service) decayAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	if _, err := tx.Exec(ctx, `update test_sets set acceptance_status = 'none', acceptance_signed_by = null, acceptance_signed_at = null,
 		acceptance_note = '', updated_at = now() where id::text = $1`, cycleID); err != nil {
+		return err
+	}
+	var anchor string
+	err = tx.QueryRow(ctx, `select p.anchor_id::text from acceptance_targets t join acceptance_plans p on p.anchor_id=t.anchor_id
+ where t.mandatory and t.cycle_id=$1 and p.anchor_id<>t.cycle_id and num_nonnulls(p.final_body_id,p.final_member_id)>0 limit 1`, cycleID).Scan(&anchor)
+	if err == nil {
+		if err = s.decayAcceptance(ctx, tx, actor, anchor, caseKey); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	if projectID != nil {

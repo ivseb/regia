@@ -58,14 +58,15 @@ export async function call<T>(
   ) {
     throw new ApiError(403, "impersonation.read_only", tr("errors.impersonation.read_only"));
   }
-  const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
+  const form = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers: Record<string, string> = body === undefined || form ? {} : { "Content-Type": "application/json" };
   if (reason) headers[REASON_HEADER] = encodeURIComponent(reason);
   const res = await fetch(`/api/v1${path}`, {
     method,
     credentials: "same-origin",
     signal,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: form ? body : body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));

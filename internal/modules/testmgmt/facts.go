@@ -44,11 +44,15 @@ func registerFacts(eng *engine.Service) {
 // setTestFacts calcola i fatti dei cicli del progetto, limitati a un'applicazione se indicata.
 func (s *Service) setTestFacts(ctx context.Context, tx pgx.Tx, projectID, appID string, f engine.Facts) error {
 	var total, signed int
-	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where acceptance_status = 'signed') from (
+	if err := tx.QueryRow(ctx, `with planned as (
+ select s.application_element_id,s.release,p.anchor_id,not acceptance_uncovered(p.anchor_id)
+ and not exists(select from acceptance_gaps(p.anchor_id)) as ok
+ from acceptance_plans p join test_sets s on s.id=p.anchor_id where s.project_element_id=$1 and ($2='' or s.application_element_id::text=$2))
+ select count(*), count(*) filter (where ok) from (select ok from planned union all select acceptance_status='signed' from (
 			select distinct on (coalesce(application_element_id::text, ''), lower(release)) acceptance_status
-			from test_sets where origin = 'native' and cycle_kind = 'acceptance' and project_element_id = $1
+			from test_sets s where not exists(select from planned p where p.application_element_id=s.application_element_id and lower(p.release)=lower(s.release)) and origin = 'native' and cycle_kind = 'acceptance' and project_element_id = $1
 			  and ($2 = '' or application_element_id is null or application_element_id::text = $2)
-			order by coalesce(application_element_id::text, ''), lower(release), first_seen_at desc) l`, projectID, appID).Scan(&total, &signed); err != nil {
+			order by coalesce(application_element_id::text, ''), lower(release), first_seen_at desc) l) z`, projectID, appID).Scan(&total, &signed); err != nil {
 		return err
 	}
 	f.Set("acceptance_signed", total > 0 && signed == total)

@@ -108,8 +108,10 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 
 // payloadVisible: un avviso senza elemento collegato può portarne l'identificativo nel contenuto, con il titolo (il
 // budget superato): se l'elemento è diventato riservato per chi lo riceve, l'avviso sparisce come gli altri.
-const payloadVisible = `(n.element_id is not null or not (n.payload ? 'element_id') or not exists (select 1 from elements pe
-	where pe.tenant_id = n.tenant_id and pe.id::text = n.payload->>'element_id' and not conf_can_see(pe.confidential_root_id, n.member_id)))`
+const payloadVisible = `((n.element_id is null or area_notice_allowed(n.element_id,n.member_id))
+ and (n.element_id is not null or not (n.payload ? 'element_id') or exists (select 1 from elements pe
+ where pe.tenant_id=n.tenant_id and pe.id::text=n.payload->>'element_id' and conf_can_see(pe.confidential_root_id,n.member_id)
+ and area_notice_allowed(pe.id,n.member_id))))`
 
 // Unread conta le notifiche non lette (fino a 100: oltre basta "99+").
 func Unread(ctx context.Context, tx pgx.Tx, memberID string) (int, error) {

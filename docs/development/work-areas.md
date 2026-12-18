@@ -1,0 +1,44 @@
+# Aree di lavoro e collaudo
+
+Un’organizzazione resta il confine dei dati. Le aree riuniscono persone, richieste e progetti già presenti. Un progetto assegnato a due aree conserva una sola chiave. Il team continua a organizzare backlog, board e sprint nel suo spazio.
+
+## Configurare una prima area
+
+1. Aprire **Configura le aree di lavoro** e scegliere un nome, per esempio Digital Channel, e un responsabile.
+2. Scegliere cosa vedono gli altri. **Nessun contenuto** limita la lettura alle persone autorizzate. **Solo la sintesi pubblicata** permette ai colleghi di consultare un testo scritto appositamente. **Il dettaglio, se autorizzate** mantiene i controlli di lettura dell’organizzazione.
+3. Collegare un’unità dell’organigramma per dare accesso in lettura. Includere le unità subordinate solo se necessario. Aggiungere persone, gruppi o team con incarico e data di fine facoltativa.
+4. Associare le applicazioni ai team. Se manca un team dedicato scegliere quello di smistamento. Il team deve avere uno spazio attivo che possa accogliere il bug. La configurazione limita l’accesso alla board del team.
+5. Premere **Controlla gli accessi**. Le due liste mostrano gli incarichi prima e dopo la modifica. I permessi sul singolo oggetto, le eccezioni personali e la riservatezza restano verificati quando si apre la scheda. Pubblicare con una motivazione.
+6. In **Assegna richiesta o progetto** indicare la chiave e le eventuali aree partecipanti. Questa operazione sostituisce le partecipazioni e la sintesi precedenti. Per mostrare una sintesi servono titolo e testo. Una scheda riservata non può avere una sintesi pubblica.
+
+### Incarichi
+
+| Incarico | Uso |
+|---|---|
+| Lettura | Consultare il lavoro di competenza nei limiti del proprio ruolo. |
+| Coordinamento | Seguire il lavoro e le anomalie, eseguire le prove assegnate. |
+| Business, collaudo | Segnalare problemi, condividere prove e commenti, eseguire casi assegnati nel piano di collaudo. |
+| Sviluppo | Intervenire sul backlog del team associato e sulla parte tecnica dei bug. |
+
+Una persona può avere più incarichi. **Tutte le mie aree** riunisce il lavoro, **Solo quelli che seguo** lo restringe ai propri incarichi sugli elementi. Le prove e le riserve personali sono visibili anche quando si seleziona un’altra area. **Tutta l’organizzazione** include anche le sintesi disponibili. Cambiare vista non modifica i diritti.
+
+## Un’anomalia, due viste
+
+Dal portale aprire **Le mie aree e le anomalie**. Indicare l’applicazione, dove è successo il problema, risultato osservato e atteso, impatto, urgenza e gravità. Lo stesso bug appare nel backlog. Il team può pubblicare un aggiornamento o scrivere una nota interna. Gli allegati caricati dalla discussione condivisa sono leggibili dal pubblico di quella discussione. Gli avvisi rinviano all’area senza copiare messaggi o nomi.
+
+**Pronta** significa che il lavoro tecnico è finito. Per chiedere una verifica, indicare versione e ambiente di distribuzione. Chi verifica può confermare, riaprire o segnalare un impedimento. Se il bug riguarda un caso di test serve una prova positiva sulla versione distribuita. Le verifiche obbligatorie devono essere tutte completate. Una modifica della priorità tecnica lascia invariata la gravità.
+
+## Firme e riserve
+
+Sul ciclo nativo di accettazione indicare progetto, applicazione e versione. In **Piano di collaudo** scegliere le aree, i firmatari e i cicli della stessa consegna. Per più firme sullo stesso ciclo scegliere quel ciclo sulle righe interessate. Una riga obbligatoria ancora da pianificare blocca il rilascio. Una firma finale di una persona o di un organo segue le firme obbligatorie. Chi esegue ritrova le prove assegnate sul portale.
+
+I requisiti obbligatori richiedono almeno un caso eseguito. Un esito fallito resta tale anche se si accetta il difetto con riserva. Con durata massima zero le riserve sono disattivate. Altrimenti, per un difetto medio o basso, indicare ragione, soluzione temporanea, responsabile, verificatore, scadenza e versione. Una proroga richiede una nuova decisione. Il verbale di ciascuna richiesta conserva la fotografia sottoposta alla firma.
+
+Il rilascio controlla le firme, le scadenze e la copertura di ogni piano applicabile. Una firma più recente non colma un obbligo mancante. Gli altri controlli di rilascio restano indipendenti. Le riserve firmate si ritrovano nelle aree personali, nella scheda di produzione dell’applicazione e in **Scadenze**. Per scioglierle servono risoluzione, prova e conferma del verificatore.
+
+## Punti di integrazione
+
+- `internal/modules/workareas` gestisce configurazione, anteprima in una transazione annullata, visibilità delle sintesi e dialogo sul bug. Il server restituisce le azioni ammesse.
+- `internal/modules/testmgmt` riusa casi, esecuzioni e approvazioni. Le verifiche sulla decisione usano il perimetro di lettura di chi ha presentato i risultati, in un punto di ripristino separato.
+- `acceptance_gaps` e `acceptance_uncovered` sono condivise dai fatti di progetto e dal controllo di rilascio. I cicli privi di piano conservano il percorso di firma semplice.
+- Le prove mirate sono in `internal/itest/work_areas_test.go` e `web/e2e/work-areas/areas.spec.ts`. Le prove browser usano un’organizzazione temporanea.

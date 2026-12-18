@@ -136,6 +136,12 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if actor.Has("*") {
 		return true, nil
 	}
+	if actor.Person && !actor.Has("tenant.admin") && el.ID != "" {
+		var ok bool
+		if err := tx.QueryRow(ctx, "select area_allows_edit($1,$2)", el.ID, actor.MemberID).Scan(&ok); err != nil || !ok {
+			return false, err
+		}
+	}
 	r, err := s.Rights(ctx, tx, actor, el.SpaceID)
 	if err != nil {
 		return false, err

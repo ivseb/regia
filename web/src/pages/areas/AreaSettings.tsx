@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { areasApi, type Config, type Settings, type Audience } from "../../workAreasApi";
+import { ErrorNote, Loading } from "../../ui";
+import { Choice, Field, useLabels, grid, panel } from "./Fields";
+import { Assignments } from "./Assignments";
+import { Publication } from "./Publication";
+
+const empty: Config = {
+  triage: "",
+  id: "",
+  revision: 0,
+  name: "",
+  mode: "summary",
+  owner: "",
+  unit: "",
+  descendants: false,
+  archived: false,
+  until: "",
+  assignments: [],
+  applications: [],
+};
+export function AreaSettings() {
+  const l = useLabels();
+  const q = useQuery({ queryKey: ["areas", "settings"], queryFn: areasApi.settings });
+  const [id, select] = useState("");
+  if (q.isPending) return <Loading />;
+  if (!q.data) return <ErrorNote error={q.error} />;
+  const c = q.data.areas.find((x) => x.id === id) ?? empty;
+  return (
+    <div className="mx-auto grid max-w-4xl gap-5 px-4 py-6">
+      <Link className="text-sm text-accent underline" to="/portal/areas">
+        {l("title")}
+      </Link>
+      <h1 className="m-0 text-2xl font-bold">{l("manage")}</h1>
+      <p className="m-0 text-muted">{l("settingsHelp")}</p>
+      {!!q.data.areas.length && (
+        <Choice
+          optional
+          empty="newArea"
+          label="area"
+          value={id}
+          set={select}
+          items={q.data.areas.map((x) => ({ ...x, name: x.archived ? x.name + " · " + l("archived") : x.name }))}
+        />
+      )}
+      <Editor key={id + c.revision} c={c} settings={q.data} select={select} />
+      {id && !c.archived && <Publication key={id} area={c} settings={q.data} />}
+    </div>
+  );
+}
+
+function Editor({ c, settings, select }: { c: Config; settings: Settings; select: (id: string) => void }) {
+  const l = useLabels();
+  const qc = useQueryClient();
+  const [draft, set] = useState(c);
+  const save = useMutation({
+    mutationFn: (preview: boolean) => areasApi.save(draft, preview),
+    onSuccess: async (r, preview) => {
+      if (preview) return;
+      await qc.invalidateQueries();
+      select(r.id);
+    },
+  });
+  const change = (x: Partial<Config>) => {
+    save.reset();
+    set({ ...draft, ...x });
+  };
+  const previewed = !!save.data && save.variables;
+  return (
+    <form
+      className={panel}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(!previewed);
+      }}
+    >
+      <fieldset className="grid min-w-0 gap-4 border-0 p-0" disabled={save.isPending}>
+        <div className={grid}>
+          <Field label={l("name")}>
+            <input
+              required
+              maxLength={120}
+              className="input"
+              value={draft.name}
+              onChange={(e) => change({ name: e.target.value })}
+            />
+          </Field>
+          <Choice label="owner" items={settings.members} value={draft.owner} set={(owner) => change({ owner })} />
+          <Choice
+            label="mode"
+            items={["restricted", "summary", "open"].map((id) => ({ id, name: l(id) }))}
+            value={draft.mode}
+            set={(mode) => change({ mode })}
+          />
+          <Field label={l("until")}>
+            <input
+              className="input"
+              type="date"
+              value={draft.until}
+              onChange={(e) => change({ until: e.target.value })}
+            />
+          </Field>
+          <Choice label="unit" optional items={settings.units} value={draft.unit} set={(unit) => change({ unit })} />
+          {draft.unit && (
+            <label className="self-end">
+              <input
+                type="checkbox"
+                checked={draft.descendants}
+                onChange={(e) => change({ descendants: e.target.checked })}
+              />{" "}
+              {l("children")}
+            </label>
+          )}
+        </div>
+        <Assignments settings={settings} draft={draft} change={change} />
+        {draft.id && (
+          <label>
+            <input type="checkbox" checked={draft.archived} onChange={(e) => change({ archived: e.target.checked })} />{" "}
+            {l("archive")}
+          </label>
+        )}
+      </fieldset>
+      <ErrorNote error={save.error} />
+      {previewed && save.data && (
+        <div className={grid} role="status">
+          <People items={save.data.before} heading={l("before")} />
+          <People items={save.data.after} heading={l("after")} />
+        </div>
+      )}
+      <button disabled={save.isPending} className="btn btn-primary min-h-11 justify-self-start">
+        {l(previewed ? "publish" : "preview")}
+      </button>
+    </form>
+  );
+}
+function People({ items, heading }: { items: Audience; heading: string }) {
+  const l = useLabels();
+  return (
+    <div>
+      <strong>
+        {heading} · {items.length}
+      </strong>
+      <ul className="max-h-60 overflow-y-auto pl-4">
+        {items.map((p) => (
+          <li key={p.id}>
+            {p.name} · {p.duties.map(l).join(", ")}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

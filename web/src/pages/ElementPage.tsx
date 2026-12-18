@@ -1,3 +1,4 @@
+import { ApplicationConditions } from "./areas/MyConditions";
 import { RelatedDiagrams } from "./ea/Proposal";
 import { PlanField } from "./Scope";
 // Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /requests/CHIAVE), valida
@@ -1607,6 +1608,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <DoraCard scope={el.type === "application" ? "application" : "asset"} subject={el.id} />
+          {el.type === "application" && <ApplicationConditions application={el.id} />}
           <ProductionPanel refKey={key} />
           {el.type === "application" && <SonarAppSection applicationId={el.id} />}
           {el.type === "application" && <ServiceNowAppSection applicationId={el.id} />}

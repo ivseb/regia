@@ -3,6 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/errors";
 
 export default {
+  "errors.validation.areas.invalid": "Check the details and assignments for this work area.",
+  "errors.validation.areas.conditions": "Check the acceptance plan, test results and conditions.",
   "errors.unknown": "Something went wrong. Try again.",
   "errors.network": "Network error. Try again.",
   "errors.internal": "Internal error. Try again shortly.",

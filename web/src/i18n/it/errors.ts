@@ -6,6 +6,8 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.areas.invalid": "Controlla i dati e gli incarichi dell’area.",
+  "errors.validation.areas.conditions": "Controlla il piano, le prove e le riserve di collaudo.",
   "errors.unknown": "Qualcosa è andato storto: riprova.",
   "errors.network": "Errore di rete: riprova.",
   "errors.internal": "Errore interno: riprova tra poco.",

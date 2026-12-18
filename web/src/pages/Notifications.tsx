@@ -46,6 +46,7 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   // Automazioni: notifiche delle regole dei processi (docs/development/automations.md).
   automation: { label: "settings.regole.notif.label", hint: "settings.regole.notif.hint" },
   // Revisione degli accessi (docs/development/access-review.md).
+  work_area: { label: "areas.title", hint: "areas.notice" },
   access: { label: "access.notif.label", hint: "access.notif.hint" },
   // Sostituti per assenza (docs/development/substitutes.md).
   delegation: { label: "substitutes.notif.label", hint: "substitutes.notif.hint" },
@@ -400,6 +401,8 @@ export function Describe({ n }: { n: Notification }) {
           );
       }
       return R("project.plain");
+    case "work_area":
+      return tr("areas.notice");
     case "access":
       return <AccessDescribe p={p} />;
     case "by_admin": {
@@ -686,6 +689,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </Link>
       ) : n.kind === "ai" ? (
         <Link to="/settings/ai/usage" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : n.kind === "work_area" ? (
+        <Link to="/portal/areas" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "access" ? (

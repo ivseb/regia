@@ -14,6 +14,7 @@ import { fmtDate } from "../i18n/format";
 import { waiversApi, type DeadlineItem, type DeadlineKind } from "../waiversApi";
 
 const KINDS: DeadlineKind[] = [
+  "acceptance_condition",
   "waiver",
   "exception",
   "remediation_plan",
@@ -151,7 +152,11 @@ function Row({ it }: { it: DeadlineItem }) {
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[12px] font-semibold text-muted">{t(`waivers.kind.${it.kind}`)}</span>
         {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
-        {it.kind === "exception" || it.kind === "remediation_plan" || it.kind === "step" ? (
+        {it.kind === "acceptance_condition" ? (
+          <Link className="text-accent underline" to="/portal/areas">
+            {it.key}
+          </Link>
+        ) : it.kind === "exception" || it.kind === "remediation_plan" || it.kind === "step" ? (
           <Link
             to="/devsecops/vulnerabilities"
             search={{ view: "exceptions" }}

@@ -37,6 +37,7 @@ export type WaiverClassInput = {
 };
 
 export type DeadlineKind =
+  | "acceptance_condition"
   | "evidence"
   | "review"
   | "treatment"

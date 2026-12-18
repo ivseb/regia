@@ -166,6 +166,9 @@ func checkSprintClose(_ context.Context, _ pgx.Tx, a engine.Action) ([]string, e
 // chi gestisce i team (architecture.write), il responsabile dello spazio o del team, e chi
 // può scrivere gli elementi (i team si organizzano da soli; il processo resta il vincolo).
 func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
+		return allowed, err
+	}
 	if actor.Has("tenant.admin") || actor.Has(permArch) || actor.Has("element.write") {
 		return true, nil
 	}
@@ -186,6 +189,9 @@ func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID stri
 // team li pianifica lui. Le operazioni sugli
 // sprint passano poi da sprintActor.
 func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
+		return allowed, err
+	}
 	if actor.Has("tenant.admin") || actor.Has("element.write") {
 		return canManageSpace(ctx, tx, actor, spaceID)
 	}
@@ -232,6 +238,9 @@ func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, e
 // backlog e spostare le card. Le operazioni passano
 // poi da workItem o workActor, che gli danno element.write per quell'operazione.
 func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
+		return allowed, err
+	}
 	if actor.Has("element.write") {
 		return true, nil
 	}
@@ -294,7 +303,7 @@ func loadSpace(ctx context.Context, tx pgx.Tx, key string) (*spaceRow, error) {
 	sp := &spaceRow{}
 	err := tx.QueryRow(ctx, `select s.id, s.key, s.name, t.id, t.name from spaces s
 		left join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id
-		where s.key = $1 and not s.archived limit 1`, strings.ToUpper(strings.TrimSpace(key))).
+		where s.key = $1 and not s.archived and area_space_access(s.id,conf_viewer()) limit 1`, strings.ToUpper(strings.TrimSpace(key))).
 		Scan(&sp.ID, &sp.Key, &sp.Name, &sp.TeamID, &sp.Team)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -312,4 +321,16 @@ func typeIDs(ctx context.Context, tx pgx.Tx, keys []string) (map[string]string, 
 	var k, id string
 	_, err = pgx.ForEachRow(rows, []any{&k, &id}, func() error { out[k] = id; return nil })
 	return out, err
+}
+
+// Lo stesso incarico deve coprire lo spazio e l'azione richiesta.
+func deliveryAccess(ctx context.Context, tx pgx.Tx, a engine.Actor, spaceID string) (bool, bool, error) {
+	if spaceID == "" || a.MemberID == "" || a.Has("tenant.admin") {
+		return false, false, nil
+	}
+	var scoped, allowed bool
+	err := tx.QueryRow(ctx, `select count(*)>0,coalesce(bool_or(t.lead_id=$2 or
+ (area_team_access(t.id,$2) and $3) or exists(select from area_duties($2) d where d.duty='delivery' and d.area_id=x.area_id)),false)
+ from teams t join area_applications x on t.id=x.team_id where t.delivery_space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
+	return scoped, allowed, err
 }

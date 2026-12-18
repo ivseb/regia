@@ -83,6 +83,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
 
   const demand: NavItem[] = [
+    ...(has("element.read") ? [{ to: "/portal/areas", label: tr("areas.title") }] : []),
     { to: "/requests", label: names.plural("business_request", tr("shell.nav.requests")) },
     { to: "/dashboard", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
@@ -265,6 +266,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(isAdmin ? [{ to: "/settings/plan-templates", label: tr("docplan.nav.templates") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
     ...(isAdmin ? [{ to: "/settings/types", label: tr("shell.nav.types") }] : []),
+    ...(has("tenant.admin") ? [{ to: "/settings/work-areas", label: tr("areas.manage") }] : []),
     // Status report e portale: governo del portafoglio o amministratore.
     ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/settings/progress", label: tr("shell.nav.progress") }] : []),
     ...(has("portfolio.admin", "tenant.admin") || managesAny(me, "portal")

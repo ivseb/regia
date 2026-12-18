@@ -770,6 +770,7 @@ export type Comment = {
 };
 export type WatchStatus = { following: boolean; auto: boolean; followers: number };
 export type NotificationKind =
+  | "work_area"
   | "mention"
   | "comment"
   | "role"

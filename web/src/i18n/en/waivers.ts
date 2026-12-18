@@ -18,6 +18,7 @@ export default {
   "waivers.indice.scadenze.k": "deadlines waivers exceptions plans remediation steps renewal revoke late",
   "waivers.todo.open": "Open the deadlines",
 
+  "waivers.kind.acceptance_condition": "Acceptance conditions",
   "waivers.kind.waiver": "Waiver",
   "waivers.kind.exception": "Exception",
   "waivers.kind.remediation_plan": "Remediation plan",

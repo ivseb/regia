@@ -26,6 +26,7 @@ import (
 // Tipo, progetto e criteri di uscita del ciclo si impostano con POST/PUT /testing/cycles
 // ({"kind": "acceptance", "project": "PRJ-3", "exit_criteria": {...}}); GET /testing/cycles accetta ?kind= e ?project=.
 func (s *Server) testingAcceptanceRoutes(mux *http.ServeMux) {
+	s.acceptancePlanRoutes(mux)
 	mux.HandleFunc("POST /api/v1/testing/cycles/{id}/acceptance", inTenant(s.tmRequestAcceptance))
 	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/signature", inTenant(s.approvalStepSign))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/traceability", inTenant(s.tmTraceability))

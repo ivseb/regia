@@ -18,6 +18,7 @@ export default {
   "waivers.indice.scadenze.k": "scadenze deroghe eccezioni piani rimedio tappe rinnovo revoca ritardo",
   "waivers.todo.open": "Apri le scadenze",
 
+  "waivers.kind.acceptance_condition": "Riserve di collaudo",
   "waivers.kind.waiver": "Deroga",
   "waivers.kind.exception": "Eccezione",
   "waivers.kind.remediation_plan": "Piano di rimedio",
