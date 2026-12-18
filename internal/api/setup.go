@@ -222,7 +222,7 @@ func (s *Server) setupClose(closed bool) func(http.ResponseWriter, *http.Request
 
 // setupAudit registra nel registro di audit un'azione del primo avvio.
 func setupAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "avvio", Payload: payload,
+	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "setup", Payload: payload,
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: clientIP(r)})
 }
 
@@ -232,7 +232,7 @@ func (s *Server) setupReviewed(on bool) func(http.ResponseWriter, *http.Request,
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		step := r.PathValue("key")
 		if !slices.Contains([]string{"spaces", "process", "assessments", "bodies"}, step) {
-			s.engineError(w, r, engine.InvalidCode("validation.avvio.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
+			s.engineError(w, r, engine.InvalidCode("validation.setup.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
 			return
 		}
 		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
@@ -240,7 +240,7 @@ func (s *Server) setupReviewed(on bool) func(http.ResponseWriter, *http.Request,
 			if err := setup.SetStepReviewed(ctx, tx, step, p.MemberID, on); err != nil {
 				return nil, err
 			}
-			if err := setupAudit(ctx, tx, r, p, "avvio.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {
+			if err := setupAudit(ctx, tx, r, p, "setup.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {
 				return nil, err
 			}
 			return s.computeSetup(ctx, tx, p.TenantID)

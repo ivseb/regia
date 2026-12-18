@@ -129,7 +129,7 @@ func TestReadyActionsDemand(t *testing.T) {
 	v0 := nVersions(lead1, "quest_uno")
 	var pre map[string]any
 	silent(t, lead1, "anteprima di un'azione pronta", func() {
-		pre = lead1.do("POST", AP+"domanda/preview", add, http.StatusOK)
+		pre = lead1.do("POST", AP+"question/preview", add, http.StatusOK)
 	})
 	if pre["applied"] != false || !strings.Contains(sentences(pre), "I backup sono cifrati?") || nVersions(lead1, "quest_uno") != v0 {
 		t.Fatalf("anteprima: %v", pre)
@@ -137,15 +137,15 @@ func TestReadyActionsDemand(t *testing.T) {
 	if asObj(adm.do("GET", "/api/v1/review-config/templates/quest_uno", nil, http.StatusOK))["draft"] != nil {
 		t.Fatal("l'anteprima ha lasciato una bozza")
 	}
-	if n := e.countAudit("azione_pronta.domanda"); n != 0 {
+	if n := e.countAudit("ready_action.question"); n != 0 {
 		t.Fatalf("l'anteprima ha scritto l'audit: %d", n)
 	}
 
 	// Chi guida un altro team o non guida niente riceve 403; la conferma del responsabile applica.
-	lead2.do("POST", AP+"domanda/preview", add, http.StatusForbidden)
-	lead2.do("POST", AP+"domanda", add, http.StatusForbidden)
-	nessuno.do("POST", AP+"domanda", add, http.StatusForbidden)
-	done := lead1.do("POST", AP+"domanda", add, http.StatusOK)
+	lead2.do("POST", AP+"question/preview", add, http.StatusForbidden)
+	lead2.do("POST", AP+"question", add, http.StatusForbidden)
+	nessuno.do("POST", AP+"question", add, http.StatusForbidden)
+	done := lead1.do("POST", AP+"question", add, http.StatusOK)
 	if done["applied"] != true || done["needs_approval"] != false || nVersions(lead1, "quest_uno") != v0+1 {
 		t.Fatalf("conferma: %v", done)
 	}
@@ -155,26 +155,26 @@ func TestReadyActionsDemand(t *testing.T) {
 	if nVersions(adm, "quest_due") != 1 {
 		t.Fatal("l'altro questionario non deve cambiare")
 	}
-	if e.countAudit("azione_pronta.domanda") != 1 {
+	if e.countAudit("ready_action.question") != 1 {
 		t.Fatal("manca l'audit dell'azione")
 	}
 
 	// Una domanda a scelta, poi si toglie.
-	lead1.do("POST", AP+"domanda", map[string]any{"template": "quest_uno", "mode": "add", "label": "Dove sono i dati?", "type": "single", "options": []string{"Italia", "UE", "Fuori UE"}}, http.StatusOK)
-	lead1.do("POST", AP+"domanda", map[string]any{"template": "quest_uno", "mode": "add", "label": "Dove?", "type": "single", "options": []string{"Solo una"}}, http.StatusUnprocessableEntity)
-	lead1.do("POST", AP+"domanda", map[string]any{"template": "quest_uno", "mode": "remove", "question": "i_backup_sono_cifrati"}, http.StatusOK)
+	lead1.do("POST", AP+"question", map[string]any{"template": "quest_uno", "mode": "add", "label": "Dove sono i dati?", "type": "single", "options": []string{"Italia", "UE", "Fuori UE"}}, http.StatusOK)
+	lead1.do("POST", AP+"question", map[string]any{"template": "quest_uno", "mode": "add", "label": "Dove?", "type": "single", "options": []string{"Solo una"}}, http.StatusUnprocessableEntity)
+	lead1.do("POST", AP+"question", map[string]any{"template": "quest_uno", "mode": "remove", "question": "i_backup_sono_cifrati"}, http.StatusOK)
 	if qs := questions("quest_uno"); len(qs) != 3 || strings.Contains(strings.Join(qs, ","), "backup") {
 		t.Fatalf("domande dopo la rimozione: %v", qs)
 	}
-	lead1.do("POST", AP+"domanda", map[string]any{"template": "quest_uno", "mode": "remove", "question": "non_esiste"}, http.StatusUnprocessableEntity)
+	lead1.do("POST", AP+"question", map[string]any{"template": "quest_uno", "mode": "remove", "question": "non_esiste"}, http.StatusUnprocessableEntity)
 
 	// Una bozza aperta nel modello blocca l'azione.
 	adm.do("PUT", "/api/v1/review-config/templates/quest_uno/draft", map[string]any{"definition": tpl("bozza")}, http.StatusOK)
-	if r := lead1.do("POST", AP+"domanda", add, http.StatusUnprocessableEntity); r["code"] != "validation.azione.template_draft_open" {
+	if r := lead1.do("POST", AP+"question", add, http.StatusUnprocessableEntity); r["code"] != "validation.ready_action.template_draft_open" {
 		t.Fatalf("bozza aperta: %v", r)
 	}
 	// L'amministratore la fa su qualunque modello.
-	adm.do("POST", AP+"domanda", map[string]any{"template": "quest_due", "mode": "add", "label": "Nuova?", "type": "text"}, http.StatusOK)
+	adm.do("POST", AP+"question", map[string]any{"template": "quest_due", "mode": "add", "label": "Nuova?", "type": "text"}, http.StatusOK)
 }
 
 // 2 e 5. Campo obbligatorio e passaggio per tornare indietro, sul processo che passa dai quattro occhi
@@ -218,21 +218,21 @@ func TestReadyActionsProcesses(t *testing.T) {
 
 	// --- Campo obbligatorio: anteprima senza scrivere, 403 per chi gestisce un altro processo.
 	v0 := versionsOf(adm, "demand_standard")
-	pre := pm1.do("POST", AP+"campo/preview", campo, http.StatusOK)
+	pre := pm1.do("POST", AP+"field/preview", campo, http.StatusOK)
 	if pre["applied"] != false || pre["needs_approval"] != true || !strings.Contains(sentences(pre), "secondo responsabile") || !strings.Contains(sentences(pre), "Codice di budget") {
 		t.Fatalf("anteprima del campo: %v", pre)
 	}
 	if versionsOf(adm, "demand_standard") != v0 || asObj(adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK))["draft"] != nil || proposals(adm) != 0 {
 		t.Fatal("l'anteprima ha scritto qualcosa")
 	}
-	pm3.do("POST", AP+"campo/preview", campo, http.StatusForbidden)
-	pm3.do("POST", AP+"campo", campo, http.StatusForbidden)
-	nessuno.do("POST", AP+"campo", campo, http.StatusForbidden)
-	pm1.do("POST", AP+"campo", map[string]any{"process": "demand_standard", "phase": "Inesistente", "field": "cod_budget"}, http.StatusUnprocessableEntity)
-	pm1.do("POST", AP+"campo", map[string]any{"process": "demand_standard", "phase": "Triage", "field": "nessun_campo"}, http.StatusUnprocessableEntity)
+	pm3.do("POST", AP+"field/preview", campo, http.StatusForbidden)
+	pm3.do("POST", AP+"field", campo, http.StatusForbidden)
+	nessuno.do("POST", AP+"field", campo, http.StatusForbidden)
+	pm1.do("POST", AP+"field", map[string]any{"process": "demand_standard", "phase": "Inesistente", "field": "cod_budget"}, http.StatusUnprocessableEntity)
+	pm1.do("POST", AP+"field", map[string]any{"process": "demand_standard", "phase": "Triage", "field": "nessun_campo"}, http.StatusUnprocessableEntity)
 
 	// --- Conferma di un delegato: nasce una proposta, la versione in vigore non cambia; la approva il secondo responsabile.
-	prop := pm1.do("POST", AP+"campo", campo, http.StatusOK)
+	prop := pm1.do("POST", AP+"field", campo, http.StatusOK)
 	pid, _ := prop["proposal_id"].(string)
 	if prop["applied"] != true || prop["needs_approval"] != true || pid == "" || !strings.Contains(sentences(prop), "proposta") {
 		t.Fatalf("conferma del delegato: %v", prop)
@@ -249,39 +249,39 @@ func TestReadyActionsProcesses(t *testing.T) {
 	br2 := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Senza budget"}, http.StatusCreated)
 	adm.do("POST", "/api/v1/elements/"+br2["id"].(string)+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
 	adm.do("POST", "/api/v1/elements/"+br2["id"].(string)+"/transitions", map[string]any{"to": "Triage"}, http.StatusUnprocessableEntity)
-	if e.countAudit("azione_pronta.campo") != 1 {
-		t.Fatalf("audit del campo: %d", e.countAudit("azione_pronta.campo"))
+	if e.countAudit("ready_action.field") != 1 {
+		t.Fatalf("audit del campo: %d", e.countAudit("ready_action.field"))
 	}
 
 	// --- Passaggio per tornare indietro: da «Valutazione» a «Triage».
 	back := map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Triage", "roles": []string{"demand_manager"}}
 	vb := versionsOf(adm, "demand_standard")
-	pre = adm.do("POST", AP+"indietro/preview", back, http.StatusOK)
+	pre = adm.do("POST", AP+"back/preview", back, http.StatusOK)
 	if pre["needs_approval"] != false || asObj(pre["data"])["moved"] != float64(2) || !strings.Contains(sentences(pre), "1 richiesta ferma in «Valutazione»") {
 		t.Fatalf("anteprima dello spostamento: %v", pre)
 	}
 	if versionsOf(adm, "demand_standard") != vb || procVersion() != pv0 {
 		t.Fatal("l'anteprima ha cambiato il processo o spostato la richiesta")
 	}
-	pm3.do("POST", AP+"indietro", back, http.StatusForbidden)
-	adm.do("POST", AP+"indietro", map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Valutazione"}, http.StatusUnprocessableEntity)
-	adm.do("POST", AP+"indietro", map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Triage", "roles": []string{"ruolo_che_non_c_e"}}, http.StatusUnprocessableEntity)
+	pm3.do("POST", AP+"back", back, http.StatusForbidden)
+	adm.do("POST", AP+"back", map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Valutazione"}, http.StatusUnprocessableEntity)
+	adm.do("POST", AP+"back", map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Triage", "roles": []string{"ruolo_che_non_c_e"}}, http.StatusUnprocessableEntity)
 	// L'amministratore applica subito (audit «senza seconda approvazione») e la richiesta ferma passa alla versione nuova.
-	done := adm.do("POST", AP+"indietro", back, http.StatusOK)
+	done := adm.do("POST", AP+"back", back, http.StatusOK)
 	if done["applied"] != true || done["needs_approval"] != false || versionsOf(adm, "demand_standard") != vb+1 || procVersion() != float64(vb+1) {
 		t.Fatalf("passaggio indietro: %v (versione della richiesta %v)", done, procVersion())
 	}
 	// La richiesta può davvero tornare indietro con il passaggio nuovo.
 	adm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Triage"}, http.StatusOK)
 	// Il passaggio c'è già: rifiutato. Un'altra bozza aperta blocca.
-	adm.do("POST", AP+"indietro", back, http.StatusUnprocessableEntity)
+	adm.do("POST", AP+"back", back, http.StatusUnprocessableEntity)
 	cur := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)["current"]
 	adm.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": cur}, http.StatusOK)
-	if r := pm1.do("POST", AP+"indietro", map[string]any{"process": "demand_standard", "from": "Sospesa", "to": "Bozza"}, http.StatusUnprocessableEntity); r["code"] != "validation.azione.draft_open" {
+	if r := pm1.do("POST", AP+"back", map[string]any{"process": "demand_standard", "from": "Sospesa", "to": "Bozza"}, http.StatusUnprocessableEntity); r["code"] != "validation.ready_action.draft_open" {
 		t.Fatalf("bozza aperta: %v", r)
 	}
-	if e.countAudit("azione_pronta.indietro") != 1 {
-		t.Fatalf("audit del passaggio: %d", e.countAudit("azione_pronta.indietro"))
+	if e.countAudit("ready_action.back") != 1 {
+		t.Fatalf("audit del passaggio: %d", e.countAudit("ready_action.back"))
 	}
 }
 
@@ -318,8 +318,8 @@ func TestReadyActionsSLA(t *testing.T) {
 	if days("low", "medium") != 100 || days("low", "none") != 100 {
 		t.Fatal("la gravità senza criticità deve valere per tutte")
 	}
-	if e.countAudit("azione_pronta.sla") != 2 {
-		t.Fatalf("audit: %d", e.countAudit("azione_pronta.sla"))
+	if e.countAudit("ready_action.sla") != 2 {
+		t.Fatalf("audit: %d", e.countAudit("ready_action.sla"))
 	}
 }
 
@@ -349,17 +349,17 @@ func TestReadyActionsRegulation(t *testing.T) {
 	in := map[string]any{"requirement": req, "application": apps["PAY"]}
 
 	// L'anteprima dice che serve un secondo responsabile e non scrive né decisioni né proposte.
-	pre := co1.do("POST", AP+"norma/preview", in, http.StatusOK)
+	pre := co1.do("POST", AP+"regulation/preview", in, http.StatusOK)
 	if pre["applied"] != false || pre["needs_approval"] != true || !strings.Contains(sentences(pre), "secondo responsabile") || !strings.Contains(sentences(pre), "Pagamenti") {
 		t.Fatalf("anteprima: %v", pre)
 	}
 	if len(decisions()) != 0 || len(asList(adm.do("GET", "/api/v1/config-proposals?status=all", nil, http.StatusOK)["items"])) != 0 {
 		t.Fatal("l'anteprima ha scritto")
 	}
-	nessuno.do("POST", AP+"norma", in, http.StatusForbidden)
+	nessuno.do("POST", AP+"regulation", in, http.StatusForbidden)
 
 	// La conferma di un delegato diventa una proposta: il valore cambia solo dopo il secondo responsabile.
-	prop := co1.do("POST", AP+"norma", in, http.StatusOK)
+	prop := co1.do("POST", AP+"regulation", in, http.StatusOK)
 	pid, _ := prop["proposal_id"].(string)
 	if prop["needs_approval"] != true || pid == "" || len(decisions()) != 0 {
 		t.Fatalf("proposta: %v", prop)
@@ -378,13 +378,13 @@ func TestReadyActionsRegulation(t *testing.T) {
 		t.Fatalf("decisione dopo l'approvazione: %v", ds)
 	}
 	// Già applicabile: rifiutato. Un'altra applicazione, da parte dell'amministratore, vale subito e tiene la prima.
-	co1.do("POST", AP+"norma", in, http.StatusUnprocessableEntity)
-	done := adm.do("POST", AP+"norma", map[string]any{"requirement": req, "application": apps["FE"]}, http.StatusOK)
+	co1.do("POST", AP+"regulation", in, http.StatusUnprocessableEntity)
+	done := adm.do("POST", AP+"regulation", map[string]any{"requirement": req, "application": apps["FE"]}, http.StatusOK)
 	if done["needs_approval"] != false || asObj(done["data"])["kept"] != float64(1) || len(decisions()) != 2 {
 		t.Fatalf("amministratore: %v / %d decisioni", done, len(decisions()))
 	}
 	// L'audit lo scrivono la proposta e la conferma dell'amministratore: non l'anteprima né i rifiuti.
-	if n := e.countAudit("azione_pronta.norma"); n != 2 {
+	if n := e.countAudit("ready_action.regulation"); n != 2 {
 		t.Fatalf("audit: %d", n)
 	}
 }

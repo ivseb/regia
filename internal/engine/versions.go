@@ -35,8 +35,8 @@ import (
 // Modi della regola di transizione per una fase.
 const (
 	ModeAuto   = "auto"
-	ModeStay   = "resta"
-	ModeManual = "manuale"
+	ModeStay   = "stay"
+	ModeManual = "manual"
 )
 
 // Stati derivati di una versione (Lifecycle).
@@ -51,7 +51,7 @@ const (
 
 // TransitionRule è la regola di transizione di una pubblicazione.
 type TransitionRule struct {
-	// Default: che cosa accade alle fasi non elencate (auto | resta | manuale; vuoto = resta).
+	// Default: che cosa accade alle fasi non elencate (auto | stay | manual; vuoto = resta).
 	Default string `json:"default,omitempty"`
 	// Phases: modo per nome di fase (delle versioni di partenza).
 	Phases map[string]string `json:"phases,omitempty"`
@@ -233,7 +233,7 @@ type TransitionGroup struct {
 	FromVersion int    `json:"from_version"`
 	Phase       string `json:"phase"`
 	Count       int    `json:"count"`
-	Mode        string `json:"mode"` // auto | resta | manuale (effettivo)
+	Mode        string `json:"mode"` // auto | stay | manual (effettivo)
 	TargetPhase string `json:"target_phase,omitempty"`
 	// Missing: la regola dice «auto» ma la versione nuova non ha la fase; il gruppo passa a «manuale».
 	Missing bool `json:"missing,omitempty"`
@@ -588,9 +588,9 @@ func (s *Service) RunVersions(ctx context.Context, d *db.DB, interval time.Durat
 	run := func() {
 		n, err := s.ActivateAllDue(ctx, d)
 		if err != nil {
-			log.Warn("entrata in vigore delle versioni dei processi", "errore", err)
+			log.Warn("entrata in vigore delle versioni dei processi", "error", err)
 		} else if n > 0 {
-			log.Info("versioni dei processi entrate in vigore", "numero", n)
+			log.Info("versioni dei processi entrate in vigore", "count", n)
 		}
 	}
 	run()
@@ -688,7 +688,7 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 	if _, err := tx.Exec(ctx, `update process_versions set effective_from = $2, effective_to = $3 where id = $1`, vid, from, to); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.vigore", id, map[string]any{"version": number, "effective_from": from, "effective_to": to}); err != nil {
+	if err := auditProcess(ctx, tx, actor, "process.validity", id, map[string]any{"version": number, "effective_from": from, "effective_to": to}); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)

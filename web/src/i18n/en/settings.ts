@@ -987,40 +987,39 @@ export default {
   "settings.scorecard.publishVersion": "Publish v{version}",
   "settings.scorecard.updatedBy": "edited by {name}",
   "settings.processEditor.renamingUpdatesSteps": "Renaming updates transitions and rules.",
-  "settings.significato.label": "What this phase is",
-  "settings.significato.aiuto":
+  "settings.meaning.label": "What this phase is",
+  "settings.meaning.help":
     "Tells the program what the phase stands for, whatever its name. Without it, the phase is a step like any other.",
-  "settings.significato.nessuno": "A step like any other",
-  "settings.significato.dalNome": "{name} (from the name)",
-  "settings.significato.bozza": "Draft",
-  "settings.significato.bozza.aiuto":
+  "settings.meaning.none": "A step like any other",
+  "settings.meaning.fromName": "{name} (from the name)",
+  "settings.meaning.draft": "Draft",
+  "settings.meaning.draft.help":
     "The request still belongs to its author: the requester edits it, it stays out of the ranking and the campaign counts it as incomplete.",
-  "settings.significato.inviata": "Submitted",
-  "settings.significato.inviata.aiuto": "The request has been submitted and waits for someone to take it on.",
-  "settings.significato.presa_in_carico": "Taken on",
-  "settings.significato.presa_in_carico.aiuto":
+  "settings.meaning.submitted": "Submitted",
+  "settings.meaning.submitted.help": "The request has been submitted and waits for someone to take it on.",
+  "settings.meaning.taken_on": "Taken on",
+  "settings.meaning.taken_on.help":
     "Moving from “Submitted” to this phase is taking the request on: whoever does it becomes its owner, if there is none.",
-  "settings.significato.valutazione": "Under assessment",
-  "settings.significato.valutazione.aiuto":
+  "settings.meaning.assessment": "Under assessment",
+  "settings.meaning.assessment.help":
     "Costs and impacts are estimated: from here the request page shows the requirements.",
-  "settings.significato.priorita": "Under review, before the decision",
-  "settings.significato.priorita.aiuto":
+  "settings.meaning.priority": "Under review, before the decision",
+  "settings.meaning.priority.help":
     "Last phase before approval: up to here estimate, obligation, regulatory deadline, driver and unit can be edited.",
-  "settings.significato.approvazione": "In approval",
-  "settings.significato.approvazione.aiuto":
+  "settings.meaning.approval": "In approval",
+  "settings.meaning.approval.help":
     "The decision is taken here. A variation that needs a new decision brings the request back to this phase.",
-  "settings.significato.approvata": "Approved",
-  "settings.significato.approvata.aiuto":
+  "settings.meaning.approved": "Approved",
+  "settings.meaning.approved.help":
     "The request is approved: the project can start from here, the page shows plan and gates, and status reporting begins.",
-  "settings.significato.esecuzione": "In execution",
-  "settings.significato.esecuzione.aiuto": "Work has started: status reports are requested in this phase too.",
-  "settings.significato.pianificazione": "In planning",
-  "settings.significato.pianificazione.aiuto": "The project is being prepared: plan, people and budget.",
-  "settings.significato.chiusura": "Closing",
-  "settings.significato.chiusura.aiuto":
-    "The project has delivered and is closing: review, lessons, handover to operations.",
-  "settings.significato.accettata": "Accepted",
-  "settings.significato.accettata.aiuto":
+  "settings.meaning.execution": "In execution",
+  "settings.meaning.execution.help": "Work has started: status reports are requested in this phase too.",
+  "settings.meaning.planning": "In planning",
+  "settings.meaning.planning.help": "The project is being prepared: plan, people and budget.",
+  "settings.meaning.closure": "Closing",
+  "settings.meaning.closure.help": "The project has delivered and is closing: review, lessons, handover to operations.",
+  "settings.meaning.accepted": "Accepted",
+  "settings.meaning.accepted.help":
     "Whoever delivers the part has accepted it, but work has not started yet: it can be accepted even before the gate of the previous phase is approved.",
   "settings.processEditor.categoria": "Category",
   "settings.processEditor.saysIfElement":
@@ -1304,12 +1303,12 @@ export default {
   "settings.gate.toCap": "To",
   "settings.risk.up": "Up",
   "settings.processEditor.positionOf": "{pos} of {total}",
-  "settings.conditionBuilder.source.domanda": "Answers to the previous questions",
+  "settings.conditionBuilder.source.question": "Answers to the previous questions",
   "settings.conditionBuilder.source.base": "Basic data",
-  "settings.conditionBuilder.source.modulo": "Module data",
-  "settings.conditionBuilder.source.campo": "Custom fields",
-  "settings.conditionBuilder.source.ruolo": "Roles on the item",
-  "settings.conditionBuilder.source.elemento": "Other data (from the sample item)",
+  "settings.conditionBuilder.source.module": "Module data",
+  "settings.conditionBuilder.source.field": "Custom fields",
+  "settings.conditionBuilder.source.role": "Roles on the item",
+  "settings.conditionBuilder.source.element": "Other data (from the sample item)",
   "settings.conditionBuilder.alwaysTrue": "always true",
   "settings.conditionBuilder.asText": "{label} as text",
   "settings.conditionBuilder.advanced": "Show the technical names of the data",

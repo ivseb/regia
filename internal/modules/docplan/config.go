@@ -118,10 +118,10 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 		return nil, engine.ErrForbidden
 	}
 	if in.Format != "" && in.Format != Format {
-		return nil, engine.InvalidCode("validation.pianodoc.format", "format", "formato del pacchetto non riconosciuto (regia.document-plan/v1)")
+		return nil, engine.InvalidCode("validation.docplan.format", "format", "formato del pacchetto non riconosciuto (regia.document-plan/v1)")
 	}
 	if len(in.Rows) > maxRows {
-		return nil, engine.InvalidParams("validation.pianodoc.too_many", "rows", map[string]any{"max": maxRows}, "al massimo %d righe", maxRows)
+		return nil, engine.InvalidParams("validation.docplan.too_many", "rows", map[string]any{"max": maxRows}, "al massimo %d righe", maxRows)
 	}
 	seen := map[string]bool{}
 	for i := range in.Rows {
@@ -152,7 +152,7 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 				return nil, err
 			}
 			if !ok {
-				return nil, engine.InvalidCode("validation.pianodoc.space", "space_key", "lo spazio di documentazione indicato non esiste")
+				return nil, engine.InvalidCode("validation.docplan.space", "space_key", "lo spazio di documentazione indicato non esiste")
 			}
 		}
 		if _, err := tx.Exec(ctx, `insert into document_plan_settings (tenant_id, space_key, gate_mode) values (app_tenant(), $1, $2)
@@ -194,7 +194,7 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 	if in.RestoredFrom > 0 {
 		payload["restored_from_version"] = in.RestoredFrom
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.config", EntityType: "document_plan",
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.config", EntityType: "document_plan",
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 	r.Template = strings.TrimSpace(r.Template)
 	r.Source = strings.TrimSpace(r.Source)
 	if !keyRe.MatchString(r.Key) {
-		return engine.InvalidCode("validation.pianodoc.key_format", "key", "chiave della riga: minuscole, cifre e _, iniziando con una lettera")
+		return engine.InvalidCode("validation.docplan.key_format", "key", "chiave della riga: minuscole, cifre e _, iniziando con una lettera")
 	}
 	if r.Name == "" {
 		return engine.Required("name", "il nome del documento è obbligatorio")
@@ -220,7 +220,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 	}
 	if r.Condition != "" {
 		if _, err := engine.ParseCondition(r.Condition); err != nil {
-			return engine.InvalidParams("validation.pianodoc.condition", "condition", map[string]any{"key": r.Key, "error": err.Error()},
+			return engine.InvalidParams("validation.docplan.condition", "condition", map[string]any{"key": r.Key, "error": err.Error()},
 				"la condizione della riga «%s» non è valida: %v", r.Key, err)
 		}
 	}
@@ -232,7 +232,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 				return err
 			}
 			if !ok {
-				return engine.InvalidParams("validation.pianodoc.role", "rows", map[string]any{"key": r.Key, "role": role}, "la riga «%s» cita il ruolo «%s», che non esiste", r.Key, role)
+				return engine.InvalidParams("validation.docplan.role", "rows", map[string]any{"key": r.Key, "role": role}, "la riga «%s» cita il ruolo «%s», che non esiste", r.Key, role)
 			}
 		}
 	}
@@ -245,7 +245,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 			return err
 		}
 		if !ok {
-			return engine.InvalidParams("validation.pianodoc.group", "rows", map[string]any{"key": r.Key, "group": g}, "la riga «%s» cita il gruppo «%s», che non esiste", r.Key, g)
+			return engine.InvalidParams("validation.docplan.group", "rows", map[string]any{"key": r.Key, "group": g}, "la riga «%s» cita il gruppo «%s», che non esiste", r.Key, g)
 		}
 	}
 	if r.Template != "" {
@@ -254,7 +254,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 			return err
 		}
 		if !ok {
-			return engine.InvalidParams("validation.pianodoc.template", "rows", map[string]any{"key": r.Key, "template": r.Template}, "la riga «%s» cita il modello «%s», che non esiste", r.Key, r.Template)
+			return engine.InvalidParams("validation.docplan.template", "rows", map[string]any{"key": r.Key, "template": r.Template}, "la riga «%s» cita il modello «%s», che non esiste", r.Key, r.Template)
 		}
 	}
 	return nil

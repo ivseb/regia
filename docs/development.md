@@ -64,7 +64,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Versioni in vigore](development/versions-in-force.md): data di entrata in vigore e di fine, deprecazione, regola di transizione per fase con anteprima, guide allegate; componente riusabile per gli altri moduli.
 - [Organizzazioni](development/organizations.md): il superamministratore dell'istanza crea organizzazioni dall'interfaccia e ci entra; comando `regia platform-admin`.
 - [Progetti](development/projects.md): progetto sopra le epiche, dalla richiesta approvata o da zero; piano con fasi, work package agili, a cascata o del fornitore, attività, milestone, dipendenze fs/ss/ff; cancelli di fase; avanzamento pesato e Panoramica del PM.
-- [Dal demand al progetto](development/demand-to-project.md): modello di avvio `demand_progetto`, i nove passi di `Apply`, processi di richiesta e progetto, cancelli, ruoli, piano documentale, riapplicazione.
+- [Dal demand al progetto](development/demand-to-project.md): modello di avvio `demand_project`, i nove passi di `Apply`, processi di richiesta e progetto, cancelli, ruoli, piano documentale, riapplicazione.
 - [Valutazioni sul progetto](development/project-assessments.md): ambiti progetto e work package, `open_review` nei processi del progetto, fatti per i cancelli, modello «Demand snello, valutazioni nel progetto» e `regia tenant apply-model`.
 - [Board per team](development/board-team.md): colonne proprie con più fasi, WIP, corsie, modelli Scrum/Kanban/Supporto.
 - [Tipi del lavoro](development/work-types.md): board, backlog e «Il mio lavoro» per ogni tipo del modulo work, «Nuovo elemento» con i tipi e i campi della board, tipi di sistema archiviabili senza elementi.

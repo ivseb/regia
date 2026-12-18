@@ -61,26 +61,25 @@ export default {
   "errors.validation.devsecops.blackout_envs": "Al massimo 20 ambienti per blocco.",
 
   // Errori del piano documentale e dei modelli di piano (internal/modules/docplan, internal/modules/projects/plan_models.go).
-  "errors.validation.pianodoc.format": "Il file non è un piano documentale di Regia.",
-  "errors.validation.pianodoc.too_many": "Troppi documenti nel piano.",
-  "errors.validation.pianodoc.space": "Lo spazio dei documenti non esiste.",
-  "errors.validation.pianodoc.condition": "La condizione non è valida: scrivi «campo: valore».",
+  "errors.validation.docplan.format": "Il file non è un piano documentale di Regia.",
+  "errors.validation.docplan.too_many": "Troppi documenti nel piano.",
+  "errors.validation.docplan.space": "Lo spazio dei documenti non esiste.",
+  "errors.validation.docplan.condition": "La condizione non è valida: scrivi «campo: valore».",
   "errors.validation.projects.template_when": "La condizione di una fase non è valida.",
-  "errors.validation.pianodoc.role": "Il ruolo indicato non esiste tra i ruoli del progetto.",
-  "errors.validation.pianodoc.group": "Il gruppo indicato non esiste.",
-  "errors.validation.pianodoc.template": "Il modello di pagina indicato non esiste.",
-  "errors.validation.pianodoc.key_format":
+  "errors.validation.docplan.role": "Il ruolo indicato non esiste tra i ruoli del progetto.",
+  "errors.validation.docplan.group": "Il gruppo indicato non esiste.",
+  "errors.validation.docplan.template": "Il modello di pagina indicato non esiste.",
+  "errors.validation.docplan.key_format":
     "La chiave ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
-  "errors.validation.pianodoc.complete_controlled":
+  "errors.validation.docplan.complete_controlled":
     "Il documento ha un approvatore: lo chiude l'approvazione, non l'autore.",
-  "errors.validation.pianodoc.complete_status": "Il documento non si può segnare completo in questo stato.",
-  "errors.validation.pianodoc.complete_no_version":
-    "Salva almeno una versione della pagina prima di segnarla completa.",
-  "errors.validation.pianodoc.author_no_review":
+  "errors.validation.docplan.complete_status": "Il documento non si può segnare completo in questo stato.",
+  "errors.validation.docplan.complete_no_version": "Salva almeno una versione della pagina prima di segnarla completa.",
+  "errors.validation.docplan.author_no_review":
     "Il documento non ha approvatori: non va in revisione, si segna completato.",
-  "errors.validation.pianodoc.author_not_draft": "Il documento si manda in revisione dalla bozza.",
-  "errors.validation.pianodoc.author_blocked": "Non si può ancora mandare in revisione: {reasons}.",
-  "errors.validation.pianodoc.author_no_version":
+  "errors.validation.docplan.author_not_draft": "Il documento si manda in revisione dalla bozza.",
+  "errors.validation.docplan.author_blocked": "Non si può ancora mandare in revisione: {reasons}.",
+  "errors.validation.docplan.author_no_version":
     "Scrivi e salva almeno una versione del testo prima di mandarlo in revisione.",
   "errors.validation.projects.gate_docs_missing":
     "La fase «{phase}» ha ancora {count} documenti da completare: {documents}.",
@@ -89,8 +88,8 @@ export default {
   "errors.validation.projects.template_system": "I modelli di sistema non si cambiano.",
   "errors.validation.projects.deliverable_internal":
     "Questo è un documento interno del piano: si segue dalla sua pagina.",
-  "errors.validation.pianodoc.remind_status": "Si sollecita solo un documento ancora da scrivere o da completare.",
-  "errors.validation.pianodoc.remind_no_author":
+  "errors.validation.docplan.remind_status": "Si sollecita solo un documento ancora da scrivere o da completare.",
+  "errors.validation.docplan.remind_no_author":
     "Il documento non ha un autore da sollecitare: indicalo nelle persone del progetto.",
 
   // Errori della modifica sul posto e della registrazione a mano di un rilascio pianificato

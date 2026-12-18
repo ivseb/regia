@@ -138,7 +138,7 @@ func (s *Service) PutSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, ph
 			return nil, err
 		}
 		if effective(phase, phases) == "" {
-			return nil, engine.InvalidParams("validation.ritorno.phase_unknown", "return_phase", map[string]any{"phase": phase},
+			return nil, engine.InvalidParams("validation.sendback.phase_unknown", "return_phase", map[string]any{"phase": phase},
 				"la fase «%s» non esiste nel processo della richiesta", phase)
 		}
 	}

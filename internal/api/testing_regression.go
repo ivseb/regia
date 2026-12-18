@@ -139,7 +139,7 @@ func (s *Server) tmRegressionPropose(w http.ResponseWriter, r *http.Request, p *
 		}
 		order, aerr := s.ai.Regression(ctx, p.TenantID, actor, s.memberLang(r, p), regressionCycleText(cv, changes, deps), items)
 		if aerr != nil {
-			s.log.Warn("regressione: ordine dell'AI non disponibile", "errore", aerr, "request_id", requestID(ctx))
+			s.log.Warn("regressione: ordine dell'AI non disponibile", "error", aerr, "request_id", requestID(ctx))
 			out.AIError = aiErrorCode(aerr)
 		} else {
 			out.AI = true
@@ -286,7 +286,7 @@ func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			msg, ok := caseErrorText(err)
 			if !ok {
-				s.log.Warn("regressione: caso non aggiunto al ciclo", "errore", err, "request_id", requestID(ctx))
+				s.log.Warn("regressione: caso non aggiunto al ciclo", "error", err, "request_id", requestID(ctx))
 			}
 			out.Failed = append(out.Failed, failed{ID: pid, CaseKey: x.CaseKey, Error: msg})
 			note(x, testmgmt.RegressionDecision{ID: pid, Status: "failed", Error: msg})

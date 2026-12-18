@@ -8,11 +8,11 @@ func TestBudgetAskNote(t *testing.T) {
 		state, outcome, note string
 		show                 bool
 	}{
-		{"nessuno", "", "nessuno", true},
-		{"bozza", "", "bozza", true},
-		{"bozza", "withdrawn", "bozza", true},
-		{"bozza", "deferred", "rinviato", true},
-		{"bozza", "rejected", "", false},
+		{"none", "", "none", true},
+		{"draft", "", "draft", true},
+		{"draft", "withdrawn", "draft", true},
+		{"draft", "deferred", "deferred", true},
+		{"draft", "rejected", "", false},
 	} {
 		if note, show := BudgetAskNote(c.state, c.outcome); note != c.note || show != c.show {
 			t.Fatalf("%s/%s: %q %v", c.state, c.outcome, note, show)

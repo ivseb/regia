@@ -53,7 +53,7 @@ export const factName = (k: string): string => {
 
 /** I dati offerti al costruttore delle condizioni: quelli calcolati per un controllo. */
 const CONTROL_FACTS = (): FactInfo[] =>
-  FACT_KEYS.map((key) => ({ key, name: factName(key), kind: "number", example: "0", source: "modulo" }));
+  FACT_KEYS.map((key) => ({ key, name: factName(key), kind: "number", example: "0", source: "module" }));
 
 const stateName = (s: ProposalState): string => {
   switch (s) {

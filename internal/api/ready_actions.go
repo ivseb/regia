@@ -84,11 +84,11 @@ type readyAction struct {
 
 func (s *Server) readyActions() []readyAction {
 	return []readyAction{
-		{"domanda", "azione_pronta.domanda", (*actionEnv).domanda},
-		{"campo", "azione_pronta.campo", (*actionEnv).requiredField},
-		{"sla", "azione_pronta.sla", (*actionEnv).slaVulnerability},
-		{"norma", "azione_pronta.norma", (*actionEnv).applicationRegulation},
-		{"indietro", "azione_pronta.indietro", (*actionEnv).handoffBack},
+		{"question", "ready_action.question", (*actionEnv).domanda},
+		{"field", "ready_action.field", (*actionEnv).requiredField},
+		{"sla", "ready_action.sla", (*actionEnv).slaVulnerability},
+		{"regulation", "ready_action.regulation", (*actionEnv).applicationRegulation},
+		{"back", "ready_action.back", (*actionEnv).handoffBack},
 	}
 }
 
@@ -196,9 +196,9 @@ func (e *actionEnv) approvazione(res *actionResult, sub *engine.Submission) {
 	}
 	res.NeedsApproval, res.ProposalID = true, sub.ProposalID
 	if e.dry {
-		res.say(e.t("azione.approvazione"))
+		res.say(e.t("ready_action.approval"))
 	} else {
-		res.say(e.t("azione.proposta"))
+		res.say(e.t("ready_action.proposal"))
 	}
 }
 
@@ -223,10 +223,10 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 		return nil, err
 	}
 	if pi.Draft != nil {
-		return nil, engine.InvalidCode("validation.azione.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.ready_action.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if pi.Current == nil {
-		return nil, engine.InvalidCode("validation.azione.no_version", "process", "il processo non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.ready_action.no_version", "process", "il processo non ha una versione pubblicata")
 	}
 	raw, _ := json.Marshal(pi.Current)
 	w, err := engine.DecodeDefinition(raw)
@@ -250,7 +250,7 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 		return nil, err
 	}
 	if engine.HasErrors(pv.Problems) {
-		return nil, &problemsErr{err: engine.InvalidCode("validation.azione.bozza_non_valida", "process", "la bozza non si può pubblicare: correggi i problemi"), problems: pv.Problems}
+		return nil, &problemsErr{err: engine.InvalidCode("validation.ready_action.draft_invalid", "process", "la bozza non si può pubblicare: correggi i problemi"), problems: pv.Problems}
 	}
 	out := &processEdit{info: pi, version: pv.Version}
 	byPhase := map[string]int{}
@@ -270,16 +270,16 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 
 // processPhrases aggiunge la versione nuova e lo spostamento delle richieste ferme.
 func (e *actionEnv) processPhrases(res *actionResult, pe *processEdit) {
-	res.say(e.t("azione.processo.versione", i18n.P{"n": pe.version, "process": pe.info.Name}))
+	res.say(e.t("ready_action.process.version", i18n.P{"n": pe.version, "process": pe.info.Name}))
 	for _, m := range pe.moves {
-		key := "azione.processo.sposta.other"
+		key := "ready_action.process.moves.other"
 		if m.Count == 1 {
-			key = "azione.processo.sposta.one"
+			key = "ready_action.process.moves.one"
 		}
 		res.say(e.t(key, i18n.P{"n": m.Count, "phase": m.Phase}))
 	}
 	if len(pe.moves) == 0 {
-		res.say(e.t("azione.processo.nessuno"))
+		res.say(e.t("ready_action.process.none"))
 	}
 	e.approvazione(res, pe.sub)
 	res.Links = append(res.Links, actionLink{Kind: "process", Key: pe.info.Key})
@@ -326,10 +326,10 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 		return nil, engine.ErrForbidden
 	}
 	if tpl.Draft != nil {
-		return nil, engine.InvalidCode("validation.azione.template_draft_open", "template", "il questionario ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.ready_action.template_draft_open", "template", "il questionario ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if tpl.Current == nil || tpl.Current.Definition == nil {
-		return nil, engine.InvalidCode("validation.azione.template_no_version", "template", "il questionario non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.ready_action.template_no_version", "template", "il questionario non ha una versione pubblicata")
 	}
 	// Una copia della definizione in vigore: la bozza parte da lì.
 	b, _ := json.Marshal(tpl.Current.Definition)
@@ -351,7 +351,7 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 	default:
 		return nil, engine.InvalidValue("mode", "scegli se aggiungere o togliere una domanda")
 	}
-	notes := e.t("azione.domanda.note", i18n.P{"template": name})
+	notes := e.t("ready_action.question.note", i18n.P{"template": name})
 	out, _ := json.Marshal(def)
 	if _, err := e.s.reviews.SaveTemplateDraft(e.ctx, e.tx, e.actor, key, out, notes); err != nil {
 		return nil, err
@@ -360,11 +360,11 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	res.say(e.t("azione.domanda.versione", i18n.P{"n": pub.Current.Version}))
+	res.say(e.t("ready_action.question.version", i18n.P{"n": pub.Current.Version}))
 	if n := tpl.Current.Reviews; n > 0 {
-		k := "azione.domanda.aperte.other"
+		k := "ready_action.question.open.other"
 		if n == 1 {
-			k = "azione.domanda.aperte.one"
+			k = "ready_action.question.open.one"
 		}
 		res.say(e.t(k, i18n.P{"n": n}))
 	}
@@ -389,7 +389,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		return engine.InvalidValue("type", "scegli il tipo di risposta: sì o no, testo o scelta")
 	}
 	q := reviews.Question{Label: label, Type: qt, Required: in.Required, Help: strings.TrimSpace(in.Help)}
-	typeText := e.t("azione.domanda.tipo." + in.Type)
+	typeText := e.t("ready_action.question.type." + in.Type)
 	switch qt {
 	case reviews.QText:
 		q.Multiline = true
@@ -403,7 +403,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 			seen = append(seen, o)
 		}
 		if len(seen) < 2 || len(seen) > 20 {
-			return engine.InvalidCode("validation.azione.domanda_scelte", "options", "una domanda a scelta ha da 2 a 20 risposte possibili")
+			return engine.InvalidCode("validation.ready_action.question_choices", "options", "una domanda a scelta ha da 2 a 20 risposte possibili")
 		}
 		used := []string{}
 		for _, o := range seen {
@@ -414,7 +414,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 			used = append(used, v)
 			q.Options = append(q.Options, reviews.Option{Value: v, Label: o})
 		}
-		typeText = e.t("azione.domanda.tipo.single", i18n.P{"options": strings.Join(seen, ", ")})
+		typeText = e.t("ready_action.question.type.single", i18n.P{"options": strings.Join(seen, ", ")})
 	}
 	// La sezione: quella scelta, altrimenti l'ultima; se il modello non ne ha, una nuova.
 	si := len(def.Sections) - 1
@@ -424,7 +424,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		}
 	}
 	if si < 0 {
-		def.Sections = append(def.Sections, reviews.Section{Key: "domande", Title: e.t("azione.domanda.sezione")})
+		def.Sections = append(def.Sections, reviews.Section{Key: "domande", Title: e.t("ready_action.question.section")})
 		si = 0
 	}
 	q.Key, _ = freeKey(slugOf(label), func(k string) (bool, error) {
@@ -436,11 +436,11 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		return false, nil
 	})
 	def.Sections[si].Questions = append(def.Sections[si].Questions, q)
-	req := e.t("azione.domanda.facoltativa")
+	req := e.t("ready_action.question.optional")
 	if in.Required {
-		req = e.t("azione.domanda.obbligatoria")
+		req = e.t("ready_action.question.mandatory")
 	}
-	res.say(e.t("azione.domanda.add", i18n.P{"template": tpl, "label": label, "type": typeText, "required": req, "section": def.Sections[si].Title}))
+	res.say(e.t("ready_action.question.add", i18n.P{"template": tpl, "label": label, "type": typeText, "required": req, "section": def.Sections[si].Title}))
 	res.Data["question"] = q.Key
 	return nil
 }
@@ -461,26 +461,26 @@ func (e *actionEnv) removeQuestion(def *reviews.Definition, in questionIn, tpl s
 		for _, s2 := range def.Sections {
 			for _, q2 := range s2.Questions {
 				if q2.Key != key && quoteKey(q2.VisibleWhen, key) {
-					return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": q2.Label}, "la domanda «%s» dipende da questa: modifica prima quella", q2.Label)
+					return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": q2.Label}, "la domanda «%s» dipende da questa: modifica prima quella", q2.Label)
 				}
 			}
 			if quoteKey(s2.VisibleWhen, key) {
-				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": s2.Title}, "la sezione «%s» dipende da questa domanda", s2.Title)
+				return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": s2.Title}, "la sezione «%s» dipende da questa domanda", s2.Title)
 			}
 		}
 		for _, d := range def.Derivations {
 			if quoteKey(d.When, key) {
-				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": d.Text}, "una prescrizione («%s») dipende da questa domanda", d.Text)
+				return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": d.Text}, "una prescrizione («%s») dipende da questa domanda", d.Text)
 			}
 		}
 		sec.Questions = slices.Delete(sec.Questions, qi, qi+1)
 		if len(sec.Questions) == 0 {
 			if len(def.Sections) == 1 {
-				return engine.InvalidCode("validation.azione.domanda_ultima", "question", "è l'ultima domanda del questionario: un questionario ne ha almeno una")
+				return engine.InvalidCode("validation.ready_action.question_last", "question", "è l'ultima domanda del questionario: un questionario ne ha almeno una")
 			}
 			def.Sections = slices.Delete(def.Sections, si, si+1)
 		}
-		res.say(e.t("azione.domanda.remove", i18n.P{"template": tpl, "label": label}))
+		res.say(e.t("ready_action.question.remove", i18n.P{"template": tpl, "label": label}))
 		res.Data["question"] = key
 		return nil
 	}

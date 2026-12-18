@@ -68,7 +68,7 @@ func (s *Server) costLogs(r *http.Request, p *auth.Principal, ids []string) {
 		_, err := finance.CostWorkLogs(r.Context(), tx, p.MemberID, ids)
 		return err
 	}); err != nil {
-		s.log.Warn("costo delle ore non calcolato", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Warn("costo delle ore non calcolato", "error", err, "request_id", requestID(r.Context()))
 	}
 }
 

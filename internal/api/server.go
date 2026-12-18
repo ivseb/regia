@@ -825,7 +825,7 @@ func meView(p *auth.Principal) me {
 func (s *Server) me(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	out := meView(p)
 	if a, err := s.appearanceFor(r.Context(), p); err != nil {
-		s.log.Warn("aspetto non disponibile", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Warn("aspetto non disponibile", "error", err, "request_id", requestID(r.Context()))
 	} else {
 		out.Appearance = a
 	}
@@ -837,7 +837,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 // decorateLanguage aggiunge a /me la lingua effettiva; se manca, il client usa quella del browser.
 func (s *Server) decorateLanguage(r *http.Request, p *auth.Principal, out *me) {
 	if l, err := s.languageFor(r, p); err != nil {
-		s.log.Warn("lingua non disponibile", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Warn("lingua non disponibile", "error", err, "request_id", requestID(r.Context()))
 	} else {
 		out.Language = &l
 	}
@@ -969,11 +969,11 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 	// context.Canceled: il driver può restituire, per esempio, «failed to deallocate cached
 	// statement(s): conn closed». Conta il contesto della richiesta, non il testo dell'errore.
 	if requestAbandoned(r, err) {
-		s.log.Debug("richiesta annullata dal client", "errore", err, "request_id", requestID(r.Context()), "percorso", r.URL.Path)
+		s.log.Debug("richiesta annullata dal client", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
 		w.WriteHeader(statusClientClosedRequest)
 		return
 	}
-	s.log.Error("errore interno", "errore", err, "request_id", requestID(r.Context()), "percorso", r.URL.Path)
+	s.log.Error("errore interno", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
 	writeProblem(w, r, http.StatusInternalServerError, "internal", "errore interno")
 }
 

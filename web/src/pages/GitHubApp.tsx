@@ -197,7 +197,7 @@ export function ActionsAppSection({ it }: { it: Integration }) {
   );
 }
 
-/** L'esito del ritorno da GitHub (?app=installata|errore). */
+/** L'esito del ritorno da GitHub (?app=installed|error). */
 export function AppReturnNotice({
   app,
   reason,
@@ -210,8 +210,8 @@ export function AppReturnNotice({
   onClose: () => void;
 }) {
   const t = useT();
-  if (app !== "installata" && app !== "errore") return null;
-  const ok = app === "installata";
+  if (app !== "installed" && app !== "error") return null;
+  const ok = app === "installed";
   return (
     <div
       role="status"

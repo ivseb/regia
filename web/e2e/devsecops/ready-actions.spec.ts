@@ -66,7 +66,7 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
   // fallisce, altrimenti cambia i moduli del portale degli altri test che girano in parallelo.
   try {
     await page.goto(`/processes/${key}`);
-    await page.getByTestId("azione-campo").click();
+    await page.getByTestId("action-field").click();
     await expect(page).toHaveURL(/\/settings\/actions\/campo\?object=/);
     // L'oggetto è già scelto; la pagina sta in colonna.
     await expect.poll(async () => chosenValue(page.getByLabel("Quale processo"))).toBe(key);

@@ -493,7 +493,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         >
           <span className="font-semibold">{t("budgetCheck.warning")}</span>
           <span className="text-[12.5px]">
-            {b?.pending_cents ? t("budgetCheck.warningState.inviato") : t("budgetCheck.project")}
+            {b?.pending_cents ? t("budgetCheck.warningState.submitted") : t("budgetCheck.project")}
           </span>
           <Link
             to="/finance"

@@ -31,18 +31,18 @@ const (
 
 // Le fasi di partenza: si rinominano e si spostano.
 var defaultPhases = []struct{ Key, Label string }{
-	{"raccolta", "Raccolta idee"},
-	{"messa_a_punto", "Messa a punto"},
-	{"stime", "Stime e pianificazione"},
-	{"consolidamento", "Consolidamento del portafoglio"},
+	{"collect", "Raccolta idee"},
+	{"refine", "Messa a punto"},
+	{"estimate", "Stime e pianificazione"},
+	{"consolidate", "Consolidamento del portafoglio"},
 }
 
 // Fasi che il codice conosce: nella raccolta una richiesta ancora in Bozza è incompleta; nelle stime lo è una
 // richiesta senza stima. Il consolidamento è la fase dalla quale si può chiudere.
 const (
-	PhaseCollect     = "raccolta"
-	PhaseEstimate    = "stime"
-	PhaseConsolidate = "consolidamento"
+	PhaseCollect     = "collect"
+	PhaseEstimate    = "estimate"
+	PhaseConsolidate = "consolidate"
 )
 
 // Il demand management che riceve i solleciti oltre agli invitati.

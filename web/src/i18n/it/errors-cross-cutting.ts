@@ -52,7 +52,7 @@ export default {
   "errors.validation.demand.reason_mandatory":
     "Scrivi perché cambia l'obbligo normativo: sposta la richiesta in graduatoria e resta nella storia.",
   "errors.validation.demand.reason_after_approval": "La richiesta è già approvata: scrivi perché cambia la stima.",
-  "errors.validation.chi_approva.due_days": "La scadenza va da 0 (nessuna) a {max} giorni lavorativi.",
+  "errors.validation.who_approves.due_days": "La scadenza va da 0 (nessuna) a {max} giorni lavorativi.",
 
   // Errori della motivazione dei cambi di ruolo (stakeholders.go) e dei
   // passaggi con avvisi dei moduli (engine/transition_notices.go).
@@ -70,8 +70,8 @@ export default {
     "{type} {key}: manca «{role}». Sceglilo in «Altro → Documento controllato» prima di chiedere l'approvazione.",
   "errors.validation.approval.role_unassignable":
     "{type} {key}: il passo chiede «{role}», che su un documento non si assegna. Chi gestisce le approvazioni può cambiare il passo in «Chi approva», per esempio scegliendo un gruppo.",
-  "errors.validation.chi_approva.group_unknown": "Soglia {rule}, passo {step}: il gruppo scelto non esiste.",
-  "errors.validation.chi_approva.step_mode":
+  "errors.validation.who_approves.group_unknown": "Soglia {rule}, passo {step}: il gruppo scelto non esiste.",
+  "errors.validation.who_approves.step_mode":
     "Soglia {rule}, passo {step}: scegli se devono firmare tutti o ne basta uno.",
 
   // Errori della «Chiedi il budget alla finanza» (internal/api/todo_budget.go).

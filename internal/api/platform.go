@@ -79,7 +79,7 @@ func (s *Server) platformRenameTenant(w http.ResponseWriter, r *http.Request, p 
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || utf8.RuneCountInString(in.Name) > 120 {
-		problemField(w, r, http.StatusUnprocessableEntity, "validation.organizzazioni.name_invalid", "il nome è obbligatorio (massimo 120 caratteri)", "name")
+		problemField(w, r, http.StatusUnprocessableEntity, "validation.organizations.name_invalid", "il nome è obbligatorio (massimo 120 caratteri)", "name")
 		return
 	}
 	id := r.PathValue("id")
@@ -150,22 +150,22 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 	}
 	switch {
 	case in.Name == "" || utf8.RuneCountInString(in.Name) > 120:
-		bad("validation.organizzazioni.name_invalid", "name", "il nome è obbligatorio (massimo 120 caratteri)")
+		bad("validation.organizations.name_invalid", "name", "il nome è obbligatorio (massimo 120 caratteri)")
 		return
 	case !tenant.ValidSlug(in.Slug):
-		bad("validation.organizzazioni.slug_invalid", "slug", "identificativo non valido: minuscole, cifre e trattini, da 2 a 63 caratteri")
+		bad("validation.organizations.slug_invalid", "slug", "identificativo non valido: minuscole, cifre e trattini, da 2 a 63 caratteri")
 		return
 	case in.Language != "" && !i18n.OK(in.Language):
-		bad("validation.organizzazioni.language_invalid", "language", "lingua non supportata")
+		bad("validation.organizations.language_invalid", "language", "lingua non supportata")
 		return
 	case !currencyRe.MatchString(in.Currency):
-		bad("validation.organizzazioni.currency_invalid", "base_currency", "valuta non valida: codice di tre lettere, per esempio EUR")
+		bad("validation.organizations.currency_invalid", "base_currency", "valuta non valida: codice di tre lettere, per esempio EUR")
 		return
 	}
 	if in.AdminEmail != "" {
 		a, err := mail.ParseAddress(in.AdminEmail)
 		if err != nil || a.Address != in.AdminEmail || len(in.AdminEmail) > 254 {
-			bad("validation.organizzazioni.admin_email_invalid", "admin_email", "indirizzo email non valido")
+			bad("validation.organizations.admin_email_invalid", "admin_email", "indirizzo email non valido")
 			return
 		}
 	}
@@ -177,7 +177,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 	out, err := tenant.Create(r.Context(), s.db, tenant.CreateInput{Slug: in.Slug, Name: in.Name, AdminEmail: p.Email, AdminName: name,
 		BaseCurrency: in.Currency, Language: in.Language, Provision: Provisioners()})
 	if errors.Is(err, tenant.ErrSlugTaken) {
-		problemField(w, r, http.StatusConflict, "validation.organizzazioni.slug_taken", "esiste già un'organizzazione con questo identificativo", "slug")
+		problemField(w, r, http.StatusConflict, "validation.organizations.slug_taken", "esiste già un'organizzazione con questo identificativo", "slug")
 		return
 	}
 	if err != nil {
@@ -189,7 +189,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 		inv, err := s.inviteFirstAdmin(r, p, out, in)
 		if err != nil {
 			// L'organizzazione c'è: l'invito si può rifare da Configurazione → Persone.
-			s.log.Warn("organizzazioni: invito del primo amministratore non riuscito", "errore", err, "request_id", requestID(r.Context()))
+			s.log.Warn("organizzazioni: invito del primo amministratore non riuscito", "error", err, "request_id", requestID(r.Context()))
 			res["invite_error"] = true
 		} else {
 			res["invite"] = inv

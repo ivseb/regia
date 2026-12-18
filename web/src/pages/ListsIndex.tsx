@@ -10,7 +10,7 @@ import { viewsApi } from "../views/viewsApi";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
 
-const ORDER = ["impatti", "applicazioni", "asset", "rischi", "incidenti", "controlli", "documenti"];
+const ORDER = ["impacts", "applications", "assets", "risks", "incidents", "controls", "documents"];
 
 export function ListsIndex() {
   const t = useT();

@@ -23,7 +23,7 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   await plat.req.dispose();
   const admin = await apiAs(playwright, baseURL!, "admin", slug);
   const req = admin.req;
-  await call(req, "POST", "/api/v1/setup/models/demand_progetto", {});
+  await call(req, "POST", "/api/v1/setup/models/demand_project", {});
   const me = admin.me.active_tenant!.member_id;
   const decide = async (key: string) => {
     const d = await call<Detail>(req, "GET", `/api/v1/elements/${key}`);

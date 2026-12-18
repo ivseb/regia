@@ -15,8 +15,8 @@ import (
 // processo regole che reagiscono a ciò che succede all'altro:
 //
 //	linked:enter:<fase>                      un elemento collegato entra nella fase (per nome)
-//	linked:enter:significato:<chiave>        ... in una fase con quel significato (esecuzione, chiusura…)
-//	linked:enter:categoria:<categoria>       ... in una fase di quella categoria (done, cancelled…)
+//	linked:enter:meaning:<key>        ... in una fase con quel significato (esecuzione, chiusura…)
+//	linked:enter:category:<category>       ... in una fase di quella categoria (done, cancelled…)
 //
 // e un'azione, set_linked_phase, che porta gli elementi collegati in una fase. Il motore non sa
 // quali tipi sono collegati né come: lo dicono i moduli con LinkedElements.
@@ -122,16 +122,16 @@ const ActionSetLinkedPhase = "set_linked_phase"
 
 var linkedPhaseSchema = ActionSchema{Kind: ActionSetLinkedPhase, Name: "Cambia fase agli elementi collegati",
 	Description: "Porta gli elementi collegati (il progetto di una richiesta, la richiesta d'origine di un progetto) in una fase, indicata per nome " +
-		"o per significato (significato:esecuzione). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.",
+		"o per significato (meaning:execution). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.",
 	Fields: []ActionField{
-		{Key: "phase", Name: "Fase di arrivo (nome, o significato:<chiave>)", Kind: "text", Required: true},
+		{Key: "phase", Name: "Fase di arrivo (nome, o meaning:<key>)", Kind: "text", Required: true},
 		{Key: "comment", Name: "Motivazione (modello)", Kind: "text", Help: "Serve se il passaggio chiede una motivazione."},
 	}}
 
 // linkedTarget sceglie la fase di arrivo nel processo dell'elemento collegato: per nome oppure
-// per significato (significato:<chiave>, la prima fase del percorso con quel significato).
+// per significato (meaning:<key>, la prima fase del percorso con quel significato).
 func linkedTarget(states []State, want string) (State, bool) {
-	if m, ok := strings.CutPrefix(want, "significato:"); ok {
+	if m, ok := strings.CutPrefix(want, "meaning:"); ok {
 		return StateByMeaning(states, strings.TrimSpace(m))
 	}
 	return findState(states, want)
@@ -216,7 +216,7 @@ func (s *Service) skipLinked(ctx context.Context, tx pgx.Tx, actor Actor, other 
 // verificare qui (è un altro processo) e la regola lo salta se non c'è.
 func checkLinkedPhase(a Action) []string {
 	want := strings.TrimSpace(a.Params["phase"])
-	if m, ok := strings.CutPrefix(want, "significato:"); ok && !IsMeaning(strings.TrimSpace(m)) {
+	if m, ok := strings.CutPrefix(want, "meaning:"); ok && !IsMeaning(strings.TrimSpace(m)) {
 		return []string{fmt.Sprintf("significato %q non ammesso (%s)", m, strings.Join(Meanings, ", "))}
 	}
 	return nil

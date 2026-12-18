@@ -33,7 +33,7 @@ func newCollab(o Options) *collab.Service {
 		fs, err := collab.NewFileStore(o.FilesDir)
 		if err != nil {
 			if o.Log != nil {
-				o.Log.Error("cartella degli allegati non utilizzabile: allegati disattivati", "cartella", o.FilesDir, "errore", err)
+				o.Log.Error("cartella degli allegati non utilizzabile: allegati disattivati", "dir", o.FilesDir, "error", err)
 			}
 		} else {
 			files = fs
@@ -204,7 +204,7 @@ func (s *Server) downloadAttachment(w http.ResponseWriter, r *http.Request, p *a
 	}
 	f, err := s.collab.Files.Open(a.SHA256)
 	if err != nil {
-		s.log.Error("file di un allegato mancante", "allegato", a.ID, "errore", err)
+		s.log.Error("file di un allegato mancante", "attachment", a.ID, "error", err)
 		writeProblem(w, r, http.StatusNotFound, "attachment.missing_file", "file non disponibile")
 		return
 	}

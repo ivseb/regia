@@ -51,7 +51,7 @@ type BoardSettings struct {
 	Types    []string      `json:"types"`               // tipi delle card
 	DoneDays int           `json:"done_days"`           // le card chiuse restano visibili per N giorni (fuori dagli sprint)
 	Custom   bool          `json:"custom"`              // false = colonne di default dalle fasi dei processi
-	Model    string        `json:"model,omitempty"`     // modello applicato (scrum, kanban, supporto) o vuoto
+	Model    string        `json:"model,omitempty"`     // modello applicato (scrum, kanban, support) o vuoto
 	NoSprint bool          `json:"no_sprint,omitempty"` // flusso continuo: la board non mostra gli sprint
 	Sort     string        `json:"sort,omitempty"`      // "" = ordine manuale, "due" = per scadenza
 }
@@ -358,7 +358,7 @@ const (
 // BoardLimit è il massimo di card per risposta: oltre si chiede di filtrare.
 const BoardLimit = 20000
 
-// BoardQuery: q = query del linguaggio, sprint = chiave dello sprint, "tutti" o vuoto (lo
+// BoardQuery: q = query del linguaggio, sprint = chiave dello sprint, "all" o vuoto (lo
 // sprint attivo se c'è), swimlane = sostituisce quella salvata.
 //
 // Senza sprint (la board legge tutto lo spazio) la risposta è paginata per colonna: Col (indice)
@@ -431,7 +431,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, err
 	}
 	switch strings.ToLower(strings.TrimSpace(bq.Sprint)) {
-	case "tutti", "all":
+	case "all":
 	case "":
 		for i := range out.Sprints {
 			if st.NoSprint { // flusso continuo: la board è tutto lo spazio

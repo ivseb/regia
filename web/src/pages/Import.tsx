@@ -343,7 +343,7 @@ function stepOf(r: Run): number {
   if (r.status === "validating") return 0;
   if (r.status === "pending") return 2;
   if (r.status === "preview") return 3;
-  if (r.status === "running" && !r.interrupted) return r.progress.phase === "annullamento" ? 5 : 4;
+  if (r.status === "running" && !r.interrupted) return r.progress.phase === "rolling_back" ? 5 : 4;
   if (r.status === "running") return 4;
   if (r.status === "failed") return r.started_at ? 4 : 2;
   return 5;
@@ -1576,7 +1576,7 @@ function RunningSection({ run, onResumed }: { run: Run; onResumed: () => void })
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>
-        {run.progress.phase === "annullamento" ? t("import.running.rollback") : t("import.running.title")}
+        {run.progress.phase === "rolling_back" ? t("import.running.rollback") : t("import.running.title")}
       </SectionTitle>
       {run.interrupted ? (
         <div role="alert" className="flex flex-col gap-2 border-l-2 border-flag px-4 py-2">
@@ -1613,7 +1613,7 @@ function ReportSection({ run, onDone }: { run: Run; onDone: () => void }) {
       <Stats items={reportStats(r, t)} danger={[t("import.rs.errors")]} />
       {run.space_key && run.status === "done" && (
         <div className="flex flex-wrap gap-3">
-          <Link className="btn no-underline" to="/delivery/board" search={{ space: run.space_key, sprint: "tutti" }}>
+          <Link className="btn no-underline" to="/delivery/board" search={{ space: run.space_key, sprint: "all" }}>
             {t("import.openBoard", { key: run.space_key })}
           </Link>
           <Link className="btn no-underline" to="/delivery/backlog" search={{ space: run.space_key }}>

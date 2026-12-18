@@ -1,6 +1,6 @@
 {
   "format": "regia.scorecard/v1",
-  "key": "portafoglio",
+  "key": "portfolio",
   "type": "business_request",
   "notes": "Pacchetto di partenza",
   "definition": {

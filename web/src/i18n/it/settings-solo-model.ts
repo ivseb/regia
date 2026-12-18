@@ -3,8 +3,8 @@
 import type { Source } from "../types";
 
 export default {
-  "settings.avvio.modello.persona_sola.nome": "Persona sola / home lab",
-  "settings.avvio.modello.persona_sola.testo":
+  "settings.avvio.modello.solo_person.nome": "Persona sola / home lab",
+  "settings.avvio.modello.solo_person.testo":
     "Per lavorare da soli: attività, bug e idee su una board kanban, con un flusso semplice (Da fare, In corso, Fatto). Accende lavoro, DevSecOps, Knowledge e architettura; spegne domanda e conformità.",
   "settings.avvio.kind.field": "Campi",
   "settings.avvio.kind.team": "Team",

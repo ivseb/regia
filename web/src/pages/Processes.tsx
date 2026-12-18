@@ -771,7 +771,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
       />
       <div className="flex flex-col gap-8 px-4 md:px-7 pb-10">
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
-        {proc.can_edit !== false && <ObjectActions nomi={["campo", "indietro"]} oggetto={proc.key} />}
+        {proc.can_edit !== false && <ObjectActions nomi={["field", "back"]} oggetto={proc.key} />}
         {/* Il disegno del processo in cima: è quello che chi arriva vuole cambiare; applicabilità, campi, versioni e guide stanno sotto. */}
         <section className="flex flex-col gap-5">
           <div

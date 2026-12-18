@@ -200,7 +200,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     [t("requestData.mandatory"), d.is_mandatory ? t("requestData.yes") : t("requestData.no"), lk("mandatory")],
     [t("requestData.deadline"), date(d.regulatory_deadline), lk("regulatory_deadline")],
     [t("work.elementsections.desiredDate"), date(d.desired_date), lk("desired_date")],
-    [t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("periodo")],
+    [t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("period")],
     [
       t("work.elementsections.estimate"),
       euroRange(d.estimate_low_cents, d.estimate_high_cents),

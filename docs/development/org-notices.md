@@ -56,7 +56,7 @@ Per ogni regola attiva: condizione (`ParseCondition` + `lazyFacts`, solo se c'è
 | `PUT /api/v1/org-notification-rules/{id}` | chi configura il processo della regola | sostituisce i campi; il processo non cambia |
 | `DELETE /api/v1/org-notification-rules/{id}` | idem | 204 |
 
-Il permesso è `CanConfigure(ctx, tx, actor, "processes", "process", <chiave>)` (via `requireProcess`): `tenant.admin`, `process.admin`, responsabile dell'area o del processo. Un responsabile di un altro processo riceve 403 (anche se la regola esiste); chi non ha deleghe riceve 403 su tutto. Validazione (422, codici `validation.avvisi.*`): evento, fase che esiste nel processo, condizione leggibile, 1–20 destinatari che esistono, testo fino a 300 caratteri.
+Il permesso è `CanConfigure(ctx, tx, actor, "processes", "process", <chiave>)` (via `requireProcess`): `tenant.admin`, `process.admin`, responsabile dell'area o del processo. Un responsabile di un altro processo riceve 403 (anche se la regola esiste); chi non ha deleghe riceve 403 su tutto. Validazione (422, codici `validation.org_notices.*`): evento, fase che esiste nel processo, condizione leggibile, 1–20 destinatari che esistono, testo fino a 300 caratteri.
 
 ## Audit
 

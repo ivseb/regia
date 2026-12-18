@@ -52,7 +52,7 @@ test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l
   await expect(elenco).not.toContainText("add_comment");
 
   await page.getByRole("button", { name: "Salva bozza" }).click();
-  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("at:scadenza:-30");
+  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("at:due:-30");
   const mia = (await regole(page, key)).at(-1)!;
   expect(mia.actions).toEqual([{ kind: "add_comment", params: { text: "Scade presto: {{titolo}}" } }]);
   // La versione con la regola a tempo si pubblica: il motore la accetta.

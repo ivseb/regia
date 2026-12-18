@@ -28,9 +28,9 @@ func localizeFacts(ctx context.Context, facts []FactInfo) []FactInfo {
 	for i := range facts {
 		f := &facts[i]
 		switch f.Source {
-		case "campo", "elemento":
+		case "field", "element":
 			continue
-		case "ruolo":
+		case "role":
 			rest, ok := strings.CutPrefix(f.Name, "Ruolo ")
 			if !ok {
 				continue

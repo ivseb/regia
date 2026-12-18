@@ -19,9 +19,9 @@ import { useDebounced } from "../../lib/useDebounced";
 
 const SOURCES: { key: FactInfo["source"]; label: string }[] = [
   {
-    key: "domanda",
+    key: "question",
     get label() {
-      return tr("settings.conditionBuilder.source.domanda");
+      return tr("settings.conditionBuilder.source.question");
     },
   },
   {
@@ -31,27 +31,27 @@ const SOURCES: { key: FactInfo["source"]; label: string }[] = [
     },
   },
   {
-    key: "modulo",
+    key: "module",
     get label() {
-      return tr("settings.conditionBuilder.source.modulo");
+      return tr("settings.conditionBuilder.source.module");
     },
   },
   {
-    key: "campo",
+    key: "field",
     get label() {
-      return tr("settings.conditionBuilder.source.campo");
+      return tr("settings.conditionBuilder.source.field");
     },
   },
   {
-    key: "ruolo",
+    key: "role",
     get label() {
-      return tr("settings.conditionBuilder.source.ruolo");
+      return tr("settings.conditionBuilder.source.role");
     },
   },
   {
-    key: "elemento",
+    key: "element",
     get label() {
-      return tr("settings.conditionBuilder.source.elemento");
+      return tr("settings.conditionBuilder.source.element");
     },
   },
 ];

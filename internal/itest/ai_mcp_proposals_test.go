@@ -175,7 +175,7 @@ func TestAIMCPProposals(t *testing.T) {
 
 	// --- Lettura: le proposte aperte come dato, con l'origine; anche con un token di sola lettura.
 	r, sc = call(qs, "read_proposals", map[string]any{"element": sKey})
-	if txt := toolText(r); r.IsError || sc["proposals"] != float64(6) || !strings.Contains(txt, "<dati origine=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
+	if txt := toolText(r); r.IsError || sc["proposals"] != float64(6) || !strings.Contains(txt, "<data source=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
 		t.Fatalf("leggi_proposte: %s", txt)
 	}
 	if r, _ := call(ro, "read_proposals", map[string]any{"element": sKey}); r.IsError {

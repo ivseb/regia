@@ -163,8 +163,8 @@ export const it = {
     next: {
       title: "E dopo",
       items: [
-        ["Esercizio, backup e aggiornamenti", "operativo", "`regia backup`, `regia restore`, `regia doctor`, rotazione delle chiavi, aggiornamento."],
-        ["Variabili d'ambiente", "sviluppo/esercizio", "Tutte le variabili `REGIA_*`: indirizzo, cartella dati, SMTP, OIDC, backup."],
+        ["Esercizio, backup e aggiornamenti", "operations", "`regia backup`, `regia restore`, `regia doctor`, rotazione delle chiavi, aggiornamento."],
+        ["Variabili d'ambiente", "development/esercizio", "Tutte le variabili `REGIA_*`: indirizzo, cartella dati, SMTP, OIDC, backup."],
         ["Importare da Jira, YouTrack e CSV", "import", "Esportare, mappare, provare e importare."],
         ["Connettori DevSecOps", "devsecops-github", "GitHub, GitLab, Gitea e l'API di push."],
       ],
@@ -385,8 +385,8 @@ export const en = {
     next: {
       title: "What next",
       items: [
-        ["Operations, backup and upgrades", "operativo", "`regia backup`, `regia restore`, `regia doctor`, key rotation, upgrading."],
-        ["Environment variables", "sviluppo/esercizio", "All the `REGIA_*` variables: address, data folder, SMTP, OIDC, backup."],
+        ["Operations, backup and upgrades", "operations", "`regia backup`, `regia restore`, `regia doctor`, key rotation, upgrading."],
+        ["Environment variables", "development/esercizio", "All the `REGIA_*` variables: address, data folder, SMTP, OIDC, backup."],
         ["Importing from Jira, YouTrack and CSV", "import", "Export, map, preview and import."],
         ["DevSecOps connectors", "devsecops-github", "GitHub, GitLab, Gitea and the push API."],
       ],

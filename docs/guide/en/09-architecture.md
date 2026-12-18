@@ -185,7 +185,7 @@ Adding IAM and PostgreSQL from C4 updated the shared catalogue. To discuss a ser
 2. Select **Compare** and look for “Payment alerts” under **Changes from catalog**. Orange shapes and arrows stay in the drawing. You can show the team your proposal without changing the map.
 3. Stop at the comparison for this exercise. If the team approves the change, check whether the application already exists. Use **Match existing** or, with the appropriate permissions, **Create in catalog**. To register a dependency, link both ends to the catalogue, check the direction and confirm **Register dependency**.
 
-![Comparison of the catalogue and the Payment alerts proposal](../img/09-architettura-variante.en.jpg)
+![Comparison of the catalogue and the Payment alerts proposal](../img/09-architecture-variant.en.jpg)
 
 To find the drawing from a work item, save the view. Under **Linked work**, enter the key of a request, project, work package, [document](10-documents.md), test or change and click **Link to view**. In **View history**, **Restore** creates a new revision of the drawing. The current catalogue and links to work are preserved.
 

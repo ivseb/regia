@@ -16,9 +16,9 @@ test("I modelli di avvio tengono conto di settore, complessità e perimetro", ()
   const regulated: Plan = { ...enterprise, level: "regulated" };
   const finance: Plan = { ...regulated, sector: "finance" };
   for (const [plan, key] of [
-    [enterprise, "demand_progetto"],
-    [regulated, "sdlc_regolato"],
-    [finance, "banca_assicurazione"],
+    [enterprise, "demand_project"],
+    [regulated, "regulated_sdlc"],
+    [finance, "bank_insurance"],
   ] as const) {
     assert.equal(template({ ...plan, modules: suggest(plan) }), key);
   }

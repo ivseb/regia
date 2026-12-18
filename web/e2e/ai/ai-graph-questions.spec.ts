@@ -209,7 +209,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
-    await page.goto("/lists/domande");
+    await page.goto("/lists/questions");
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto("/todo");

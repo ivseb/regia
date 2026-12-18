@@ -69,7 +69,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 
 	// Solo l'amministratore.
 	ed.do("GET", "/api/v1/setup", nil, http.StatusForbidden)
-	ed.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusForbidden)
+	ed.do("POST", "/api/v1/setup/models/bank_insurance", nil, http.StatusForbidden)
 
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
 	// le norme, gli organi né la prima richiesta.
@@ -94,9 +94,9 @@ func TestSetupModelAndRestore(t *testing.T) {
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
 	ms := list(adm.do("GET", "/api/v1/setup/models", nil, http.StatusOK)["items"])
 	// Il terzo è «Demand snello, valutazioni nel progetto» (project_assessments_test.go), il quarto «SDLC regolato» (sdlc_regulated_test.go), il quinto «Dal demand al progetto» (model_demand_project_test.go).
-	if len(ms) != 9 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
-		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "sdlc_regolato" || obj(ms[3])["available"] != true ||
-		obj(ms[4])["key"] != "demand_progetto" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
+	if len(ms) != 9 || obj(ms[0])["key"] != "bank_insurance" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "solo_person" ||
+		obj(ms[2])["key"] != "lean_demand" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "regulated_sdlc" || obj(ms[3])["available"] != true ||
+		obj(ms[4])["key"] != "demand_project" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
 		t.Fatalf("modelli: %v", ms)
 	}
 	adm.do("GET", "/api/v1/setup/models/software_house", nil, http.StatusUnprocessableEntity)
@@ -104,7 +104,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 	adm.do("GET", "/api/v1/setup/models/inesistente", nil, http.StatusNotFound)
 
 	// L'anteprima dice cosa crea e non scrive niente.
-	pre := adm.do("GET", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusOK)
+	pre := adm.do("GET", "/api/v1/setup/models/bank_insurance", nil, http.StatusOK)
 	kinds := map[string]map[string]string{}
 	for _, it := range list(pre["items"]) {
 		o := obj(it)
@@ -117,7 +117,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 			t.Fatalf("il catalogo %v deve essere «da verificare»", o["key"])
 		}
 	}
-	if kinds["catalog"]["dora"] != "new" || kinds["catalog"]["nis2"] != "new" || kinds["body"]["rischi_ict"] != "new" || len(kinds["process"]) == 0 || len(kinds["type"]) == 0 || len(kinds["module"]) != 8 ||
+	if kinds["catalog"]["dora"] != "new" || kinds["catalog"]["nis2"] != "new" || kinds["body"]["ict_risk"] != "new" || len(kinds["process"]) == 0 || len(kinds["type"]) == 0 || len(kinds["module"]) != 8 ||
 		kinds["module"]["continuity"] != "new" || kinds["module"]["testing"] != "new" { // continuità e test partono spenti: il modello li accende
 		t.Fatalf("anteprima: %v", kinds)
 	}
@@ -133,7 +133,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 	}
 
 	// Applicazione.
-	res := adm.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusCreated)
+	res := adm.do("POST", "/api/v1/setup/models/bank_insurance", nil, http.StatusCreated)
 	if res["applied"] != true || res["new"].(float64) < 6 {
 		t.Fatalf("applicazione: %v", res)
 	}
@@ -169,11 +169,11 @@ func TestSetupModelAndRestore(t *testing.T) {
 	}
 	adm.do("POST", "/api/v1/setup/steps/norme/reviewed", nil, http.StatusUnprocessableEntity)
 	ed.do("POST", "/api/v1/setup/steps/process/reviewed", nil, http.StatusForbidden)
-	if step(st, "request")["done"] != false || st["model"] != "banca_assicurazione" {
+	if step(st, "request")["done"] != false || st["model"] != "bank_insurance" {
 		t.Fatalf("stato dopo il modello: %v", st)
 	}
 	// Riapplicarlo non duplica niente.
-	again := adm.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusCreated)
+	again := adm.do("POST", "/api/v1/setup/models/bank_insurance", nil, http.StatusCreated)
 	if again["new"].(float64) != 0 {
 		t.Fatalf("la seconda applicazione crea ancora: %v", again)
 	}
@@ -270,7 +270,7 @@ func TestSetupModelFromRecordedCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, adminID string) error {
-		_, err := api.ApplyModel(ctx, tx, adminID, "banca_assicurazione")
+		_, err := api.ApplyModel(ctx, tx, adminID, "bank_insurance")
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -291,11 +291,11 @@ func TestSetupModelFromRecordedCommandLine(t *testing.T) {
 	if len(models) != 1 || len(bodies) != 4 {
 		t.Fatalf("il modello dato dalla riga di comando non è registrato: modelli %d, organi %d", len(models), len(bodies))
 	}
-	if b, _ := bodies[0].(map[string]any); b["model"] != "banca_assicurazione" {
+	if b, _ := bodies[0].(map[string]any); b["model"] != "bank_insurance" {
 		t.Fatalf("organo senza modello: %v", b)
 	}
 	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	if st["model"] != "banca_assicurazione" {
+	if st["model"] != "bank_insurance" {
 		t.Fatalf("stato: %v", st["model"])
 	}
 }

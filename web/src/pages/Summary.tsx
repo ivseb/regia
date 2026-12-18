@@ -327,7 +327,7 @@ function RequestSummaryBody({
           <span className="font-semibold">{t("budgetCheck.warning")}</span>{" "}
           <span className="text-[12.5px]">
             {t(
-              `budgetCheck.warningState.${s.budget.state === "bozza" || s.budget.state === "inviato" ? s.budget.state : "nessuno"}`,
+              `budgetCheck.warningState.${s.budget.state === "draft" || s.budget.state === "submitted" ? s.budget.state : "none"}`,
             )}
           </span>
         </p>

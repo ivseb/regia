@@ -19,7 +19,7 @@ const risoluzioni = [
 const viste = [
   "/settings/setup?tab=guide",
   "/change/calendar?view=log",
-  "/change/calendar?view=log&filter=decisioni",
+  "/change/calendar?view=log&filter=decisions",
   "/releases?view=planning",
   "/e/PRJ-1",
   "/e/PRJ-1?tab=plan",
@@ -38,8 +38,8 @@ const viste = [
   "/releases?list=true",
   "/documents/spaces/DOC",
   "/documents/DOC-1",
-  "/lists/impatti",
-  "/lists/asset",
+  "/lists/impacts",
+  "/lists/assets",
   "/architecture/map?node=ARC-6",
 ];
 const dettagli = [

@@ -172,7 +172,8 @@ test("processi: la condizione dei gate si legge in parole, non nella sintassi de
   const gate = page.getByRole("heading", { name: "Controlli", level: 4 });
   await expect(gate).toBeVisible();
   const tabella = page.locator("table").filter({ has: page.getByRole("columnheader", { name: "Condizione" }) });
+  // I nomi dei fatti arrivano dopo la definizione: si aspetta il nome prima di leggere il testo.
+  await expect(tabella).toContainText("Stima massima");
   const testo = await tabella.innerText();
   expect(testo).not.toMatch(/\b[a-z]+(_[a-z]+)+: ?[<>a-z]/);
-  expect(testo).toMatch(/Stima massima/);
 });

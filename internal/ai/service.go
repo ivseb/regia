@@ -251,8 +251,8 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 	rec.Duration = s.o.Now().Sub(start)
 	if err != nil {
 		// Nel log il motivo dato dal fornitore (mai il prompt): il registro ha solo il codice.
-		s.o.Log.Warn("chiamata al modello non riuscita", "funzione", t.Feature, "fornitore", t.Provider.Kind,
-			"modello", t.Model, "codice", ErrorCode(err), "errore", clip.Runes(err.Error(), 500))
+		s.o.Log.Warn("chiamata al modello non riuscita", "feature", t.Feature, "provider", t.Provider.Kind,
+			"model", t.Model, "code", ErrorCode(err), "error", clip.Runes(err.Error(), 500))
 		rec.Outcome, rec.ErrorCode = "error", ErrorCode(err)
 		var pe *ProviderError
 		if errors.As(err, &pe) && pe.Status == http.StatusPaymentRequired {
@@ -286,7 +286,7 @@ func (s *Service) countTokens(ctx context.Context, prov Provider, req Request) i
 		if err == nil && n > 0 {
 			return n
 		}
-		s.o.Log.Debug("conteggio dei token non riuscito, uso la stima", "errore", err)
+		s.o.Log.Debug("conteggio dei token non riuscito, uso la stima", "error", err)
 	}
 	return EstimateTokens(req)
 }
@@ -354,7 +354,7 @@ func (s *Service) record(ctx context.Context, tenantID string, r callRecord) {
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("registro delle chiamate AI", "errore", err, "funzione", r.Feature, "esito", r.Outcome)
+		s.o.Log.Warn("registro delle chiamate AI", "error", err, "feature", r.Feature, "outcome", r.Outcome)
 	}
 }
 
@@ -389,7 +389,7 @@ func (s *Service) warnBudget(ctx context.Context, meta CallMeta) {
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("avviso del budget AI", "errore", err)
+		s.o.Log.Warn("avviso del budget AI", "error", err)
 	}
 }
 

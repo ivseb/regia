@@ -367,11 +367,11 @@ func finite(v *float64) bool { return v == nil || (!math.IsNaN(*v) && !math.IsIn
 // cleanRef controlla la misura e tiene solo i parametri dichiarati, con il tipo giusto.
 func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *MeasureRef) (*MeasureRef, error) {
 	if ref == nil || strings.TrimSpace(ref.Measure) == "" {
-		return nil, codeErr("validation.indicatori.measure_required", field, "scegli la misura")
+		return nil, codeErr("validation.indicators.measure_required", field, "scegli la misura")
 	}
 	m, ok := s.MeasureByName(ref.Measure)
 	if !ok {
-		return nil, engine.InvalidParams("validation.indicatori.measure_unknown", field, map[string]any{"measure": ref.Measure}, "la misura «%s» non è nel catalogo", ref.Measure)
+		return nil, engine.InvalidParams("validation.indicators.measure_unknown", field, map[string]any{"measure": ref.Measure}, "la misura «%s» non è nel catalogo", ref.Measure)
 	}
 	out := &MeasureRef{Measure: m.Name, Params: map[string]any{}}
 	for _, pd := range m.Params {
@@ -393,14 +393,14 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 				continue
 			}
 			if !contains(pd.Options, sv) {
-				return nil, engine.InvalidParams("validation.indicatori.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
+				return nil, engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
 			}
 			out.Params[pd.Key] = sv
 		case ParamEnumList:
 			l := PList(ref.Params, pd.Key)
 			for _, x := range l {
 				if !contains(pd.Options, x) {
-					return nil, engine.InvalidParams("validation.indicatori.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
+					return nil, engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
 				}
 			}
 			if len(l) > 0 {
@@ -415,7 +415,7 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 		}
 	}
 	// La ricerca si prova subito: una query scritta male si dice a chi configura, non al calcolo di domani.
-	if m.Name == "elementi" {
+	if m.Name == "elements" {
 		if q := pStr(out.Params, "query"); q != "" {
 			sp, err := tx.Begin(ctx)
 			if err != nil {
@@ -427,9 +427,9 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 			var qe *engine.QueryError
 			switch {
 			case errors.As(serr, &qe):
-				return nil, engine.InvalidParams("validation.indicatori.query_invalid", field+".params.query", map[string]any{"detail": qe.Msg}, "la ricerca non è valida: %s", qe.Msg)
+				return nil, engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": qe.Msg}, "la ricerca non è valida: %s", qe.Msg)
 			case errors.As(serr, &ve):
-				return nil, engine.InvalidParams("validation.indicatori.query_invalid", field+".params.query", map[string]any{"detail": ve.Msg}, "la ricerca non è valida: %s", ve.Msg)
+				return nil, engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": ve.Msg}, "la ricerca non è valida: %s", ve.Msg)
 			}
 			if serr != nil {
 				return nil, serr
@@ -473,7 +473,7 @@ func (s *Service) CreateIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if exists {
-		return nil, engine.InvalidParams("validation.indicatori.key_taken", "key", map[string]any{"key": cur.Key}, "esiste già un indicatore con la chiave «%s»", cur.Key)
+		return nil, engine.InvalidParams("validation.indicators.key_taken", "key", map[string]any{"key": cur.Key}, "esiste già un indicatore con la chiave «%s»", cur.Key)
 	}
 	if _, err := tx.Exec(ctx, `insert into indicators (tenant_id, id, key, name, description, area, numerator, denominator, aggregate, unit, period,
 		target, direction, warn, alert, breakdown, source, enabled, created_by)
@@ -502,7 +502,7 @@ func (s *Service) UpdateIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if in.Key != nil && *in.Key != cur.Key {
-		return nil, codeErr("validation.indicatori.key_fixed", "key", "la chiave non si cambia")
+		return nil, codeErr("validation.indicators.key_fixed", "key", "la chiave non si cambia")
 	}
 	if err := s.applyInput(ctx, tx, cur, in, false); err != nil {
 		return nil, err
@@ -554,7 +554,7 @@ func (s *Service) DeleteIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, cur *IndicatorView, in IndicatorInput, create bool) error {
 	if create {
 		if in.Key == nil || !indicatorKeyRe.MatchString(strings.TrimSpace(*in.Key)) {
-			return codeErr("validation.indicatori.key_invalid", "key", "la chiave usa minuscole, cifre e _ e comincia con una lettera")
+			return codeErr("validation.indicators.key_invalid", "key", "la chiave usa minuscole, cifre e _ e comincia con una lettera")
 		}
 		cur.Key = strings.TrimSpace(*in.Key)
 	}
@@ -583,25 +583,25 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, cur *IndicatorView,
 		cur.Aggregate = *in.Aggregate
 	}
 	if !contains(indicatorAggs, cur.Aggregate) {
-		return codeErr("validation.indicatori.aggregate_invalid", "aggregate", "aggregazione non ammessa")
+		return codeErr("validation.indicators.aggregate_invalid", "aggregate", "aggregazione non ammessa")
 	}
 	if in.Unit != nil {
 		cur.Unit = *in.Unit
 	}
 	if !contains(indicatorUnits, cur.Unit) {
-		return codeErr("validation.indicatori.unit_invalid", "unit", "unità non ammessa")
+		return codeErr("validation.indicators.unit_invalid", "unit", "unità non ammessa")
 	}
 	if in.Period != nil {
 		cur.Period = *in.Period
 	}
 	if !contains(indicatorPeriods, cur.Period) {
-		return codeErr("validation.indicatori.period_invalid", "period", "periodo non ammesso")
+		return codeErr("validation.indicators.period_invalid", "period", "periodo non ammesso")
 	}
 	if in.Direction != nil {
 		cur.Direction = *in.Direction
 	}
 	if !contains(indicatorDirs, cur.Direction) {
-		return codeErr("validation.indicatori.direction_invalid", "direction", "direzione non ammessa")
+		return codeErr("validation.indicators.direction_invalid", "direction", "direzione non ammessa")
 	}
 	if !finite(in.Target) || !finite(in.Warn) || !finite(in.Alert) {
 		return engine.InvalidCode("validation.invalid_value", "target", "numero non valido")
@@ -634,7 +634,7 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, cur *IndicatorView,
 			cur.Denominator = r
 		}
 		if cur.Denominator == nil {
-			return codeErr("validation.indicatori.denominator_required", "denominator", "un rapporto ha bisogno del denominatore")
+			return codeErr("validation.indicators.denominator_required", "denominator", "un rapporto ha bisogno del denominatore")
 		}
 	} else {
 		cur.Denominator = nil
@@ -652,7 +652,7 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, cur *IndicatorView,
 	}
 	if cur.Breakdown != nil {
 		if m, ok := s.MeasureByName(cur.Numerator.Measure); ok && !m.Breakdown {
-			return codeErr("validation.indicatori.breakdown_unsupported", "breakdown", "questa misura non si scompone")
+			return codeErr("validation.indicators.breakdown_unsupported", "breakdown", "questa misura non si scompone")
 		}
 	}
 	return nil

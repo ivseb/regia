@@ -2321,7 +2321,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const wide = !useNarrow();
   // un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
   const owner = useQuery({
-    queryKey: ["pianodoc", "page", p.key],
+    queryKey: ["docplan", "page", p.key],
     enabled: moduleOn(useMe().data, "projects"),
     queryFn: () => plandocApi.print(p.key),
     retry: false,
@@ -2723,7 +2723,7 @@ function ControlledPanel({
     .replace(/[#>*_`\-\s|]/g, "")
     .trim();
   const plan = useQuery({
-    queryKey: ["pianodoc", "page", p.key],
+    queryKey: ["docplan", "page", p.key],
     enabled: moduleOn(useMe().data, "projects"),
     queryFn: () => plandocApi.print(p.key),
     retry: false,
@@ -2977,7 +2977,7 @@ function ControlledPanel({
 function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   const t = useT();
   const doc = useQuery({
-    queryKey: ["pianodoc", "page", pageKey],
+    queryKey: ["docplan", "page", pageKey],
     enabled: moduleOn(useMe().data, "projects"),
     queryFn: () => plandocApi.print(pageKey),
     retry: false,
@@ -3479,7 +3479,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 function Unchecked({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
   const t = useT();
   const doc = useQuery({
-    queryKey: ["pianodoc", "page", pageKey],
+    queryKey: ["docplan", "page", pageKey],
     enabled: moduleOn(useMe().data, "projects"),
     queryFn: () => plandocApi.print(pageKey),
     retry: false,

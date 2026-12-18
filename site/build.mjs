@@ -92,47 +92,47 @@ const { docs, assets: docAssets } = loadDocs();
 // Guide raggruppate per argomento, nell'ordine in cui si mostrano (menu laterale e indice). Una guida
 // nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
 const GUIDE_GROUPS = [
-  ["start", ["come-funziona", "novita", "operativo", "import"]],
-  ["access", ["identita-aziendale", "revisione-accessi", "responsabili-configurazione", "quattro-occhi", "amministratore-ufficio", "simula-utente", "registro-modifiche", "riservatezza"]],
+  ["start", ["how-it-works", "whats-new", "operations", "import"]],
+  ["access", ["corporate-identity", "access-review", "config-owners", "four-eyes", "admin-ex-officio", "impersonate-user", "changelog", "confidentiality"]],
   ["ai", ["ai", "ai-mcp"]],
-  ["process", ["approvazioni", "valutazioni", "automazioni", "azioni-pronte", "torna-versione", "avvisi-organizzazione", "calendario-aziendale"]],
-  ["devsecops", ["devsecops", "rilasci", "test-management", "vulnerabilita", "prepara-vulnerabilita", "integrazione-pipeline", "integrazione-renovate", "devsecops-api"]],
-  ["connectors", ["devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm", "devsecops-sonar", "integrazione-kanidm"]],
-  ["grc", ["continuita"]],
-  ["reference", ["api", "api-test", "api-accessi", "api-webhook", "budget-api", "benchmark", "licenza", "licenze-dipendenze"]],
+  ["process", ["approvals", "assessments", "automations", "ready-actions", "restore-version", "org-notices", "company-calendar"]],
+  ["devsecops", ["devsecops", "releases", "test-management", "vulnerabilities", "vulnerability-prep", "pipeline-integration", "renovate-integration", "devsecops-api"]],
+  ["connectors", ["devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm", "devsecops-sonar", "kanidm-integration"]],
+  ["grc", ["continuity"]],
+  ["reference", ["api", "api-test", "api-access", "api-webhook", "budget-api", "benchmark", "license", "dependency-licenses"]],
 ];
 const GUIDE_ORDER = GUIDE_GROUPS.flatMap(([, keys]) => keys);
 // Una riga per guida nell'indice (il primo paragrafo di alcune guide è tecnico). Chi non è qui usa
 // la descrizione presa dal documento.
 const GUIDE_BLURB = {
-  "come-funziona": "Lo schema degli oggetti, chi li usa e il glossario dei termini.",
+  "how-it-works": "Lo schema degli oggetti, chi li usa e il glossario dei termini.",
   novita: "Che cosa è cambiato, dal più recente.",
   operativo: "Backup, ripristino, aggiornamenti, chiavi e controlli di salute.",
   import: "Portare in Regia progetti da Jira, YouTrack o un foglio di calcolo.",
-  "identita-aziendale": "Accesso con il login aziendale, gruppi dell'IdP e SCIM.",
-  "revisione-accessi": "Campagne di revisione, scadenze e accessi alle applicazioni.",
-  "responsabili-configurazione": "Chi configura cosa: responsabili per area e per oggetto, permessi dei requisiti e di DevSecOps.",
-  "quattro-occhi": "Modifiche sensibili che un secondo responsabile approva prima che entrino in vigore.",
-  "amministratore-ufficio": "Chi amministra può fare tutto, d'ufficio: con la motivazione, l'avviso e l'audit.",
-  "simula-utente": "Chi amministra entra nei panni di un'altra persona per mostrare che cosa vede e che cosa può fare.",
-  "registro-modifiche": "Chi ha cambiato cosa nella configurazione, in frasi, e le ultime modifiche di ogni pagina.",
+  "corporate-identity": "Accesso con il login aziendale, gruppi dell'IdP e SCIM.",
+  "access-review": "Campagne di revisione, scadenze e accessi alle applicazioni.",
+  "config-owners": "Chi configura cosa: responsabili per area e per oggetto, permessi dei requisiti e di DevSecOps.",
+  "four-eyes": "Modifiche sensibili che un secondo responsabile approva prima che entrino in vigore.",
+  "admin-ex-officio": "Chi amministra può fare tutto, d'ufficio: con la motivazione, l'avviso e l'audit.",
+  "impersonate-user": "Chi amministra entra nei panni di un'altra persona per mostrare che cosa vede e che cosa può fare.",
+  "changelog": "Chi ha cambiato cosa nella configurazione, in frasi, e le ultime modifiche di ogni pagina.",
   riservatezza: "Richieste riservate: chi le vede e dove restano nascoste.",
   ai: "Fornitori, livelli, budget, assistente e funzioni dell'AI.",
   "ai-mcp": "Collegare Claude Desktop, Claude Code o un IDE con il server MCP.",
   approvazioni: "Chi approva cosa, sostituti per assenza e passi fermi da riassegnare.",
   automazioni: "Regole che scattano su un campo, su una data o a calendario.",
-  "azioni-pronte": "Poche domande per le modifiche più frequenti, con l'anteprima prima di confermare.",
-  "torna-versione": "Tornare a una versione precedente di un processo, di chi approva o di un'impostazione.",
-  "avvisi-organizzazione": "Avvisare un gruppo quando una richiesta entra in una fase.",
-  "calendario-aziendale": "Chiusure aziendali, santo patrono per sede e giorni lavorativi diversi.",
+  "ready-actions": "Poche domande per le modifiche più frequenti, con l'anteprima prima di confermare.",
+  "restore-version": "Tornare a una versione precedente di un processo, di chi approva o di un'impostazione.",
+  "org-notices": "Avvisare un gruppo quando una richiesta entra in una fase.",
+  "company-calendar": "Chiusure aziendali, santo patrono per sede e giorni lavorativi diversi.",
   valutazioni: "Valutazioni sulla richiesta o sul progetto, e come passare da un modello all'altro.",
   devsecops: "Le pagine, una per domanda: il cruscotto, i rami, i rilasci, gli ambienti e le vulnerabilità.",
   rilasci: "Pagina del rilascio, note, «In produzione dal…» e certificazione.",
   "test-management": "Piano dei test, cicli, esecuzione e migrazione da ALM.",
   vulnerabilita: "Triage, correzioni giudicate, azioni consentite, Renovate e campagne.",
-  "prepara-vulnerabilita": "Cosa manca, applicazione per applicazione, perché Regia veda le vulnerabilità.",
-  "integrazione-pipeline": "Il workflow riusabile, il gate di rilascio e le azioni avviate da Regia nel CI.",
-  "integrazione-renovate": "Renovate con le regole della sicurezza e le pull request dei robot.",
+  "vulnerability-prep": "Cosa manca, applicazione per applicazione, perché Regia veda le vulnerabilità.",
+  "pipeline-integration": "Il workflow riusabile, il gate di rilascio e le azioni avviate da Regia nel CI.",
+  "renovate-integration": "Renovate con le regole della sicurezza e le pull request dei robot.",
   "devsecops-api": "Inviare rilasci, controlli, SBOM e commit da qualunque pipeline.",
   "devsecops-github": "Leggere rilasci, deployment e controlli da GitHub.",
   "devsecops-gitlab": "Leggere rilasci e artefatti da GitLab.",
@@ -140,45 +140,45 @@ const GUIDE_BLURB = {
   "devsecops-servicenow": "Incidenti e change da ServiceNow, in sola lettura.",
   "devsecops-alm": "Test set e difetti da ALM/Quality Center, in sola lettura.",
   "devsecops-sonar": "Quality gate e metriche da SonarQube, in sola lettura.",
-  "integrazione-kanidm": "Accesso unico con Kanidm via OIDC, con i gruppi.",
+  "kanidm-integration": "Accesso unico con Kanidm via OIDC, con i gruppi.",
   continuita: "BIA, RTO e RPO, incoerenze sul grafo e test di resilienza.",
   api: "Le API per i sistemi esterni: token, ruoli macchina, errori e indice per area.",
   "api-test": "Mandare i risultati JUnit dei test automatici.",
-  "api-accessi": "SCIM e import degli account delle applicazioni.",
+  "api-access": "SCIM e import degli account delle applicazioni.",
   "api-webhook": "Webhook in uscita firmati e webhook in arrivo dai connettori.",
   "budget-api": "L'API del budget gerarchico.",
   benchmark: "Tempi misurati con un milione di elementi per organizzazione.",
   licenza: "La licenza di Regia (AGPL-3.0).",
-  "licenze-dipendenze": "Le licenze delle librerie usate.",
+  "dependency-licenses": "Le licenze delle librerie usate.",
 };
 // Note per sviluppatori raggruppate per area (stesso principio: una nota nuova va aggiunta qui).
 const DEV_GROUPS = [
-  ["d_base", ["sviluppo", "esercizio", "interfaccia", "testi-e-lingue", "etichette-lingua", "test", "organizzazioni", "primo-avvio", "visita-guidata", "modello-persona-sola", "ambiente-prova"]],
-  ["d_access", ["accessi", "identita-aziendale", "revisione-accessi", "riservatezza"]],
-  ["d_demand", ["demand", "percorso-richiesta", "governance", "cabina-portafoglio", "catalogo-portale", "scorecard-catalogo", "budget-collegamento"]],
-  ["d_process", ["processi-guidati", "regole-frase", "automazioni", "coinvolgi-team", "percorso-guidato-mappa", "versioni-vigore", "configurazione-delegata", "chi-approva", "sostituti", "riassegna-passo", "responsabili-configurazione", "quattro-occhi", "azioni-pronte", "torna-versione", "registro-config", "avvisi-organizzazione"]],
-  ["d_work", ["progetti", "valutazioni-progetto", "lavoro", "board-team", "tipi-lavoro", "timesheet-approvazioni", "calendario-aziendale"]],
-  ["d_devsecops", ["devsecops", "commit-elementi", "requisiti", "test-management"]],
-  ["d_grc", ["grc", "controlli-vivi", "vista-dpo", "spazio-auditor", "continuita"]],
-  ["d_arch", ["architettura-ea", "knowledge", "knowledge-blocchi"]],
+  ["d_base", ["development", "fiscal-year", "interface", "texts-and-languages", "language-labels", "test", "organizations", "first-setup", "guided-tour", "single-person-model", "sandbox"]],
+  ["d_access", ["access", "corporate-identity", "access-review", "confidentiality"]],
+  ["d_demand", ["demand", "request-path", "governance", "portfolio-control-room", "portal-catalog", "scorecard-catalog", "budget-link"]],
+  ["d_process", ["guided-processes", "sentence-rules", "automations", "involve-team", "guided-path-map", "versions-in-force", "delegated-configuration", "who-approves", "substitutes", "reassign-step", "config-owners", "four-eyes", "ready-actions", "restore-version", "config-log", "org-notices"]],
+  ["d_work", ["projects", "project-assessments", "work", "board-team", "work-types", "timesheet-approvals", "company-calendar"]],
+  ["d_devsecops", ["devsecops", "element-commits", "requirements", "test-management"]],
+  ["d_grc", ["grc", "living-controls", "dpo-view", "auditor-space", "continuity"]],
+  ["d_arch", ["enterprise-architecture", "knowledge", "knowledge-blocks"]],
   ["d_ai", ["ai"]],
 ];
 function ordered() {
   const guides = [], dev = [];
   for (const d of docs.values()) {
     if (isHandsOn(d.key)) continue; // le guide pratiche hanno il loro elenco (HANDS)
-    (d.key === "sviluppo" || d.key.startsWith("sviluppo/") ? dev : guides).push(d);
+    (d.key === "development" || d.key.startsWith("development/") ? dev : guides).push(d);
   }
   const gi = (k) => { const i = GUIDE_ORDER.indexOf(k); return i < 0 ? 999 : i; };
   guides.sort((a, b) => gi(a.key) - gi(b.key) || a.title.localeCompare(b.title, "it"));
   // «Per sviluppatori»: prima l'indice (development.md), poi gli argomenti nell'ordine in cui lo stesso indice li elenca.
-  const index = docs.get("sviluppo");
+  const index = docs.get("development");
   const seen = new Map();
   if (index) {
     let n = 0;
     for (const m of index.md.matchAll(/\]\((sviluppo\/[^)#\s]+)\.md/g)) if (!seen.has(m[1])) seen.set(m[1], n++);
   }
-  const di = (k) => (k === "sviluppo" ? -1 : seen.has(k) ? seen.get(k) : 999);
+  const di = (k) => (k === "development" ? -1 : seen.has(k) ? seen.get(k) : 999);
   dev.sort((a, b) => di(a.key) - di(b.key) || a.title.localeCompare(b.title, "it"));
   return { guides, dev };
 }
@@ -194,7 +194,7 @@ function sections(list, groups, prefix, otherId) {
 }
 const GUIDE_SECTIONS = sections(GUIDES, GUIDE_GROUPS, "", "other");
 // Le chiavi delle note sono «sviluppo/<nome>»; l'indice per sviluppatori è «sviluppo».
-const DEV_SECTIONS = sections(DEVDOCS, DEV_GROUPS.map(([id, keys]) => [id, keys.map((k) => (k === "sviluppo" ? k : "sviluppo/" + k))]), "", "d_other");
+const DEV_SECTIONS = sections(DEVDOCS, DEV_GROUPS.map(([id, keys]) => [id, keys.map((k) => (k === "development" ? k : "development/" + k))]), "", "d_other");
 
 
 // Guide pratiche: capitoli in italiano sotto documentazione/guide/, in inglese sotto en/documentation/guides/.
@@ -533,7 +533,7 @@ ${body}
         </ul></div>
         <div><h2>${esc(F.docs)}</h2><ul>
           <li><a href="${url(P[here].docs)}">${esc(F.guides)}</a></li>
-          ${docs.has("operativo") ? `<li><a href="${docUrl("operativo")}" lang="it">${esc(F.ops)}</a></li>` : ""}
+          ${docs.has("operations") ? `<li><a href="${docUrl("operations")}" lang="it">${esc(F.ops)}</a></li>` : ""}
         </ul></div>
         <div><h2>${esc(F.project)}</h2><ul>
           <li><a href="${REPO}" rel="noopener">${esc(F.code)}</a></li>
@@ -587,8 +587,8 @@ function homePage(L) {
       </div>
       <div class="wrap hero-stage">
         <div class="stage">
-          ${win("roadmap-scuro", H.shotBack, "w-back", "regia.azienda.it/roadmap", true)}
-          ${win("richieste", H.shotFront, "w-front", "regia.azienda.it/richieste", true)}
+          ${win("roadmap-dark", H.shotBack, "w-back", "regia.azienda.it/roadmap", true)}
+          ${win("requests", H.shotFront, "w-front", "regia.azienda.it/richieste", true)}
           <p class="callout c1" aria-hidden="true"><i class="bg-demand"></i>${esc(H.callouts[0])}</p>
           <p class="callout c2" aria-hidden="true"><i class="bg-grc"></i>${esc(H.callouts[1])}</p>
           <p class="callout c3" aria-hidden="true"><i class="bg-budget"></i>${esc(H.callouts[2])}</p>
@@ -784,8 +784,8 @@ const NAV_LABEL = {
   "ai-mcp": "Collegare un client MCP",
   rilasci: "Rilasci e certificazione",
   "devsecops-github": "Connettore GitHub",
-  "sviluppo/knowledge-blocchi": "Knowledge: editor a blocchi",
-  "sviluppo/ai": "Intelligenza artificiale",
+  "development/knowledge-blocchi": "Knowledge: editor a blocchi",
+  "development/ai": "Intelligenza artificiale",
   sviluppo: "Indice per sviluppatori",
 };
 // Doppioni dentro lo stesso elenco (guide o note): lì si usa il titolo senza la parentesi finale.
@@ -797,7 +797,7 @@ const dupsOf = (list) => {
 const DUP_GUIDES = dupsOf(GUIDES), DUP_DEV = dupsOf(DEVDOCS);
 function navTitle(d) {
   if (NAV_LABEL[d.key]) return NAV_LABEL[d.key];
-  const dev = d.key === "sviluppo" || d.key.startsWith("sviluppo/");
+  const dev = d.key === "development" || d.key.startsWith("development/");
   return (dev ? DUP_DEV : DUP_GUIDES).has(shortTitle(d.title)) ? d.title.replace(/\s\(.*\)$/, "") : shortTitle(d.title);
 }
 
@@ -806,7 +806,7 @@ function navTitle(d) {
 function docNav(currentKey, L = it) {
   const D = L.docsIndex;
   const isHands = isHandsOn(currentKey);
-  const isDev = currentKey === "sviluppo" || currentKey.startsWith("sviluppo/");
+  const isDev = currentKey === "development" || currentKey.startsWith("development/");
   const item = (d) => {
     const s = navTitle(d);
     return `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}${s !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(s)}</a></li>`;
@@ -820,7 +820,7 @@ function docNav(currentKey, L = it) {
   const tabs = [
     HANDS[L.lang].length ? tab(isHands, D.handsShort, idx + (L.lang === "en" ? "#hands-on" : "#guide-pratiche")) : "",
     tab(!isHands && !isDev, D.guides, idx + "#guide"),
-    tab(isDev, D.devShort, docUrl("sviluppo")),
+    tab(isDev, D.devShort, docUrl("development")),
   ].join("");
   return `<nav class="docs-nav" aria-label="${esc(D.nav)}">
       <details open id="docs-menu"><summary>${esc(D.nav)}</summary>
@@ -849,7 +849,7 @@ function docPage(doc) {
   const L = hands && handsLang(doc.key) === "en" ? en : it;
   // Il titolo va nella fascia in alto: si toglie il primo h1 del documento.
   const html = renderDoc(doc).replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "");
-  const isDev = doc.key === "sviluppo" || doc.key.startsWith("sviluppo/");
+  const isDev = doc.key === "development" || doc.key.startsWith("development/");
   const crumbs = `<p class="crumbs"><a href="${url(P[L.lang].docs)}">${esc(L.docsIndex.nav)}</a> / ${esc(hands ? L.docsIndex.handsOn : isDev ? L.docsIndex.dev : L.docsIndex.guides)}</p>`;
   const m = hands ? "demand" : docModule(doc.key);
   let pager = "";
@@ -893,8 +893,8 @@ function docsIndexPage(L) {
   const toc = (secs, fn, cls) => `<div class="doc-toc ${cls}"${lang}>${secs.map((g) => `<section><h3>${esc(D.groups[g.id])}</h3><ul>${g.docs.map(fn).join("")}</ul></section>`).join("")}</div>`;
   const start = [
     { href: url(P[L.lang].install), title: L.nav.install, text: D.startInstall },
-    { href: docUrl("novita"), title: D.startNewsTitle, text: D.startNews },
-    { href: docUrl("operativo"), title: D.startOpsTitle, text: D.startOps },
+    { href: docUrl("whats-new"), title: D.startNewsTitle, text: D.startNews },
+    { href: docUrl("operations"), title: D.startOpsTitle, text: D.startOps },
   ].map((c) => `<li><a href="${c.href}"><strong>${esc(c.title)}</strong><span>${esc(c.text)}</span></a></li>`).join("");
   const chapter = (d) => {
     const cover = d.cover ? resolveHref(d.cover, d.key) : { kind: "none" };
@@ -918,8 +918,8 @@ function docsIndexPage(L) {
       <p class="muted">${esc(D.guidesText)}</p>
       ${toc(GUIDE_SECTIONS, guide, "doc-toc-guides")}
       <h2 id="sviluppatori" class="h-plain">${esc(D.dev)}</h2>
-      <p class="muted">${esc(D.devText)} <a href="${docUrl("sviluppo")}">${esc(D.devIndex)}</a></p>
-      ${toc(DEV_SECTIONS.map((g) => ({ ...g, docs: g.docs.filter((d) => d.key !== "sviluppo") })).filter((g) => g.docs.length), dev, "doc-toc-dev")}
+      <p class="muted">${esc(D.devText)} <a href="${docUrl("development")}">${esc(D.devIndex)}</a></p>
+      ${toc(DEV_SECTIONS.map((g) => ({ ...g, docs: g.docs.filter((d) => d.key !== "development") })).filter((g) => g.docs.length), dev, "doc-toc-dev")}
     </div></div>`;
   emit(P[L.lang].docs + "index.html", layout({ L, kind: "doc", path: P[L.lang].docs, title: D.title, description: D.description, body }));
 }

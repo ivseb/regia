@@ -194,7 +194,7 @@ func TestTestManagementRegression(t *testing.T) {
 	}
 	reqs := fakeai.Requests(fakeai.ModelFast)
 	last := reqs[len(reqs)-1]
-	if strings.Contains(last.System, "Storico paginato") || !strings.Contains(last.Messages[0].Text, `<dati origine="candidati">`) || !strings.Contains(last.Messages[0].Text, cHistory) {
+	if strings.Contains(last.System, "Storico paginato") || !strings.Contains(last.Messages[0].Text, `<data source="candidates">`) || !strings.Contains(last.Messages[0].Text, cHistory) {
 		t.Fatalf("messaggio al modello: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
 	if n := count(`select count(*) from ai_calls where feature = 'regression' and outcome = 'ok' and tier = 'fast'`); n != 1 {

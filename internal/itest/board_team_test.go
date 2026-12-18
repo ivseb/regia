@@ -168,12 +168,12 @@ func TestBoardTeam(t *testing.T) {
 		teamID = tm.(map[string]any)["id"].(string)
 	}
 	admin.do("POST", "/api/v1/work/spaces", map[string]any{"team_id": teamID, "model": "inesistente"}, http.StatusUnprocessableEntity)
-	sp := admin.do("POST", "/api/v1/work/spaces", map[string]any{"team_id": teamID, "model": "supporto"}, http.StatusCreated)
+	sp := admin.do("POST", "/api/v1/work/spaces", map[string]any{"team_id": teamID, "model": "support"}, http.StatusCreated)
 	nb := admin.do("GET", "/api/v1/work/spaces/"+sp["key"].(string)+"/board", nil, http.StatusOK)
 	if got := strings.Join(names(nb["columns"]), "|"); got != "Nuova|In lavorazione|In attesa del cliente|Risolta" {
 		t.Fatalf("modello Supporto: %s", got)
 	}
-	if s := nb["settings"].(map[string]any); s["sort"] != "due" || s["no_sprint"] != true || s["model"] != "supporto" {
+	if s := nb["settings"].(map[string]any); s["sort"] != "due" || s["no_sprint"] != true || s["model"] != "support" {
 		t.Fatalf("impostazioni del modello Supporto: %v", s)
 	}
 	// Il modello si può cambiare dopo: Scrum sulla stessa board, via anteprima, bozza e pubblicazione.

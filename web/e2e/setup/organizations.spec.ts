@@ -35,7 +35,7 @@ test("il superamministratore crea un'organizzazione, ci entra e vede come invita
   // Un identificativo già usato è rifiutato con il messaggio specifico.
   const dup = await page.request.post("/api/v1/platform/tenants", { data: { name: "Doppia", slug } });
   expect(dup.status()).toBe(409);
-  expect((await dup.json()).code).toBe("validation.organizzazioni.slug_taken");
+  expect((await dup.json()).code).toBe("validation.organizations.slug_taken");
 
   // «Entra» cambia organizzazione e porta a «Inizia da qui» (nella lingua scelta).
   await fatto.getByRole("button", { name: "Entra", exact: true }).click();

@@ -325,7 +325,7 @@ const kindOf = (q: Question): FactInfo["kind"] => {
 
 /** La domanda come «fatto» per il costruttore: le sue risposte possibili sono i valori suggeriti. */
 export function questionFact(q: Question): FactInfo {
-  const f: FactInfo = { key: q.key, name: q.label || q.key, kind: kindOf(q), source: "domanda" };
+  const f: FactInfo = { key: q.key, name: q.label || q.key, kind: kindOf(q), source: "question" };
   if (q.type === "single" || q.type === "multi") f.values = (q.options ?? []).map((o) => o.value);
   if (q.type === "matrix")
     f.values = (q.rows ?? []).flatMap((r) => (q.options ?? []).map((c) => `${r.value}.${c.value}`));

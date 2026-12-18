@@ -850,7 +850,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
           )}
           {r.can_edit && (
             <div className="flex flex-col gap-2 md:col-span-2">
-              <ActionLink nome="norma" oggetto={id} />
+              <ActionLink nome="regulation" oggetto={id} />
               {tenantNA ? (
                 <p className="m-0 text-[13px]">
                   {tr("governance.compliance.not_applicable_to_org", {

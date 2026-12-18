@@ -93,7 +93,7 @@ func TestProjectAssessments(t *testing.T) {
 	}
 	var audits int
 	if err := d.Owner.QueryRow(ctx, `select count(*) from audit_log a join tenants t on t.id = a.tenant_id
-		where t.slug = $1 and a.action = 'avvio.model.apply' and a.actor_member_id is null`, slug).Scan(&audits); err != nil || audits != 2 {
+		where t.slug = $1 and a.action = 'setup.model.apply' and a.actor_member_id is null`, slug).Scan(&audits); err != nil || audits != 2 {
 		t.Fatalf("audit di sistema: %d %v", audits, err)
 	}
 

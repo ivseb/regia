@@ -46,7 +46,7 @@ export default {
   "errors.validation.demand.reason_mandatory":
     "Write why the regulatory obligation changes: it moves the request in the ranking and stays in the history.",
   "errors.validation.demand.reason_after_approval": "The request is already approved: write why the estimate changes.",
-  "errors.validation.chi_approva.due_days": "The deadline goes from 0 (none) to {max} business days.",
+  "errors.validation.who_approves.due_days": "The deadline goes from 0 (none) to {max} business days.",
 
   "errors.validation.stakeholder_reason":
     "Say why you are changing or removing the role: the reason stays in the history.",
@@ -63,8 +63,8 @@ export default {
     "{type} {key} has no “{role}”: choose it in “More → Controlled document” before asking for approval.",
   "errors.validation.approval.role_unassignable":
     "{type} {key}: the step asks for “{role}”, which can't be assigned on a document. Whoever manages approvals can change the step in “Who approves”, for example by picking a group.",
-  "errors.validation.chi_approva.group_unknown": "Threshold {rule}, step {step}: the chosen group does not exist.",
-  "errors.validation.chi_approva.step_mode":
+  "errors.validation.who_approves.group_unknown": "Threshold {rule}, step {step}: the chosen group does not exist.",
+  "errors.validation.who_approves.step_mode":
     "Threshold {rule}, step {step}: choose whether everyone must sign or one is enough.",
 
   "errors.validation.budget.ask_approved": "The budget is already approved: there is no need to ask finance for it.",

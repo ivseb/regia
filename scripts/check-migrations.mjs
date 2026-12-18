@@ -14,9 +14,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+// La base accorpata supera il limite predefinito di 1 MB dell'uscita di git show.
+const MAX_BUFFER = 64 << 20;
+
 const root = new URL("..", import.meta.url).pathname;
 const dir = join(root, "migrations");
-const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: MAX_BUFFER });
 
 let base = process.argv[2];
 if (!base) {
@@ -29,7 +32,11 @@ if (!base) {
 }
 
 const show = (path) =>
-  execFileSync("git", ["show", `${base}:${path}`], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
+  execFileSync("git", ["show", `${base}:${path}`], {
+    cwd: root,
+    stdio: ["ignore", "pipe", "ignore"],
+    maxBuffer: MAX_BUFFER,
+  });
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 const parseSquashed = (text) =>
   new Map(

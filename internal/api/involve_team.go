@@ -102,13 +102,13 @@ var errInvolveDry = errors.New("anteprima")
 
 func init() {
 	i18n.Register(map[string]i18n.Msg{
-		"coinvolgi.review.name":     {It: "Parere {team}", En: "{team} opinion"},
-		"coinvolgi.review.section":  {It: "Parere del team {team}", En: "{team} team opinion"},
-		"coinvolgi.review.accept":   {It: "La richiesta è accettabile per il team?", En: "Is the request acceptable for the team?"},
-		"coinvolgi.review.notes":    {It: "Note, condizioni e prescrizioni", En: "Notes, conditions and prescriptions"},
-		"coinvolgi.review.template": {It: "Questionario del parere: {team}", En: "Opinion questionnaire: {team}"},
-		"coinvolgi.rule.name":       {It: "Coinvolgi il team {team}", En: "Involve the {team} team"},
-		"coinvolgi.notes":           {It: "Procedura «Coinvolgi un team»: {team}", En: "\"Involve a team\" wizard: {team}"},
+		"involve.review.name":     {It: "Parere {team}", En: "{team} opinion"},
+		"involve.review.section":  {It: "Parere del team {team}", En: "{team} team opinion"},
+		"involve.review.accept":   {It: "La richiesta è accettabile per il team?", En: "Is the request acceptable for the team?"},
+		"involve.review.notes":    {It: "Note, condizioni e prescrizioni", En: "Notes, conditions and prescriptions"},
+		"involve.review.template": {It: "Questionario del parere: {team}", En: "Opinion questionnaire: {team}"},
+		"involve.rule.name":       {It: "Coinvolgi il team {team}", En: "Involve the {team} team"},
+		"involve.notes":           {It: "Procedura «Coinvolgi un team»: {team}", En: "\"Involve a team\" wizard: {team}"},
 	})
 }
 
@@ -194,7 +194,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, engine.ErrForbidden
 	}
 	if !in.Review && !in.Work {
-		return nil, engine.InvalidCode("validation.coinvolgi.nothing", "review", "scegli cosa fa il team: un parere, del lavoro o tutti e due")
+		return nil, engine.InvalidCode("validation.involve.nothing", "review", "scegli cosa fa il team: un parere, del lavoro o tutti e due")
 	}
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin, "element.read", "element.write")
@@ -207,18 +207,18 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if pi.TypeKey != architecture.RequestType {
-		return nil, engine.InvalidCode("validation.coinvolgi.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
+		return nil, engine.InvalidCode("validation.involve.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
 	}
 	if pi.Draft != nil {
-		return nil, engine.InvalidCode("validation.coinvolgi.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.involve.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if pi.Current == nil {
-		return nil, engine.InvalidCode("validation.coinvolgi.no_version", "process", "il processo non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.involve.no_version", "process", "il processo non ha una versione pubblicata")
 	}
 	on := "create"
 	if ph := strings.TrimSpace(in.Phase); ph != "" {
 		if !slices.ContainsFunc(pi.Current.Phases, func(x engine.Phase) bool { return x.Name == ph }) {
-			return nil, engine.InvalidParams("validation.coinvolgi.phase_unknown", "phase", map[string]any{"phase": ph}, "la fase %q non esiste nel processo", ph)
+			return nil, engine.InvalidParams("validation.involve.phase_unknown", "phase", map[string]any{"phase": ph}, "la fase %q non esiste nel processo", ph)
 		}
 		on = "enter:" + ph
 		res.Rule.Phase = ph
@@ -245,7 +245,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		teamID, teamName, leadID = team.ID, team.Name, team.LeadID
 	case strings.TrimSpace(in.NewTeam) != "":
 		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
-			return nil, engine.InvalidCode("validation.coinvolgi.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
+			return nil, engine.InvalidCode("validation.involve.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
 		}
 		id, err := s.arch.CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: in.NewTeam})
 		if err != nil {
@@ -284,15 +284,15 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	ruleKey, err := freeKey("coinvolgi_"+slug, func(k string) (bool, error) {
+	ruleKey, err := freeKey("involve_"+slug, func(k string) (bool, error) {
 		return slices.ContainsFunc(w.Rules, func(x engine.Rule) bool { return x.Key == k }), nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	rule := engine.Rule{Key: ruleKey, Name: i18n.T(lang, "coinvolgi.rule.name", i18n.P{"team": teamName}), On: on, When: res.Rule.When, Actions: actions}
+	rule := engine.Rule{Key: ruleKey, Name: i18n.T(lang, "involve.rule.name", i18n.P{"team": teamName}), On: on, When: res.Rule.When, Actions: actions}
 	w.Rules = append(w.Rules, rule)
-	notes := i18n.T(lang, "coinvolgi.notes", i18n.P{"team": teamName})
+	notes := i18n.T(lang, "involve.notes", i18n.P{"team": teamName})
 	def, _ := json.Marshal(w)
 	if _, err := s.eng.SaveDraft(ctx, tx, adm, pi.Key, def, notes); err != nil {
 		return nil, err
@@ -312,7 +312,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if res.Review != nil {
 		payload["review_type"] = res.Review.TypeKey
 	}
-	err = audit.Append(ctx, tx, audit.Event{Action: "coinvolgi.apply", EntityType: "process", EntityID: pi.ID,
+	err = audit.Append(ctx, tx, audit.Event{Action: "involve.apply", EntityType: "process", EntityID: pi.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
 	return res, err
 }
@@ -361,14 +361,14 @@ func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	tp := i18n.P{"team": teamName}
-	def := reviews.Definition{Name: i18n.T(lang, "coinvolgi.review.template", tp), Sections: []reviews.Section{{
-		Key: "parere", Title: i18n.T(lang, "coinvolgi.review.section", tp),
+	def := reviews.Definition{Name: i18n.T(lang, "involve.review.template", tp), Sections: []reviews.Section{{
+		Key: "parere", Title: i18n.T(lang, "involve.review.section", tp),
 		Questions: []reviews.Question{
-			{Key: "accettabile", Label: i18n.T(lang, "coinvolgi.review.accept"), Type: reviews.QYesNo, Required: true},
-			{Key: "note", Label: i18n.T(lang, "coinvolgi.review.notes"), Type: reviews.QText, Multiline: true},
+			{Key: "accettabile", Label: i18n.T(lang, "involve.review.accept"), Type: reviews.QYesNo, Required: true},
+			{Key: "note", Label: i18n.T(lang, "involve.review.notes"), Type: reviews.QText, Multiline: true},
 		}}}}
 	raw, _ := json.Marshal(def)
-	if _, err := s.reviews.SaveTemplateDraft(ctx, tx, actor, rv.TemplateKey, raw, i18n.T(lang, "coinvolgi.notes", tp)); err != nil {
+	if _, err := s.reviews.SaveTemplateDraft(ctx, tx, actor, rv.TemplateKey, raw, i18n.T(lang, "involve.notes", tp)); err != nil {
 		return nil, err
 	}
 	if _, err := s.reviews.PublishTemplate(ctx, tx, actor, rv.TemplateKey, ""); err != nil {
@@ -378,7 +378,7 @@ func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if rv.TypeKey, err = freeKey("parere_"+slug, exists("review_types")); err != nil {
 		return nil, err
 	}
-	rv.TypeName = i18n.T(lang, "coinvolgi.review.name", tp)
+	rv.TypeName = i18n.T(lang, "involve.review.name", tp)
 	scope := "request"
 	_, err = s.reviews.CreateType(ctx, tx, actor, reviews.TypeInput{Key: rv.TypeKey, Name: &rv.TypeName, Team: &teamKey, Scope: &scope,
 		TemplateKey: &rv.TemplateKey, Mandatory: &rv.Mandatory})

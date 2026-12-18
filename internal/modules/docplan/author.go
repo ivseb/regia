@@ -220,17 +220,17 @@ func (s *Service) AuthorSend(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	pageID := pg.Doc.Key
 	if !pg.Doc.Controlled {
-		return nil, engine.InvalidCode("validation.pianodoc.author_no_review", "ref", "il documento non ha approvatori: non va in revisione, si segna completato")
+		return nil, engine.InvalidCode("validation.docplan.author_no_review", "ref", "il documento non ha approvatori: non va in revisione, si segna completato")
 	}
 	if pg.Review == nil {
-		return nil, engine.InvalidCode("validation.pianodoc.author_not_draft", "ref", "il documento si manda in revisione dalla bozza")
+		return nil, engine.InvalidCode("validation.docplan.author_not_draft", "ref", "il documento si manda in revisione dalla bozza")
 	}
 	if len(pg.Blocked) > 0 {
 		why := strings.Join(pg.Blocked, "; ")
-		return nil, engine.InvalidParams("validation.pianodoc.author_blocked", "ref", map[string]any{"reasons": why}, "non si può ancora mandare in revisione: %s", why)
+		return nil, engine.InvalidParams("validation.docplan.author_blocked", "ref", map[string]any{"reasons": why}, "non si può ancora mandare in revisione: %s", why)
 	}
 	if pg.Doc.Version < 2 {
-		return nil, engine.InvalidCode("validation.pianodoc.author_no_version", "ref", "scrivi e salva almeno una versione del testo prima di mandarlo in revisione")
+		return nil, engine.InvalidCode("validation.docplan.author_no_version", "ref", "scrivi e salva almeno una versione del testo prima di mandarlo in revisione")
 	}
 	sys := authorActor(actor)
 	el, err := s.eng.Get(ctx, tx, sys, pageID)

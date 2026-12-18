@@ -15,6 +15,7 @@ import {
   laws,
   liveApps,
   packet,
+  NARRATIVE_FIELD,
   plainText,
   readBrief,
   readPacket,
@@ -469,7 +470,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     ]
       .filter(Boolean)
       .join(" · ");
-  const fieldLabel = (key: Draft["fields"][number]["key"]) => target(key)?.name ?? t(`work.br.${key}`);
+  const fieldLabel = (key: Draft["fields"][number]["key"]) => target(NARRATIVE_FIELD[key])?.name ?? t(`work.br.${key}`);
   const list = (key: "requirements" | "questions", rows: Requirement[]) =>
     rows.length > 0 && (
       <div>
@@ -543,7 +544,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     const value = (notes[field.key] ?? field.text).trim();
     if (!value) continue;
     const cited = value + " (" + t("work.br.source", { id: field.ref }) + ")";
-    if (target(field.key)) extra[field.key] = cited;
+    if (target(NARRATIVE_FIELD[field.key])) extra[NARRATIVE_FIELD[field.key]] = cited;
     else fallback.push(fieldLabel(field.key) + " · " + cited);
   }
   const requirements = describe("requirements");
@@ -687,7 +688,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                   <div className="pl-6">
                     {picked.has(f.key) ? (
                       <label>
-                        {t("work.br.to", { name: target(f.key)?.name ?? t("work.br.summary") })}
+                        {t("work.br.to", { name: target(NARRATIVE_FIELD[f.key])?.name ?? t("work.br.summary") })}
                         <textarea
                           className="field mt-1 min-h-20"
                           maxLength={500}

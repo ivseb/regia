@@ -124,8 +124,8 @@ func TestProcessEditorMeta(t *testing.T) {
 		t.Fatalf("politica dell'approvazione: %v", m["policies"])
 	}
 	f := facts(m)
-	for key, src := range map[string]string{"state": "base", "type": "base", "estimate_max": "modulo", "impacts_to_estimate": "modulo",
-		"role.sponsor": "ruolo"} {
+	for key, src := range map[string]string{"state": "base", "type": "base", "estimate_max": "module", "impacts_to_estimate": "module",
+		"role.sponsor": "role"} {
 		if f[key] == nil || f[key]["source"] != src {
 			t.Fatalf("fatto %s (%s): %v", key, src, f[key])
 		}
@@ -176,7 +176,7 @@ func TestProcessEditorMeta(t *testing.T) {
 	if f["estimate_max"]["example"] != "120000" || !strings.Contains(f["driver"]["example"].(string), "normativo") {
 		t.Fatalf("esempi: %v %v", f["estimate_max"], f["driver"])
 	}
-	if f["role.demand_manager"]["source"] != "ruolo" {
+	if f["role.demand_manager"]["source"] != "role" {
 		t.Fatalf("ruolo assegnato dalla regola: %v", f["role.demand_manager"])
 	}
 

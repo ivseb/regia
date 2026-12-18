@@ -10,5 +10,5 @@ export default {
   "governance.team.modello.nessuno": "One column per phase",
   "governance.team.modello.scrum": "Sprints (Scrum)",
   "governance.team.modello.kanban": "Kanban, no sprints",
-  "governance.team.modello.supporto": "Support, by due date",
+  "governance.team.modello.support": "Support, by due date",
 } satisfies Translation<typeof it>;

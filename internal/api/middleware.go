@@ -81,7 +81,7 @@ func (s *Server) base(next http.Handler) http.Handler {
 
 		defer func() {
 			if v := recover(); v != nil {
-				s.log.Error("panic nella richiesta", "errore", v, "request_id", rid, "stack", string(debug.Stack()))
+				s.log.Error("panic nella richiesta", "error", v, "request_id", rid, "stack", string(debug.Stack()))
 				if sw.status == 0 {
 					writeProblem(sw, r, http.StatusInternalServerError, "internal", "errore interno")
 				}
@@ -91,8 +91,8 @@ func (s *Server) base(next http.Handler) http.Handler {
 				level = slog.LevelDebug
 			}
 			s.log.Log(ctx, level, "richiesta",
-				"metodo", r.Method, "percorso", r.URL.Path, "stato", sw.status,
-				"durata_ms", float64(time.Since(start).Microseconds())/1000, "byte", sw.bytes, "request_id", rid)
+				"method", r.Method, "path", r.URL.Path, "status", sw.status,
+				"duration_ms", float64(time.Since(start).Microseconds())/1000, "byte", sw.bytes, "request_id", rid)
 		}()
 
 		if !sameOrigin(r) {
@@ -175,7 +175,7 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 				}
 				r = r.WithContext(db.WithViewer(ctx, p.MemberID))
 			} else if err != auth.ErrNoSession {
-				s.log.Error("autenticazione", "errore", err, "request_id", requestID(r.Context()))
+				s.log.Error("autenticazione", "error", err, "request_id", requestID(r.Context()))
 				writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")
 				return
 			}
@@ -230,7 +230,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		return
 	}
 	if err != nil {
-		s.log.Error("autenticazione con token", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Error("autenticazione con token", "error", err, "request_id", requestID(r.Context()))
 		writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")
 		return
 	}

@@ -120,7 +120,7 @@ func TestScorecardAndRanking(t *testing.T) {
 	req := e.member("richiedente", tenant.MemberInput{MemberType: "requester", Roles: []string{"requester"}})
 
 	// Pacchetto di partenza: versione 1 pubblicata con cinque criteri.
-	sc := admin.do("GET", "/api/v1/scorecards/portafoglio", nil, http.StatusOK)
+	sc := admin.do("GET", "/api/v1/scorecards/portfolio", nil, http.StatusOK)
 	cur := sc["current"].(map[string]any)
 	if cur["version"].(float64) != 1 || len(cur["definition"].(map[string]any)["criteria"].([]any)) != 5 {
 		t.Fatalf("scorecard di partenza: %v", cur)
@@ -193,14 +193,14 @@ func TestScorecardAndRanking(t *testing.T) {
 	// Versioni: solo il governo del portafoglio modifica; la nuova versione non tocca i punteggi dati.
 	def := cur["definition"].(map[string]any)
 	def["criteria"].([]any)[3].(map[string]any)["weight"] = 35
-	dmU.do("PUT", "/api/v1/scorecards/portafoglio/draft", map[string]any{"definition": def}, http.StatusForbidden)
+	dmU.do("PUT", "/api/v1/scorecards/portfolio/draft", map[string]any{"definition": def}, http.StatusForbidden)
 	bad := map[string]any{"name": "x", "scorer_roles": []string{"inesistente"}, "criteria": []any{}}
-	admin.do("PUT", "/api/v1/scorecards/portafoglio/draft", map[string]any{"definition": bad}, http.StatusUnprocessableEntity)
-	dr := admin.do("PUT", "/api/v1/scorecards/portafoglio/draft", map[string]any{"definition": def, "notes": "il rischio pesa di più"}, http.StatusOK)
+	admin.do("PUT", "/api/v1/scorecards/portfolio/draft", map[string]any{"definition": bad}, http.StatusUnprocessableEntity)
+	dr := admin.do("PUT", "/api/v1/scorecards/portfolio/draft", map[string]any{"definition": def, "notes": "il rischio pesa di più"}, http.StatusOK)
 	if dr["draft"].(map[string]any)["version"].(float64) != 2 || dr["current"].(map[string]any)["version"].(float64) != 1 {
 		t.Fatalf("bozza: %v", dr)
 	}
-	pub := admin.do("POST", "/api/v1/scorecards/portafoglio/publish", map[string]any{"notes": ""}, http.StatusOK)
+	pub := admin.do("POST", "/api/v1/scorecards/portfolio/publish", map[string]any{"notes": ""}, http.StatusOK)
 	v2 := pub["current"].(map[string]any)["id"].(string)
 	if pub["current"].(map[string]any)["version"].(float64) != 2 || pub["draft"] != nil {
 		t.Fatalf("pubblicazione: %v", pub)
@@ -546,7 +546,7 @@ func TestGovernanceMeetings(t *testing.T) {
 	if n := len(oadmin.do("GET", "/api/v1/portfolio/ranking", nil, http.StatusOK)["items"].([]any)); n != 0 {
 		t.Fatalf("graduatoria di un altro tenant: %d righe", n)
 	}
-	if v := oadmin.do("GET", "/api/v1/scorecards/portafoglio", nil, http.StatusOK)["versions"].([]any); len(v) != 1 {
+	if v := oadmin.do("GET", "/api/v1/scorecards/portfolio", nil, http.StatusOK)["versions"].([]any); len(v) != 1 {
 		t.Fatalf("versioni della scorecard nell'altro tenant: %d", len(v))
 	}
 	err := d.InTenant(ctx, other.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {

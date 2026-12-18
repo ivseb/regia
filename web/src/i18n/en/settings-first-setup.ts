@@ -32,70 +32,70 @@ export default {
   "settings.avvio.striscia.testo": "Start here: {done} of {total} steps done.",
   "settings.avvio.striscia.open": "Open",
 
-  "settings.avvio.step.organization.title": "Organization and language",
-  "settings.avvio.step.organization.text":
+  "settings.setup.step.organization.title": "Organization and language",
+  "settings.setup.step.organization.text":
     "Choose the organization's language: the names of types, phases and processes are created in it.",
-  "settings.avvio.step.organization.done": "The organization's language is chosen.",
-  "settings.avvio.step.organization.todo": "Not chosen yet: for now it is Italian.",
-  "settings.avvio.step.modules.title": "Modules chosen",
-  "settings.avvio.step.modules.text":
+  "settings.setup.step.organization.done": "The organization's language is chosen.",
+  "settings.setup.step.organization.todo": "Not chosen yet: for now it is Italian.",
+  "settings.setup.step.modules.title": "Modules chosen",
+  "settings.setup.step.modules.text":
     "Keep on only the parts of the product you use: the others disappear from menus and search.",
-  "settings.avvio.step.modules.done": "The modules have been chosen.",
-  "settings.avvio.step.modules.todo": "For now every module is on.",
-  "settings.avvio.step.people.title": "People invited",
-  "settings.avvio.step.people.text": "Invite your colleagues and give each one the right role.",
-  "settings.avvio.step.people.done": {
+  "settings.setup.step.modules.done": "The modules have been chosen.",
+  "settings.setup.step.modules.todo": "For now every module is on.",
+  "settings.setup.step.people.title": "People invited",
+  "settings.setup.step.people.text": "Invite your colleagues and give each one the right role.",
+  "settings.setup.step.people.done": {
     one: "{count} person besides you.",
     other: "{count} people besides you.",
   },
-  "settings.avvio.step.people.gaps": {
+  "settings.setup.step.people.gaps": {
     one: "{count} person besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
     other:
       "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
   },
-  "settings.avvio.step.people.todo": "For now it is just you.",
-  "settings.avvio.step.team.title": "Teams",
-  "settings.avvio.step.team.text": "Create the teams that do the work: each one has its own board.",
-  "settings.avvio.step.team.done": { one: "{count} team.", other: "{count} teams." },
-  "settings.avvio.step.team.todo": "No team: the board has nowhere to show the work.",
-  "settings.avvio.step.process.title": "Request process",
-  "settings.avvio.step.process.text":
+  "settings.setup.step.people.todo": "For now it is just you.",
+  "settings.setup.step.team.title": "Teams",
+  "settings.setup.step.team.text": "Create the teams that do the work: each one has its own board.",
+  "settings.setup.step.team.done": { one: "{count} team.", other: "{count} teams." },
+  "settings.setup.step.team.todo": "No team: the board has nowhere to show the work.",
+  "settings.setup.step.process.title": "Request process",
+  "settings.setup.step.process.text":
     "Look at the phases a request goes through to reach a decision and adapt them to the way you work.",
-  "settings.avvio.step.process.done": "The process has been adapted or confirmed.",
-  "settings.avvio.step.process.todo":
+  "settings.setup.step.process.done": "The process has been adapted or confirmed.",
+  "settings.setup.step.process.todo":
     "You are using the starting process: review it, adapt it or start from a template.",
-  "settings.avvio.step.bodies.title": "Governance bodies",
-  "settings.avvio.step.bodies.text": "The committees that decide: who sits on them and what they answer for.",
-  "settings.avvio.step.bodies.done": { one: "{count} governance body.", other: "{count} governance bodies." },
-  "settings.avvio.step.bodies.todo": "There is only the investment committee, with you in it.",
-  "settings.avvio.step.regulations.title": "Applicable regulations",
-  "settings.avvio.step.regulations.text":
+  "settings.setup.step.bodies.title": "Governance bodies",
+  "settings.setup.step.bodies.text": "The committees that decide: who sits on them and what they answer for.",
+  "settings.setup.step.bodies.done": { one: "{count} governance body.", other: "{count} governance bodies." },
+  "settings.setup.step.bodies.todo": "There is only the investment committee, with you in it.",
+  "settings.setup.step.regulations.title": "Applicable regulations",
+  "settings.setup.step.regulations.text":
     "Load the regulatory catalogs that concern you and decide which requirements apply to you.",
-  "settings.avvio.step.regulations.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
-  "settings.avvio.step.regulations.todo": "No regulation loaded.",
-  "settings.avvio.step.code.title": "Code and vulnerabilities",
-  "settings.avvio.step.code.text":
+  "settings.setup.step.regulations.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
+  "settings.setup.step.regulations.todo": "No regulation loaded.",
+  "settings.setup.step.code.title": "Code and vulnerabilities",
+  "settings.setup.step.code.text":
     "Connect GitHub, Gitea or GitLab: Regia reads releases and scans, and “Get vulnerabilities ready” tells you, application by application, what is missing.",
-  "settings.avvio.step.code.done": { one: "{count} code integration.", other: "{count} code integrations." },
-  "settings.avvio.step.code.todo": "No repository connected yet.",
-  "settings.avvio.step.request.title": "First request",
-  "settings.avvio.step.request.text": "Enter a real request to try the path from submission to decision.",
-  "settings.avvio.step.request.done": { one: "{count} request entered.", other: "{count} requests entered." },
-  "settings.avvio.step.request.todo": "No request yet.",
+  "settings.setup.step.code.done": { one: "{count} code integration.", other: "{count} code integrations." },
+  "settings.setup.step.code.todo": "No repository connected yet.",
+  "settings.setup.step.request.title": "First request",
+  "settings.setup.step.request.text": "Enter a real request to try the path from submission to decision.",
+  "settings.setup.step.request.done": { one: "{count} request entered.", other: "{count} requests entered." },
+  "settings.setup.step.request.todo": "No request yet.",
 
   "settings.avvio.modelli.intro":
     "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
-  "settings.avvio.modello.banca_assicurazione.nome": "Bank or insurer",
-  "settings.avvio.modello.banca_assicurazione.testo":
+  "settings.avvio.modello.bank_insurance.nome": "Bank or insurer",
+  "settings.avvio.modello.bank_insurance.testo":
     "DORA, NIS2, committees and IT risks. Uses compliance, DevSecOps and architecture together.",
   "settings.avvio.modello.software_house.nome": "Software house",
   "settings.avvio.modello.software_house.testo": "Product, releases and pipeline security. Available soon.",
-  "settings.avvio.modello.pmi.nome": "Small business",
-  "settings.avvio.modello.pmi.testo": "Few people and few processes: the minimum to get going. Available soon.",
-  "settings.avvio.modello.pa.nome": "Public administration",
-  "settings.avvio.modello.pa.testo": "AgID rules, procedures and transparency. Available soon.",
-  "settings.avvio.modello.consulente.nome": "Consultant or firm",
-  "settings.avvio.modello.consulente.testo": "Several clients, each with its own space. Available soon.",
+  "settings.avvio.modello.sme.nome": "Small business",
+  "settings.avvio.modello.sme.testo": "Few people and few processes: the minimum to get going. Available soon.",
+  "settings.avvio.modello.public_sector.nome": "Public administration",
+  "settings.avvio.modello.public_sector.testo": "AgID rules, procedures and transparency. Available soon.",
+  "settings.avvio.modello.consultant.nome": "Consultant or firm",
+  "settings.avvio.modello.consultant.testo": "Several clients, each with its own space. Available soon.",
   "settings.avvio.incoming": "Coming soon",
   "settings.avvio.applicato": "Applied",
   "settings.avvio.anteprima": "See what it creates",
@@ -119,8 +119,8 @@ export default {
   "settings.avvio.kind.catalog": "Regulatory catalogs",
   "settings.avvio.kind.review_type": "Review types",
   "settings.avvio.kind.version": "New process versions",
-  "settings.avvio.modello.demand_snello.nome": "Lean demand, reviews in the project",
-  "settings.avvio.modello.demand_snello.testo":
+  "settings.avvio.modello.lean_demand.nome": "Lean demand, reviews in the project",
+  "settings.avvio.modello.lean_demand.testo":
     "The request decides what to do and the budget with a rough estimate; security, architecture, privacy and compliance are reviewed on the project and on each application it touches. Publishes new process versions: requests already started stay on their path.",
   "settings.avvio.kind.setting": "Settings",
   "settings.avvio.kind.plan_template": "Plan templates",
@@ -131,8 +131,8 @@ export default {
   "settings.avvio.kind.waiver_class": "Waiver classes",
   "settings.avvio.kind.change_model": "Standard change models",
   "settings.avvio.kind.agenda": "Agenda windows",
-  "settings.avvio.modello.sdlc_regolato.nome": "Regulated SDLC",
-  "settings.avvio.modello.sdlc_regolato.testo":
+  "settings.avvio.modello.regulated_sdlc.nome": "Regulated SDLC",
+  "settings.avvio.modello.regulated_sdlc.testo":
     "Annual demand, reviews on the project, a document plan by project size, change and CAB only when needed, security by class. Sample content: import your own questionnaires and catalog.",
 
   "settings.avvio.applicato.intro":
@@ -177,9 +177,9 @@ export default {
   "settings.avvio.gate": "Checks",
   "settings.avvio.regola": "Rule",
   "settings.avvio.stato.starting": "starter content, to review",
-  "settings.avvio.step.starter":
+  "settings.setup.step.starter":
     "Starter content, to review: something is already there, brought by a template or created with the organisation, and nobody has looked at it yet.",
-  "settings.avvio.step.bodies.starter": {
+  "settings.setup.step.bodies.starter": {
     one: "Starter content, to review: {count} body, but nobody is in it apart from you.",
     other: "Starter content, to review: {count} bodies, but nobody is in them apart from you.",
   },
@@ -198,21 +198,21 @@ export default {
   "settings.avvio.riga.indietro": "Going back",
   "settings.avvio.indietro":
     "There is no “Undo” button: a template deletes and overwrites nothing, but what it creates stays. New objects can be archived or edited by hand; a changed process can be restored to the original from “What is applied”.",
-  "settings.avvio.modello.banca_assicurazione.cambia":
+  "settings.avvio.modello.bank_insurance.cambia":
     "Turns on compliance, DevSecOps and architecture, loads DORA and NIS2 (texts to be checked) and creates four committees: ICT risk, information security, architecture and change (CAB).",
-  "settings.avvio.modello.banca_assicurazione.somma":
+  "settings.avvio.modello.bank_insurance.somma":
     "It adds up with the others: what is already there stays as it is. It is the template for the sector's standards and committees; the development process comes with “Regulated SDLC”. The shared change committee (CAB) is not duplicated.",
-  "settings.avvio.modello.demand_snello.cambia":
+  "settings.avvio.modello.lean_demand.cambia":
     "Moves the security, architecture, privacy and compliance reviews from the request to the project, with new process versions: requests already started stay on their path.",
-  "settings.avvio.modello.demand_snello.somma":
+  "settings.avvio.modello.lean_demand.somma":
     "It is the base of “Regulated SDLC”, which includes it: you do not need both.",
-  "settings.avvio.modello.sdlc_regolato.cambia":
+  "settings.avvio.modello.regulated_sdlc.cambia":
     "Brings the complete regulated process: fields, requirements, questionnaires, document plan by size, release gates, waivers, change and CAB, with sample content to replace with your own.",
-  "settings.avvio.modello.sdlc_regolato.somma":
+  "settings.avvio.modello.regulated_sdlc.somma":
     "It includes “Lean demand”. “Bank or insurer” does not replace it: it adds the sector's standards and committees, and the two can be applied one after the other.",
-  "settings.avvio.modello.persona_sola.cambia":
+  "settings.avvio.modello.solo_person.cambia":
     "Creates a team, a kanban board and a To do, In progress, Done flow; turns off demand and compliance.",
-  "settings.avvio.modello.persona_sola.somma":
+  "settings.avvio.modello.solo_person.somma":
     "It is for people working alone: it turns off modules other templates turn on, so it does not add up with them.",
   "settings.avvio.conferma.titolo": "Apply “{name}”?",
   "settings.avvio.conferma.testo":

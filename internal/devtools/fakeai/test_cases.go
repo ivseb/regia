@@ -45,7 +45,7 @@ func testCasesRules(text string) Step {
 			})
 		}
 	}
-	for _, m := range tcBugRe.FindAllStringSubmatch(bl["collegati"], -1) {
+	for _, m := range tcBugRe.FindAllStringSubmatch(bl["linked"], -1) {
 		add("Regressione "+m[1]+": "+m[2], "Il bug "+m[1]+" non deve ripresentarsi.", "medium", []map[string]string{
 			{"action": "Ripeti i passi del bug " + m[1], "expected": "Il difetto non si presenta", "data": ""},
 		})
@@ -57,7 +57,7 @@ func testCasesRules(text string) Step {
 			})
 		}
 	}
-	if m := tcExistingRe.FindStringSubmatch(bl["casi_esistenti"]); m != nil {
+	if m := tcExistingRe.FindStringSubmatch(bl["existing_cases"]); m != nil {
 		add(strings.ToUpper(m[2]), "Doppione di un caso esistente.", "high", []map[string]string{{"action": "Ripeti", "expected": "Uguale", "data": ""}})
 	}
 	add("Caso senza passi", "Da scartare.", "low", []map[string]string{})

@@ -6,7 +6,7 @@ Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una f
 - Pacchetto `internal/modules/demandproject`:
   - `demandproject.go`: `Apply`, i passi, le trasformazioni dei processi (`RequestDefinition`, `ProjectDefinition`) e il modello di pagina del BR;
   - `tranche.go`: accende il «budget a tranche».
-- Chi lo chiama: `internal/api/setup_models.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_progetto` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
+- Chi lo chiama: `internal/api/setup_models.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_project` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
 - Rotte (`internal/api/setup.go`, tutte per `tenant.admin`): `GET /api/v1/setup/models`, `GET|POST /setup/models/{key}` (anteprima e applicazione), `GET /setup/applied`, `GET /setup/applied/processes/{key}` (anteprima del ripristino).
 - Il resto del giro vive altrove: la nascita del progetto dalla richiesta in portafoglio e lo sblocco a tranche del budget sono in `internal/modules/projects` (`FactStartedProjects`, `FactOpenProjects`, `EnsureTranches`, `ActionRegisterInPortfolio`); il congelamento della richiesta in `internal/modules/demand` (`EnsureFreeze`, `AskFields`).
 - Web: `web/src/pages/Setup.tsx`; testi `web/src/i18n/{it,en}/settings-first-setup.ts` e correlati.
@@ -15,15 +15,15 @@ Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una f
 Tutto è configurazione; il codice dei moduli non conosce i nomi delle fasi né dei ruoli: li riconosce dal significato (`engine.Meaning*`) e dalle capacità del ruolo.
 
 `Apply` esegue nove passi, in quest'ordine, tutti idempotenti («crea se manca, non tocca ciò che c'è»):
-1. **Ruoli:** `pmo_progetto` («PMO di progetto», ruolo unico, pianifica e gestisce i documenti, nominato dagli organi di governo esistenti e da `investment_committee`) e `area_pm` («PM d'area»). Il PMO si aggiunge ai ruoli proposti sul progetto.
+1. **Ruoli:** `project_pmo` («PMO di progetto», ruolo unico, pianifica e gestisce i documenti, nominato dagli organi di governo esistenti e da `investment_committee`) e `area_pm` («PM d'area»). Il PMO si aggiunge ai ruoli proposti sul progetto.
 2. **Campi «cosa si chiede»** sul tipo richiesta (`demand.AskFields`), in markdown.
 3. **Campo «Dimensione del progetto»**, con la chiave e i valori del processo regolato (`regolato.SizeField`), se manca.
 4. **Politica di approvazione** «Approvazione dello stage-gate (verifica del budget)» sulla fase «Verifica del budget». È la gemella di quella della fase di approvazione di oggi (stesse soglie e approvatori) con gli esiti sul nuovo percorso; se manca ne nasce una con lo sponsor.
 5. **Processo della richiesta** (`demand_standard`).
 6. **Processo del progetto** (`project_standard`).
-7. **Piano documentale:** modello di pagina `br_requisiti_business`, spazio `PROG` («Documenti dei progetti») e riga `requisiti_business` del piano (autore `business_owner`, approvano `pmo_progetto` o `project_manager`).
-8. **Congelamento** della richiesta in portafoglio (`richiesta_ferma_in_portafoglio`): si cambia solo il budget.
-9. **Budget a tranche** (`budget_a_tranche`): il budget approvato di un progetto si sblocca a mano, un importo alla volta.
+7. **Piano documentale:** modello di pagina `br_business_requirements`, spazio `PROG` («Documenti dei progetti») e riga `requisiti_business` del piano (autore `business_owner`, approvano `project_pmo` o `project_manager`).
+8. **Congelamento** della richiesta in portafoglio (`request_frozen_in_portfolio`): si cambia solo il budget.
+9. **Budget a tranche** (`budget_tranches`): il budget approvato di un progetto si sblocca a mano, un importo alla volta.
 
 I passi 8 e 9 sono impostazioni: se l'organizzazione non le ha mai scelte si accendono; chi le ha spente non le ritrova accese riapplicando.
 
@@ -38,7 +38,7 @@ I passi 8 e 9 sono impostazioni: se l'organizzazione non le ha mai scelte si acc
 **Regole di processo aggiunte:** `dp_progetto_annullato` (richiesta torna a chi governa la domanda), `dp_valuta_<tipo>` (entrando in pianificazione si aprono le valutazioni dei work package, con la condizione propria: criticità alta o critica per la `security_review_wp`, dati personali o particolari per la `application_dpia`), `dp_registra_in_portafoglio` (il progetto senza richiesta entra nel portafoglio all'esecuzione). Dalla richiesta si tolgono i cancelli e le regole che chiedono valutazioni tecniche: stanno sul progetto.
 
 ## Regole
-- **Il processo si riconosce dal significato.** `RequestDefinition` chiede fasi con i significati bozza, inviata, valutazione, approvazione, approvata, esecuzione e una fase «done»; altrimenti il processo è lasciato com'è e il motivo va in `Result.Skipped`. Le fasi del percorso principale senza significato né rinomina sono tolte dal percorso e i loro passaggi cadono.
+- **Il processo si riconosce dal significato.** `RequestDefinition` chiede fasi con i significati `draft`, `submitted`, `assessment`, `approval`, `approved`, `execution` e una fase «done»; altrimenti il processo è lasciato com'è e il motivo va in `Result.Skipped`. Le fasi del percorso principale senza significato né rinomina sono tolte dal percorso e i loro passaggi cadono.
 - **Prima applicazione:** richieste e progetti già avviati restano sulla versione con cui sono partiti.
 - **Riapplicazione:** si riconosce dalla fase marcatore («In portafoglio» per la richiesta, «Disegno» per il progetto). Si aggiungono solo i cancelli e i passi che il modello ha preso dopo, e chi è ancora in corsa passa alla versione corretta; chi ha finito resta dov'è.
 - **Bozza aperta:** se il processo ha una bozza non pubblicata non si tocca (`Skipped`).

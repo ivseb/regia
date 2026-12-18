@@ -51,7 +51,7 @@ export function Requests() {
     pathVisible(me.data, "/portal");
   // «Inviata» e «presa in carico» le dichiara il processo (significato della fase), non il nome.
   const submittedPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "inviata")?.name;
-  const takenPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "presa_in_carico")?.name;
+  const takenPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "taken_on")?.name;
   const isSubmitted = (el: Element) => !!submittedPhase && el.state === submittedPhase;
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
@@ -94,7 +94,7 @@ export function Requests() {
   return (
     <>
       <ElementList
-        config={LISTS.richieste}
+        config={LISTS.requests}
         search={search}
         onSearch={(s) => navigate({ search: { ...s, sel: s.sel ?? (s.v === search.v ? sel : undefined) } })}
         selection={canWrite ? { ids: selection.sel, onChange: (ids) => selection.set([...ids]) } : undefined}

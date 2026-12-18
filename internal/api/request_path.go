@@ -217,7 +217,7 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		return nil, err
 	}
 	if el.TypeKey != "business_request" && el.TypeKey != "impact" {
-		return nil, engine.InvalidCode("validation.percorso.of_request", "ref", "il percorso è di una richiesta o di un impatto")
+		return nil, engine.InvalidCode("validation.request_path.of_request", "ref", "il percorso è di una richiesta o di un impatto")
 	}
 	off, err := s.modulesOff(ctx, p.TenantID)
 	if err != nil {

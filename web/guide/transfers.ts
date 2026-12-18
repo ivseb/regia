@@ -65,7 +65,7 @@ export async function pulisciSpazio(admin: APIRequestContext, spazio: string | n
     }
     for (const it of b.items ?? []) await annulla(it.id);
     for (const [id] of Object.entries(b.epics ?? {})) await annulla(id);
-    const bo = await call<any>(admin, "GET", `/api/v1/work/spaces/${spazio}/board?sprint=tutti`);
+    const bo = await call<any>(admin, "GET", `/api/v1/work/spaces/${spazio}/board?sprint=all`);
     for (const c of bo.cards ?? []) await annulla(c.id);
   }
 }

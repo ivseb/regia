@@ -321,7 +321,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   const me = useMe().data;
   const [open, setOpen] = useState(false);
   const plan = useQuery({
-    queryKey: ["pianodoc", "page", page],
+    queryKey: ["docplan", "page", page],
     enabled: moduleOn(useMe().data, "projects"),
     queryFn: () => plandocApi.print(page),
     staleTime: 60_000,

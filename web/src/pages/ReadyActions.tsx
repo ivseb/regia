@@ -246,12 +246,12 @@ function DemandForm({ search, onBody }: FormProps) {
   useBody(onBody, body, valid);
   return (
     <>
-      <Row label={t("settings.azioniPronte.domanda.questionario")}>
+      <Row label={t("settings.azioniPronte.question.questionario")}>
         {templates.length === 0 && !cfg.isPending ? (
-          <p className="m-0 text-muted">{t("settings.azioniPronte.domanda.nessuno")}</p>
+          <p className="m-0 text-muted">{t("settings.azioniPronte.question.nessuno")}</p>
         ) : (
           <OptionSelect
-            aria-label={t("settings.azioniPronte.domanda.questionario")}
+            aria-label={t("settings.azioniPronte.question.questionario")}
             value={tpl}
             onChange={(v) => {
               setTpl(v);
@@ -264,52 +264,52 @@ function DemandForm({ search, onBody }: FormProps) {
       </Row>
       {draft && (
         <p className="m-0 text-danger" role="alert">
-          {t("settings.azioniPronte.domanda.bozza")}
+          {t("settings.azioniPronte.question.bozza")}
         </p>
       )}
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1">{t("settings.azioniPronte.domanda.cosa")}</legend>
+        <legend className="label mb-1">{t("settings.azioniPronte.question.cosa")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="domanda-mode" checked={mode === "add"} onChange={() => setMode("add")} />
-          {t("settings.azioniPronte.domanda.add")}
+          {t("settings.azioniPronte.question.add")}
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="domanda-mode" checked={mode === "remove"} onChange={() => setMode("remove")} />
-          {t("settings.azioniPronte.domanda.drop")}
+          {t("settings.azioniPronte.question.drop")}
         </label>
       </fieldset>
       {mode === "add" ? (
         <>
-          <Row label={t("settings.azioniPronte.domanda.testo")}>
+          <Row label={t("settings.azioniPronte.question.testo")}>
             <input
               className="field"
-              aria-label={t("settings.azioniPronte.domanda.testo")}
+              aria-label={t("settings.azioniPronte.question.testo")}
               value={label}
               maxLength={300}
               onChange={(e) => setLabel(e.target.value)}
             />
           </Row>
-          <Row label={t("settings.azioniPronte.domanda.tipo")}>
+          <Row label={t("settings.azioniPronte.question.tipo")}>
             <OptionSelect
-              aria-label={t("settings.azioniPronte.domanda.tipo")}
+              aria-label={t("settings.azioniPronte.question.tipo")}
               value={type}
               onChange={setType}
               options={[
-                { value: "yes_no", label: t("settings.azioniPronte.domanda.tipo.yes_no") },
-                { value: "text", label: t("settings.azioniPronte.domanda.tipo.text") },
-                { value: "single", label: t("settings.azioniPronte.domanda.tipo.single") },
+                { value: "yes_no", label: t("settings.azioniPronte.question.tipo.yes_no") },
+                { value: "text", label: t("settings.azioniPronte.question.tipo.text") },
+                { value: "single", label: t("settings.azioniPronte.question.tipo.single") },
               ]}
             />
           </Row>
           {type === "single" && (
             <Row
-              label={t("settings.azioniPronte.domanda.choices")}
-              hint={t("settings.azioniPronte.domanda.choicesHelp")}
+              label={t("settings.azioniPronte.question.choices")}
+              hint={t("settings.azioniPronte.question.choicesHelp")}
             >
               <textarea
                 className="field"
                 rows={4}
-                aria-label={t("settings.azioniPronte.domanda.choices")}
+                aria-label={t("settings.azioniPronte.question.choices")}
                 value={options}
                 onChange={(e) => setOptions(e.target.value)}
               />
@@ -317,24 +317,24 @@ function DemandForm({ search, onBody }: FormProps) {
           )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-            {t("settings.azioniPronte.domanda.obbligatoria")}
+            {t("settings.azioniPronte.question.obbligatoria")}
           </label>
           {sections.length > 1 && (
-            <Row label={t("settings.azioniPronte.domanda.sezione")}>
+            <Row label={t("settings.azioniPronte.question.sezione")}>
               <OptionSelect
-                aria-label={t("settings.azioniPronte.domanda.sezione")}
+                aria-label={t("settings.azioniPronte.question.sezione")}
                 value={section}
                 onChange={setSection}
-                noneLabel={t("settings.azioniPronte.domanda.lastSection")}
+                noneLabel={t("settings.azioniPronte.question.lastSection")}
                 options={sections.map((s) => ({ value: s.key, label: s.title }))}
               />
             </Row>
           )}
         </>
       ) : (
-        <Row label={t("settings.azioniPronte.domanda.quale")}>
+        <Row label={t("settings.azioniPronte.question.quale")}>
           <OptionSelect
-            aria-label={t("settings.azioniPronte.domanda.quale")}
+            aria-label={t("settings.azioniPronte.question.quale")}
             value={question}
             onChange={setQuestion}
             options={sections.flatMap((s) =>
@@ -403,17 +403,17 @@ function CampoForm({ search, onBody }: FormProps) {
   return (
     <>
       <ProcessRow p={p} />
-      <Row label={t("settings.azioniPronte.campo.fase")} hint={t("settings.azioniPronte.campo.stageHelp")}>
+      <Row label={t("settings.azioniPronte.field.fase")} hint={t("settings.azioniPronte.field.stageHelp")}>
         <OptionSelect
-          aria-label={t("settings.azioniPronte.campo.fase")}
+          aria-label={t("settings.azioniPronte.field.fase")}
           value={phase}
           onChange={setPhase}
           options={p.phases.map((x) => ({ value: x.name, label: x.name }))}
         />
       </Row>
-      <Row label={t("settings.azioniPronte.campo.campo")}>
+      <Row label={t("settings.azioniPronte.field.campo")}>
         <OptionSelect
-          aria-label={t("settings.azioniPronte.campo.campo")}
+          aria-label={t("settings.azioniPronte.field.campo")}
           value={field}
           onChange={setField}
           options={fields.map((f) => ({ value: f.key, label: f.name }))}
@@ -437,26 +437,26 @@ function BackForm({ search, onBody }: FormProps) {
   return (
     <>
       <ProcessRow p={p} />
-      <Row label={t("settings.azioniPronte.indietro.da")}>
+      <Row label={t("settings.azioniPronte.back.da")}>
         <OptionSelect
-          aria-label={t("settings.azioniPronte.indietro.da")}
+          aria-label={t("settings.azioniPronte.back.da")}
           value={from}
           onChange={setFrom}
           options={phaseOpts}
         />
       </Row>
-      <Row label={t("settings.azioniPronte.indietro.a")}>
+      <Row label={t("settings.azioniPronte.back.a")}>
         <OptionSelect
-          aria-label={t("settings.azioniPronte.indietro.a")}
+          aria-label={t("settings.azioniPronte.back.a")}
           value={to}
           onChange={setTo}
           options={phaseOpts.filter((o) => o.value !== from)}
         />
       </Row>
       <fieldset className="m-0 flex max-w-[460px] flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1">{t("settings.azioniPronte.indietro.chi")}</legend>
+        <legend className="label mb-1">{t("settings.azioniPronte.back.chi")}</legend>
         <span className="text-[13px] text-muted">
-          {t(roles.length === 0 ? "settings.azioniPronte.indietro.anyone" : "settings.azioniPronte.indietro.onlyRoles")}
+          {t(roles.length === 0 ? "settings.azioniPronte.back.anyone" : "settings.azioniPronte.back.onlyRoles")}
         </span>
         {(p.meta.data?.roles ?? []).map((r) => (
           <label key={r.key} className="flex min-h-11 items-center gap-2 md:min-h-0">
@@ -548,7 +548,7 @@ function NormaForm({ search, onBody }: FormProps) {
   return (
     <>
       {preset ? (
-        <Row label={t("settings.azioniPronte.norma.norma")}>
+        <Row label={t("settings.azioniPronte.regulation.norma")}>
           {one.isPending ? (
             <Loading className="m-0 text-muted" />
           ) : (
@@ -560,9 +560,9 @@ function NormaForm({ search, onBody }: FormProps) {
         </Row>
       ) : (
         <>
-          <Row label={t("settings.azioniPronte.norma.normativa")}>
+          <Row label={t("settings.azioniPronte.regulation.normativa")}>
             <OptionSelect
-              aria-label={t("settings.azioniPronte.norma.normativa")}
+              aria-label={t("settings.azioniPronte.regulation.normativa")}
               value={fw}
               onChange={(v) => {
                 setFw(v);
@@ -571,9 +571,9 @@ function NormaForm({ search, onBody }: FormProps) {
               options={frameworks.map((f) => ({ value: f.key, label: f.name }))}
             />
           </Row>
-          <Row label={t("settings.azioniPronte.norma.requisito")}>
+          <Row label={t("settings.azioniPronte.regulation.requisito")}>
             <OptionSelect
-              aria-label={t("settings.azioniPronte.norma.requisito")}
+              aria-label={t("settings.azioniPronte.regulation.requisito")}
               value={req}
               onChange={setReq}
               options={(cov.data?.items ?? [])
@@ -583,10 +583,10 @@ function NormaForm({ search, onBody }: FormProps) {
           </Row>
         </>
       )}
-      <Row label={t("settings.azioniPronte.norma.applicazione")}>
+      <Row label={t("settings.azioniPronte.regulation.applicazione")}>
         <EntitySelect
           kind="application"
-          aria-label={t("settings.azioniPronte.norma.applicazione")}
+          aria-label={t("settings.azioniPronte.regulation.applicazione")}
           value={app}
           onChange={setApp}
         />
@@ -596,9 +596,9 @@ function NormaForm({ search, onBody }: FormProps) {
 }
 
 const FORMS: Record<ActionName, (p: FormProps) => ReactNode> = {
-  domanda: DemandForm,
-  campo: CampoForm,
-  indietro: BackForm,
+  question: DemandForm,
+  field: CampoForm,
+  back: BackForm,
   sla: SlaForm,
-  norma: NormaForm,
+  regulation: NormaForm,
 };

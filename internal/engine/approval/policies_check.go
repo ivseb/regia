@@ -23,7 +23,7 @@ const (
 // processi del tipo (vuote se il tipo non ha processi o la politica vale per tutti i tipi).
 func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []string, p *Policy) error {
 	if len(p.Rules) == 0 || len(p.Rules) > maxPolicyRules {
-		return engine.InvalidParams("validation.chi_approva.rules_count", "rules", map[string]any{"max": maxPolicyRules},
+		return engine.InvalidParams("validation.who_approves.rules_count", "rules", map[string]any{"max": maxPolicyRules},
 			"servono da 1 a %d soglie", maxPolicyRules)
 	}
 	if err := checkIf(sum, p.Rules); err != nil {
@@ -36,38 +36,38 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 		risk := w.RiskLTE != nil || w.RiskGT != nil
 		switch {
 		case sum.Thresholds == ThresholdRisk && amount:
-			return engine.InvalidParams("validation.chi_approva.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdRisk},
+			return engine.InvalidParams("validation.who_approves.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdRisk},
 				"soglia %d: qui le soglie sono sul livello di rischio, non sull'importo", n)
 		case sum.Thresholds == ThresholdAmount && risk:
-			return engine.InvalidParams("validation.chi_approva.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdAmount},
+			return engine.InvalidParams("validation.who_approves.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdAmount},
 				"soglia %d: qui le soglie sono sull'importo, non sul rischio", n)
 		}
 		if (w.AmountLTE != nil && w.AmountGT != nil && *w.AmountLTE <= *w.AmountGT) ||
 			(w.RiskLTE != nil && w.RiskGT != nil && *w.RiskLTE <= *w.RiskGT) ||
 			(w.AmountLTE != nil && *w.AmountLTE < 0) || (w.AmountGT != nil && *w.AmountGT < 0) {
-			return engine.InvalidParams("validation.chi_approva.threshold_empty", "rules", map[string]any{"rule": n},
+			return engine.InvalidParams("validation.who_approves.threshold_empty", "rules", map[string]any{"rule": n},
 				"soglia %d: nessun valore la soddisfa", n)
 		}
 		if sum.NeedsSteps && len(r.Steps) == 0 {
-			return engine.InvalidParams("validation.chi_approva.no_steps", "rules", map[string]any{"rule": n},
+			return engine.InvalidParams("validation.who_approves.no_steps", "rules", map[string]any{"rule": n},
 				"soglia %d: serve almeno un passo di approvazione", n)
 		}
 		if len(r.Steps) > maxPolicySteps {
-			return engine.InvalidParams("validation.chi_approva.too_many_steps", "rules", map[string]any{"rule": n, "max": maxPolicySteps},
+			return engine.InvalidParams("validation.who_approves.too_many_steps", "rules", map[string]any{"rule": n, "max": maxPolicySteps},
 				"soglia %d: al massimo %d passi", n, maxPolicySteps)
 		}
 		for j, st := range r.Steps {
 			if len(st.Approvers) == 0 || len(st.Approvers) > maxApprovers {
-				return engine.InvalidParams("validation.chi_approva.step_empty", "rules", map[string]any{"rule": n, "step": j + 1, "max": maxApprovers},
+				return engine.InvalidParams("validation.who_approves.step_empty", "rules", map[string]any{"rule": n, "step": j + 1, "max": maxApprovers},
 					"soglia %d, passo %d: da 1 a %d approvatori", n, j+1, maxApprovers)
 			}
 			if st.Mode != "" && st.Mode != ModeAll && st.Mode != ModeAny {
-				return engine.InvalidParams("validation.chi_approva.step_mode", "rules", map[string]any{"rule": n, "step": j + 1},
+				return engine.InvalidParams("validation.who_approves.step_mode", "rules", map[string]any{"rule": n, "step": j + 1},
 					"soglia %d, passo %d: scegli se devono firmare tutti o ne basta uno", n, j+1)
 			}
 			for _, a := range st.Approvers {
 				if st.Independent && (sum.Area != AreaProjectGate || st.Mode != ModeAny || a.Body != "") {
-					return engine.InvalidCode("validation.chi_approva.independent", "rules", "Per una verifica indipendente scegli un passo del piano con una firma tra persone, gruppi o incarichi.")
+					return engine.InvalidCode("validation.who_approves.independent", "rules", "Per una verifica indipendente scegli un passo del piano con una firma tra persone, gruppi o incarichi.")
 				}
 				if err := checkApprover(ctx, tx, n, j+1, a); err != nil {
 					return err
@@ -86,7 +86,7 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 			continue
 		}
 		if _, ok := hasPhase(phases, o.v); !ok {
-			return engine.InvalidParams("validation.chi_approva.outcome_phase", "outcomes", map[string]any{"outcome": o.k, "phase": o.v},
+			return engine.InvalidParams("validation.who_approves.outcome_phase", "outcomes", map[string]any{"outcome": o.k, "phase": o.v},
 				"la fase %q non esiste nel processo", o.v)
 		}
 	}
@@ -113,11 +113,11 @@ func checkIf(sum *PolicySummary, rules []Rule) error {
 		}
 		hasIf = true
 		if len([]rune(src)) > maxIfLen {
-			return engine.InvalidParams("validation.chi_approva.if_invalid", "rules", map[string]any{"rule": i + 1, "error": "troppo lunga"},
+			return engine.InvalidParams("validation.who_approves.if_invalid", "rules", map[string]any{"rule": i + 1, "error": "troppo lunga"},
 				"regola %d: la condizione è troppo lunga", i+1)
 		}
 		if _, err := engine.ParseCondition(src); err != nil {
-			return engine.InvalidParams("validation.chi_approva.if_invalid", "rules", map[string]any{"rule": i + 1, "error": err.Error()},
+			return engine.InvalidParams("validation.who_approves.if_invalid", "rules", map[string]any{"rule": i + 1, "error": err.Error()},
 				"regola %d: la condizione non è valida: %v", i+1, err)
 		}
 	}
@@ -126,23 +126,23 @@ func checkIf(sum *PolicySummary, rules []Rule) error {
 	}
 	if !hasIf {
 		if len(rules) > 1 || !rules[0].When.empty() {
-			return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+			return engine.InvalidCode("validation.who_approves.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
 		}
 		return nil
 	}
 	for i, r := range rules {
 		w := r.When
 		if w.AmountLTE != nil || w.AmountGT != nil || w.Driver != "" || w.RiskLTE != nil || w.RiskGT != nil {
-			return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+			return engine.InvalidCode("validation.who_approves.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
 		}
 		// Una regola senza condizione prima dell'ultima chiude la strada a quelle dopo.
 		if i < len(rules)-1 && strings.TrimSpace(w.If) == "" {
-			return engine.InvalidParams("validation.chi_approva.if_order", "rules", map[string]any{"rule": i + 2},
+			return engine.InvalidParams("validation.who_approves.if_order", "rules", map[string]any{"rule": i + 2},
 				"regola %d: non scatta mai, perché una regola senza condizione prima vale già per tutto", i+2)
 		}
 	}
 	if strings.TrimSpace(rules[len(rules)-1].When.If) != "" {
-		return engine.InvalidCode("validation.chi_approva.if_uncovered", "rules",
+		return engine.InvalidCode("validation.who_approves.if_uncovered", "rules",
 			"l'ultima regola deve valere per tutto il resto: toglile la condizione")
 	}
 	return nil
@@ -158,7 +158,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 		}
 	}
 	if n != 1 {
-		return engine.InvalidParams("validation.chi_approva.approver_choice", "rules", map[string]any{"rule": rule, "step": step},
+		return engine.InvalidParams("validation.who_approves.approver_choice", "rules", map[string]any{"rule": rule, "step": step},
 			"soglia %d, passo %d: ogni approvatore è un ruolo, un organo, un gruppo o una persona", rule, step)
 	}
 	var ok bool
@@ -167,7 +167,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 	case a.Role != "":
 		err = tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", a.Role).Scan(&ok)
 		if err == nil && !ok {
-			return engine.InvalidParams("validation.chi_approva.role_unknown", "rules", map[string]any{"rule": rule, "step": step, "role": a.Role},
+			return engine.InvalidParams("validation.who_approves.role_unknown", "rules", map[string]any{"rule": rule, "step": step, "role": a.Role},
 				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)
 		}
 	case a.Body != "":
@@ -175,15 +175,15 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 		var n int
 		n, err = bodiesOf(ctx, tx, a.Body)
 		if err == nil && n == 0 && bodyByID(a.Body) {
-			return engine.InvalidParams("validation.chi_approva.body_gone", "rules", map[string]any{"rule": rule, "step": step},
+			return engine.InvalidParams("validation.who_approves.body_gone", "rules", map[string]any{"rule": rule, "step": step},
 				"soglia %d, passo %d: l'organo scelto è archiviato o non c'è più", rule, step)
 		}
 		if err == nil && n == 0 {
-			return engine.InvalidParams("validation.chi_approva.body_unknown", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body)},
+			return engine.InvalidParams("validation.who_approves.body_unknown", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body)},
 				"soglia %d, passo %d: nessun organo attivo %q", rule, step, bodyKindName(a.Body))
 		}
 		if err == nil && n > 1 {
-			return engine.InvalidParams("validation.chi_approva.body_ambiguous", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body), "count": n},
+			return engine.InvalidParams("validation.who_approves.body_ambiguous", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body), "count": n},
 				"soglia %d, passo %d: ci sono %d organi «%s», scegli quale decide", rule, step, n, bodyKindName(a.Body))
 		}
 	case a.Group != "":
@@ -192,13 +192,13 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 			err = tx.QueryRow(ctx, "select exists (select 1 from groups where id = $1::uuid)", a.Group).Scan(&ok)
 		}
 		if err == nil && !ok {
-			return engine.InvalidParams("validation.chi_approva.group_unknown", "rules", map[string]any{"rule": rule, "step": step},
+			return engine.InvalidParams("validation.who_approves.group_unknown", "rules", map[string]any{"rule": rule, "step": step},
 				"soglia %d, passo %d: il gruppo scelto non esiste", rule, step)
 		}
 	default:
 		err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)
 		if err == nil && !ok {
-			return engine.InvalidParams("validation.chi_approva.member_unknown", "rules", map[string]any{"rule": rule, "step": step},
+			return engine.InvalidParams("validation.who_approves.member_unknown", "rules", map[string]any{"rule": rule, "step": step},
 				"soglia %d, passo %d: la persona non c'è o non è attiva", rule, step)
 		}
 	}
@@ -275,19 +275,19 @@ func checkOrder(sum *PolicySummary, rules []Rule) error {
 			reach, unbounded = true, true
 		}
 		if !reach {
-			return engine.InvalidParams("validation.chi_approva.threshold_order", "rules", map[string]any{"rule": i + 1},
+			return engine.InvalidParams("validation.who_approves.threshold_order", "rules", map[string]any{"rule": i + 1},
 				"soglia %d: non scatta mai, perché le soglie prima coprono già i suoi valori (mettile in ordine crescente)", i+1)
 		}
 		seen = append(seen, span{lo, hi})
 	}
 	for _, v := range points {
 		if !covered(v) {
-			return engine.InvalidCode("validation.chi_approva.uncovered", "rules",
+			return engine.InvalidCode("validation.who_approves.uncovered", "rules",
 				"alcuni valori non hanno una soglia: l'ultima deve valere per tutto il resto («Oltre»)")
 		}
 	}
 	if sum.Area == AreaProcess && !unbounded {
-		return engine.InvalidCode("validation.chi_approva.uncovered", "rules",
+		return engine.InvalidCode("validation.who_approves.uncovered", "rules",
 			"alcuni valori non hanno una soglia: l'ultima deve valere per tutto il resto («Oltre»)")
 	}
 	return nil
@@ -321,7 +321,7 @@ func (s *Service) checkCommonFacts(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		for _, k := range cond.Keys() {
 			if !known[k] {
-				return engine.InvalidParams("validation.chi_approva.if_fact_not_common", "rules", map[string]any{"rule": i + 1, "fact": k},
+				return engine.InvalidParams("validation.who_approves.if_fact_not_common", "rules", map[string]any{"rule": i + 1, "fact": k},
 					"regola %d: il dato «%s» non c'è in tutti gli elementi su cui si decide: scegli tra i dati comuni", i+1, k)
 			}
 		}

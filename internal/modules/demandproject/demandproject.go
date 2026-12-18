@@ -31,7 +31,7 @@ import (
 )
 
 // ModelKey è la chiave del modello di avvio.
-const ModelKey = "demand_progetto"
+const ModelKey = "demand_project"
 
 // Nomi che il modello dà alle fasi, ai ruoli e agli oggetti che porta. Sono dati del modello, non del codice dei moduli.
 const (
@@ -49,13 +49,13 @@ const (
 	phaseDesign    = "Disegno"
 	phaseBusiness  = "In attesa del business"
 
-	roleProjectPMO = "pmo_progetto"
+	roleProjectPMO = "project_pmo"
 	roleAreaPM     = "area_pm"
 
-	settingFreeze = "richiesta_ferma_in_portafoglio"
+	settingFreeze = "request_frozen_in_portfolio"
 
 	planRowKey   = "business_requirements"
-	templateKey  = "br_requisiti_business"
+	templateKey  = "br_business_requirements"
 	notes        = "Dal demand al progetto"
 	policyName   = "Approvazione dello stage-gate (verifica del budget)"
 	costGateMsg  = "Il costo pianificato manca o supera il budget approvato della richiesta: stima le parti del progetto, poi riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"
@@ -77,7 +77,7 @@ const (
 	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
 	requestProc  = "demand_standard"
 	projectProc  = "project_standard"
-	defaultRowBy = "pmo_progetto,project_manager"
+	defaultRowBy = "project_pmo,project_manager"
 )
 
 // Deps sono i servizi che il modello chiama.
@@ -283,7 +283,7 @@ func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
 	if err != nil {
 		return err
 	}
-	res.add("approval_policy", "verifica_budget", policyName, !ok)
+	res.add("approval_policy", "budget_check", policyName, !ok)
 	if ok {
 		return nil
 	}
@@ -588,9 +588,9 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	w.Rules = withRule(rules,
 		engine.Rule{Key: "dp_crea_progetto", Name: "Dall'ingresso in portafoglio nasce il progetto", On: "enter:" + phasePortfolio,
 			Actions: []engine.Action{{Kind: projects.ActionCreateProject}}},
-		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:significato:" + engine.MeaningExecution,
+		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:meaning:" + engine.MeaningExecution,
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseRunning}}}},
-		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:categoria:done",
+		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:category:done",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
 	)
 	followProjectGate(w)
@@ -648,7 +648,7 @@ func cancelledProjectStep(w *engine.Workflow) bool {
 	}
 	if !slices.ContainsFunc(w.Rules, func(r engine.Rule) bool { return r.Key == ruleCancelled }) {
 		w.Rules = append(w.Rules, engine.Rule{Key: ruleCancelled, Name: "Annullato il progetto, la richiesta torna a chi governa la domanda",
-			On:      "linked:enter:categoria:cancelled",
+			On:      "linked:enter:category:cancelled",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseCancelled}}}})
 		changed = true
 	}

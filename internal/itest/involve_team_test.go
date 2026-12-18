@@ -107,7 +107,7 @@ func TestInvolveATeam(t *testing.T) {
 		t.Fatalf("conferma: %v", done)
 	}
 	proc := admin.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
-	if r := jsonString(obj(proc["current"])["rules"]); !strings.Contains(r, "coinvolgi_cloud_broker") || !strings.Contains(r, "create_impact") || !strings.Contains(r, "parere_cloud_broker") {
+	if r := jsonString(obj(proc["current"])["rules"]); !strings.Contains(r, "involve_cloud_broker") || !strings.Contains(r, "create_impact") || !strings.Contains(r, "parere_cloud_broker") {
 		t.Fatalf("regola non scritta: %s", r)
 	}
 	cfg := admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)
@@ -137,7 +137,7 @@ func TestInvolveATeam(t *testing.T) {
 
 	// Chi amministra i processi usa la procedura con un team che c'è già; un team nuovo no (serve
 	// anche il permesso di modificare l'architettura).
-	if e := pa.do("POST", "/api/v1/involve/preview", map[string]any{"new_team": "Legale", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity); e["code"] != "validation.coinvolgi.new_team_forbidden" {
+	if e := pa.do("POST", "/api/v1/involve/preview", map[string]any{"new_team": "Legale", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity); e["code"] != "validation.involve.new_team_forbidden" {
 		t.Fatalf("team nuovo senza architecture.write: %v", e)
 	}
 	var cloudID string

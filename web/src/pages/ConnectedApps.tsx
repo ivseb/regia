@@ -31,12 +31,12 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
 const PAGE_ERRORS: Record<string, Key> = {
   client: "oauth.consent.error.client",
   redirect: "oauth.consent.error.redirect",
-  spento: "oauth.consent.error.off",
-  troppe: "oauth.consent.error.tooMany",
-  richiesta: "oauth.consent.error.request",
+  disabled: "oauth.consent.error.off",
+  too_many: "oauth.consent.error.tooMany",
+  invalid_request: "oauth.consent.error.request",
 };
 
-// Motivo di una richiesta non valida (errore=richiesta&reason=…).
+// Motivo di una richiesta non valida (error=invalid_request&reason=…).
 const REQUEST_REASONS: Record<string, Key> = {
   pkce: "oauth.consent.motivo.pkce",
   invalid_scope: "oauth.consent.motivo.scope",
@@ -93,7 +93,7 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
       <Frame title={t("oauth.consent.errorTitle")}>
         <p role="alert" className="m-0 border-l-2 border-danger pl-3">
           {t(PAGE_ERRORS[error ?? ""] ?? "oauth.consent.error.missing")}
-          {error === "richiesta" && (
+          {error === "invalid_request" && (
             <span className="mt-1 block">{t(REQUEST_REASONS[reason ?? ""] ?? "oauth.consent.motivo.other")}</span>
           )}
         </p>

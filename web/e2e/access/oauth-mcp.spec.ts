@@ -164,7 +164,7 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     await page.goto(
       authorizeURL(baseURL!, challenge, "stato-4").replace("code_challenge_method=S256", "code_challenge_method=plain"),
     );
-    await expect(page).toHaveURL(/\/authorize\?error=richiesta&reason=pkce/);
+    await expect(page).toHaveURL(/\/authorize\?error=invalid_request&reason=pkce/);
     await expect(page.getByRole("alert")).toContainText("PKCE");
   });
 

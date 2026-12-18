@@ -260,9 +260,9 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
 function Panel({ k, d }: { k: string; d: Dash }) {
   const t = useT();
   switch (k) {
-    case "fasi":
+    case "phases":
       return <PhasesPanel d={d} />;
-    case "ritardi":
+    case "late":
       return (
         <Section title={t("work.dashboard.lateRequests")}>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -287,7 +287,7 @@ function Panel({ k, d }: { k: string; d: Dash }) {
           </div>
         </Section>
       );
-    case "normativi":
+    case "regulatory":
       return (
         <Section
           title={t("work.dashboard.regulatory")}
@@ -318,9 +318,9 @@ function Panel({ k, d }: { k: string; d: Dash }) {
       );
     case "budget":
       return <BudgetPanel d={d} />;
-    case "semafori":
+    case "rag":
       return <RagPanel d={d} />;
-    case "valutazioni":
+    case "reviews":
       return (
         <Section
           title={t("work.dashboard.reviewsLate")}
@@ -340,7 +340,7 @@ function Panel({ k, d }: { k: string; d: Dash }) {
           )}
         </Section>
       );
-    case "carico":
+    case "load":
       return <LoadPanel d={d} />;
     case "driver":
       return (
@@ -348,7 +348,7 @@ function Panel({ k, d }: { k: string; d: Dash }) {
           <Bars items={d.by_driver.map((s) => ({ key: s.key, label: s.label, n: s }))} module="arch" />
         </Section>
       );
-    case "unita":
+    case "units":
       return (
         <Section title={t("work.dashboard.byUnit")}>
           <Bars items={d.by_unit.map((s) => ({ key: s.key || "-", label: s.label, n: s }))} module="platform" />

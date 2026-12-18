@@ -38,7 +38,7 @@ test("etichette sulle card e board paginata con «Mostra altre»", async ({ page
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
+  await page.goto(`/delivery/board?space=${space}&sprint=all`);
   // I totali sono esatti, le card caricate sono le prime 50 della colonna.
   const todo = page.getByRole("group", { name: /^Da fare: \d+ element[io]$/ });
   await expect(todo).toHaveAccessibleName("Da fare: 50 elementi");

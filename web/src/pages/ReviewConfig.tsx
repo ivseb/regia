@@ -50,7 +50,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
           <>
             {cfg.data?.templates.some((x) => x.can_edit) && (
               <ActionLink
-                nome="domanda"
+                nome="question"
                 oggetto={tab === "models" ? template : undefined}
                 className="btn no-underline"
               />

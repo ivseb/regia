@@ -47,10 +47,10 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, false, 0, engine.ErrForbidden
 	}
 	if status != "pending" && status != "delivered" {
-		return nil, false, 0, engine.InvalidCode("validation.pianodoc.remind_status", "ref", "si sollecita solo un documento ancora da scrivere o da completare")
+		return nil, false, 0, engine.InvalidCode("validation.docplan.remind_status", "ref", "si sollecita solo un documento ancora da scrivere o da completare")
 	}
 	if pageID == nil || (authorMember == nil && authorGroup == nil) {
-		return nil, false, 0, engine.InvalidCode("validation.pianodoc.remind_no_author", "ref", "il documento non ha un autore da sollecitare: indicalo nelle persone del progetto")
+		return nil, false, 0, engine.InvalidCode("validation.docplan.remind_no_author", "ref", "il documento non ha un autore da sollecitare: indicalo nelle persone del progetto")
 	}
 	var already bool
 	if err := tx.QueryRow(ctx, `select coalesce(reminded_at > now() - make_interval(secs => $2), false) from ext_deliverable where element_id = $1`,
@@ -79,7 +79,7 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		if _, err := tx.Exec(ctx, `update ext_deliverable set reminded_at = now() where element_id = $1`, del.ID); err != nil {
 			return nil, false, 0, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.remind", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+		if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.remind", EntityType: projects.TypeDeliverable, EntityID: del.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 			return nil, false, 0, err
 		}

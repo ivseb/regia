@@ -385,7 +385,7 @@ func TestImportJiraCSV(t *testing.T) {
 		t.Fatalf("storia: %v", hist)
 	}
 	// La board dello spazio importato funziona.
-	admin.do("GET", "/api/v1/work/spaces/ACME/board?sprint=tutti", nil, http.StatusOK)
+	admin.do("GET", "/api/v1/work/spaces/ACME/board?sprint=all", nil, http.StatusOK)
 
 	// 6. Secondo import dello stesso export (un titolo cambiato) con il profilo: aggiorna, non duplica.
 	data2 := bytes.Replace(data, []byte("Profilo del cliente"), []byte("Profilo del cliente (rivisto)"), 1)

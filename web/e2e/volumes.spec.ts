@@ -27,7 +27,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await page.keyboard.type("SC-500");
   await expect(list.getByRole("option", { name: /SC-500/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/change/calendar?view=log&filter=conclusi");
+  await page.goto("/change/calendar?view=log&filter=closed");
   const entries = page.getByTestId("change-register");
   await expect(entries.getByRole("link")).toHaveCount(25);
   await entries.getByRole("button", { name: "Avanti" }).click();

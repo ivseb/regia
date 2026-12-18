@@ -6,7 +6,7 @@ import { expectNoHorizontalScroll, login, uniq } from "../fixtures";
 test("si duplica un modello di sistema: la chiave nasce dal nome e le fasi sono già quelle", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/settings/plan-templates");
-  const mod = page.getByTestId("pianodoc-modelli");
+  const mod = page.getByTestId("docplan-templates-list");
 
   // Una riga di spiegazione per ogni fase di un modello di sistema.
   const cascade = mod.getByRole("listitem").filter({ hasText: "A cascata" });

@@ -194,7 +194,7 @@ func TestRequirements(t *testing.T) {
 		t.Fatalf("requisiti per ambito: FE %d, REP %d, progetto %d", count("application", feKey), count("application", repKey), count("project", ""))
 	}
 	sum := obj(m["summary"])
-	if sum["requisiti"] != 13.0 || sum["requisiti_aperti"] != 13.0 || sum["pronto_al_rilascio"] != false {
+	if sum["requirements"] != 13.0 || sum["open_requirements"] != 13.0 || sum["release_ready"] != false {
 		t.Fatalf("riepilogo della richiesta: %v", sum)
 	}
 	// Un requisito di progetto ha una cella per ogni impatto.
@@ -621,18 +621,18 @@ func TestRequirements(t *testing.T) {
 		}
 		// Riepilogo: uguale, tranne l'elenco dei mancanti che nelle pagine si ferma ai primi 25 con il totale.
 		fs, ls := obj(full["summary"]), obj(last["summary"])
-		fm := list(fs["mancanti"])
+		fm := list(fs["missing"])
 		wantTot := len(fm)
-		gotTot := len(list(ls["mancanti"]))
-		if tot := int(num(ls["mancanti_totale"])); tot > 0 {
+		gotTot := len(list(ls["missing"]))
+		if tot := int(num(ls["missing_total"])); tot > 0 {
 			gotTot = tot
 		}
-		if gotTot != wantTot || len(list(ls["mancanti"])) != min(wantTot, 25) || jsonString(list(ls["mancanti"])) != jsonString(fm[:min(wantTot, 25)]) {
-			t.Fatalf("%q: mancanti %d (totale %d) contro %d: %v", filter, len(list(ls["mancanti"])), gotTot, wantTot, ls["mancanti"])
+		if gotTot != wantTot || len(list(ls["missing"])) != min(wantTot, 25) || jsonString(list(ls["missing"])) != jsonString(fm[:min(wantTot, 25)]) {
+			t.Fatalf("%q: mancanti %d (totale %d) contro %d: %v", filter, len(list(ls["missing"])), gotTot, wantTot, ls["missing"])
 		}
-		delete(fs, "mancanti")
-		delete(ls, "mancanti")
-		delete(ls, "mancanti_totale")
+		delete(fs, "missing")
+		delete(ls, "missing")
+		delete(ls, "missing_total")
 		if jsonString(fs) != jsonString(ls) {
 			t.Fatalf("%q: riepilogo diverso.\nintero: %s\npagine: %s", filter, jsonString(fs), jsonString(ls))
 		}
@@ -642,7 +642,7 @@ func TestRequirements(t *testing.T) {
 	lead.do("GET", "/api/v1/release-gate?application=FE&request="+brKey, nil, http.StatusForbidden)
 	tok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Pipeline", "scopes": []string{"release.read"}}, http.StatusCreated)["token"].(string)
 	g := bearerDo(t, srv.URL, tok, "GET", "/api/v1/release-gate?application=FE&request="+brKey, nil, http.StatusOK)
-	if g["allowed"] != false || len(list(g["reasons"])) != 1 || !strings.Contains(jsonString(g["reasons"]), "Fornitori ICT censiti") || len(list(obj(obj(list(g["impacts"])[0])["summary"])["mancanti"])) != 12 {
+	if g["allowed"] != false || len(list(g["reasons"])) != 1 || !strings.Contains(jsonString(g["reasons"]), "Fornitori ICT censiti") || len(list(obj(obj(list(g["impacts"])[0])["summary"])["missing"])) != 12 {
 		t.Fatalf("gate di FE: %v", g)
 	}
 	g = bearerDo(t, srv.URL, tok, "GET", "/api/v1/release-gate?application=rep&request="+strings.ToLower(brKey), nil, http.StatusOK)

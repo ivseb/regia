@@ -255,7 +255,7 @@ func checkPhase(ctx context.Context, s *Services, tx pgx.Tx, env Env, el *engine
 	for _, g := range tr.Gates {
 		// I campi obbligatori della fase possono arrivare con la stessa proposta: li controlla il
 		// motore alla conferma, dopo averli scritti.
-		if g.Passed || (len(x.Fields) > 0 && (g.Key == "campi" || g.Key == "campi_esito")) {
+		if g.Passed || (len(x.Fields) > 0 && (g.Key == "required_fields" || g.Key == "outcome_fields")) {
 			continue
 		}
 		blocked = append(blocked, g.Message)

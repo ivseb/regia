@@ -137,7 +137,7 @@ func TestCommitteesPreciseBody(t *testing.T) {
 	rules := c.obj(det["rules"])
 	ver := det["version"]
 	r := c.admin.doRaw("PUT", url, map[string]any{"version": ver, "rules": rules})
-	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "validation.chi_approva.body_ambiguous") {
+	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "validation.who_approves.body_ambiguous") {
 		t.Fatalf("salvataggio con il tipo ambiguo: %d %s", r.status, r.body)
 	}
 	// Si sceglie l'organo preciso.

@@ -117,7 +117,7 @@ func TestRequirementsOnProject(t *testing.T) {
 
 	m := admin.do("GET", "/api/v1/elements/"+pk+"/requirements", nil, http.StatusOK)
 	page := admin.do("GET", "/api/v1/elements/"+pk+"/requirements?limit=1", nil, http.StatusOK)
-	if len(list(page["rows"])) != 1 || page["more"] != true || page["total_rows"] != m["total_rows"] || obj(page["summary"])["requisiti"] != obj(m["summary"])["requisiti"] {
+	if len(list(page["rows"])) != 1 || page["more"] != true || page["total_rows"] != m["total_rows"] || obj(page["summary"])["requirements"] != obj(m["summary"])["requirements"] {
 		t.Fatal("il limite deve ridurre solo le righe del progetto e conservare i totali")
 	}
 	titles := map[string]int{}

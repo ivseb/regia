@@ -140,7 +140,7 @@ func TestDemandProjectModel(t *testing.T) {
 	for _, r := range list(admin.do("GET", "/api/v1/admin/stakeholder-roles", nil, http.StatusOK)["items"]) {
 		caps[obj(r)["key"].(string)] = obj(obj(r)["capabilities"])
 	}
-	if c := caps["pmo_progetto"]; c == nil || c["plans"] != true || c["single"] != true || c["manages_documents"] != true || !slices.Contains(list(c["appointed_by"]), any("body:investment_committee")) {
+	if c := caps["project_pmo"]; c == nil || c["plans"] != true || c["single"] != true || c["manages_documents"] != true || !slices.Contains(list(c["appointed_by"]), any("body:investment_committee")) {
 		t.Fatalf("ruolo del PMO di progetto: %v", c)
 	}
 	if c := caps["area_pm"]; c == nil || c["single"] == true || !slices.Contains(list(c["appointed_by"]), any("team_lead")) {
@@ -309,7 +309,7 @@ func TestDemandProjectModel(t *testing.T) {
 	}
 
 	// --- Chi nomina chi ----------------------------------------------------------------------------
-	base := "/api/v1/elements/" + pk + "/stakeholders/pmo_progetto"
+	base := "/api/v1/elements/" + pk + "/stakeholders/project_pmo"
 	r := estraneo.do("PUT", base, map[string]any{"member_id": pmo.member}, http.StatusUnprocessableEntity)
 	if r["code"] != "validation.stakeholders.not_appointer" {
 		t.Fatalf("un estraneo non nomina il PMO di progetto: %v", r)
@@ -320,7 +320,7 @@ func TestDemandProjectModel(t *testing.T) {
 	}
 	membro.do("PUT", base, map[string]any{"member_id": pmo.member}, http.StatusOK)
 	if n := count(`select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id::text = $1 and r.key = 'pmo_progetto' and sh.member_id::text = $2`, pid, pmo.member); n != 1 {
+		where sh.element_id::text = $1 and r.key = 'project_pmo' and sh.member_id::text = $2`, pid, pmo.member); n != 1 {
 		t.Fatalf("il PMO di progetto nominato dal membro dell'organo: %d", n)
 	}
 	// Il PM d'area lo nomina chi ha la responsabilità del team del work package, non un estraneo.
@@ -539,7 +539,7 @@ func TestDemandProjectModelAfterRegulated(t *testing.T) {
 	for _, r := range plan["rows"].([]any) {
 		if m := obj(r); m["key"] == "business_requirements" {
 			found = true
-			if m["approver_role"] != "pmo_progetto,project_manager" || m["template"] == "" {
+			if m["approver_role"] != "project_pmo,project_manager" || m["template"] == "" {
 				t.Fatalf("la riga dei requisiti di business dopo il regolato: %v", m)
 			}
 		}

@@ -14,9 +14,9 @@ export default {
   "errors.validation.governance.merge_kind": "Si riuniscono solo organi dello stesso tipo.",
   "errors.validation.approval.body_gone":
     "L'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva».",
-  "errors.validation.chi_approva.body_gone":
+  "errors.validation.who_approves.body_gone":
     "Soglia {rule}, passo {step}: l'organo scelto è archiviato o non c'è più. Scegline un altro.",
-  "errors.validation.chi_approva.body_ambiguous":
+  "errors.validation.who_approves.body_ambiguous":
     "Soglia {rule}, passo {step}: ci sono {count} organi «{body}». Scegli quale decide.",
   "errors.validation.approval.reopen_not_decided": "Questo passo non è stato deciso: non c'è niente da correggere.",
   "errors.validation.approval.reopen_later_decided":
@@ -95,22 +95,22 @@ export default {
     "Una persona del fornitore non riceve ruoli né gruppi: vede solo le applicazioni affidate al suo fornitore.",
 
   // Errori degli indicatori e del monitoraggio.
-  "errors.validation.indicatori.measure_required": "Scegli la misura.",
-  "errors.validation.indicatori.measure_unknown": "La misura «{measure}» non c'è nel catalogo di questa installazione.",
-  "errors.validation.indicatori.param_invalid": "Il valore del parametro «{param}» non è tra quelli ammessi.",
-  "errors.validation.indicatori.query_invalid": "La ricerca non è valida: {detail}",
-  "errors.validation.indicatori.key_taken": "Esiste già un indicatore con la chiave «{key}».",
-  "errors.validation.indicatori.key_fixed": "La chiave di un indicatore non si cambia.",
-  "errors.validation.indicatori.key_invalid":
+  "errors.validation.indicators.measure_required": "Scegli la misura.",
+  "errors.validation.indicators.measure_unknown": "La misura «{measure}» non c'è nel catalogo di questa installazione.",
+  "errors.validation.indicators.param_invalid": "Il valore del parametro «{param}» non è tra quelli ammessi.",
+  "errors.validation.indicators.query_invalid": "La ricerca non è valida: {detail}",
+  "errors.validation.indicators.key_taken": "Esiste già un indicatore con la chiave «{key}».",
+  "errors.validation.indicators.key_fixed": "La chiave di un indicatore non si cambia.",
+  "errors.validation.indicators.key_invalid":
     "La chiave usa minuscole, cifre e trattini bassi e comincia con una lettera.",
-  "errors.validation.indicatori.aggregate_invalid": "Scegli come si calcola: conteggio, rapporto, media o massimo.",
-  "errors.validation.indicatori.unit_invalid": "Scegli l'unità: percentuale, numero o giorni.",
-  "errors.validation.indicatori.period_invalid": "Scegli il periodo dell'indicatore.",
-  "errors.validation.indicatori.direction_invalid": "Dì se un valore più alto è meglio o peggio.",
-  "errors.validation.indicatori.denominator_required":
+  "errors.validation.indicators.aggregate_invalid": "Scegli come si calcola: conteggio, rapporto, media o massimo.",
+  "errors.validation.indicators.unit_invalid": "Scegli l'unità: percentuale, numero o giorni.",
+  "errors.validation.indicators.period_invalid": "Scegli il periodo dell'indicatore.",
+  "errors.validation.indicators.direction_invalid": "Dì se un valore più alto è meglio o peggio.",
+  "errors.validation.indicators.denominator_required":
     "Un rapporto ha bisogno di un denominatore: scegli la misura su cui dividere.",
-  "errors.validation.indicatori.breakdown_unsupported": "Questa misura non si può scomporre per un campo.",
-  "errors.validation.indicatori.threshold_range": "La soglia va da 0 a 1000.",
+  "errors.validation.indicators.breakdown_unsupported": "Questa misura non si può scomporre per un campo.",
+  "errors.validation.indicators.threshold_range": "La soglia va da 0 a 1000.",
 
   // Errori di validazione dei processi (Configurazione → Processi). Il code arriva dal server
   // (engine.InvalidCode); in italiano si mostra il dettaglio del server, qui c'è il testo per l'inglese.

@@ -275,7 +275,7 @@ film(F, async (s) => {
       const why = s.page.getByText(s.t("Reason or check required", "Motivo o verifica richiesta"), { exact: true });
       await mid(why);
       await s.spot(why);
-      await s.photo("-perimetro");
+      await s.photo("-scope");
     },
   );
   await s.step(

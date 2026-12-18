@@ -165,7 +165,7 @@ func (c *swrCache) serveMode(s *Server, w http.ResponseWriter, r *http.Request, 
 						return err
 					})
 					if err != nil {
-						s.log.Warn("rinnovo della vista in cache fallito", "errore", err)
+						s.log.Warn("rinnovo della vista in cache fallito", "error", err)
 					}
 				}()
 			}

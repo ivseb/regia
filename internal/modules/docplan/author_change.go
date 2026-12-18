@@ -18,7 +18,7 @@ import (
 func (s *Service) ChangeAuthor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, memberID, groupID string) (*View, error) {
 	memberID, groupID = strings.TrimSpace(memberID), strings.TrimSpace(groupID)
 	if (memberID == "") == (groupID == "") {
-		return nil, engine.InvalidCode("validation.pianodoc.author_one", "author", "scegli una persona oppure un gruppo")
+		return nil, engine.InvalidCode("validation.docplan.author_one", "author", "scegli una persona oppure un gruppo")
 	}
 	del, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -45,7 +45,7 @@ func (s *Service) ChangeAuthor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.ErrForbidden
 	}
 	if status != "pending" && status != "delivered" {
-		return nil, engine.InvalidCode("validation.pianodoc.author_status", "ref", "l'autore si cambia finché il documento non è approvato")
+		return nil, engine.InvalidCode("validation.docplan.author_status", "ref", "l'autore si cambia finché il documento non è approvato")
 	}
 	var name string
 	if memberID != "" {
@@ -61,15 +61,15 @@ func (s *Service) ChangeAuthor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 		if st != "active" {
-			return nil, engine.InvalidCode("validation.pianodoc.author_inactive", "member_id", "questa persona non è attiva: scegline un'altra")
+			return nil, engine.InvalidCode("validation.docplan.author_inactive", "member_id", "questa persona non è attiva: scegline un'altra")
 		}
 	} else {
 		if !engine.IsUUID(groupID) {
-			return nil, engine.InvalidCode("validation.pianodoc.author_group", "group_id", "gruppo inesistente")
+			return nil, engine.InvalidCode("validation.docplan.author_group", "group_id", "gruppo inesistente")
 		}
 		err := tx.QueryRow(ctx, "select name from groups where id = $1", groupID).Scan(&name)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidCode("validation.pianodoc.author_group", "group_id", "gruppo inesistente")
+			return nil, engine.InvalidCode("validation.docplan.author_group", "group_id", "gruppo inesistente")
 		}
 		if err != nil {
 			return nil, err
@@ -85,10 +85,10 @@ func (s *Service) ChangeAuthor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "pianodoc", "author", map[string]any{"document": del.Title, "author": name}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "docplan", "author", map[string]any{"document": del.Title, "author": name}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.author", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.author", EntityType: projects.TypeDeliverable, EntityID: del.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"member_id": memberID, "group_id": groupID}}); err != nil {
 		return nil, err

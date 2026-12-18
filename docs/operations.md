@@ -161,15 +161,15 @@ regia tenant create --data ./data --slug acme --name "ACME S.p.A." --admin-email
 Un modello di partenza si può applicare anche a un'organizzazione che lavora già, da riga di comando, senza password, come `tenant provision`:
 
 ```
-regia tenant apply-model --data ./data --slug acme --model demand_snello
+regia tenant apply-model --data ./data --slug acme --model lean_demand
 ```
 
-- `--model` è la chiave del modello: `demand_snello` («Demand snello, valutazioni nel progetto»), `demand_progetto` («Dal demand al progetto», vedi la guida dei progetti) o `banca_assicurazione`. Il modello «persona sola» ha i suoi passi e si applica solo da «Inizia da qui».
-- Non cancella niente. Crea ciò che manca (per `demand_snello` i quattro tipi di valutazione sul progetto e sui work package) e pubblica **nuove versioni** dei processi coinvolti: processo delle richieste, del progetto e del work package. I tipi di valutazione sulla richiesta restano.
+- `--model` è la chiave del modello: `lean_demand` («Demand snello, valutazioni nel progetto»), `demand_project` («Dal demand al progetto», vedi la guida dei progetti) o `bank_insurance`. Il modello «persona sola» ha i suoi passi e si applica solo da «Inizia da qui».
+- Non cancella niente. Crea ciò che manca (per `lean_demand` i quattro tipi di valutazione sul progetto e sui work package) e pubblica **nuove versioni** dei processi coinvolti: processo delle richieste, del progetto e del work package. I tipi di valutazione sulla richiesta restano.
 - Le richieste e i work package già avviati restano sulla versione con cui sono partiti. Le nuove partono dalla versione nuova.
 - Un processo con una bozza aperta non si tocca: il comando lo elenca fra quelli «lasciati com'erano». Pubblica o scarta la bozza e rilancia.
 - Rilanciare non crea doppioni né nuove versioni.
-- Nel registro di audit l'applicazione risulta fatta dal **sistema** (`avvio.model.apply`, con `cli: true`), come le nuove versioni dei processi.
+- Nel registro di audit l'applicazione risulta fatta dal **sistema** (`setup.model.apply`, con `cli: true`), come le nuove versioni dei processi.
 
 **Tornare indietro.** Le versioni precedenti restano nella storia del processo. In «Inizia da qui» → Cosa è applicato i tre processi risultano «modificati»: **Ripristina** li riporta alla versione di partenza, come nuova versione, dopo aver mostrato cosa cambia. I tipi di valutazione sul progetto si archiviano da Configurazione → Valutazioni. Dettagli in [Valutazioni](assessments.md) e in [development/project-assessments.md](development/project-assessments.md).
 

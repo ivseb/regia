@@ -183,7 +183,7 @@ func (s *Server) stAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			msg, ok := storyErrorText(err)
 			if !ok {
-				s.log.Warn("story dalla proposta dell'AI", "errore", err, "request_id", requestID(r.Context()))
+				s.log.Warn("story dalla proposta dell'AI", "error", err, "request_id", requestID(r.Context()))
 			}
 			d.Status, d.Error = "failed", msg
 			out.Failed = append(out.Failed, stAIFailed{ID: a.ID, Title: title, Error: msg})

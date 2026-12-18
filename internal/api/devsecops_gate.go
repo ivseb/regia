@@ -224,14 +224,14 @@ func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *
 		Reason   string `json:"reason"`
 		Hours    int    `json:"hours"`
 		// Senza decision: la simulazione da cui si chiede l'override (applicazione, ambiente, versione, change, istante).
-		Prova *gateBody `json:"prova"`
+		Test *gateBody `json:"test"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
-		if in.Decision == "" && in.Prova != nil {
-			input, err := in.Prova.testInput()
+		if in.Decision == "" && in.Test != nil {
+			input, err := in.Test.testInput()
 			if err != nil {
 				return nil, err
 			}

@@ -59,7 +59,7 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
   const dopo = await call(page.request, "GET", `/api/v1/processes/${key}`);
   expect(dopo.versions.length).toBe(before.versions.length + 1);
   const regola = (dopo.current.rules as { key: string; on: string; actions: { kind: string }[] }[]).find((r) =>
-    r.key.startsWith("coinvolgi_"),
+    r.key.startsWith("involve_"),
   )!;
   expect(regola.on).toBe("enter:Valutazione");
   expect(regola.actions.map((a) => a.kind)).toEqual(["open_review", "create_impact"]);

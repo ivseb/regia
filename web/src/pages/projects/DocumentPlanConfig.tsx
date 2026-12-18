@@ -87,7 +87,7 @@ const norm = (p: PlanPackage) =>
 function PlanForm() {
   const t = useT();
   const qc = useQueryClient();
-  const cfg = useQuery({ queryKey: ["pianodoc", "config"], queryFn: plandocApi.config });
+  const cfg = useQuery({ queryKey: ["docplan", "config"], queryFn: plandocApi.config });
   const roles = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const spaces = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, staleTime: 30_000 });
   // il gruppo si sceglie da una tendina (prima era testo libero, senza suggerimenti).
@@ -114,7 +114,7 @@ function PlanForm() {
   const ro = !!pkg && !pkg.can_edit;
   const sig = useDebounced(pkg ? norm(pkg) : "", 350);
   const preview = useQuery({
-    queryKey: ["pianodoc", "preview", sig],
+    queryKey: ["docplan", "preview", sig],
     queryFn: () => plandocApi.preview({ rows: pkg!.rows, settings: pkg!.settings }),
     enabled: dirty && !ro && !!pkg,
     retry: false,
@@ -128,8 +128,8 @@ function PlanForm() {
     },
     onSuccess: (x) => {
       setDone({ version: x.version ?? 0, existing: preview.data?.existing ?? 0 });
-      qc.setQueryData(["pianodoc", "config"], x);
-      void qc.invalidateQueries({ queryKey: ["pianodoc", "history"] });
+      qc.setQueryData(["docplan", "config"], x);
+      void qc.invalidateQueries({ queryKey: ["docplan", "history"] });
       setPkg(x);
       setOpen(null);
       setRestoredFrom(null);
@@ -142,7 +142,7 @@ function PlanForm() {
   const roleList = (roles.data?.available_roles ?? []).map((r, _i, all) =>
     all.filter((x) => x.name === r.name).length > 1 ? { ...r, name: `${r.name} (${r.key})` } : r,
   );
-  // Un ruolo può avere ripieghi («pmo_progetto,project_manager»: vale il primo che ha un titolare): si legge in fila.
+  // Un ruolo può avere ripieghi («project_pmo,project_manager»: vale il primo che ha un titolare): si legge in fila.
   const roleName = (k: string) =>
     k
       .split(",")
@@ -245,7 +245,7 @@ function PlanForm() {
   const filtered = needle !== "" || scope !== "all";
   const lines = !dirty ? [] : changeLines(preview.data?.changes ?? [], t);
   return (
-    <section className="flex flex-col gap-6" aria-label={t("docplan.config.title")} data-testid="pianodoc-config">
+    <section className="flex flex-col gap-6" aria-label={t("docplan.config.title")} data-testid="docplan-config">
       <div className="flex flex-wrap gap-6">
         <label className="flex flex-col gap-1">
           <span className="label">{t("docplan.settings.space")}</span>
@@ -293,7 +293,7 @@ function PlanForm() {
         {pkg.rows.length === 0 && (
           <EmptyState title={t("docplan.config.emptyTitle")} text={t("docplan.config.emptyText")} />
         )}
-        <datalist id="pianodoc-templates">
+        <datalist id="docplan-templates">
           {(tpls.data?.items ?? []).map((x) => (
             <option key={x.key} value={x.key}>
               {x.name}
@@ -329,7 +329,7 @@ function PlanForm() {
           </label>
         )}
         {pkg.rows.length > 0 && (
-          <table className="block w-full border-collapse text-[13px] xl:table" data-testid="pianodoc-tabella">
+          <table className="block w-full border-collapse text-[13px] xl:table" data-testid="docplan-table">
             <thead className="hidden xl:table-header-group">
               <tr>
                 <th scope="col" className="label border-b border-rule py-1.5 pr-3 text-left">
@@ -362,7 +362,7 @@ function PlanForm() {
                         pulsante; condizione e spostamenti si vedono aprendo la riga. */}
                     <tr
                       className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-b border-hair py-1.5 xl:table-row ${r.archived ? "text-muted" : ""}`}
-                      data-testid="pianodoc-row"
+                      data-testid="docplan-row"
                       data-open={isOpen}
                     >
                       <th
@@ -388,7 +388,7 @@ function PlanForm() {
                       </td>
                       <td
                         className="col-start-1 block align-top text-[12.5px] xl:table-cell xl:py-2 xl:pr-3 xl:text-[13px]"
-                        data-testid="pianodoc-firmano"
+                        data-testid="docplan-signers"
                       >
                         <span className="text-muted xl:hidden">{t("docplan.row.firma")} </span>
                         {who(r.approver_role, r.approver_group) || (
@@ -444,7 +444,7 @@ function PlanForm() {
                       </td>
                     </tr>
                     {isOpen && (
-                      <tr className="block border-b border-hair xl:table-row" data-testid="pianodoc-editor">
+                      <tr className="block border-b border-hair xl:table-row" data-testid="docplan-editor">
                         <td colSpan={6} className="block pb-4 xl:table-cell">
                           <div className="flex flex-col gap-3 border-l-2 border-accent pl-3 pt-2">
                             <div className="flex flex-wrap gap-3">
@@ -482,7 +482,7 @@ function PlanForm() {
                                 : t("docplan.row.approverHelp")}
                             </p>
                             {/* «Serve quando» si sceglie da tendine (dato, è / non è, valore); il testo scritto a mano resta accettato. */}
-                            <div data-testid="pianodoc-condizione">
+                            <div data-testid="docplan-condition">
                               {ro ? (
                                 <p className="m-0">
                                   {t("docplan.row.condition")}: {when(r.condition)}
@@ -508,7 +508,7 @@ function PlanForm() {
                                     <span className="label">{t("docplan.row.template")}</span>
                                     <input
                                       className="field font-mono"
-                                      list="pianodoc-templates"
+                                      list="docplan-templates"
                                       disabled={ro}
                                       value={r.template}
                                       onChange={(e) => setRow(i, { template: e.target.value })}
@@ -581,7 +581,7 @@ function PlanForm() {
         <section
           className="flex min-w-0 max-w-3xl flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3"
           aria-label={t("docplan.cambia.titolo")}
-          data-testid="pianodoc-cambia"
+          data-testid="docplan-change"
         >
           <h4 className="m-0 text-[13px] font-semibold">{t("docplan.cambia.titolo")}</h4>
           {preview.isFetching || sig !== norm(pkg) ? (
@@ -725,12 +725,12 @@ function History({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const h = useQuery({ queryKey: ["pianodoc", "history", version], queryFn: plandocApi.history, enabled: open });
+  const h = useQuery({ queryKey: ["docplan", "history", version], queryFn: plandocApi.history, enabled: open });
   return (
     <details
       className="max-w-3xl text-[12.5px]"
       onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
-      data-testid="pianodoc-storico"
+      data-testid="docplan-history"
     >
       <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">
         {t("docplan.storico.titolo")}
@@ -764,7 +764,7 @@ function History({
                       type="button"
                       className="inline-flex min-h-11 items-center text-accent underline md:min-h-0"
                       onClick={() => onRestore(v)}
-                      data-testid={`pianodoc-torna-v${v.version}`}
+                      data-testid={`docplan-back-v${v.version}`}
                     >
                       {t("docplan.storico.torna")}
                       <span className="sr-only"> {t("docplan.storico.versione", { n: v.version })}</span>

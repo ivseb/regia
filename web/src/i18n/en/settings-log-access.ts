@@ -90,7 +90,7 @@ export default {
   "settings.audit.action.plan.epic.unlink": "Epic detached from a work package",
   "settings.audit.action.plan.deliverable.update": "Supplier deliverable edited",
   "settings.audit.action.project.request_remove": "Request removed from a project",
-  "settings.audit.action.pianodoc.author": "Document plan author changed",
+  "settings.audit.action.docplan.author": "Document plan author changed",
 
   "settings.audit.action.element.stakeholder.set": "Role assigned on an element",
   "settings.audit.action.element.stakeholder.remove": "Role removed from an element",

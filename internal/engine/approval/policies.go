@@ -755,7 +755,7 @@ func (s *Service) prepare(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	normalize(&before)
 	normalize(next)
 	if next.DueDays < 0 || next.DueDays > maxDueDays {
-		return nil, Policy{}, engine.InvalidParams("validation.chi_approva.due_days", "due_days", map[string]any{"max": maxDueDays},
+		return nil, Policy{}, engine.InvalidParams("validation.who_approves.due_days", "due_days", map[string]any{"max": maxDueDays},
 			"la scadenza va da 0 (nessuna) a %d giorni lavorativi", maxDueDays)
 	}
 	if !sum.HasOutcomes {
@@ -862,7 +862,7 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, stage string, next Policy) (*PolicyDetail, error) {
 	name, ok := creatableStages[stage]
 	if !ok {
-		return nil, engine.InvalidParams("validation.chi_approva.stage_not_creatable", "stage", map[string]any{"stage": stage}, "la politica %q non si crea da qui", stage)
+		return nil, engine.InvalidParams("validation.who_approves.stage_not_creatable", "stage", map[string]any{"stage": stage}, "la politica %q non si crea da qui", stage)
 	}
 	scope, err := engine.LoadConfigScope(ctx, tx, actor)
 	if err != nil {

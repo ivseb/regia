@@ -139,7 +139,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "Elenchi", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Elenchi", level: 1 })).toBeVisible();
   await expect(page.getByTestId("elenchi").locator(":scope > li")).toHaveCount(7);
-  await page.locator('a[href="/lists/rischi"]').first().click();
+  await page.locator('a[href="/lists/risks"]').first().click();
   await expect(page).toHaveURL(/\/lists\/rischi/);
   await expect(nav.getByRole("link", { name: "Elenchi", exact: true })).toHaveAttribute("aria-current", "page");
 });

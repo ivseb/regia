@@ -3,14 +3,14 @@ import type { Translation } from "../types";
 import type it from "../it/errors-demand";
 
 export default {
-  "errors.validation.coinvolgi.nothing": "Choose what the team does: an opinion, some work, or both.",
-  "errors.validation.coinvolgi.process_type": "Choose the process of a request type.",
-  "errors.validation.coinvolgi.draft_open":
+  "errors.validation.involve.nothing": "Choose what the team does: an opinion, some work, or both.",
+  "errors.validation.involve.process_type": "Choose the process of a request type.",
+  "errors.validation.involve.draft_open":
     "The process has an unpublished draft: publish or discard it, then try again.",
-  "errors.validation.coinvolgi.no_version": "The process has no published version yet.",
-  "errors.validation.coinvolgi.new_team_forbidden":
+  "errors.validation.involve.no_version": "The process has no published version yet.",
+  "errors.validation.involve.new_team_forbidden":
     "Creating a new team requires permission to edit the architecture: choose a team that already exists.",
-  "errors.validation.coinvolgi.phase_unknown": 'The phase "{phase}" does not exist in the process.',
+  "errors.validation.involve.phase_unknown": 'The phase "{phase}" does not exist in the process.',
 
   "errors.element.read_denied.risk":
     "You only see this risk in brief: opening it takes the “View risks” permission. Ask your organization's administrator.",
@@ -82,22 +82,22 @@ export default {
     "{body}: the request has already been proposed and waits for the secretary.",
   "errors.validation.governance.proposal_closed": "The proposal has already been handled.",
 
-  "errors.validation.ritorno.phase_unknown": 'The phase "{phase}" does not exist in the request\'s process.',
-  "errors.validation.ritorno.project_closed": "The project is already closed or cancelled.",
-  "errors.validation.ritorno.not_configured":
+  "errors.validation.sendback.phase_unknown": 'The phase "{phase}" does not exist in the request\'s process.',
+  "errors.validation.sendback.project_closed": "The project is already closed or cancelled.",
+  "errors.validation.sendback.not_configured":
     "Returning to the request is not set up: in the portal settings choose the phase the request goes back to for the business.",
-  "errors.validation.ritorno.no_request": "The project has no open request to go back to.",
-  "errors.validation.ritorno.request_closed": "The request is already closed.",
-  "errors.validation.ritorno.already_open":
+  "errors.validation.sendback.no_request": "The project has no open request to go back to.",
+  "errors.validation.sendback.request_closed": "The request is already closed.",
+  "errors.validation.sendback.already_open":
     "The request has already gone back to the business and is waiting for its decision.",
-  "errors.validation.ritorno.transition_missing":
+  "errors.validation.sendback.transition_missing":
     'The process does not allow the move from "{from}" to "{to}": add it as a system transition or choose another phase.',
-  "errors.validation.ritorno.nothing_to_decide": "The request is not waiting for any decision.",
-  "errors.validation.ritorno.approval_phase_missing": 'The request\'s process has no "Approvazione" phase.',
-  "errors.validation.ritorno.project_cannot_cancel": "The project's process has no cancellation phase.",
-  "errors.validation.ritorno.decision_pending":
+  "errors.validation.sendback.nothing_to_decide": "The request is not waiting for any decision.",
+  "errors.validation.sendback.approval_phase_missing": 'The request\'s process has no "Approvazione" phase.',
+  "errors.validation.sendback.project_cannot_cancel": "The project's process has no cancellation phase.",
+  "errors.validation.sendback.decision_pending":
     "The request is waiting for the business's decision: the business decides on closing from the portal.",
-  "errors.validation.chi_approva.if_fact_not_common":
+  "errors.validation.who_approves.if_fact_not_common":
     'Rule {rule}: the data "{fact}" is not in every item being decided on. Choose among the common data.',
 
   "errors.validation.devsecops.vex_cve":

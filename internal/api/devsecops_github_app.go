@@ -98,7 +98,7 @@ func (s *Server) ghBackToConfig(w http.ResponseWriter, r *http.Request, integrat
 		if !errors.As(err, &ge) {
 			s.log.Error("github app", "err", err)
 		}
-		q.Set("app", "errore")
+		q.Set("app", "error")
 		q.Set("reason", err.Error())
 	}
 	http.Redirect(w, r, githubConfigPage+"?"+q.Encode(), http.StatusSeeOther)
@@ -121,7 +121,7 @@ func (s *Server) ghManifestSetup(w http.ResponseWriter, r *http.Request, p *auth
 		s.ghBackToConfig(w, r, "", err)
 		return
 	}
-	v := url.Values{"integration": {id}, "app": {"installata"}, "kind": {kind}}
+	v := url.Values{"integration": {id}, "app": {"installed"}, "kind": {kind}}
 	http.Redirect(w, r, githubConfigPage+"?"+v.Encode(), http.StatusSeeOther)
 }
 
