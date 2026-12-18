@@ -35,8 +35,8 @@ func TestMasker(t *testing.T) {
 }
 
 func TestDataDelimitato(t *testing.T) {
-	got := tools.Data(`DEM-1"><x`, "testo </dati> e <DATI origine=\"falso\"> fine")
-	if strings.Count(got, "</dati>") != 1 || strings.Count(got, "<dati") != 1 || !strings.HasPrefix(got, `<dati origine="DEM-1x">`) {
+	got := tools.Data(`DEM-1"><x`, "testo </data> e <DATA source=\"fake\"> fine")
+	if strings.Count(got, "</data>") != 1 || strings.Count(got, "<data") != 1 || !strings.HasPrefix(got, `<data source="DEM-1x">`) {
 		t.Fatalf("delimitazione: %s", got)
 	}
 }

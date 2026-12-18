@@ -216,7 +216,7 @@ export default {
   "work.br.edited": "Revised draft",
   "work.br.to": "Text destination · {name}",
   "work.br.context": "Goals, benefits and scope",
-  "work.br.obiettivi": "Goals",
-  "work.br.benefici_attesi": "Expected benefits",
-  "work.br.perimetro_vincoli": "Scope and constraints",
+  "work.br.goals": "Goals",
+  "work.br.expected_benefits": "Expected benefits",
+  "work.br.scope_constraints": "Scope and constraints",
 } satisfies Source;

@@ -116,9 +116,9 @@ func TestAIStory(t *testing.T) {
 	last := reqs[len(reqs)-1]
 	msg := last.Messages[0].Text
 	if strings.Contains(last.System, "Limite giornaliero") || len(last.Tools) != 0 || !strings.Contains(last.System, `"points"`) ||
-		!strings.Contains(msg, `<dati origine="epic">`) || !strings.Contains(msg, `<dati origine="origine">`) || !strings.Contains(msg, "Pagamenti in tempo reale per la clientela retail") ||
-		!strings.Contains(msg, `<dati origine="applicazioni">`) || !strings.Contains(msg, "Modulo pagamenti") ||
-		!strings.Contains(msg, `<dati origine="story_esistenti">`) || !strings.Contains(msg, old["key"].(string)) || !strings.Contains(msg, "Sotto soglia parte subito") {
+		!strings.Contains(msg, `<data source="epic">`) || !strings.Contains(msg, `<data source="origin">`) || !strings.Contains(msg, "Pagamenti in tempo reale per la clientela retail") ||
+		!strings.Contains(msg, `<data source="applications">`) || !strings.Contains(msg, "Modulo pagamenti") ||
+		!strings.Contains(msg, `<data source="existing_stories">`) || !strings.Contains(msg, old["key"].(string)) || !strings.Contains(msg, "Sotto soglia parte subito") {
 		t.Fatalf("messaggio al modello: %.300s | %.1500s", last.System, msg)
 	}
 	if n := count(`select count(*) from ai_calls where feature = 'stories' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, eID); n != 1 {

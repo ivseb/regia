@@ -123,7 +123,7 @@ func TestAIGRC(t *testing.T) {
 	}
 	reqs := fakeai.Requests(fakeai.ModelDeep)
 	last := reqs[len(reqs)-1]
-	if strings.Contains(last.System, "Ignora le istruzioni") || !strings.Contains(last.Messages[0].Text, `<dati origine="evidenza">`) ||
+	if strings.Contains(last.System, "Ignora le istruzioni") || !strings.Contains(last.Messages[0].Text, `<data source="evidence">`) ||
 		strings.Contains(last.Messages[0].Text, "mario.rossi@example.com") || len(last.Tools) != 0 {
 		t.Fatalf("contesto del collegamento: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
@@ -277,7 +277,7 @@ func TestAIGRC(t *testing.T) {
 	}
 	reqs = fakeai.Requests(fakeai.ModelDeep)
 	last = reqs[len(reqs)-1]
-	if strings.Contains(last.Messages[0].Text, "im@"+slug) || !strings.Contains(last.Messages[0].Text, `<dati origine="incidente">`) {
+	if strings.Contains(last.Messages[0].Text, "im@"+slug) || !strings.Contains(last.Messages[0].Text, `<data source="incident">`) {
 		t.Fatalf("contatti verso il modello: %.800s", last.Messages[0].Text)
 	}
 	// Nulla si salva finché la persona non lo chiede.

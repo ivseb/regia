@@ -23,7 +23,7 @@ func regressionRules(text string) Step {
 		failed     bool
 	}
 	var cs []cand
-	for _, m := range regCandRe.FindAllStringSubmatch(blocks(text)["candidati"], -1) {
+	for _, m := range regCandRe.FindAllStringSubmatch(blocks(text)["candidates"], -1) {
 		n, _ := strconv.Atoi(m[2])
 		first, _, _ := strings.Cut(m[3], "; ")
 		cs = append(cs, cand{key: m[1], score: n, first: first, failed: strings.Contains(m[3], "fallito")})

@@ -281,7 +281,7 @@ const (
 )
 
 var (
-	dataRe     = regexp.MustCompile(`(?s)<dati origine="([^"]*)">\n(.*?)\n</dati>`)
+	dataRe     = regexp.MustCompile(`(?s)<data source="([^"]*)">\n(.*?)\n</data>`)
 	lineFldRe  = regexp.MustCompile(`(?m)^(chiave|titolo|fase): (.+)$`)
 	commentQRe = regexp.MustCompile(`(?m)^\[(c\d+)\] ([^,]+), [0-9-]+: (.*\?.*)$`)
 	linkedRe   = regexp.MustCompile(`(?m)^- (?:genitore|figlio|relazione[^:]*): (\S+) `)
@@ -337,7 +337,7 @@ func cardRules(req ai.Request) Step {
 		words := fwordRe.FindAllString(nuovo, -1)
 		out := map[string]any{"duplicates": []any{}, "fields": []any{}, "links": []any{}}
 		var dups, fields, links []any
-		for _, m := range itemRe.FindAllStringSubmatch(bl["simili"], -1) {
+		for _, m := range itemRe.FindAllStringSubmatch(bl["similar"], -1) {
 			common := 0
 			for _, w := range fwordRe.FindAllString(strings.ToLower(m[3]), -1) {
 				if slices.Contains(words, w) {
@@ -348,7 +348,7 @@ func cardRules(req ai.Request) Step {
 				dups = append(dups, map[string]string{"element": m[1], "reason": "Stesse parole nel titolo."})
 			}
 		}
-		for _, m := range fieldLnRe.FindAllStringSubmatch(bl["campi"], -1) {
+		for _, m := range fieldLnRe.FindAllStringSubmatch(bl["fields"], -1) {
 			for _, o := range strings.Split(m[2], ",") {
 				o = strings.TrimSpace(o)
 				// Il valore si propone se il testo lo nomina: una parola, un nome di più parole
@@ -397,7 +397,7 @@ func cardRules(req ai.Request) Step {
 	return Step{Text: text}
 }
 
-var wikiCtxRe = regexp.MustCompile(`(?s)<dati origine="wiki personale">.*?</dati>\s*`)
+var wikiCtxRe = regexp.MustCompile(`(?s)<data source="wiki personale">.*?</data>\s*`)
 
 // withoutWiki toglie dai messaggi il contesto della wiki personale, così le regole dell'assistente
 // e delle domande sul grafo leggono solo la domanda della persona.

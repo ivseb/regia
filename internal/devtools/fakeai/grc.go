@@ -48,10 +48,10 @@ func grcRules(req ai.Request) Step {
 	switch {
 	case strings.Contains(req.System, ai.GRCMapMarker):
 		out := map[string]any{}
-		if ev, ok := bl["evidenza"]; ok {
+		if ev, ok := bl["evidence"]; ok {
 			w := words(ev)
 			var items []any
-			for _, m := range grcCtrlRe.FindAllStringSubmatch(bl["controlli candidati"]+"\n", -1) {
+			for _, m := range grcCtrlRe.FindAllStringSubmatch(bl["candidate_controls"]+"\n", -1) {
 				n := common(w, m[2]+" "+m[3]+" "+m[4])
 				if n >= 2 {
 					cov := "partial"
@@ -66,10 +66,10 @@ func grcRules(req ai.Request) Step {
 			}
 			out["controls"] = items
 		} else {
-			ctrl := bl["controllo"]
+			ctrl := bl["control"]
 			w := words(ctrl)
 			var items, missing []any
-			for _, m := range grcEvRe.FindAllStringSubmatch(bl["evidenze candidate"]+"\n", -1) {
+			for _, m := range grcEvRe.FindAllStringSubmatch(bl["candidate_evidence"]+"\n", -1) {
 				if n := common(w, m[2]+" "+m[3]); n >= 2 {
 					items = append(items, map[string]string{"evidence": m[1], "coverage": "partial", "reason": "Stesse parole del controllo."})
 				}
@@ -86,7 +86,7 @@ func grcRules(req ai.Request) Step {
 		b, _ := json.Marshal(out)
 		return Step{Text: string(b)}
 	case strings.Contains(req.System, ai.GRCDraftMarker):
-		src := bl["fonte"]
+		src := bl["source"]
 		title := ""
 		if m := grcTitleRe.FindStringSubmatch(src); m != nil {
 			title = strings.TrimSpace(m[1])
@@ -127,7 +127,7 @@ func grcRules(req ai.Request) Step {
 		}
 		return Step{Text: b.String()}
 	case strings.Contains(req.System, ai.GRCNoticeMarker):
-		inc := bl["incidente"]
+		inc := bl["incident"]
 		title := ""
 		if m := grcTitleRe.FindStringSubmatch(inc); m != nil {
 			title = strings.TrimSpace(m[1])

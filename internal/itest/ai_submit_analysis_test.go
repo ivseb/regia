@@ -160,7 +160,7 @@ func TestAISubmissionAnalysis(t *testing.T) {
 			riskReq = &r
 		}
 	}
-	if riskReq == nil || strings.Contains(riskReq.System, "frodi") || !strings.Contains(riskReq.Messages[0].Text, `<dati origine="categorie">`) ||
+	if riskReq == nil || strings.Contains(riskReq.System, "frodi") || !strings.Contains(riskReq.Messages[0].Text, `<data source="categories">`) ||
 		!strings.Contains(riskReq.Messages[0].Text, "- Continuità operativa") {
 		t.Fatalf("richiesta della categoria al modello: %v", riskReq)
 	}

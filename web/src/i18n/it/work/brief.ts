@@ -228,7 +228,7 @@ export default {
   "work.br.edited": "Bozza rielaborata",
   "work.br.to": "Destinazione del testo · {name}",
   "work.br.context": "Obiettivi, benefici e perimetro",
-  "work.br.obiettivi": "Obiettivi",
-  "work.br.benefici_attesi": "Benefici attesi",
-  "work.br.perimetro_vincoli": "Perimetro e vincoli",
+  "work.br.goals": "Obiettivi",
+  "work.br.expected_benefits": "Benefici attesi",
+  "work.br.scope_constraints": "Perimetro e vincoli",
 } satisfies Source;

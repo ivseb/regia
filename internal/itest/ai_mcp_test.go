@@ -180,7 +180,7 @@ func TestAIMCP(t *testing.T) {
 	// --- Strumenti: quelli di internal/ai/tools, più conferma, rifiuta e proposte.
 	s := e.mcpSession(t, edTok)
 	init := s.InitializeResult()
-	if init == nil || init.ServerInfo.Name != "regia" || !strings.Contains(init.Instructions, "<dati>") {
+	if init == nil || init.ServerInfo.Name != "regia" || !strings.Contains(init.Instructions, "<data>") {
 		t.Fatalf("inizializzazione: %+v", init)
 	}
 	tl, err := s.ListTools(e.ctx, nil)
@@ -211,7 +211,7 @@ func TestAIMCP(t *testing.T) {
 	if err != nil || r.IsError {
 		t.Fatalf("cerca: %v %+v", err, r)
 	}
-	if txt := toolText(r); !strings.Contains(txt, demKey) || !strings.Contains(txt, "<dati") || !strings.Contains(txt, "/e/"+demKey) {
+	if txt := toolText(r); !strings.Contains(txt, demKey) || !strings.Contains(txt, "<data") || !strings.Contains(txt, "/e/"+demKey) {
 		t.Fatalf("risultato di cerca: %s", txt)
 	}
 	if n := e.count(t, `select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and model = 'tool:search'
@@ -339,7 +339,7 @@ func TestAIOndata2(t *testing.T) {
 	}
 	// Il prompt porta il catalogo del tenant come dato.
 	reqs := fakeai.Requests(fakeai.ModelDeep)
-	if last := reqs[len(reqs)-1]; !strings.Contains(last.System, "business_request") || !strings.Contains(last.System, "<dati origine=\"catalogo\">") || len(last.Tools) != 0 {
+	if last := reqs[len(reqs)-1]; !strings.Contains(last.System, "business_request") || !strings.Contains(last.System, "<data source=\"catalog\">") || len(last.Tools) != 0 {
 		t.Fatalf("istruzioni della domanda sul grafo: %.300s", last.System)
 	}
 

@@ -30,7 +30,7 @@ func questionnaireRules(req ai.Request) Step {
 		value any
 	}
 	answers := map[string]ans{}
-	for _, m := range qAnswerRe.FindAllStringSubmatch(bl["fonti"], -1) {
+	for _, m := range qAnswerRe.FindAllStringSubmatch(bl["sources"], -1) {
 		if _, ok := answers[m[2]]; ok {
 			continue
 		}
@@ -40,11 +40,11 @@ func questionnaireRules(req ai.Request) Step {
 		}
 	}
 	facts := map[string]ans{}
-	for _, m := range qFactRe.FindAllStringSubmatch(bl["fonti"], -1) {
+	for _, m := range qFactRe.FindAllStringSubmatch(bl["sources"], -1) {
 		facts[m[2]] = ans{m[1], strings.TrimSpace(m[3])}
 	}
 	var out []map[string]any
-	for _, m := range qQuestionRe.FindAllStringSubmatch(bl["questionario"], -1) {
+	for _, m := range qQuestionRe.FindAllStringSubmatch(bl["questionnaire"], -1) {
 		key, typ, label, rest := m[1], m[2], m[3], m[4]
 		item := map[string]any{"question": key, "value": nil, "sources": []string{}, "confidence": "low", "reason": ""}
 		switch {

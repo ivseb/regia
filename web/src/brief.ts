@@ -318,8 +318,15 @@ export type Suggestion = {
   generated: boolean;
 };
 export type Requirement = { ref: number; text: string; test: string };
-const narrativeKeys = ["obiettivi", "benefici_attesi", "perimetro_vincoli"] as const;
+const narrativeKeys = ["goals", "expected_benefits", "scope_constraints"] as const;
 type NarrativeKey = (typeof narrativeKeys)[number];
+/** Il campo della richiesta che riceve ciascuna parte del brief (campi creati da modules/demand). */
+// i18n-ok: chiavi dei campi della richiesta, dati dell'organizzazione e non testi
+export const NARRATIVE_FIELD: Record<NarrativeKey, string> = {
+  goals: "obiettivi",
+  expected_benefits: "benefici_attesi",
+  scope_constraints: "perimetro_vincoli",
+};
 export type Draft = {
   fields: (Requirement & { key: NarrativeKey })[];
   title: string;

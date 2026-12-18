@@ -70,7 +70,7 @@ func TestAITab(t *testing.T) {
 	// Il contenuto arriva come dato, mai nelle istruzioni.
 	reqs := fakeai.Requests(fakeai.ModelDeep)
 	last := reqs[len(reqs)-1]
-	if strings.Contains(last.System, "Archivio documentale") || !strings.Contains(last.Messages[0].Text, `<dati origine="`+key+`">`) || len(last.Tools) != 0 {
+	if strings.Contains(last.System, "Archivio documentale") || !strings.Contains(last.Messages[0].Text, `<data source="`+key+`">`) || len(last.Tools) != 0 {
 		t.Fatalf("contesto della scheda: %.400s | %.400s", last.System, last.Messages[0].Text)
 	}
 
