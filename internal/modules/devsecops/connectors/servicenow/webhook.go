@@ -79,7 +79,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'servicenow')::text", integrationID).Scan(&tenantID)
 	}); err != nil {
-		s.o.Log.Warn("webhook ServiceNow", "errore", err)
+		s.o.Log.Warn("webhook ServiceNow", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
 	if tenantID == nil {
@@ -146,12 +146,12 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 		return notFound
 	}
 	if err != nil {
-		s.o.Log.Warn("webhook ServiceNow", "errore", err)
+		s.o.Log.Warn("webhook ServiceNow", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
 	if scope != nil {
 		if err := s.SyncScoped(ctx, *tenantID, integrationID, *scope, background); err != nil {
-			s.o.Log.Warn("webhook ServiceNow: sincronizzazione", "errore", err)
+			s.o.Log.Warn("webhook ServiceNow: sincronizzazione", "error", err)
 		}
 	}
 	return res

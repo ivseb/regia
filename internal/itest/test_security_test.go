@@ -340,7 +340,7 @@ func TestSecurityTest(t *testing.T) {
 		t.Fatalf("test appena concluso: %v", x)
 	}
 	setConcluded("11 months 20 days")
-	if x := dueFE(); x == nil || x["status"] != "in_scadenza" {
+	if x := dueFE(); x == nil || x["status"] != "due_soon" {
 		t.Fatalf("test concluso 11 mesi e 20 giorni fa: %v", x)
 	}
 	r1, err := apiSrv.Sectest().CheckCadence(ctx, d)
@@ -351,7 +351,7 @@ func TestSecurityTest(t *testing.T) {
 		t.Fatalf("l'avviso non si ripete: %+v %v", r2, err)
 	}
 	setConcluded("14 months")
-	if x := dueFE(); x == nil || x["status"] != "scaduto" {
+	if x := dueFE(); x == nil || x["status"] != "overdue" {
 		t.Fatalf("test concluso 14 mesi fa: %v", x)
 	}
 	// L'indicatore «Pentest scaduti» del pacchetto di partenza conta la stessa scadenza (misura test_sicurezza_scaduti).

@@ -504,7 +504,7 @@ function ReleaseBody({
                 <Link
                   key={a.id}
                   to="/releases"
-                  search={{ plan: true, modifica: a.id }}
+                  search={{ plan: true, edit: a.id }}
                   className="btn py-1.5 no-underline"
                   data-testid="modifica-rilascio"
                 >
@@ -607,10 +607,10 @@ export function ReleasesPanel({
             {tr("releases.desk.cab")}
           </Link>
         )}
-        <Link className="btn no-underline" to="/releases" search={{ elenco: true }}>
+        <Link className="btn no-underline" to="/releases" search={{ list: true }}>
           {tr("scale.allReleases")}
         </Link>
-        <Link className="btn no-underline" to="/releases" search={{ elenco: true, status: "production" }}>
+        <Link className="btn no-underline" to="/releases" search={{ list: true, status: "production" }}>
           {tr("releases.scope.history")}
         </Link>
       </div>
@@ -639,7 +639,7 @@ export function ReleasesPanel({
                       onChange={(e) => setFilter(e.target.value)}
                     />
                     {page.controls}
-                    <Link to="/releases" search={{ elenco: true, q: filterGroups.trim() || undefined }}>
+                    <Link to="/releases" search={{ list: true, q: filterGroups.trim() || undefined }}>
                       {tr("scale.findAll")}
                     </Link>
                     {!groups.length && <p role="status">{tr("scale.empty")}</p>}
@@ -824,7 +824,7 @@ export function ReleasesPanel({
               <p className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
                 <Link
                   to="/releases"
-                  search={{ elenco: true }}
+                  search={{ list: true }}
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="tutti-i-rilasci"
                 >

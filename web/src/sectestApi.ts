@@ -157,7 +157,7 @@ export type DueItem = {
   last_test: { key: string; concluded_at: string; outcome: string } | null;
   due_on: string | null;
   days_left: number | null;
-  status: "scaduto" | "in_scadenza" | "mai_fatto" | "in_regola";
+  status: "overdue" | "due_soon" | "never_done" | "ok";
   booked: Ref | null;
 };
 

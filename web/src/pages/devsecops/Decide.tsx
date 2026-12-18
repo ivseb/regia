@@ -147,28 +147,28 @@ export function GoToPanel({
   const cls = `btn py-1.5 no-underline ${primary ? "btn-primary" : ""}`;
   const app = d.application_ref ?? undefined;
   switch (d.panel) {
-    case "sviluppo":
+    case "development":
       return (
         <Link to="/devsecops/development" search={{ app }} className={cls}>
-          {tr("panels.vai.sviluppo")}
+          {tr("panels.vai.development")}
         </Link>
       );
-    case "rilasci":
+    case "releases":
       return (
-        <Link to="/releases" search={{ rilascio: d.release || undefined }} className={cls}>
-          {tr("panels.vai.rilasci")}
+        <Link to="/releases" search={{ release: d.release || undefined }} className={cls}>
+          {tr("panels.vai.releases")}
         </Link>
       );
-    case "ambienti":
+    case "environments":
       return (
         <Link to="/devsecops/environments" search={{ app }} className={cls}>
-          {tr("panels.vai.ambienti")}
+          {tr("panels.vai.environments")}
         </Link>
       );
     default:
       return (
         <Link to="/devsecops/vulnerabilities" search={{ app }} className={cls}>
-          {tr("panels.vai.vulnerabilita")}
+          {tr("panels.vai.vulnerabilities")}
         </Link>
       );
   }
@@ -176,7 +176,7 @@ export function GoToPanel({
 
 function Fai({ d, primary }: { d: Decisione; primary: boolean }): ReactNode {
   const vai =
-    d.panel === "sviluppo" && d.url && !d.action ? <Apri url={d.url} /> : <GoToPanel d={d} primary={primary} />;
+    d.panel === "development" && d.url && !d.action ? <Apri url={d.url} /> : <GoToPanel d={d} primary={primary} />;
   if (!d.action) return vai;
   if (d.action === "assign")
     return d.finding ? <AssignFinding id={d.finding} primary={primary} otherwise={vai} /> : vai;

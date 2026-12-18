@@ -124,7 +124,7 @@ func slugify(s string) string {
 		out = strings.Trim(out[:60], "-")
 	}
 	if out == "" {
-		out = "profilo"
+		out = "profile"
 	}
 	return out
 }

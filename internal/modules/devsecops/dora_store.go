@@ -118,24 +118,24 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 		full := s.now().Sub(lastFull) >= 23*time.Hour
 		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from services`)
 		if err != nil {
-			log.Warn("metriche DORA: elenco dei tenant", "errore", err)
+			log.Warn("metriche DORA: elenco dei tenant", "error", err)
 			return
 		}
 		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
-			log.Warn("metriche DORA: elenco dei tenant", "errore", err)
+			log.Warn("metriche DORA: elenco dei tenant", "error", err)
 			return
 		}
 		for _, t := range tenants {
 			err := d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
 				rep, err := s.recompute(ctx, tx, full)
 				if err == nil {
-					log.Debug("metriche DORA ricalcolate", "tenant", t, "punti", rep.Points, "completo", full)
+					log.Debug("metriche DORA ricalcolate", "tenant", t, "points", rep.Points, "full", full)
 				}
 				return err
 			})
 			if err != nil {
-				log.Warn("metriche DORA: ricalcolo", "tenant", t, "errore", err)
+				log.Warn("metriche DORA: ricalcolo", "tenant", t, "error", err)
 			}
 		}
 		if full {

@@ -423,7 +423,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           label: g.title || g.change || g.key,
           group: t("palette.group.releases"),
           detail: [g.change, ...g.components.map((c) => c.to)].filter(Boolean).join(" · "),
-          run: () => go("/releases", { rilascio: g.key }),
+          run: () => go("/releases", { release: g.key }),
         });
     }
     if (dq === text && q.length >= 3) {

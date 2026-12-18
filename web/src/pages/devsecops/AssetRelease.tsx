@@ -133,7 +133,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
   const fatto = (rilascio?: string) => {
     void qc.invalidateQueries({ queryKey: ["releases"] });
     void qc.invalidateQueries({ queryKey: ["pannelli"] });
-    void navigate({ to: "/releases", search: { rilascio } });
+    void navigate({ to: "/releases", search: { release: rilascio } });
   };
   const pronto =
     inside.length > 0 &&

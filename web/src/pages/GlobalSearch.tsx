@@ -195,7 +195,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="text-xs text-muted">
               {[t("palette.group.releases"), g.change, ...g.components.map((c) => c.to)].filter(Boolean).join(" · ")}
             </span>
-            <Link className={title} to="/releases" search={{ rilascio: g.key }}>
+            <Link className={title} to="/releases" search={{ release: g.key }}>
               {g.title || g.change || g.key}
             </Link>
           </article>

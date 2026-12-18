@@ -725,9 +725,7 @@ function Application360Body({
   const vulnAttn = !!v && (v.overdue > 0 || v.critical_open > 0);
   const gateAttn = !!s.gate && (s.gate.failing > 0 || s.gate.overrides_pending > 0);
   const pipeAttn =
-    !!s.pipeline &&
-    s.pipeline.configured &&
-    (s.pipeline.status === "parziale" || s.pipeline.status === "fuori_politica");
+    !!s.pipeline && s.pipeline.configured && (s.pipeline.status === "partial" || s.pipeline.status === "out_of_policy");
   const compAttn = !!s.compliance && (s.compliance.controls_invalid > 0 || s.compliance.gaps > 0);
   const relAttn = !!s.releases && (s.releases.services === 0 || s.releases.stale > 0);
   const blocks: { attn: boolean; node: ReactNode }[] = [];
@@ -903,7 +901,7 @@ function Application360Body({
         ) : (
           <>
             <p className="m-0">
-              <span className={`font-semibold ${p.status === "aderente" ? "text-ok" : "text-flag"}`}>
+              <span className={`font-semibold ${p.status === "adherent" ? "text-ok" : "text-flag"}`}>
                 {lookup(`summary.app.pipelineStatus.${p.status}`) ?? p.status}
               </span>
               <span className="text-muted"> · {t("summary.app.pipelineClass", { class: p.class })}</span>
@@ -912,7 +910,7 @@ function Application360Body({
               <p className="m-0 text-[12.5px] text-muted">
                 {t("summary.app.pipelineMissing", { list: p.missing.join(", ") })}
               </p>
-            ) : p.status === "aderente" ? (
+            ) : p.status === "adherent" ? (
               <p className="m-0 text-[12.5px] text-muted">{t("summary.app.pipelineOk")}</p>
             ) : (
               <p className="m-0 text-[12.5px] text-muted">{t("summary.app.pipelineNoRun")}</p>

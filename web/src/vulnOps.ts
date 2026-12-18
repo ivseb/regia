@@ -68,18 +68,18 @@ export function pulsante(state: string | null | undefined, opts: { withoutAction
 }
 
 /**
- * Dove si sblocca un pulsante spento: «prepara» (la pagina «Prepara le vulnerabilità», che dice per
- * applicazione cosa manca), «azioni» (la scheda delle azioni consentite, dove la sicurezza approva
+ * Dove si sblocca un pulsante spento: «prepare» (la pagina «Prepara le vulnerabilità», che dice per
+ * applicazione cosa manca), «actions» (la scheda delle azioni consentite, dove la sicurezza approva
  * il workflow) o nessun posto (il permesso lo decide il team o la sicurezza, non una pagina).
  */
-export function doveSbloccare(reason: OpAvailability): "prepara" | "azioni" | null {
+export function doveSbloccare(reason: OpAvailability): "prepare" | "actions" | null {
   switch (reason) {
     case "none":
     case "read_only":
-      return "prepara";
+      return "prepare";
     case "unapproved":
     case "blocked":
-      return "azioni";
+      return "actions";
     default:
       return null;
   }

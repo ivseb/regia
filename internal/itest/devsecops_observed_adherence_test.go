@@ -123,7 +123,7 @@ func TestDevsecopsObservedAdherence(t *testing.T) {
 	}
 	admin.do("PUT", "/api/v1/devsecops/policy", map[string]any{"definition": draft, "note": "da quello che fanno le pipeline"}, http.StatusOK)
 	ad = admin.do("GET", "/api/v1/devsecops/adherence", nil, http.StatusOK)
-	if apps := list(ad["applications"]); len(apps) != 1 || obj(apps[0])["status"] != "aderente" {
+	if apps := list(ad["applications"]); len(apps) != 1 || obj(apps[0])["status"] != "adherent" {
 		t.Fatalf("aderenza dopo il salvataggio: %s", jsonString(ad["applications"]))
 	}
 	if obj(ad["observed"])["catalog"] != "policy" {

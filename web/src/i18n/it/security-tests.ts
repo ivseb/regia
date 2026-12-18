@@ -63,10 +63,10 @@ export default {
   "security.due.intro":
     "Ogni applicazione ha un tempo massimo tra un test e il successivo, secondo la sua criticità. Qui vedi i test scaduti e quelli in arrivo.",
   "security.due.none": "Nessun test in scadenza.",
-  "security.due.scaduto": "Scaduto il {date}",
-  "security.due.in_scadenza": "Scade il {date}, tra {days} giorni",
-  "security.due.mai_fatto": "Mai fatto",
-  "security.due.in_regola": "In regola fino al {date}",
+  "security.due.overdue": "Scaduto il {date}",
+  "security.due.due_soon": "Scade il {date}, tra {days} giorni",
+  "security.due.never_done": "Mai fatto",
+  "security.due.ok": "In regola fino al {date}",
   "security.due.book": "Prenota",
   "security.due.booked": "Già richiesto: {key}",
 

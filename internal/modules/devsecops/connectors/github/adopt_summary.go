@@ -62,7 +62,7 @@ func (s *Service) RefreshAdoptionsAsync(tenantID string, appIDs []string) {
 				continue
 			}
 			if _, err := s.SyncAdoptions(ctx, tenantID, id, false); err != nil {
-				s.o.Log.Debug("pull request di adozione", "errore", err)
+				s.o.Log.Debug("pull request di adozione", "error", err)
 			}
 		}
 	}()

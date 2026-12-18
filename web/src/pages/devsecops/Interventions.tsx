@@ -130,8 +130,8 @@ export function DoIntervention({ i }: { i: Intervento }): ReactNode {
   if (only || i.state === "nofix") return assegna;
   if (i.state === "ready")
     return i.release ? (
-      <Link to="/releases" search={{ rilascio: i.release }} className="btn py-1.5 no-underline">
-        {tr("panels.vai.rilasci")}
+      <Link to="/releases" search={{ release: i.release }} className="btn py-1.5 no-underline">
+        {tr("panels.vai.releases")}
       </Link>
     ) : (
       assegna

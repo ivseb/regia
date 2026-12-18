@@ -525,7 +525,7 @@ const changeCalendarRoute = createRoute({
   }),
   component: lazyRouteComponent(() => import("./pages/ChangeCalendar"), "ChangeCalendarPage"),
 });
-// «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
+// «Rilasci e certificazioni»: il pannello; con ?list o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
 const ReleasesPanel = lazyRouteComponent(() => import("./pages/devsecops/ReleasesPanel"), "ReleasesPanel");
 const ReleasesPage = lazyRouteComponent(() => import("./pages/Releases"), "ReleasesPage");
 const RELEASE_STATI = ["planned", "published", "released", "production", "cancelled"];
@@ -554,26 +554,26 @@ const releasesRoute = createRoute({
     environment?: string;
     status?: "planned" | "published" | "released" | "production" | "cancelled";
     plan?: boolean;
-    applicazione?: string;
+    application?: string;
     version?: string;
     asset?: string;
-    modifica?: string;
+    edit?: string;
     app?: string;
-    elenco?: boolean;
+    list?: boolean;
     page?: number;
     q?: string;
-    rilascio?: string;
-    giorno?: string;
+    release?: string;
+    day?: string;
     view?: "planning";
     filter?: string;
-    piano?: string;
+    plan_id?: string;
   } => {
     return {
       view: s.view === "planning" ? "planning" : undefined,
       filter: searchText(s.filter),
-      piano: searchText(s.piano),
-      elenco: searchFlag(s.elenco),
-      rilascio: searchText(s.rilascio),
+      plan_id: searchText(s.plan_id),
+      list: searchFlag(s.list),
+      release: searchText(s.release),
       q: searchText(s.q),
       page:
         Number.isSafeInteger(Number(s.page)) && Number(s.page) > 0 && Number(s.page) < 10000000
@@ -584,18 +584,18 @@ const releasesRoute = createRoute({
       environment: searchText(s.environment),
       status: RELEASE_STATI.includes(s.status as string) ? (s.status as "planned") : undefined,
       plan: searchFlag(s.plan),
-      applicazione: searchText(s.applicazione),
+      application: searchText(s.application),
       version: searchText(s.version),
       asset: searchText(s.asset),
-      modifica: searchText(s.modifica),
-      giorno: typeof s.giorno === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.giorno) ? s.giorno : undefined,
+      edit: searchText(s.edit),
+      day: typeof s.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.day) ? s.day : undefined,
     };
   },
   component: function ReleasesRoute() {
     const search = releasesRoute.useSearch();
     const navigate = releasesRoute.useNavigate();
     const elenco =
-      search.elenco ||
+      search.list ||
       search.q ||
       search.page ||
       search.change ||
@@ -606,17 +606,14 @@ const releasesRoute = createRoute({
     if (!elenco)
       return (
         <ReleasesPanel
-          aperto={search.rilascio}
+          aperto={search.release}
           planning={search.view === "planning"}
           filter={search.filter}
-          selected={search.piano}
+          selected={search.plan_id}
         />
       );
     return (
-      <ReleasesPage
-        search={search}
-        onSearch={(next) => navigate({ search: { ...next, elenco: true }, replace: true })}
-      />
+      <ReleasesPage search={search} onSearch={(next) => navigate({ search: { ...next, list: true }, replace: true })} />
     );
   },
 });

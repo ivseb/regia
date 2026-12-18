@@ -39,10 +39,10 @@ test("pulsante: acceso se pronta, spento con il motivo (anche senza azione, se l
 });
 
 test("dove si sblocca un pulsante spento", () => {
-  assert.equal(doveSbloccare("none"), "prepara");
-  assert.equal(doveSbloccare("read_only"), "prepara");
-  assert.equal(doveSbloccare("unapproved"), "azioni");
-  assert.equal(doveSbloccare("blocked"), "azioni");
+  assert.equal(doveSbloccare("none"), "prepare");
+  assert.equal(doveSbloccare("read_only"), "prepare");
+  assert.equal(doveSbloccare("unapproved"), "actions");
+  assert.equal(doveSbloccare("blocked"), "actions");
   assert.equal(doveSbloccare("forbidden"), null);
   assert.equal(doveSbloccare("ready"), null);
 });

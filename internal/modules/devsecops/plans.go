@@ -73,10 +73,10 @@ type PlanView struct {
 	CancelledBy     *string    `json:"cancelled_by"`
 	CancelledAt     *time.Time `json:"cancelled_at"`
 	CancelReason    *string    `json:"cancel_reason"`
-	// Finestra: quando esce, dal change o dal piano; nil se non si sa. WindowStart e WindowEnd: quella scritta sul piano.
-	Finestra    *RelFinestra `json:"finestra"`
-	WindowStart *time.Time   `json:"window_start"`
-	WindowEnd   *time.Time   `json:"window_end"`
+	// ScheduledWindow: quando esce, dal change o dal piano; nil se non si sa. WindowStart e WindowEnd: quella scritta sul piano.
+	ScheduledWindow *ScheduledWindow `json:"scheduled_window"`
+	WindowStart     *time.Time       `json:"window_start"`
+	WindowEnd       *time.Time       `json:"window_end"`
 	// Asset: il piano fa parte del rilascio di un asset.
 	Asset               *PlanAsset `json:"asset"`
 	changeID, serviceID *string
@@ -180,10 +180,10 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	for i := range plans {
 		p := &plans[i]
 		if p.Change != nil {
-			p.Finestra = byChange[p.Change.Number]
+			p.ScheduledWindow = byChange[p.Change.Number]
 		}
-		if p.Finestra == nil {
-			p.Finestra = byPlan[p.ID]
+		if p.ScheduledWindow == nil {
+			p.ScheduledWindow = byPlan[p.ID]
 		}
 	}
 	return plans, nil
@@ -220,8 +220,8 @@ type ReleaseRow struct {
 	RunningIn []string `json:"running_in"`
 	// Manual: il rilascio è stato dichiarato a mano, senza pipeline (plans_manual.go).
 	Manual *ManualDecl `json:"manual,omitempty"`
-	// Finestra: quando esce, dal change o dal piano (release_window.go); nil se non si sa.
-	Finestra *RelFinestra `json:"finestra"`
+	// ScheduledWindow: quando esce, dal change o dal piano (release_window.go); nil se non si sa.
+	ScheduledWindow *ScheduledWindow `json:"scheduled_window"`
 }
 
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
@@ -382,10 +382,10 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	for i := range out.Items {
 		x := &out.Items[i]
 		if x.ChangeNumber != nil {
-			x.Finestra = byChange[*x.ChangeNumber]
+			x.ScheduledWindow = byChange[*x.ChangeNumber]
 		}
-		if x.Finestra == nil && x.PlanID != nil {
-			x.Finestra = byPlan[*x.PlanID]
+		if x.ScheduledWindow == nil && x.PlanID != nil {
+			x.ScheduledWindow = byPlan[*x.PlanID]
 		}
 	}
 	envRows, err := tx.Query(ctx, `select name from environments order by ordinal, name`)

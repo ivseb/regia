@@ -344,7 +344,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
     configured: boolean;
     applications: { id: string; key: string; name: string; status: string; missing: string[] }[];
   }>(req, "GET", "/api/v1/devsecops/adherence");
-  const app = ad.applications.find((a) => a.status !== "aderente");
+  const app = ad.applications.find((a) => a.status !== "adherent");
   test.skip(!ad.configured || !app, "nessuna aderenza mancante nei dati demo");
   const pr = `https://git.example.test/org/${uniq("repo").replace(/\s+/g, "-")}/pull/7`;
   await call(req, "POST", "/api/v1/problems/links", {

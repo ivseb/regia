@@ -54,10 +54,10 @@ export type ReleasePlan = {
   change: Release["change"];
   /** AAAA-MM-GG */
   planned_for: string | null;
-  /** La finestra scritta sul piano (quella del change, se c'è, sta in `finestra`). */
+  /** La finestra scritta sul piano (quella del change, se c'è, sta in `scheduled_window`). */
   window_start?: string | null;
   window_end?: string | null;
-  finestra?: Finestra | null;
+  scheduled_window?: ScheduledWindow | null;
   note: string;
   status: "planned" | "released" | "cancelled";
   release_id: string | null;
@@ -100,7 +100,7 @@ export type ReleaseRow = {
   /** Dichiarato a mano, senza pipeline. */
   manual?: ManualDecl | null;
   /** Quando esce: dal change o dal piano. */
-  finestra?: Finestra | null;
+  scheduled_window?: ScheduledWindow | null;
 };
 
 export type ReleaseList = {
@@ -127,7 +127,7 @@ export type ReleaseFilter = {
 };
 
 /** La finestra di un rilascio: dal change quando ha la sua, altrimenti dal piano. */
-export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
+export type ScheduledWindow = { start: string; end: string | null; source: "change" | "plan" };
 
 export type PlanInput = {
   version: string;
@@ -199,7 +199,7 @@ export type ReleaseDetail = {
   removed?: { key: string; reason: string; baseline: boolean; at: string }[];
   release: Release;
   /** Quando esce: dal change o dal piano. */
-  finestra?: Finestra | null;
+  scheduled_window?: ScheduledWindow | null;
   /** Intervallo dei commit: (from, to]. from nullo = primo rilascio del servizio nell'ambiente. */
   window: { from: string | null; to: string; previous_version: string | null };
   items: ReleaseItem[];

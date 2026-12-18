@@ -66,7 +66,7 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
     await page.goto("/releases?status=published");
     await expect(page.getByRole("row").filter({ hasText: stalled.svc })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: runs.svc })).toHaveCount(0);
-    await page.goto("/releases?elenco=1");
+    await page.goto("/releases?list=1");
     await expect(page.getByRole("row").filter({ hasText: stalled.svc })).toContainText("non risulta installata");
     const row = page.getByRole("row").filter({ hasText: runs.svc });
     await expect(row).toHaveCount(1);

@@ -51,12 +51,12 @@ func (s *Service) scopeLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	}
-	if ch != nil && ch.ElementKey != nil && ch.ElementID != nil && d.Finestra != nil {
+	if ch != nil && ch.ElementKey != nil && ch.ElementID != nil && d.ScheduledWindow != nil {
 		ok, err := s.eng.CanRead(ctx, tx, actor, *ch.ElementID)
 		if err != nil || !ok {
 			return err
 		}
-		d.Conflicts, err = s.VisibleChangeConflicts(ctx, tx, actor, *ch.ElementKey, d.Finestra.Start)
+		d.Conflicts, err = s.VisibleChangeConflicts(ctx, tx, actor, *ch.ElementKey, d.ScheduledWindow.Start)
 		return err
 	}
 	return nil

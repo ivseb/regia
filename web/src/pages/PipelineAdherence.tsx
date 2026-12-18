@@ -33,7 +33,7 @@ import { Trans } from "../i18n/Trans";
 import { AdherenceGuide, ObservedSection } from "./adherence/Observed";
 import { useDebounced } from "../lib/useDebounced";
 
-const STATUSES: Status[] = ["fuori_politica", "parziale", "non_in_pipeline", "aderente"];
+const STATUSES: Status[] = ["out_of_policy", "partial", "not_on_pipeline", "adherent"];
 
 function ControlPills({ controls }: { controls: ControlState[] }) {
   const list = controls.filter((c) => c.status !== "na");
@@ -99,7 +99,7 @@ function ServiceRows({ app }: { app: AppAdherence }) {
               </span>
             )}
           </span>
-          {s.status === "non_in_pipeline" ? (
+          {s.status === "not_on_pipeline" ? (
             <span className="text-[12.5px] text-muted">
               {tr("governance.pipelineadherence.no_control_outcome_and")}
             </span>
@@ -298,14 +298,14 @@ export function Adherence() {
                       {open === a.id && (
                         <div className="mt-2 pl-0 md:pl-3">
                           <ServiceRows app={a} />
-                          {a.status !== "aderente" && (
+                          {a.status !== "adherent" && (
                             <div className="pt-1">
                               <button className="btn" onClick={() => setWizard(a)}>
                                 {tr("governance.pipelineadherence.propose_the_pipeline")}
                               </button>
                             </div>
                           )}
-                          {a.status !== "aderente" && (
+                          {a.status !== "adherent" && (
                             <div className="pt-3">
                               <ProblemActions
                                 kind="adherence"
@@ -539,7 +539,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
           <ErrorNote error={sync.error} />
         </div>
       )}
-      {a.can_configure && a.configured && !todo && app.status !== "aderente" && (
+      {a.can_configure && a.configured && !todo && app.status !== "adherent" && (
         <div>
           <button className="btn" onClick={() => setWizard(true)}>
             {tr("governance.pipelineadherence.propose_the_pipeline")}

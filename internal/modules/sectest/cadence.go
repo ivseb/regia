@@ -157,17 +157,17 @@ type DueItem struct {
 	} `json:"last_test"`
 	DueOn    *string `json:"due_on"`
 	DaysLeft *int    `json:"days_left"`
-	// Status: scaduto, in_scadenza, mai_fatto o in_regola.
+	// Status: overdue, due_soon, never_done o ok.
 	Status string `json:"status"`
 	Booked *Ref   `json:"booked"` // un test già richiesto o in corso per l'applicazione
 }
 
 // Stati della scadenza.
 const (
-	DueOverdue = "scaduto"
-	DueSoon    = "in_scadenza"
-	DueNever   = "mai_fatto"
-	DueOK      = "in_regola"
+	DueOverdue = "overdue"
+	DueSoon    = "due_soon"
+	DueNever   = "never_done"
+	DueOK      = "ok"
 )
 
 // dueRows calcola la scadenza di ogni applicazione per ogni tipo con una ripetizione configurata.
@@ -312,9 +312,9 @@ func (s *Service) RunCadence(ctx context.Context, d *db.DB, interval time.Durati
 	run := func() {
 		rep, err := s.CheckCadence(ctx, d)
 		if err != nil {
-			log.Warn("scadenze dei test di sicurezza", "errore", err)
+			log.Warn("scadenze dei test di sicurezza", "error", err)
 		} else if rep.Notices > 0 {
-			log.Info("scadenze dei test di sicurezza", "avvisi", rep.Notices, "senza_destinatari", rep.NoRecipients)
+			log.Info("scadenze dei test di sicurezza", "notices", rep.Notices, "no_recipients", rep.NoRecipients)
 		}
 	}
 	run()

@@ -152,16 +152,16 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
 }
 
 /** «Quando esce»: la finestra con data e ora, dal change o dal piano; senza, dice come scriverla. */
-function Finestra({ d }: { d: ReleaseDetail }) {
+function ScheduledWindowLine({ d }: { d: ReleaseDetail }) {
   const t = useT();
   const open = d.plan?.status === "planned";
   const change = d.release.change;
-  if (!d.finestra && !open) return null;
+  if (!d.scheduled_window && !open) return null;
   return (
     <p className="m-0 text-[14px]" data-testid="finestra-quando">
       <span className="label mr-2">{t("releases.finestra.etichetta")}</span>
-      {d.finestra ? (
-        <ReleaseWindow f={d.finestra} change={change?.number} className="tabular" />
+      {d.scheduled_window ? (
+        <ReleaseWindow f={d.scheduled_window} change={change?.number} className="tabular" />
       ) : (
         <span className="text-muted">
           {change?.element_key ? (
@@ -211,7 +211,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
         </span>
         {where && <span className="text-muted">{where}</span>}
       </p>
-      <Finestra d={d} />
+      <ScheduledWindowLine d={d} />
       <p className="m-0 text-[13px] text-muted">
         {p.created_by
           ? t("releases.manage.planned_by", { nome: p.created_by, quando: fmtDateTime(p.created_at) })
@@ -219,7 +219,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       </p>
       {p.asset && (
         <p className="m-0 text-[13.5px]">
-          <Link to="/releases" search={{ rilascio: p.change?.id }}>
+          <Link to="/releases" search={{ release: p.change?.id }}>
             {t("panels.rel.part_of", { asset: p.asset.title })}
           </Link>
         </p>
@@ -425,7 +425,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
             </span>
           )}
         </p>
-        <Finestra d={d} />
+        <ScheduledWindowLine d={d} />
         <ChangeLine d={d} />
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">
           {w.from

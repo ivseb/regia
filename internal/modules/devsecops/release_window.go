@@ -14,8 +14,8 @@ import (
 // Se il rilascio ha un change con la finestra compilata (campi finestra_inizio e finestra_fine dell'elemento
 // del change) vale quella; altrimenti quella scritta sul rilascio pianificato (release_plans.window_*).
 
-// RelFinestra è la finestra di un rilascio. End nil: il change dice solo l'inizio.
-type RelFinestra struct {
+// ScheduledWindow è la finestra di un rilascio. End nil: il change dice solo l'inizio.
+type ScheduledWindow struct {
 	Start  time.Time  `json:"start"`
 	End    *time.Time `json:"end"`
 	Source string     `json:"source"` // change | plan
@@ -45,8 +45,8 @@ func planWindow(start, end string) (s, e any, err error) {
 }
 
 // windows dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
-func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*RelFinestra, err error) {
-	byChange, byPlan = map[string]*RelFinestra{}, map[string]*RelFinestra{}
+func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*ScheduledWindow, err error) {
+	byChange, byPlan = map[string]*ScheduledWindow{}, map[string]*ScheduledWindow{}
 	if len(numbers) > 0 {
 		rows, err := tx.Query(ctx, `select c.number, coalesce(e.fields->>'`+FieldChangeStart+`', ''), coalesce(e.fields->>'`+FieldChangeEnd+`', '')
 			from changes c join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
@@ -57,7 +57,7 @@ func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChang
 		var n, st, en string
 		if _, err := pgx.ForEachRow(rows, []any{&n, &st, &en}, func() error {
 			if s := parseFlexTime(st, false); s != nil {
-				f := &RelFinestra{Start: *s, Source: "change"}
+				f := &ScheduledWindow{Start: *s, Source: "change"}
 				if e := parseFlexTime(en, true); e != nil && e.After(*s) {
 					f.End = e
 				}
@@ -77,7 +77,7 @@ func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChang
 		var st, en time.Time
 		if _, err := pgx.ForEachRow(rows, []any{&id, &st, &en}, func() error {
 			e := en.UTC()
-			byPlan[id] = &RelFinestra{Start: st.UTC(), End: &e, Source: "plan"}
+			byPlan[id] = &ScheduledWindow{Start: st.UTC(), End: &e, Source: "plan"}
 			return nil
 		}); err != nil {
 			return nil, nil, err
@@ -88,14 +88,14 @@ func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChang
 
 // CalendarRelease è un rilascio pianificato nel calendario: il giorno previsto e, se si sa, la finestra.
 type CalendarRelease struct {
-	ID          string       `json:"id"`
-	Version     string       `json:"version"`
-	Name        string       `json:"name"` // applicazione o spazio
-	Environment string       `json:"environment"`
-	Production  bool         `json:"production"`
-	Day         *string      `json:"day"` // AAAA-MM-GG
-	Finestra    *RelFinestra `json:"finestra"`
-	Change      string       `json:"change"`
+	ID              string           `json:"id"`
+	Version         string           `json:"version"`
+	Name            string           `json:"name"` // applicazione o spazio
+	Environment     string           `json:"environment"`
+	Production      bool             `json:"production"`
+	Day             *string          `json:"day"` // AAAA-MM-GG
+	ScheduledWindow *ScheduledWindow `json:"scheduled_window"`
+	Change          string           `json:"change"`
 }
 
 // calendarReleases: i rilasci pianificati con il giorno previsto o la finestra dentro l'intervallo.
@@ -133,16 +133,16 @@ func calendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]C
 	}
 	out := []CalendarRelease{}
 	for _, x := range all {
-		x.Finestra = byChange[x.Change]
-		if x.Finestra == nil {
-			x.Finestra = byPlan[x.ID]
+		x.ScheduledWindow = byChange[x.Change]
+		if x.ScheduledWindow == nil {
+			x.ScheduledWindow = byPlan[x.ID]
 		}
 		var from, to time.Time
 		switch {
-		case x.Finestra != nil:
-			from, to = x.Finestra.Start, x.Finestra.Start.Add(time.Hour)
-			if x.Finestra.End != nil {
-				to = *x.Finestra.End
+		case x.ScheduledWindow != nil:
+			from, to = x.ScheduledWindow.Start, x.ScheduledWindow.Start.Add(time.Hour)
+			if x.ScheduledWindow.End != nil {
+				to = *x.ScheduledWindow.End
 			}
 		case x.Day != nil:
 			d, _ := time.Parse(time.DateOnly, *x.Day)

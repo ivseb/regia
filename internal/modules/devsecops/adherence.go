@@ -29,10 +29,10 @@ import (
 //   - non in pipeline: nessun esito dei controlli è mai arrivato.
 
 const (
-	StAdherent = "aderente"
-	StPartial  = "parziale"
-	StOff      = "fuori_politica"
-	StNone     = "non_in_pipeline"
+	StAdherent = "adherent"
+	StPartial  = "partial"
+	StOff      = "out_of_policy"
+	StNone     = "not_on_pipeline"
 )
 
 var statusRank = map[string]int{StAdherent: 0, StPartial: 1, StNone: 2, StOff: 3}
@@ -287,10 +287,10 @@ func evalApp(def *PolicyDef, a *fleetApp) AppAdherence {
 // Counts conta gli elementi per stato.
 type Counts struct {
 	Total         int `json:"total"`
-	Adherent      int `json:"aderente"`
-	Partial       int `json:"parziale"`
-	OutOfPolicy   int `json:"fuori_politica"`
-	NotOnPipeline int `json:"non_in_pipeline"`
+	Adherent      int `json:"adherent"`
+	Partial       int `json:"partial"`
+	OutOfPolicy   int `json:"out_of_policy"`
+	NotOnPipeline int `json:"not_on_pipeline"`
 }
 
 func (c *Counts) add(st string) {
@@ -738,9 +738,9 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 		items = append(items, ChecklistItem{Key: key, Label: label, State: state, Detail: detail, Action: action})
 	}
 	if def == nil {
-		add("politica", "La politica della pipeline è definita", "todo", "Nessuna politica salvata: non si sa cosa richiedere a questa applicazione.", "policy")
+		add("policy", "La politica della pipeline è definita", "todo", "Nessuna politica salvata: non si sa cosa richiedere a questa applicazione.", "policy")
 	} else {
-		add("politica", "La politica della pipeline è definita", "ok", fmt.Sprintf("Classe «%s», versione %d della politica.", ev.Class, ver), "")
+		add("policy", "La politica della pipeline è definita", "ok", fmt.Sprintf("Classe «%s», versione %d della politica.", ev.Class, ver), "")
 	}
 	if len(a.Services) == 0 {
 		add("repository", "Un repository è associato all'applicazione", "todo", "Nessun servizio o repository collegato: la pipeline non può essere letta.", "repository")
@@ -762,7 +762,7 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 	}
 	if def != nil && runs > 0 {
 		if len(ev.Missing) == 0 {
-			add("controlli", "I controlli richiesti dalla politica girano", "ok", "Tutti i controlli richiesti sono presenti nella modalità giusta.", "")
+			add("controls", "I controlli richiesti dalla politica girano", "ok", "Tutti i controlli richiesti sono presenti nella modalità giusta.", "")
 		} else {
 			var names []string
 			for _, c := range ev.Required {
@@ -770,7 +770,7 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 					names = append(names, fmt.Sprintf("%s (%s)", c.Name, modeIt[c.Required]))
 				}
 			}
-			add("controlli", "I controlli richiesti dalla politica girano", "todo", "Mancano o sono troppo deboli: "+strings.Join(names, ", ")+".", "propose")
+			add("controls", "I controlli richiesti dalla politica girano", "todo", "Mancano o sono troppo deboli: "+strings.Join(names, ", ")+".", "propose")
 		}
 	}
 	if len(a.Services) > 0 {
@@ -782,7 +782,7 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 		if err := tx.QueryRow(ctx, `select (select count(*) from releases where service_id = any($1)), (select count(*) from sboms where service_id = any($1))`, ids).Scan(&rel, &sbom); err != nil {
 			return nil, err
 		}
-		add("rilasci", "I rilasci arrivano da una pipeline", map[bool]string{true: "ok", false: "info"}[rel > 0], map[bool]string{true: plural(rel, "rilascio registrato", "rilasci registrati") + ".", false: "Nessun rilascio registrato."}[rel > 0], "")
+		add("releases", "I rilasci arrivano da una pipeline", map[bool]string{true: "ok", false: "info"}[rel > 0], map[bool]string{true: plural(rel, "rilascio registrato", "rilasci registrati") + ".", false: "Nessun rilascio registrato."}[rel > 0], "")
 		add("sbom", "Le SBOM sono allegate ai rilasci", map[bool]string{true: "ok", false: "info"}[sbom > 0], map[bool]string{true: plural(sbom, "SBOM ricevuta", "SBOM ricevute") + ".", false: "Nessuna SBOM ricevuta."}[sbom > 0], "")
 	}
 	return items, nil

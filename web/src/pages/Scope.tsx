@@ -9,12 +9,12 @@ import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
 import { tr as t } from "../i18n/core";
 import { Select } from "../select";
-import { releasesApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../releasesApi";
+import { releasesApi, type ScheduledWindow, type ReleaseDetail, type ReleaseItem } from "../releasesApi";
 import { PlanButton } from "./devsecops/PlanButton";
 import { ReleaseWindow } from "./devsecops/ReleaseWindow";
 
 type Plan = {
-  window?: Finestra;
+  window?: ScheduledWindow;
   change?: string;
   id: string;
   version: string;
@@ -398,7 +398,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               search={{
                 view: "planning",
                 filter: filter || undefined,
-                piano: selected === p.id ? undefined : p.id,
+                plan_id: selected === p.id ? undefined : p.id,
               }}
               aria-expanded={selected === p.id}
             >
