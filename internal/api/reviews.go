@@ -92,8 +92,6 @@ func (s *Server) reviewInbox(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
-type groupView = admin.GroupChoice
-
 func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx, a := r.Context(), actorOf(r, p)

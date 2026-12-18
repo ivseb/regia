@@ -98,7 +98,6 @@ type cveScope struct {
 	Scope    string   `json:"scope"`
 	Group    string   `json:"group_id"`
 }
-type cveGap = devsecops.CVEGap
 
 func (s *Server) getCVEProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()

@@ -37,7 +37,6 @@ func (s *Server) supplierSecurityRoutes(mux *http.ServeMux) {
 }
 
 type workOption = suppliers.WorkOption
-type workItem = suppliers.WorkItem
 type internalWork = suppliers.InternalWork
 
 func securityWorkAllowed(ctx context.Context, tx pgx.Tx, p *auth.Principal) error {

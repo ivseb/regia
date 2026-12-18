@@ -32,9 +32,8 @@ func (s *Server) chiFaCosaRoutes(mux *http.ServeMux) {
 
 // Le persone, i ruoli e i responsabili di progetto sono letti dal modulo.
 type (
-	dutyHolder     = responsibilities.DutyHolder
-	dutyRole       = responsibilities.DutyRole
-	projectManager = responsibilities.ProjectManager
+	dutyHolder = responsibilities.DutyHolder
+	dutyRole   = responsibilities.DutyRole
 )
 
 var loadDutyHolders = responsibilities.LoadDutyHolders

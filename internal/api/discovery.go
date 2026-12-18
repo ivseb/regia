@@ -39,7 +39,6 @@ type discoveryRequest struct {
 	Mapping      map[string]string `json:"mapping"`
 }
 type discoveryHead = dsc.Head
-type discoveryPerson = dsc.Person
 type discoveryEnv struct {
 	ctx     context.Context
 	p       *auth.Principal

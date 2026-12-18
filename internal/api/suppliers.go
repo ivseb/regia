@@ -125,8 +125,6 @@ func canManageSuppliers(p *auth.Principal) bool {
 	return p.Can(rbac.TenantAdmin) || p.Can(rbac.DevsecopsAdmin)
 }
 
-type supplierRow = suppliers.Row
-type supplierPerson = suppliers.Person
 type supplierAssignment = suppliers.Assignment
 
 func isUniqueViolation(err error) bool {

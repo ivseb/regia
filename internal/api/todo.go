@@ -31,18 +31,13 @@ import (
 const todoLimit = 100
 
 type (
-	todoDecision      = todo.Decision
-	todoVulnException = todo.VulnException
-	todoExcFinding    = todo.ExcFinding
-	todoChange        = todo.Change
-	todoImpact        = todo.Impact
-	todoTransition    = todo.Transition
-	todoWeek          = todo.Week
-	todoReport        = todo.Report
-	todoMeeting       = todo.Meeting
-	todoContext       = todo.Context
-	todoContextDocs   = todo.ContextDocs
-	todoItem          = todo.Item
+	todoDecision   = todo.Decision
+	todoImpact     = todo.Impact
+	todoTransition = todo.Transition
+	todoWeek       = todo.Week
+	todoReport     = todo.Report
+	todoMeeting    = todo.Meeting
+	todoItem       = todo.Item
 )
 
 // preAcceptance sono le fasi dell'impatto in cui il team deve ancora fare qualcosa (processo di partenza

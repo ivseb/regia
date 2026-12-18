@@ -190,8 +190,6 @@ func (s *Server) elementLinks(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
-type groupRef = admin.GroupRef
-
 func (s *Server) listGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := searchParams(r)
