@@ -41,6 +41,10 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   ).toHaveAttribute("href", "/risks");
 
   const sec = page.getByRole("region", { name: /^Rischi da valutare o da trattare/ });
+  // La sezione mostra le prime voci: con altri rischi già aperti quello nuovo può stare oltre.
+  await expect(sec).toBeVisible();
+  const all = sec.getByRole("button", { name: /^Mostra tutte/ });
+  if (await all.isVisible()) await all.click();
   const card = sec.getByRole("listitem", { name: risk.key, exact: true });
   await expect(card.getByText("Rischio da valutare")).toBeVisible();
   await expect(card.getByText(/Segnalato da Anna Moretti/)).toBeVisible();
