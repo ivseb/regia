@@ -210,7 +210,7 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await expect(
     page
       .locator("main")
-      .getByText(/notifications normative non ancora inviate/)
+      .getByText(/notifiche normative non ancora inviate/)
       .first(),
   ).toBeVisible();
   // Il rimedio porta dove si rimedia (postmortem e notifiche), non a «Compila il campo».
@@ -232,7 +232,7 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await expect(
     page
       .locator("main")
-      .getByText(/notifications normative non ancora inviate/)
+      .getByText(/notifiche normative non ancora inviate/)
       .first(),
   ).toBeVisible();
 

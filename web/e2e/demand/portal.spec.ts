@@ -64,7 +64,7 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("Inviata").first()).toBeVisible();
   await page
-    .getByRole("link", { name: /portal richieste/ })
+    .getByRole("link", { name: /portale richieste/ })
     .first()
     .click();
   await expect(
