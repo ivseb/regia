@@ -59,35 +59,15 @@ func (s *Server) projectDocumentationSheet(w http.ResponseWriter, r *http.Reques
 func (s *Server) projectSheetVars(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (map[string]string, error) {
 	vars := map[string]string{"obiettivo": strings.TrimSpace(el.BodyText)}
 
-	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, u.name, '')
-		from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		left join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.org_unit_id
-		where sh.element_id = $1 order by r.name, 2`, el.ID)
+	people, err := knowledge.RoleHoldersOf(ctx, tx, el.ID)
 	if err != nil {
-		return nil, err
-	}
-	type pair struct{ role, who string }
-	var people []pair
-	for rows.Next() {
-		var x pair
-		if err := rows.Scan(&x.role, &x.who); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		people = append(people, x)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if len(people) > 0 {
 		var b strings.Builder
 		b.WriteString("| ruolo | persona |\n|---|---|\n")
 		for _, x := range people {
-			fmt.Fprintf(&b, "| %s | %s |\n", schedaCella(x.role), schedaCella(x.who))
+			fmt.Fprintf(&b, "| %s | %s |\n", schedaCella(x.Role), schedaCella(x.Who))
 		}
 		vars["persone"] = b.String()
 	}

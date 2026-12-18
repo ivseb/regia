@@ -235,13 +235,14 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	var leadID *string
 	switch {
 	case strings.TrimSpace(in.TeamID) != "":
-		err := tx.QueryRow(ctx, "select id::text, name, lead_id::text from teams where id::text = $1", strings.TrimSpace(in.TeamID)).Scan(&teamID, &teamName, &leadID)
+		team, err := architecture.TeamByID(ctx, tx, strings.TrimSpace(in.TeamID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
 		if err != nil {
 			return nil, err
 		}
+		teamID, teamName, leadID = team.ID, team.Name, team.LeadID
 	case strings.TrimSpace(in.NewTeam) != "":
 		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
 			return nil, engine.InvalidCode("validation.coinvolgi.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
@@ -331,11 +332,7 @@ func (s *Server) coinvolgiReview(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	exists := func(table string) func(string) (bool, error) {
-		return func(k string) (bool, error) {
-			var u bool
-			err := tx.QueryRow(ctx, "select exists (select 1 from "+table+" where key = $1)", k).Scan(&u)
-			return u, err
-		}
+		return func(k string) (bool, error) { return reviews.KeyExists(ctx, tx, table, k) }
 	}
 	if teamKey == "" {
 		rv.ReviewTeamNew = true
@@ -349,7 +346,7 @@ func (s *Server) coinvolgiReview(ctx context.Context, tx pgx.Tx, actor engine.Ac
 				return nil, err
 			}
 			// Il gruppo delle persone del team non esiste: si crea vuoto (lo si riempie da «Persone»).
-			if _, err = tx.Exec(ctx, "insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2)", db.NewID(), teamName); err != nil {
+			if err = reviews.CreateEmptyGroup(ctx, tx, teamName); err != nil {
 				return nil, err
 			}
 			rv.GroupNew = true

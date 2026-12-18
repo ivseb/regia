@@ -13,9 +13,12 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/change"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/knowledge"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -97,11 +100,7 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	type documentVersion struct {
-		Current    int  `json:"current"`
-		Approved   *int `json:"approved"`
-		Controlled bool `json:"controlled"`
-	}
+	type documentVersion = knowledge.PageVersion
 	var page struct {
 		Review    []string                   `json:"review,omitempty"`
 		Documents map[string]documentVersion `json:"documents,omitempty"`
@@ -128,12 +127,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 				}
 			}
 			if len(ids) > 0 {
-				rows, err := tx.Query(r.Context(), `select element_id::text from changes where element_id=any($1::uuid[]) and scope_review<>''`, ids)
-				if err != nil {
-					return err
-				}
-				page.Review, err = pgx.CollectRows(rows, pgx.RowTo[string])
-				if err != nil {
+				if page.Review, err = change.ScopeReviewIDs(r.Context(), tx, ids); err != nil {
 					return err
 				}
 			}
@@ -147,22 +141,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 				}
 			}
 			if len(keys) > 0 {
-				rows, err := tx.Query(r.Context(), `select element_id::text, version, approved_version, controlled
-                    from kb_pages where element_id = any($1::uuid[])`, keys)
-				if err != nil {
-					return err
-				}
-				defer rows.Close()
-				page.Documents = make(map[string]documentVersion)
-				for rows.Next() {
-					var id string
-					var v documentVersion
-					if err := rows.Scan(&id, &v.Current, &v.Approved, &v.Controlled); err != nil {
-						return err
-					}
-					page.Documents[id] = v
-				}
-				if err := rows.Err(); err != nil {
+				if page.Documents, err = knowledge.PageVersions(r.Context(), tx, keys); err != nil {
 					return err
 				}
 			}
@@ -537,17 +516,7 @@ func (s *Server) createOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.P
 	writeJSON(w, http.StatusCreated, in)
 }
 
-type memberView struct {
-	ID          string `json:"id"`
-	DisplayName string `json:"display_name"`
-	MemberType  string `json:"member_type"`
-	// Email sotto il nome nelle tendine, per distinguere gli omonimi; solo per
-	// chi lavora nell'organizzazione, non per richiedenti e ospiti.
-	Email string `json:"email,omitempty"`
-	// Service: un utente di servizio (ha solo il ruolo «Pipeline»): scrive per conto della pipeline, non è una persona
-	// da mettere in un organo.
-	Service bool `json:"service,omitempty"`
-}
+type memberView = admin.MemberChoice
 
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []memberView
@@ -562,26 +531,9 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if restricted && search && len(ids) == 0 {
 			limit = 20
 		}
-		rows, err := tx.Query(r.Context(), `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end,
-			exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key = 'pipeline')
-			  and not exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ro.key is distinct from 'pipeline')
-			from members
-			where status = 'active' and ($1 = '' or display_name ilike '%' || $1 || '%')
-			  and (cardinality($2::text[]) = 0 or id::text = any($2))
-			  and (not $5 or id = $6 or exists (
-			    select 1 from elements e
-			    where e.tenant_id = members.tenant_id and e.deleted_at is null
-			      and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			      and (e.reporter_id = $6 or exists (select 1 from stakeholders mine where mine.element_id = e.id
-			            and (mine.member_id = $6 or mine.group_id in (select member_groups($6)))))
-			      and (e.reporter_id = members.id or e.assignee_id = members.id
-			           or exists (select 1 from stakeholders sh where sh.element_id = e.id and sh.member_id = members.id)
-			           or exists (select 1 from comments c where c.element_id = e.id and c.author_id = members.id))))
-			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit, showEmail, mine, p.MemberID)
-		if err != nil {
-			return err
-		}
-		items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[memberView])
+		var err error
+		items, err = admin.MemberChoices(r.Context(), tx, admin.MemberChoiceFilter{Pattern: likeEscape(q), IDs: ids, Limit: limit,
+			ShowEmail: showEmail, OnlyRelated: mine, Viewer: p.MemberID})
 		return err
 	})
 	if err != nil {

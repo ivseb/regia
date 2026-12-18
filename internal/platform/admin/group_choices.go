@@ -32,3 +32,17 @@ func EffectiveGroupChoices(ctx context.Context, tx pgx.Tx) ([]GroupChoice, error
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[GroupChoice])
 }
+
+// MemberExists dice se esiste un membro con quell'identificativo.
+func MemberExists(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1)`, id).Scan(&ok)
+	return ok, err
+}
+
+// ActiveMemberExists dice se esiste un membro attivo con quell'identificativo.
+func ActiveMemberExists(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, id).Scan(&ok)
+	return ok, err
+}
