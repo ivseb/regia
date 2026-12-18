@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 // La base accorpata supera il limite predefinito di 1 MB dell'uscita di git show.
 const MAX_BUFFER = 64 << 20;
+const OUT_OF_ORDER = "-- regia:out-of-order";
 
 const root = new URL("..", import.meta.url).pathname;
 const dir = join(root, "migrations");
@@ -89,7 +90,10 @@ const lastSquashed = [...squashed.keys()].sort().at(-1) ?? "";
 for (const name of now) {
   if (before.includes(name) || name === "0000_baseline.sql") continue;
   const version = name.replace(/\.sql$/, "");
-  if (name <= highest || version <= lastSquashed) {
+  // Una correzione che deve girare prima di una migrazione già distribuita si dichiara con
+  // OUT_OF_ORDER in testa al file: il motore applica le mancanti nel loro ordine.
+  const outOfOrder = readFileSync(join(dir, name), "utf8").split("\n").includes(OUT_OF_ORDER);
+  if ((name <= highest && !outOfOrder) || version <= lastSquashed) {
     errors.push(`${name}: una migrazione nuova va numerata dopo ${highest || lastSquashed}`);
   }
 }
