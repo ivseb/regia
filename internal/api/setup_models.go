@@ -29,6 +29,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/setup"
 	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
@@ -132,13 +133,13 @@ func avvioProvisioners() []provisionFn {
 
 // existingBody: l'organo che il modello userebbe al posto di crearne uno, se c'è (nome e se è lo stesso nome del modello).
 func existingBody(ctx context.Context, tx pgx.Tx, b avvioBody) (name string, same bool) {
-	if err := tx.QueryRow(ctx, `select name from governance_bodies where name = any($1) limit 1`, []string{b.It, b.En}).Scan(&name); err == nil {
+	if name, err := setup.FirstBodyNamed(ctx, tx, []string{b.It, b.En}); err == nil {
 		return name, true
 	}
 	if b.Kind == "other" {
 		return "", false
 	}
-	if err := tx.QueryRow(ctx, `select name from governance_bodies where kind = $1 and not archived order by lower(name) limit 1`, b.Kind).Scan(&name); err == nil {
+	if name, err := setup.FirstBodyOfKind(ctx, tx, b.Kind); err == nil {
 		return name, false
 	}
 	return "", false
@@ -166,41 +167,26 @@ type avvioSnap struct {
 
 func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 	sn := &avvioSnap{types: map[string]string{}, procs: map[string]string{}, bodies: map[string]bool{}, bodyKinds: map[string]string{}, fws: map[string]bool{}, modules: map[string]bool{}}
-	pairs := func(sql string, into map[string]string) error {
-		rows, err := tx.Query(ctx, sql)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var k, n string
-			if err := rows.Scan(&k, &n); err != nil {
-				return err
-			}
-			into[k] = n
-		}
-		return rows.Err()
-	}
-	if err := pairs(`select key, name from element_types`, sn.types); err != nil {
+	if err := setup.TypeNames(ctx, tx, sn.types); err != nil {
 		return nil, err
 	}
-	if err := pairs(`select key, name from process_definitions`, sn.procs); err != nil {
+	if err := setup.ProcessNames(ctx, tx, sn.procs); err != nil {
 		return nil, err
 	}
 	names := map[string]string{}
-	if err := pairs(`select name, name from governance_bodies`, names); err != nil {
+	if err := setup.BodyNames(ctx, tx, names); err != nil {
 		return nil, err
 	}
 	for n := range names {
 		sn.bodies[n] = true
 	}
 	kinds := map[string]string{}
-	if err := pairs(`select kind, name from governance_bodies where not archived order by lower(name) desc`, kinds); err != nil {
+	if err := setup.BodyNamesByKind(ctx, tx, kinds); err != nil {
 		return nil, err
 	}
 	sn.bodyKinds = kinds
 	fw := map[string]string{}
-	if err := pairs(`select key, name from frameworks where owner_tenant_id = app_tenant()`, fw); err != nil {
+	if err := setup.FrameworkNames(ctx, tx, fw); err != nil {
 		return nil, err
 	}
 	for k := range fw {
@@ -362,8 +348,8 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvi
 
 func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, between func() error) error {
 	for _, key := range m.Catalogs {
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from frameworks where owner_tenant_id = app_tenant() and key = $1)`, key).Scan(&exists); err != nil {
+		exists, err := setup.FrameworkExists(ctx, tx, key)
+		if err != nil {
 			return err
 		}
 		if exists {
@@ -380,8 +366,7 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 		return err
 	}
 	if !dora {
-		if _, err := tx.Exec(ctx, `update review_types set name = 'Parere di conformità del progetto'
-			where key = 'parere_compliance_progetto' and name = 'Parere compliance e DORA del progetto'`); err != nil {
+		if err := setup.RenameProjectComplianceReview(ctx, tx); err != nil {
 			return err
 		}
 	}
@@ -392,14 +377,14 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 			continue
 		}
 		id := db.NewID()
-		if _, err := tx.Exec(ctx, `insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), $1, $2, $3, $4)`, id, b.name(lang), b.Kind, memberID); err != nil {
+		if err := setup.InsertBody(ctx, tx, id, b.name(lang), b.Kind, memberID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1, $2)`, id, memberID); err != nil {
+		if err := setup.AddBodyMember(ctx, tx, id, memberID); err != nil {
 			return err
 		}
 		if slices.Contains(m.BookableBodies, b.Key) {
-			if _, err := tx.Exec(ctx, `update governance_bodies set bookable = true where id = $1`, id); err != nil {
+			if err := setup.MakeBodyBookable(ctx, tx, id); err != nil {
 				return err
 			}
 		}
@@ -410,8 +395,7 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 		}
 	}
 	for _, mod := range m.ModulesOn {
-		if _, err := tx.Exec(ctx, `insert into tenant_modules (tenant_id, module, enabled, updated_by) values (app_tenant(), $1, true, $2)
-			on conflict (tenant_id, module) do update set enabled = true, updated_by = excluded.updated_by, updated_at = now()`, mod, memberID); err != nil {
+		if err := setup.EnableModule(ctx, tx, mod, memberID); err != nil {
 			return err
 		}
 	}
@@ -599,14 +583,12 @@ func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []avvio
 		return "present"
 	}
 	for _, k := range reviews.LeanTypeKeys() {
-		var name string
-		if tx.QueryRow(ctx, "select name from review_types where key = $1", k).Scan(&name) == nil {
+		if name, ok := setup.ReviewTypeName(ctx, tx, k); ok {
 			out = append(out, avvioItem{Kind: "review_type", Key: k, Name: name, State: state(lean.Types, k)})
 		}
 	}
 	for _, k := range reviews.LeanProcesses {
-		var name string
-		if tx.QueryRow(ctx, "select name from process_definitions where key = $1", k).Scan(&name) == nil {
+		if name, ok := setup.ProcessName(ctx, tx, k); ok {
 			out = append(out, avvioItem{Kind: "version", Key: k, Name: name, State: state(lean.Processes, k)})
 		}
 	}
@@ -620,11 +602,7 @@ func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		Applied   bool   `json:"applied"`
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
-		rows, err := tx.Query(r.Context(), `select key from setup_applied_models where kind = 'model'`)
-		if err != nil {
-			return nil, err
-		}
-		applied, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		applied, err := setup.AppliedModelKeys(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}
@@ -678,7 +656,7 @@ func (s *Server) avvioPreview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		}
 		out := &avvioPreview{Key: m.Key, Available: true, Items: items}
 		out.New, out.Present = countItems(items)
-		err = sp.QueryRow(ctx, `select exists (select 1 from setup_applied_models where kind = 'model' and key = $1)`, m.Key).Scan(&out.Applied)
+		out.Applied, err = setup.ModelApplied(ctx, sp, m.Key)
 		return out, err
 	})
 }
@@ -724,10 +702,7 @@ func recordModelApplication(ctx context.Context, tx pgx.Tx, m avvioModel, member
 		by = memberID
 	}
 	rec := func(kind, key string, unverified bool) error {
-		_, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, unverified)
-			values (app_tenant(), $1, $2, $3, $4, $5)
-			on conflict (tenant_id, kind, key) do update set applied_by = excluded.applied_by, applied_at = now()`, m.Key, kind, key, by, unverified)
-		return err
+		return setup.RecordApplied(ctx, tx, m.Key, kind, key, by, unverified)
 	}
 	if err := rec("model", m.Key, false); err != nil {
 		return err
