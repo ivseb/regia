@@ -1,6 +1,6 @@
 # AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio, impatti dalla richiesta, story dall'epic, proposte dal client MCP, OAuth del server MCP
 
-Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_mcp_test.go`, `ai_tab_assistant_test.go`, `ai_wiki_test.go`, `ai_wiki_sharing_test.go`, `ai_grc_test.go`, `ai_providers_test.go` e `query_relations_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-graph-questions.spec.ts`, `ai-tab-assistant.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-sharing.spec.ts`, `ai-grc.spec.ts` e `ai-providers.spec.ts`.
+Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_mcp_test.go`, `ai_tab_assistant_test.go`, `ai_wiki_test.go`, `ai_wiki_sharing_test.go`, `ai_grc_test.go`, `ai_providers_test.go` e `query_relations_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-graph-questions.spec.ts`, `ai-tab-assistant.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-sharing.spec.ts`, `ai-grc.spec.ts` e `ai-providers.spec.ts`.
 
 ## Pezzi
 
@@ -434,7 +434,7 @@ Un fornitore nuovo è un package in `internal/ai/<nome>` che implementa `ai.Prov
 
 ## Fornitore finto
 
-Registrato solo con `regia serve --dev` e nei test (`aiKinds(dev)`), come i finti connettori. Con un modello qualunque segue regole semplici, utili agli e2e: «commenta DEM-1: testo» propone un commento, una chiave nella domanda si legge, altrimenti cerca le parole; dopo i risultati elenca gli elementi trovati. Con il modello `scenario:<nome>` segue le risposte programmate:
+Registrato solo con `regia serve --dev` in un binario compilato con il tag `devtools` (`make build-dev`) e nei test (`aiKinds(dev)`), come i finti connettori. Con un modello qualunque segue regole semplici, utili agli e2e: «commenta DEM-1: testo» propone un commento, una chiave nella domanda si legge, altrimenti cerca le parole; dopo i risultati elenca gli elementi trovati. Con il modello `scenario:<nome>` segue le risposte programmate:
 
 ```go
 fakeai.Program("maschera",
@@ -453,7 +453,7 @@ reqs := fakeai.Requests("maschera") // ciò che è «uscito» verso il fornitore
 ## Provare
 
 ```bash
-go test ./internal/ai/... ./internal/platform/textextract && go test ./internal/itest -run 'TestAIFondamenta|TestAIMCP|TestAIOndata2|TestAIOndata6|TestAITriageFormFields|TestAIScheda|TestAIWiki|TestAIGRC|TestAITriageAltriTipi|TestAIImpatti|TestAIAnalisiInvio|TestQueryRelazioni|TestQueryImpatti|TestAuditChiavePerTenant'
+go test ./internal/ai/... ./internal/platform/textextract && go test -tags devtools ./internal/itest -run 'TestAIFondamenta|TestAIMCP|TestAIOndata2|TestAIOndata6|TestAITriageFormFields|TestAIScheda|TestAIWiki|TestAIGRC|TestAITriageAltriTipi|TestAIImpatti|TestAIAnalisiInvio|TestQueryRelazioni|TestQueryImpatti|TestAuditChiavePerTenant'
 cd web && pnpm exec playwright test e2e/ai/ai.spec.ts e2e/ai/ai-graph-questions.spec.ts e2e/ai/ai-tab-assistant.spec.ts e2e/ai/ai-wiki.spec.ts e2e/ai/ai-wiki-sharing.spec.ts e2e/ai/ai-grc.spec.ts e2e/ai/ai-providers.spec.ts e2e/ai/ai-submit-analysis.spec.ts
 ```
 

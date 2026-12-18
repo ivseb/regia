@@ -49,8 +49,8 @@ Dal sorgente (servono Go, Node 24 con pnpm e i binari di Postgres ≥ 16, oppure
 
 ```bash
 make web build   # frontend e binario in bin/regia
-make seed        # organizzazioni di prova "demo" e "altro"
-make run         # http://127.0.0.1:8080
+make seed        # organizzazioni di prova "demo" e "altro" (compila il binario di sviluppo bin/regia-dev)
+make run         # avvia bin/regia-dev su http://127.0.0.1:8080; in produzione si usa bin/regia
 ```
 
 Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md). Sviluppo e test: [docs/sviluppo.md](docs/sviluppo.md).

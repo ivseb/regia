@@ -27,7 +27,7 @@ Queste regole valgono per le persone e per gli agenti (Codex, Claude e altri). L
 | Web | `web/src` | interfaccia React | regole che decidono permessi o stati (le decide il server) |
 
 - Le dipendenze vanno in un solo senso: `cmd → api → modules → engine → platform`. Un modulo non importa `internal/api`; il nucleo non importa i moduli.
-- Prima di scrivere una funzione di utilità cerca se esiste già (`internal/platform/...`, `web/src/lib/...`). Non duplicare `nullable`, `deref`, formattazioni di date e durate, debounce.
+- Prima di scrivere una funzione di utilità cerca se esiste già (`internal/platform/...`, `web/src/...`). Non duplicare `nullable`, `deref`, formattazioni di date e durate, debounce.
 - Strumenti di sviluppo e misura (`internal/devtools`, `internal/bench`, i comandi `regia dev` e `regia bench`) non entrano nel binario di produzione: si compilano solo con il tag `devtools` (`make build-dev` produce `bin/regia-dev`; prove e e2e che li usano passano `-tags devtools`).
 
 ## Dimensioni

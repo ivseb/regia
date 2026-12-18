@@ -208,7 +208,7 @@ Il job periodico è il meccanismo principale. Se ServiceNow raggiunge Regia, un 
   var body = JSON.stringify({ table: current.getTableName(), sys_id: current.getUniqueValue(), number: current.getValue('number') });
   var mac = new GlideCertificateEncryption().generateMac(GlideStringUtil.base64Encode(secret), 'HmacSHA256', body);
   var r = new sn_ws.RESTMessageV2();
-  r.setEndpoint('https://regia.azienda.it/api/v1/devsecops/servicenow/webhook/<id-integrazione>');
+  r.setEndpoint('https://regia.azienda.it/api/v1/devsecops/servicenow/webhook/<id-integration>');
   r.setHttpMethod('post');
   r.setRequestHeader('Content-Type', 'application/json');
   r.setRequestHeader('X-Regia-Signature', mac); // HMAC-SHA256 in base64
@@ -226,7 +226,7 @@ Il job periodico è il meccanismo principale. Se ServiceNow raggiunge Regia, un 
 
 ## 11. Provarlo
 
-- **Senza ServiceNow:** `regia dev fake-servicenow`. È un finto ServiceNow con dati inventati: tre servizi, incidenti P1-P3 e change approvate e no.
+- **Senza ServiceNow:** `regia dev fake-servicenow` (binario di sviluppo: `make build-dev`). È un finto ServiceNow con dati inventati: tre servizi, incidenti P1-P3 e change approvate e no.
   - Avvia Regia con `--dev`, che accetta `http://127.0.0.1`.
   - Istanza `http://127.0.0.1:8190`, utente `regia.lettura`, password `finta-password-sviluppo`, oppure il client OAuth `regia-finto`.
   - Campo del codice: `u_codice`.

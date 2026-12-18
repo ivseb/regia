@@ -9,14 +9,16 @@ Regia è un solo binario Go (`cmd/regia`) che contiene il server HTTP, le migraz
 ## Cartelle
 
 ```
-cmd/regia          avvio del server e comandi di amministrazione (tenant, member, backup, …)
+cmd/regia          avvio del server e comandi di amministrazione (tenant, member, backup, …); con il tag devtools anche «dev» e «bench»
 cmd/regia-ci       comando per le pipeline dei clienti (solo libreria standard)
 internal/api       HTTP: rotte, decodifica, permessi, risposte
 internal/modules   un pacchetto per area funzionale: regole e query
 internal/engine    nucleo comune: elementi, tipi, processi, transizioni, campi, query, approvazioni, notifiche
 internal/ai        fornitori dei modelli, budget, strumenti dell'assistente
 internal/platform  infrastruttura: db, auth, rbac, audit, i18n, config, tenant, backup
-internal/itest     prove d'integrazione con un PostgreSQL vero
+internal/itest     prove d'integrazione con un PostgreSQL vero (tag devtools)
+internal/devtools  finti connettori e fornitore AI finto: solo con il tag devtools
+internal/bench     dati sintetici e misure di prestazione: solo con il tag devtools
 internal/webui     incorpora il frontend compilato
 migrations         schema del database, file SQL numerati
 web/src            frontend React + TypeScript
@@ -73,8 +75,8 @@ Le dipendenze vanno solo in questo verso. Un modulo non importa `internal/api`; 
 | Tipo | Dove | Come si lanciano |
 |---|---|---|
 | Unitarie Go | accanto al codice | `go test ./internal/<pacchetto>` |
-| Integrazione | `internal/itest` | `go test -run TestNome ./internal/itest` (avvia un PostgreSQL incorporato) |
+| Integrazione | `internal/itest` | `go test -tags devtools -run TestNome ./internal/itest` (avvia un PostgreSQL incorporato; il tag `devtools` è obbligatorio) |
 | Unitarie web | `web/test` | `cd web && pnpm test` |
-| Browser | `web/e2e/<area>` | `make web build && cd web && pnpm exec playwright test e2e/<area>/<file>` |
+| Browser | `web/e2e/<area>` | `make web build-dev && cd web && E2E_BIN=bin/regia-dev pnpm exec playwright test e2e/<area>/<file>` |
 
 La suite completa gira su GitHub a ogni push su `main` (workflow `ci` ed `e2e`); se entrambi sono verdi, il workflow `deploy` installa l'istanza di prova e la demo.

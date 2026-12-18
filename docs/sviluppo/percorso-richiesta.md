@@ -1,7 +1,7 @@
 # Percorso della richiesta e «Cosa faccio adesso»
 
 ## Percorso della richiesta
-Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi è coinvolto, che lavoro ne nasce e cosa succede dopo. Specifica: `replica/prossimi-passi.md`. Migrazioni: nessuna.
+Chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi è coinvolto, che lavoro ne nasce e cosa succede dopo. Migrazioni: nessuna.
 
 **Endpoint** (`internal/api/request_path.go`, rotta registrata da `percorsoRoutes` in `server.go`)
 - `GET /api/v1/elements/{ref}/path`: sola lettura, una transazione con permessi e RLS di chi chiede. Vale per `business_request` e per `impact`; per gli altri tipi risponde 422 (`validation.percorso.of_request`).

@@ -1,6 +1,6 @@
 # Connettore GitLab (gitlab.com e self-managed)
 
-Regia legge da GitLab quello che le pipeline producono già (progetti, Release con i loro link e artefatti, pipeline e job, Environments e Deployments) e lo collega alle applicazioni del catalogo. **Non scrive su GitLab.** L'unica eccezione, facoltativa e da attivare a parte, è l'avvio della pipeline per le azioni consentite, fuori produzione (§7). È il fratello del [connettore GitHub](devsecops-github.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
+Regia legge da GitLab quello che le pipeline producono già (progetti, Release con i loro link e artefatti, pipeline e job, Environments e Deployments) e lo collega alle applicazioni del catalogo. **Non scrive su GitLab.** L'unica eccezione, facoltativa e da attivare a parte, è l'avvio della pipeline per le azioni consentite, fuori produzione (§7). È il fratello del [connettore GitHub](devsecops-github.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete.
 
 Dove: **Configurazione → GitLab** (serve il permesso «Amministrare l'organizzazione»). Nella scheda dell'integrazione un elenco in cinque passi dice a che punto sei (token, prova, progetti scoperti, progetti associati, prima sincronizzazione) e indica il prossimo.
 
@@ -125,9 +125,9 @@ I profili sono quelli di tutti i connettori (**Configurazione → GitLab → Pro
 ## 6. Provarlo senza GitLab
 
 ```bash
-make build
-./bin/regia dev fake-gitlab --addr 127.0.0.1:8174                  # un finto GitLab
-./bin/regia serve --dev --http 127.0.0.1:8080                       # in un altro terminale
+make build-dev
+./bin/regia-dev dev fake-gitlab --addr 127.0.0.1:8174                  # un finto GitLab
+./bin/regia-dev serve --dev --http 127.0.0.1:8080                       # in un altro terminale
 ```
 
 Il finto GitLab ha un gruppo `esempio` con un sottogruppo `esempio/negozio` e dati inventati: `ordini-api` con una Release con gli allegati negli artefatti dei job (v1.3.0) e una con gli allegati nei link (v1.4.0), `pagamenti-api` con la pipeline fallita, un progetto senza applicazione, Environments e Deployments. Il comando stampa l'URL base, il gruppo e un token (`glpat-finto-sviluppo`, scope `read_api`). Con `--dev` la protezione SSRF è spenta, quindi `http://127.0.0.1` è ammesso.

@@ -128,7 +128,7 @@ Se davanti a Sonar c'è un accesso SSO che risponde con una pagina HTML, la prov
 
 ## 9. Provarlo
 
-**Senza Sonar:** `regia dev fake-sonar` avvia un finto SonarQube con dati inventati.
+**Senza Sonar:** `regia dev fake-sonar` (binario di sviluppo: `make build-dev`) avvia un finto SonarQube con dati inventati.
 - Avvia Regia con `--dev`, che accetta `http://127.0.0.1`.
 - Indirizzo `http://127.0.0.1:8192`, token `squ_finto_sviluppo`, organizzazione vuota.
 - Progetti: `acme_catalogo-prodotti` (gate superato), `acme_ordini-web` (gate non superato sulla copertura del codice nuovo, con un ramo `release/2.4`), `acme_strumenti-interni` (mai analizzato).

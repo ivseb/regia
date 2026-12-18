@@ -1,6 +1,6 @@
 # Board per team: colonne proprie e modelli
 
-Ondata 3, `replica/usabilita/configurazione.md` §3.14. La board di un team (lo spazio di delivery) ha le colonne che il team sceglie; senza configurazione resta una colonna per fase dei processi, come prima.
+La board di un team (lo spazio di delivery) ha le colonne che il team sceglie; senza configurazione resta una colonna per fase dei processi, come prima.
 
 ## Dati
 

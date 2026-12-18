@@ -146,7 +146,7 @@ Se davanti ad ALM c'è un accesso SSO che risponde con una pagina HTML, la prova
 
 ## 9. Provarlo
 
-**Senza ALM:** `regia dev fake-alm` avvia un finto ALM con dati inventati, nel dominio `QUALITA` con i progetti `Ordini_online` e `Pagamenti`.
+**Senza ALM:** `regia dev fake-alm` (binario di sviluppo: `make build-dev`) avvia un finto ALM con dati inventati, nel dominio `QUALITA` con i progetti `Ordini_online` e `Pagamenti`.
 - Ci sono test set dei change `CHG0045120` e `CHG0045121`, un test fallito, uno bloccato, uno non eseguito e due difetti.
 - Avvia Regia con `--dev`, che accetta `http://127.0.0.1`.
 - Indirizzo `http://127.0.0.1:8191/qcbin`. API key: client id `regia-finto`, segreto `finto-segreto-sviluppo`. Oppure utente `regia.lettura`, password `finta-password-sviluppo`.

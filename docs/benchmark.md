@@ -150,10 +150,10 @@ Gli scenari già misurati (dettaglio, liste, cursore, ricerche full-text, storia
 ### Come ripetere la misura
 ```bash
 export REGIA_ADMIN_PASSWORD='una-password-di-prova'
-./bin/regia bench seed --data ./data-bench --tenant bench --elements 300000 --batch 10000
+./bin/regia-dev bench seed --data ./data-bench --tenant bench --elements 300000 --batch 10000
 ./bin/regia serve --data ./data-bench --http 127.0.0.1:8091 &
-./bin/regia bench load --url http://127.0.0.1:8091 --elements 300000 --duration 60s --concurrency 8 --pid $(pgrep -f "serve --data ./data-bench")
-./bin/regia bench load ... --only cruscotto,board --concurrency 1     # pochi scenari, un client
+./bin/regia-dev bench load --url http://127.0.0.1:8091 --elements 300000 --duration 60s --concurrency 8 --pid $(pgrep -f "serve --data ./data-bench")
+./bin/regia-dev bench load ... --only cruscotto,board --concurrency 1     # pochi scenari, un client
 ```
 
 ## Il budget: gli scenari fuori e la memoria (2026-11-25)

@@ -207,7 +207,7 @@ Un commit o una pull request unita con `fixes HL-12` (oppure `closes`, `resolves
 - Una rilettura dei commit non richiude un elemento riaperto a mano.
 
 ## Certificazione del rilascio
-Un documento di una pagina per ogni numero di change, a un indirizzo fisso da incollare nella change: `/change/<numero>/certificazione`. Il PDF si ottiene dalla stampa del browser.
+Un documento di una pagina per ogni numero di change, a un indirizzo fisso da incollare nella change: `/change/<numero>/certification`. Il PDF si ottiene dalla stampa del browser.
 
 ![La certificazione del rilascio di una change: approvazione da ServiceNow, versioni rilasciate, test della pipeline e di ALM con il difetto aperto](img/certificazione.webp)
 

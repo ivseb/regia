@@ -166,9 +166,9 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 
 ## Prove
 
-- `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo; JUnit, file rimandato, strumento dei test per organizzazione e applicazione);
-- `go test ./internal/itest -run Alm` (il connettore e il gate con l'origine `alm`);
-- `go test ./internal/itest -run GestioneTestMigrazione` (migrazione completa contro il finto ALM, ripetizione, annullamento, certificazione con lo storico);
-- `go test ./internal/itest -run GestioneTestRegressione` (regressione per rischio con e senza AI, decisioni, resa);
+- `go test -tags devtools ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo; JUnit, file rimandato, strumento dei test per organizzazione e applicazione);
+- `go test -tags devtools ./internal/itest -run Alm` (il connettore e il gate con l'origine `alm`);
+- `go test -tags devtools ./internal/itest -run GestioneTestMigrazione` (migrazione completa contro il finto ALM, ripetizione, annullamento, certificazione con lo storico);
+- `go test -tags devtools ./internal/itest -run GestioneTestRegressione` (regressione per rischio con e senza AI, decisioni, resa);
 - `go test ./internal/modules/testmgmt`;
 - `cd web && pnpm e2e e2e/delivery/test-management.spec.ts e2e/delivery/test-management-alm.spec.ts e2e/delivery/test-regression.spec.ts e2e/interface/language-settings.spec.ts`.

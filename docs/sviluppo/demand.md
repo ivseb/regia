@@ -15,7 +15,7 @@
 | `GET/POST /api/v1/org-units`, `GET /api/v1/members` | organizzazione |
 
 ### Linguaggio di query (piano, passo 16)
-Grammatica completa e strategia di prestazioni: [architecture.md §6](../../replica/architecture.md). In breve:
+In breve:
 - **Condizioni** `campo: valore` in italiano o inglese.
   - Più valori in alternativa con la virgola o con `oppure`; valori tra virgolette.
   - Negazione con `-campo:`; `vuoto` e `presente`.

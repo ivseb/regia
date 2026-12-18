@@ -80,8 +80,8 @@ Prebuilt binaries for Linux and macOS are attached to each [release](https://git
 
 ```bash
 make web build   # interface and binary in bin/regia
-make seed        # sample organisations "demo" and "altro"
-make run         # http://127.0.0.1:8080
+make seed        # sample organisations "demo" and "altro" (builds the development binary bin/regia-dev)
+make run         # runs bin/regia-dev, http://127.0.0.1:8080; production builds use bin/regia
 ```
 
 Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).

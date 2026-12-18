@@ -52,7 +52,7 @@
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` crea categorie, fonte, impostazioni e politiche nei tenant esistenti.
 - **Dati di esempio:** `scripts/dev-demo-finance.sh [url]`, richiamato da `dev-demo-data.sh`.
 
-## Ondata 1 del governo (replica/usabilita.md, sezione 4; migrazione 0045)
+## Prime viste del governo (migrazione 0045)
 - **Codice di catalogo come chiave.** Il codice di un'applicazione o di una capability (`APP-MOB`) risolve l'elemento come la chiave (`ARC-8`): `GET /api/v1/elements/APP-MOB`, `/e/APP-MOB`, `?q=APP-MOB` (in testa ai risultati) e la ricerca del catalogo applicazioni, che accetta anche la chiave. Nelle viste di architettura il codice è in evidenza e la chiave sta piccola accanto (`web/src/catalogId.tsx`).
 - **Risoluzione dell'incidente.** `PATCH /api/v1/incidents/{chiave}` con `resolved_at` (la prima volta) porta l'incidente alla fase la cui regola `enter:` esegue `incident_stage: resolved`, se da lì c'è un passaggio diretto e libero (`engine.EntryPhaseWithAction`, `engine.AtOrBeyondPhase`). Altrimenti la risposta porta `phase_move: {status: "choose", options}` e l'interfaccia chiede in quale fase portarlo. Gli script demo (`dev-demo-dora.sh`) passano da «Classificato» come farebbe una persona.
 - **Causa: fornitore terzo.** `cause_provider` (chiave del fornitore ICT) in `PATCH`/`POST /incidents`; colonna `ext_incident.cause_provider_id` (migrazione 0045). Con un'altra causa il fornitore si toglie.

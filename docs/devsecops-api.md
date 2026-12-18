@@ -1,6 +1,6 @@
 # API DevSecOps per le pipeline
 
-Come una pipeline qualunque (Jenkins, GitLab CI, Azure DevOps, GitHub Actions, script fatti in casa) invia a Regia i suoi risultati. Regia **non** esegue build né scansioni: riceve ciò che la pipeline produce già e lo collega ad applicazioni, richieste e requisiti. Disegno in [replica/devsecops.md](../replica/devsecops.md).
+Come una pipeline qualunque (Jenkins, GitLab CI, Azure DevOps, GitHub Actions, script fatti in casa) invia a Regia i suoi risultati. Regia **non** esegue build né scansioni: riceve ciò che la pipeline produce già e lo collega ad applicazioni, richieste e requisiti.
 
 Qui ci sono solo le rotte pensate per la pipeline e per gli strumenti del CI. L'indice di tutte le API per le integrazioni, con i token, i ruoli macchina e gli errori comuni, è in [API per le integrazioni](api.md). Una pipeline pronta da copiare, anche con il workflow riusabile, è in [Pipeline di CI](integrazione-pipeline.md).
 

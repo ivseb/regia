@@ -1,6 +1,6 @@
 # Timesheet nel motore delle approvazioni
 
-Le regole di prodotto sono in `replica/work.md` (sezione timesheet) e non cambiano: nessuno approva il proprio
+Le regole di prodotto non cambiano: nessuno approva il proprio
 timesheet, per respingere serve il motivo, la settimana respinta torna modificabile, quella inviata si può
 richiamare, quella approvata la riapre solo un amministratore del tempo (`tenant.admin` o `finance.write`).
 Cambia il modo in cui sono realizzate.
@@ -51,7 +51,7 @@ tipi. Testi: lato server in `notify.timesheet.*`, lato client `work.notification
 
 ## Test
 
-- `go test ./internal/itest -run TestTimesheetApprovazioni` (invio, inbox, decisione da inbox e da timesheet,
+- `go test -tags devtools ./internal/itest -run TestTimesheetApprovazioni` (invio, inbox, decisione da inbox e da timesheet,
   motivo, auto-approvazione, delega, richiamo, cambio delle regole, notifiche); `go test ./internal/engine/notify/...`.
 - `web/e2e/work/timesheet-approvals.spec.ts` (anche a 375 px).
 
