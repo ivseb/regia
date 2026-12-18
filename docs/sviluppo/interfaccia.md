@@ -29,7 +29,7 @@
   - scelta salvata nel browser per persona (`regia.tabella.richieste.<membro>`);
   - sotto i 768 px restano chiave, titolo e fase.
 - **Board, backlog e sprint, il mio lavoro:** sezione «Work management» qui sotto.
-- **Casa della configurazione** (`web/src/configHub/`, area di testi `casa`):
+- **Casa della configurazione** (`web/src/configHub/`, area di testi `configHub`):
   - **Costruttore unico di condizioni** (`pages/processEditor/ConditionBuilder.tsx`, modello a gruppi in `configHub/groups.ts`): righe «dato, operatore, valore» (E) in gruppi alternativi (O), la frase «Solo se…» e «Oggi la condizione è vera per N su M elementi». Il testo del linguaggio resta in «avanzato» («Scrivi come testo»). Usato in processi (applicabilità, gate, passaggi, regole), gate di rilascio, questionari, applicabilità GRC, filtro dei webhook, «Visibile se» dei campi, baseline dei requisiti e criteri degli incidenti. Props: `facts` (o `type`, che li chiede al server), `type` (conteggio sugli elementi del tipo) o `count` (conteggio proprio, per i perimetri GRC). Conversione senza perdite da e verso il testo: `web/test/conditions.test.ts`.
   - API: `GET /api/v1/conditions/facts?type=<tipo>` (dati usabili per un tipo) e `POST /api/v1/conditions/count` (`{condition, type}` → quanti elementi la soddisfano oggi, i primi 5, al massimo 300 valutati).
   - **«Modifica → anteprima → pubblica»** (`configHub/Draft.tsx`, differenze in `configHub/differences.ts`): `useBozza(saved, chiave)` tiene la bozza (anche nella sessione del browser), `<BozzaBar>` mostra «n modifiche non salvate», «Cosa cambia» (prima → dopo), l'impatto previsto, Pubblica e Scarta. Applicato a priorità e applicabilità dei processi, regole del gate di rilascio e scheda del tipo di elemento.
