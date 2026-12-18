@@ -24,9 +24,9 @@ const svc = (name: string) => ({ name });
 const EVENTI: Evento[] = [
   {
     id: "branches",
-    quando: "pannelli.col.ev.branches",
-    accende: "pannelli.sviluppo",
-    nota: "pannelli.col.ev.branches.nota",
+    quando: "panels.col.ev.branches",
+    accende: "panels.sviluppo",
+    nota: "panels.col.ev.branches.nota",
     path: "branches",
     comando: "regia-ci branch",
     // i18n-ok: dati d'esempio.
@@ -49,9 +49,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "check-runs",
-    quando: "pannelli.col.ev.checks",
-    accende: "pannelli.sviluppo",
-    nota: "pannelli.col.ev.checks.nota",
+    quando: "panels.col.ev.checks",
+    accende: "panels.sviluppo",
+    nota: "panels.col.ev.checks.nota",
     path: "check-runs",
     comando: "regia-ci check --name prove --outcome passed",
     corpo: {
@@ -65,9 +65,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "vuln-reports",
-    quando: "pannelli.col.ev.vulns",
-    accende: "pannelli.vulnerabilita",
-    nota: "pannelli.col.ev.vulns.nota",
+    quando: "panels.col.ev.vulns",
+    accende: "panels.vulnerabilita",
+    nota: "panels.col.ev.vulns.nota",
     path: "vuln-reports",
     comando: "regia-ci scan --image IMMAGINE --branch develop",
     corpo: {
@@ -81,9 +81,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "findings",
-    quando: "pannelli.col.ev.findings",
-    accende: "pannelli.vulnerabilita",
-    nota: "pannelli.col.ev.findings.nota",
+    quando: "panels.col.ev.findings",
+    accende: "panels.vulnerabilita",
+    nota: "panels.col.ev.findings.nota",
     path: "findings",
     comando: "regia-ci findings --category secret --file risultati.sarif",
     corpo: {
@@ -96,9 +96,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "dependency-updates",
-    quando: "pannelli.col.ev.updates",
-    accende: "pannelli.sviluppo",
-    nota: "pannelli.col.ev.updates.nota",
+    quando: "panels.col.ev.updates",
+    accende: "panels.sviluppo",
+    nota: "panels.col.ev.updates.nota",
     path: "dependency-updates",
     comando: "regia-ci updates --file aggiornamenti.json",
     corpo: {
@@ -116,9 +116,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "releases",
-    quando: "pannelli.col.ev.releases",
-    accende: "pannelli.rilasci",
-    nota: "pannelli.col.ev.releases.nota",
+    quando: "panels.col.ev.releases",
+    accende: "panels.rilasci",
+    nota: "panels.col.ev.releases.nota",
     path: "releases",
     comando: "regia-ci release --version-id 1.8.0 --state candidate",
     corpo: {
@@ -133,9 +133,9 @@ const EVENTI: Evento[] = [
   },
   {
     id: "deployments",
-    quando: "pannelli.col.ev.deployments",
-    accende: "pannelli.ambienti",
-    nota: "pannelli.col.ev.deployments.nota",
+    quando: "panels.col.ev.deployments",
+    accende: "panels.ambienti",
+    nota: "panels.col.ev.deployments.nota",
     path: "deployments",
     comando: "regia-ci deploy --environment produzione-estero --status waiting",
     corpo: {
@@ -150,17 +150,17 @@ const EVENTI: Evento[] = [
   },
   {
     id: "junit",
-    quando: "pannelli.col.ev.junit",
-    accende: "pannelli.rilasci",
-    nota: "pannelli.col.ev.junit.nota",
+    quando: "panels.col.ev.junit",
+    accende: "panels.rilasci",
+    nota: "panels.col.ev.junit.nota",
     path: "",
     comando: "regia-ci junit --file junit.xml",
   },
   {
     id: "lifecycles",
-    quando: "pannelli.col.ev.lifecycles",
-    accende: "pannelli.per.titolo",
-    nota: "pannelli.col.ev.lifecycles.nota",
+    quando: "panels.col.ev.lifecycles",
+    accende: "panels.per.titolo",
+    nota: "panels.col.ev.lifecycles.nota",
     path: "lifecycles",
     // i18n-ok: dati d'esempio.
     corpo: {
@@ -176,24 +176,24 @@ const EVENTI: Evento[] = [
 ];
 
 const ESEGUE: Record<OpKind, Key> = {
-  rescan: "pannelli.col.esegue.pipeline",
-  prepare_fix: "pannelli.col.esegue.pipeline",
-  renovate: "pannelli.col.esegue.renovate",
-  rerun: "pannelli.col.esegue.ci",
-  rebuild_image: "pannelli.col.esegue.pipeline",
-  close_update: "pannelli.col.esegue.git",
-  merge_update: "pannelli.col.esegue.git",
-  prepare_release: "pannelli.col.esegue.pipeline",
-  remove_environment: "pannelli.col.esegue.pipeline",
+  rescan: "panels.col.esegue.pipeline",
+  prepare_fix: "panels.col.esegue.pipeline",
+  renovate: "panels.col.esegue.renovate",
+  rerun: "panels.col.esegue.ci",
+  rebuild_image: "panels.col.esegue.pipeline",
+  close_update: "panels.col.esegue.git",
+  merge_update: "panels.col.esegue.git",
+  prepare_release: "panels.col.esegue.pipeline",
+  remove_environment: "panels.col.esegue.pipeline",
 };
 const A_PARTE: OpKind[] = ["merge_update", "prepare_release"];
 
 function UnSegnale({ s }: { s: Segnale }) {
-  if (s.state === "none") return <span className="text-muted">{tr("pannelli.col.non_serve")}</span>;
-  if (s.state === "missing") return <span className="font-semibold text-flag">{tr("pannelli.col.non_arriva")}</span>;
+  if (s.state === "none") return <span className="text-muted">{tr("panels.col.non_serve")}</span>;
+  if (s.state === "missing") return <span className="font-semibold text-flag">{tr("panels.col.non_arriva")}</span>;
   return (
-    <span className="text-ok" title={s.at ? tr("pannelli.col.ultimo", { day: giorno(s.at) }) : undefined}>
-      {tr("pannelli.col.arriva")}
+    <span className="text-ok" title={s.at ? tr("panels.col.ultimo", { day: giorno(s.at) }) : undefined}>
+      {tr("panels.col.arriva")}
     </span>
   );
 }
@@ -208,33 +208,29 @@ export function CollegamentiPage() {
     <>
       <PageHeader
         path={crumbs("configuration", "devsecops")}
-        title={tr("pannelli.col.titolo")}
-        aiuto={tr("pannelli.col.intro")}
+        title={tr("panels.col.titolo")}
+        aiuto={tr("panels.col.intro")}
       />
       <div
         className="pannello flex max-w-[1320px] min-w-0 flex-col gap-9 px-4 pb-24 md:px-7"
         data-testid="collegamenti"
       >
         <PipelineGuide items={items} refresh={() => void q.refetch()} />
-        <Sezione
-          title={tr("pannelli.col.che_arriva")}
-          note={tr("pannelli.col.che_arriva.nota")}
-          testid="che-cosa-arriva"
-        >
+        <Sezione title={tr("panels.col.che_arriva")} note={tr("panels.col.che_arriva.nota")} testid="che-cosa-arriva">
           <ErrorNote error={q.error} />
           {q.isPending && <Loading className="pt-4" rows={4} />}
-          {q.data && items.length === 0 && <p className="mt-4 mb-0 text-muted">{tr("pannelli.col.vuoto")}</p>}
+          {q.data && items.length === 0 && <p className="mt-4 mb-0 text-muted">{tr("panels.col.vuoto")}</p>}
           {slice.controls}
           {items.length > 0 && (
             <table className="tab-schede">
               <thead>
                 <tr>
                   <th scope="col" className="w-[28%]">
-                    {tr("pannelli.col.applicazione")}
+                    {tr("panels.col.applicazione")}
                   </th>
                   {SEGNALI.map((k) => (
                     <th key={k} scope="col">
-                      {tr(`pannelli.col.seg.${k}`)}
+                      {tr(`panels.col.seg.${k}`)}
                     </th>
                   ))}
                 </tr>
@@ -249,12 +245,12 @@ export function CollegamentiPage() {
                       </span>
                       {s.last_seen_at && (
                         <span className="block text-[12px] text-muted">
-                          {tr("adozione.real")} · {new Date(s.last_seen_at).toLocaleString()}
+                          {tr("adoption.real")} · {new Date(s.last_seen_at).toLocaleString()}
                         </span>
                       )}
                     </td>
                     {SEGNALI.map((k) => (
-                      <td key={k} data-l={tr(`pannelli.col.seg.${k}`)}>
+                      <td key={k} data-l={tr(`panels.col.seg.${k}`)}>
                         <UnSegnale s={s[k]} />
                       </td>
                     ))}
@@ -264,17 +260,17 @@ export function CollegamentiPage() {
             </table>
           )}
         </Sezione>
-        <Sezione title={tr("pannelli.col.eventi")} note={tr("pannelli.col.eventi.nota")}>
+        <Sezione title={tr("panels.col.eventi")} note={tr("panels.col.eventi.nota")}>
           <table className="tab-schede">
             <thead>
               <tr>
                 <th scope="col" className="w-[45%]">
-                  {tr("pannelli.col.quando")}
+                  {tr("panels.col.quando")}
                 </th>
-                <th scope="col">{tr("pannelli.col.evento")}</th>
-                <th scope="col">{tr("pannelli.col.accende")}</th>
+                <th scope="col">{tr("panels.col.evento")}</th>
+                <th scope="col">{tr("panels.col.accende")}</th>
                 <th scope="col">
-                  <span className="sr-only">{tr("pannelli.col.azione")}</span>
+                  <span className="sr-only">{tr("panels.col.azione")}</span>
                 </th>
               </tr>
             </thead>
@@ -285,13 +281,13 @@ export function CollegamentiPage() {
                     <b>{tr(e.quando)}</b>
                     <span className="block text-[13.5px] text-muted">{tr(e.nota)}</span>
                   </td>
-                  <td data-l={tr("pannelli.col.evento")}>
+                  <td data-l={tr("panels.col.evento")}>
                     <Mono>{e.path || e.id}</Mono>
                   </td>
-                  <td data-l={tr("pannelli.col.accende")}>{tr(e.accende)}</td>
+                  <td data-l={tr("panels.col.accende")}>{tr(e.accende)}</td>
                   <td className="fai">
                     <button type="button" className="btn py-1.5" onClick={() => setEv(e)}>
-                      {tr("pannelli.col.esempio")}
+                      {tr("panels.col.esempio")}
                     </button>
                   </td>
                 </tr>
@@ -301,57 +297,57 @@ export function CollegamentiPage() {
         </Sezione>
         {!focus && (
           <>
-            <Sezione title={tr("pannelli.col.come")}>
+            <Sezione title={tr("panels.col.come")}>
               <div className="grid grid-cols-1 gap-x-9 gap-y-5 pt-4 md:grid-cols-3">
                 <div>
-                  <h3>{tr("pannelli.col.come.comando")}</h3>
-                  <p className="mt-1 mb-0">{tr("pannelli.col.come.comando.t")}</p>
+                  <h3>{tr("panels.col.come.comando")}</h3>
+                  <p className="mt-1 mb-0">{tr("panels.col.come.comando.t")}</p>
                 </div>
                 <div>
-                  <h3>{tr("pannelli.col.come.chiamata")}</h3>
-                  <p className="mt-1 mb-0">{tr("pannelli.col.come.chiamata.t")}</p>
+                  <h3>{tr("panels.col.come.chiamata")}</h3>
+                  <p className="mt-1 mb-0">{tr("panels.col.come.chiamata.t")}</p>
                 </div>
                 <div>
-                  <h3>{tr("pannelli.col.come.connettore")}</h3>
-                  <p className="mt-1 mb-0">{tr("pannelli.col.come.connettore.t")}</p>
+                  <h3>{tr("panels.col.come.connettore")}</h3>
+                  <p className="mt-1 mb-0">{tr("panels.col.come.connettore.t")}</p>
                 </div>
               </div>
               <p className="mt-5 mb-0 flex flex-wrap gap-x-5 gap-y-1.5">
-                <Link to="/devsecops/vulnerabilita/prepara">{tr("pannelli.col.vai.prepara")}</Link>
-                <Link to="/profilo">{tr("pannelli.col.vai.token")}</Link>
-                <Link to="/configurazione/devsecops">{tr("pannelli.col.vai.ambienti")}</Link>
-                <Link to="/configurazione/devsecops/politica">{tr("pannelli.col.vai.politica")}</Link>
+                <Link to="/devsecops/vulnerabilita/prepara">{tr("panels.col.vai.prepara")}</Link>
+                <Link to="/profilo">{tr("panels.col.vai.token")}</Link>
+                <Link to="/configurazione/devsecops">{tr("panels.col.vai.ambienti")}</Link>
+                <Link to="/configurazione/devsecops/politica">{tr("panels.col.vai.politica")}</Link>
               </p>
             </Sezione>
-            <Sezione title={tr("pannelli.col.azioni")} note={tr("pannelli.col.azioni.nota")}>
+            <Sezione title={tr("panels.col.azioni")} note={tr("panels.col.azioni.nota")}>
               <table className="tab-schede">
                 <thead>
                   <tr>
                     <th scope="col" className="w-[34%]">
-                      {tr("pannelli.col.azione")}
+                      {tr("panels.col.azione")}
                     </th>
-                    <th scope="col">{tr("pannelli.col.chi_esegue")}</th>
-                    <th scope="col">{tr("pannelli.col.chi_chiede")}</th>
+                    <th scope="col">{tr("panels.col.chi_esegue")}</th>
+                    <th scope="col">{tr("panels.col.chi_chiede")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {OP_KINDS.map((k) => (
                     <tr key={k}>
                       <td className="intera">
-                        <b>{tr(`pannelli.az.${k}`)}</b>
+                        <b>{tr(`panels.az.${k}`)}</b>
                       </td>
-                      <td data-l={tr("pannelli.col.chi_esegue")}>{tr(ESEGUE[k])}</td>
-                      <td data-l={tr("pannelli.col.chi_chiede")}>
-                        {tr(A_PARTE.includes(k) ? "pannelli.col.chiede.a_parte" : "pannelli.col.chiede.segue")}
+                      <td data-l={tr("panels.col.chi_esegue")}>{tr(ESEGUE[k])}</td>
+                      <td data-l={tr("panels.col.chi_chiede")}>
+                        {tr(A_PARTE.includes(k) ? "panels.col.chiede.a_parte" : "panels.col.chiede.segue")}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <p className="mt-3 mb-0 max-w-[90ch] text-[13.5px] text-muted">
-                {tr("pannelli.col.azioni.fuori")}{" "}
+                {tr("panels.col.azioni.fuori")}{" "}
                 <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }}>
-                  {tr("pannelli.col.vai.azioni")}
+                  {tr("panels.col.vai.azioni")}
                 </Link>
               </p>
             </Sezione>
@@ -363,7 +359,7 @@ export function CollegamentiPage() {
           <p className="m-0 text-[14px]">{tr(ev.nota)}</p>
           {ev.comando && (
             <>
-              <h3 className="m-0 text-[14px]">{tr("pannelli.col.con_comando")}</h3>
+              <h3 className="m-0 text-[14px]">{tr("panels.col.con_comando")}</h3>
               <pre className="m-0 overflow-x-auto border border-hair bg-side p-3 font-mono text-[12.5px] whitespace-pre-wrap">
                 {ev.comando}
               </pre>
@@ -372,7 +368,7 @@ export function CollegamentiPage() {
           {/* i18n-ok: la chiamata, com'è. */}
           {ev.corpo && (
             <>
-              <h3 className="m-0 text-[14px]">{tr("pannelli.col.con_chiamata")}</h3>
+              <h3 className="m-0 text-[14px]">{tr("panels.col.con_chiamata")}</h3>
               <pre className="m-0 max-h-80 overflow-auto border border-hair bg-side p-3 font-mono text-[12.5px] whitespace-pre-wrap">{`POST /api/v1/devsecops/${ev.path}\n\n${JSON.stringify({ format: "regia.devsecops/v1", ...ev.corpo }, null, 2)}`}</pre>
             </>
           )}

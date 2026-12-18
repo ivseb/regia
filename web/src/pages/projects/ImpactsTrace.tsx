@@ -20,7 +20,7 @@ export function ImpactsTrace(props: Props) {
       data-testid="project-trace"
       className="my-3 min-w-0 border-y border-hair py-2"
     >
-      <summary className="cursor-pointer font-semibold text-accent">{t("traccia.title")}</summary>
+      <summary className="cursor-pointer font-semibold text-accent">{t("trace.title")}</summary>
       {open && <Board {...props} />}
     </details>
   );
@@ -41,25 +41,25 @@ function Board({ project, parts }: Props) {
   const missing = parts.filter((p) => p.estimate_effort_days == null).length;
   return (
     <div className="mt-3 flex min-w-0 flex-col gap-2 text-[13px]">
-      <p className="m-0 max-w-prose text-muted">{t("traccia.help")}</p>
+      <p className="m-0 max-w-prose text-muted">{t("trace.help")}</p>
       <ErrorNote error={q.error ?? attach.error} />
       {q.data && (
         <>
           <strong>
-            {t("traccia.work", {
+            {t("trace.work", {
               n: parts.length,
               d: locale(parts.reduce((a, p) => a + (p.estimate_effort_days ?? 0), 0)),
               h: locale(q.data.minutes / 60),
             })}
           </strong>
-          {missing > 0 && <span className="text-flag">{t("traccia.missing", { n: missing })}</span>}
+          {missing > 0 && <span className="text-flag">{t("trace.missing", { n: missing })}</span>}
           <span>
-            {t("traccia.money", {
+            {t("trace.money", {
               estimate: q.data.estimate === null ? "—" : cost(q.data.estimate),
               actual: cost(q.data.actual),
             })}
           </span>
-          {!q.data.items.length && <span>{t("traccia.empty")}</span>}
+          {!q.data.items.length && <span>{t("trace.empty")}</span>}
           {q.data.items.map((i) => {
             const linked = parts.filter((p) => p.impact?.id === i.id || i.packages.includes(p.id));
             const other = parts.filter((p) => !linked.includes(p));
@@ -73,17 +73,17 @@ function Board({ project, parts }: Props) {
                 </Link>
                 {!i.included && (
                   <p className="m-0 text-muted">
-                    {t("traccia.hypothesis")} · {i.note}
+                    {t("trace.hypothesis")} · {i.note}
                   </p>
                 )}
-                {i.included && !linked.length && <span className="text-flag">{t("traccia.none")}</span>}
+                {i.included && !linked.length && <span className="text-flag">{t("trace.none")}</span>}
                 {linked.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center gap-x-3">
                     <Link to="/e/$key" params={{ key: p.key }}>
                       {p.key} · {p.title}
                     </Link>
                     {p.impact?.id === i.id ? (
-                      <span className="text-muted">{t("traccia.origin")}</span>
+                      <span className="text-muted">{t("trace.origin")}</span>
                     ) : (
                       <button
                         type="button"
@@ -91,14 +91,14 @@ function Board({ project, parts }: Props) {
                         disabled={attach.isPending}
                         onClick={() => attach.mutate({ package: p.id, impact: i.id, remove: true })}
                       >
-                        {t("traccia.remove", { key: p.key })}
+                        {t("trace.remove", { key: p.key })}
                       </button>
                     )}
                   </div>
                 ))}
                 {i.included && other.length > 0 && (
                   <label className="mt-1 flex min-w-0 max-w-md flex-col gap-1">
-                    {t("traccia.assign")}
+                    {t("trace.assign")}
                     <Select
                       className="field"
                       disabled={attach.isPending}
@@ -107,7 +107,7 @@ function Board({ project, parts }: Props) {
                         if (e.target.value) attach.mutate({ package: e.target.value, impact: i.id, remove: false });
                       }}
                     >
-                      <option value="">{t("traccia.choose")}</option>
+                      <option value="">{t("trace.choose")}</option>
                       {other.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.key} · {p.title}

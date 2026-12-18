@@ -49,12 +49,12 @@ export function BriefSwitch({ brief, onChange }: { brief: boolean; onChange: (br
   const t = useT();
   const cls = (on: boolean) => `px-2.5 py-1 text-[12.5px] ${on ? "bg-fg text-bg" : "text-muted hover:text-fg"}`;
   return (
-    <span role="group" aria-label={t("vistaBreve.switch")} className="flex border border-hair">
+    <span role="group" aria-label={t("shortView.switch")} className="flex border border-hair">
       <button type="button" aria-pressed={brief} className={cls(brief)} onClick={() => onChange(true)}>
-        {t("vistaBreve.brief")}
+        {t("shortView.brief")}
       </button>
       <button type="button" aria-pressed={!brief} className={cls(!brief)} onClick={() => onChange(false)}>
-        {t("vistaBreve.full")}
+        {t("shortView.full")}
       </button>
     </span>
   );

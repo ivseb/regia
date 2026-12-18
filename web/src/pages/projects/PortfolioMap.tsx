@@ -24,7 +24,7 @@ const rank: Record<AreaSignal, number> = { hidden: 0, none: 0, green: 1, amber: 
 function AreaCell({ value }: { value: AreaSignal }) {
   const t = useT();
   if (value === "hidden" || value === "none") {
-    return <span className="text-[12.5px] text-muted">{t(`progetti.passo6.map.${value}`)}</span>;
+    return <span className="text-[12.5px] text-muted">{t(`projects.passo6.map.${value}`)}</span>;
   }
   return <SignalName value={value} className="text-[12.5px]" />;
 }
@@ -57,7 +57,7 @@ export function PortfolioMap() {
       title: `${pg.key} ${pg.title}`,
       items: rows.filter((r) => r.program?.id === pg.id),
     }));
-    out.push({ id: "-", title: t("progetti.passo6.map.noProgram"), items: rows.filter((r) => !r.program) });
+    out.push({ id: "-", title: t("projects.passo6.map.noProgram"), items: rows.filter((r) => !r.program) });
     return out.filter((g) => g.items.length > 0);
   }, [rows, programs, group, t]);
   const counts = useMemo(() => {
@@ -67,14 +67,14 @@ export function PortfolioMap() {
   }, [rows]);
   return (
     <div className="flex flex-col gap-4" data-testid="mappa-semafori">
-      <p className="m-0 text-[12.5px] text-muted">{t("progetti.passo6.map.help")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("projects.passo6.map.help")}</p>
       <div
         className="flex flex-wrap items-end gap-x-4 gap-y-2"
         role="group"
-        aria-label={t("progetti.passo6.map.filters")}
+        aria-label={t("projects.passo6.map.filters")}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.passo6.map.search")}</span>
+          <span className="label">{t("projects.passo6.map.search")}</span>
           <input
             type="search"
             className="field w-full sm:w-56"
@@ -84,46 +84,46 @@ export function PortfolioMap() {
         </label>
         {programs.length > 0 && (
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.passo6.map.program")}</span>
+            <span className="label">{t("projects.passo6.map.program")}</span>
             <Select
               className="field w-full sm:w-56"
-              aria-label={t("progetti.passo6.map.program")}
+              aria-label={t("projects.passo6.map.program")}
               value={f.program}
               onChange={(e) => setF({ ...f, program: e.target.value })}
             >
-              <option value="">{t("progetti.passo6.map.allPrograms")}</option>
+              <option value="">{t("projects.passo6.map.allPrograms")}</option>
               {programs.map((pg) => (
                 <option key={pg.id} value={pg.id}>{`${pg.key} ${pg.title}`}</option>
               ))}
-              <option value="-">{t("progetti.passo6.map.noProgram")}</option>
+              <option value="-">{t("projects.passo6.map.noProgram")}</option>
             </Select>
           </label>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.passo6.map.signal")}</span>
+          <span className="label">{t("projects.passo6.map.signal")}</span>
           <Select
             className="field w-full sm:w-48"
-            aria-label={t("progetti.passo6.map.signal")}
+            aria-label={t("projects.passo6.map.signal")}
             value={f.signal}
             onChange={(e) => setF({ ...f, signal: e.target.value as Filter["signal"] })}
           >
-            <option value="">{t("progetti.passo6.map.allSignals")}</option>
-            <option value="problems">{t("progetti.passo6.map.problems")}</option>
-            <option value="red">{t("progetti.passo6.map.onlyRed")}</option>
+            <option value="">{t("projects.passo6.map.allSignals")}</option>
+            <option value="problems">{t("projects.passo6.map.problems")}</option>
+            <option value="red">{t("projects.passo6.map.onlyRed")}</option>
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.passo6.map.area")}</span>
+          <span className="label">{t("projects.passo6.map.area")}</span>
           <Select
             className="field w-full sm:w-48"
-            aria-label={t("progetti.passo6.map.area")}
+            aria-label={t("projects.passo6.map.area")}
             value={f.area}
             onChange={(e) => setF({ ...f, area: e.target.value as Filter["area"] })}
           >
-            <option value="">{t("progetti.passo6.map.allAreas")}</option>
+            <option value="">{t("projects.passo6.map.allAreas")}</option>
             {AREAS.map((a) => (
               <option key={a} value={a}>
-                {t(`progetti.passo6.map.areas.${a}`)}
+                {t(`projects.passo6.map.areas.${a}`)}
               </option>
             ))}
           </Select>
@@ -131,33 +131,33 @@ export function PortfolioMap() {
         {programs.length > 0 && (
           <label className="flex min-h-[44px] items-center gap-2 text-[12.5px] md:min-h-0">
             <input type="checkbox" checked={group} onChange={(e) => setGroup(e.target.checked)} />
-            {t("progetti.passo6.map.group")}
+            {t("projects.passo6.map.group")}
           </label>
         )}
         <label className="flex min-h-[44px] items-center gap-2 text-[12.5px] md:min-h-0">
           <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
-          {t("progetti.list.includeClosed")}
+          {t("projects.list.includeClosed")}
         </label>
       </div>
       {q.error && <ErrorNote error={q.error} />}
       {!q.data && !q.error && <Loading className="m-0 text-muted" />}
       {q.data && (
         <p className="m-0 flex flex-wrap gap-x-4 text-[12.5px]" aria-live="polite" data-testid="mappa-conteggi">
-          <span>{t("progetti.passo6.map.count", { count: rows.length })}</span>
+          <span>{t("projects.passo6.map.count", { count: rows.length })}</span>
           {(["red", "amber", "green"] as const).map((s) => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <SignalMark value={s} />
-              {t(`progetti.common.signal.${s}`)} {counts[s]}
+              {t(`projects.common.signal.${s}`)} {counts[s]}
             </span>
           ))}
         </p>
       )}
       {q.data && rows.length === 0 && (
-        <EmptyState title={t("progetti.passo6.map.emptyTitle")} text={t("progetti.passo6.map.empty")} />
+        <EmptyState title={t("projects.passo6.map.emptyTitle")} text={t("projects.passo6.map.empty")} />
       )}
       {groups.map((g) =>
         g.items.length === 0 ? null : (
-          <section key={g.id} className="flex flex-col gap-2" aria-label={g.title || t("progetti.passo6.map.title")}>
+          <section key={g.id} className="flex flex-col gap-2" aria-label={g.title || t("projects.passo6.map.title")}>
             {g.title && <h3 className="label m-0 border-b-2 border-rule pb-1.5">{g.title}</h3>}
             <Table items={g.items} />
           </section>
@@ -174,17 +174,17 @@ function Table({ items }: { items: PortfolioProject[] }) {
   const t = useT();
   return (
     <>
-      <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={t("progetti.passo6.map.title")}>
+      <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={t("projects.passo6.map.title")}>
         <thead>
           <tr>
-            <th className={th}>{t("progetti.list.project")}</th>
-            <th className={th}>{t("progetti.passo6.map.overall")}</th>
+            <th className={th}>{t("projects.list.project")}</th>
+            <th className={th}>{t("projects.passo6.map.overall")}</th>
             {AREAS.map((a) => (
               <th key={a} className={th}>
-                {t(`progetti.passo6.map.areas.${a}`)}
+                {t(`projects.passo6.map.areas.${a}`)}
               </th>
             ))}
-            <th className={th}>{t("progetti.list.progress")}</th>
+            <th className={th}>{t("projects.list.progress")}</th>
           </tr>
         </thead>
         <tbody>
@@ -193,7 +193,7 @@ function Table({ items }: { items: PortfolioProject[] }) {
               <td className={td}>
                 <ItemLink itemKey={p.key} />
                 <div className="font-semibold">{p.title}</div>
-                <div className="text-[12px] text-muted">{p.project_manager ?? t("progetti.list.noPm")}</div>
+                <div className="text-[12px] text-muted">{p.project_manager ?? t("projects.list.noPm")}</div>
               </td>
               <td className={td}>
                 <SignalName value={p.signal} className="text-[12.5px]" />
@@ -213,7 +213,7 @@ function Table({ items }: { items: PortfolioProject[] }) {
           ))}
         </tbody>
       </table>
-      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.passo6.map.title")}>
+      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.passo6.map.title")}>
         {items.map((p) => (
           <li
             key={p.id}
@@ -228,7 +228,7 @@ function Table({ items }: { items: PortfolioProject[] }) {
             <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1">
               {AREAS.map((a) => (
                 <div key={a} className="flex min-w-0 flex-col">
-                  <dt className="text-[11.5px] text-muted">{t(`progetti.passo6.map.areas.${a}`)}</dt>
+                  <dt className="text-[11.5px] text-muted">{t(`projects.passo6.map.areas.${a}`)}</dt>
                   <dd className="m-0">
                     <AreaCell value={p.signals[a]} />
                   </dd>

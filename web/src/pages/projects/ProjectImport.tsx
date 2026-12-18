@@ -48,22 +48,22 @@ function Delta({ before, after }: { before: ProjectDoc; after: ProjectDoc }) {
     missing = diff(before, after);
   return (
     <div className="mt-3 border-t border-rule pt-3">
-      <strong>{t("lavoro.br.p.diff")}</strong>
-      <p>{t(added.length + missing.length ? "lavoro.br.p.diffHelp" : "lavoro.br.p.unchanged")}</p>
+      <strong>{t("work.br.p.diff")}</strong>
+      <p>{t(added.length + missing.length ? "work.br.p.diffHelp" : "work.br.p.unchanged")}</p>
       {[added, missing].map((rows, i) => (
         <details key={i} className="mb-1">
           <summary className="cursor-pointer font-semibold">
-            {t(i ? "lavoro.br.p.missing" : "lavoro.br.p.added", { n: rows.length })}
+            {t(i ? "work.br.p.missing" : "work.br.p.added", { n: rows.length })}
           </summary>
           {rows.map((x) => (
             <p key={x.id}>
-              {t("lavoro.br.source", { id: x.id })} · {x.text}
+              {t("work.br.source", { id: x.id })} · {x.text}
             </p>
           ))}
         </details>
       ))}
       <details>
-        <summary className="cursor-pointer">{t("lavoro.br.p.previous")}</summary>
+        <summary className="cursor-pointer">{t("work.br.p.previous")}</summary>
         <PriorDoc doc={before} />
       </details>
     </div>
@@ -151,7 +151,7 @@ function ImportForm({
         return {
           application: h.key,
           ref: h.ref,
-          text: [app.code, app.name, t(`lavoro.br.${h.kind}`), h.why].filter(Boolean).join(" · "),
+          text: [app.code, app.name, t(`work.br.${h.kind}`), h.why].filter(Boolean).join(" · "),
         };
       }),
     };
@@ -255,21 +255,21 @@ function ImportForm({
               />
             )}
             <span>
-              {canCreate && <strong>{t(wp ? "lavoro.br.p.work" : "lavoro.br.p.req")} · </strong>}
+              {canCreate && <strong>{t(wp ? "work.br.p.work" : "work.br.p.req")} · </strong>}
               {r.text}
-              {known && <span className="block text-muted">{t("lavoro.br.p.known")}</span>}
+              {known && <span className="block text-muted">{t("work.br.p.known")}</span>}
             </span>
           </label>
           {r.create && !wp && (
             <>
               <textarea
                 className={field}
-                aria-label={t("lavoro.br.requirements")}
+                aria-label={t("work.br.requirements")}
                 value={r.text}
                 onChange={(e) => patchRow(list, i, { text: e.target.value })}
               />
               <label>
-                {t("lavoro.br.test")}
+                {t("work.br.test")}
                 <textarea
                   className={field}
                   value={r.test || ""}
@@ -279,7 +279,7 @@ function ImportForm({
             </>
           )}
           <details open={r.create} className="mt-1 text-muted">
-            <summary className="cursor-pointer text-accent">{t("lavoro.br.source", { id: r.ref })}</summary>
+            <summary className="cursor-pointer text-accent">{t("work.br.source", { id: r.ref })}</summary>
             <p>{data.sources.find((x) => x.id === r.ref)?.text}</p>
           </details>
         </div>
@@ -289,10 +289,10 @@ function ImportForm({
     <div className="flex min-w-0 flex-col gap-3" data-testid="project-import">
       {!saved && (
         <>
-          <p className="m-0 font-semibold">{t(result ? "lavoro.br.p.reviewedP" : "lavoro.br.p.localP")}</p>
+          <p className="m-0 font-semibold">{t(result ? "work.br.p.reviewedP" : "work.br.p.localP")}</p>
           <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0 md:grid-cols-2" disabled={busy}>
             <label>
-              {t("lavoro.br.p.docKind")}
+              {t("work.br.p.docKind")}
               <Select
                 className={field}
                 disabled={busy}
@@ -301,23 +301,21 @@ function ImportForm({
               >
                 {kinds.map((k) => (
                   <option key={k} value={k}>
-                    {t(`lavoro.br.p.${k}`)}
+                    {t(`work.br.p.${k}`)}
                   </option>
                 ))}
               </Select>
             </label>
             <label>
-              {t("lavoro.br.p.phase")}
+              {t("work.br.p.phase")}
               <Select
                 className={field}
-                aria-label={t("lavoro.br.p.phase")}
+                aria-label={t("work.br.p.phase")}
                 disabled={busy || !phases.data?.length}
                 value={meta.phase}
                 onChange={(e) => metadata({ phase: e.target.value })}
               >
-                <option value="">
-                  {t(phases.isPending ? "lavoro.br.p.loadingPhases" : "lavoro.br.p.unknownPhase")}
-                </option>
+                <option value="">{t(phases.isPending ? "work.br.p.loadingPhases" : "work.br.p.unknownPhase")}</option>
                 {phases.data?.map((name) => (
                   <option value={name} key={name}>
                     {name}
@@ -327,7 +325,7 @@ function ImportForm({
               <ErrorNote error={phases.error} />
             </label>
             <label className="md:col-span-2">
-              {t("lavoro.br.p.pTitle")}
+              {t("work.br.p.pTitle")}
               <input
                 className={field}
                 value={doc.title}
@@ -336,30 +334,30 @@ function ImportForm({
               />
             </label>
             <label>
-              {t("lavoro.br.p.origin")}
+              {t("work.br.p.origin")}
               <Select
                 className={field}
-                aria-label={t("lavoro.br.p.origin")}
+                aria-label={t("work.br.p.origin")}
                 value={meta.source}
                 disabled={busy}
                 onChange={(e) => metadata({ source: e.target.value as Metadata["source"], requestID: "", origin: "" })}
               >
-                <option value="">{t("lavoro.br.p.noOrigin")}</option>
-                {demand && <option value="demand">{t("lavoro.br.p.inRegia")}</option>}
-                <option value="external">{t("lavoro.br.p.external")}</option>
+                <option value="">{t("work.br.p.noOrigin")}</option>
+                {demand && <option value="demand">{t("work.br.p.inRegia")}</option>}
+                <option value="external">{t("work.br.p.external")}</option>
               </Select>
             </label>
             {demand && meta.source === "demand" && (
               <label>
-                {t("lavoro.br.p.pickDemand")}
+                {t("work.br.p.pickDemand")}
                 <EntitySelect
                   kind="element"
                   types={["business_request"]}
                   memory="project-brief-demand"
                   className={field}
-                  aria-label={t("lavoro.br.p.pickDemand")}
+                  aria-label={t("work.br.p.pickDemand")}
                   disabled={busy}
-                  placeholder={t("lavoro.br.p.findDemand")}
+                  placeholder={t("work.br.p.findDemand")}
                   value={meta.requestID}
                   onChange={(requestID) => metadata({ requestID })}
                 />
@@ -367,7 +365,7 @@ function ImportForm({
             )}
             {meta.source === "external" && (
               <label>
-                {t("lavoro.br.p.externalRef")}
+                {t("work.br.p.externalRef")}
                 <input
                   className={field}
                   maxLength={140}
@@ -376,9 +374,9 @@ function ImportForm({
                 />
               </label>
             )}
-            <p className="m-0 text-muted md:col-span-2">{t("lavoro.br.p.t0")}</p>
+            <p className="m-0 text-muted md:col-span-2">{t("work.br.p.t0")}</p>
             <label className="md:col-span-2">
-              {t("lavoro.br.p.summaryP")}
+              {t("work.br.p.summaryP")}
               <textarea
                 className={field + " min-h-24"}
                 value={doc.summary}
@@ -387,21 +385,21 @@ function ImportForm({
             </label>
           </fieldset>
           <Excerpts lines={doc.sources} />
-          <p className="m-0 text-muted">{t("lavoro.br.p.consentP")}</p>
+          <p className="m-0 text-muted">{t("work.br.p.consentP")}</p>
           <button
             type="button"
             className="btn btn-primary self-start"
             disabled={!doc.title.trim() || busy || incomplete}
             onClick={() => execute("check")}
           >
-            {t(out ? "lavoro.br.p.again" : "lavoro.br.p.check")}
+            {t(out ? "work.br.p.again" : "work.br.p.check")}
           </button>
         </>
       )}
       <div ref={panel} aria-live="polite">
         {out && (
           <div className="rounded-lg border border-rule bg-sel p-4" data-testid="project-match">
-            <strong className="block text-[17px]">{t(`lavoro.br.p.${out.status}`)}</strong>
+            <strong className="block text-[17px]">{t(`work.br.p.${out.status}`)}</strong>
             {out.key && (
               <Link
                 className="my-2 block font-semibold text-accent underline"
@@ -409,12 +407,12 @@ function ImportForm({
                 params={{ key: out.key }}
                 search={{ scheda: "documenti" }}
               >
-                {t("lavoro.br.p.openP")} · {out.key} · {out.title}
+                {t("work.br.p.openP")} · {out.key} · {out.title}
               </Link>
             )}
-            {out.status === "new" && <p>{t("lavoro.br.p.newHelp")}</p>}
+            {out.status === "new" && <p>{t("work.br.p.newHelp")}</p>}
             {out.status === "duplicate" && (
-              <p>{t(out.match === "extract" ? "lavoro.br.p.sameExtract" : "lavoro.br.p.same")}</p>
+              <p>{t(out.match === "extract" ? "work.br.p.sameExtract" : "work.br.p.same")}</p>
             )}
             {review && (
               <>
@@ -422,41 +420,35 @@ function ImportForm({
                   <p>
                     {t(
                       out.match === "origin"
-                        ? "lavoro.br.p.originMatch"
+                        ? "work.br.p.originMatch"
                         : out.match === "title"
-                          ? "lavoro.br.p.titleMatch"
-                          : "lavoro.br.p.near",
+                          ? "work.br.p.titleMatch"
+                          : "work.br.p.near",
                     )}
                   </p>
                 )}
                 <p>
-                  {t(
-                    different
-                      ? "lavoro.br.p.different"
-                      : !out.can_update
-                        ? "lavoro.br.p.noEdit"
-                        : "lavoro.br.p.preserve",
-                  )}
+                  {t(different ? "work.br.p.different" : !out.can_update ? "work.br.p.noEdit" : "work.br.p.preserve")}
                 </p>
                 {out.previous && <Delta before={out.previous} after={doc} />}
               </>
             )}
-            {saved && <p>{t("lavoro.br.p.version", { n: out.revision })}</p>}
+            {saved && <p>{t("work.br.p.version", { n: out.revision })}</p>}
           </div>
         )}
       </div>
       {(!out || ready) && (
         <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
-          <legend className="font-bold">{t("lavoro.br.p.rows")}</legend>
-          <p className="text-muted">{t("lavoro.br.p.rowsHint")}</p>
+          <legend className="font-bold">{t("work.br.p.rows")}</legend>
+          <p className="text-muted">{t("work.br.p.rowsHint")}</p>
           {(["requirements", "systems"] as const).map(
             (f) =>
               !!doc[f].length && (
                 <details key={f} className="my-2 rounded-lg border border-hair p-3">
                   <summary className="cursor-pointer font-semibold">
                     {f === "systems"
-                      ? t("lavoro.br.impacts", { count: doc.systems.length })
-                      : t("lavoro.br.requirements") + " · " + doc.requirements.length}
+                      ? t("work.br.impacts", { count: doc.systems.length })
+                      : t("work.br.requirements") + " · " + doc.requirements.length}
                   </summary>
                   {chooser(f)}
                 </details>
@@ -464,15 +456,15 @@ function ImportForm({
           )}
           {reqSelected && (
             <div className="mb-3">
-              <strong>{t("lavoro.br.p.verifier")}</strong>
+              <strong>{t("work.br.p.verifier")}</strong>
               <Select
-                aria-label={t("lavoro.br.p.verifier")}
+                aria-label={t("work.br.p.verifier")}
                 className={field}
                 value={doc.verifier || ""}
                 onChange={(e) => change({ verifier: e.target.value })}
               >
-                <option value="">{t("lavoro.br.p.select")}</option>
-                <optgroup label={t("lavoro.br.p.teams")}>
+                <option value="">{t("work.br.p.select")}</option>
+                <optgroup label={t("work.br.p.teams")}>
                   {cfg.data?.teams
                     .filter((x) => !x.archived)
                     .map((x) => (
@@ -481,7 +473,7 @@ function ImportForm({
                       </option>
                     ))}
                 </optgroup>
-                <optgroup label={t("lavoro.br.p.roles")}>
+                <optgroup label={t("work.br.p.roles")}>
                   {cfg.data?.roles.map((x) => (
                     <option key={x.key} value={"role:" + x.key}>
                       {x.name}
@@ -495,11 +487,11 @@ function ImportForm({
           {!!doc.questions.length && (
             <details className="my-2 rounded-lg border border-hair p-3">
               <summary className="cursor-pointer font-semibold">
-                {t("lavoro.br.questions")} · {doc.questions.length}
+                {t("work.br.questions")} · {doc.questions.length}
               </summary>
               {doc.questions.map((q, i) => (
                 <p key={i}>
-                  {q.text} · {t("lavoro.br.source", { id: q.ref })}
+                  {q.text} · {t("work.br.source", { id: q.ref })}
                 </p>
               ))}
             </details>
@@ -511,7 +503,7 @@ function ImportForm({
           {review && (
             <label className="flex items-center gap-2 font-semibold">
               <input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => confirm(e.target.checked)} />
-              {t("lavoro.br.p.confirm")}
+              {t("work.br.p.confirm")}
             </label>
           )}
           <div className="flex flex-wrap gap-2">
@@ -521,7 +513,7 @@ function ImportForm({
               disabled={busy || incomplete || needVerifier || (review && !confirmed)}
               onClick={() => execute("simulate")}
             >
-              {t("lavoro.br.p.simulate")}
+              {t("work.br.p.simulate")}
             </button>
             <button
               className="btn btn-primary"
@@ -529,12 +521,12 @@ function ImportForm({
               disabled={busy || incomplete || needVerifier || (review && !confirmed)}
               onClick={() => execute("save")}
             >
-              {t(review ? "lavoro.br.p.revision" : "lavoro.br.p.createP")}
+              {t(review ? "work.br.p.revision" : "work.br.p.createP")}
             </button>
           </div>
           {trial && (
             <p role="status" className="font-semibold">
-              {t("lavoro.br.p.simulated")}
+              {t("work.br.p.simulated")}
             </p>
           )}
         </>

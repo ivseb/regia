@@ -45,7 +45,7 @@ export function ReviewDispute({
             onClick={() => setAsking(true)}
             data-testid="disaccordo-apri"
           >
-            {t("lavoro.disaccordo.apri")}
+            {t("work.disaccordo.apri")}
           </button>
         ) : (
           <form
@@ -55,10 +55,10 @@ export function ReviewDispute({
               open.mutate();
             }}
           >
-            <SectionTitle>{t("lavoro.disaccordo.titolo")}</SectionTitle>
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.disaccordo.apriAiuto")}</p>
+            <SectionTitle>{t("work.disaccordo.titolo")}</SectionTitle>
+            <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.apriAiuto")}</p>
             <label className="flex flex-col gap-1 text-[13px]">
-              {t("lavoro.disaccordo.perche")}
+              {t("work.disaccordo.perche")}
               <textarea
                 className="field min-h-[80px]"
                 value={note}
@@ -74,10 +74,10 @@ export function ReviewDispute({
                 disabled={!note.trim() || open.isPending}
                 data-testid="disaccordo-invia"
               >
-                {t("lavoro.disaccordo.invia")}
+                {t("work.disaccordo.invia")}
               </button>
               <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
-                {t("lavoro.disaccordo.annulla")}
+                {t("work.disaccordo.annulla")}
               </button>
             </span>
             <ErrorNote error={open.error} />
@@ -91,24 +91,24 @@ export function ReviewDispute({
   const accepted = v.prescriptions.filter((p) => p.status === "accepted").length;
   const hint =
     sel?.polarity === "conditional" && accepted === 0
-      ? t("lavoro.reviews.hintConditional")
+      ? t("work.reviews.hintConditional")
       : sel?.polarity === "positive" && accepted > 0
-        ? t("lavoro.reviews.hintPositive")
+        ? t("work.reviews.hintPositive")
         : "";
   return (
     <section id="disaccordo" className="flex scroll-mt-32 flex-col gap-2" data-testid="disaccordo">
-      <SectionTitle>{t("lavoro.disaccordo.titolo")}</SectionTitle>
+      <SectionTitle>{t("work.disaccordo.titolo")}</SectionTitle>
       <div className={d.open ? "flex flex-col gap-1 border-l-[3px] border-flag pl-3" : "flex flex-col gap-1"}>
         <p className="m-0 text-[13px]" data-testid="disaccordo-stato">
           {d.open
-            ? t("lavoro.disaccordo.aperto", { who: d.who ?? "" })
-            : t(d.decision === "changed" ? "lavoro.disaccordo.cambiato" : "lavoro.disaccordo.confermato", {
+            ? t("work.disaccordo.aperto", { who: d.who ?? "" })
+            : t(d.decision === "changed" ? "work.disaccordo.cambiato" : "work.disaccordo.confermato", {
                 before: d.previous_label ?? "",
                 after: v.review.outcome_label ?? "",
               })}
         </p>
         <p className="m-0 text-[12.5px] text-muted">
-          {t("lavoro.disaccordo.di", { who: d.by ?? "—", when: when(d.at) })}
+          {t("work.disaccordo.di", { who: d.by ?? "—", when: when(d.at) })}
         </p>
         <div className="break-words text-[13px]">
           <Markdown text={d.note} />
@@ -117,7 +117,7 @@ export function ReviewDispute({
           // L'esito nuovo, con la motivazione di chi ha deciso, sta nel riquadro dell'esito: qui resta quello di prima.
           <>
             <p className="m-0 text-[12.5px] text-muted" data-testid="disaccordo-prima">
-              {t("lavoro.disaccordo.prima", { before: d.previous_label ?? "", who: v.review.decided_by ?? "—" })}
+              {t("work.disaccordo.prima", { before: d.previous_label ?? "", who: v.review.decided_by ?? "—" })}
             </p>
             {v.review.decision_note && (
               <div className="break-words text-[13px]">
@@ -129,7 +129,7 @@ export function ReviewDispute({
         {!d.open && d.decision !== "changed" && (
           <>
             <p className="m-0 text-[12.5px] text-muted">
-              {t("lavoro.disaccordo.decisoDa", { who: d.decided_by ?? "—", when: when(d.decided_at) })}
+              {t("work.disaccordo.decisoDa", { who: d.decided_by ?? "—", when: when(d.decided_at) })}
             </p>
             {d.decision_note && (
               <div className="break-words text-[13px]">
@@ -150,11 +150,11 @@ export function ReviewDispute({
         >
           {d.by_admin && (
             <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="disaccordo-ufficio">
-              {t("lavoro.disaccordo.ufficio", { who: d.who ?? "" })}
+              {t("work.disaccordo.ufficio", { who: d.who ?? "" })}
             </p>
           )}
-          <p className="m-0 text-[12.5px] text-muted">{t("lavoro.disaccordo.decidiAiuto")}</p>
-          <div role="radiogroup" aria-label={t("lavoro.disaccordo.esito")} className="flex flex-col gap-1.5">
+          <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.decidiAiuto")}</p>
+          <div role="radiogroup" aria-label={t("work.disaccordo.esito")} className="flex flex-col gap-1.5">
             {v.outcomes.map((o) => (
               <label key={o.key} className="touch-44 flex items-center gap-2 text-[13px] md:min-h-0">
                 <input
@@ -166,14 +166,14 @@ export function ReviewDispute({
                 />
                 <span>
                   {o.label}
-                  {o.key === v.review.outcome ? ` · ${t("lavoro.disaccordo.attuale")}` : ""}
+                  {o.key === v.review.outcome ? ` · ${t("work.disaccordo.attuale")}` : ""}
                 </span>
               </label>
             ))}
           </div>
           {hint && <p className="m-0 text-[12.5px] text-flag">{hint}</p>}
           <label className="flex flex-col gap-1 text-[13px]">
-            {t("lavoro.disaccordo.motivo")}
+            {t("work.disaccordo.motivo")}
             <textarea
               className="field min-h-[80px]"
               value={note}
@@ -188,7 +188,7 @@ export function ReviewDispute({
             disabled={!outcome || !!hint || !note.trim() || decide.isPending}
             data-testid="disaccordo-decidi"
           >
-            {outcome === v.review.outcome ? t("lavoro.disaccordo.conferma") : t("lavoro.disaccordo.cambia")}
+            {outcome === v.review.outcome ? t("work.disaccordo.conferma") : t("work.disaccordo.cambia")}
           </button>
           <ErrorNote error={decide.error} />
         </form>

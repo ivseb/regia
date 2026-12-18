@@ -24,7 +24,7 @@ export function SubmitError({ error, elementKey }: { error: unknown; elementKey:
             void navigate({ to: "/e/$key", params: { key: elementKey } });
           }}
         >
-          {t("rimedio.roles", { role: String(p.role) })}
+          {t("remedy.roles", { role: String(p.role) })}
         </button>
       )}
     </div>

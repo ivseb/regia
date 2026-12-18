@@ -62,30 +62,26 @@ export function ApplicationFacts({ app }: { app: App }) {
     router.history.replace(window.location.pathname + window.location.search);
   }, [hash, canEdit, router]);
   const rows: [string, React.ReactNode][] = [
-    [t("lavoro.elementsections.code"), app.code ?? "—"],
-    [t("lavoro.elementsections.teamOwner"), app.team ?? "—"],
-    [t("applicazione.origin"), t(`applicazione.origin.${app.origin ?? "internal"}`)],
+    [t("work.elementsections.code"), app.code ?? "—"],
+    [t("work.elementsections.teamOwner"), app.team ?? "—"],
+    [t("application.origin"), t(`application.origin.${app.origin ?? "internal"}`)],
     [
-      t("lavoro.elementsections.criticality"),
+      t("work.elementsections.criticality"),
       <Criticality value={app.criticality} critical={app.supports_critical_function} />,
     ],
-    [t("lavoro.elementsections.data"), dataText(app)],
-    [t("applicazione.hosting"), app.hosting ?? "—"],
+    [t("work.elementsections.data"), dataText(app)],
+    [t("application.hosting"), app.hosting ?? "—"],
     [
-      t("applicazione.rtoRpo"),
+      t("application.rtoRpo"),
       app.rto_minutes != null || app.rpo_minutes != null
         ? `${fmtMinutes(app.rto_minutes)} / ${fmtMinutes(app.rpo_minutes)}`
         : "—",
     ],
-    [t("lavoro.elementsections.logicalAssets"), app.assets.join(", ") || "—"],
+    [t("work.elementsections.logicalAssets"), app.assets.join(", ") || "—"],
   ];
   return (
     <>
-      <section
-        ref={ref}
-        className="flex scroll-mt-4 flex-col gap-2"
-        aria-label={t("lavoro.elementsections.application")}
-      >
+      <section ref={ref} className="flex scroll-mt-4 flex-col gap-2" aria-label={t("work.elementsections.application")}>
         <SectionTitle
           aside={
             canEdit &&
@@ -95,16 +91,16 @@ export function ApplicationFacts({ app }: { app: App }) {
                 className="text-[12px] text-accent underline"
                 onClick={() => (setEditing(true), setSaved(false), setFocus(""))}
               >
-                {t("applicazione.edit")}
+                {t("application.edit")}
               </button>
             )
           }
         >
-          {t("lavoro.elementsections.application")}
+          {t("work.elementsections.application")}
         </SectionTitle>
         {moduleOn(me, "devsecops") && has("element.read") && !editing && (
           <Link className="self-start" to="/configurazione/collegamenti" search={{ app: app.id } as never}>
-            {t("adozione.titleGuide")}
+            {t("adoption.titleGuide")}
           </Link>
         )}
         {!editing && (
@@ -124,7 +120,7 @@ export function ApplicationFacts({ app }: { app: App }) {
         )}
         {saved && !editing && (
           <p role="status" className="m-0 text-[12.5px] text-muted">
-            {t("applicazione.saved")}
+            {t("application.saved")}
           </p>
         )}
         {editing && (
@@ -226,7 +222,7 @@ function EditApplication({
     return (
       <div className="flex flex-col gap-1">
         <label htmlFor={`app-${k}`} className="label">
-          {t(`applicazione.${k}`)}
+          {t(`application.${k}`)}
         </label>
         <div className="flex gap-2">
           <input
@@ -240,19 +236,19 @@ function EditApplication({
           />
           <Select
             className="field w-28"
-            aria-label={t(`applicazione.${k}`)}
+            aria-label={t(`application.${k}`)}
             value={f[unitKey]}
             onChange={(e) => setF({ ...f, [unitKey]: e.target.value as DurationUnit })}
           >
             {(["min", "h", "d"] as const).map((u) => (
               <option key={u} value={u}>
-                {t(`applicazione.unit.${u}`)}
+                {t(`application.unit.${u}`)}
               </option>
             ))}
           </Select>
         </div>
         <p id={`app-${k}-hint`} className="m-0 text-[12px] text-muted">
-          {bad(f[k]) ? t("applicazione.badDuration") : t(`applicazione.${k}Hint`)}
+          {bad(f[k]) ? t("application.badDuration") : t(`application.${k}Hint`)}
         </p>
       </div>
     );
@@ -261,7 +257,7 @@ function EditApplication({
     <form
       ref={formRef}
       className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-      aria-label={t("applicazione.editTitle")}
+      aria-label={t("application.editTitle")}
       data-testid="modifica-applicazione"
       onSubmit={(e) => {
         e.preventDefault();
@@ -270,11 +266,11 @@ function EditApplication({
     >
       {!full && (
         <p className="m-0 border-l-[3px] border-accent pl-3 text-[13px] sm:col-span-2">
-          {t("applicazione.continuityOnly")}
+          {t("application.continuityOnly")}
         </p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.elementsections.code")}</span>
+        <span className="label">{t("work.elementsections.code")}</span>
         <input
           className="field font-mono"
           value={f.code}
@@ -284,11 +280,11 @@ function EditApplication({
           aria-describedby="app-code-hint"
         />
         <span id="app-code-hint" className="text-[12px] text-muted">
-          {t("applicazione.codeHint")}
+          {t("application.codeHint")}
         </span>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.elementsections.teamOwner")}</span>
+        <span className="label">{t("work.elementsections.teamOwner")}</span>
         <EntitySelect
           kind="team"
           noneLabel="—"
@@ -299,7 +295,7 @@ function EditApplication({
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("applicazione.origin")}</span>
+        <span className="label">{t("application.origin")}</span>
         <Select
           className="field"
           value={f.origin}
@@ -307,15 +303,15 @@ function EditApplication({
           disabled={!full}
           aria-describedby="app-origin-hint"
         >
-          <option value="internal">{t("applicazione.origin.internal")}</option>
-          <option value="third_party">{t("applicazione.origin.third_party")}</option>
+          <option value="internal">{t("application.origin.internal")}</option>
+          <option value="third_party">{t("application.origin.third_party")}</option>
         </Select>
         <span id="app-origin-hint" className="text-[12px] text-muted">
-          {t("applicazione.originHint")}
+          {t("application.originHint")}
         </span>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.elementsections.criticality")}</span>
+        <span className="label">{t("work.elementsections.criticality")}</span>
         <Select className="field" value={f.crit} onChange={set("crit")} disabled={!full}>
           <option value="">—</option>
           {Object.entries(CRITICALITY).map(([k, v]) => (
@@ -332,13 +328,13 @@ function EditApplication({
           checked={f.critical}
           onChange={(e) => setF({ ...f, critical: e.target.checked })}
         />
-        <span>{norme.dora ? t("applicazione.critical") : t("shell.ritocchi.funzioneCritica")}</span>
+        <span>{norme.dora ? t("application.critical") : t("shell.ritocchi.funzioneCritica")}</span>
       </label>
       <div className="sm:col-span-2">
         <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} disabled={!full} />
       </div>
       <label className="flex flex-col gap-1 sm:col-span-2">
-        <span className="label">{t("applicazione.hosting")}</span>
+        <span className="label">{t("application.hosting")}</span>
         <input
           className="field"
           value={f.hosting}
@@ -354,18 +350,18 @@ function EditApplication({
           ))}
         </datalist>
         <span id="app-hosting-hint" className="text-[12px] text-muted">
-          {t("applicazione.hostingHint")}
+          {t("application.hostingHint")}
         </span>
       </label>
       {duration("rto")}
       {duration("rpo")}
-      <p className="m-0 text-[12px] text-muted sm:col-span-2">{t("applicazione.durationEmpty")}</p>
+      <p className="m-0 text-[12px] text-muted sm:col-span-2">{t("application.durationEmpty")}</p>
       <div className="flex gap-2 sm:col-span-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {t("applicazione.save")}
+          {t("application.save")}
         </button>
         <button type="button" className="btn" onClick={() => onClose(false)}>
-          {t("applicazione.cancel")}
+          {t("application.cancel")}
         </button>
       </div>
       <div className="sm:col-span-2">
@@ -400,13 +396,13 @@ function ApplicationProviders({ app }: { app: App }) {
   return (
     <section
       className="flex flex-col gap-2"
-      aria-label={t("applicazione.providers.title")}
+      aria-label={t("application.providers.title")}
       data-testid="fornitori-applicazione"
     >
-      <SectionTitle>{t("applicazione.providers.title")}</SectionTitle>
+      <SectionTitle>{t("application.providers.title")}</SectionTitle>
       <RefList
         items={q.data.providers}
-        empty={t("applicazione.providers.empty")}
+        empty={t("application.providers.empty")}
         onRemove={q.data.can_edit ? (r) => unlink.mutate(r.id) : undefined}
         busy={unlink.isPending}
       />
@@ -422,23 +418,23 @@ function ApplicationProviders({ app }: { app: App }) {
             <EntitySelect
               kind="supplier"
               className="field max-w-sm"
-              aria-label={t("applicazione.providers.pick")}
+              aria-label={t("application.providers.pick")}
               required
-              noneLabel={t("applicazione.providers.pick")}
+              noneLabel={t("application.providers.pick")}
               filter={(o) => !linked.has(o.value)}
               value={pick}
               onChange={setPick}
             />
             <button className="btn" disabled={link.isPending || !pick}>
-              {t("applicazione.providers.link")}
+              {t("application.providers.link")}
             </button>
           </form>
           <Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12.5px] text-accent underline">
-            {t("applicazione.providers.new")}
+            {t("application.providers.new")}
           </Link>
         </>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{t("applicazione.providers.readOnly")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("application.providers.readOnly")}</p>
       )}
       <ErrorNote error={link.error ?? unlink.error} />
     </section>

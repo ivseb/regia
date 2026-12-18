@@ -21,12 +21,12 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
   const today = isoDay(new Date());
   const button = "touch-44 inline-flex shrink-0 items-center font-semibold text-accent underline";
   const tasks: Task[] = [];
-  const open = t("dafare.focus.go") + " →";
+  const open = t("todo.focus.go") + " →";
   for (const d of data.decisions) {
     tasks.push({
       key: d.element_key || d.step_id,
       title: d.title,
-      why: t("dafare.focus.approve") + (d.mandatory ? " · " + t("dafare.focus.required") : ""),
+      why: t("todo.focus.approve") + (d.mandatory ? " · " + t("todo.focus.required") : ""),
       impact: d.mandatory ? 40 : 32,
       go: (
         <a href={"#" + SECTION_ID.decisions} className={button}>
@@ -39,7 +39,7 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
     tasks.push({
       key: v.key,
       title: v.title,
-      why: t("dafare.focus.review") + (v.mandatory ? " · " + t("dafare.focus.required") : ""),
+      why: t("todo.focus.review") + (v.mandatory ? " · " + t("todo.focus.required") : ""),
       impact: v.mandatory ? 35 : 10,
       due: v.due_on,
       late: v.late_days > 0,
@@ -71,9 +71,9 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
         continue;
       const why =
         it.step?.label ||
-        lookup(`dafare.s.kind.${it.kind}`) ||
-        lookup(`ondata.compiti.kind.${it.kind}`) ||
-        t("dafare.focus.assigned");
+        lookup(`todo.s.kind.${it.kind}`) ||
+        lookup(`todo.tasks.kind.${it.kind}`) ||
+        t("todo.focus.assigned");
       tasks.push({
         key: it.key || it.id,
         title: it.title,
@@ -94,7 +94,7 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
     tasks.push({
       key: it.key,
       title: it.title,
-      why: t("dafare.focus.assigned"),
+      why: t("todo.focus.assigned"),
       due: it.due,
       impact: it.priority === "high" ? 20 : 8,
       go: (
@@ -111,11 +111,11 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
         ...x,
         score: weight + (x.impact ?? 0),
         badge: x.critical
-          ? t("dafare.focus.critical")
+          ? t("todo.focus.critical")
           : late
-            ? t("dafare.focus.overdue")
+            ? t("todo.focus.overdue")
             : x.due === today
-              ? t("dafare.focus.today")
+              ? t("todo.focus.today")
               : "",
       };
     })
@@ -123,12 +123,12 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
   const selected = ranked.filter((x, i) => ranked.findIndex((y) => y.key === x.key) === i).slice(0, 3);
   if (!selected.length) return null;
   return (
-    <aside className="min-w-0 rounded-lg border border-hair bg-sel/30 px-4 py-3" aria-label={t("dafare.focus.top")}>
+    <aside className="min-w-0 rounded-lg border border-hair bg-sel/30 px-4 py-3" aria-label={t("todo.focus.top")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-base font-bold">{t("dafare.focus.top")}</h2>
+        <h2 className="m-0 text-base font-bold">{t("todo.focus.top")}</h2>
         <details className="text-[13px] text-muted">
-          <summary className="cursor-pointer text-accent">{t("dafare.focus.explain")}</summary>
-          <p className="max-w-xl">{t("dafare.focus.method")}</p>
+          <summary className="cursor-pointer text-accent">{t("todo.focus.explain")}</summary>
+          <p className="max-w-xl">{t("todo.focus.method")}</p>
         </details>
       </div>
       <ol className="m-0 mt-2 grid list-none gap-2 p-0 lg:grid-cols-3">

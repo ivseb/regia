@@ -1,0 +1,7 @@
+// Cronologia dell'elemento: l'approvazione del budget copre solo alcuni passi della richiesta.
+import type { Source } from "../types";
+
+export default {
+  "work.insiemeParziale.storia":
+    "l'approvazione del budget ha coperto {covered}; la richiesta aspetta ancora {remaining}",
+} satisfies Source;

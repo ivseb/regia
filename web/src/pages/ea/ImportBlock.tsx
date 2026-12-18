@@ -54,16 +54,16 @@ export function ImportBlock({
     },
   });
   return (
-    <section className="flex min-w-0 max-w-full flex-col gap-2" aria-label={t("altro.ea.import.label")}>
+    <section className="flex min-w-0 max-w-full flex-col gap-2" aria-label={t("ea.import.label")}>
       <div className="flex flex-wrap items-center gap-2">
         {!empty && (
           <a className="btn no-underline" href={eaApi.exportUrl("csv", kind)} download>
-            {t("altro.ea.import.exportCsv")}
+            {t("ea.import.exportCsv")}
           </a>
         )}
         {!empty && (
           <a className="btn no-underline" href={eaApi.exportUrl("json")} download>
-            {t("altro.ea.import.catalogJson")}
+            {t("ea.import.catalogJson")}
           </a>
         )}
         {canWrite && (
@@ -85,19 +85,19 @@ export function ImportBlock({
               }}
             />
             <button className="btn" disabled={run.isPending} onClick={() => file.current?.click()}>
-              {empty ? t("altro.eaordine.importaCsv") : t("altro.ea.import.importFile")}
+              {empty ? t("ea.order.importaCsv") : t("ea.import.importFile")}
             </button>
           </>
         )}
         {empty && (
           <a className="text-[12px] text-muted underline" href={eaApi.exportUrl("json")} download>
-            {t("altro.ea.import.catalogJson")}
+            {t("ea.import.catalogJson")}
           </a>
         )}
       </div>
       {empty && (
         <div className="flex w-full min-w-0 flex-col gap-1">
-          <span className="label">{t("altro.eaordine.esempio")}</span>
+          <span className="label">{t("ea.order.esempio")}</span>
           <pre
             className="m-0 w-full min-w-0 max-w-full overflow-x-auto border border-hair bg-transparent p-2 font-mono text-[12px]"
             data-testid="esempio-csv"
@@ -109,19 +109,19 @@ export function ImportBlock({
             className="btn self-start px-2.5 py-1 text-[12px]"
             onClick={() => void navigator.clipboard?.writeText(EXAMPLES[kind])}
           >
-            {t("altro.eaordine.copiaEsempio")}
+            {t("ea.order.copiaEsempio")}
           </button>
         </div>
       )}
       <p className="m-0 text-[12px] text-muted">
-        <Trans k="altro.ea.import.columns" slots={{ columns: <code className="font-mono">{COLUMNS[kind]}</code> }} />
+        <Trans k="ea.import.columns" slots={{ columns: <code className="font-mono">{COLUMNS[kind]}</code> }} />
       </p>
       {report && (
         <div className="flex flex-col gap-1.5 border-l-2 border-accent pl-4">
           <p className="m-0">
-            {report.dry_run ? t("altro.ea.import.dryRun") : t("altro.ea.import.imported")}
+            {report.dry_run ? t("ea.import.dryRun") : t("ea.import.imported")}
             <Trans
-              k="altro.ea.import.counts"
+              k="ea.import.counts"
               slots={{
                 created: <span className="font-semibold">{report.created}</span>,
                 updated: <span className="font-semibold">{report.updated}</span>,
@@ -130,9 +130,7 @@ export function ImportBlock({
             {report.errors > 0 && (
               <>
                 ,{" "}
-                <span className="font-semibold text-danger">
-                  {t("altro.ea.import.errorRows", { count: report.errors })}
-                </span>
+                <span className="font-semibold text-danger">{t("ea.import.errorRows", { count: report.errors })}</span>
               </>
             )}
             .
@@ -142,7 +140,7 @@ export function ImportBlock({
             .slice(0, 50)
             .map((r) => (
               <p key={`${r.kind}-${r.line}`} className="m-0 text-[12.5px] text-danger">
-                {t("altro.ea.import.row", { line: r.line, name: r.name ?? "", message: r.message ?? "" })}
+                {t("ea.import.row", { line: r.line, name: r.name ?? "", message: r.message ?? "" })}
               </p>
             ))}
           {report.dry_run && pending && (
@@ -152,7 +150,7 @@ export function ImportBlock({
                 disabled={run.isPending || report.created + report.updated === 0}
                 onClick={() => run.mutate({ ...pending, dry: false })}
               >
-                {t("altro.ea.import.confirm")}
+                {t("ea.import.confirm")}
               </button>
               <button
                 className="btn"
@@ -161,7 +159,7 @@ export function ImportBlock({
                   setReport(null);
                 }}
               >
-                {t("altro.ea.import.cancel")}
+                {t("ea.import.cancel")}
               </button>
             </div>
           )}

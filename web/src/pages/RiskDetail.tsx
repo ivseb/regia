@@ -226,11 +226,11 @@ function NextRiskStep({ r, onOpen }: { r: RiskView; onOpen: () => void }) {
   if (!r.inherent) {
     // La valutazione inerente la scrive chi amministra i rischi (nel modulo è in sola lettura per gli altri).
     if (!r.can.edit) return null;
-    what = tr("ondata2.a.rischio.prossimo.inerente");
-  } else if (!r.treatment) what = tr("ondata2.a.rischio.prossimo.trattamento");
-  else if (r.treatment === "accept" && !r.residual) what = tr("ondata2.a.rischio.prossimo.residuo");
+    what = tr("risks.detail.prossimo.inerente");
+  } else if (!r.treatment) what = tr("risks.detail.prossimo.trattamento");
+  else if (r.treatment === "accept" && !r.residual) what = tr("risks.detail.prossimo.residuo");
   else if (r.treatment !== "accept" && (!r.treatment_plan || !r.treatment_due))
-    what = tr("ondata2.a.rischio.prossimo.piano");
+    what = tr("risks.detail.prossimo.piano");
   if (!what) return null;
   return (
     <div
@@ -238,7 +238,7 @@ function NextRiskStep({ r, onOpen }: { r: RiskView; onOpen: () => void }) {
       data-testid="rischio-prossimo-passo"
     >
       <span className="flex min-w-0 flex-[1_1_18rem] flex-col">
-        <span className="label text-accent">{tr("ondata2.a.rischio.prossimo")}</span>
+        <span className="label text-accent">{tr("risks.detail.prossimo")}</span>
         <span>{what}</span>
       </span>
       <button type="button" className="btn btn-primary" onClick={onOpen}>
@@ -495,7 +495,7 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
       />
       {r.can.edit && (
         <LinkPicker
-          placeholder={tr("selettori.rischio.esposti")}
+          placeholder={tr("selectors.rischio.esposti")}
           types={["application", "logical_asset", "ict_provider", "project", "business_request", "control"]}
           onPick={(k) => link.mutate(k)}
           busy={link.isPending}
@@ -969,22 +969,22 @@ function VoluntaryNotices({
   });
   return (
     <div className="mt-2 flex flex-col gap-1.5" data-testid="notifiche-volontarie">
-      <p className="label m-0">{tr("notifiche.voluntary.title")}</p>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("notifiche.voluntary.intro")}</p>
+      <p className="label m-0">{tr("notifications.voluntary.title")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("notifications.voluntary.intro")}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {options.map((o) => (
           <li key={o.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
-            <span className="font-medium">{tr(`notifiche.voluntary.${o.key}`)}</span>
+            <span className="font-medium">{tr(`notifications.voluntary.${o.key}`)}</span>
             {o.available ? (
               <button
                 className="text-[12.5px] text-accent underline"
                 disabled={create.isPending}
                 onClick={() => create.mutate(o.key)}
               >
-                {tr("notifiche.voluntary.create")}
+                {tr("notifications.voluntary.create")}
               </button>
             ) : (
-              <span className="text-[12.5px] text-muted">{tr(`notifiche.voluntary.${o.reason ?? "exists"}`)}</span>
+              <span className="text-[12.5px] text-muted">{tr(`notifications.voluntary.${o.reason ?? "exists"}`)}</span>
             )}
           </li>
         ))}
@@ -1029,7 +1029,7 @@ function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
         onClick={() => setOpen(true)}
         data-testid="correggi-notifica"
       >
-        {sent ? tr("gestibile.notifica.correggi") : tr("gestibile.notifica.riapri")}
+        {sent ? tr("manageable.notifica.correggi") : tr("manageable.notifica.riapri")}
       </button>
     );
   return (
@@ -1040,10 +1040,10 @@ function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
       data-testid="correggi-notifica-form"
     >
       <p id={`corr-${n.id}`} className="m-0 font-semibold">
-        {sent ? tr("gestibile.notifica.correggi_titolo") : tr("gestibile.notifica.riapri_titolo")}
+        {sent ? tr("manageable.notifica.correggi_titolo") : tr("manageable.notifica.riapri_titolo")}
       </p>
       <p className="m-0 text-[13px] text-muted">
-        {sent ? tr("gestibile.notifica.correggi_testo") : tr("gestibile.notifica.riapri_testo")}
+        {sent ? tr("manageable.notifica.correggi_testo") : tr("manageable.notifica.riapri_testo")}
       </p>
       {sent && (
         <div className="flex flex-wrap items-end gap-2">
@@ -1071,7 +1071,7 @@ function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
         </div>
       )}
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{tr("gestibile.notifica.motivo")}</span>
+        <span className="label">{tr("manageable.notifica.motivo")}</span>
         <input
           className="field"
           required
@@ -1088,10 +1088,10 @@ function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
           disabled={!reason.trim() || m.isPending}
           onClick={() => m.mutate()}
         >
-          {sent ? tr("gestibile.notifica.correggi_si") : tr("gestibile.notifica.riapri_si")}
+          {sent ? tr("manageable.notifica.correggi_si") : tr("manageable.notifica.riapri_si")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {tr("gestibile.notifica.no")}
+          {tr("manageable.notifica.no")}
         </button>
       </div>
       <ErrorNote error={m.error} />
@@ -1131,7 +1131,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
       <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
         <span className="font-semibold">{n.stage_name}</span>
         <span className="text-muted">{n.scheme_name}</span>
-        {voluntary && <span className="text-[12px] text-muted">{tr("notifiche.voluntary.badge")}</span>}
+        {voluntary && <span className="text-[12px] text-muted">{tr("notifications.voluntary.badge")}</span>}
         <span className={done ? "text-ok" : "text-muted"}>{NOTIFICATION_STATUS[n.status]}</span>
         <span className="ml-auto">
           {done ? (
@@ -1191,12 +1191,13 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
                 disabled={prefill.isPending}
                 onClick={() => prefill.mutate()}
               >
-                {prefill.isPending ? tr("notifiche.prefill_busy") : tr("notifiche.prefill")}
+                {prefill.isPending ? tr("notifications.prefill_busy") : tr("notifications.prefill")}
               </button>
               {prefilled && (
                 <p className="m-0 max-w-3xl text-[12.5px] text-muted" role="status" data-testid="bozza-dal-modello">
-                  {tr("notifiche.prefilled", { count: prefilled.missing, name: prefilled.template.name })}{" "}
-                  {tr("notifiche.recipient", { recipient: prefilled.template.recipient })} {tr("notifiche.check")}
+                  {tr("notifications.prefilled", { count: prefilled.missing, name: prefilled.template.name })}{" "}
+                  {tr("notifications.recipient", { recipient: prefilled.template.recipient })}{" "}
+                  {tr("notifications.check")}
                 </p>
               )}
             </div>
@@ -1281,7 +1282,7 @@ function Impacted({ x, refKey }: { x: IncidentView; refKey: string }) {
       )}
       {x.can.manage && (
         <LinkPicker
-          placeholder={tr("selettori.rischio.impattati")}
+          placeholder={tr("selectors.rischio.impattati")}
           types={["application", "logical_asset", "risk"]}
           onPick={(k) => link.mutate(k)}
           busy={link.isPending}
@@ -1329,7 +1330,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
       {/* Il registro non si riscrive: fa prova. */}
       {x.events.length > 0 && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-          {x.can.manage ? tr("gestibile.timeline.prova") : tr("gestibile.timeline.prova_lettura")}
+          {x.can.manage ? tr("manageable.timeline.prova") : tr("manageable.timeline.prova_lettura")}
         </p>
       )}
       {x.can.manage && (
@@ -1848,11 +1849,11 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           )}
         </Fact>
         <Fact k={tr("governance.riskdetail.legge_applicabile")}>{c.governing_law ?? "—"}</Fact>
-        <Fact k={tr("continuita.contract.commitment")}>
-          {tr("continuita.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
+        <Fact k={tr("continuity.contract.commitment")}>
+          {tr("continuity.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
         </Fact>
         <Fact k={tr("governance.compliance.applicazioni")}>{c.applications.map((a) => a.title).join(", ") || "—"}</Fact>
-        <Fact k={tr("entita.contract.fact")}>{c.entities.map((e) => e.name).join(", ") || "—"}</Fact>
+        <Fact k={tr("entities.contract.fact")}>{c.entities.map((e) => e.name).join(", ") || "—"}</Fact>
       </Facts>
       <ErrorNote error={del.error} />
     </article>
@@ -2055,8 +2056,8 @@ function ContractForm({
       </div>
       {/* Impegno di ripristino del fornitore: lo legge la continuità operativa. */}
       <div className="flex flex-wrap items-end gap-4">
-        <DurationInput label={tr("continuita.contract.rto")} value={f.rto} onChange={(m) => setF({ ...f, rto: m })} />
-        <DurationInput label={tr("continuita.contract.rpo")} value={f.rpo} onChange={(m) => setF({ ...f, rpo: m })} />
+        <DurationInput label={tr("continuity.contract.rto")} value={f.rto} onChange={(m) => setF({ ...f, rto: m })} />
+        <DurationInput label={tr("continuity.contract.rpo")} value={f.rpo} onChange={(m) => setF({ ...f, rpo: m })} />
       </div>
       {p.application_refs.length > 0 && (
         <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-0 p-0">
@@ -2077,9 +2078,9 @@ function ContractForm({
       )}
       {entities.data && (
         <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-0 p-0">
-          <legend className="label mb-1">{tr("entita.contract.legend")}</legend>
+          <legend className="label mb-1">{tr("entities.contract.legend")}</legend>
           {entities.data.items.length === 0 && (
-            <p className="m-0 text-[12.5px] text-muted">{tr("entita.contract.none_defined")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{tr("entities.contract.none_defined")}</p>
           )}
           {entities.data.items.map((e) => (
             <label key={e.id} className="flex items-baseline gap-1.5 text-[13px]">

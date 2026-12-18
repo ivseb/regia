@@ -1,0 +1,50 @@
+// Traduzione inglese di it/projects-plan.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/projects-plan";
+
+export default {
+  "projects.piano.path": "projects / {key} / plan",
+  "projects.piano.openProject": "Open the project",
+  "projects.piano.autoPlan": {
+    one: "Schedule the item without dates",
+    other: "Schedule the items without dates ({count})",
+  },
+  "projects.piano.empty": "The plan is empty: add a work package to a phase.",
+  "projects.piano.noPhase": "No phase",
+  "projects.piano.phaseEmpty": "No items in this phase.",
+  "projects.piano.noDates": "no dates",
+  "projects.piano.range": "from {from} to {to}",
+  "projects.piano.gate": "gate: {status}",
+  "projects.piano.gateStatus.open": "to be requested",
+  "projects.piano.gateStatus.pending": "awaiting approval",
+  "projects.piano.gateStatus.approved": "approved",
+  "projects.piano.gateStatus.rejected": "rejected",
+  "projects.piano.mode.agile": "Agile",
+  "projects.piano.mode.waterfall": "Waterfall",
+  "projects.piano.mode.supplier": "Supplier",
+  "projects.piano.modeLabel": "Delivery mode",
+  "projects.piano.markerRegulatory": "regulatory deadline",
+  "projects.piano.markerDesired": "desired date",
+  "projects.piano.helpEdit":
+    "Drag a bar to move it, pull its edges to resize it: whatever depends on it shifts along. The diamond is a milestone.",
+  "projects.piano.helpReadOnly": "You can view the plan but not change it. The diamond is a milestone.",
+  "projects.piano.helpCritical":
+    "The critical path is in black; dashed red arrows are dependencies that are not respected.",
+  "projects.piano.addWp": "Add work package",
+  "projects.piano.addMilestone": "Add milestone",
+  "projects.piano.addActivity": "Add activity",
+  "projects.piano.titleLabel": "Title",
+  "projects.piano.dateLabel": "Date",
+  "projects.piano.add": "Add",
+  "projects.piano.cancel": "Cancel",
+  "projects.piano.involve": "Involve the team",
+  "projects.piano.involveGo": "Involve",
+  "projects.piano.teamLabel": "Responsible team",
+  "projects.piano.epic": "Epic {key}",
+  "projects.piano.toPlan": "to schedule",
+  "projects.piano.daysShort": { one: "{count} d", other: "{count} d" },
+  "projects.piano.phaseTitle": "{name}: from {from} to {to}",
+  "projects.piano.barAria": "{title}: from {from} to {to}, {what}",
+  "projects.piano.barTitle": "{key} · {title} · {state}\nfrom {from} to {to} · progress {pct}%",
+  "projects.piano.dragLabel": "{from} – {to} · {days} d",
+} satisfies Translation<typeof it>;

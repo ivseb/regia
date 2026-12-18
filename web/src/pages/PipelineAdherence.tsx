@@ -354,7 +354,7 @@ export function Aderenza() {
             </section>
             {d.observed && (
               <details className="border-t-2 border-rule pt-3">
-                <summary className="cursor-pointer py-1 font-semibold">{tr("aderenza.osservata.mostra")}</summary>
+                <summary className="cursor-pointer py-1 font-semibold">{tr("adherence.osservata.mostra")}</summary>
                 <div className="pt-3">
                   <ObservedSection obs={d.observed} configured />
                 </div>

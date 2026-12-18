@@ -1,4 +1,4 @@
-// ⌘K: "New change" (palette.tsx).
+// Traduzione inglese di it/palette-change.ts: le note sui testi stanno lì.
 import type { Source } from "../types";
 
 export default {

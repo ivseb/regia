@@ -64,7 +64,7 @@ export function FormulaEditor({
   return (
     <div className="flex flex-col gap-3" data-testid="formula-editor">
       <label className="flex min-w-0 flex-col gap-1.5">
-        <span className="label">{t("configurazione.campiCalcolati.kind")}</span>
+        <span className="label">{t("settings.campiCalcolati.kind")}</span>
         <Select
           className="field"
           required
@@ -77,23 +77,23 @@ export function FormulaEditor({
             setOptionsText("");
           }}
         >
-          <option value="">{t("configurazione.campiCalcolati.chooseKind")}</option>
-          <option value="matrix">{t("configurazione.campiCalcolati.kindMatrix")}</option>
-          <option value="percent">{t("configurazione.campiCalcolati.kindPercent")}</option>
+          <option value="">{t("settings.campiCalcolati.chooseKind")}</option>
+          <option value="matrix">{t("settings.campiCalcolati.kindMatrix")}</option>
+          <option value="percent">{t("settings.campiCalcolati.kindPercent")}</option>
         </Select>
       </label>
       {kind === "matrix" && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="label">{t("configurazione.campiCalcolati.rows")}</span>
+              <span className="label">{t("settings.campiCalcolati.rows")}</span>
               <Select
                 className="field"
                 required
                 value={value?.rows ?? ""}
                 onChange={(e) => set({ rows: e.target.value || undefined })}
               >
-                <option value="">{t("configurazione.campiCalcolati.chooseField")}</option>
+                <option value="">{t("settings.campiCalcolati.chooseField")}</option>
                 {enums
                   .filter((f) => f.key !== value?.cols)
                   .map((f) => (
@@ -104,14 +104,14 @@ export function FormulaEditor({
               </Select>
             </label>
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="label">{t("configurazione.campiCalcolati.cols")}</span>
+              <span className="label">{t("settings.campiCalcolati.cols")}</span>
               <Select
                 className="field"
                 required
                 value={value?.cols ?? ""}
                 onChange={(e) => set({ cols: e.target.value || undefined })}
               >
-                <option value="">{t("configurazione.campiCalcolati.chooseField")}</option>
+                <option value="">{t("settings.campiCalcolati.chooseField")}</option>
                 {enums
                   .filter((f) => f.key !== value?.rows)
                   .map((f) => (
@@ -122,9 +122,9 @@ export function FormulaEditor({
               </Select>
             </label>
           </div>
-          <p className="m-0 text-[12px] text-muted">{t("configurazione.campiCalcolati.listHint")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("settings.campiCalcolati.listHint")}</p>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="label">{t("configurazione.campiCalcolati.resultOptions")}</span>
+            <span className="label">{t("settings.campiCalcolati.resultOptions")}</span>
             <textarea
               className="field min-h-20"
               value={optionsText}
@@ -139,18 +139,18 @@ export function FormulaEditor({
                 });
               }}
             />
-            <span className="text-[12px] text-muted">{t("configurazione.campiCalcolati.resultOptionsHint")}</span>
+            <span className="text-[12px] text-muted">{t("settings.campiCalcolati.resultOptionsHint")}</span>
           </label>
           {rowsField && colsField && resultOptions.length > 0 && (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="label">{t("configurazione.campiCalcolati.table")}</span>
+              <span className="label">{t("settings.campiCalcolati.table")}</span>
               {/* La griglia scorre dentro il suo riquadro: la pagina no (anche a 375 px). */}
               <div
                 className="max-w-full overflow-x-auto border border-hair"
                 data-testid="formula-griglia"
                 tabIndex={0}
                 role="region"
-                aria-label={t("configurazione.campiCalcolati.table")}
+                aria-label={t("settings.campiCalcolati.table")}
               >
                 <table className="border-collapse">
                   <thead>
@@ -182,7 +182,7 @@ export function FormulaEditor({
                           <td key={c.id} className="border-b border-l border-hair p-1">
                             <Select
                               className="field w-full py-1"
-                              aria-label={t("configurazione.campiCalcolati.cell", { row: r.name, col: c.name })}
+                              aria-label={t("settings.campiCalcolati.cell", { row: r.name, col: c.name })}
                               value={value?.cells?.[r.id]?.[c.id] ?? ""}
                               onChange={(e) => setCell(r.id, c.id, e.target.value)}
                             >
@@ -200,7 +200,7 @@ export function FormulaEditor({
                   </tbody>
                 </table>
               </div>
-              <span className="text-[12px] text-muted">{t("configurazione.campiCalcolati.tableHint")}</span>
+              <span className="text-[12px] text-muted">{t("settings.campiCalcolati.tableHint")}</span>
             </div>
           )}
         </>
@@ -208,24 +208,24 @@ export function FormulaEditor({
       {kind === "percent" && (
         <>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="label">{t("configurazione.campiCalcolati.of")}</span>
+            <span className="label">{t("settings.campiCalcolati.of")}</span>
             <Select
               className="field"
               required
               value={value?.of ?? ""}
               onChange={(e) => set({ of: e.target.value || undefined })}
             >
-              <option value="">{t("configurazione.campiCalcolati.chooseField")}</option>
+              <option value="">{t("settings.campiCalcolati.chooseField")}</option>
               {numerics.map((f) => (
                 <option key={f.key} value={f.key}>
                   {f.name}
                 </option>
               ))}
             </Select>
-            <span className="text-[12px] text-muted">{t("configurazione.campiCalcolati.ofHint")}</span>
+            <span className="text-[12px] text-muted">{t("settings.campiCalcolati.ofHint")}</span>
           </label>
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="label mb-1.5 p-0">{t("configurazione.campiCalcolati.rate")}</legend>
+            <legend className="label mb-1.5 p-0">{t("settings.campiCalcolati.rate")}</legend>
             <label className="flex items-center gap-2">
               <input
                 type="radio"
@@ -234,12 +234,12 @@ export function FormulaEditor({
                 checked={fixedRate}
                 onChange={() => onChange({ ...(value as Formula), rate_field: undefined, rate: value?.rate ?? 10 })}
               />
-              {t("configurazione.campiCalcolati.rateFixed")}
+              {t("settings.campiCalcolati.rateFixed")}
               <input
                 className="field w-24 tabular"
                 inputMode="decimal"
                 disabled={!fixedRate}
-                aria-label={t("configurazione.campiCalcolati.rateFixed")}
+                aria-label={t("settings.campiCalcolati.rateFixed")}
                 value={value?.rate ?? ""}
                 onChange={(e) =>
                   set({ rate: e.target.value.trim() === "" ? undefined : Number(e.target.value.replace(",", ".")) })
@@ -257,15 +257,15 @@ export function FormulaEditor({
                   onChange({ ...(value as Formula), rate: undefined, rate_field: rateFields[0]?.key ?? "" })
                 }
               />
-              {t("configurazione.campiCalcolati.rateField")}
+              {t("settings.campiCalcolati.rateField")}
               <Select
                 className="field min-w-0 flex-1"
                 disabled={fixedRate}
-                aria-label={t("configurazione.campiCalcolati.rateField")}
+                aria-label={t("settings.campiCalcolati.rateField")}
                 value={value?.rate_field ?? ""}
                 onChange={(e) => set({ rate_field: e.target.value })}
               >
-                <option value="">{t("configurazione.campiCalcolati.chooseField")}</option>
+                <option value="">{t("settings.campiCalcolati.chooseField")}</option>
                 {rateFields
                   .filter((f) => f.key !== value?.of)
                   .map((f) => (

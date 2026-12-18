@@ -13,8 +13,8 @@ export function Explain({ children }: { children: ReactNode }) {
         className="inline-flex min-h-11 min-w-11 items-center justify-center self-start"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={t("regole.spiega")}
-        title={t("regole.spiega")}
+        aria-label={t("rules.spiega")}
+        title={t("rules.spiega")}
         onClick={() => setOpen(!open)}
       >
         <span

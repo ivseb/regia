@@ -16,8 +16,12 @@ export function BarraFasi({ p }: { p: Fasi }) {
   const seg = segmentiFasi(p);
   const leg = legendaFasi(p);
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("vulnerabilita.fasi.titolo")} data-testid="fasi">
-      <span className="label text-muted">{tr("vulnerabilita.fasi.titolo")}</span>
+    <section
+      className="flex min-w-0 flex-col gap-1.5"
+      aria-label={tr("vulnerabilities.fasi.titolo")}
+      data-testid="fasi"
+    >
+      <span className="label text-muted">{tr("vulnerabilities.fasi.titolo")}</span>
       {seg.length > 0 && (
         <div className="flex h-3 w-full gap-px bg-hair/50" aria-hidden="true">
           {seg.map((s) => (
@@ -30,7 +34,7 @@ export function BarraFasi({ p }: { p: Fasi }) {
           ))}
         </div>
       )}
-      {leg.length === 0 && <span className="text-[12.5px] text-muted">{tr("vulnerabilita.fasi.nessun_tempo")}</span>}
+      {leg.length === 0 && <span className="text-[12.5px] text-muted">{tr("vulnerabilities.fasi.nessun_tempo")}</span>}
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12.5px]">
         {leg.map((l) => (
           <li key={l.fase} className={`inline-flex items-center gap-1.5 ${l.inCorso ? "font-semibold" : ""}`}>
@@ -40,13 +44,13 @@ export function BarraFasi({ p }: { p: Fasi }) {
             />
             {FASE_NAME[l.fase]}
             <span className="tabular">{testoDurata(l.ore)}</span>
-            {l.inCorso && <span className="text-accent">{tr("vulnerabilita.fasi.in_corso")}</span>}
+            {l.inCorso && <span className="text-accent">{tr("vulnerabilities.fasi.in_corso")}</span>}
           </li>
         ))}
       </ul>
-      {p.current === "exception" && <span className="text-[12px] text-muted">{tr("vulnerabilita.fasi.ferma")}</span>}
+      {p.current === "exception" && <span className="text-[12px] text-muted">{tr("vulnerabilities.fasi.ferma")}</span>}
       {p.current === "done" && leg.length > 0 && (
-        <span className="text-[12px] text-muted">{tr("vulnerabilita.fasi.conclusa")}</span>
+        <span className="text-[12px] text-muted">{tr("vulnerabilities.fasi.conclusa")}</span>
       )}
     </section>
   );
@@ -62,21 +66,21 @@ const ORE: Record<Fase, (s: PhaseStats) => number | null> = {
 function Critiche({ s }: { s: PhaseStats }) {
   if (s.critical === 0) return <span className="text-muted">—</span>;
   return (
-    <span className="tabular">{tr("vulnerabilita.fasi.x_su_y", { x: s.critical_within_48h, y: s.critical })}</span>
+    <span className="tabular">{tr("vulnerabilities.fasi.x_su_y", { x: s.critical_within_48h, y: s.critical })}</span>
   );
 }
 
 /** «Tempo per fase (ultimi 90 giorni)»: mediane in tutto e per team, e le critiche chiuse entro 48 ore. */
 export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: PhaseStats[]; days: number }) {
   const pager = useFilteredPages(teams, (t) => [t.name], 25);
-  const title = tr("vulnerabilita.fasi.mediane_titolo", { days });
+  const title = tr("vulnerabilities.fasi.mediane_titolo", { days });
   return (
     <section className="flex min-w-0 flex-col gap-2 lg:col-span-2" aria-label={title}>
       <SectionTitle
         aside={
           all.count > 0 && (
             <span className="text-[12px] text-muted tabular">
-              {tr("vulnerabilita.fasi.chiuse", { count: all.count })}
+              {tr("vulnerabilities.fasi.chiuse", { count: all.count })}
             </span>
           )
         }
@@ -85,15 +89,15 @@ export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: Pha
       </SectionTitle>
       {pager.controls}
       {all.count === 0 ? (
-        <p className="m-0 text-muted">{tr("vulnerabilita.fasi.nessuna_chiusa", { days })}</p>
+        <p className="m-0 text-muted">{tr("vulnerabilities.fasi.nessuna_chiusa", { days })}</p>
       ) : (
         <>
-          <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fasi.spiega")}</p>
+          <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.fasi.spiega")}</p>
           {all.critical > 0 && (
             <p className="m-0 text-[13px]">
-              {tr("vulnerabilita.fasi.critiche48")}{" "}
+              {tr("vulnerabilities.fasi.critiche48")}{" "}
               <span className="font-semibold tabular">
-                {tr("vulnerabilita.fasi.x_su_y", { x: all.critical_within_48h, y: all.critical })}
+                {tr("vulnerabilities.fasi.x_su_y", { x: all.critical_within_48h, y: all.critical })}
               </span>
             </p>
           )}
@@ -110,15 +114,15 @@ export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: Pha
                     </th>
                   ))}
                   <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold">
-                    {tr("vulnerabilita.fasi.col_chiuse")}
+                    {tr("vulnerabilities.fasi.col_chiuse")}
                   </th>
                   <th scope="col" className="border-b-2 border-rule pl-2 text-right font-semibold">
-                    {tr("vulnerabilita.fasi.col_critiche")}
+                    {tr("vulnerabilities.fasi.col_critiche")}
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {[{ ...all, id: "*", name: tr("vulnerabilita.fasi.in_tutto") }, ...pager.items].map((s) => (
+                {[{ ...all, id: "*", name: tr("vulnerabilities.fasi.in_tutto") }, ...pager.items].map((s) => (
                   <tr key={s.id || "none"} className={`border-b border-hair ${s.id === "*" ? "font-semibold" : ""}`}>
                     <th scope="row" className="py-2 pr-3 text-left font-medium">
                       {s.name || tr("governance.vulnerabilities.senza_team")}

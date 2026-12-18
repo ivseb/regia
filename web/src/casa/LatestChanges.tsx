@@ -55,24 +55,24 @@ export function LatestChanges({
   if (!enabled || q.isPending) return null;
   return (
     <aside
-      aria-label={t("configurazione.recenti.title")}
+      aria-label={t("settings.recenti.title")}
       className={`flex min-w-0 flex-col gap-2 border-t border-hair pt-4 ${className}`}
       data-testid="ultime-modifiche"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="m-0 text-[13px] font-semibold text-muted">{t("configurazione.recenti.title")}</h2>
+        <h2 className="m-0 text-[13px] font-semibold text-muted">{t("settings.recenti.title")}</h2>
         {q.data?.can_audit && (
           <Link
             to="/configurazione/audit"
             search={{ area, entity_id: undefined }}
             className="inline-flex min-h-11 items-center text-[13px] md:min-h-0"
           >
-            {t("configurazione.recenti.all")}
+            {t("settings.recenti.all")}
           </Link>
         )}
       </div>
       {q.error ? (
-        <p className="m-0 text-[13px] text-muted">{t("configurazione.recenti.error")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("settings.recenti.error")}</p>
       ) : q.data && q.data.items.length > 0 ? (
         <ol className="m-0 flex min-w-0 list-none flex-col p-0">
           {q.data.items.map((it) => (
@@ -80,7 +80,7 @@ export function LatestChanges({
           ))}
         </ol>
       ) : (
-        <p className="m-0 text-[13px] text-muted">{t("configurazione.recenti.empty")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("settings.recenti.empty")}</p>
       )}
     </aside>
   );
@@ -96,7 +96,7 @@ function Riga({ it }: { it: ConfigAuditItem }) {
       {restoredNote(it.payload, t) && <span className="text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
       <span className="text-[12.5px] text-muted">
         {it.actor_name ??
-          (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.recenti.system"))}
+          (it.actor_member_id ? t("settings.audit.membroNonPiuPresente") : t("settings.recenti.system"))}
         {" · "}
         <time dateTime={it.at}>{dateTime(it.at)}</time>
         {hasPayload && (
@@ -108,7 +108,7 @@ function Riga({ it }: { it: ConfigAuditItem }) {
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
-              {open ? t("configurazione.recenti.hideDetails") : t("configurazione.recenti.details")}
+              {open ? t("settings.recenti.hideDetails") : t("settings.recenti.details")}
             </button>
           </>
         )}
@@ -126,8 +126,8 @@ function Riga({ it }: { it: ConfigAuditItem }) {
 /** «Ripristino della modifica n. 12» / «Riportata la versione 3», se l'evento nasce da un ripristino. */
 export function restoredNote(payload: Record<string, unknown> | undefined, t: ReturnType<typeof useT>): string | null {
   const seq = payload?.restored_from_seq;
-  if (typeof seq === "number") return t("configurazione.ripristino.daRipristino", { seq });
+  if (typeof seq === "number") return t("settings.ripristino.daRipristino", { seq });
   const n = payload?.restored_from_version;
-  if (typeof n === "number") return t("configurazione.ripristino.daVersione", { n });
+  if (typeof n === "number") return t("settings.ripristino.daVersione", { n });
   return null;
 }

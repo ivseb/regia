@@ -124,7 +124,7 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
   const people = ctx.members;
   const resolvePerson = (vals: Tok[]): { id: string; name: string } | null => {
     if (vals.length === 0) {
-      errors.push(tr("lavoro.bulkparse.whoPerson"));
+      errors.push(tr("work.bulkparse.whoPerson"));
       return null;
     }
     const first = norm(vals[0].text.replace(/^@/, ""));
@@ -136,14 +136,14 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
     if (r.item) return { id: r.item.id, name: r.item.name };
     errors.push(
       r.ambiguous.length
-        ? tr("lavoro.bulkparse.personAmbiguous", {
+        ? tr("work.bulkparse.personAmbiguous", {
             text: vals.map((v) => v.text).join(" "),
             options: r.ambiguous
               .slice(0, 4)
               .map((p) => p.name)
               .join(", "),
           })
-        : tr("lavoro.bulkparse.noPerson", { text: vals.map((v) => v.text).join(" ") }),
+        : tr("work.bulkparse.noPerson", { text: vals.map((v) => v.text).join(" ") }),
     );
     return null;
   };
@@ -174,7 +174,7 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
         i += r.used;
         continue;
       }
-      errors.push(tr("lavoro.bulkparse.unknownWord", { text: t.text }));
+      errors.push(tr("work.bulkparse.unknownWord", { text: t.text }));
       i++;
       continue;
     }
@@ -187,7 +187,7 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
         continue;
       case "assign": {
         if (vals.length === 1 && ["nessuno", "-", "nessun", "vuoto", "none"].includes(norm(vals[0].text))) {
-          commands.push({ kind: "assign", value: "", label: tr("lavoro.bulkparse.nobody") });
+          commands.push({ kind: "assign", value: "", label: tr("work.bulkparse.nobody") });
         } else {
           const p = resolvePerson(vals);
           if (p) commands.push({ kind: "assign", value: p.id, label: p.name });
@@ -195,7 +195,7 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
         break;
       }
       case "phase": {
-        if (vals.length === 0) errors.push(tr("lavoro.bulkparse.whoPhase"));
+        if (vals.length === 0) errors.push(tr("work.bulkparse.whoPhase"));
         else {
           const r = longest(vals, ctx.phases, (p) => [p]);
           if (r.item) {
@@ -205,15 +205,15 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
           }
           errors.push(
             r.ambiguous.length
-              ? tr("lavoro.bulkparse.phaseAmbiguous", { options: r.ambiguous.slice(0, 4).join(", ") })
-              : tr("lavoro.bulkparse.noPhase", { text: vals.map((v) => v.text).join(" ") }),
+              ? tr("work.bulkparse.phaseAmbiguous", { options: r.ambiguous.slice(0, 4).join(", ") })
+              : tr("work.bulkparse.noPhase", { text: vals.map((v) => v.text).join(" ") }),
           );
         }
         break;
       }
       case "sprint": {
         const v = norm(vals.map((x) => x.text).join(" "));
-        if (!v) errors.push(tr("lavoro.bulkparse.whoSprint"));
+        if (!v) errors.push(tr("work.bulkparse.whoSprint"));
         else if (v === "backlog" || v === "nessuno" || v === "-")
           commands.push({ kind: "sprint", value: "", label: "backlog" });
         else {
@@ -225,13 +225,13 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
           else
             errors.push(
               hit.length
-                ? tr("lavoro.bulkparse.sprintAmbiguous", {
+                ? tr("work.bulkparse.sprintAmbiguous", {
                     options: hit
                       .slice(0, 4)
                       .map((s) => s.title)
                       .join(", "),
                   })
-                : tr("lavoro.bulkparse.noSprint", { text: vals.map((x) => x.text).join(" ") }),
+                : tr("work.bulkparse.noSprint", { text: vals.map((x) => x.text).join(" ") }),
             );
         }
         break;
@@ -245,14 +245,14 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
           else add.push(s.replace(/^[+#]/, ""));
         }
         const clean = (a: string[]) => a.filter(Boolean);
-        if (clean(add).length + clean(remove).length === 0) errors.push(tr("lavoro.bulkparse.whoLabels"));
+        if (clean(add).length + clean(remove).length === 0) errors.push(tr("work.bulkparse.whoLabels"));
         else commands.push({ kind: "labels", add: clean(add), remove: clean(remove) });
         break;
       }
       case "field": {
         const f = ctx.fields.find((x) => x.key === kw.field)!;
         if (vals.length === 0) {
-          errors.push(tr("lavoro.bulkparse.whoValue", { name: f.name }));
+          errors.push(tr("work.bulkparse.whoValue", { name: f.name }));
           break;
         }
         const raw = vals.map((x) => x.text).join(" ");
@@ -272,8 +272,8 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
           }
           errors.push(
             r.ambiguous.length
-              ? tr("lavoro.bulkparse.valueAmbiguous", { name: f.name })
-              : tr("lavoro.bulkparse.notInOptions", {
+              ? tr("work.bulkparse.valueAmbiguous", { name: f.name })
+              : tr("work.bulkparse.notInOptions", {
                   name: f.name,
                   text: raw,
                   options: (f.options ?? [])
@@ -290,14 +290,14 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
           }
         } else if (f.data_type === "integer" || f.data_type === "decimal") {
           const n = Number(raw.replace(",", "."));
-          if (Number.isNaN(n)) errors.push(tr("lavoro.bulkparse.needNumber", { name: f.name }));
+          if (Number.isNaN(n)) errors.push(tr("work.bulkparse.needNumber", { name: f.name }));
           else {
             one(n);
             continue;
           }
         } else if (f.data_type === "date") {
           const d = parseDate(raw);
-          if (!d) errors.push(tr("lavoro.bulkparse.badDate", { name: f.name }));
+          if (!d) errors.push(tr("work.bulkparse.badDate", { name: f.name }));
           else {
             one(d);
             continue;
@@ -305,7 +305,7 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
         } else if (f.data_type === "boolean") {
           const yes = ["si", "sì", "vero", "true", "yes", "1"].includes(norm(raw)) || norm(raw) === "sì";
           const no = ["no", "falso", "false", "0"].includes(norm(raw));
-          if (!yes && !no) errors.push(tr("lavoro.bulkparse.yesNo", { name: f.name }));
+          if (!yes && !no) errors.push(tr("work.bulkparse.yesNo", { name: f.name }));
           else {
             one(yes);
             continue;
@@ -323,11 +323,11 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
 }
 
 const KEYWORD_HINTS: [string, () => string, string][] = [
-  ["assegna", () => tr("lavoro.bulkparse.hintAssign"), "assign"],
-  ["fase", () => tr("lavoro.bulkparse.hintPhase"), "phase"],
-  ["sprint", () => tr("lavoro.bulkparse.hintSprint"), "sprint"],
-  ["etichetta", () => tr("lavoro.bulkparse.hintLabels"), "labels"],
-  ["elimina", () => tr("lavoro.bulkparse.hintDelete"), "delete"],
+  ["assegna", () => tr("work.bulkparse.hintAssign"), "assign"],
+  ["fase", () => tr("work.bulkparse.hintPhase"), "phase"],
+  ["sprint", () => tr("work.bulkparse.hintSprint"), "sprint"],
+  ["etichetta", () => tr("work.bulkparse.hintLabels"), "labels"],
+  ["elimina", () => tr("work.bulkparse.hintDelete"), "delete"],
 ];
 
 /** Proposte di completamento per il testo scritto fin qui. */
@@ -363,20 +363,20 @@ export function suggest(text: string, ctx: BulkContext): Suggestion[] {
   const wantsValue = active && active.kind !== "delete" && (valToks.length === 0 || !!partial);
   if (partial?.text.startsWith("@") || (active?.kind === "assign" && wantsValue)) {
     for (const p of ctx.members.filter((m) => match(m.name) && !fullMatch(m.name)).slice(0, 8))
-      out.push({ label: p.name, hint: tr("lavoro.bulkparse.person"), insert: `@${quote(p.name)}`, from });
+      out.push({ label: p.name, hint: tr("work.bulkparse.person"), insert: `@${quote(p.name)}`, from });
     if (active?.kind === "assign" && !q)
       out.unshift({
-        label: tr("lavoro.bulkparse.nobody"),
-        hint: tr("lavoro.bulkparse.unassigned"),
+        label: tr("work.bulkparse.nobody"),
+        hint: tr("work.bulkparse.unassigned"),
         insert: "nessuno",
         from,
       });
   } else if (active?.kind === "phase" && wantsValue) {
     for (const p of ctx.phases.filter((x) => match(x) && !fullMatch(x)))
-      out.push({ label: p, hint: tr("lavoro.bulkparse.phase"), insert: p, from });
+      out.push({ label: p, hint: tr("work.bulkparse.phase"), insert: p, from });
   } else if (active?.kind === "sprint" && wantsValue) {
     if (match("backlog"))
-      out.push({ label: "backlog", hint: tr("lavoro.bulkparse.removeFromSprint"), insert: "backlog", from });
+      out.push({ label: "backlog", hint: tr("work.bulkparse.removeFromSprint"), insert: "backlog", from });
     for (const s of ctx.sprints.filter((x) => match(x.title) || match(x.key)))
       out.push({ label: s.title, hint: s.key, insert: s.key, from });
   } else if (active?.kind === "labels" && (partial || valToks.length === 0)) {
@@ -386,7 +386,7 @@ export function suggest(text: string, ctx: BulkContext): Suggestion[] {
     for (const l of ctx.labels.filter((x) => !word || norm(x).startsWith(word)).slice(0, 8))
       out.push({
         label: l,
-        hint: sign === "-" ? tr("lavoro.bulkparse.remove") : tr("lavoro.bulkparse.add"),
+        hint: sign === "-" ? tr("work.bulkparse.remove") : tr("work.bulkparse.add"),
         insert: sign + l,
         from: partial ? partial.start : text.length,
       });
@@ -410,7 +410,7 @@ export function suggest(text: string, ctx: BulkContext): Suggestion[] {
   if (showKw && !(partial && partial.text.startsWith("@"))) {
     const kws: [string, string][] = [
       ...KEYWORD_HINTS.map(([k, h]) => [k, h()] as [string, string]),
-      ...ctx.fields.map((f) => [f.name, tr("lavoro.bulkparse.field")] as [string, string]),
+      ...ctx.fields.map((f) => [f.name, tr("work.bulkparse.field")] as [string, string]),
     ];
     for (const [k, h] of kws) {
       if ((!typedKw || norm(k).startsWith(typedKw)) && norm(k) !== typedKw && (partial || out.length === 0 || !active))

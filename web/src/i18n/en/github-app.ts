@@ -1,4 +1,4 @@
-// One-click GitHub App (pages/GitHubApp.tsx): creation from the manifest, installation, the "actions" App.
+// Traduzione inglese di it/github-app.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/github-app";
 

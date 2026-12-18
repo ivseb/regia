@@ -13,10 +13,10 @@ export function finestraTesto(f: Finestra): string {
   const s = new Date(f.start);
   const e = f.end ? new Date(f.end) : null;
   const giorno = fmtDate(s, { weekday: "long", day: "numeric", month: "long" });
-  if (!e) return tr("rilasci.finestra.dalle", { giorno, ora: fmtTime(s) });
-  if (sameDay(s, e)) return tr("rilasci.finestra.stesso_giorno", { giorno, da: fmtTime(s), a: fmtTime(e) });
+  if (!e) return tr("releases.finestra.dalle", { giorno, ora: fmtTime(s) });
+  if (sameDay(s, e)) return tr("releases.finestra.stesso_giorno", { giorno, da: fmtTime(s), a: fmtTime(e) });
   const breve: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" };
-  return tr("rilasci.finestra.piu_giorni", { da: fmtDateTime(s, breve), a: fmtDateTime(e, breve) });
+  return tr("releases.finestra.piu_giorni", { da: fmtDateTime(s, breve), a: fmtDateTime(e, breve) });
 }
 
 /** La finestra con, se viene dal change, la nota. Senza finestra non scrive niente (chi chiama decide che cosa dire). */
@@ -34,7 +34,7 @@ export function ReleaseWindow({
     <span className={className} data-testid="finestra-orario">
       {finestraTesto(f)}
       {f.source === "change" && change && (
-        <span className="text-muted"> {tr("rilasci.finestra.dal_change", { change })}</span>
+        <span className="text-muted"> {tr("releases.finestra.dal_change", { change })}</span>
       )}
     </span>
   );

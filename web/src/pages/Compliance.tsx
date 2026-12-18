@@ -492,7 +492,7 @@ function Empty({ canEdit }: { canEdit: boolean }) {
             search={{ tab: "modelli" }}
             className="touch-44 inline-flex items-center text-accent underline"
           >
-            {tr("lavoro.vuoti.conformita.modello")}
+            {tr("work.vuoti.conformita.modello")}
           </Link>
         </div>
       )}
@@ -1988,15 +1988,15 @@ function RuleCard({
           />
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("selettori.regola.riferimenti")}</span>
+          <span className="label text-muted">{tr("selectors.regola.riferimenti")}</span>
           <RequirementSelect
             framework={rule.framework ?? ""}
             multiple
             value={rule.refs ?? []}
             disabled={!canEdit}
             onChange={(refs) => onChange({ refs })}
-            placeholder={rule.framework ? tr("selettori.regola.tutti") : tr("selettori.req.primaNormativa")}
-            aria-label={tr("selettori.regola.riferimenti")}
+            placeholder={rule.framework ? tr("selectors.regola.tutti") : tr("selectors.req.primaNormativa")}
+            aria-label={tr("selectors.regola.riferimenti")}
             data-testid="regola-riferimenti"
           />
         </label>

@@ -61,8 +61,8 @@ export function useSpiega(id: string, testo: ReactNode, titolo: string): { botto
         className="spiega-btn"
         aria-expanded={open}
         aria-controls={corpo}
-        aria-label={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })}
-        title={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })}
+        aria-label={t(open ? "tidy.explain.chiudi" : "tidy.explain.apri", { title: titolo })}
+        title={t(open ? "tidy.explain.chiudi" : "tidy.explain.apri", { title: titolo })}
         onClick={() => setOpen(!open)}
       >
         ?
@@ -179,9 +179,9 @@ export function Altro({
             •••
           </span>
         ) : (
-          t("pulizia.altro")
+          t("tidy.more")
         )}
-        {compatto && !label && <span className="sr-only">{t("pulizia.altro")}</span>}
+        {compatto && !label && <span className="sr-only">{t("tidy.more")}</span>}
       </summary>
       <div
         ref={menu}

@@ -10,7 +10,7 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/percorso`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
 
-**Interfaccia**: `web/src/pages/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
+**Interfaccia**: `web/src/pages/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
 
 **Test**: `internal/itest/stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
 
@@ -26,7 +26,7 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 ## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
 
-`web/src/casa/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
+`web/src/casa/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-what-to-do.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
 
 ## Seconda ondata: chi approva, sostituti, passi fermi
 

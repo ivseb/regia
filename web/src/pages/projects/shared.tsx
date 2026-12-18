@@ -26,7 +26,7 @@ export function SignalName({ value, className = "" }: { value: Signal; className
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
       <SignalMark value={value} />
       <span className={value === "green" || value === "none" ? "" : "font-semibold"}>
-        {t(`progetti.common.signal.${value}`)}
+        {t(`projects.common.signal.${value}`)}
       </span>
     </span>
   );
@@ -42,7 +42,7 @@ export function ProgressBar({ percent, className = "" }: { percent: number; clas
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={p}
-      aria-label={t("progetti.common.progress", { percent: p })}
+      aria-label={t("projects.common.progress", { percent: p })}
       className={`h-1.5 w-full bg-hair ${className}`}
     >
       <div className="h-full bg-accent" style={{ width: `${p}%` }} />
@@ -67,16 +67,16 @@ export function ItemLink({
     return (
       <span
         className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`}
-        aria-label={t("letture.link.noAccessAria", { key: itemKey })}
+        aria-label={t("reads.link.noAccessAria", { key: itemKey })}
       >
         <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium text-muted">{itemKey}</span>
         {title && <span className="text-fg">{title}</span>}
-        <span className="text-[12px] text-muted">· {t("letture.link.noAccess")}</span>
+        <span className="text-[12px] text-muted">· {t("reads.link.noAccess")}</span>
       </span>
     );
   }
   // Senza chiave è un elemento che chi guarda non può vedere: si dice che c'è, non quale.
-  if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("progetti.restricted")}</span>;
+  if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("projects.restricted")}</span>;
   return (
     <Link
       to="/e/$key"
@@ -94,8 +94,8 @@ export function useClaimName() {
   const t = useT();
   const tn = useTypeNames();
   return {
-    one: tn.name("progress_claim", t("progetti.fornitori.name.claim")),
-    many: tn.plural("progress_claim", t("progetti.fornitori.name.claims")),
+    one: tn.name("progress_claim", t("projects.fornitori.name.claim")),
+    many: tn.plural("progress_claim", t("projects.fornitori.name.claims")),
   };
 }
 
@@ -111,10 +111,10 @@ export function useConflictText() {
     };
     if (c.restricted)
       return t(
-        c.end ? "progetti.fornitori.conflict.restrictedUntil" : "progetti.fornitori.conflict.restrictedOpen",
+        c.end ? "projects.fornitori.conflict.restrictedUntil" : "projects.fornitori.conflict.restrictedOpen",
         params,
       );
-    return t(c.end ? "progetti.fornitori.conflict.until" : "progetti.fornitori.conflict.open", params);
+    return t(c.end ? "projects.fornitori.conflict.until" : "projects.fornitori.conflict.open", params);
   };
 }
 
@@ -123,7 +123,7 @@ export function ConflictChip({ conflicts, className = "" }: { conflicts: Conflic
   const t = useT();
   const text = useConflictText();
   if (conflicts.length === 0) return null;
-  const title = `${t("progetti.fornitori.conflict.markTitle", { count: conflicts.length })}: ${conflicts.map(text).join(" · ")}`;
+  const title = `${t("projects.fornitori.conflict.markTitle", { count: conflicts.length })}: ${conflicts.map(text).join(" · ")}`;
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 border border-flag px-1 text-[10.5px] font-semibold whitespace-nowrap text-flag ${className}`}
@@ -131,7 +131,7 @@ export function ConflictChip({ conflicts, className = "" }: { conflicts: Conflic
       aria-label={title}
     >
       <span aria-hidden="true">▲</span>
-      {t("progetti.fornitori.conflict.mark")}
+      {t("projects.fornitori.conflict.mark")}
     </span>
   );
 }
@@ -141,7 +141,7 @@ export function PendingChip({ count, className = "" }: { count: number; classNam
   const t = useT();
   const name = useClaimName();
   if (count <= 0) return null;
-  const title = t("progetti.fornitori.pending.markTitle", { name: count === 1 ? name.one : name.many, count });
+  const title = t("projects.fornitori.pending.markTitle", { name: count === 1 ? name.one : name.many, count });
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 border border-accent px-1 text-[10.5px] font-semibold whitespace-nowrap text-accent ${className}`}

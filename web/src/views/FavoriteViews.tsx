@@ -23,7 +23,7 @@ export function FavoriteViews({ enabled }: { enabled: boolean }) {
         <span className="text-[13px] leading-none text-flag" aria-hidden="true">
           ★
         </span>
-        <span className="text-[12px] font-semibold">{t("altro.views.mine")}</span>
+        <span className="text-[12px] font-semibold">{t("views.mine")}</span>
       </div>
       {items.map((f) => (
         <Link
@@ -39,8 +39,8 @@ export function FavoriteViews({ enabled }: { enabled: boolean }) {
             className="font-mono text-[11px] text-muted tabular"
             aria-label={
               f.count == null
-                ? t("altro.views.counterUnavailable")
-                : t(f.more ? "altro.views.resultsOrMore" : "altro.views.results", { count: f.count })
+                ? t("views.counterUnavailable")
+                : t(f.more ? "views.resultsOrMore" : "views.results", { count: f.count })
             }
           >
             {f.count == null ? "—" : `${f.count}${f.more ? "+" : ""}`}

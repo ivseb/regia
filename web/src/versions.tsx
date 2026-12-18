@@ -106,10 +106,10 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
   }, [q.data]);
   const modeOf = (phase: string) => overrides[phase] ?? q.data?.rule.phases?.[phase] ?? q.data?.rule.default ?? "resta";
   const steps = [
-    t("configurazione.versioni.step.edit"),
-    t("configurazione.versioni.step.preview"),
-    t("configurazione.versioni.step.publish"),
-    t("configurazione.versioni.step.transition"),
+    t("settings.versioni.step.edit"),
+    t("settings.versioni.step.preview"),
+    t("settings.versioni.step.publish"),
+    t("settings.versioni.step.transition"),
   ];
   const current = done ? 4 : step;
   const d = q.data;
@@ -117,14 +117,11 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
   return (
     <section
       id="pubblica-con-data"
-      aria-label={t("configurazione.versioni.title")}
+      aria-label={t("settings.versioni.title")}
       className="flex scroll-mt-4 flex-col gap-3"
     >
-      <SectionTitle>{t("configurazione.versioni.title")}</SectionTitle>
-      <ol
-        className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0"
-        aria-label={t("configurazione.versioni.stepsLabel")}
-      >
+      <SectionTitle>{t("settings.versioni.title")}</SectionTitle>
+      <ol className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label={t("settings.versioni.stepsLabel")}>
         {steps.map((s, i) => (
           <li
             key={s}
@@ -143,14 +140,14 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
         ))}
       </ol>
 
-      {!hasDraft && !done && <p className="m-0 max-w-3xl text-muted">{t("configurazione.versioni.noDraft")}</p>}
+      {!hasDraft && !done && <p className="m-0 max-w-3xl text-muted">{t("settings.versioni.noDraft")}</p>}
 
       {hasDraft && step === 1 && !done && (
         <div className="flex max-w-3xl flex-col gap-2">
-          <p className="m-0">{t("configurazione.versioni.editHint", { version: versionLabel })}</p>
+          <p className="m-0">{t("settings.versioni.editHint", { version: versionLabel })}</p>
           <div>
             <button className="btn btn-primary" onClick={() => setStep(2)}>
-              {t("configurazione.versioni.toPreview")}
+              {t("settings.versioni.toPreview")}
             </button>
           </div>
         </div>
@@ -159,10 +156,10 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
       {hasDraft && step >= 2 && !done && (
         <div className="flex flex-col gap-4">
           <fieldset className="m-0 flex max-w-3xl flex-col gap-2 border-0 p-0">
-            <legend className="label mb-1">{t("configurazione.versioni.whenLegend")}</legend>
+            <legend className="label mb-1">{t("settings.versioni.whenLegend")}</legend>
             <label className="flex items-center gap-2">
               <input type="radio" name="vigore" checked={when === "now"} onChange={() => setWhen("now")} />
-              {t("configurazione.versioni.whenNow")}
+              {t("settings.versioni.whenNow")}
             </label>
             <label className="flex flex-wrap items-center gap-2">
               <input
@@ -174,11 +171,11 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
                   if (!from) setFrom(today());
                 }}
               />
-              {t("configurazione.versioni.whenFrom")}
+              {t("settings.versioni.whenFrom")}
               <input
                 type="date"
                 className="field max-w-[200px] tabular"
-                aria-label={t("configurazione.versioni.effectiveFrom")}
+                aria-label={t("settings.versioni.effectiveFrom")}
                 min={today()}
                 value={from}
                 disabled={when !== "date"}
@@ -186,16 +183,16 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
               />
             </label>
             <label className="flex flex-wrap items-center gap-2">
-              <span className="text-muted">{t("configurazione.versioni.effectiveTo")}</span>
+              <span className="text-muted">{t("settings.versioni.effectiveTo")}</span>
               <input
                 type="date"
                 className="field max-w-[200px] tabular"
-                aria-label={t("configurazione.versioni.effectiveTo")}
+                aria-label={t("settings.versioni.effectiveTo")}
                 min={today()}
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
               />
-              <span className="text-[12.5px] text-muted">{t("configurazione.versioni.effectiveToHint")}</span>
+              <span className="text-[12.5px] text-muted">{t("settings.versioni.effectiveToHint")}</span>
             </label>
           </fieldset>
 
@@ -204,38 +201,36 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
             <div className="flex flex-col gap-3">
               <p className="m-0 max-w-3xl font-semibold">
                 {d.immediate
-                  ? t("configurazione.versioni.summaryNow", { version: versionLabel })
-                  : t("configurazione.versioni.summaryFrom", { version: versionLabel, date: date(d.effectiveFrom) })}
-                {!d.immediate && d.inForce ? ` ${t("configurazione.versioni.untilThen", { current: d.inForce })}` : ""}
+                  ? t("settings.versioni.summaryNow", { version: versionLabel })
+                  : t("settings.versioni.summaryFrom", { version: versionLabel, date: date(d.effectiveFrom) })}
+                {!d.immediate && d.inForce ? ` ${t("settings.versioni.untilThen", { current: d.inForce })}` : ""}
               </p>
               {d.withdrawn && (
                 <p className="m-0 text-[12.5px] text-flag">
-                  {t("configurazione.versioni.withdraws", { version: d.withdrawn })}
+                  {t("settings.versioni.withdraws", { version: d.withdrawn })}
                 </p>
               )}
               {d.errors > 0 && (
                 <p role="alert" className="m-0 text-danger">
-                  {t("configurazione.versioni.draftErrors", { count: d.errors })}
+                  {t("settings.versioni.draftErrors", { count: d.errors })}
                 </p>
               )}
               <div>
-                <h3 className="label m-0 mb-1">{t("configurazione.versioni.transitionTitle")}</h3>
-                <p className="m-0 mb-2 max-w-3xl text-[12.5px] text-muted">
-                  {t("configurazione.versioni.transitionHelp")}
-                </p>
+                <h3 className="label m-0 mb-1">{t("settings.versioni.transitionTitle")}</h3>
+                <p className="m-0 mb-2 max-w-3xl text-[12.5px] text-muted">{t("settings.versioni.transitionHelp")}</p>
                 {d.groups.length === 0 ? (
-                  <p className="m-0 text-muted">{t("configurazione.versioni.noItems")}</p>
+                  <p className="m-0 text-muted">{t("settings.versioni.noItems")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse tabular">
                       <thead>
                         <tr className="border-b border-hair text-left">
-                          <th className="label py-1.5 pr-3 font-normal">{t("configurazione.versioni.col.from")}</th>
-                          <th className="label px-3 py-1.5 font-normal">{t("configurazione.versioni.col.phase")}</th>
+                          <th className="label py-1.5 pr-3 font-normal">{t("settings.versioni.col.from")}</th>
+                          <th className="label px-3 py-1.5 font-normal">{t("settings.versioni.col.phase")}</th>
                           <th className="label px-3 py-1.5 font-normal">
-                            {itemsLabel ?? t("configurazione.versioni.itemsDefault")}
+                            {itemsLabel ?? t("settings.versioni.itemsDefault")}
                           </th>
-                          <th className="label py-1.5 pl-3 font-normal">{t("configurazione.versioni.col.what")}</th>
+                          <th className="label py-1.5 pl-3 font-normal">{t("settings.versioni.col.what")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -246,20 +241,20 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
                             <td className="px-3 py-2 font-mono text-[12.5px]">{g.count}</td>
                             <td className="py-2 pl-3">
                               <Select
-                                aria-label={t("configurazione.versioni.modeFor", { phase: g.phase })}
+                                aria-label={t("settings.versioni.modeFor", { phase: g.phase })}
                                 className="field py-1"
                                 value={modeOf(g.phase)}
                                 onChange={(e) => setOverrides({ ...overrides, [g.phase]: e.target.value })}
                               >
                                 {MODES.map((m) => (
                                   <option key={m} value={m}>
-                                    {t(`configurazione.versioni.mode.${m}`)}
+                                    {t(`settings.versioni.mode.${m}`)}
                                   </option>
                                 ))}
                               </Select>
                               {g.missing && (
                                 <span className="ml-2 text-[12px] text-flag">
-                                  {t("configurazione.versioni.missingPhase")}
+                                  {t("settings.versioni.missingPhase")}
                                 </span>
                               )}
                               {g.note && <span className="mt-0.5 block text-[12px] text-muted">{g.note}</span>}
@@ -272,7 +267,7 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
                 )}
                 {phases.length > 0 && (
                   <p className="m-0 mt-2 text-[12.5px] text-muted">
-                    {t("configurazione.versioni.counts", {
+                    {t("settings.versioni.counts", {
                       auto: d.counts.auto,
                       stay: d.counts.stay,
                       manual: d.counts.manual,
@@ -286,14 +281,14 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
           {step === 2 && (
             <div className="flex flex-wrap gap-2">
               <button className="btn" onClick={() => setStep(1)}>
-                {t("configurazione.versioni.back")}
+                {t("settings.versioni.back")}
               </button>
               <button
                 className="btn btn-primary"
                 disabled={blocked || (when === "date" && !from)}
                 onClick={() => setStep(3)}
               >
-                {t("configurazione.versioni.toPublish")}
+                {t("settings.versioni.toPublish")}
               </button>
             </div>
           )}
@@ -301,8 +296,8 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
             <div className="flex max-w-3xl flex-col gap-2 border-y-2 border-rule py-3">
               <p className="m-0">
                 {d.immediate
-                  ? t("configurazione.versioni.confirmNow", { version: versionLabel, auto: d.counts.auto })
-                  : t("configurazione.versioni.confirmFrom", {
+                  ? t("settings.versioni.confirmNow", { version: versionLabel, auto: d.counts.auto })
+                  : t("settings.versioni.confirmFrom", {
                       version: versionLabel,
                       date: date(d.effectiveFrom),
                       auto: d.counts.auto,
@@ -310,10 +305,10 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
               </p>
               <div className="flex flex-wrap gap-2">
                 <button className="btn" onClick={() => setStep(2)}>
-                  {t("configurazione.versioni.back")}
+                  {t("settings.versioni.back")}
                 </button>
                 <button className="btn btn-primary" disabled={pub.isPending} onClick={() => pub.mutate()}>
-                  {d.immediate ? t("configurazione.versioni.publishNow") : t("configurazione.versioni.publishWithDate")}
+                  {d.immediate ? t("settings.versioni.publishNow") : t("settings.versioni.publishWithDate")}
                 </button>
               </div>
               <ErrorNote error={pub.error} />
@@ -325,10 +320,10 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
       {done && (
         <p role="status" className="m-0 max-w-3xl text-ok">
           {done.scheduled
-            ? t("configurazione.versioni.doneScheduled", { date: date(done.from) })
-            : t("configurazione.versioni.doneNow")}{" "}
+            ? t("settings.versioni.doneScheduled", { date: date(done.from) })
+            : t("settings.versioni.doneNow")}{" "}
           <button className="text-accent underline" onClick={() => setDone(null)}>
-            {t("configurazione.versioni.again")}
+            {t("settings.versioni.again")}
           </button>
         </p>
       )}
@@ -358,29 +353,29 @@ export function VersionLifecycle({
   let text: string;
   switch (lifecycle) {
     case "draft":
-      text = t("configurazione.versioni.lifecycle.draft");
+      text = t("settings.versioni.lifecycle.draft");
       break;
     case "scheduled":
-      text = t("configurazione.versioni.lifecycle.scheduled", { date: date(from) });
+      text = t("settings.versioni.lifecycle.scheduled", { date: date(from) });
       break;
     case "in_force":
-      text = t("configurazione.versioni.lifecycle.in_force");
+      text = t("settings.versioni.lifecycle.in_force");
       break;
     case "deprecated":
-      text = t("configurazione.versioni.lifecycle.deprecated", { date: date(deprecatedAt) });
+      text = t("settings.versioni.lifecycle.deprecated", { date: date(deprecatedAt) });
       break;
     case "concluded":
-      text = t("configurazione.versioni.lifecycle.concluded");
+      text = t("settings.versioni.lifecycle.concluded");
       break;
     default:
-      text = t("configurazione.versioni.lifecycle.withdrawn");
+      text = t("settings.versioni.lifecycle.withdrawn");
   }
   return (
     <span className={cls}>
       {text}
       {to && lifecycle !== "concluded" ? (
         <span className="block text-[12px] font-normal text-muted">
-          {t("configurazione.versioni.until", { date: date(to) })}
+          {t("settings.versioni.until", { date: date(to) })}
         </span>
       ) : null}
     </span>
@@ -411,14 +406,14 @@ export function VigoreDates({
   if (!open)
     return (
       <button className="text-[12.5px] text-accent underline" onClick={() => setOpen(true)}>
-        {t("configurazione.versioni.editDates")}
+        {t("settings.versioni.editDates")}
       </button>
     );
   return (
     <div className="flex flex-col gap-1.5">
       {lifecycle === "scheduled" && (
         <label className="flex flex-wrap items-center gap-2 text-[12.5px]">
-          {t("configurazione.versioni.effectiveFrom")}
+          {t("settings.versioni.effectiveFrom")}
           <input
             type="date"
             className="field max-w-[170px] py-1 tabular"
@@ -429,7 +424,7 @@ export function VigoreDates({
         </label>
       )}
       <label className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        {t("configurazione.versioni.effectiveTo")}
+        {t("settings.versioni.effectiveTo")}
         <input
           type="date"
           className="field max-w-[170px] py-1 tabular"
@@ -439,10 +434,10 @@ export function VigoreDates({
       </label>
       <div className="flex gap-2">
         <button className="btn" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("configurazione.versioni.saveDates")}
+          {t("settings.versioni.saveDates")}
         </button>
         <button className="btn" onClick={() => setOpen(false)}>
-          {t("configurazione.versioni.cancel")}
+          {t("settings.versioni.cancel")}
         </button>
       </div>
       <ErrorNote error={save.error} />

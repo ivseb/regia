@@ -109,17 +109,17 @@ export function PlanSelect({
   return (
     <label className="flex min-w-0 max-w-full flex-col gap-1">
       <span className="label">
-        {t(all ? "rilasci.scope.filter" : creation ? "rilasci.scope.field" : "rilasci.scope.to")}
+        {t(all ? "releases.scope.filter" : creation ? "releases.scope.field" : "releases.scope.to")}
       </span>
       <Select className="field max-w-full" value={value} onChange={(e) => set(e.target.value)}>
         <option value="">
-          {t(all ? "rilasci.scope.all" : creation ? "rilasci.scope.none" : "rilasci.scope.pick")}
+          {t(all ? "releases.scope.all" : creation ? "releases.scope.none" : "releases.scope.pick")}
         </option>
-        {all && <option value="-">{t("rilasci.scope.none")}</option>}
+        {all && <option value="-">{t("releases.scope.none")}</option>}
         {list.map((p) => (
           <option key={p.id} value={p.id}>
             {label(p)}
-            {p.frozen ? " · " + t("rilasci.scope.frozen") : ""}
+            {p.frozen ? " · " + t("releases.scope.frozen") : ""}
           </option>
         ))}
       </Select>
@@ -159,7 +159,7 @@ function Assign({
       />
       {locked && (
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("rilasci.scope.why")}</span>
+          <span className="label">{t("releases.scope.why")}</span>
           <input className="field" maxLength={1000} value={reason} onChange={(e) => note(e.target.value)} />
         </label>
       )}
@@ -177,7 +177,7 @@ function Assign({
           })
         }
       >
-        {t(from ? "rilasci.scope.move" : "rilasci.scope.assign")}
+        {t(from ? "releases.scope.move" : "releases.scope.assign")}
       </button>
       {remove && from && (
         <button
@@ -186,10 +186,10 @@ function Assign({
           disabled={m.isPending || (locked && !reason.trim())}
           onClick={() => m.mutate({ action: "remove", plan: from, keys, reason })}
         >
-          {t("rilasci.scope.remove")}
+          {t("releases.scope.remove")}
         </button>
       )}
-      {m.isSuccess && <span role="status">{t("rilasci.scope.completed")}</span>}
+      {m.isSuccess && <span role="status">{t("releases.scope.completed")}</span>}
       <ErrorNote error={m.error} />
     </div>
   );
@@ -202,14 +202,14 @@ export function PlanField({ item }: { item: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 border-y border-hair py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <strong>{t("rilasci.scope.field")}</strong>
+        <strong>{t("releases.scope.field")}</strong>
         {write && (
           <button className="touch-44 text-accent underline" onClick={() => set(edit === null ? "" : null)}>
-            {t(edit === null ? "rilasci.scope.assign" : "rilasci.scope.close")}
+            {t(edit === null ? "releases.scope.assign" : "releases.scope.close")}
           </button>
         )}
       </div>
-      {!current.length && <span className="text-muted">{t("rilasci.scope.none")}</span>}
+      {!current.length && <span className="text-muted">{t("releases.scope.none")}</span>}
       {current.map((p) => (
         <div key={p.id}>
           <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold [overflow-wrap:anywhere]">
@@ -217,7 +217,7 @@ export function PlanField({ item }: { item: string }) {
           </Link>
           {write && (manage || !p.frozen) && (
             <button className="touch-44 block text-accent underline" onClick={() => set(p.id)}>
-              {t("rilasci.scope.change")}
+              {t("releases.scope.change")}
             </button>
           )}
         </div>
@@ -251,7 +251,7 @@ export function PlanBar({
           aria-expanded={open}
           onClick={() => set(!open)}
         >
-          {open ? "−" : "+"} {t("rilasci.scope.field")} · {plans.length}
+          {open ? "−" : "+"} {t("releases.scope.field")} · {plans.length}
         </button>
         {view.filter && (
           <button
@@ -261,17 +261,17 @@ export function PlanBar({
               clear();
             }}
           >
-            {plan ? label(plan) : t("rilasci.scope.none")} ×
+            {plan ? label(plan) : t("releases.scope.none")} ×
           </button>
         )}
         {m.isSuccess && (
           <span role="status" className="text-ok">
-            {t("rilasci.scope.completed")}
+            {t("releases.scope.completed")}
           </span>
         )}
         {editable && write && selected.length > 0 && (
           <>
-            <b>{t("rilasci.scope.selected", { n: selected.length })}</b>
+            <b>{t("releases.scope.selected", { n: selected.length })}</b>
             <Assign keys={selected} done={clear} from={plan?.id} remove />
           </>
         )}
@@ -288,7 +288,7 @@ export function PlanBar({
                 clear();
               }}
             />
-            <span className="max-w-md text-muted">{t("rilasci.scope.tip")}</span>
+            <span className="max-w-md text-muted">{t("releases.scope.tip")}</span>
           </div>
           <div className="grid max-h-56 gap-2 overflow-auto sm:grid-cols-2 xl:grid-cols-4">
             {plans.map((p) => (
@@ -324,7 +324,7 @@ export function PlanBar({
               >
                 <b>{label(p)}</b>
                 <span className="mt-1 block text-muted">
-                  {p.date} · {p.keys.length} {p.frozen && t("rilasci.scope.frozen")}
+                  {p.date} · {p.keys.length} {p.frozen && t("releases.scope.frozen")}
                 </span>
               </button>
             ))}
@@ -357,10 +357,10 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input
           type="search"
-          aria-label={t("rilasci.scope.type")}
+          aria-label={t("releases.scope.type")}
           className="field min-w-0 max-w-md flex-auto"
           value={filter}
-          placeholder={t("rilasci.scope.type")}
+          placeholder={t("releases.scope.type")}
           onChange={(e) =>
             navigate({ search: { vista: "pianificazione", filtro: e.target.value || undefined }, replace: true })
           }
@@ -368,12 +368,12 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
         {manage !== undefined && <PlanButton canPlan={manage} />}
         {pathVisible(me.data, "/delivery/backlog") && (
           <Link className="btn no-underline" to="/delivery/backlog">
-            {t("rilasci.scope.backlog")}
+            {t("releases.scope.backlog")}
           </Link>
         )}
       </div>
       <ErrorNote error={error} />
-      {!result.length && <p>{t("rilasci.scope.nothing")}</p>}
+      {!result.length && <p>{t("releases.scope.nothing")}</p>}
       {slice.controls}
       {slice.items.map((p) => (
         <article
@@ -382,7 +382,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
         >
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <div className="mb-1 text-[13px] text-muted">
-              {p.date || "—"} · {p.environment} {p.frozen && " · " + t("rilasci.scope.frozen")}
+              {p.date || "—"} · {p.environment} {p.frozen && " · " + t("releases.scope.frozen")}
             </div>
             <Link to="/rilasci/$id" params={{ id: p.id }} className="text-lg font-bold no-underline hover:underline">
               {p.name || p.version}
@@ -402,25 +402,25 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               }}
               aria-expanded={selected === p.id}
             >
-              {t(selected === p.id ? "rilasci.scope.close" : "rilasci.desk.content")}
+              {t(selected === p.id ? "releases.scope.close" : "releases.desk.content")}
             </Link>
           </div>
           <div>
-            <div className="mb-1 text-xs text-muted">{t("rilasci.scope.ready")}</div>
+            <div className="mb-1 text-xs text-muted">{t("releases.scope.ready")}</div>
             {p.keys.length > 0 && (
               <progress
                 className="h-2 w-full accent-[var(--accent)]"
-                aria-label={t("rilasci.scope.ready")}
+                aria-label={t("releases.scope.ready")}
                 max={p.keys.length || 1}
                 value={p.done}
               />
             )}
             <div className="mt-1 text-sm">
-              {p.keys.length ? t("rilasci.scope.total", { done: p.done, n: p.keys.length }) : t("rilasci.desk.empty")}
+              {p.keys.length ? t("releases.scope.total", { done: p.done, n: p.keys.length }) : t("releases.desk.empty")}
             </div>
           </div>
           <Link to="/rilasci/$id" params={{ id: p.id }} className="btn no-underline">
-            {t("rilasci.scope.manage")} →
+            {t("releases.scope.manage")} →
           </Link>
           {selected === p.id && (
             <div className="col-span-full min-w-0 border-t border-hair pt-3" data-testid="plan-content">
@@ -447,15 +447,15 @@ export function ScopeContents({ d }: { d: ReleaseDetail }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm [overflow-wrap:anywhere]">
       {!d.items.length && (
-        <p className="m-0 text-muted">{t(d.hidden ? "rilasci.desk.hidden" : "rilasci.desk.empty")}</p>
+        <p className="m-0 text-muted">{t(d.hidden ? "releases.desk.hidden" : "releases.desk.empty")}</p>
       )}
       {(!!d.items.length || !!excluded.length) && (
         <div className="grid gap-3 sm:grid-cols-3">
           {(
             [
-              ["rilasci.desk.planned", planned.map((i) => i.key)],
-              ["rilasci.desk.included", included.map((i) => i.key)],
-              ["rilasci.desk.excluded", excluded],
+              ["releases.desk.planned", planned.map((i) => i.key)],
+              ["releases.desk.included", included.map((i) => i.key)],
+              ["releases.desk.excluded", excluded],
             ] as const
           ).map(([label, keys]) => (
             <div key={label}>
@@ -475,7 +475,7 @@ export function ScopeContents({ d }: { d: ReleaseDetail }) {
       )}
       {!!d.dependencies?.length && (
         <div>
-          <b>{t("rilasci.desk.dependencies")}</b>
+          <b>{t("releases.desk.dependencies")}</b>
           {d.dependencies.map((x) => (
             <div key={x.source + x.key}>
               {x.source} →{" "}
@@ -494,7 +494,7 @@ export function ScopeContents({ d }: { d: ReleaseDetail }) {
       ))}
       {pathOn(me.data, "/change/cab") && d.plan?.change?.element_key && (
         <Link to="/change/cab/fascicolo/$ref" params={{ ref: d.plan.change.element_key }}>
-          {t("rilasci.desk.file")} · {d.plan.change.number}
+          {t("releases.desk.file")} · {d.plan.change.number}
         </Link>
       )}
     </div>
@@ -519,11 +519,11 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
     <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-hair bg-sel/30 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="text-base [overflow-wrap:anywhere]">
-          {p?.display_name || t(planned ? "rilasci.scope.plannedItems" : "rilasci.scope.compare")}
+          {p?.display_name || t(planned ? "releases.scope.plannedItems" : "releases.scope.compare")}
         </strong>
         {planned && d.can_manage && (
           <button type="button" className="touch-44 text-accent underline" onClick={() => show(!change)}>
-            {t(change ? "rilasci.scope.close" : "rilasci.scope.change")}
+            {t(change ? "releases.scope.close" : "releases.scope.change")}
           </button>
         )}
       </div>
@@ -534,10 +534,10 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
             .map((a) => (
               <div key={a.environment}>
                 {a.environment} · {d.release.version} → {a.replaced_by}
-                {a.artifact_changed && " · " + t("rilasci.desk.artifactChanged")}
+                {a.artifact_changed && " · " + t("releases.desk.artifactChanged")}
               </div>
             ))}
-          {t("rilasci.desk.recheck")}
+          {t("releases.desk.recheck")}
         </div>
       )}
       <ScopeContents d={d} />
@@ -545,29 +545,29 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
         {!!d.items.length && (
           <>
             <div>
-              <div className="text-muted">{t("rilasci.scope.ready")}</div>
-              <b>{t("rilasci.scope.total", { done, n: d.items.length })}</b>
+              <div className="text-muted">{t("releases.scope.ready")}</div>
+              <b>{t("releases.scope.total", { done, n: d.items.length })}</b>
               <progress
-                aria-label={t("rilasci.scope.ready")}
+                aria-label={t("releases.scope.ready")}
                 className="mt-1 block h-2 w-full"
                 max={d.items.length || 1}
                 value={done}
               />
             </div>
             <div>
-              <div className="text-muted">{t(planned ? "rilasci.scope.todo" : "rilasci.scope.yes")}</div>
+              <div className="text-muted">{t(planned ? "releases.scope.todo" : "releases.scope.yes")}</div>
               <b>{planned ? pending.length : verified + " / " + d.items.length}</b>
             </div>
           </>
         )}
         <div>
-          <div className="text-muted">{t(planned ? "rilasci.scope.technical" : "rilasci.scope.where")}</div>
+          <div className="text-muted">{t(planned ? "releases.scope.technical" : "releases.scope.where")}</div>
           <b className="[overflow-wrap:anywhere]">
-            {planned ? d.release.version : installed.join(", ") || t("rilasci.scope.noenv")}
+            {planned ? d.release.version : installed.join(", ") || t("releases.scope.noenv")}
           </b>
           {frozen && (
             <div>
-              {t("rilasci.scope.frozen")} · {p.frozen_at!.slice(0, 10)}
+              {t("releases.scope.frozen")} · {p.frozen_at!.slice(0, 10)}
             </div>
           )}
         </div>
@@ -576,7 +576,7 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
         <div className="flex flex-col gap-3 border-t border-hair pt-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("rilasci.scope.label")}</span>
+              <span className="label">{t("releases.scope.label")}</span>
               <input className="field" maxLength={160} value={name} onChange={(e) => set(e.target.value)} />
             </label>
             <button
@@ -585,25 +585,25 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
               disabled={m.isPending}
               onClick={() => m.mutate({ action: "name", plan: p.id, name })}
             >
-              {t("rilasci.scope.save")}
+              {t("releases.scope.save")}
             </button>
           </div>
           {!frozen && (
             <div>
-              <p>{t("rilasci.scope.frozenTip")}</p>
+              <p>{t("releases.scope.frozenTip")}</p>
               <button
                 className="btn"
                 disabled={m.isPending || !d.items.length || !!d.hidden}
                 onClick={() => m.mutate({ action: "freeze", plan: p.id })}
               >
-                {t("rilasci.scope.freeze")}
+                {t("releases.scope.freeze")}
               </button>
             </div>
           )}
           {pending.length > 0 && (
             <div>
               <b>
-                {t("rilasci.scope.later")} · {pending.length}
+                {t("releases.scope.later")} · {pending.length}
               </b>
               <Assign from={p.id} keys={pending} done={() => show(false)} />
             </div>
@@ -611,21 +611,21 @@ export function ScopeSummary({ d }: { d: ReleaseDetail }) {
           <ErrorNote error={m.error} />
         </div>
       )}
-      {m.isSuccess && <span role="status">{t("rilasci.scope.completed")}</span>}
+      {m.isSuccess && <span role="status">{t("releases.scope.completed")}</span>}
       {!!d.removed?.length && (
         <details>
           <summary className="cursor-pointer">
-            {t("rilasci.scope.moved")} · {d.removed.length}
+            {t("releases.scope.moved")} · {d.removed.length}
           </summary>
           {d.removed.map((x, i) => (
             <div key={i} className="mt-2 [overflow-wrap:anywhere]">
-              {x.key} · {x.at.slice(0, 10)} · {x.reason} {x.baseline && " · " + t("rilasci.scope.frozen")}
+              {x.key} · {x.at.slice(0, 10)} · {x.reason} {x.baseline && " · " + t("releases.scope.frozen")}
             </div>
           ))}
         </details>
       )}
       {p && <ReleaseHandoff d={d} plan={p.id} editable={!!planned && !!d.can_manage} />}
-      {!planned && <span className="text-muted">{t("rilasci.scope.hint")}</span>}
+      {!planned && <span className="text-muted">{t("releases.scope.hint")}</span>}
     </div>
   );
 }
@@ -647,29 +647,29 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
         <span className={i.manual?.planned ? "text-muted" : "font-semibold text-flag"}>
           {t(
             !i.manual?.planned
-              ? "rilasci.scope.new"
+              ? "releases.scope.new"
               : d.plan.frozen_at && !i.manual.baseline
-                ? "rilasci.scope.diff"
-                : "rilasci.scope.inScope",
+                ? "releases.scope.diff"
+                : "releases.scope.inScope",
           )}
         </span>
       )}
-      {i.proof === "absent" && <span className="text-xs text-flag">{t("progetti.governance.manifest")}</span>}
+      {i.proof === "absent" && <span className="text-xs text-flag">{t("projects.governance.manifest")}</span>}
       {i.proof && (
         <strong className={ok ? "text-ok" : "text-flag"}>
-          {t(`rilasci.scope.${i.proof}`)}
+          {t(`releases.scope.${i.proof}`)}
           {i.evidence && " · " + i.evidence}
         </strong>
       )}
       <span className={i.failed ? "text-danger" : "text-muted"}>
-        {i.tests ? `${t("rilasci.scope.tests")} ${i.passed || 0}/${i.tests}` : t("rilasci.scope.noTest")}
+        {i.tests ? `${t("releases.scope.tests")} ${i.passed || 0}/${i.tests}` : t("releases.scope.noTest")}
       </span>
-      {ok && <b>{places || t("rilasci.scope.noenv")}</b>}
+      {ok && <b>{places || t("releases.scope.noenv")}</b>}
       {d.can_manage &&
         !d.release.voided &&
         ((planned && i.manual) || (!planned && i.proof && !ok && (i.proof !== "absent" || d.office))) && (
           <button className="touch-44 text-accent underline" onClick={() => set(!edit)}>
-            {t(edit ? "rilasci.scope.close" : planned ? "rilasci.scope.move" : "rilasci.scope.confirm")}
+            {t(edit ? "releases.scope.close" : planned ? "releases.scope.move" : "releases.scope.confirm")}
           </button>
         )}
       {edit && planned && <Assign keys={[i.key]} from={d.plan?.id} done={() => set(false)} />}
@@ -677,8 +677,8 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
         <div className="flex min-w-0 flex-wrap gap-2">
           <input
             maxLength={1000}
-            aria-label={t("rilasci.scope.reason")}
-            placeholder={t("rilasci.scope.reason")}
+            aria-label={t("releases.scope.reason")}
+            placeholder={t("releases.scope.reason")}
             className="field"
             value={reason}
             onChange={(e) => note(e.target.value)}
@@ -695,7 +695,7 @@ export function ItemProof({ i, d }: { i: ReleaseItem; d: ReleaseDetail }) {
               })
             }
           >
-            {t("rilasci.scope.save")}
+            {t("releases.scope.save")}
           </button>
           <ErrorNote error={m.error} />
         </div>
@@ -711,17 +711,17 @@ function ReleaseHandoff({ d, plan, editable }: { d: ReleaseDetail; plan: string;
   return (
     <details className="border-t border-hair pt-3">
       <summary className="cursor-pointer">
-        <strong>{t("progetti.governance.window")}</strong> ·{" "}
-        {t("progetti.governance.count", {
+        <strong>{t("projects.governance.window")}</strong> ·{" "}
+        {t("projects.governance.count", {
           n: duties.filter((x) => x.active || x.available).length,
         })}
-        {overlap && <span className="ml-2 text-flag">{t("progetti.governance.distinct")}</span>}
+        {overlap && <span className="ml-2 text-flag">{t("projects.governance.distinct")}</span>}
       </summary>
-      <p className="my-2 text-muted">{t("progetti.governance.advice")}</p>
+      <p className="my-2 text-muted">{t("projects.governance.advice")}</p>
       {d.change_managers?.length || d.operations?.length ? (
         <p>
-          {t("progetti.governance.source")} · {t("progetti.governance.changeManager")}{" "}
-          {d.change_managers?.join(", ") || "—"} · {t("progetti.governance.oper")} {d.operations?.join(", ") || "—"}
+          {t("projects.governance.source")} · {t("projects.governance.changeManager")}{" "}
+          {d.change_managers?.join(", ") || "—"} · {t("projects.governance.oper")} {d.operations?.join(", ") || "—"}
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
@@ -756,23 +756,23 @@ function ReleaseAssignment({
   const [member, pick] = useState(item?.member ?? "");
   const [backup, replace] = useState(item?.backup ?? "");
   const save = useEdit();
-  const label = t(`progetti.governance.${role}`);
+  const label = t(`projects.governance.${role}`);
   return (
     <div className="grid min-w-0 content-start gap-1 rounded-md border border-hair p-3">
       <strong>{label}</strong>
       <span>
-        {item?.active ? item.name : t("progetti.governance.unset")} ·{" "}
-        {item?.available ? item.substitute : t("progetti.governance.noBackup")}
+        {item?.active ? item.name : t("projects.governance.unset")} ·{" "}
+        {item?.available ? item.substitute : t("projects.governance.noBackup")}
       </span>
       {editable && (
         <details>
-          <summary className="cursor-pointer text-accent">{t("progetti.governance.record")}</summary>
+          <summary className="cursor-pointer text-accent">{t("projects.governance.record")}</summary>
           <div className="mt-2 grid gap-2">
             <EntitySelect kind="member" aria-label={label} value={member} onChange={(v) => pick(v as string)} />
-            <span>{t("progetti.governance.backup")}</span>
+            <span>{t("projects.governance.backup")}</span>
             <EntitySelect
               kind="member"
-              aria-label={label + " · " + t("progetti.governance.backup")}
+              aria-label={label + " · " + t("projects.governance.backup")}
               value={backup}
               onChange={(v) => replace(v as string)}
             />
@@ -794,7 +794,7 @@ function ReleaseAssignment({
                 })
               }
             >
-              {t("progetti.governance.record")}
+              {t("projects.governance.record")}
             </button>
             <ErrorNote error={save.error} />
           </div>

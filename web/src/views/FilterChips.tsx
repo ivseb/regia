@@ -12,24 +12,24 @@ import { addClause, clausesOf, quoteValue, replaceClause, showValue, unquote, ty
 
 /** Il nome mostrato di un campo: i personalizzati hanno un'etichetta, gli altri il nome della query. */
 const TITLES: Record<string, () => string> = {
-  unita: () => tr("altro.views.field.unit"),
-  unit: () => tr("altro.views.field.unit"),
-  scadenza_sla: () => tr("altro.views.field.slaDue"),
-  sla: () => tr("altro.views.field.slaDue"),
-  sla_due: () => tr("altro.views.field.slaDue"),
-  tipo: () => tr("altro.views.field.type"),
-  stato: () => tr("altro.views.field.state"),
+  unita: () => tr("views.field.unit"),
+  unit: () => tr("views.field.unit"),
+  scadenza_sla: () => tr("views.field.slaDue"),
+  sla: () => tr("views.field.slaDue"),
+  sla_due: () => tr("views.field.slaDue"),
+  tipo: () => tr("views.field.type"),
+  stato: () => tr("views.field.state"),
   // Campi offerti dai moduli: il nome della query è italiano, l'etichetta segue la lingua.
-  scadenza: () => tr("tastiera.field.deadline"),
-  desiderata: () => tr("tastiera.field.desired"),
-  obbligatoria: () => tr("tastiera.field.mandatory"),
-  semaforo: () => tr("tastiera.field.rag"),
-  prossimo_report: () => tr("tastiera.field.nextReport"),
-  valutatore: () => tr("tastiera.field.reviewTeam"),
-  budget_approvato: () => tr("tastiera.field.approvedBudget"),
-  con_costi: () => tr("tastiera.field.withCosts"),
-  applicazione: () => tr("tastiera.field.application"),
-  richiesta: () => tr("tastiera.field.request"),
+  scadenza: () => tr("keyboard.field.deadline"),
+  desiderata: () => tr("keyboard.field.desired"),
+  obbligatoria: () => tr("keyboard.field.mandatory"),
+  semaforo: () => tr("keyboard.field.rag"),
+  prossimo_report: () => tr("keyboard.field.nextReport"),
+  valutatore: () => tr("keyboard.field.reviewTeam"),
+  budget_approvato: () => tr("keyboard.field.approvedBudget"),
+  con_costi: () => tr("keyboard.field.withCosts"),
+  applicazione: () => tr("keyboard.field.application"),
+  richiesta: () => tr("keyboard.field.request"),
 };
 const SIGLE = new Set(["sla", "kpi", "cve", "id", "nis2", "dora"]);
 /** Un campo con il nome che la lista gli dà (le richieste chiamano l'assegnatario «Responsabile», come la scheda). */
@@ -48,15 +48,15 @@ export function fieldTitle(f: Titled): string {
 const MAIN = ["state", "assignee", "type", "space", "updated", "created", "reporter", "watched", "end", "resolved"];
 
 const DATE_PRESETS = [
-  { value: "oggi", label: "altro.views.preset.today" },
-  { value: "settimana", label: "altro.views.preset.week" },
-  { value: "mese", label: "altro.views.preset.month" },
-  { value: "-7g", label: "altro.views.preset.last7" },
-  { value: "-30g", label: "altro.views.preset.last30" },
-  { value: "+7g", label: "altro.views.preset.next7" },
-  { value: "+30g", label: "altro.views.preset.next30" },
-  { value: "vuoto", label: "altro.views.preset.empty" },
-  { value: "presente", label: "altro.views.preset.set" },
+  { value: "oggi", label: "views.preset.today" },
+  { value: "settimana", label: "views.preset.week" },
+  { value: "mese", label: "views.preset.month" },
+  { value: "-7g", label: "views.preset.last7" },
+  { value: "-30g", label: "views.preset.last30" },
+  { value: "+7g", label: "views.preset.next7" },
+  { value: "+30g", label: "views.preset.next30" },
+  { value: "vuoto", label: "views.preset.empty" },
+  { value: "presente", label: "views.preset.set" },
 ] as const;
 
 const isDate = (f?: QueryField) => f?.kind === "date" || f?.data_type === "date" || f?.data_type === "datetime";
@@ -83,7 +83,7 @@ export function FilterChips({
   const fields: Titled[] = useMemo(
     () =>
       typeKey === "business_request"
-        ? all.map((f) => (f.key === "assignee" ? { ...f, title: t("altro.views.col.owner") } : f))
+        ? all.map((f) => (f.key === "assignee" ? { ...f, title: t("views.col.owner") } : f))
         : all,
     [all, typeKey, t],
   );
@@ -113,11 +113,7 @@ export function FilterChips({
   const idOf = (c: Pick<Clause, "field" | "neg">) => `${c.neg ? "-" : ""}${c.field.toLowerCase()}`;
 
   return (
-    <div
-      className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 md:mx-7"
-      role="group"
-      aria-label={t("altro.views.filters")}
-    >
+    <div className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 md:mx-7" role="group" aria-label={t("views.filters")}>
       {clauses.map((c) => (
         <Chip
           key={idOf(c)}
@@ -194,18 +190,18 @@ function Chip({
         className="flex min-w-0 flex-wrap items-baseline gap-1.5 px-2 py-1 text-left hover:bg-sel max-md:min-h-9 max-md:items-center"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={t("altro.views.filterEdit", { title })}
+        title={t("views.filterEdit", { title })}
         onClick={() => onOpen(!open)}
       >
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{title}</span>
-        <span className="text-muted">{clause.neg ? t("altro.views.isNot") : t("altro.views.is")}</span>
+        <span className="text-muted">{clause.neg ? t("views.isNot") : t("views.is")}</span>
         <span className="min-w-0 [overflow-wrap:anywhere]">
           {summary(clause, isType ? (v) => tn.name(v, v) : undefined)}
         </span>
       </button>
       <button
         className="touch-44 shrink-0 border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg"
-        aria-label={t("altro.views.removeFilterOf", { title })}
+        aria-label={t("views.removeFilterOf", { title })}
         onClick={remove}
       >
         ×
@@ -313,7 +309,7 @@ function Editor({
     <div
       ref={box}
       role="dialog"
-      aria-label={t("altro.views.filterTitle", { title })}
+      aria-label={t("views.filterTitle", { title })}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       className={`z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col border-[1.5px] border-rule bg-bg max-md:fixed max-md:inset-x-4 max-md:top-16 max-md:max-h-[calc(100dvh-5rem)] max-md:overflow-y-auto md:absolute md:top-full md:left-0 mt-1`}
     >
@@ -321,20 +317,20 @@ function Editor({
         <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         <label className="flex items-center gap-1.5 text-[12px] font-normal tracking-normal normal-case">
           <input type="checkbox" checked={draft.neg} onChange={(e) => apply({ ...draft, neg: e.target.checked })} />
-          {t("altro.views.exclude")}
+          {t("views.exclude")}
         </label>
       </div>
       {draft.values.length > 0 && (
         <ul
           className="m-0 flex list-none flex-wrap gap-1 border-b border-hair p-2"
-          aria-label={t("altro.views.chosenValues")}
+          aria-label={t("views.chosenValues")}
         >
           {draft.values.map((v) => (
             <li key={v} className="inline-flex items-center border border-hair bg-sel/60 text-[12px]">
               <span className="px-1.5 py-0.5">{showValue(v)}</span>
               <button
                 className="px-1 text-muted hover:text-fg"
-                aria-label={t("altro.views.removeValue", { value: showValue(v) })}
+                aria-label={t("views.removeValue", { value: showValue(v) })}
                 onClick={() => toggle(v)}
               >
                 ×
@@ -359,7 +355,7 @@ function Editor({
           </div>
           <div className="flex items-end gap-2">
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
-              {t("altro.views.from")}
+              {t("views.from")}
               <input
                 type="date"
                 className="field py-1 text-[12.5px]"
@@ -369,7 +365,7 @@ function Editor({
               />
             </label>
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
-              {t("altro.views.to")}
+              {t("views.to")}
               <input
                 type="date"
                 className="field py-1 text-[12.5px]"
@@ -383,12 +379,12 @@ function Editor({
       )}
       <div className="border-b border-hair p-2">
         <label htmlFor={`${id}-t`} className="sr-only">
-          {t("altro.views.searchOrType")}
+          {t("views.searchOrType")}
         </label>
         <input
           id={`${id}-t`}
           className="field w-full py-1 text-[12.5px]"
-          placeholder={date ? t("altro.views.typeDatePlaceholder") : t("altro.views.typePlaceholder")}
+          placeholder={date ? t("views.typeDatePlaceholder") : t("views.typePlaceholder")}
           value={text}
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
@@ -426,7 +422,7 @@ function Editor({
         })}
         {items.length === 0 && !sugg.isPending && (
           <li className="px-3 py-2 text-[12.5px] text-muted">
-            {text ? t("altro.views.noSuggestions") : t("altro.views.typeValue")}
+            {text ? t("views.noSuggestions") : t("views.typeValue")}
           </li>
         )}
       </ul>
@@ -439,13 +435,13 @@ function Editor({
               onClose();
             }}
           >
-            {t("altro.views.removeFilter")}
+            {t("views.removeFilter")}
           </button>
         ) : (
           <span />
         )}
         <button className="btn py-0.5 text-[12.5px]" onClick={onClose}>
-          {t("altro.views.done")}
+          {t("views.done")}
         </button>
       </div>
     </div>
@@ -501,7 +497,7 @@ function AddFilter({
         }}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fieldTitle(f)}</span>
-        {used.has(f.name.toLowerCase()) && <span className="text-[11px] text-muted">{t("altro.views.inUse")}</span>}
+        {used.has(f.name.toLowerCase()) && <span className="text-[11px] text-muted">{t("views.inUse")}</span>}
         <span className="font-mono text-[11px] text-muted">{f.name}</span>
       </button>
     </li>
@@ -521,7 +517,7 @@ function AddFilter({
         aria-haspopup="true"
         onClick={() => setOpen((o) => !o)}
       >
-        {t("altro.views.addFilter")}
+        {t("views.addFilter")}
       </button>
       {open && (
         <div className="z-40 mt-1 flex w-[320px] max-w-[calc(100vw-32px)] flex-col border-[1.5px] border-rule bg-bg max-md:fixed max-md:inset-x-4 md:absolute md:top-full md:left-0">
@@ -529,20 +525,20 @@ function AddFilter({
             <input
               autoFocus
               className="field w-full py-1 text-[12.5px]"
-              placeholder={t("altro.views.searchField")}
-              aria-label={t("altro.views.searchFieldLabel")}
+              placeholder={t("views.searchField")}
+              aria-label={t("views.searchFieldLabel")}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
           </div>
           <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
-            {typeKey && section(t("tastiera.filter.ofType", { type: tn.name(typeKey, typeKey) }), list.own)}
-            {section(t("altro.views.main"), list.main)}
-            {section(t("altro.views.customFields"), list.custom)}
-            {section(t("altro.views.others"), list.rest)}
-            {section(t("tastiera.filter.otherTypes"), list.other)}
+            {typeKey && section(t("keyboard.filter.ofType", { type: tn.name(typeKey, typeKey) }), list.own)}
+            {section(t("views.main"), list.main)}
+            {section(t("views.customFields"), list.custom)}
+            {section(t("views.others"), list.rest)}
+            {section(t("keyboard.filter.otherTypes"), list.other)}
             {list.own.length + list.main.length + list.custom.length + list.rest.length + list.other.length === 0 && (
-              <li className="px-3 py-2 text-[12.5px] text-muted">{t("altro.views.noField")}</li>
+              <li className="px-3 py-2 text-[12.5px] text-muted">{t("views.noField")}</li>
             )}
           </ul>
         </div>

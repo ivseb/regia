@@ -43,7 +43,7 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
   const own = detail.element.body_text ?? "";
   const body = skipBody.trim() && own.trim() === skipBody.trim() ? "" : own;
   const sections: Section[] = [
-    { id: "descrizione", title: t("cosa.description"), text: body.trim() ? body : "", can, missing: false },
+    { id: "descrizione", title: t("whatIsAsked.description"), text: body.trim() ? body : "", can, missing: false },
     ...fieldsInBox(detail).map((f) => {
       const v = typeof f.value === "string" ? f.value : "";
       // Bloccato dalla fase: si legge soltanto (chi amministra lo cambia dal pannello, d'ufficio).
@@ -61,16 +61,16 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     [...new Set(detail.stakeholders.filter((s) => roles.includes(s.role) && s.name).map((s) => s.name))].join(", ");
   const d = detail.demand;
   const raw: [string, string, string][] = [
-    ["requester", t("cosa.f.requester"), names("requester", "business_owner")],
-    ["sponsor", t("cosa.f.sponsor"), names("sponsor")],
-    ["unit", t("cosa.f.unit"), d?.requesting_unit ?? ""],
-    ["driver", t("cosa.f.driver"), d?.driver ? driverName(d.driver) : ""],
-    ["desired", t("cosa.f.desired"), d?.desired_date ? date(d.desired_date) : ""],
-    ["period", t("cosa.f.period"), periodLabel(d?.period_from, d?.period_to, t)],
-    ["deadline", t("cosa.f.deadline"), d?.regulatory_deadline ? date(d.regulatory_deadline) : ""],
+    ["requester", t("whatIsAsked.f.requester"), names("requester", "business_owner")],
+    ["sponsor", t("whatIsAsked.f.sponsor"), names("sponsor")],
+    ["unit", t("whatIsAsked.f.unit"), d?.requesting_unit ?? ""],
+    ["driver", t("whatIsAsked.f.driver"), d?.driver ? driverName(d.driver) : ""],
+    ["desired", t("whatIsAsked.f.desired"), d?.desired_date ? date(d.desired_date) : ""],
+    ["period", t("whatIsAsked.f.period"), periodLabel(d?.period_from, d?.period_to, t)],
+    ["deadline", t("whatIsAsked.f.deadline"), d?.regulatory_deadline ? date(d.regulatory_deadline) : ""],
     [
       "estimate",
-      t("cosa.f.estimate"),
+      t("whatIsAsked.f.estimate"),
       d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
         ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
         : "",
@@ -146,17 +146,17 @@ function Documento({
                   <H id={`${ctl}-${s.id}`} className="m-0 text-[15px] font-bold">
                     {s.title}
                     {s.missing && (
-                      <span className="ml-2 text-[11.5px] font-normal text-muted">{t("altro.fields.toFill")}</span>
+                      <span className="ml-2 text-[11.5px] font-normal text-muted">{t("fields.toFill")}</span>
                     )}
                   </H>
                   {s.can && s.text && editing !== s.id && (
                     <button
                       type="button"
                       className="min-h-6 text-[12px] text-accent underline"
-                      aria-label={t("cosa.editName", { name: s.title })}
+                      aria-label={t("whatIsAsked.editName", { name: s.title })}
                       onClick={() => open(s)}
                     >
-                      {t("cosa.edit")}
+                      {t("whatIsAsked.edit")}
                     </button>
                   )}
                 </div>
@@ -181,10 +181,10 @@ function Documento({
                     />
                     <span className="flex flex-wrap items-center gap-2">
                       <button className="btn btn-primary" disabled={save.isPending}>
-                        {t("lavoro.elementpage.save")}
+                        {t("work.elementpage.save")}
                       </button>
                       <button type="button" className="btn" onClick={() => setEditing(null)}>
-                        {t("lavoro.elementpage.cancel")}
+                        {t("work.elementpage.cancel")}
                       </button>
                     </span>
                     <ErrorNote error={save.error} />
@@ -202,7 +202,7 @@ function Documento({
                     className="min-h-6 self-start text-left text-accent underline"
                     onClick={() => open(s)}
                   >
-                    {s.field ? t("cosa.addField", { name: s.title }) : t("cosa.addDescription")}
+                    {s.field ? t("whatIsAsked.addField", { name: s.title }) : t("whatIsAsked.addDescription")}
                   </button>
                 )}
               </section>
@@ -217,7 +217,7 @@ function Documento({
               onClick={() => setExpanded((v) => !v)}
               data-testid="cosa-mostra-tutto"
             >
-              {expanded ? t("cosa.less") : t("cosa.more")}
+              {expanded ? t("whatIsAsked.less") : t("whatIsAsked.more")}
             </button>
           )}
         </>
@@ -225,7 +225,7 @@ function Documento({
       {facts.length > 0 && (
         <dl
           className={`m-0 flex flex-wrap gap-x-6 gap-y-2 text-[13px] ${sections.length > 0 ? "border-t border-hair pt-3" : ""}`}
-          aria-label={t("cosa.facts")}
+          aria-label={t("whatIsAsked.facts")}
           data-testid="cosa-fatti"
         >
           {facts.map((f) => (
@@ -247,8 +247,8 @@ export function WhatIsAsked({ detail }: { detail: ElementDetail }) {
   // Né contenuto né azioni: il riquadro non esiste.
   if (model.sections.length === 0 && model.facts.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={t("cosa.title")} data-testid="cosa-si-chiede">
-      <SectionTitle>{t("cosa.title")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("whatIsAsked.title")} data-testid="cosa-si-chiede">
+      <SectionTitle>{t("whatIsAsked.title")}</SectionTitle>
       <div className="max-w-3xl min-w-0">
         <Documento detail={detail} model={model} clamp heading="h4" />
       </div>
@@ -276,7 +276,7 @@ function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         {r.restricted ? (
-          <h4 className="m-0 text-[15px] font-bold text-muted">{t("progetti.restricted")}</h4>
+          <h4 className="m-0 text-[15px] font-bold text-muted">{t("projects.restricted")}</h4>
         ) : (
           <h4 className="m-0 min-w-0 text-[15px] font-bold">
             <Link
@@ -290,7 +290,7 @@ function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
           </h4>
         )}
         {!r.restricted && (
-          <span className="text-[12.5px] text-muted">{t("cosa.project.phase", { phase: r.state })}</span>
+          <span className="text-[12.5px] text-muted">{t("whatIsAsked.project.phase", { phase: r.state })}</span>
         )}
       </div>
       {q.data && <LettaCorpo detail={q.data} skipBody={skipBody} />}
@@ -317,21 +317,21 @@ function RigaBR({ projectKey }: { projectKey: string }) {
   if (!br) return null;
   const stato =
     br.status === "accepted"
-      ? t("giro.br.approvato")
+      ? t("whatIsAsked.brief.approvato")
       : br.status === "delivered"
-        ? t("giro.br.revisione")
-        : t("giro.br.bozza");
+        ? t("whatIsAsked.brief.revisione")
+        : t("whatIsAsked.brief.bozza");
   return (
     <div
       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair pb-3 text-[13px]"
       data-testid="riga-br"
     >
-      <h4 className="m-0 text-[15px] font-bold">{t("giro.br.titolo")}</h4>
+      <h4 className="m-0 text-[15px] font-bold">{t("whatIsAsked.brief.titolo")}</h4>
       <span className="font-mono text-[12px]" data-testid="riga-br-stato">
         {stato}
       </span>
       <Link to="/documenti/$key" params={{ key: br.page_key! }} className="text-accent underline">
-        {t("giro.br.apri")}
+        {t("whatIsAsked.brief.apri")}
       </Link>
     </div>
   );
@@ -352,10 +352,10 @@ export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]
   return (
     <section
       className="flex max-w-3xl flex-col gap-2"
-      aria-label={t("cosa.project.title")}
+      aria-label={t("whatIsAsked.project.title")}
       data-testid="richiesta-del-business-riquadro"
     >
-      <SectionTitle>{t("cosa.project.title")}</SectionTitle>
+      <SectionTitle>{t("whatIsAsked.project.title")}</SectionTitle>
       {projectKey && <RigaBR projectKey={projectKey} />}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {requests.map((r) => (

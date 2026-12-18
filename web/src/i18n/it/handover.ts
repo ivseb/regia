@@ -1,0 +1,34 @@
+// Testi dei gruppi di chiavi «handover.page.».
+import type { Source } from "../types";
+
+export default {
+  // passaggio di consegne
+  "handover.page.niente": "Non resta niente senza responsabile: nessun ruolo, approvazione, team, spazio o delega.",
+  "handover.page.titolo": {
+    one: "Sospendendo {who} resta senza responsabile {count} cosa:",
+    other: "Sospendendo {who} restano senza responsabile {count} cose:",
+  },
+  "handover.page.kind.role": "Ruoli sugli elementi aperti",
+  "handover.page.kind.control": "Controlli di cui è responsabile",
+  "handover.page.kind.approval": "Approvazioni in attesa della sua decisione",
+  "handover.page.kind.body": "Presidente, segretario o membro di organi e comitati",
+  "handover.page.kind.team": "Team che guida",
+  "handover.page.kind.space": "Spazi di cui è responsabile",
+  "handover.page.kind.unit": "Unità organizzative che dirige",
+  "handover.page.kind.review_team": "Team valutatori che guida",
+  "handover.page.kind.config": "Deleghe della configurazione",
+  "handover.page.kind.delegation": "Sostituzioni in cui fa da sostituto",
+  "handover.page.ruolo": "{role} di «{title}» ({type})",
+  "handover.page.passo": "«{title}», passo {step}",
+  "handover.page.delegaArea": "{area}: tutta l'area",
+  "handover.page.delegaOggetto": "{area}: {key}",
+  "handover.page.sostituto": "sostituisce {who} fino al {until}",
+  "handover.page.sostitutiNota":
+    "Le sostituzioni in cui fa da sostituto si chiudono: chi l'aveva scelto come sostituto ne nomina un altro.",
+  "handover.page.passaA": "Passa tutto a",
+  "handover.page.passaESospendi": "Passa le consegne e sospendi",
+  "handover.page.sospendiSenza": "Sospendi senza passare le consegne",
+  "handover.page.motivo": "Passaggio di consegne per la sospensione di {who}",
+  "handover.page.parziale":
+    "Passate {moved} voci, {failed} no: la sospensione aspetta. Correggi le righe con l'errore o sospendi senza passarle.",
+} satisfies Source;

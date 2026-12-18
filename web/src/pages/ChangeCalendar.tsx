@@ -65,7 +65,7 @@ export function ChangeCalendarPage() {
   );
   const conflicted = useMemo(() => new Set((data?.conflicts ?? []).flatMap((c) => c.changes)), [data]);
   const classLabel = (c: string) =>
-    c ? t(`calendario.class.${c as "standard" | "normale" | "emergenza"}`) : t("calendario.class.none");
+    c ? t(`calendar.class.${c as "standard" | "normale" | "emergenza"}`) : t("calendar.class.none");
 
   const events: CalendarEvent[] = useMemo(() => {
     if (!data) return [];
@@ -77,8 +77,8 @@ export function ChangeCalendarPage() {
         end: b.to,
         band: true,
         tone: "flag",
-        label: b.label || t("calendario.blackout"),
-        title: `${b.label || t("calendario.blackout")} · ${fmtDate(b.from)} – ${fmtDate(b.to)}`,
+        label: b.label || t("calendar.blackout"),
+        title: `${b.label || t("calendar.blackout")} · ${fmtDate(b.from)} – ${fmtDate(b.to)}`,
       });
     }
     for (const m of data.meetings) {
@@ -86,7 +86,7 @@ export function ChangeCalendarPage() {
         id: `m-${m.id}`,
         start: localDay(m.scheduled_at),
         label: `${fmtTime(m.scheduled_at)} ${m.body}`,
-        title: t("calendario.meetingTitle", { body: m.body, when: fmtDateTime(m.scheduled_at) }),
+        title: t("calendar.meetingTitle", { body: m.body, when: fmtDateTime(m.scheduled_at) }),
         tone: "muted",
         onSelect: () => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } }),
       });
@@ -95,13 +95,13 @@ export function ChangeCalendarPage() {
       // Senza finestra, il giorno previsto; con la finestra, il giorno in cui comincia (in ora locale).
       const day = r.finestra ? localDay(r.finestra.start) : r.day;
       if (!day) continue;
-      const quando = r.finestra ? finestraTesto(r.finestra) : t("rilasci.calendario.senza_finestra");
+      const quando = r.finestra ? finestraTesto(r.finestra) : t("releases.calendario.senza_finestra");
       out.push({
         id: `r-${r.id}`,
         start: day,
         end: r.finestra?.end ? localDay(r.finestra.end) : undefined,
-        label: `${r.finestra ? fmtTime(r.finestra.start) + " " : ""}${t("rilasci.calendario.rilascio", { nome: r.name, versione: r.version })}`,
-        title: t("rilasci.calendario.titolo_rilascio", {
+        label: `${r.finestra ? fmtTime(r.finestra.start) + " " : ""}${t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}`,
+        title: t("releases.calendario.titolo_rilascio", {
           nome: r.name,
           versione: r.version,
           quando,
@@ -128,8 +128,8 @@ export function ChangeCalendarPage() {
   }, [data, conflicted]);
 
   function changeTitle(c: CalChange) {
-    const auth = c.authorized ? t("calendario.authorized") : t("calendario.notAuthorized");
-    return t("calendario.changeTitle", {
+    const auth = c.authorized ? t("calendar.authorized") : t("calendar.notAuthorized");
+    return t("calendar.changeTitle", {
       key: c.key,
       title: c.title,
       class: classLabel(c.class),
@@ -144,20 +144,20 @@ export function ChangeCalendarPage() {
   return (
     <>
       <PageHeader
-        path={`${crumbs("delivery")} / ${t("calendario.crumb")}`}
-        title={t(registry ? "scala.register" : "calendario.title")}
+        path={`${crumbs("delivery")} / ${t("calendar.crumb")}`}
+        title={t(registry ? "scale.register" : "calendar.title")}
         actions={
           data || registry ? (
             <span className="flex flex-wrap items-start gap-2">
               {registry && (
                 <Link className="btn no-underline" to="/change/calendario">
-                  {t("calendario.title")}
+                  {t("calendar.title")}
                 </Link>
               )}
               {registry && canCreate && !creating && <BottoneNuovoChange onClick={() => setCreating(true)} />}
               {cab && (
                 <Link to="/change/cab" className="btn no-underline">
-                  {t("rilasci.desk.cab")}
+                  {t("releases.desk.cab")}
                 </Link>
               )}
             </span>
@@ -177,14 +177,14 @@ export function ChangeCalendarPage() {
                 plan={releases && <PlanButton canPlan={!!data.can_plan} />}
               />
             )}
-            <p className="m-0 max-w-3xl text-muted">{t("calendario.intro")}</p>
+            <p className="m-0 max-w-3xl text-muted">{t("calendar.intro")}</p>
             <section className="flex flex-col gap-3">
               <SectionTitle
                 aside={
                   <span className="flex items-center gap-1">
                     <button
                       className="btn touch-44 px-2 py-0.5"
-                      aria-label={t("calendario.prevMonth")}
+                      aria-label={t("calendar.prevMonth")}
                       onClick={() => step(-1)}
                     >
                       ←
@@ -194,7 +194,7 @@ export function ChangeCalendarPage() {
                     </span>
                     <button
                       className="btn touch-44 px-2 py-0.5"
-                      aria-label={t("calendario.nextMonth")}
+                      aria-label={t("calendar.nextMonth")}
                       onClick={() => step(1)}
                     >
                       →
@@ -202,7 +202,7 @@ export function ChangeCalendarPage() {
                   </span>
                 }
               >
-                {t("calendario.month")}
+                {t("calendar.month")}
               </SectionTitle>
               <ErrorNote error={cal.error} />
               {cal.isLoading && <Loading />}
@@ -219,10 +219,10 @@ export function ChangeCalendarPage() {
                               to="/rilasci"
                               search={{ pianifica: true, giorno: day }}
                               className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
-                              aria-label={t("rilasci.calendario.nuovo_giorno", {
+                              aria-label={t("releases.calendario.nuovo_giorno", {
                                 giorno: fmtDate(day, { weekday: "long", day: "numeric", month: "long" }),
                               })}
-                              title={t("rilasci.calendario.nuovo")}
+                              title={t("releases.calendario.nuovo")}
                               data-testid="pianifica-nel-giorno"
                             >
                               +
@@ -259,20 +259,20 @@ function Legend() {
     </span>
   );
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1" aria-label={t("calendario.legend")}>
-      {item("bg-ok", t("calendario.class.standard"))}
-      {item("bg-accent", t("calendario.class.normale"))}
-      {item("bg-danger", t("calendario.class.emergenza"))}
-      {item("bg-muted", t("calendario.legendMeeting"))}
+    <div className="flex flex-wrap gap-x-4 gap-y-1" aria-label={t("calendar.legend")}>
+      {item("bg-ok", t("calendar.class.standard"))}
+      {item("bg-accent", t("calendar.class.normale"))}
+      {item("bg-danger", t("calendar.class.emergenza"))}
+      {item("bg-muted", t("calendar.legendMeeting"))}
       <span className="flex items-center gap-1.5 text-[12px]">
         <span aria-hidden="true" className="inline-block h-3 w-4 bg-flag/30" />
-        {t("calendario.blackout")}
+        {t("calendar.blackout")}
       </span>
       <span className="flex items-center gap-1.5 text-[12px]">
         <span aria-hidden="true" className="font-bold text-danger">
           !
         </span>
-        {t("calendario.legendConflict")}
+        {t("calendar.legendConflict")}
       </span>
     </div>
   );
@@ -297,7 +297,7 @@ function AgendaList({
       key: `b-${b.id ?? b.from + b.label}`,
       node: (
         <span>
-          <span className="font-semibold">{b.label || t("calendario.blackout")}</span>{" "}
+          <span className="font-semibold">{b.label || t("calendar.blackout")}</span>{" "}
           <span className="text-muted">
             {fmtDate(b.from)} – {fmtDate(b.to)}
             {b.environments.length > 0 && ` · ${b.environments.join(", ")}`}
@@ -332,10 +332,10 @@ function AgendaList({
                     className="touch-44 cursor-pointer bg-transparent p-0 text-left text-accent underline"
                     onClick={() => nav({ to: "/rilasci/$id", params: { id: r.id } })}
                   >
-                    {t("rilasci.calendario.rilascio", { nome: r.name, versione: r.version })}
+                    {t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}
                   </button>{" "}
                   <span className="text-muted">
-                    · {r.finestra ? finestraTesto(r.finestra) : t("rilasci.calendario.senza_finestra")}
+                    · {r.finestra ? finestraTesto(r.finestra) : t("releases.calendario.senza_finestra")}
                     {r.change ? ` · ${r.change}` : ""}
                   </span>
                 </span>
@@ -361,15 +361,15 @@ function AgendaList({
             · {classLabel(c.class)} · {c.phase}
           </span>
           {conflicted.has(c.key) && (
-            <span className="ml-1 font-semibold text-danger">{t("calendario.conflictMark")}</span>
+            <span className="ml-1 font-semibold text-danger">{t("calendar.conflictMark")}</span>
           )}
         </span>
       ),
     })),
   ].sort((a, b) => (a.at < b.at ? -1 : 1));
-  if (rows.length === 0) return <p className="m-0 text-muted">{t("calendario.empty")}</p>;
+  if (rows.length === 0) return <p className="m-0 text-muted">{t("calendar.empty")}</p>;
   return (
-    <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("calendario.agenda")}>
+    <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("calendar.agenda")}>
       {rows.map((r) => (
         <li key={r.key} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-2">
           <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">
@@ -392,14 +392,14 @@ function Conflicts({ data }: { data: ChangeCalendar }) {
   const t = useT();
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("calendario.conflicts")}</SectionTitle>
+      <SectionTitle>{t("calendar.conflicts")}</SectionTitle>
       {data.conflicts.length === 0 ? (
-        <p className="m-0 text-muted">{t("calendario.noConflicts")}</p>
+        <p className="m-0 text-muted">{t("calendar.noConflicts")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {data.conflicts.map((c, i) => (
             <li key={i} className="border-l-2 border-danger pl-2.5">
-              <span className="label mr-2 text-danger">{t(`calendario.conflictKind.${c.kind}`)}</span>
+              <span className="label mr-2 text-danger">{t(`calendar.conflictKind.${c.kind}`)}</span>
               {c.message}
             </li>
           ))}
@@ -438,10 +438,10 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
   };
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("calendario.blackouts")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("calendario.blackoutsHelp")}</p>
+      <SectionTitle>{t("calendar.blackouts")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("calendar.blackoutsHelp")}</p>
       {data.blackouts.length === 0 ? (
-        <p className="m-0 text-muted">{t("calendario.noBlackouts")}</p>
+        <p className="m-0 text-muted">{t("calendar.noBlackouts")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {data.blackouts.map((b) => (
@@ -452,12 +452,12 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
               <span className="font-mono text-[12.5px] tabular">
                 {fmtDate(b.from)} – {fmtDate(b.to)}
               </span>
-              <span className="min-w-0 flex-1 font-semibold">{b.label || t("calendario.blackout")}</span>
+              <span className="min-w-0 flex-1 font-semibold">{b.label || t("calendar.blackout")}</span>
               <span className="text-[12px] text-muted">
-                {b.environments.length ? b.environments.join(", ") : t("calendario.allEnvs")}
+                {b.environments.length ? b.environments.join(", ") : t("calendar.allEnvs")}
               </span>
               <span className="text-[12px] text-muted">
-                {b.source === "shared" ? t("calendario.sourceShared") : t("calendario.sourceRule")}
+                {b.source === "shared" ? t("calendar.sourceShared") : t("calendar.sourceRule")}
               </span>
               {canEdit && b.id && (
                 <button
@@ -466,7 +466,7 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(b.id!)}
                 >
-                  {t("calendario.remove")}
+                  {t("calendar.remove")}
                 </button>
               )}
             </li>
@@ -477,7 +477,7 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
       {canEdit ? (
         <form className="flex flex-wrap items-end gap-3 border-l-2 border-accent pl-3" onSubmit={submit}>
           <label className="flex flex-col gap-1 text-[12.5px]">
-            {t("calendario.from")}
+            {t("calendar.from")}
             <input
               type="date"
               required
@@ -487,7 +487,7 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
             />
           </label>
           <label className="flex flex-col gap-1 text-[12.5px]">
-            {t("calendario.to")}
+            {t("calendar.to")}
             <input
               type="date"
               className="field w-auto py-1 font-mono"
@@ -497,7 +497,7 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
             />
           </label>
           <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-[12.5px]">
-            {t("calendario.reason")}
+            {t("calendar.reason")}
             <input
               className="field py-1"
               maxLength={120}
@@ -506,21 +506,21 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
             />
           </label>
           <label className="flex min-w-0 basis-48 flex-col gap-1 text-[12.5px]">
-            {t("calendario.envs")}
+            {t("calendar.envs")}
             <input
               className="field py-1"
-              placeholder={t("calendario.envsPlaceholder")}
+              placeholder={t("calendar.envsPlaceholder")}
               value={form.environments}
               onChange={(e) => setForm({ ...form, environments: e.target.value })}
             />
           </label>
           <button className="btn btn-primary py-1" type="submit" disabled={add.isPending || !form.from}>
-            {t("calendario.add")}
+            {t("calendar.add")}
           </button>
           <ErrorNote error={add.error} />
         </form>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{t("calendario.readOnly")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("calendar.readOnly")}</p>
       )}
     </section>
   );

@@ -30,7 +30,7 @@ condizioni e i processi li citano per **nome**: il nome è canonico e non cambia
 - Non si traducono mai i valori inviati all'API, i fatti delle condizioni (`formFacts`) né i confronti
   per nome.
 - Si modificano in Configurazione → Campi (riquadro «Traduzioni» sotto i valori) e nell'editor dei
-  processi (riquadro «Traduzioni» della fase). Testi in `web/src/i18n/{it,en}/configurazione-etichette.ts`.
+  processi (riquadro «Traduzioni» della fase). Testi in `web/src/i18n/{it,en}/settings-option-names.ts`.
 
 ## Aggiungere una lingua
 

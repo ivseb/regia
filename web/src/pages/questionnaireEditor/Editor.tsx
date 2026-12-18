@@ -22,22 +22,22 @@ import { fmtTime } from "../../i18n/format";
 type Tab = "struttura" | "punteggio" | "regole" | "anteprima" | "versioni" | "json";
 const TAB_NAMES: Record<Tab, string> = {
   get struttura() {
-    return tr("configurazione.qEditor.tab.struttura");
+    return tr("settings.qEditor.tab.struttura");
   },
   get punteggio() {
-    return tr("configurazione.qEditor.tab.punteggio");
+    return tr("settings.qEditor.tab.punteggio");
   },
   get regole() {
-    return tr("configurazione.qEditor.tab.regole");
+    return tr("settings.qEditor.tab.regole");
   },
   get anteprima() {
-    return tr("configurazione.qEditor.tab.anteprima");
+    return tr("settings.qEditor.tab.anteprima");
   },
   get versioni() {
-    return tr("configurazione.qEditor.tab.versioni");
+    return tr("settings.qEditor.tab.versioni");
   },
   get json() {
-    return tr("configurazione.qEditor.tab.json");
+    return tr("settings.qEditor.tab.json");
   },
 };
 
@@ -285,14 +285,14 @@ function Editor({
       {current === "struttura" && (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Field label={t("configurazione.qEditor.nomeDelModello")}>
+            <Field label={t("settings.qEditor.nomeDelModello")}>
               <input
                 className="field"
                 value={def.name}
                 onChange={(e) => change((d) => (d.name = e.target.value), "name")}
               />
             </Field>
-            <Field label={t("configurazione.common.descrizione")}>
+            <Field label={t("settings.common.descrizione")}>
               <input
                 className="field"
                 value={def.description ?? ""}
@@ -302,18 +302,18 @@ function Editor({
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
             <label className="inline-flex items-center gap-2">
-              {t("configurazione.qEditor.leCondizioniLeggonoI")}
+              {t("settings.qEditor.leCondizioniLeggonoI")}
               <Select
                 className="field w-auto py-1"
                 value={scope}
                 onChange={(e) => setScope(e.target.value as "request" | "impact")}
-                aria-label={t("configurazione.qEditor.datiDisponibiliAlleCondizioni")}
+                aria-label={t("settings.qEditor.datiDisponibiliAlleCondizioni")}
               >
-                <option value="request">{t("configurazione.qEditor.unaValutazioneSullaRichiesta")}</option>
-                <option value="impact">{t("configurazione.qEditor.unaValutazioneSuUn")}</option>
+                <option value="request">{t("settings.qEditor.unaValutazioneSullaRichiesta")}</option>
+                <option value="impact">{t("settings.qEditor.unaValutazioneSuUn")}</option>
               </Select>
             </label>
-            {factsQ.error && <span className="text-danger">{t("configurazione.qEditor.datiNonDisponibiliLe")}</span>}
+            {factsQ.error && <span className="text-danger">{t("settings.qEditor.datiNonDisponibiliLe")}</span>}
           </div>
           <Structure
             def={def}
@@ -374,7 +374,7 @@ function Editor({
         aside={
           tpl?.current ? (
             <span className="font-mono text-[12px] text-muted">
-              {t("configurazione.qEditor.publishedOn", {
+              {t("settings.qEditor.publishedOn", {
                 version: tpl.current.version,
                 date: date(tpl.current.published_at),
               })}
@@ -385,15 +385,15 @@ function Editor({
         {def.name || templateKey}{" "}
         <span className="font-mono text-[12px] font-normal normal-case tracking-normal text-muted">{templateKey}</span>
       </SectionTitle>
-      {isNew && <p className="m-0 -mt-2 text-muted">{t("configurazione.qEditor.newTemplate", { key: templateKey })}</p>}
+      {isNew && <p className="m-0 -mt-2 text-muted">{t("settings.qEditor.newTemplate", { key: templateKey })}</p>}
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn" onClick={undo} disabled={!history.length} title={t("configurazione.common.annullaZ")}>
-            {t("configurazione.common.undo")}
+          <button className="btn" onClick={undo} disabled={!history.length} title={t("settings.common.annullaZ")}>
+            {t("settings.common.undo")}
           </button>
-          <button className="btn" onClick={redo} disabled={!future.length} title={t("configurazione.common.ripetiZ")}>
-            {t("configurazione.common.ripeti")}
+          <button className="btn" onClick={redo} disabled={!future.length} title={t("settings.common.ripetiZ")}>
+            {t("settings.common.ripeti")}
           </button>
           <span className="ml-auto flex flex-wrap items-center gap-3 text-[12.5px]">
             <button
@@ -403,35 +403,35 @@ function Editor({
               onClick={() => findings[0] && go(findings[0].path)}
             >
               {errors
-                ? t("configurazione.qEditor.errorCount", { count: errors })
+                ? t("settings.qEditor.errorCount", { count: errors })
                 : warnings
-                  ? t("configurazione.qEditor.warningCount", { count: warnings })
-                  : t("configurazione.qEditor.nessunProblema")}
+                  ? t("settings.qEditor.warningCount", { count: warnings })
+                  : t("settings.qEditor.nessunProblema")}
             </button>
             <span aria-live="polite" className="text-muted">
               {save.isPending
-                ? t("configurazione.qEditor.savingShort")
+                ? t("settings.qEditor.savingShort")
                 : dirty
-                  ? t("configurazione.common.modificheNonSalvate")
+                  ? t("settings.common.modificheNonSalvate")
                   : saved
-                    ? t("configurazione.qEditor.draftSavedAt", {
+                    ? t("settings.qEditor.draftSavedAt", {
                         time: fmtTime(saved, { hour: "2-digit", minute: "2-digit" }),
                       })
                     : tpl?.draft
-                      ? t("configurazione.processEditor.draftVersion", { version: tpl.draft.version })
+                      ? t("settings.processEditor.draftVersion", { version: tpl.draft.version })
                       : tpl?.current
-                        ? t("configurazione.processEditor.sameAsVersion", { version: tpl.current.version })
+                        ? t("settings.processEditor.sameAsVersion", { version: tpl.current.version })
                         : ""}
             </span>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={autosave} onChange={(e) => setAutosave(e.target.checked)} />
-              {t("configurazione.common.salvataggioAutomatico")}
+              {t("settings.common.salvataggioAutomatico")}
             </label>
             <button className="btn" disabled={(!dirty && !isNew) || save.isPending} onClick={() => save.mutate()}>
-              {t("configurazione.common.salvaBozza")}
+              {t("settings.common.salvaBozza")}
             </button>
             <button className="btn btn-primary" onClick={() => setTab("versioni")}>
-              {t("configurazione.qEditor.pubblica")}
+              {t("settings.qEditor.pubblica")}
             </button>
           </span>
         </div>
@@ -442,7 +442,7 @@ function Editor({
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("configurazione.qEditor.sezioniDellEditor")}
+          aria-label={t("settings.qEditor.sezioniDellEditor")}
           className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-hair"
         >
           {tabs.map((t) => (
@@ -469,10 +469,10 @@ function Editor({
         <div className="min-w-0">{panel}</div>
         {showPreview && (
           <aside
-            aria-label={t("configurazione.qEditor.anteprimaDalVivo")}
+            aria-label={t("settings.qEditor.anteprimaDalVivo")}
             className="min-w-0 border-l border-hair pl-6 xl:sticky xl:top-2 xl:max-h-[calc(100vh-16px)] xl:self-start xl:overflow-y-auto"
           >
-            <SectionTitle>{t("configurazione.qEditor.anteprimaDalVivo")}</SectionTitle>
+            <SectionTitle>{t("settings.qEditor.anteprimaDalVivo")}</SectionTitle>
             <div className="pt-3">
               <Preview def={def} outcomes={outcomes} facts={baseFacts} />
             </div>
@@ -490,7 +490,7 @@ function FindingList({ findings, go }: { findings: Finding[]; go: (path: string)
   return (
     <ul
       className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-hair p-0 pl-3 text-[12.5px]"
-      aria-label={t("configurazione.qEditor.problemiDelQuestionario")}
+      aria-label={t("settings.qEditor.problemiDelQuestionario")}
     >
       {shown.map((f, i) => (
         <li key={i}>
@@ -499,17 +499,14 @@ function FindingList({ findings, go }: { findings: Finding[]; go: (path: string)
             className={`text-left hover:underline ${f.level === "error" ? "text-danger" : "text-flag"}`}
             onClick={() => go(f.path)}
           >
-            {f.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.attenzione")}:{" "}
-            {f.message}.
+            {f.level === "error" ? t("settings.common.errore") : t("settings.common.attenzione")}: {f.message}.
           </button>
         </li>
       ))}
       {findings.length > 4 && (
         <li>
           <button type="button" className="text-muted underline" onClick={() => setAll(!all)}>
-            {all
-              ? t("configurazione.qEditor.mostraMeno")
-              : t("configurazione.qEditor.othersCount", { count: findings.length - 4 })}
+            {all ? t("settings.qEditor.mostraMeno") : t("settings.qEditor.othersCount", { count: findings.length - 4 })}
           </button>
         </li>
       )}
@@ -536,7 +533,7 @@ function JsonView({
   const apply = () => {
     try {
       const d = JSON.parse(text) as QDefinition;
-      if (!d || !Array.isArray(d.sections)) throw new Error(tr("configurazione.qEditor.needSections"));
+      if (!d || !Array.isArray(d.sections)) throw new Error(tr("settings.qEditor.needSections"));
       onApply(d);
     } catch (e) {
       setError((e as Error).message);
@@ -544,12 +541,12 @@ function JsonView({
   };
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qEditor.laDefinizioneCompletaPer")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.qEditor.laDefinizioneCompletaPer")}</p>
       <textarea
         className="field min-h-[420px] font-mono text-[12px] leading-relaxed"
         spellCheck={false}
         readOnly={!canEdit}
-        aria-label={t("configurazione.qEditor.definizioneDelModelloJson")}
+        aria-label={t("settings.qEditor.definizioneDelModelloJson")}
         value={text}
         onChange={(e) => (setText(e.target.value), setError(null))}
       />
@@ -557,7 +554,7 @@ function JsonView({
       {canEdit && (
         <div>
           <button className="btn" onClick={apply}>
-            {t("configurazione.qEditor.applica")}
+            {t("settings.qEditor.applica")}
           </button>
         </div>
       )}
@@ -589,7 +586,7 @@ function DiffList({ items }: { items: string[] }) {
       ))}
     </ul>
   ) : (
-    <p className="m-0 text-[13px] text-muted">{t("configurazione.qEditor.nessunaDifferenza")}</p>
+    <p className="m-0 text-[13px] text-muted">{t("settings.qEditor.nessunaDifferenza")}</p>
   );
 }
 
@@ -661,8 +658,8 @@ function Versions({
     mutationFn: () =>
       reviewsApi.saveTemplateDraft(
         newKey,
-        clean({ ...def, name: t("configurazione.qEditor.copySuffix", { name: def.name }) }),
-        t("configurazione.qEditor.copyOf", { key: templateKey }),
+        clean({ ...def, name: t("settings.qEditor.copySuffix", { name: def.name }) }),
+        t("settings.qEditor.copyOf", { key: templateKey }),
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["review-config"] });
@@ -690,11 +687,11 @@ function Versions({
     try {
       const j = JSON.parse(await f.text());
       const d = (j && typeof j === "object" && "definition" in j ? j.definition : j) as QDefinition;
-      if (!d || !Array.isArray(d.sections)) throw new Error(tr("configurazione.qEditor.noQuestionnaire"));
-      if (!confirm(t("configurazione.qEditor.confirmReplace", { name: d.name || f.name }))) return;
+      if (!d || !Array.isArray(d.sections)) throw new Error(tr("settings.qEditor.noQuestionnaire"));
+      if (!confirm(t("settings.qEditor.confirmReplace", { name: d.name || f.name }))) return;
       onRestore(d);
     } catch (e) {
-      setMsg(t("configurazione.qEditor.importFailed", { error: (e as Error).message }));
+      setMsg(t("settings.qEditor.importFailed", { error: (e as Error).message }));
     } finally {
       if (file.current) file.current.value = "";
     }
@@ -705,33 +702,31 @@ function Versions({
       {canEdit && (
         <section className="flex flex-col gap-3">
           <SectionTitle aside={<span className="font-mono text-[12px] text-flag">v{next}</span>}>
-            {t("configurazione.common.pubblicazione")}
+            {t("settings.common.pubblicazione")}
           </SectionTitle>
-          <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qEditor.leNuoveValutazioniUsano")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("settings.qEditor.leNuoveValutazioniUsano")}</p>
           <div className="flex flex-col gap-1.5">
             <span className="label">
               {tpl?.current
-                ? t("configurazione.qEditor.whatChanges", { version: tpl.current.version })
-                : t("configurazione.qEditor.contenutoDellaPrimaVersione")}
+                ? t("settings.qEditor.whatChanges", { version: tpl.current.version })
+                : t("settings.qEditor.contenutoDellaPrimaVersione")}
             </span>
             {tpl?.current ? (
               <DiffList items={diff} />
             ) : (
-              <p className="m-0 text-[13px] text-muted">{t("configurazione.qEditor.saraLaPrimaVersione")}</p>
+              <p className="m-0 text-[13px] text-muted">{t("settings.qEditor.saraLaPrimaVersione")}</p>
             )}
           </div>
-          <Field label={t("configurazione.common.noteDellaVersione")}>
+          <Field label={t("settings.common.noteDellaVersione")}>
             <input
               className="field"
               value={notes}
-              placeholder={t("configurazione.qEditor.esAggiuntaLaSezione")}
+              placeholder={t("settings.qEditor.esAggiuntaLaSezione")}
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>
           {errors > 0 && (
-            <p className="m-0 text-[12.5px] text-danger">
-              {t("configurazione.qEditor.thereAreErrors", { count: errors })}
-            </p>
+            <p className="m-0 text-[12.5px] text-danger">{t("settings.qEditor.thereAreErrors", { count: errors })}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <button
@@ -739,15 +734,15 @@ function Versions({
               disabled={errors > 0 || publish.isPending || (!dirty && !tpl?.draft)}
               onClick={() => publish.mutate()}
             >
-              {t("configurazione.qEditor.publishV", { version: next })}
+              {t("settings.qEditor.publishV", { version: next })}
             </button>
             {tpl?.draft && (
               <button
                 className="btn"
                 disabled={discard.isPending}
-                onClick={() => confirm(t("configurazione.qEditor.confirmDiscard")) && discard.mutate()}
+                onClick={() => confirm(t("settings.qEditor.confirmDiscard")) && discard.mutate()}
               >
-                {t("configurazione.common.scartaLaBozza")}
+                {t("settings.common.scartaLaBozza")}
               </button>
             )}
           </div>
@@ -755,7 +750,7 @@ function Versions({
       )}
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.common.versioni")}</SectionTitle>
+        <SectionTitle>{t("settings.common.versioni")}</SectionTitle>
         {tpl ? (
           <ul className="m-0 flex list-none flex-col p-0">
             {tpl.versions.map((v, i) => (
@@ -771,16 +766,14 @@ function Versions({
                           : "text-muted"
                     }
                   >
-                    {t(`configurazione.qEditor.status.${v.status}`)}
+                    {t(`settings.qEditor.status.${v.status}`)}
                   </span>
                   <span className="min-w-0 [overflow-wrap:anywhere] text-muted">
                     {v.notes ||
-                      (v.published_at
-                        ? t("configurazione.qEditor.publishedOnShort", { date: date(v.published_at) })
-                        : "—")}
+                      (v.published_at ? t("settings.qEditor.publishedOnShort", { date: date(v.published_at) }) : "—")}
                   </span>
                   <span className="col-span-full font-mono text-[12px] text-muted tabular sm:col-span-1">
-                    {t("configurazione.qEditor.reviewCount", { count: v.reviews })}
+                    {t("settings.qEditor.reviewCount", { count: v.reviews })}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
@@ -791,15 +784,15 @@ function Versions({
                     onClick={() => setOpenV(openV === v.version ? null : v.version)}
                   >
                     {openV === v.version
-                      ? t("configurazione.qEditor.nascondiLeDifferenze")
-                      : t("configurazione.qEditor.differenze")}
+                      ? t("settings.qEditor.nascondiLeDifferenze")
+                      : t("settings.qEditor.differenze")}
                   </button>
                   <button
                     type="button"
                     className="text-accent hover:underline"
                     onClick={() => exportVersion(v.version)}
                   >
-                    {t("configurazione.common.esporta")}
+                    {t("settings.common.esporta")}
                   </button>
                   {canEdit && v.status !== "draft" && (
                     <button
@@ -807,11 +800,11 @@ function Versions({
                       className="text-accent hover:underline"
                       disabled={restore.isPending}
                       onClick={() =>
-                        confirm(t("configurazione.qEditor.confirmRestore", { version: v.version })) &&
+                        confirm(t("settings.qEditor.confirmRestore", { version: v.version })) &&
                         restore.mutate(v.version)
                       }
                     >
-                      {t("configurazione.qEditor.riprendiNellaBozza", { version: v.version })}
+                      {t("settings.qEditor.riprendiNellaBozza", { version: v.version })}
                     </button>
                   )}
                 </div>
@@ -829,42 +822,42 @@ function Versions({
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[13px] text-muted">{t("configurazione.qEditor.nessunaVersioneAncoraSalva")}</p>
+          <p className="m-0 text-[13px] text-muted">{t("settings.qEditor.nessunaVersioneAncoraSalva")}</p>
         )}
       </section>
 
       {canEdit && (
         <section className="flex flex-col gap-3">
-          <SectionTitle>{t("configurazione.qEditor.duplicaEsportaImporta")}</SectionTitle>
+          <SectionTitle>{t("settings.qEditor.duplicaEsportaImporta")}</SectionTitle>
           <div className="flex flex-col gap-1.5">
-            <span className="label">{t("configurazione.qEditor.duplicaComeNuovoModello")}</span>
+            <span className="label">{t("settings.qEditor.duplicaComeNuovoModello")}</span>
             <div className="flex flex-wrap items-center gap-2">
               <input
-                aria-label={t("configurazione.qEditor.chiaveDelNuovoModello")}
+                aria-label={t("settings.qEditor.chiaveDelNuovoModello")}
                 className="field w-[220px] font-mono text-[12.5px]"
                 placeholder="chiave_nuovo_modello"
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value)}
               />
               <button className="btn" disabled={!keyOk || dup.isPending} onClick={() => dup.mutate()}>
-                {t("configurazione.common.duplica")}
+                {t("settings.common.duplica")}
               </button>
             </div>
-            <span className="text-[12px] text-muted">{t("configurazione.qEditor.laCopiaNasceCome")}</span>
+            <span className="text-[12px] text-muted">{t("settings.qEditor.laCopiaNasceCome")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn" onClick={() => exportVersion()}>
-              {t("configurazione.qEditor.esportaLaBozzaJson")}
+              {t("settings.qEditor.esportaLaBozzaJson")}
             </button>
             <button className="btn" onClick={() => file.current?.click()}>
-              {t("configurazione.qEditor.importaDaFileJson")}
+              {t("settings.qEditor.importaDaFileJson")}
             </button>
             <input
               ref={file}
               type="file"
               accept="application/json,.json"
               className="hidden"
-              aria-label={t("configurazione.qEditor.fileJsonDaImportare")}
+              aria-label={t("settings.qEditor.fileJsonDaImportare")}
               onChange={(e) => importFile(e.target.files?.[0])}
             />
           </div>

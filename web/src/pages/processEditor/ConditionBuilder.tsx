@@ -20,37 +20,37 @@ const SOURCES: { key: FactInfo["source"]; label: string }[] = [
   {
     key: "domanda",
     get label() {
-      return tr("configurazione.conditionBuilder.source.domanda");
+      return tr("settings.conditionBuilder.source.domanda");
     },
   },
   {
     key: "base",
     get label() {
-      return tr("configurazione.conditionBuilder.source.base");
+      return tr("settings.conditionBuilder.source.base");
     },
   },
   {
     key: "modulo",
     get label() {
-      return tr("configurazione.conditionBuilder.source.modulo");
+      return tr("settings.conditionBuilder.source.modulo");
     },
   },
   {
     key: "campo",
     get label() {
-      return tr("configurazione.conditionBuilder.source.campo");
+      return tr("settings.conditionBuilder.source.campo");
     },
   },
   {
     key: "ruolo",
     get label() {
-      return tr("configurazione.conditionBuilder.source.ruolo");
+      return tr("settings.conditionBuilder.source.ruolo");
     },
   },
   {
     key: "elemento",
     get label() {
-      return tr("configurazione.conditionBuilder.source.elemento");
+      return tr("settings.conditionBuilder.source.elemento");
     },
   },
 ];
@@ -120,11 +120,11 @@ export function ConditionBuilder({
   facts: factsProp,
   type,
   count,
-  empty = tr("configurazione.conditionBuilder.alwaysTrue"),
+  empty = tr("settings.conditionBuilder.alwaysTrue"),
   emptyNote,
   sample,
   extraValues,
-  label = tr("configurazione.common.condizione"),
+  label = tr("settings.common.condizione"),
   noun,
 }: Props) {
   const t = useT();
@@ -176,9 +176,7 @@ export function ConditionBuilder({
           type="button"
           className="text-[12px] text-accent hover:underline disabled:text-muted disabled:no-underline"
           disabled={text && toGroups(value) === null}
-          title={
-            text && toGroups(value) === null ? t("configurazione.conditionBuilder.laCondizioneETroppo") : undefined
-          }
+          title={text && toGroups(value) === null ? t("settings.conditionBuilder.laCondizioneETroppo") : undefined}
           onClick={() => {
             if (text) {
               const g = toGroups(value);
@@ -187,19 +185,17 @@ export function ConditionBuilder({
             setText(!text);
           }}
         >
-          {text
-            ? t("configurazione.conditionBuilder.usaIlCostruttore")
-            : t("configurazione.conditionBuilder.scriviComeTesto")}
+          {text ? t("settings.conditionBuilder.usaIlCostruttore") : t("settings.conditionBuilder.scriviComeTesto")}
         </button>
       </div>
 
       {text ? (
         <textarea
-          aria-label={t("configurazione.conditionBuilder.asText", { label })}
+          aria-label={t("settings.conditionBuilder.asText", { label })}
           className="field min-h-[60px] font-mono text-[12.5px]"
           spellCheck={false}
           value={value}
-          placeholder={t("configurazione.conditionBuilder.esStimaMaxDriver")}
+          placeholder={t("settings.conditionBuilder.esStimaMaxDriver")}
           onChange={(e) => {
             emitted.current = e.target.value;
             onChange(e.target.value);
@@ -223,9 +219,7 @@ export function ConditionBuilder({
                           key={i}
                           className={`flex flex-col gap-1.5 border-b border-hair py-2 ${!many && i === 0 ? "border-t" : ""} last:border-b-0 ${many ? "" : "last:border-b"}`}
                         >
-                          {i > 0 && (
-                            <span className="label text-muted">{t("configurazione.conditionBuilder.and")}</span>
-                          )}
+                          {i > 0 && <span className="label text-muted">{t("settings.conditionBuilder.and")}</span>}
                           <Row
                             row={r}
                             fact={factOf(r.fact)}
@@ -250,7 +244,7 @@ export function ConditionBuilder({
                       className="text-[12.5px] font-semibold text-accent hover:underline"
                       onClick={() => emit(groups.map((gg, a) => (a === gi ? [...gg, newRow()] : gg)))}
                     >
-                      {t("configurazione.conditionBuilder.aggiungiUnaRiga")}
+                      {t("settings.conditionBuilder.aggiungiUnaRiga")}
                     </button>
                     {many && (
                       <button
@@ -270,8 +264,8 @@ export function ConditionBuilder({
             <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
               <input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} />
               {hidden > 0
-                ? t("configurazione.conditionBuilder.advancedHidden", { count: hidden })
-                : t("configurazione.conditionBuilder.advanced")}
+                ? t("settings.conditionBuilder.advancedHidden", { count: hidden })
+                : t("settings.conditionBuilder.advanced")}
             </label>
             {completeRows(groups) > 0 && groups.every((g) => g.length > 0) && (
               <button
@@ -289,7 +283,7 @@ export function ConditionBuilder({
       {!text &&
         unknownValues(groups, facts, extraValues).map((u) => (
           <p key={u.fact + u.value} className="m-0 text-[12.5px] text-danger" role="alert" data-testid="cond-mai-vera">
-            {t("configurazione.conditionBuilder.valoreSconosciuto", {
+            {t("settings.conditionBuilder.valoreSconosciuto", {
               value: u.value,
               name: names[u.fact] ?? u.fact,
               values: u.known.join(", "),
@@ -304,20 +298,18 @@ export function ConditionBuilder({
         )
       ) : (
         <p className="m-0 text-[12px] text-muted">
-          {emptyNote ?? t("configurazione.conditionBuilder.noCondition", { empty })}
+          {emptyNote ?? t("settings.conditionBuilder.noCondition", { empty })}
         </p>
       )}
       {(advanced || text) && value.trim() && (
         <p className="m-0 text-[12px] text-muted">
           <Trans
-            k="configurazione.conditionBuilder.textOf"
+            k="settings.conditionBuilder.textOf"
             slots={{ value: <code className="font-mono text-fg">{value}</code> }}
           />
         </p>
       )}
-      {error && (
-        <p className="m-0 text-[12.5px] text-danger">{t("configurazione.conditionBuilder.invalid", { error })}</p>
-      )}
+      {error && <p className="m-0 text-[12.5px] text-danger">{t("settings.conditionBuilder.invalid", { error })}</p>}
       {!error && <Count condition={value} type={type} count={count} noun={noun} />}
       {value.trim() && !error && <Tester condition={value} sample={sampleKey} />}
     </div>
@@ -400,7 +392,7 @@ function Row({
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-1.5">
         <Select
-          aria-label={t("configurazione.conditionBuilder.dato")}
+          aria-label={t("settings.conditionBuilder.dato")}
           className="field min-w-0 flex-1 py-1.5"
           value={row.fact}
           onChange={(e) => {
@@ -408,7 +400,7 @@ function Row({
             onChange({ fact: e.target.value, op: defaultOp(f?.kind), values: [] });
           }}
         >
-          {!fact && <option value={row.fact}>{row.fact || t("configurazione.conditionBuilder.scegliUnDato")}</option>}
+          {!fact && <option value={row.fact}>{row.fact || t("settings.conditionBuilder.scegliUnDato")}</option>}
           {SOURCES.map((s) => {
             const fs = facts.filter((f) => f.source === s.key && (advanced || !f.advanced || f.key === row.fact));
             return fs.length ? (
@@ -425,8 +417,8 @@ function Row({
         <button
           type="button"
           className="btn px-2.5 py-1"
-          aria-label={t("configurazione.conditionBuilder.togliLaRiga")}
-          title={t("configurazione.conditionBuilder.togliLaRiga")}
+          aria-label={t("settings.conditionBuilder.togliLaRiga")}
+          title={t("settings.conditionBuilder.togliLaRiga")}
           onClick={onRemove}
         >
           ×
@@ -434,7 +426,7 @@ function Row({
       </div>
       <div className="flex flex-wrap items-start gap-1.5">
         <Select
-          aria-label={t("configurazione.conditionBuilder.operatore")}
+          aria-label={t("settings.conditionBuilder.operatore")}
           className="field w-auto py-1.5"
           value={row.op}
           onChange={(e) => onChange({ op: e.target.value as Op, values: [] })}
@@ -447,20 +439,20 @@ function Row({
         </Select>
         {need === 1 && compare && (
           <Select
-            aria-label={t("regole.cond.confronta")}
+            aria-label={t("rules.cond.confronta")}
             className="field w-auto py-1.5"
             value={other !== null ? "fact" : "value"}
             onChange={(e) => onChange({ values: e.target.value === "fact" ? [refText(candidates[0]?.key ?? "")] : [] })}
           >
-            <option value="value">{t("regole.cond.unValore")}</option>
+            <option value="value">{t("rules.cond.unValore")}</option>
             <option value="fact" disabled={candidates.length === 0 && other === null}>
-              {t("regole.cond.unAltroDato")}
+              {t("rules.cond.unAltroDato")}
             </option>
           </Select>
         )}
         {need === 1 && other !== null && (
           <Select
-            aria-label={t("regole.cond.altroDato")}
+            aria-label={t("rules.cond.altroDato")}
             className="field min-w-0 flex-1 py-1.5"
             value={other}
             onChange={(e) => onChange({ values: [refText(e.target.value)] })}
@@ -477,25 +469,23 @@ function Row({
         )}
         {need === 1 && other === null && (
           <input
-            aria-label={t("configurazione.conditionBuilder.valore")}
+            aria-label={t("settings.conditionBuilder.valore")}
             className="field w-40 py-1.5 font-mono text-[12.5px]"
             type={fact?.kind === "date" ? "date" : "text"}
             inputMode={fact?.kind === "number" ? "decimal" : undefined}
-            placeholder={
-              fact?.kind === t("configurazione.conditionBuilder.date") ? "AAAA-MM-GG" : (fact?.example ?? "50000")
-            }
+            placeholder={fact?.kind === t("settings.conditionBuilder.date") ? "AAAA-MM-GG" : (fact?.example ?? "50000")}
             value={row.values[0] ?? ""}
             onChange={(e) => onChange({ values: [e.target.value] })}
           />
         )}
-        {need === 1 && compare && <Explain>{t("regole.cond.aiuto")}</Explain>}
+        {need === 1 && compare && <Explain>{t("rules.cond.aiuto")}</Explain>}
         {need === "n" && (
           <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />
         )}
       </div>
       {fact?.example && (
         <span className="text-[11.5px] text-muted">
-          {t("configurazione.conditionBuilder.example", { example: fact.example })}
+          {t("settings.conditionBuilder.example", { example: fact.example })}
         </span>
       )}
     </div>
@@ -533,7 +523,7 @@ function Values({
             <button
               type="button"
               className="touch-44 shrink-0 text-muted hover:text-danger"
-              aria-label={t("configurazione.common.removeNamed", { name: v })}
+              aria-label={t("settings.common.removeNamed", { name: v })}
               onClick={() => onChange(values.filter((x) => x !== v))}
             >
               ×
@@ -541,13 +531,11 @@ function Values({
           </span>
         ))}
         <input
-          aria-label={t("configurazione.conditionBuilder.aggiungiUnValore")}
+          aria-label={t("settings.conditionBuilder.aggiungiUnValore")}
           className="field w-32 flex-1 py-1 text-[12.5px]"
           list={listId}
           value={draft}
-          placeholder={
-            values.length ? t("configurazione.conditionBuilder.altroValore") : t("configurazione.common.valore")
-          }
+          placeholder={values.length ? t("settings.conditionBuilder.altroValore") : t("settings.common.valore")}
           onChange={(e) => {
             if (e.target.value.endsWith(",")) add(e.target.value.slice(0, -1));
             else setDraft(e.target.value);
@@ -591,7 +579,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
     return (
       <div>
         <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => setOpen(true)}>
-          {t("configurazione.conditionBuilder.provaSuUnElemento")}
+          {t("settings.conditionBuilder.provaSuUnElemento")}
         </button>
       </div>
     );
@@ -602,7 +590,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
     <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-2.5">
       <div className="flex items-center gap-1.5">
         <input
-          aria-label={t("configurazione.conditionBuilder.elementoSuCuiProvare")}
+          aria-label={t("settings.conditionBuilder.elementoSuCuiProvare")}
           className="field w-28 py-1 font-mono text-[12.5px]"
           value={el}
           placeholder="DEM-12"
@@ -620,7 +608,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
           disabled={!el.trim() || check.isPending}
           onClick={() => check.mutate()}
         >
-          {t("configurazione.common.prova")}
+          {t("settings.common.prova")}
         </button>
       </div>
       <ErrorNote error={check.error} />
@@ -629,7 +617,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
         <p className="m-0 text-[12.5px]">
           Su <span className="font-mono">{el.toUpperCase()}</span> è{" "}
           <span className={`font-semibold ${r.result ? "text-ok" : "text-danger"}`}>
-            {r.result ? t("configurazione.processes.true") : t("configurazione.processes.false")}
+            {r.result ? t("settings.processes.true") : t("settings.processes.false")}
           </span>
         </p>
       )}
@@ -642,7 +630,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
                 {v.length ? (
                   v.map(String).join(", ")
                 ) : (
-                  <span className="text-muted">{t("configurazione.common.assente")}</span>
+                  <span className="text-muted">{t("settings.common.assente")}</span>
                 )}
               </dd>
             </div>

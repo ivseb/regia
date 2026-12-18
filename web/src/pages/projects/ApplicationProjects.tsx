@@ -25,14 +25,14 @@ export function ApplicationProjects({ appKey }: { appKey: string }) {
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const v = q.data;
   if (v.items.length === 0)
-    return <EmptyState title={t("progetti.passo6.app.title")} text={t("progetti.passo6.app.empty")} />;
+    return <EmptyState title={t("projects.passo6.app.title")} text={t("projects.passo6.app.empty")} />;
   const inConflict = new Set(v.conflicts.flatMap((c) => [c.a, c.b]));
   return (
     <div className="flex max-w-[1100px] flex-col gap-6" data-testid="applicazione-progetti">
-      <p className="m-0 text-[13px] text-muted">{t("progetti.passo6.app.help")}</p>
+      <p className="m-0 text-[13px] text-muted">{t("projects.passo6.app.help")}</p>
       {v.conflicts.length > 0 && <Conflicts v={v} />}
-      <section className="flex min-w-0 flex-col gap-2" aria-label={t("progetti.passo6.app.title")}>
-        <SectionTitle>{t("progetti.passo6.app.title")}</SectionTitle>
+      <section className="flex min-w-0 flex-col gap-2" aria-label={t("projects.passo6.app.title")}>
+        <SectionTitle>{t("projects.passo6.app.title")}</SectionTitle>
         <Timeline items={v.items} inConflict={inConflict} />
       </section>
     </div>
@@ -40,10 +40,10 @@ export function ApplicationProjects({ appKey }: { appKey: string }) {
 }
 
 function who(a: AppWork, t: ReturnType<typeof useT>): { project: string; wp: string } {
-  if (!a.project) return { project: t("progetti.restricted"), wp: t("progetti.restricted") };
+  if (!a.project) return { project: t("projects.restricted"), wp: t("projects.restricted") };
   return {
     project: `${a.project.key} ${a.project.title}`,
-    wp: a.work_package ? `${a.work_package.key} ${a.work_package.title}` : t("progetti.restricted"),
+    wp: a.work_package ? `${a.work_package.key} ${a.work_package.title}` : t("projects.restricted"),
   };
 }
 
@@ -53,10 +53,10 @@ function Conflicts({ v }: { v: AppProjects }) {
   return (
     <section
       className="flex flex-col gap-2 border-l-2 border-flag pl-3"
-      aria-label={t("progetti.passo6.app.conflicts")}
+      aria-label={t("projects.passo6.app.conflicts")}
       data-testid="applicazione-conflitti"
     >
-      <SectionTitle>{t("progetti.passo6.app.conflicts")}</SectionTitle>
+      <SectionTitle>{t("projects.passo6.app.conflicts")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
         {v.conflicts.map((c) => {
           const a = byId.get(c.a);
@@ -68,7 +68,7 @@ function Conflicts({ v }: { v: AppProjects }) {
                 ▲
               </span>
               <span>
-                {t("progetti.passo6.app.conflict", {
+                {t("projects.passo6.app.conflict", {
                   a: who(a, t).project,
                   b: who(b, t).project,
                   from: c.from ? date(c.from) : "…",
@@ -97,7 +97,7 @@ function Details({ a }: { a: AppWork }) {
   const parts = [
     a.phase,
     a.team,
-    a.delivery_mode ? t(`progetti.common.mode.${a.delivery_mode}`) : null,
+    a.delivery_mode ? t(`projects.common.mode.${a.delivery_mode}`) : null,
     a.state,
   ].filter(Boolean);
   return <span className="text-[12px] text-muted">{parts.join(" · ")}</span>;
@@ -111,20 +111,20 @@ function Label({ a, inConflict }: { a: AppWork; inConflict: boolean }): ReactNod
         {a.project ? (
           <ItemLink itemKey={a.project.key} />
         ) : (
-          <span className="text-[12.5px] text-muted">{t("progetti.restricted")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.restricted")}</span>
         )}
         {inConflict && (
           <span className="inline-flex items-center gap-1 border border-flag px-1 text-[10.5px] font-semibold text-flag">
             <span aria-hidden="true">▲</span>
-            {t("progetti.fornitori.conflict.mark")}
+            {t("projects.fornitori.conflict.mark")}
           </span>
         )}
-        {!a.open && <span className="text-[11px] text-muted">{t("progetti.passo6.app.closed")}</span>}
+        {!a.open && <span className="text-[11px] text-muted">{t("projects.passo6.app.closed")}</span>}
       </span>
       <span className="truncate text-[12.5px] font-semibold" title={a.project?.title}>
         {a.project?.title}
       </span>
-      <span className="truncate text-[12.5px]">{a.work_package ? a.work_package.title : t("progetti.restricted")}</span>
+      <span className="truncate text-[12.5px]">{a.work_package ? a.work_package.title : t("projects.restricted")}</span>
       <Details a={a} />
     </div>
   );
@@ -132,7 +132,7 @@ function Label({ a, inConflict }: { a: AppWork; inConflict: boolean }): ReactNod
 
 function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<string> }) {
   const t = useT();
-  const none = t("progetti.common.none");
+  const none = t("projects.common.none");
   const pts: number[] = [];
   for (const a of items) for (const d of [a.start, a.end]) if (d) pts.push(cal.parse(d));
   const hasDates = pts.length > 0;
@@ -148,9 +148,9 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
   const showToday = hasDates && today >= from && today <= to;
   return (
     <>
-      <div className="hidden md:block" role="group" aria-label={t("progetti.passo6.app.timeline")}>
+      <div className="hidden md:block" role="group" aria-label={t("projects.passo6.app.timeline")}>
         <div className="grid grid-cols-[260px_1fr] gap-x-3">
-          <div className="label self-end pb-1 text-muted">{t("progetti.passo6.app.workPackage")}</div>
+          <div className="label self-end pb-1 text-muted">{t("projects.passo6.app.workPackage")}</div>
           <div className="relative h-7 border-b border-rule" aria-hidden="true">
             {months.map((m, i) => (
               <span
@@ -204,7 +204,7 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
                     />
                   ) : (
                     <span className="absolute top-1/2 left-2 -translate-y-1/2 text-[12px] text-muted">
-                      {t("progetti.passo6.app.noDates")}
+                      {t("projects.passo6.app.noDates")}
                     </span>
                   )}
                 </div>
@@ -213,11 +213,11 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
           })}
         </div>
       </div>
-      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.passo6.app.title")}>
+      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.passo6.app.title")}>
         {items.map((a) => (
           <li key={a.id} className="flex flex-col gap-1 border-b border-hair py-3" data-testid="applicazione-wp-mobile">
             <Label a={a} inConflict={inConflict.has(a.id)} />
-            <span className="tabular text-[12.5px]">{range(a.start, a.end, t("progetti.passo6.app.noDates"))}</span>
+            <span className="tabular text-[12.5px]">{range(a.start, a.end, t("projects.passo6.app.noDates"))}</span>
           </li>
         ))}
       </ul>

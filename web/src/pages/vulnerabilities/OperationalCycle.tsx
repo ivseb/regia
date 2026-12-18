@@ -217,7 +217,7 @@ export function OperationalCycle({ data, app }: { data: CVEOperations; app?: str
               </ul>
             </>
           )}
-          {!total && <span role="status">{tr("pannelli.qa.noneInView")}</span>}
+          {!total && <span role="status">{tr("panels.qa.noneInView")}</span>}
           {total > PAGE && (
             <div className="flex flex-wrap items-center gap-3">
               <button className="btn min-h-11" type="button" disabled={!current} onClick={() => setPage(current - 1)}>

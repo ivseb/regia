@@ -28,40 +28,40 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
   const lineaDopo = cen.envelope_cents != null && cen.over_count > 0 ? cen.inside_count : -1;
   return (
     <>
-      <section aria-label={t("campagna.cens.riepilogo")} className="flex flex-col gap-3">
+      <section aria-label={t("campaign.cens.riepilogo")} className="flex flex-col gap-3">
         <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="riepilogo-censimento">
           <Cifra
-            label={t("campagna.cens.plafond")}
-            value={cen.envelope_cents == null ? t("campagna.plafond.nessuno") : moneyShort(cen.envelope_cents)}
+            label={t("campaign.cens.plafond")}
+            value={cen.envelope_cents == null ? t("campaign.plafond.nessuno") : moneyShort(cen.envelope_cents)}
             title={cen.envelope_cents == null ? undefined : moneyExact(cen.envelope_cents)}
             testid="cifra-plafond"
           />
           <Cifra
-            label={t("campagna.cens.dentro")}
+            label={t("campaign.cens.dentro")}
             value={moneyShort(cen.inside_cents)}
-            sub={t("campagna.richieste", { count: cen.inside_count })}
+            sub={t("campaign.richieste", { count: cen.inside_count })}
             title={moneyExact(cen.inside_cents)}
             testid="cifra-dentro"
           />
           <Cifra
-            label={t("campagna.cens.oltre")}
+            label={t("campaign.cens.oltre")}
             value={moneyShort(cen.over_cents)}
-            sub={t("campagna.richieste", { count: cen.over_count })}
+            sub={t("campaign.richieste", { count: cen.over_count })}
             title={moneyExact(cen.over_cents)}
             tone={cen.over_count > 0 ? "flag" : undefined}
             testid="cifra-oltre"
           />
           <Cifra
-            label={t("campagna.cens.resta")}
+            label={t("campaign.cens.resta")}
             value={cen.remaining_cents == null ? "—" : moneyShort(cen.remaining_cents)}
             title={cen.remaining_cents == null ? undefined : moneyExact(cen.remaining_cents)}
             tone={cen.remaining_cents != null && cen.remaining_cents < 0 ? "danger" : undefined}
             testid="cifra-resta"
           />
           <Cifra
-            label={t("campagna.cens.senzaStima")}
+            label={t("campaign.cens.senzaStima")}
             value={String(cen.without_estimate)}
-            sub={t("campagna.cens.senzaStimaAiuto")}
+            sub={t("campaign.cens.senzaStimaAiuto")}
             tone={cen.without_estimate > 0 ? "flag" : undefined}
             testid="cifra-senza-stima"
           />
@@ -69,7 +69,7 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
         {cen.overdue.length > 0 && (
           <div role="alert" className="flex flex-col gap-1 border-2 border-danger p-3" data-testid="scadenze-superate">
             <h3 className="m-0 text-[14px] font-semibold text-danger">
-              {t("campagna.cens.superate", { count: cen.overdue.length })}
+              {t("campaign.cens.superate", { count: cen.overdue.length })}
             </h3>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]">
               {cen.overdue.map((s) => (
@@ -77,7 +77,7 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
                   <span className="font-medium">
                     {s.group_value
                       ? [s.group_label, s.subgroup_label].filter(Boolean).join(" / ")
-                      : t("campagna.scad.tutti")}
+                      : t("campaign.scad.tutti")}
                   </span>{" "}
                   · {s.phase_label} · {statoScadenza(t, s)}
                 </li>
@@ -86,18 +86,18 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
           </div>
         )}
       </section>
-      <section aria-label={t("campagna.cens.elenco")} className="flex flex-col gap-2">
-        <SectionTitle aside={<span className="text-[12.5px] text-muted">{t("campagna.cens.ordine")}</span>}>
-          {t("campagna.cens.elenco")}
+      <section aria-label={t("campaign.cens.elenco")} className="flex flex-col gap-2">
+        <SectionTitle aside={<span className="text-[12.5px] text-muted">{t("campaign.cens.ordine")}</span>}>
+          {t("campaign.cens.elenco")}
         </SectionTitle>
-        {inGraduatoria.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campagna.cens.vuoto")}</p>}
+        {inGraduatoria.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.cens.vuoto")}</p>}
         <div className={`label hidden px-3 text-muted ${COLONNE}`} aria-hidden="true">
           <span>#</span>
-          <span>{t("campagna.cens.richiesta")}</span>
-          <span>{t("campagna.cens.gruppo")}</span>
-          <span className="text-right">{t("campagna.cens.importo")}</span>
-          <span className="text-right">{t("campagna.cens.cumulato")}</span>
-          <span>{t("campagna.cens.esito")}</span>
+          <span>{t("campaign.cens.richiesta")}</span>
+          <span>{t("campaign.cens.gruppo")}</span>
+          <span className="text-right">{t("campaign.cens.importo")}</span>
+          <span className="text-right">{t("campaign.cens.cumulato")}</span>
+          <span>{t("campaign.cens.esito")}</span>
         </div>
         <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="censimento">
           {inGraduatoria.map((it, i) => (
@@ -106,13 +106,13 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
               {i + 1 === lineaDopo && (
                 <li
                   role="separator"
-                  aria-label={t("campagna.cens.linea", { plafond: moneyExact(cen.envelope_cents) })}
+                  aria-label={t("campaign.cens.linea", { plafond: moneyExact(cen.envelope_cents) })}
                   data-testid="linea-plafond"
                   className="flex items-center gap-3 py-1"
                 >
                   <span className="h-0.5 flex-1 bg-danger" aria-hidden="true" />
                   <span className="text-[12.5px] font-semibold text-danger">
-                    {t("campagna.cens.linea", { plafond: moneyExact(cen.envelope_cents) })}
+                    {t("campaign.cens.linea", { plafond: moneyExact(cen.envelope_cents) })}
                   </span>
                   <span className="h-0.5 flex-1 bg-danger" aria-hidden="true" />
                 </li>
@@ -123,12 +123,12 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
       </section>
       {fuori.length > 0 && (
         <section
-          aria-label={t("campagna.cens.fuori", { count: fuori.length })}
+          aria-label={t("campaign.cens.fuori", { count: fuori.length })}
           className="flex flex-col gap-2"
           data-testid="fuori-graduatoria"
         >
-          <SectionTitle>{t("campagna.cens.fuori", { count: fuori.length })}</SectionTitle>
-          <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campagna.cens.fuoriAiuto")}</p>
+          <SectionTitle>{t("campaign.cens.fuori", { count: fuori.length })}</SectionTitle>
+          <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campaign.cens.fuoriAiuto")}</p>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {fuori.map((it) => (
               <li key={it.id} className="flex flex-wrap gap-x-3 border border-hair p-2 text-[13px]">
@@ -179,10 +179,10 @@ function Riga({ it }: { it: VoceCensimento }) {
   const gruppo = [it.group_label, it.subgroup_label].filter(Boolean).join(" / ");
   const origine =
     it.amount_source === "approved_budget"
-      ? t("campagna.cens.fonteBudget")
+      ? t("campaign.cens.fonteBudget")
       : it.amount_source === "estimate_high"
-        ? t("campagna.cens.fonteStima")
-        : t("campagna.cens.fonteNessuna");
+        ? t("campaign.cens.fonteStima")
+        : t("campaign.cens.fonteNessuna");
   return (
     <li
       data-testid="riga-censimento"
@@ -190,7 +190,7 @@ function Riga({ it }: { it: VoceCensimento }) {
       className={`flex flex-col gap-1.5 border p-3 ${COLONNE} ${it.inside ? "border-hair" : "border-hair bg-hair/20"}`}
     >
       <span className="tabular text-[13px] font-semibold text-muted">
-        <span className="md:hidden">{t("campagna.cens.posizione", { n: it.position })}</span>
+        <span className="md:hidden">{t("campaign.cens.posizione", { n: it.position })}</span>
         <span className="hidden md:inline">{it.position}</span>
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
@@ -201,13 +201,13 @@ function Riga({ it }: { it: VoceCensimento }) {
           <span className="font-medium">{it.title}</span>
           {it.mandatory && (
             <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">
-              {t("campagna.cens.obbligatoria")}
+              {t("campaign.cens.obbligatoria")}
             </span>
           )}
         </span>
         <span className="text-[12px] text-muted">{stateName(it.state)}</span>
       </span>
-      <span className="min-w-0 text-[12.5px] break-words text-muted">{gruppo || t("campagna.cand.senzaGruppo")}</span>
+      <span className="min-w-0 text-[12.5px] break-words text-muted">{gruppo || t("campaign.cand.senzaGruppo")}</span>
       <span className="flex flex-col md:items-end">
         <span className="tabular text-[13.5px] font-medium" title={moneyExact(it.amount_cents)}>
           {it.amount_source === "none" ? "—" : moneyShort(it.amount_cents)}
@@ -217,14 +217,14 @@ function Riga({ it }: { it: VoceCensimento }) {
         </span>
       </span>
       <span className="tabular text-[12.5px] text-muted md:text-right" title={moneyExact(it.cumulative_cents)}>
-        <span className="md:hidden">{t("campagna.cens.cumulatoDi", { value: moneyShort(it.cumulative_cents) })}</span>
+        <span className="md:hidden">{t("campaign.cens.cumulatoDi", { value: moneyShort(it.cumulative_cents) })}</span>
         <span className="hidden md:inline">{moneyShort(it.cumulative_cents)}</span>
       </span>
       <span>
         <span
           className={`inline-block border px-1.5 text-[11.5px] font-semibold ${it.inside ? "border-accent text-accent" : "border-danger text-danger"}`}
         >
-          {it.inside ? t("campagna.cens.dentroTag") : t("campagna.cens.oltreTag")}
+          {it.inside ? t("campaign.cens.dentroTag") : t("campaign.cens.oltreTag")}
         </span>
       </span>
     </li>

@@ -62,13 +62,13 @@ export function BriefEntry(props: BriefProps) {
         <div>
           <h3 className="m-0 text-[16px] font-bold">
             {props.project
-              ? t(props.project.ref ? "lavoro.br.p.attach" : "lavoro.br.p.project")
+              ? t(props.project.ref ? "work.br.p.attach" : "work.br.p.project")
               : props.analysis
-                ? t("lavoro.br.analysis")
-                : t("lavoro.br.entry")}
+                ? t("work.br.analysis")
+                : t("work.br.entry")}
           </h3>
           <p className="mt-1 mb-0 text-muted">
-            {props.project ? t("lavoro.br.p.introP") : props.analysis ? t("lavoro.br.introA") : t("lavoro.br.intro")}
+            {props.project ? t("work.br.p.introP") : props.analysis ? t("work.br.introA") : t("work.br.intro")}
           </p>
         </div>
         <button
@@ -80,11 +80,11 @@ export function BriefEntry(props: BriefProps) {
             props.project?.onToggle?.(!open);
           }}
         >
-          {open ? t("lavoro.br.close") : t("lavoro.br.open")}
+          {open ? t("work.br.close") : t("work.br.open")}
         </button>
       </div>
       {open && (
-        <Suspense fallback={<p role="status">{t("lavoro.br.busy")}</p>}>
+        <Suspense fallback={<p role="status">{t("work.br.busy")}</p>}>
           <Panel
             key={context}
             {...props}

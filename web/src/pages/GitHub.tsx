@@ -34,25 +34,25 @@ import { fmtNumber, fmtTime } from "../i18n/format";
 export type GitHubTab = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
 export const GITHUB_TABS: GitHubTab[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 const TAB_LABELS: Record<GitHubTab, Key> = {
-  integrazioni: "altro.github.tab.integrazioni",
-  repository: "altro.github.tab.repository",
-  profili: "altro.github.tab.profili",
-  sincronizzazioni: "altro.github.tab.sincronizzazioni",
+  integrazioni: "github.tab.integrazioni",
+  repository: "github.tab.repository",
+  profili: "github.tab.profili",
+  sincronizzazioni: "github.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/configurazione/integrazioni/github";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  running: { label: "altro.github.sync.running", tone: "muted" },
-  ok: { label: "altro.github.sync.ok", tone: "ok" },
-  partial: { label: "altro.github.sync.partial", tone: "flag" },
-  error: { label: "altro.github.sync.error", tone: "danger" },
-  rate_limited: { label: "altro.github.sync.rate_limited", tone: "flag" },
+  running: { label: "github.sync.running", tone: "muted" },
+  ok: { label: "github.sync.ok", tone: "ok" },
+  partial: { label: "github.sync.partial", tone: "flag" },
+  error: { label: "github.sync.error", tone: "danger" },
+  rate_limited: { label: "github.sync.rate_limited", tone: "flag" },
 };
 const TRIGGER: Record<Run["trigger"], Key> = {
-  schedule: "altro.github.trigger.schedule",
-  manual: "altro.github.trigger.manual",
-  webhook: "altro.github.trigger.webhook",
+  schedule: "github.trigger.schedule",
+  manual: "github.trigger.manual",
+  webhook: "github.trigger.webhook",
 };
 
 type Search = { tab?: GitHubTab; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string };
@@ -78,8 +78,8 @@ export function GitHubPage({
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("altro.github.path")} title="GitHub" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("altro.github.needAdmin")}</p>
+        <PageHeader path={t("github.path")} title="GitHub" /* i18n-ok: nome del prodotto */ />
+        <p className="px-4 text-muted md:px-7">{t("github.needAdmin")}</p>
       </>
     );
   }
@@ -88,12 +88,12 @@ export function GitHubPage({
   return (
     <>
       <PageHeader
-        path={t("altro.github.path")}
+        path={t("github.path")}
         title="GitHub" /* i18n-ok: nome del prodotto */
         actions={
           tab === "integrazioni" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
-              {t("altro.github.newIntegration")}
+              {t("github.newIntegration")}
             </button>
           ) : undefined
         }
@@ -101,7 +101,7 @@ export function GitHubPage({
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("altro.github.sections")}
+          aria-label={t("github.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {GITHUB_TABS.map((k) => (
@@ -120,7 +120,7 @@ export function GitHubPage({
       </TabRail>
       {list.data && !list.data.storing && (
         <p className="mx-4 mt-4 max-w-[760px] border-l-2 border-flag pl-3 text-[13px] md:mx-7">
-          {t("altro.github.notStoring")}
+          {t("github.notStoring")}
         </p>
       )}
       <AppReturnNotice
@@ -136,11 +136,11 @@ export function GitHubPage({
       {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
-            k="altro.github.noIntegrationYet"
+            k="github.noIntegrationYet"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
-                  {t("altro.github.tab.integrazioni")}
+                  {t("github.tab.integrazioni")}
                 </Link>
               ),
             }}
@@ -178,7 +178,7 @@ function IntegrationPicker({
     <div className="flex flex-col gap-4 px-4 py-5 md:px-7">
       {items.length > 1 && (
         <label className="flex max-w-[420px] flex-col gap-1.5">
-          <span className="label">{t("altro.github.integration")}</span>
+          <span className="label">{t("github.integration")}</span>
           <Select className="field" value={current.id} onChange={(e) => onPick(e.target.value)}>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
@@ -195,7 +195,7 @@ function IntegrationPicker({
 
 function SyncTag({ status }: { status: SyncStatus | null }) {
   const t = useT();
-  if (!status) return <Tag>{t("altro.github.neverSynced")}</Tag>;
+  if (!status) return <Tag>{t("github.neverSynced")}</Tag>;
   const s = SYNC[status];
   return <Tag tone={s.tone}>{t(s.label)}</Tag>;
 }
@@ -205,7 +205,7 @@ function rateText(
   r: { remaining: number; limit: number; reset: string } | null | undefined,
 ) {
   if (!r) return "—";
-  return t("altro.github.rate", {
+  return t("github.rate", {
     remaining: fmtNumber(r.remaining),
     limit: fmtNumber(r.limit),
     time: fmtTime(r.reset, { hour: "2-digit", minute: "2-digit" }),
@@ -237,12 +237,12 @@ function IntegrationsTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.github.intro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("github.intro")}</p>
         {secret && (
           <CopyBox
-            title={t("altro.github.secretTitle")}
+            title={t("github.secretTitle")}
             value={secret}
-            note={t("altro.github.secretNote")}
+            note={t("github.secretNote")}
             onDone={() => setSecret(null)}
           />
         )}
@@ -255,15 +255,15 @@ function IntegrationsTab({
                 onClick={() => onSelect(i.id)}
               >
                 <span className="font-medium hover:underline">{i.name}</span>
-                {!i.active && <Tag>{t("altro.github.inactive")}</Tag>}
+                {!i.active && <Tag>{t("github.inactive")}</Tag>}
                 <SyncTag status={i.sync.last_status} />
                 {i.repositories.suggested > 0 && (
-                  <Tag tone="accent">{t("altro.github.toLink", { count: i.repositories.suggested })}</Tag>
+                  <Tag tone="accent">{t("github.toLink", { count: i.repositories.suggested })}</Tag>
                 )}
                 <span className="ml-auto text-[12px] text-muted">
                   {i.sync.last_finished_at
-                    ? t("altro.github.lastRead", { when: ago(i.sync.last_finished_at) })
-                    : t("altro.github.neverRead")}
+                    ? t("github.lastRead", { when: ago(i.sync.last_finished_at) })
+                    : t("github.neverRead")}
                 </span>
               </button>
               <span
@@ -273,24 +273,24 @@ function IntegrationsTab({
                 {i.config.base_url} · {i.config.owners.join(", ")}
               </span>
               <span className="block text-[12px] text-muted tabular">
-                {t("altro.github.summary", {
-                  auth: i.config.auth_mode === "app" ? t("altro.github.authApp") : t("altro.github.authToken"),
+                {t("github.summary", {
+                  auth: i.config.auth_mode === "app" ? t("github.authApp") : t("github.authToken"),
                   confirmed: i.repositories.confirmed,
                   total: i.repositories.total,
                 })}
                 {i.profile_name && (
-                  <> · {t("altro.github.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
+                  <> · {t("github.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
                 )}
               </span>
             </li>
           ))}
-          {data.items.length === 0 && <li className="py-8 text-muted">{t("altro.github.noIntegrations")}</li>}
+          {data.items.length === 0 && <li className="py-8 text-muted">{t("github.noIntegrations")}</li>}
         </ul>
         <AppHelp />
       </div>
       {selected && (
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
-          <SidePanel label={t("altro.github.panelLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("github.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
               <div className="flex flex-col gap-6">
                 <AppWizard />
@@ -310,7 +310,7 @@ function IntegrationsTab({
                 onDeleted={() => onSelect(undefined)}
               />
             ) : (
-              <p className="text-muted">{t("altro.github.notFound")}</p>
+              <p className="text-muted">{t("github.notFound")}</p>
             )}
           </SidePanel>
         </div>
@@ -323,19 +323,19 @@ function AppHelp() {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("altro.github.appHelpTitle")}</SectionTitle>
+      <SectionTitle>{t("github.appHelpTitle")}</SectionTitle>
       <p className="m-0">
         <Trans
-          k="altro.github.appHelp"
+          k="github.appHelp"
           slots={{
-            new: <strong>{t("altro.github.newIntegration")}</strong>,
+            new: <strong>{t("github.newIntegration")}</strong>,
             create: <strong>{t("github.app.wizard.go")}</strong>,
           }}
         />
       </p>
-      <p className="m-0">{t("altro.github.appHelpActions")}</p>
-      <p className="m-0 text-muted">{t("altro.github.appHelpManual")}</p>
-      <p className="m-0 text-muted">{t("altro.github.appHelpGuide")}</p>
+      <p className="m-0">{t("github.appHelpActions")}</p>
+      <p className="m-0 text-muted">{t("github.appHelpManual")}</p>
+      <p className="m-0 text-muted">{t("github.appHelpGuide")}</p>
     </section>
   );
 }
@@ -428,9 +428,9 @@ function IntegrationForm({
         save.mutate();
       }}
     >
-      {!it && <SectionTitle>{t("altro.github.newIntegration")}</SectionTitle>}
+      {!it && <SectionTitle>{t("github.newIntegration")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.name")}</span>
+        <span className="label">{t("github.name")}</span>
         <input
           className="field"
           required
@@ -441,7 +441,7 @@ function IntegrationForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.baseUrl")}</span>
+        <span className="label">{t("github.baseUrl")}</span>
         <input
           className="field font-mono"
           required
@@ -449,28 +449,28 @@ function IntegrationForm({
           aria-invalid={bad("base_url")}
           onChange={(e) => setBaseURL(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.github.baseUrlHelp")}</span>
+        <span className="text-[12px] text-muted">{t("github.baseUrlHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.owners")}</span>
+        <span className="label">{t("github.owners")}</span>
         <input
           className="field font-mono"
           required
-          placeholder={t("altro.github.ownersPh")}
+          placeholder={t("github.ownersPh")}
           value={owners}
           aria-invalid={bad("owners")}
           onChange={(e) => setOwners(e.target.value)}
         />
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("altro.github.authLabel")}</legend>
+        <legend className="label mb-1.5 p-0">{t("github.authLabel")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="mode" checked={mode === "app"} onChange={() => setMode("app")} />{" "}
-          {t("altro.github.authAppRec")}
+          {t("github.authAppRec")}
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="mode" checked={mode === "token"} onChange={() => setMode("token")} />{" "}
-          {t("altro.github.authTokenTest")}
+          {t("github.authTokenTest")}
         </label>
       </fieldset>
       {mode === "app" ? (
@@ -498,10 +498,10 @@ function IntegrationForm({
             </label>
           </div>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.github.privateKey")}</span>
+            <span className="label">{t("github.privateKey")}</span>
             <textarea
               className="field min-h-20 font-mono text-[12px]"
-              placeholder={it?.has_private_key ? t("altro.github.keySaved") : "-----BEGIN RSA PRIVATE KEY-----"}
+              placeholder={it?.has_private_key ? t("github.keySaved") : "-----BEGIN RSA PRIVATE KEY-----"}
               value={key}
               aria-invalid={bad("private_key")}
               onChange={(e) => setKey(e.target.value)}
@@ -510,12 +510,12 @@ function IntegrationForm({
         </>
       ) : (
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("altro.github.token")}</span>
+          <span className="label">{t("github.token")}</span>
           <input
             className="field font-mono"
             type="password"
             autoComplete="off"
-            placeholder={it?.has_token ? t("altro.github.savedKeep") : t("altro.github.tokenPh")}
+            placeholder={it?.has_token ? t("github.savedKeep") : t("github.tokenPh")}
             value={token}
             aria-invalid={bad("token")}
             onChange={(e) => setToken(e.target.value)}
@@ -523,14 +523,14 @@ function IntegrationForm({
         </label>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.profile")}</span>
+        <span className="label">{t("github.profile")}</span>
         <Select
           className="field"
           value={profileID}
           aria-invalid={bad("profile_id")}
           onChange={(e) => setProfileID(e.target.value)}
         >
-          <option value="">{t("altro.github.noProfile")}</option>
+          <option value="">{t("github.noProfile")}</option>
           {(profiles.data?.items ?? []).map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} (v{p.version})
@@ -539,19 +539,19 @@ function IntegrationForm({
         </Select>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.gitops")}</span>
+        <span className="label">{t("github.gitops")}</span>
         <textarea
           className="field min-h-12 font-mono text-[12px]"
-          placeholder={t("altro.github.gitopsPh")}
+          placeholder={t("github.gitopsPh")}
           value={gitops}
           aria-invalid={bad("gitops_repositories")}
           onChange={(e) => setGitops(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.github.gitopsHelp")}</span>
+        <span className="text-[12px] text-muted">{t("github.gitopsHelp")}</span>
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.github.interval")}</span>
+          <span className="label">{t("github.interval")}</span>
           <input
             className="field tabular"
             type="number"
@@ -563,20 +563,20 @@ function IntegrationForm({
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.github.verdict")}</span>
+          <span className="label">{t("github.verdict")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.github.verdictPh")}
+            placeholder={t("github.verdictPh")}
             value={verdict}
             onChange={(e) => setVerdict(e.target.value)}
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.github.env")}</span>
+          <span className="label">{t("github.env")}</span>
           <input
             className="field font-mono"
-            placeholder={t("ambienti.pubblicata.campo_vuoto")}
-            title={t("ambienti.pubblicata.campo_aiuto")}
+            placeholder={t("environments.pubblicata.campo_vuoto")}
+            title={t("environments.pubblicata.campo_aiuto")}
             value={env}
             aria-invalid={bad("release_environment")}
             onChange={(e) => setEnv(e.target.value)}
@@ -584,7 +584,7 @@ function IntegrationForm({
         </label>
       </div>
       <details className="flex flex-col gap-3">
-        <summary className="cursor-pointer text-muted">{t("altro.github.advanced")}</summary>
+        <summary className="cursor-pointer text-muted">{t("github.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex items-start gap-2">
             <input
@@ -595,18 +595,14 @@ function IntegrationForm({
               onChange={(e) => setPriv(e.target.checked)}
             />
             <span>
-              {t("altro.github.internalNet")}
+              {t("github.internalNet")}
               <span className="block text-[12px] text-muted">
-                {data.dev
-                  ? t("altro.github.devMode")
-                  : data.allow_private
-                    ? t("altro.github.allowPriv")
-                    : t("altro.github.noPriv")}
+                {data.dev ? t("github.devMode") : data.allow_private ? t("github.allowPriv") : t("github.noPriv")}
               </span>
             </span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.github.ca")}</span>
+            <span className="label">{t("github.ca")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
               placeholder="-----BEGIN CERTIFICATE-----"
@@ -616,12 +612,12 @@ function IntegrationForm({
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.github.hook")}</span>
+            <span className="label">{t("github.hook")}</span>
             <input
               className="field font-mono"
               type="password"
               autoComplete="off"
-              placeholder={it?.has_webhook_secret ? t("altro.github.savedKeep") : t("altro.github.hookPh")}
+              placeholder={it?.has_webhook_secret ? t("github.savedKeep") : t("github.hookPh")}
               value={hook}
               aria-invalid={bad("webhook_secret")}
               onChange={(e) => setHook(e.target.value)}
@@ -629,33 +625,33 @@ function IntegrationForm({
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
-            {t("altro.github.archived")}
+            {t("github.archived")}
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("aggiornamenti.robot.authors")}</span>
+            <span className="label">{t("updates.robot.authors")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
-              placeholder={t("aggiornamenti.robot.authorsPh")}
+              placeholder={t("updates.robot.authorsPh")}
               value={authors}
               aria-invalid={bad("update_authors")}
               onChange={(e) => setAuthors(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("aggiornamenti.robot.authorsHelp")}</span>
+            <span className="text-[12px] text-muted">{t("updates.robot.authorsHelp")}</span>
           </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
-        {t("altro.github.auth.active")}
+        {t("github.auth.active")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {it ? t("altro.github.save") : t("altro.github.create")}
+          {it ? t("github.save") : t("github.create")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("altro.github.cancel")}
+            {t("github.cancel")}
           </button>
         )}
       </div>
@@ -698,18 +694,18 @@ function IntegrationPanel({
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{it.name}</h2>
         <span className="text-[12px] text-muted">
-          {t("altro.github.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
+          {t("github.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? t("altro.github.testing") : t("altro.github.test")}
+          {test.isPending ? t("github.testing") : t("github.test")}
         </button>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integrazione: it.id }}>
-          {t("altro.github.tab.repository")}
+          {t("github.tab.repository")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
-          {t("altro.github.tab.sincronizzazioni")}
+          {t("github.tab.sincronizzazioni")}
         </Link>
       </div>
       {result && (
@@ -733,37 +729,37 @@ function IntegrationPanel({
       <MutError errors={[test.error, secret.error, del.error]} />
       <ReadAppStatus it={it} />
       <dl className="m-0">
-        <KV label={t("altro.github.secrets")}>
+        <KV label={t("github.secrets")}>
           {it.config.auth_mode === "app"
             ? it.has_private_key
-              ? t("altro.github.keyOk")
-              : t("altro.github.keyMissing")
+              ? t("github.keyOk")
+              : t("github.keyMissing")
             : it.has_token
-              ? t("altro.github.tokOk")
-              : t("altro.github.tokMissing")}
+              ? t("github.tokOk")
+              : t("github.tokMissing")}
         </KV>
         <KV label="Webhook">
           <span className="block break-all font-mono text-[12px]">{webhookURL}</span>
           <span className="text-[12px] text-muted">
-            {it.has_webhook_secret ? t("altro.github.secretSet") : t("altro.github.noSecret")}
+            {it.has_webhook_secret ? t("github.secretSet") : t("github.noSecret")}
           </span>
         </KV>
-        <KV label={t("altro.github.lastReadLabel")}>
+        <KV label={t("github.lastReadLabel")}>
           <SyncTag status={it.sync.last_status} /> {it.sync.last_finished_at && dateTime(it.sync.last_finished_at)}
           {it.sync.last_error && <span className="block text-[12px] text-danger">{it.sync.last_error}</span>}
         </KV>
-        <KV label={t("altro.github.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("github.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <ConfirmButton
-          label={it.has_webhook_secret ? t("altro.github.newSecret") : t("altro.github.genSecret")}
-          confirm={it.has_webhook_secret ? t("altro.github.replaceSecret") : t("altro.github.generate")}
+          label={it.has_webhook_secret ? t("github.newSecret") : t("github.genSecret")}
+          confirm={it.has_webhook_secret ? t("github.replaceSecret") : t("github.generate")}
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
         <ConfirmButton
-          label={t("altro.github.delete")}
-          confirm={t("altro.github.deleteIntegration")}
+          label={t("github.delete")}
+          confirm={t("github.deleteIntegration")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -780,10 +776,10 @@ function IntegrationPanel({
 // ---------------------------------------------------------------------
 
 const REPO_STATUS: Record<Repository["status"], { label: Key; tone: "ok" | "accent" | "muted" | "fg" }> = {
-  confirmed: { label: "altro.github.status.confirmed", tone: "ok" },
-  suggested: { label: "altro.github.status.suggested", tone: "accent" },
-  none: { label: "altro.github.status.none", tone: "fg" },
-  ignored: { label: "altro.github.status.ignored", tone: "muted" },
+  confirmed: { label: "github.status.confirmed", tone: "ok" },
+  suggested: { label: "github.status.suggested", tone: "accent" },
+  none: { label: "github.status.none", tone: "fg" },
+  ignored: { label: "github.status.ignored", tone: "muted" },
 };
 
 function ReposTab({ it }: { it: Integration }) {
@@ -811,14 +807,14 @@ function ReposTab({ it }: { it: Integration }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary py-1.5" disabled={discover.isPending} onClick={() => discover.mutate()}>
-          {discover.isPending ? t("altro.github.reading") : t("altro.github.discover")}
+          {discover.isPending ? t("github.reading") : t("github.discover")}
         </button>
         <button
           className="btn py-1.5"
           disabled={accept.isPending || chosen.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("altro.github.confirmChosen", { count: chosen.length })}
+          {t("github.confirmChosen", { count: chosen.length })}
         </button>
         {suggested.length > 0 && (
           <button
@@ -826,30 +822,30 @@ function ReposTab({ it }: { it: Integration }) {
             className="text-[12px] text-accent underline"
             onClick={() => setChosen(suggested.map((r) => r.id))}
           >
-            {t("altro.github.chooseAll")}
+            {t("github.chooseAll")}
           </button>
         )}
         <Select
           className="field ml-auto w-auto"
-          aria-label={t("altro.github.filter")}
+          aria-label={t("github.filter")}
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
         >
-          <option value="tutti">{t("altro.github.f.all")}</option>
-          <option value="suggested">{t("altro.github.f.suggested")}</option>
-          <option value="none">{t("altro.github.f.none")}</option>
-          <option value="confirmed">{t("altro.github.f.confirmed")}</option>
-          <option value="ignored">{t("altro.github.f.ignored")}</option>
+          <option value="tutti">{t("github.f.all")}</option>
+          <option value="suggested">{t("github.f.suggested")}</option>
+          <option value="none">{t("github.f.none")}</option>
+          <option value="confirmed">{t("github.f.confirmed")}</option>
+          <option value="ignored">{t("github.f.ignored")}</option>
         </Select>
       </div>
       {discover.data && (
         <p role="status" className="m-0 text-[13px] text-muted">
-          {t("altro.github.discovered", {
+          {t("github.discovered", {
             found: discover.data.found,
             new: discover.data.new,
             suggested: discover.data.suggested,
           })}
-          {discover.data.missing > 0 && t("altro.github.discoveredMissing", { missing: discover.data.missing })}.
+          {discover.data.missing > 0 && t("github.discoveredMissing", { missing: discover.data.missing })}.
         </p>
       )}
       {discover.data?.tag_questions && (
@@ -860,7 +856,7 @@ function ReposTab({ it }: { it: Integration }) {
         />
       )}
       <MutError errors={[discover.error, accept.error, repos.error]} />
-      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.github.reposNote")}</p>
+      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("github.reposNote")}</p>
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((r) => (
           <RepoRow
@@ -876,7 +872,7 @@ function ReposTab({ it }: { it: Integration }) {
             onChanged={refresh}
           />
         ))}
-        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("altro.github.noRepos")}</li>}
+        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("github.noRepos")}</li>}
       </ul>
     </div>
   );
@@ -917,7 +913,7 @@ function RepoRow({
         {r.status === "suggested" && (
           <input
             type="checkbox"
-            aria-label={t("altro.github.choose", { name: r.full_name })}
+            aria-label={t("github.choose", { name: r.full_name })}
             checked={checked}
             onChange={(e) => onCheck(e.target.checked)}
           />
@@ -926,22 +922,22 @@ function RepoRow({
           {r.full_name}
         </a>
         <Tag tone={st.tone}>{t(st.label)}</Tag>
-        {r.archived && <Tag>{t("altro.github.archivedTag")}</Tag>}
-        {r.missing && <Tag tone="flag">{t("altro.github.missingTag")}</Tag>}
+        {r.archived && <Tag>{t("github.archivedTag")}</Tag>}
+        {r.missing && <Tag tone="flag">{t("github.missingTag")}</Tag>}
         {r.last_error && (
           <Tag tone="danger" title={r.last_error}>
-            {t("altro.github.errorTag")}
+            {t("github.errorTag")}
           </Tag>
         )}
         <span className="ml-auto text-[12px] text-muted">
-          {r.last_synced_at ? t("altro.github.readAgo", { when: ago(r.last_synced_at) }) : ""}
+          {r.last_synced_at ? t("github.readAgo", { when: ago(r.last_synced_at) }) : ""}
         </span>
       </div>
       {r.description && <span className="text-[12.5px] text-muted">{r.description}</span>}
       {r.status === "confirmed" && r.application && (
         <span className="text-[13px]">
           <Trans
-            k="altro.github.confirmedLine"
+            k="github.confirmedLine"
             slots={{
               name: <span className="font-medium">{r.application.name}</span>,
               code: (
@@ -955,7 +951,7 @@ function RepoRow({
       {r.status === "suggested" && r.suggestion && (
         <span className="text-[13px]">
           <Trans
-            k="altro.github.suggestionLine"
+            k="github.suggestionLine"
             slots={{
               name: <span className="font-medium">{r.suggestion.application.name}</span>,
               score: (
@@ -972,9 +968,9 @@ function RepoRow({
       {r.status !== "confirmed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-            <span className="label">{t("altro.github.application")}</span>
+            <span className="label">{t("github.application")}</span>
             <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="">{t("altro.github.pick")}</option>
+              <option value="">{t("github.pick")}</option>
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
@@ -983,7 +979,7 @@ function RepoRow({
             </Select>
           </label>
           <label className="flex min-w-[140px] flex-[1_1_160px] flex-col gap-1">
-            <span className="label">{t("altro.github.service")}</span>
+            <span className="label">{t("github.service")}</span>
             <input className="field font-mono" value={svc} onChange={(e) => setSvc(e.target.value)} />
           </label>
           <button
@@ -991,15 +987,15 @@ function RepoRow({
             disabled={!app || map.isPending}
             onClick={() => map.mutate("confirmed")}
           >
-            {t("altro.github.link")}
+            {t("github.link")}
           </button>
           {r.status !== "ignored" ? (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("ignored")}>
-              {t("altro.github.ignore")}
+              {t("github.ignore")}
             </button>
           ) : (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("none")}>
-              {t("altro.github.resume")}
+              {t("github.resume")}
             </button>
           )}
         </div>
@@ -1015,8 +1011,8 @@ function RepoRow({
               onChange={(e) => bare.mutate(e.target.checked)}
             />
             <span>
-              {t("altro.github.bareTags")}
-              <span className="block text-[12px] text-muted">{t("altro.github.bareTagsHint")}</span>
+              {t("github.bareTags")}
+              <span className="block text-[12px] text-muted">{t("github.bareTagsHint")}</span>
             </span>
           </label>
           <div>
@@ -1026,7 +1022,7 @@ function RepoRow({
               disabled={map.isPending}
               onClick={() => map.mutate("none")}
             >
-              {t("altro.github.unlink")}
+              {t("github.unlink")}
             </button>
           </div>
         </div>
@@ -1059,28 +1055,24 @@ function SyncTab({ it }: { it: Integration }) {
   return (
     <div className="flex flex-col gap-5">
       <dl className="m-0 max-w-[760px]">
-        <KV label={t("altro.github.state")}>
+        <KV label={t("github.state")}>
           <SyncTag status={it.sync.running ? "running" : it.sync.last_status} />{" "}
           {it.sync.last_finished_at && (
-            <span className="text-muted">
-              {t("altro.github.lastShort", { when: dateTime(it.sync.last_finished_at) })}
-            </span>
+            <span className="text-muted">{t("github.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
           )}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
           )}
         </KV>
-        <KV label={t("altro.github.next")}>
+        <KV label={t("github.next")}>
           {it.active
             ? it.sync.next_run_at
               ? dateTime(it.sync.next_run_at)
-              : t("altro.github.withinMinute")
-            : t("altro.github.deactivated")}
+              : t("github.withinMinute")
+            : t("github.deactivated")}
         </KV>
-        <KV label={t("altro.github.intervalLabel")}>
-          {t("altro.github.everyMinutes", { count: it.config.interval_minutes })}
-        </KV>
-        <KV label={t("altro.github.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("github.intervalLabel")}>{t("github.everyMinutes", { count: it.config.interval_minutes })}</KV>
+        <KV label={t("github.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <button
@@ -1088,11 +1080,11 @@ function SyncTab({ it }: { it: Integration }) {
           disabled={sync.isPending || it.sync.running || !it.active}
           onClick={() => sync.mutate(false)}
         >
-          {t("altro.github.syncNow")}
+          {t("github.syncNow")}
         </button>
         <ConfirmButton
-          label={t("altro.github.rereadAll")}
-          confirm={t("altro.github.rereadConfirm")}
+          label={t("github.rereadAll")}
+          confirm={t("github.rereadConfirm")}
           pending={sync.isPending}
           disabled={it.sync.running || !it.active}
           onConfirm={() => sync.mutate(true)}
@@ -1103,13 +1095,13 @@ function SyncTab({ it }: { it: Integration }) {
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{runs.data?.items.length ?? 0}</span>}
         >
-          {t("altro.github.latest")}
+          {t("github.latest")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {(runs.data?.items ?? []).map((r) => (
             <RunRow key={r.id} r={r} />
           ))}
-          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("altro.github.noRuns")}</li>}
+          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("github.noRuns")}</li>}
         </ul>
       </section>
     </div>
@@ -1130,7 +1122,7 @@ function RunRow({ r }: { r: Run }) {
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(r.started_at)}</span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {t("altro.github.statsLine", {
+        {t("github.statsLine", {
           repositories: s.repositories,
           releases: s.releases,
           sboms: s.sboms,
@@ -1140,7 +1132,7 @@ function RunRow({ r }: { r: Run }) {
           requests: s.requests,
           seconds: fmtNumber(s.duration_ms / 1000, { maximumFractionDigits: 1 }),
         })}
-        {s.profile_version ? <> · {t("altro.github.profileVersion", { version: s.profile_version })}</> : null}
+        {s.profile_version ? <> · {t("github.profileVersion", { version: s.profile_version })}</> : null}
       </span>
       {r.error && <span className="break-words text-[12px] text-danger">{r.error}</span>}
       {notes > 0 && (
@@ -1150,7 +1142,7 @@ function RunRow({ r }: { r: Run }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("altro.github.hideDetails") : t("altro.github.notes", { count: notes })}
+          {open ? t("github.hideDetails") : t("github.notes", { count: notes })}
         </button>
       )}
       {open && (
@@ -1209,13 +1201,11 @@ function ProfilesTab({
       const r = await githubApi.importProfile(doc);
       qc.invalidateQueries({ queryKey: ["gh-profiles"] });
       setImported(
-        r.created
-          ? t("altro.github.imported", { key: r.key })
-          : t("altro.github.updated", { key: r.key, version: r.version }),
+        r.created ? t("github.imported", { key: r.key }) : t("github.updated", { key: r.key, version: r.version }),
       );
       onSelect(r.id);
     } catch (e) {
-      setImportErr(e instanceof SyntaxError ? new ApiError(400, "json", t("altro.github.badFile")) : e);
+      setImportErr(e instanceof SyntaxError ? new ApiError(400, "json", t("github.badFile")) : e);
     }
   }
   const items = list.data?.items ?? [];
@@ -1223,10 +1213,10 @@ function ProfilesTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.github.profilesIntro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("github.profilesIntro")}</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-            <span className="label">{t("altro.github.newFromPreset")}</span>
+            <span className="label">{t("github.newFromPreset")}</span>
             <Select className="field" value={preset} onChange={(e) => setPreset(e.target.value)}>
               {presets.map((p) => (
                 <option key={p.key} value={p.key}>
@@ -1240,10 +1230,10 @@ function ProfilesTab({
             disabled={!preset || create.isPending}
             onClick={() => create.mutate()}
           >
-            {t("altro.github.createProfile")}
+            {t("github.createProfile")}
           </button>
           <label className="btn py-1.5">
-            {t("altro.github.importJson")}
+            {t("github.importJson")}
             <input
               type="file"
               accept="application/json,.json"
@@ -1279,19 +1269,17 @@ function ProfilesTab({
                 <span className="font-mono text-[11.5px] text-muted">{p.key}</span>
                 <Tag tone="fg">v{p.version}</Tag>
                 <span className="ml-auto text-[12px] text-muted">
-                  {p.used_by.length
-                    ? t("altro.github.usedBy", { names: p.used_by.join(", ") })
-                    : t("altro.github.unused")}
+                  {p.used_by.length ? t("github.usedBy", { names: p.used_by.join(", ") }) : t("github.unused")}
                 </span>
               </button>
             </li>
           ))}
-          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("altro.github.noProfiles")}</li>}
+          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("github.noProfiles")}</li>}
         </ul>
       </div>
       {prof && (
         <div className="flex min-w-0 flex-[1_1_520px]">
-          <SidePanel label={t("altro.github.editorLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("github.editorLabel")} onClose={() => onSelect(undefined)}>
             <ProfileEditor
               key={prof.id + prof.version}
               p={prof}
@@ -1360,18 +1348,18 @@ function ProfileEditor({
         <h2 className="m-0 text-[22px] font-bold">{p.name}</h2>
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.github.versionLine"
-            params={{ version: p.version, origin: p.preset ? t("altro.github.fromPreset") : t("altro.github.custom") }}
+            k="github.versionLine"
+            params={{ version: p.version, origin: p.preset ? t("github.fromPreset") : t("github.custom") }}
             slots={{ key: <span className="font-mono">{p.key}</span> }}
           />
         </span>
       </div>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.name")}</span>
+        <span className="label">{t("github.name")}</span>
         <input className="field" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.description")}</span>
+        <span className="label">{t("github.description")}</span>
         <textarea
           className="field min-h-12"
           maxLength={2000}
@@ -1380,7 +1368,7 @@ function ProfileEditor({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.definition")}</span>
+        <span className="label">{t("github.definition")}</span>
         <textarea
           className="field min-h-[360px] font-mono text-[12px] leading-[1.45]"
           spellCheck={false}
@@ -1393,7 +1381,7 @@ function ProfileEditor({
         />
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.github.pathsHelp"
+            k="github.pathsHelp"
             slots={{
               a: <span className="font-mono">release.digest</span>, // i18n-ok: nome tecnico
               b: <span className="font-mono">checks[0].name</span>, // i18n-ok: nome tecnico
@@ -1405,29 +1393,29 @@ function ProfileEditor({
       </label>
       {!parsed.ok && (
         <p role="alert" className="m-0 text-danger">
-          {t("altro.github.invalidJson", { error: parsed.error })}
+          {t("github.invalidJson", { error: parsed.error })}
         </p>
       )}
       {problems && problems.length === 0 && (
         <p role="status" className="m-0 text-ok">
-          {t("altro.github.valid")}
+          {t("github.valid")}
         </p>
       )}
       {problems && problems.length > 0 && (
         <ul role="alert" className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger pl-3 text-[12.5px]">
           {problems.map((x) => (
             <li key={x.path + x.message}>
-              <span className="font-mono">{x.path || t("altro.github.profileFallback")}</span>: {x.message}
+              <span className="font-mono">{x.path || t("github.profileFallback")}</span>: {x.message}
             </li>
           ))}
         </ul>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.github.versionNote")}</span>
+        <span className="label">{t("github.versionNote")}</span>
         <input
           className="field"
           maxLength={500}
-          placeholder={t("altro.github.notePh")}
+          placeholder={t("github.notePh")}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -1438,28 +1426,28 @@ function ProfileEditor({
           disabled={!parsed.ok || save.isPending}
           onClick={() => save.mutate()}
         >
-          {dirty ? t("altro.github.saveNew") : t("altro.github.save")}
+          {dirty ? t("github.saveNew") : t("github.save")}
         </button>
         <button className="btn py-1.5" disabled={!parsed.ok || validate.isPending} onClick={() => validate.mutate()}>
-          {t("altro.github.validate")}
+          {t("github.validate")}
         </button>
         <a className="btn py-1.5 no-underline" href={githubApi.exportURL(p.id)} download>
-          {t("altro.github.export")}
+          {t("github.export")}
         </a>
         <ConfirmButton
-          label={t("altro.github.delete")}
-          confirm={t("altro.github.deleteProfile")}
+          label={t("github.delete")}
+          confirm={t("github.deleteProfile")}
           danger
           pending={del.isPending}
           disabled={p.used_by.length > 0}
-          title={p.used_by.length ? t("altro.github.usedTitle") : undefined}
+          title={p.used_by.length ? t("github.usedTitle") : undefined}
           onConfirm={() => del.mutate()}
         />
       </div>
       <MutError errors={[save.error, validate.error, del.error]} />
       <PreviewBox integrations={integrations} definition={parsed.ok ? parsed.value : null} />
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("altro.github.versions")}</SectionTitle>
+        <SectionTitle>{t("github.versions")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0 text-[12.5px]">
           {(detail.data?.versions ?? []).map((v) => (
             <li key={v.version} className="flex flex-wrap gap-x-2 border-b border-hair py-1.5">
@@ -1489,16 +1477,16 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
     if (!repo && options.length) setRepo((options.find((r) => r.status === "confirmed") ?? options[0]).full_name);
   }, [repo, options]);
   if (!integrations.length) {
-    return <p className="m-0 text-[12.5px] text-muted">{t("altro.github.needIntegration")}</p>;
+    return <p className="m-0 text-[12.5px] text-muted">{t("github.needIntegration")}</p>;
   }
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("altro.github.tryTitle")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.github.tryHelp")}</p>
+      <SectionTitle>{t("github.tryTitle")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("github.tryHelp")}</p>
       <div className="flex flex-wrap items-end gap-2">
         {integrations.length > 1 && (
           <label className="flex min-w-[160px] flex-1 flex-col gap-1">
-            <span className="label">{t("altro.github.integration")}</span>
+            <span className="label">{t("github.integration")}</span>
             <Select
               className="field"
               value={integ}
@@ -1516,7 +1504,7 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
           </label>
         )}
         <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-          <span className="label">{t("altro.github.repository")}</span>
+          <span className="label">{t("github.repository")}</span>
           <Select className="field" value={repo} onChange={(e) => setRepo(e.target.value)}>
             {options.map((r) => (
               <option key={r.id} value={r.full_name}>
@@ -1526,10 +1514,10 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
           </Select>
         </label>
         <label className="flex min-w-[110px] flex-1 flex-col gap-1">
-          <span className="label">{t("altro.github.tag")}</span>
+          <span className="label">{t("github.tag")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.github.tagPh")}
+            placeholder={t("github.tagPh")}
             value={tag}
             onChange={(e) => setTag(e.target.value)}
           />
@@ -1539,7 +1527,7 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
           disabled={!repo || !definition || run.isPending}
           onClick={() => run.mutate()}
         >
-          {run.isPending ? t("altro.github.tryReading") : t("altro.github.try")}
+          {run.isPending ? t("github.tryReading") : t("github.try")}
         </button>
       </div>
       <MutError errors={[run.error]} />
@@ -1556,11 +1544,11 @@ function PreviewResult({ p }: { p: Preview }) {
     <div className="flex flex-col gap-3 border-l-2 border-accent pl-3">
       <span className="text-[12px] text-muted">
         <Trans
-          k="altro.github.headline"
+          k="github.headline"
           params={{ repository: p.repository, profile: p.profile, requests: p.requests }}
           slots={{
             service: <span className="font-mono">{p.service.name}</span>,
-            app: p.service.application ? t("altro.github.appPart", { name: p.service.application }) : "",
+            app: p.service.application ? t("github.appPart", { name: p.service.application }) : "",
           }}
         />
       </span>
@@ -1568,7 +1556,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k={r.environment ? "altro.github.releaseLine" : "ambienti.pubblicata.connettore"}
+              k={r.environment ? "github.releaseLine" : "environments.pubblicata.connettore"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{
                 tag: <span className="font-mono">{p.release_tag}</span>,
@@ -1576,16 +1564,16 @@ function PreviewResult({ p }: { p: Preview }) {
               }}
             />
           </KV>
-          <KV label={t("altro.github.assetsRead")}>
-            {p.assets_read.length ? p.assets_read.join(", ") : t("altro.github.none")}
+          <KV label={t("github.assetsRead")}>
+            {p.assets_read.length ? p.assets_read.join(", ") : t("github.none")}
             {p.assets.length > p.assets_read.length && (
               <span className="block text-[12px] text-muted">
-                {t("altro.github.present", { names: p.assets.join(", ") })}
+                {t("github.present", { names: p.assets.join(", ") })}
               </span>
             )}
           </KV>
           {(r.image || r.digest) && (
-            <KV label={t("altro.github.artifact")}>
+            <KV label={t("github.artifact")}>
               <span className="block break-all font-mono text-[12px]">{r.image}</span>
               <span className="block break-all font-mono text-[11.5px] text-muted">{r.digest}</span>
             </KV>
@@ -1598,17 +1586,17 @@ function PreviewResult({ p }: { p: Preview }) {
           {(r.change_number || r.change_title) && (
             <KV label="Change">{[r.change_number, r.change_title].filter(Boolean).join(" · ")}</KV>
           )}
-          <KV label={t("altro.github.who")}>
-            {r.requested_by ? t("altro.github.requestedBy", { name: r.requested_by }) : "—"}
+          <KV label={t("github.who")}>
+            {r.requested_by ? t("github.requestedBy", { name: r.requested_by }) : "—"}
             {r.approved_by &&
               (r.approved_at
-                ? t("altro.github.approvedByOn", { name: r.approved_by, date: dateTime(r.approved_at) })
-                : t("altro.github.approvedBy", { name: r.approved_by }))}
+                ? t("github.approvedByOn", { name: r.approved_by, date: dateTime(r.approved_at) })
+                : t("github.approvedBy", { name: r.approved_by }))}
           </KV>
           {cves && (
-            <KV label={t("altro.github.cves")}>
+            <KV label={t("github.cves")}>
               <span className="tabular">
-                {t("altro.github.cveLine", {
+                {t("github.cveLine", {
                   critical: cves.critical,
                   fixableCritical: cves.fixable_critical,
                   high: cves.high,
@@ -1619,11 +1607,9 @@ function PreviewResult({ p }: { p: Preview }) {
               </span>
             </KV>
           )}
-          {p.sbom && (
-            <KV label="SBOM">{t("altro.github.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>
-          )}
+          {p.sbom && <KV label="SBOM">{t("github.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>}
           {r.checks && r.checks.length > 0 && (
-            <KV label={t("altro.github.releaseChecks")}>
+            <KV label={t("github.releaseChecks")}>
               <span className="flex flex-wrap gap-1">
                 {r.checks.map((c) => (
                   <Tag key={c.name} tone={c.outcome === "passed" ? "ok" : c.outcome === "failed" ? "danger" : "muted"}>
@@ -1635,12 +1621,12 @@ function PreviewResult({ p }: { p: Preview }) {
           )}
         </dl>
       ) : (
-        <span className="text-muted">{t("altro.github.noRelease")}</span>
+        <span className="text-muted">{t("github.noRelease")}</span>
       )}
       {p.check_run && (
         <span className="text-[13px]">
           <Trans
-            k="altro.github.lastCommit"
+            k="github.lastCommit"
             params={{ ref: p.check_run.ref ?? "", count: p.check_run.checks.length }}
             slots={{
               commit: <span className="font-mono text-[12px]">{p.check_run.commit.slice(0, 12)}</span>,

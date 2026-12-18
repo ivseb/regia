@@ -81,7 +81,7 @@ function NothingForYou({ next }: { next?: string }) {
         <span aria-hidden="true" className="text-ok">
           ✓
         </span>
-        {t("vistaBreve.nothing")}
+        {t("shortView.nothing")}
       </p>
       {next && <p className="m-0 text-[12.5px] text-muted">{next}</p>}
     </div>
@@ -103,7 +103,7 @@ function GoToButtons() {
         )?.focus({ preventScroll: true });
       }}
     >
-      {t("accordatura.a.goTop")}
+      {t("brief.goTop")}
     </button>
   );
 }
@@ -121,12 +121,12 @@ function PercorsoTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => 
   const mine = p.todo.filter((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
   const text = (d: PcTodo): string => {
     if (d.kind === "advance")
-      return t("accordatura.a.canAdvance", {
+      return t("brief.canAdvance", {
         phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels),
       });
-    if (d.kind === "unblock") return t("accordatura.a.canUnblock");
+    if (d.kind === "unblock") return t("brief.canUnblock");
     return (
-      lookup(`percorso.richiesta.todo.${d.kind}`, {
+      lookup(`path.richiesta.todo.${d.kind}`, {
         detail: d.detail ?? "",
         who: d.who ?? "",
         key: d.key ?? "",
@@ -145,11 +145,11 @@ function PercorsoTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => 
               <GoToButtons />
             ) : d.link?.startsWith("/valutazioni/") && d.key ? (
               <Link to="/valutazioni/$key" params={{ key: d.key }} className="btn touch-44 no-underline">
-                {lookup(`percorso.richiesta.act.${d.kind}`) ?? ""}
+                {lookup(`path.richiesta.act.${d.kind}`) ?? ""}
               </Link>
             ) : d.tab ? (
               <button type="button" className="btn touch-44" onClick={() => onTab(d.tab as TabKey)}>
-                {lookup(`percorso.richiesta.act.${d.kind}`) ?? ""}
+                {lookup(`path.richiesta.act.${d.kind}`) ?? ""}
               </button>
             ) : undefined
           }
@@ -164,7 +164,7 @@ function People({ people }: { people: Stakeholder[] }) {
   const t = useT();
   const byRole = new Map<string, string[]>();
   for (const s of people) byRole.set(s.role_name || s.role, [...(byRole.get(s.role_name || s.role) ?? []), s.name]);
-  if (byRole.size === 0) return <p className="m-0 text-muted">{t("vistaBreve.nobody")}</p>;
+  if (byRole.size === 0) return <p className="m-0 text-muted">{t("shortView.nobody")}</p>;
   return (
     <dl className="m-0 grid grid-cols-[minmax(120px,30%)_minmax(0,1fr)] text-[13.5px]">
       {[...byRole.entries()].map(([role, names]) => (
@@ -192,7 +192,7 @@ function About({ detail }: { detail: ElementDetail }) {
   const body = detail.element.body_text?.trim();
   if (!body) return null;
   return (
-    <Part title={t("vistaBreve.about")} id="breve-cosa">
+    <Part title={t("shortView.about")} id="breve-cosa">
       <p className="m-0 max-w-3xl leading-relaxed">{excerpt(body)}</p>
     </Part>
   );
@@ -203,7 +203,7 @@ function Where({ detail, extra }: { detail: ElementDetail; extra?: ReactNode }) 
   if ((detail.phases ?? []).length === 0) return null;
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-muted">{t("vistaBreve.phase")}</span>
+      <span className="text-muted">{t("shortView.phase")}</span>
       <StageChip states={detail.phases} current={detail.element.state} bare />
       {extra}
     </p>
@@ -217,11 +217,11 @@ function MyDecision({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKe
   if (!waiting) return null;
   return (
     <Todo
-      text={t("vistaBreve.decide", { stage: waiting.stage })}
-      sub={waiting.amount_cents ? t("vistaBreve.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
+      text={t("shortView.decide", { stage: waiting.stage })}
+      sub={waiting.amount_cents ? t("shortView.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
       action={
         <button type="button" className="btn btn-primary touch-44" onClick={() => onTab("approvazioni")}>
-          {t("vistaBreve.goDecide")}
+          {t("shortView.goDecide")}
         </button>
       }
     />
@@ -234,9 +234,9 @@ function ShowAll({ onFull }: { onFull: () => void }) {
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hair pt-3 text-[12.5px] text-muted">
       <button type="button" className="btn" onClick={onFull}>
-        {t("vistaBreve.showAll")}
+        {t("shortView.showAll")}
       </button>
-      {t("vistaBreve.showAllHint")}
+      {t("shortView.showAllHint")}
     </p>
   );
 }
@@ -272,12 +272,12 @@ function LastReport({ refKey, kind }: { refKey: string; kind: "request" | "proje
   const api = kind === "project" ? projectReports : requestReports;
   const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => api.list(refKey), retry: false });
   const last = (q.data?.items ?? []).find((r) => r.status === "submitted");
-  if (!last) return q.data ? <p className="m-0 text-[12.5px] text-muted">{t("vistaBreve.noReport")}</p> : null;
+  if (!last) return q.data ? <p className="m-0 text-[12.5px] text-muted">{t("shortView.noReport")}</p> : null;
   return (
     <div className="flex flex-col gap-0.5" data-testid="breve-report">
       <span className="flex items-center gap-2 font-semibold">
         <RagMark value={last.overall as RAG} size={12} />
-        {t("vistaBreve.report", { rag: RAG_LABEL[last.overall as RAG], date: date(last.period_end) })}
+        {t("shortView.report", { rag: RAG_LABEL[last.overall as RAG], date: date(last.period_end) })}
       </span>
       {last.sections.summary && <span className="max-w-3xl text-[13px]">{excerpt(last.sections.summary, 240)}</span>}
     </div>
@@ -310,30 +310,32 @@ function RequestBriefBody({
   const budget = s.budget;
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
-      <Part title={t("vistaBreve.how")} id="breve-come">
+      <Part title={t("shortView.how")} id="breve-come">
         <Where
           detail={detail}
           extra={
             s.days_in_stage != null ? (
-              <span className="text-[12.5px] text-muted">{t("vistaBreve.since", { count: s.days_in_stage })}</span>
+              <span className="text-[12.5px] text-muted">{t("shortView.since", { count: s.days_in_stage })}</span>
             ) : undefined
           }
         />
         {s.decision && !decision && (
           <p className="m-0 text-[13px]">
-            {t("vistaBreve.decisionOpen", { stage: s.decision.stage })}
+            {t("shortView.decisionOpen", { stage: s.decision.stage })}
             {s.decision.waiting.length > 0 && (
-              <span className="text-muted"> · {t("vistaBreve.waitingOn", { who: s.decision.waiting.join(", ") })}</span>
+              <span className="text-muted"> · {t("shortView.waitingOn", { who: s.decision.waiting.join(", ") })}</span>
             )}
           </p>
         )}
         <LastReport refKey={key} kind="request" />
       </Part>
 
-      <Part title={t("vistaBreve.mine")} id="breve-mio">
+      <Part title={t("shortView.mine")} id="breve-mio">
         {mine.length === 0 && !decision && !blocked && !hasPercorsoTodo ? (
           <NothingForYou
-            next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined}
+            next={
+              next ? `${actionText(next)}${next.who ? ` · ${t("summary.who", { who: next.who })}` : ""}` : undefined
+            }
           />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
@@ -346,43 +348,43 @@ function RequestBriefBody({
                 action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />}
               />
             ))}
-            {blocked && <Todo text={t("scheda.req.blockedTop")} />}
+            {blocked && <Todo text={t("summary.req.blockedTop")} />}
           </ul>
         )}
       </Part>
 
-      <Part title={t("vistaBreve.numbers")} id="breve-numeri">
+      <Part title={t("shortView.numbers")} id="breve-numeri">
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <Num
-            label={t("vistaBreve.estimate")}
+            label={t("shortView.estimate")}
             value={
               d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
                 ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
-                : t("vistaBreve.none")
+                : t("shortView.none")
             }
             tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
           />
           {/* Approvato: l'importo approvato; la proposta in preparazione (per esempio dell'esercizio dopo) a parte. */}
           <Num
-            label={t("vistaBreve.budget")}
+            label={t("shortView.budget")}
             value={
               budget?.approved
                 ? euro(budget.approved_cents)
                 : budget?.total_cents != null
                   ? euro(budget.total_cents)
-                  : t("vistaBreve.none")
+                  : t("shortView.none")
             }
             tone={budget && !budget.approved ? "flag" : undefined}
             sub={
               budget ? (
                 <>
-                  {budget.approved ? t("vistaBreve.budgetApproved") : t("vistaBreve.budgetNotApproved")}
+                  {budget.approved ? t("shortView.budgetApproved") : t("shortView.budgetNotApproved")}
                   {budget.approved && budget.pending && (
                     <span className="block" data-testid="breve-budget-in-preparazione">
                       {t(
                         budget.pending.state === "inviato"
-                          ? "vistaBreve.budgetSubmittedFor"
-                          : "vistaBreve.budgetPreparingFor",
+                          ? "shortView.budgetSubmittedFor"
+                          : "shortView.budgetPreparingFor",
                         {
                           year: budget.pending.year,
                           amount: euro(budget.pending.total_cents),
@@ -395,36 +397,36 @@ function RequestBriefBody({
             }
           />
           <Num
-            label={t("vistaBreve.deadline")}
-            value={deadline ? date(deadline) : t("vistaBreve.none")}
+            label={t("shortView.deadline")}
+            value={deadline ? date(deadline) : t("shortView.none")}
             tone={d?.regulatory_deadline ? "flag" : undefined}
             sub={
               d?.regulatory_deadline
-                ? t("vistaBreve.deadlineMandatory")
+                ? t("shortView.deadlineMandatory")
                 : d?.desired_date
-                  ? t("vistaBreve.deadlineDesired")
+                  ? t("shortView.deadlineDesired")
                   : undefined
             }
           />
           <Num
-            label={t("vistaBreve.rank")}
+            label={t("shortView.rank")}
             value={
               s.rank?.in_ranking
-                ? t("vistaBreve.rankOf", { position: s.rank.position, total: s.rank.total })
-                : t("vistaBreve.none")
+                ? t("shortView.rankOf", { position: s.rank.position, total: s.rank.total })
+                : t("shortView.none")
             }
             sub={
               s.rank?.in_ranking && s.rank.funded != null
                 ? s.rank.funded
-                  ? t("vistaBreve.funded")
-                  : t("vistaBreve.unfunded")
+                  ? t("shortView.funded")
+                  : t("shortView.unfunded")
                 : undefined
             }
           />
         </dl>
       </Part>
 
-      <Part title={t("vistaBreve.people")} id="breve-persone">
+      <Part title={t("shortView.people")} id="breve-persone">
         <People people={detail.stakeholders} />
       </Part>
 
@@ -482,19 +484,19 @@ function ProjectBriefBody({
   const coherence = n.coherence ?? [];
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
-      <Part title={t("vistaBreve.how")} id="breve-come">
+      <Part title={t("shortView.how")} id="breve-come">
         <Where detail={detail} />
         <div className="flex flex-col gap-1" data-testid="breve-semaforo">
           <span className="flex items-center gap-2 text-[17px] font-semibold">
             <SignalMark value={n.signal} size={13} />
-            {t(`progetti.common.signal.${n.signal}`)}
+            {t(`projects.common.signal.${n.signal}`)}
           </span>
           {n.reasons.length === 0 ? (
-            <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
+            <span className="text-[13px] text-muted">{t("projects.overview.noReasons")}</span>
           ) : (
             <ul className="m-0 list-none p-0 text-[13px]">
               {n.reasons.map((r) => (
-                <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
+                <li key={r}>{t(`projects.overview.reason.${r}`)}</li>
               ))}
             </ul>
           )}
@@ -502,17 +504,17 @@ function ProjectBriefBody({
         <LastReport refKey={key} kind="project" />
       </Part>
 
-      <Part title={t("vistaBreve.mine")} id="breve-mio">
+      <Part title={t("shortView.mine")} id="breve-mio">
         {!decision && toDecide === 0 && !canStep && coherence.length === 0 ? (
           <NothingForYou />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
-            {canStep && <Todo text={t("accordatura.a.canDo", { step: step!.label })} action={<GoToButtons />} />}
+            {canStep && <Todo text={t("brief.canDo", { step: step!.label })} action={<GoToButtons />} />}
             {coherence.map((c) => (
               <Todo
                 key={c.code + (c.ref?.id ?? "")}
-                text={t(`progetti.coerenza.${c.code}`, {
+                text={t(`projects.coerenza.${c.code}`, {
                   count: c.count,
                   key: c.ref?.key ?? "",
                   state: c.state ?? "",
@@ -529,10 +531,10 @@ function ProjectBriefBody({
             ))}
             {toDecide > 0 && (
               <Todo
-                text={t("vistaBreve.claims", { count: toDecide })}
+                text={t("shortView.claims", { count: toDecide })}
                 action={
                   <button type="button" className="btn touch-44" onClick={() => onTab("panoramica")}>
-                    {t("vistaBreve.open")}
+                    {t("shortView.open")}
                   </button>
                 }
               />
@@ -541,28 +543,28 @@ function ProjectBriefBody({
         )}
       </Part>
 
-      <Part title={t("vistaBreve.numbers")} id="breve-numeri">
+      <Part title={t("shortView.numbers")} id="breve-numeri">
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <Num
-            label={t("vistaBreve.progress")}
+            label={t("shortView.progress")}
             value={`${Math.round(n.progress)}%`}
-            sub={t("progetti.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
+            sub={t("projects.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
           />
           <Num
-            label={t("vistaBreve.end")}
-            value={n.end ? date(n.end) : t("vistaBreve.none")}
+            label={t("shortView.end")}
+            value={n.end ? date(n.end) : t("shortView.none")}
             tone={n.margin_days != null && n.margin_days < 0 ? "danger" : undefined}
             sub={
               target
                 ? n.margin_days != null && n.margin_days < 0
-                  ? t("vistaBreve.lateOn", { date: date(target), count: Math.abs(n.margin_days) })
-                  : t("vistaBreve.deadlineOn", { date: date(target) })
+                  ? t("shortView.lateOn", { date: date(target), count: Math.abs(n.margin_days) })
+                  : t("shortView.deadlineOn", { date: date(target) })
                 : undefined
             }
           />
           <Num
-            label={t("vistaBreve.spent")}
-            value={b ? euro(b.spent_cents) : t("vistaBreve.none")}
+            label={t("shortView.spent")}
+            value={b ? euro(b.spent_cents) : t("shortView.none")}
             tone={
               b?.consumption_pct != null && b.consumption_pct > 100
                 ? "danger"
@@ -573,14 +575,14 @@ function ProjectBriefBody({
             sub={
               b
                 ? b.approved_cents != null
-                  ? t("vistaBreve.ofApproved", { amount: euro(b.approved_cents) })
-                  : t("vistaBreve.budgetNotApproved")
+                  ? t("shortView.ofApproved", { amount: euro(b.approved_cents) })
+                  : t("shortView.budgetNotApproved")
                 : undefined
             }
           />
           <Num
-            label={t("vistaBreve.nextMilestone")}
-            value={n.next_milestone ? date(n.next_milestone.date) : t("vistaBreve.none")}
+            label={t("shortView.nextMilestone")}
+            value={n.next_milestone ? date(n.next_milestone.date) : t("shortView.none")}
             tone={n.next_milestone && n.next_milestone.days_late > 0 ? "danger" : undefined}
             sub={
               n.next_milestone ? (
@@ -593,7 +595,7 @@ function ProjectBriefBody({
         </dl>
       </Part>
 
-      <Part title={t("vistaBreve.people")} id="breve-persone">
+      <Part title={t("shortView.people")} id="breve-persone">
         <People people={detail.stakeholders} />
       </Part>
 

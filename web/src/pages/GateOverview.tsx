@@ -22,33 +22,33 @@ export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null
   return (
     <section
       className="flex min-w-0 flex-col gap-4"
-      aria-label={t("configurazione.gatevista.titolo")}
+      aria-label={t("settings.gatevista.titolo")}
       data-testid="gate-vista"
     >
-      <SectionTitle>{t("configurazione.gatevista.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.gatevista.intro")}</p>
+      <SectionTitle>{t("settings.gatevista.titolo")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.gatevista.intro")}</p>
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
         <Blocco
-          titolo={t("configurazione.gatevista.regole", { env: env ? envLabel(env) : "" })}
-          link={<a href="#gate-regole">{t("configurazione.gatevista.modificaQui")}</a>}
+          titolo={t("settings.gatevista.regole", { env: env ? envLabel(env) : "" })}
+          link={<a href="#gate-regole">{t("settings.gatevista.modificaQui")}</a>}
         >
           <RegoleDelGate policy={policy} env={env} />
         </Blocco>
         <Blocco
-          titolo={t("configurazione.gatevista.pipeline")}
-          link={<Link to="/configurazione/devsecops/politica">{t("configurazione.gatevista.modificaPipeline")}</Link>}
+          titolo={t("settings.gatevista.pipeline")}
+          link={<Link to="/configurazione/devsecops/politica">{t("settings.gatevista.modificaPipeline")}</Link>}
         >
           {pipeline.data ? <PipelinePerClasse state={pipeline.data} /> : <Vuoto query={pipeline} />}
         </Blocco>
         <Blocco
-          titolo={t("configurazione.gatevista.vulnerabilita")}
-          link={<Link to="/configurazione/vulnerabilita">{t("configurazione.gatevista.modificaVuln")}</Link>}
+          titolo={t("settings.gatevista.vulnerabilita")}
+          link={<Link to="/configurazione/vulnerabilita">{t("settings.gatevista.modificaVuln")}</Link>}
         >
           {vuln.data ? <SoglieVuln policy={vuln.data.policy} gate={policy} /> : <Vuoto query={vuln} />}
         </Blocco>
         <Blocco
-          titolo={t("configurazione.gatevista.approva")}
-          link={<a href="#gate-approvatori">{t("configurazione.gatevista.modificaQui")}</a>}
+          titolo={t("settings.gatevista.approva")}
+          link={<a href="#gate-approvatori">{t("settings.gatevista.modificaQui")}</a>}
         >
           <WhoApproves cfg={cfg} policy={policy} />
         </Blocco>
@@ -74,25 +74,23 @@ function Vuoto({ query }: { query: { isPending: boolean } }) {
   // Chi non ha il permesso su quella pagina non vede il blocco: resta il rimando.
   return (
     <p className="m-0 text-[12.5px] text-muted">
-      {query.isPending ? t("configurazione.gatevista.carico") : t("configurazione.gatevista.nonVisibile")}
+      {query.isPending ? t("settings.gatevista.carico") : t("settings.gatevista.nonVisibile")}
     </p>
   );
 }
 
 function RegoleDelGate({ policy, env }: { policy?: GatePolicy; env: string | null }) {
   const t = useT();
-  if (!env) return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.gatevista.nessunAmbiente")}</p>;
+  if (!env) return <p className="m-0 text-[12.5px] text-muted">{t("settings.gatevista.nessunAmbiente")}</p>;
   if (!policy)
     return (
-      <p className="m-0 text-[12.5px] text-muted">
-        {t("configurazione.gatevista.senzaRegole", { env: envLabel(env) })}
-      </p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.gatevista.senzaRegole", { env: envLabel(env) })}</p>
     );
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <p className="m-0 text-[13px]">
         <span className="font-semibold">{modeName(policy.mode)}</span>
-        <span className="text-muted"> · {t("configurazione.gatevista.modoGate")}</span>
+        <span className="text-muted"> · {t("settings.gatevista.modoGate")}</span>
       </p>
       {policy.mode !== "off" && (
         <ul className="m-0 flex list-none flex-col p-0">
@@ -118,7 +116,7 @@ function PipelinePerClasse({ state }: { state: PolicyState }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       {!state.configured && (
-        <p className="m-0 border-l-2 border-flag pl-2 text-[12.5px]">{t("configurazione.gatevista.proposta")}</p>
+        <p className="m-0 border-l-2 border-flag pl-2 text-[12.5px]">{t("settings.gatevista.proposta")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {classi.map((c) => (
@@ -130,7 +128,7 @@ function PipelinePerClasse({ state }: { state: PolicyState }) {
                 <span key={m} className="[overflow-wrap:anywhere]">
                   <span className="text-muted">{MODE_NAME[m]}: </span>
                   {nomi.length === 0 ? (
-                    <span className="text-muted">{t("configurazione.gatevista.nessuno")}</span>
+                    <span className="text-muted">{t("settings.gatevista.nessuno")}</span>
                   ) : (
                     nomi.map((k, i) => (
                       <span key={k.key}>
@@ -155,12 +153,10 @@ function SoglieVuln({ policy, gate }: { policy: VulnPolicy; gate?: GatePolicy })
   const regola = gate?.rules.find((r) => r.kind === "vulnerabilities");
   const giorni = (s: Sev): string => {
     const v = Object.values(policy.matrix[s] ?? {}).filter((x): x is number => typeof x === "number");
-    if (v.length === 0) return t("configurazione.gatevista.nessunaScadenza");
+    if (v.length === 0) return t("settings.gatevista.nessunaScadenza");
     const a = Math.min(...v);
     const b = Math.max(...v);
-    return a === b
-      ? t("configurazione.gatevista.giorni", { count: a })
-      : t("configurazione.gatevista.giorniDa", { a, b });
+    return a === b ? t("settings.gatevista.giorni", { count: a }) : t("settings.gatevista.giorniDa", { a, b });
   };
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -171,12 +167,12 @@ function SoglieVuln({ policy, gate }: { policy: VulnPolicy; gate?: GatePolicy })
         </p>
       )}
       <p className="m-0 text-[12.5px] text-muted">
-        {policy.default ? t("configurazione.gatevista.scadenzeDefault") : t("configurazione.gatevista.scadenze")}
+        {policy.default ? t("settings.gatevista.scadenzeDefault") : t("settings.gatevista.scadenze")}
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-0.5 p-0 text-[13px]">
         {SEVS.map((s) => (
           <li key={s}>
-            <span className="text-muted">{t(`configurazione.gatevista.sev.${s}`)}: </span>
+            <span className="text-muted">{t(`settings.gatevista.sev.${s}`)}: </span>
             {giorni(s)}
           </li>
         ))}
@@ -191,17 +187,17 @@ function WhoApproves({ cfg, policy }: { cfg: GateConfig; policy?: GatePolicy }) 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {policy && !policy.override_enabled ? (
-        <p className="m-0 text-[13px]">{t("configurazione.gatevista.overrideNo")}</p>
+        <p className="m-0 text-[13px]">{t("settings.gatevista.overrideNo")}</p>
       ) : (
         <>
           <p className="m-0 text-[13px]">
             {nomi.length > 0
-              ? t("configurazione.gatevista.approvano", { nomi: nomi.join(", ") })
-              : t("configurazione.gatevista.nessunApprovatore")}
+              ? t("settings.gatevista.approvano", { nomi: nomi.join(", ") })
+              : t("settings.gatevista.nessunApprovatore")}
           </p>
           {policy && (
             <p className="m-0 text-[12.5px] text-muted">
-              {t("configurazione.gatevista.durata", { count: policy.override_hours })}
+              {t("settings.gatevista.durata", { count: policy.override_hours })}
             </p>
           )}
         </>

@@ -81,7 +81,7 @@ function Parte({ wp }: { wp: PlanItem }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
         {(wp.team || wp.supplier) && <span>{wp.team || wp.supplier}</span>}
         {wp.estimate_effort_days != null && (
-          <span>{t("lavoro.analysis.estimatedDays", { n: wp.estimate_effort_days })}</span>
+          <span>{t("work.analysis.estimatedDays", { n: wp.estimate_effort_days })}</span>
         )}
         <span className="ux-tag">
           {wp.state}

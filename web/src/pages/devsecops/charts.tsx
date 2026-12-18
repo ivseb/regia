@@ -95,7 +95,7 @@ function Cornice({
           ))}
           {etichette.map((i) => (
             <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
-              {i === n - 1 ? tr("pannelli.oggi") : giornoBreve(points[i])}
+              {i === n - 1 ? tr("panels.oggi") : giornoBreve(points[i])}
             </text>
           ))}
           {attivo !== null && (
@@ -244,7 +244,7 @@ export function BarraGravi({ v, max, prima }: { v: Coppia; max: number; prima?: 
 export function Lineetta({ series, label }: { series: ([number, number] | null)[]; label: string }) {
   const tot = series.map((s) => (s ? s[0] + s[1] : null));
   if (tot.filter((v) => v !== null).length < 2)
-    return <span className="text-[13px] text-muted">{tr("pannelli.cru.storia_corta")}</span>;
+    return <span className="text-[13px] text-muted">{tr("panels.cru.storia_corta")}</span>;
   const W = 120;
   const H = 28;
   const max = Math.max(1, ...tot.map((v) => v ?? 0));
@@ -272,16 +272,16 @@ export function Legenda({ rilascio }: { rilascio?: boolean }) {
     <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="inline-block size-2.5" style={{ background: CRITICA }} />
-        {tr("pannelli.cru.critiche")}
+        {tr("panels.cru.critiche")}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="inline-block size-2.5" style={{ background: ALTA }} />
-        {tr("pannelli.cru.alte")}
+        {tr("panels.cru.alte")}
       </span>
       {rilascio && (
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-3.5 w-[2px] bg-fg" />
-          {tr("pannelli.cru.legenda_rilascio")}
+          {tr("panels.cru.legenda_rilascio")}
         </span>
       )}
     </span>

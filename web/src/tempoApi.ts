@@ -150,14 +150,14 @@ export type TimeRecords = { items: TimeRecord[]; total_minutes: number; count: n
 
 /** Dimensioni di raggruppamento del report: [chiave, etichetta nella lingua corrente]. */
 export const dimList = (): [string, string][] => [
-  ["person", tr("lavoro.tempo.dimPerson")],
-  ["team", tr("lavoro.tempo.dimTeam")],
-  ["space", tr("lavoro.tempo.dimSpace")],
-  ["epic", tr("lavoro.tempo.dimEpic")],
-  ["request", tr("lavoro.tempo.dimRequest")],
-  ["element", tr("lavoro.tempo.dimElement")],
-  ["week", tr("lavoro.tempo.dimWeek")],
-  ["month", tr("lavoro.tempo.dimMonth")],
+  ["person", tr("work.tempo.dimPerson")],
+  ["team", tr("work.tempo.dimTeam")],
+  ["space", tr("work.tempo.dimSpace")],
+  ["epic", tr("work.tempo.dimEpic")],
+  ["request", tr("work.tempo.dimRequest")],
+  ["element", tr("work.tempo.dimElement")],
+  ["week", tr("work.tempo.dimWeek")],
+  ["month", tr("work.tempo.dimMonth")],
 ];
 
 export function filterQuery(f: TimeFilter): string {
@@ -252,16 +252,16 @@ export type AbsenceInput = {
 // Etichette lette al momento dell'uso (getter): seguono la lingua corrente.
 export const ABSENCE_KINDS: Record<string, string> = {
   get ferie() {
-    return tr("lavoro.tempo.absVacation");
+    return tr("work.tempo.absVacation");
   },
   get malattia() {
-    return tr("lavoro.tempo.absSick");
+    return tr("work.tempo.absSick");
   },
   get permesso() {
-    return tr("lavoro.tempo.absLeave");
+    return tr("work.tempo.absLeave");
   },
   get altro() {
-    return tr("lavoro.tempo.absOther");
+    return tr("work.tempo.absOther");
   },
 };
 

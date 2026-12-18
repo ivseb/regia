@@ -9,8 +9,7 @@ type T = ReturnType<typeof useT>;
 
 /** Un responsabile in parole: «Sicurezza (4 persone)» per un gruppo, il nome per una persona. */
 export function ownerText(t: T, o: Pick<ConfigOwner, "group" | "member" | "people">): string {
-  if (o.group)
-    return t("responsabili.owns.group", { name: o.group, people: t("responsabili.people", { count: o.people }) });
+  if (o.group) return t("owners.owns.group", { name: o.group, people: t("owners.people", { count: o.people }) });
   return o.member ?? "";
 }
 
@@ -39,14 +38,14 @@ export function OwnerLine({
   if (owners.isPending || owners.error) return null;
   const mine = ownersOf(owners.data.items, area, kind, objectKey);
   if (quiet && !mine.length && !readOnly) return null;
-  const who = mine.length ? mine.map((o) => ownerText(t, o)).join(", ") : t("responsabili.owns.admin");
+  const who = mine.length ? mine.map((o) => ownerText(t, o)).join(", ") : t("owners.owns.admin");
   return (
     <p
       className={`m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted ${className ?? ""}`}
       data-testid="lo-gestisce"
     >
-      <span>{t("responsabili.owns.label", { who })}</span>
-      {readOnly && <span className="font-semibold">{t("responsabili.owns.readOnly")}</span>}
+      <span>{t("owners.owns.label", { who })}</span>
+      {readOnly && <span className="font-semibold">{t("owners.owns.readOnly")}</span>}
     </p>
   );
 }
@@ -60,7 +59,7 @@ export function useOwnerNames(area: ConfigArea, kind: ConfigKind, objectKey: str
     mine
       .map((o) => o.group ?? o.member ?? "")
       .filter(Boolean)
-      .join(", ") || t("responsabili.owns.admin")
+      .join(", ") || t("owners.owns.admin")
   );
 }
 
@@ -100,9 +99,9 @@ export function MyAreas() {
     <section className="flex flex-col md:max-w-3xl" aria-labelledby="mie-aree" data-testid="mie-aree">
       <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
         <h2 id="mie-aree" className="m-0 text-[18px] font-bold">
-          {t("responsabili.mine.title")}
+          {t("owners.mine.title")}
         </h2>
-        <span className="text-[12.5px] text-muted">{t("responsabili.mine.intro")}</span>
+        <span className="text-[12.5px] text-muted">{t("owners.mine.intro")}</span>
       </div>
       <ul className="m-0 list-none p-0">
         {areas.map((a) => (
@@ -115,13 +114,13 @@ export function MyAreas() {
               to={AREA_HOME[a.area] as never}
               className="flex min-h-11 flex-wrap items-baseline gap-x-2 text-fg no-underline hover:text-accent"
             >
-              <span className="font-semibold">{t(`responsabili.area.${a.area}` as const)}</span>
+              <span className="font-semibold">{t(`owners.area.${a.area}` as const)}</span>
               {a.all && (
                 <span className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted">
-                  {t("responsabili.mine.all")}
+                  {t("owners.mine.all")}
                 </span>
               )}
-              <span className="text-[12.5px] text-muted">{t(`responsabili.area.${a.area}.d` as const)}</span>
+              <span className="text-[12.5px] text-muted">{t(`owners.area.${a.area}.d` as const)}</span>
             </Link>
             {!a.all && a.objects.length > 0 && (
               <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 pl-3">
@@ -136,7 +135,7 @@ export function MyAreas() {
                       >
                         <span>{o.name || o.key}</span>
                         <span className="text-[11.5px] text-muted">
-                          {t(`responsabili.kind.${o.kind as ConfigKind}` as const)}
+                          {t(`owners.kind.${o.kind as ConfigKind}` as const)}
                         </span>
                       </Link>
                     </li>

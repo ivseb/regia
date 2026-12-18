@@ -25,22 +25,22 @@ function useRicarica() {
 
 /** Il nome di ciò che manca nel modulo, per dire perché «Dichiara» è spento. */
 const MANCA: Record<ReturnType<typeof mancaNelModulo>[number], () => string> = {
-  status: () => tr("accordatura3.vulnerabilita.triage.manca_status"),
-  scope: () => tr("accordatura3.vulnerabilita.triage.manca_scope"),
-  justification: () => tr("accordatura3.vulnerabilita.triage.manca_justification"),
-  note: () => tr("accordatura3.vulnerabilita.triage.manca_note"),
-  until: () => tr("accordatura3.vulnerabilita.triage.manca_until"),
+  status: () => tr("vulnerabilities.triageView.manca_status"),
+  scope: () => tr("vulnerabilities.triageView.manca_scope"),
+  justification: () => tr("vulnerabilities.triageView.manca_justification"),
+  note: () => tr("vulnerabilities.triageView.manca_note"),
+  until: () => tr("vulnerabilities.triageView.manca_until"),
 };
 
 const STATE_NAME: Record<Statement["state"], string> = {
   get active() {
-    return tr("vulnerabilita.stato.active");
+    return tr("vulnerabilities.stato.active");
   },
   get expired() {
-    return tr("vulnerabilita.stato.expired");
+    return tr("vulnerabilities.stato.expired");
   },
   get revoked() {
-    return tr("vulnerabilita.stato.revoked");
+    return tr("vulnerabilities.stato.revoked");
   },
 };
 
@@ -49,12 +49,12 @@ export function esito(r: StatementResult, ritiro = false): string {
   const code = r.statement.code;
   if (ritiro)
     return r.ended > 0
-      ? tr("vulnerabilita.esito.tornate", { code, count: r.ended })
-      : tr("vulnerabilita.esito.ritirata", { code });
-  if (r.statement.status === "affected") return tr("vulnerabilita.esito.affected", { code });
+      ? tr("vulnerabilities.esito.tornate", { code, count: r.ended })
+      : tr("vulnerabilities.esito.ritirata", { code });
+  if (r.statement.status === "affected") return tr("vulnerabilities.esito.affected", { code });
   return r.applied > 0
-    ? tr("vulnerabilita.esito.uscite", { code, count: r.applied })
-    : tr("vulnerabilita.esito.nessuna", { code });
+    ? tr("vulnerabilities.esito.uscite", { code, count: r.applied })
+    : tr("vulnerabilities.esito.nessuna", { code });
 }
 
 /** Il modulo «Triage: ci riguarda?». Non c'è se l'utente non può dichiarare su nessuna applicazione. */
@@ -86,7 +86,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   if (!d.can_declare_all && apps.length === 0) {
     return (
       <p className="m-0 max-w-md text-[12.5px] text-muted" data-testid="triage-non-puoi">
-        {tr("accordatura3.vulnerabilita.triage.non_puoi")}
+        {tr("vulnerabilities.triageView.non_puoi")}
       </p>
     );
   }
@@ -95,16 +95,16 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   const preview = m.scope ? testoAmbito({ application: app?.name, application_key: app?.key, package: pkg }) : null;
   const esempioNota =
     m.status === "not_affected"
-      ? tr("vulnerabilita.triage.nota_esempio_na")
+      ? tr("vulnerabilities.triage.nota_esempio_na")
       : m.status === "affected"
-        ? tr("vulnerabilita.triage.nota_esempio_a")
+        ? tr("vulnerabilities.triage.nota_esempio_a")
         : "";
-  const title = tr("vulnerabilita.triage.titolo");
+  const title = tr("vulnerabilities.triage.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       <SectionTitle>{title}</SectionTitle>
       <Advisory items={[{ description: d.advisory }, ...d.urls.map((url) => ({ url }))]} />
-      <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.triage.spiega")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.triage.spiega")}</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -113,7 +113,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
         }}
       >
         <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-1.5 border-0 p-0">
-          <legend className="label mb-1 p-0">{tr("vulnerabilita.triage.risposta")}</legend>
+          <legend className="label mb-1 p-0">{tr("vulnerabilities.triage.risposta")}</legend>
           <label className="flex items-center gap-2 text-[13px]">
             <input
               type="radio"
@@ -122,7 +122,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
               checked={m.status === "not_affected"}
               onChange={() => set({ status: "not_affected" })}
             />
-            {tr("vulnerabilita.triage.non_ci_riguarda")}
+            {tr("vulnerabilities.triage.non_ci_riguarda")}
           </label>
           <label className="flex items-center gap-2 text-[13px]">
             <input
@@ -132,15 +132,15 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
               checked={m.status === "affected"}
               onChange={() => set({ status: "affected", justification: "" })}
             />
-            {tr("vulnerabilita.triage.ci_riguarda")}
+            {tr("vulnerabilities.triage.ci_riguarda")}
           </label>
         </fieldset>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("vulnerabilita.triage.applicazione")}</span>
+            <span className="label">{tr("vulnerabilities.triage.applicazione")}</span>
             <Select className="field" value={m.scope} onChange={(e) => set({ scope: e.target.value })}>
-              <option value="">{tr("vulnerabilita.triage.scegli")}</option>
-              {d.can_declare_all && <option value="*">{tr("vulnerabilita.triage.tutte")}</option>}
+              <option value="">{tr("vulnerabilities.triage.scegli")}</option>
+              {d.can_declare_all && <option value="*">{tr("vulnerabilities.triage.tutte")}</option>}
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name || a.key}
@@ -149,9 +149,9 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("vulnerabilita.triage.pacchetto")}</span>
+            <span className="label">{tr("vulnerabilities.triage.pacchetto")}</span>
             <Select className="field" value={pkg} onChange={(e) => setPkg(e.target.value)}>
-              <option value="">{tr("vulnerabilita.triage.tutti_i_pacchetti")}</option>
+              <option value="">{tr("vulnerabilities.triage.tutti_i_pacchetti")}</option>
               {packages.map((p) => (
                 <option key={p} value={p}>
                   {p}
@@ -162,9 +162,9 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
         </div>
         {m.status === "not_affected" && (
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("vulnerabilita.triage.motivo")}</span>
+            <span className="label">{tr("vulnerabilities.triage.motivo")}</span>
             <Select className="field" value={m.justification} onChange={(e) => set({ justification: e.target.value })}>
-              <option value="">{tr("vulnerabilita.triage.scegli_motivo")}</option>
+              <option value="">{tr("vulnerabilities.triage.scegli_motivo")}</option>
               {d.justifications.map((j) => (
                 <option key={j} value={j}>
                   {JUSTIFICATION[j] ?? j}
@@ -174,7 +174,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
           </label>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.triage.nota")}</span>
+          <span className="label">{tr("vulnerabilities.triage.nota")}</span>
           <textarea
             className="field min-h-20"
             required
@@ -184,7 +184,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
           />
         </label>
         <label className="flex flex-col gap-1 sm:max-w-[16rem]">
-          <span className="label">{tr("vulnerabilita.triage.fino_al")}</span>
+          <span className="label">{tr("vulnerabilities.triage.fino_al")}</span>
           <input
             className="field"
             type="date"
@@ -194,11 +194,13 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
             value={m.until}
             onChange={(e) => set({ until: e.target.value })}
           />
-          <span className="text-[12px] text-muted">{tr("vulnerabilita.triage.al_massimo", { days: d.max_days })}</span>
+          <span className="text-[12px] text-muted">
+            {tr("vulnerabilities.triage.al_massimo", { days: d.max_days })}
+          </span>
         </label>
         {preview && (
           <p className="m-0 text-[12.5px]">
-            <span className="label text-muted">{tr("vulnerabilita.triage.vale_per")}</span> {preview}
+            <span className="label text-muted">{tr("vulnerabilities.triage.vale_per")}</span> {preview}
           </p>
         )}
         <ErrorNote error={mut.error} />
@@ -208,11 +210,11 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
             disabled={mut.isPending || missing.length > 0}
             aria-describedby={missing.length > 0 ? `manca-${d.cve}` : undefined}
           >
-            {tr("vulnerabilita.triage.dichiara")}
+            {tr("vulnerabilities.triage.dichiara")}
           </button>
           {missing.length > 0 && (
             <span id={`manca-${d.cve}`} className="text-[12px] text-muted" data-testid="triage-manca">
-              {tr("accordatura3.vulnerabilita.triage.manca", { cosa: missing.map((x) => MANCA[x]()).join(", ") })}
+              {tr("vulnerabilities.triageView.manca", { cosa: missing.map((x) => MANCA[x]()).join(", ") })}
             </span>
           )}
         </div>
@@ -249,27 +251,27 @@ function StatementLine({
           {testoRisposta(st.status)}
         </span>
         <span className="block">
-          <span className="text-muted">{tr("vulnerabilita.triage.vale_per")}</span> {testoAmbito(st)}
+          <span className="text-muted">{tr("vulnerabilities.triage.vale_per")}</span> {testoAmbito(st)}
         </span>
         {st.justification && (
           <span className="block text-muted">{JUSTIFICATION[st.justification] ?? st.justification}</span>
         )}
         {st.note && <Markdown text={st.note} />}
         <span className="block text-muted">
-          {tr("vulnerabilita.dichiarazione.da", { who: st.created_by ?? "—", when: ago(st.created_at) })}
+          {tr("vulnerabilities.dichiarazione.da", { who: st.created_by ?? "—", when: ago(st.created_at) })}
         </span>
       </span>
       <span className="md:text-right">
         <span className={`font-semibold ${st.state === "active" ? "" : "text-muted"}`}>{STATE_NAME[st.state]}</span>
         <span className="block text-muted tabular">
-          {tr("vulnerabilita.dichiarazione.fino_al", { day: day(st.until) })}
+          {tr("vulnerabilities.dichiarazione.fino_al", { day: day(st.until) })}
         </span>
         <span className="block text-muted tabular">
-          {tr("vulnerabilita.dichiarazione.segue", { count: st.findings })}
+          {tr("vulnerabilities.dichiarazione.segue", { count: st.findings })}
         </span>
         {st.state === "revoked" && (
           <span className="block text-muted">
-            {tr("vulnerabilita.dichiarazione.ritirata_da", { who: st.revoked_by ?? "—", day: day(st.revoked_at) })}
+            {tr("vulnerabilities.dichiarazione.ritirata_da", { who: st.revoked_by ?? "—", day: day(st.revoked_at) })}
             {st.revoke_note ? `: ${st.revoke_note}` : ""}
           </span>
         )}
@@ -279,7 +281,7 @@ function StatementLine({
             className="text-[12px] text-muted underline hover:text-danger"
             onClick={() => onRevoke(st)}
           >
-            {tr("vulnerabilita.dichiarazione.ritira")}
+            {tr("vulnerabilities.dichiarazione.ritira")}
           </button>
         )}
       </span>
@@ -299,12 +301,12 @@ export function StatementList({ d, onDone }: { d: CVEDetail; onDone: (msg: strin
   const items = first ? d.statements : (more.data?.items ?? []);
   const [revoking, setRevoking] = useState<Statement | null>(null);
   return (
-    <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.dichiarazioni.titolo")}>
-      <SectionTitle>{tr("vulnerabilita.dichiarazioni.titolo")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.dichiarazioni.titolo")}>
+      <SectionTitle>{tr("vulnerabilities.dichiarazioni.titolo")}</SectionTitle>
       <ErrorNote error={more.error} />
       {history.controls(first ? d.statement_page?.total : more.data?.page.total, more.isFetching)}
       {first && items.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.dichiarazioni.nessuna")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.dichiarazioni.nessuna")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((st) => (
@@ -336,7 +338,7 @@ function RevokeDialog({ st, onClose, onDone }: { st: Statement; onClose: () => v
     },
   });
   return (
-    <Dialog title={tr("vulnerabilita.ritiro.titolo", { code: st.code })} onClose={onClose}>
+    <Dialog title={tr("vulnerabilities.ritiro.titolo", { code: st.code })} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -344,15 +346,15 @@ function RevokeDialog({ st, onClose, onDone }: { st: Statement; onClose: () => v
           if (note.trim()) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.ritiro.spiega", { count: st.findings })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.ritiro.spiega", { count: st.findings })}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.ritiro.perche")}</span>
+          <span className="label">{tr("vulnerabilities.ritiro.perche")}</span>
           <textarea className="field min-h-20" required value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !note.trim()}>
-            {tr("vulnerabilita.ritiro.conferma")}
+            {tr("vulnerabilities.ritiro.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -374,13 +376,13 @@ export function StatementsRegistry() {
     queryFn: () => vulnApi.statements(state, pager.params),
   });
   const items = q.data?.items ?? [];
-  const title = tr("vulnerabilita.registro.titolo");
+  const title = tr("vulnerabilities.registro.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       <SectionTitle
         aside={
           <Select
-            aria-label={tr("vulnerabilita.registro.stato")}
+            aria-label={tr("vulnerabilities.registro.stato")}
             className="field w-auto py-1 text-[12.5px]"
             value={state}
             onChange={(e) => setState(e.target.value)}
@@ -404,7 +406,7 @@ export function StatementsRegistry() {
       )}
       {pager.controls(q.data?.page.total, q.isFetching)}
       {q.data && !pager.params.search && items.length === 0 && (
-        <p className="m-0 text-muted">{tr("vulnerabilita.registro.nessuna")}</p>
+        <p className="m-0 text-muted">{tr("vulnerabilities.registro.nessuna")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((st) => (

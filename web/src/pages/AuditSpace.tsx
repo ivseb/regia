@@ -496,7 +496,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
                 </a>
                 {h.can_audit && h.current.status === "open" && (
                   <button className="btn" onClick={() => setEditingEng(true)} data-testid="modifica-incarico-apri">
-                    {tr("gestibile.audit.modifica")}
+                    {tr("manageable.audit.modifica")}
                   </button>
                 )}
                 {h.can_audit && h.current.status === "open" && (
@@ -518,7 +518,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
               {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono. */}
               {h.current.status === "closed" && h.can_audit && (
                 <p className="m-0 max-w-[60ch] text-[12.5px] text-muted" data-testid="incarico-chiuso">
-                  {tr("gestibile.audit.chiuso")}
+                  {tr("manageable.audit.chiuso")}
                 </p>
               )}
             </section>

@@ -26,9 +26,9 @@ export const deliveryKind = (kind: string) => !["none", "verify", "pending"].inc
 function decisions(): Record<string, string> {
   return {
     ...CHANGE_KINDS,
-    none: tr("altro.regia.none"),
-    verify: tr("altro.regia.verify"),
-    pending: tr("altro.regia.pending"),
+    none: tr("analysis.none"),
+    verify: tr("analysis.verify"),
+    pending: tr("analysis.pending"),
   };
 }
 export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
@@ -71,7 +71,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   const createView = useInvioUnico({
     mutationFn: () =>
       eaApi.createDiagram({
-        name: key + " · " + t("altro.regia.variant"),
+        name: key + " · " + t("analysis.variant"),
         ref: key,
         kind: "free",
         layout: { notes: [], nodes: involved.map((id, i) => ({ id, x: (i % 4) * 195, y: Math.floor(i / 4) * 125 })) },
@@ -147,30 +147,30 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         aside={
           a.impacts.length > 0 && (
             <span className="text-[12px] text-muted tabular">
-              {t("lavoro.analysis.estimatedDays", { n: totalDays })}
+              {t("work.analysis.estimatedDays", { n: totalDays })}
               {pending > 0 && (
                 <span className="text-flag">
                   {" "}
-                  · {t("altro.regia.pending")} {pending}
+                  · {t("analysis.pending")} {pending}
                 </span>
               )}
-              {missing > 0 && <span className="text-flag"> · {t("lavoro.analysis.toEstimate", { n: missing })}</span>}
+              {missing > 0 && <span className="text-flag"> · {t("work.analysis.toEstimate", { n: missing })}</span>}
             </span>
           )
         }
       >
-        {detail.project_led ? t("lavoro.elementpage.tabAreas") : t("lavoro.analysis.title")}
+        {detail.project_led ? t("work.elementpage.tabAreas") : t("work.analysis.title")}
       </SectionTitle>
       {project ? (
         <div className="ux-callout">
-          <span className="max-w-2xl text-[13px]">{t("progetti.contesto.stima")}</span>
+          <span className="max-w-2xl text-[13px]">{t("projects.contesto.stima")}</span>
           <Link
             to="/e/$key"
             params={{ key: project }}
             search={{ scheda: "piano" }}
             className="btn btn-primary no-underline"
           >
-            {t("progetti.contesto.apri", { key: project })}
+            {t("projects.contesto.apri", { key: project })}
           </Link>
         </div>
       ) : (
@@ -181,9 +181,9 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             className="flex items-center justify-between border border-rule px-3 py-2 text-fg no-underline hover:border-accent hover:text-accent"
           >
             <span>
-              <span className="font-semibold">{t("ondata2.c.plan.analysisLink")}</span>{" "}
+              <span className="font-semibold">{t("analysis.plan.analysisLink")}</span>{" "}
               <span className="text-[12.5px] text-muted">
-                {t("lavoro.analysis.planHint", {
+                {t("work.analysis.planHint", {
                   n: a.impacts.filter((i) => deliveryKind(i.change_kind) && i.state_category !== "cancelled").length,
                 })}
               </span>
@@ -194,14 +194,14 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="label mr-1">{t("lavoro.analysis.assets")}</span>
-        {a.assets.length === 0 && <span className="text-[12.5px] text-muted">{t("lavoro.analysis.noAssets")}</span>}
+        <span className="label mr-1">{t("work.analysis.assets")}</span>
+        {a.assets.length === 0 && <span className="text-[12.5px] text-muted">{t("work.analysis.noAssets")}</span>}
         {a.assets.map((x) => (
           <span key={x.id} className="inline-flex items-center gap-1.5 border border-rule px-2 py-0.5 text-[12.5px]">
             {x.name}
             {!frozen && (
               <button
-                aria-label={t("lavoro.analysis.remove", { name: x.name })}
+                aria-label={t("work.analysis.remove", { name: x.name })}
                 className="text-muted hover:text-danger"
                 onClick={() => uncite.mutate(x.id)}
               >
@@ -212,11 +212,11 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         ))}
         {frozen ? null : !citing ? (
           <button className="text-[12px] text-accent underline" onClick={() => setCiting(true)}>
-            {t("lavoro.analysis.cite")}
+            {t("work.analysis.cite")}
           </button>
         ) : (
           <Select
-            aria-label={t("lavoro.analysis.citeLabel")}
+            aria-label={t("work.analysis.citeLabel")}
             className="field w-56 py-1"
             value=""
             onChange={(e) => {
@@ -224,7 +224,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
               setCiting(false);
             }}
           >
-            <option value="">{t("lavoro.analysis.choose")}</option>
+            <option value="">{t("work.analysis.choose")}</option>
             {assets.data?.items
               .filter((x) => !cited.has(x.id))
               .map((x) => (
@@ -238,20 +238,20 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
 
       {a.can_edit && a.proposed.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-accent pl-3">
-          <span className="text-[12.5px] text-muted">{t("lavoro.analysis.proposedHead")}</span>
+          <span className="text-[12.5px] text-muted">{t("work.analysis.proposedHead")}</span>
           {a.proposed.map((p) => (
             <div key={p.application_id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
               <span className="font-medium">{p.name}</span>
               <span className="text-muted">
-                {t(p.relation === "uses" ? "lavoro.analysis.usedBy" : "lavoro.analysis.partOf")} {p.via} ·{" "}
-                {p.team ?? t("lavoro.analysis.noTeam")}
+                {t(p.relation === "uses" ? "work.analysis.usedBy" : "work.analysis.partOf")} {p.via} ·{" "}
+                {p.team ?? t("work.analysis.noTeam")}
               </span>
               <button
                 className="text-accent underline"
                 disabled={createImpact.isPending}
                 onClick={() => createImpact.mutate({ application_id: p.application_id, proposed: true })}
               >
-                {t("lavoro.analysis.openImpactLower")}
+                {t("work.analysis.openImpactLower")}
               </button>
             </div>
           ))}
@@ -261,14 +261,14 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       {architecture && canWriteEA(permissions) && involved.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn" disabled={createView.isPending} onClick={() => createView.mutate()}>
-            {t("altro.regia.fromRequest")}
+            {t("analysis.fromRequest")}
           </button>
-          <span className="max-w-lg text-[12px] text-muted">{t("altro.regia.fromHint")}</span>
+          <span className="max-w-lg text-[12px] text-muted">{t("analysis.fromHint")}</span>
           <ErrorNote error={createView.error} />
         </div>
       )}
-      <p className="text-[13px] text-muted">{t("altro.regia.decide")}</p>
-      {pending > 0 && <p className="m-0 text-[13px] text-flag">{t("altro.regia.pendingHelp")}</p>}
+      <p className="text-[13px] text-muted">{t("analysis.decide")}</p>
+      {pending > 0 && <p className="m-0 text-[13px] text-flag">{t("analysis.pendingHelp")}</p>}
       {ordine.note}
       {ordine.live}
       {a.impacts.length > 0 && (
@@ -278,23 +278,23 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
               <tr className="label h-8 text-left">
                 {ordine.column && (
                   <th scope="col" className="border-b border-rule pr-2">
-                    {t("richieste.ordine.col")}
+                    {t("requests.ordine.col")}
                   </th>
                 )}
                 <th scope="col" className="border-b border-rule pr-2">
-                  {t("lavoro.analysis.colImpact")}
+                  {t("work.analysis.colImpact")}
                 </th>
                 <th scope="col" className="border-b border-rule px-2">
-                  {t("lavoro.analysis.colApplication")}
+                  {t("work.analysis.colApplication")}
                 </th>
                 <th scope="col" className="border-b border-rule px-2">
-                  {t("lavoro.analysis.colTeam")}
+                  {t("work.analysis.colTeam")}
                 </th>
                 <th scope="col" className="border-b border-rule px-2 text-right">
-                  {t("lavoro.analysis.colDays")}
+                  {t("work.analysis.colDays")}
                 </th>
                 <th scope="col" className="border-b border-rule pl-2">
-                  {t("lavoro.analysis.colStage")}
+                  {t("work.analysis.colStage")}
                 </th>
               </tr>
             </thead>
@@ -320,7 +320,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                           search={{ nodo: i.application_key }}
                           className="text-accent underline"
                         >
-                          {t("altro.regia.seeMap")}
+                          {t("analysis.seeMap")}
                         </Link>
                       )}
                       {i.change_kind === "pending" && (
@@ -330,7 +330,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                           search={{ scheda: "dettagli" }}
                           className="font-semibold text-accent underline"
                         >
-                          {t("altro.regia.chooseAction")}
+                          {t("analysis.chooseAction")}
                         </Link>
                       )}
                       {i.change_kind === "verify" && (
@@ -340,7 +340,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                           search={{ scheda: "requisiti" }}
                           className="text-accent underline"
                         >
-                          {t("altro.regia.checks")}
+                          {t("analysis.checks")}
                         </Link>
                       )}
                     </div>
@@ -355,23 +355,23 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                           (!deliveryKind(i.change_kind) || w.estimate_effort_days !== i.estimate_effort_days),
                       ) && (
                       <strong className="block text-flag">
-                        {t(deliveryKind(i.change_kind) ? "altro.regia.mismatch" : "altro.regia.legacy")}
+                        {t(deliveryKind(i.change_kind) ? "analysis.mismatch" : "analysis.legacy")}
                       </strong>
                     )}
                     {byImpact.get(i.key)?.map((wp) => (
                       <Link key={wp.id} to="/e/$key" params={{ key: wp.key }} className="ux-wp-link">
-                        {t("progetti.contesto.parte", { key: wp.key })} · {wp.state}
+                        {t("projects.contesto.parte", { key: wp.key })} · {wp.state}
                       </Link>
                     ))}
                     {i.depends_on.length > 0 && (
                       <span className="block text-[11.5px] text-muted">
-                        {t("lavoro.analysis.after", { list: i.depends_on.join(", ") })}
+                        {t("work.analysis.after", { list: i.depends_on.join(", ") })}
                       </span>
                     )}
                   </td>
                   <td className="ux-impact-team px-2 py-1.5">
-                    <span className="text-muted @min-[40rem]/impatti:hidden">{t("lavoro.analysis.colTeam")} · </span>
-                    {i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}
+                    <span className="text-muted @min-[40rem]/impatti:hidden">{t("work.analysis.colTeam")} · </span>
+                    {i.team ?? <span className="text-flag">{t("work.analysis.none")}</span>}
                   </td>
                   <td className="ux-impact-days px-2 py-1.5 text-right tabular">
                     <span className="text-muted @min-[40rem]/impatti:hidden">{t("ux.days")} · </span>
@@ -396,7 +396,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       {a.can_edit &&
         (!adding ? (
           <button className="self-start text-[12px] text-accent underline" onClick={() => setAdding(true)}>
-            {t("lavoro.analysis.addImpact")}
+            {t("work.analysis.addImpact")}
           </button>
         ) : (
           <form
@@ -409,13 +409,13 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           >
             {/* Etichette visibili sopra i due selettori: chi arriva da «Coinvolgi un team» sa cosa scegliere. */}
             <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-              <span className="label">{t("ondata2.c.analysis.application")}</span>
+              <span className="label">{t("analysis.change.application")}</span>
               <EntitySelect
                 kind="application"
-                aria-label={t("ondata2.c.analysis.application")}
+                aria-label={t("analysis.change.application")}
                 className="field min-w-0"
                 required
-                noneLabel={t("lavoro.analysis.applicationNone")}
+                noneLabel={t("work.analysis.applicationNone")}
                 filter={(o) => !impacted.has(o.value)}
                 value={appId}
                 onChange={setAppId}
@@ -423,20 +423,20 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             </label>
             {!deliveryKind(kind) && (
               <label className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="label">{t("altro.regia.why")}</span>
+                <span className="label">{t("analysis.why")}</span>
                 <input
                   className="field"
                   required={kind !== "pending"}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
-                <small>{t("altro.regia.whyEdit")}</small>
+                <small>{t("analysis.whyEdit")}</small>
               </label>
             )}
             <label className="flex w-44 flex-col gap-1">
-              <span className="label">{t("ondata2.c.analysis.changeKind")}</span>
+              <span className="label">{t("analysis.change.changeKind")}</span>
               <Select
-                aria-label={t("ondata2.c.analysis.changeKind")}
+                aria-label={t("analysis.change.changeKind")}
                 className="field"
                 value={kind}
                 onChange={(e) => setKind(e.target.value)}
@@ -449,10 +449,10 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
               </Select>
             </label>
             <button className="btn btn-primary" disabled={createImpact.isPending}>
-              {t("lavoro.analysis.openImpact")}
+              {t("work.analysis.openImpact")}
             </button>
             <button type="button" className="btn" onClick={() => setAdding(false)}>
-              {t("lavoro.analysis.cancel")}
+              {t("work.analysis.cancel")}
             </button>
           </form>
         ))}
@@ -493,28 +493,28 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
   });
   const rows: [string, React.ReactNode][] = [
     [
-      t("lavoro.analysis.request"),
+      t("work.analysis.request"),
       <Link to="/e/$key" params={{ key: impact.request_key }} className="text-accent no-underline hover:underline">
         {impact.request_key} · {impact.request_title}
       </Link>,
     ],
-    [t("lavoro.analysis.colApplication"), impact.application],
+    [t("work.analysis.colApplication"), impact.application],
     [
-      t("lavoro.analysis.criticality"),
+      t("work.analysis.criticality"),
       <Criticality value={impact.criticality} critical={impact.supports_critical_function} />,
     ],
-    [t("lavoro.analysis.teamOwner"), impact.team ?? "—"],
-    [t("lavoro.analysis.intervention"), decisions()[impact.change_kind] ?? impact.change_kind],
+    [t("work.analysis.teamOwner"), impact.team ?? "—"],
+    [t("work.analysis.intervention"), decisions()[impact.change_kind] ?? impact.change_kind],
     [
-      t("lavoro.analysis.estimate"),
-      impact.estimate_effort_days != null ? t("lavoro.analysis.personDays", { n: impact.estimate_effort_days }) : "—",
+      t("work.analysis.estimate"),
+      impact.estimate_effort_days != null ? t("work.analysis.personDays", { n: impact.estimate_effort_days }) : "—",
     ],
-    [t("lavoro.analysis.dependsOn"), impact.depends_on.join(", ") || "—"],
+    [t("work.analysis.dependsOn"), impact.depends_on.join(", ") || "—"],
   ];
   // Il posto nell'ordine di priorità della richiesta: si legge qui, si cambia nella scheda delle aree della richiesta.
   if (impact.priority != null)
     rows.splice(2, 0, [
-      t("richieste.ordine.col"),
+      t("requests.ordine.col"),
       <span className="tabular" data-testid="area-priorita-scheda">
         {impact.priority}
       </span>,
@@ -525,12 +525,12 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
         aside={
           !editing && (
             <button className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>
-              {t("lavoro.analysis.update")}
+              {t("work.analysis.update")}
             </button>
           )
         }
       >
-        {t("lavoro.analysis.colImpact")}
+        {t("work.analysis.colImpact")}
       </SectionTitle>
       {!editing ? (
         <>
@@ -554,7 +554,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
         >
           <div className="flex flex-wrap gap-2">
             <label className="flex w-32 flex-col gap-1">
-              <span className="label">{t("lavoro.analysis.daysPerPerson")}</span>
+              <span className="label">{t("work.analysis.daysPerPerson")}</span>
               <input
                 className="field"
                 inputMode="decimal"
@@ -564,7 +564,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
               />
             </label>
             <label className="flex w-48 flex-col gap-1">
-              <span className="label">{t("lavoro.analysis.intervention")}</span>
+              <span className="label">{t("work.analysis.intervention")}</span>
               <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
                 {Object.entries(decisions()).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -574,7 +574,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
               </Select>
             </label>
             <label className="flex min-w-0 flex-[1_1_160px] flex-col gap-1">
-              <span className="label">{t("lavoro.analysis.dependsOn")}</span>
+              <span className="label">{t("work.analysis.dependsOn")}</span>
               <input
                 className="field font-mono"
                 disabled={!deliveryKind(kind)}
@@ -585,12 +585,12 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
             </label>
           </div>
           {/* Sotto la riga, a tutta larghezza: nella colonna stretta dei giorni andrebbe a capo parola per parola. */}
-          {!deliveryKind(kind) && <p className="text-[13px] text-flag">{t("altro.regia.outside")}</p>}
+          {!deliveryKind(kind) && <p className="text-[13px] text-flag">{t("analysis.outside")}</p>}
           {deliveryKind(kind) && impact.estimate_needed && (
             <NeedNote need={impact.estimate_needed} elementKey={impact.key} compact named />
           )}
           <label className="flex flex-col gap-1">
-            <span className="label">{t(deliveryKind(kind) ? "lavoro.analysis.title" : "altro.regia.why")}</span>
+            <span className="label">{t(deliveryKind(kind) ? "work.analysis.title" : "analysis.why")}</span>
             <textarea
               className="field min-h-24"
               required={kind === "none" || kind === "verify"}
@@ -600,10 +600,10 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {t("lavoro.analysis.save")}
+              {t("work.analysis.save")}
             </button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>
-              {t("lavoro.analysis.cancel")}
+              {t("work.analysis.cancel")}
             </button>
           </div>
           <BloccoErrore error={save.error} elementKey={impact.key} />

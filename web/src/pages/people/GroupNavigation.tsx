@@ -34,8 +34,8 @@ export function GroupNavigation({ group }: { group: string }) {
   const selected = current.modules;
   return (
     <section className="grid gap-2 border-y border-hair py-4" data-testid="group-navigation">
-      <strong>{t("adozione.navigation")}</strong>
-      <p className="m-0 text-muted">{t("adozione.navHelp")}</p>
+      <strong>{t("adoption.navigation")}</strong>
+      <p className="m-0 text-muted">{t("adoption.navHelp")}</p>
       <ErrorNote error={profiles.error ?? modules.error ?? save.error} />
       {profiles.data && modules.data && (
         <>
@@ -44,7 +44,7 @@ export function GroupNavigation({ group }: { group: string }) {
             disabled={save.isPending}
           >
             <legend className="font-semibold">
-              {t(selected.length ? "adozione.navCustom" : "adozione.navDefault")}
+              {t(selected.length ? "adoption.navCustom" : "adoption.navDefault")}
             </legend>
             {modules.data.items
               .filter((m) => m.enabled || selected.includes(m.key))
@@ -63,7 +63,7 @@ export function GroupNavigation({ group }: { group: string }) {
                   />
                   <span>
                     {m.name}
-                    {!m.enabled && " · " + t("configurazione.modules.off")}
+                    {!m.enabled && " · " + t("settings.modules.off")}
                   </span>
                 </label>
               ))}
@@ -75,7 +75,7 @@ export function GroupNavigation({ group }: { group: string }) {
               disabled={!draft || save.isPending}
               onClick={() => save.mutate(current)}
             >
-              {t("adozione.navSave")}
+              {t("adoption.navSave")}
             </button>
             {!!selected.length && (
               <button
@@ -87,7 +87,7 @@ export function GroupNavigation({ group }: { group: string }) {
                   setDraft({ ...current, modules: [] });
                 }}
               >
-                {t("adozione.navReset")}
+                {t("adoption.navReset")}
               </button>
             )}
             {draft && (
@@ -100,11 +100,11 @@ export function GroupNavigation({ group }: { group: string }) {
                 }}
                 disabled={save.isPending}
               >
-                {t("configurazione.common.annulla")}
+                {t("settings.common.annulla")}
               </button>
             )}
           </div>
-          {save.isSuccess && <span role="status">{t("adozione.saved")}</span>}
+          {save.isSuccess && <span role="status">{t("adoption.saved")}</span>}
         </>
       )}
     </section>

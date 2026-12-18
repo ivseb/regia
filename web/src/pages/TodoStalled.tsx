@@ -15,9 +15,9 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
   return (
     <Section
       id={SECTION_ID.stalled}
-      title={t("dafare.fermi.stalled.title")}
+      title={t("todo.fermi.stalled.title")}
       count={items.length}
-      hint={t("dafare.fermi.stalled.hint")}
+      hint={t("todo.fermi.stalled.hint")}
     >
       {items.map((it) =>
         it.note === "to_ask" ? (
@@ -37,12 +37,12 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
                 <span className="text-[15px] font-semibold">{it.title}</span>
               </span>
               <span className="text-[12.5px] text-muted">
-                {t("dafare.fermi.stalled.toAsk", { phase: it.state ?? "" })}
+                {t("todo.fermi.stalled.toAsk", { phase: it.state ?? "" })}
               </span>
             </div>
             {it.key && (
               <Link to="/e/$key" params={{ key: it.key }} className="btn touch-44 self-start no-underline">
-                {t("dafare.fermi.stalled.openPlan")}
+                {t("todo.fermi.stalled.openPlan")}
               </Link>
             )}
           </Card>
@@ -63,9 +63,9 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
               </span>
               <span className="text-[12.5px] text-muted">
                 {[
-                  t("dafare.s.project", { key: it.context_key ?? "", title: it.context ?? "" }),
-                  t("dafare.fermi.stalled.what", { stage: it.state ?? "" }),
-                  it.assignee ? t("firma.voce.chi", { who: it.assignee }) : t("firma.voce.nessuno"),
+                  t("todo.s.project", { key: it.context_key ?? "", title: it.context ?? "" }),
+                  t("todo.fermi.stalled.what", { stage: it.state ?? "" }),
+                  it.assignee ? t("signature.voce.chi", { who: it.assignee }) : t("signature.voce.nessuno"),
                   it.since ? waitingText(t, it.since) : "",
                 ]
                   .filter(Boolean)
@@ -75,13 +75,13 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
             {it.due && (
               <div className="flex flex-wrap gap-1.5">
                 <Chip tone={it.late ? "danger" : "flag"}>
-                  {t(it.late ? "dafare.s.late" : "dafare.s.due", { date: fmtDate(it.due) })}
+                  {t(it.late ? "todo.s.late" : "todo.s.due", { date: fmtDate(it.due) })}
                 </Chip>
               </div>
             )}
             {it.key && (
               <Link to="/e/$key" params={{ key: it.key }} className="btn touch-44 self-start no-underline">
-                {t("dafare.fermi.stalled.open")}
+                {t("todo.fermi.stalled.open")}
               </Link>
             )}
           </Card>
@@ -102,19 +102,19 @@ export function RigheSole({ data }: { data: Todo }) {
     <div className="flex flex-col gap-3 text-[13px]">
       {quiet > 0 && (
         <p className="m-0" data-testid="finestre-quiete">
-          {t("dafare.fermi.quiet", { count: quiet })}{" "}
+          {t("todo.fermi.quiet", { count: quiet })}{" "}
           <Link to="/governance" className="text-accent underline">
-            {t("dafare.fermi.quietLink")}
+            {t("todo.fermi.quietLink")}
           </Link>
         </p>
       )}
       {dec && (
         <div className="m-0 flex flex-col gap-1" data-testid="devsecops-da-decidere">
           <p className="m-0">
-            <span className="font-semibold">{t("dafare.fermi.decide", { count: dec.count })}</span>{" "}
-            {t("dafare.fermi.decideIn", { count: dec.products })}{" "}
+            <span className="font-semibold">{t("todo.fermi.decide", { count: dec.count })}</span>{" "}
+            {t("todo.fermi.decideIn", { count: dec.products })}{" "}
             <Link to="/devsecops" className="text-accent underline">
-              {t("dafare.fermi.decideLink")}
+              {t("todo.fermi.decideLink")}
             </Link>
           </p>
           {/* quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
@@ -142,15 +142,15 @@ export function RigheSole({ data }: { data: Todo }) {
       )}
       {rel && (
         <p className="m-0" data-testid="rilasci-pianificati">
-          {t("dafare.fermi.releases", { count: rel.planned })}
+          {t("todo.fermi.releases", { count: rel.planned })}
           {rel.late > 0 && (
             <>
               {" "}
-              <span className="font-semibold text-flag">{t("dafare.fermi.releasesLate", { count: rel.late })}</span>
+              <span className="font-semibold text-flag">{t("todo.fermi.releasesLate", { count: rel.late })}</span>
             </>
           )}{" "}
           <Link to="/rilasci" className="text-accent underline">
-            {t("dafare.fermi.releasesLink")}
+            {t("todo.fermi.releasesLink")}
           </Link>
         </p>
       )}

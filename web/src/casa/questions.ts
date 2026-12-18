@@ -63,7 +63,7 @@ const DEFS: Def[] = [
   {
     id: "approva",
     text: "casa.cosaFare.q.approva",
-    hint: "usabilita.c5.cosaFare.approva.h",
+    hint: "casa.questions.approva.h",
     to: "/configurazione/chi-approva",
     perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"],
     areas: ["approvals"],
@@ -108,8 +108,8 @@ const DEFS: Def[] = [
   },
   {
     id: "prepara",
-    text: "prepara.cosaFare",
-    hint: "prepara.cosaFare.h",
+    text: "prepare.cosaFare",
+    hint: "prepare.cosaFare.h",
     to: "/devsecops/vulnerabilita/prepara",
     perms: ["devsecops.admin", "tenant.admin"],
   },
@@ -117,7 +117,7 @@ const DEFS: Def[] = [
   {
     id: "azDomanda",
     text: "casa.cosaFare.q.azDomanda",
-    hint: "usabilita.c5.cosaFare.azDomanda.h",
+    hint: "casa.questions.azDomanda.h",
     to: "/configurazione/azioni/domanda",
     perms: ["process.admin", "tenant.admin"],
     areas: ["reviews"],
@@ -125,7 +125,7 @@ const DEFS: Def[] = [
   {
     id: "azCampo",
     text: "casa.cosaFare.q.azCampo",
-    hint: "usabilita.c5.cosaFare.azCampo.h",
+    hint: "casa.questions.azCampo.h",
     to: "/configurazione/azioni/campo",
     perms: ["process.admin", "tenant.admin", "fields.admin"],
     areas: ["processes"],
@@ -147,7 +147,7 @@ const DEFS: Def[] = [
   {
     id: "azNorma",
     text: "casa.cosaFare.q.azNorma",
-    hint: "usabilita.c5.cosaFare.azNorma.h",
+    hint: "casa.questions.azNorma.h",
     to: "/configurazione/azioni/norma",
     perms: ["grc.admin", "tenant.admin"],
   },

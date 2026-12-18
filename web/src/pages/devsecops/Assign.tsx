@@ -36,7 +36,7 @@ export function AssegnaRilievo({
   if (done)
     return (
       <span role="status" className="text-[13.5px]">
-        {done.changed > 0 ? tr("pannelli.az.assegnata") : done.notes.join(" ") || tr("pannelli.az.non_assegnata")}
+        {done.changed > 0 ? tr("panels.az.assegnata") : done.notes.join(" ") || tr("panels.az.non_assegnata")}
       </span>
     );
   return (

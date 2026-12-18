@@ -67,7 +67,7 @@ function ItemLink({ it }: { it: HandoverItem }) {
   if (it.kind === "body")
     return (
       <Link to="/governance" className="font-mono text-[12px] text-accent no-underline hover:underline">
-        {tr("organi.consegne.apri")}
+        {tr("bodies.consegne.apri")}
       </Link>
     );
   if (it.kind === "space" && it.detail === "knowledge" && it.key)
@@ -87,7 +87,7 @@ function ItemLink({ it }: { it: HandoverItem }) {
 function itemText(it: HandoverItem): string {
   switch (it.kind) {
     case "role":
-      return tr("usabilita.b4.ho.ruolo", {
+      return tr("handover.page.ruolo", {
         role: it.role_name ?? it.role ?? "",
         title: it.title,
         type: it.detail ?? "",
@@ -95,20 +95,20 @@ function itemText(it: HandoverItem): string {
     case "body":
       // Key = il ruolo nell'organo (chair, secretary, member); Detail dice se il membro vota.
       return it.key === "chair"
-        ? tr("organi.consegne.presidente", { title: it.title })
+        ? tr("bodies.consegne.presidente", { title: it.title })
         : it.key === "secretary"
-          ? tr("organi.consegne.segretario", { title: it.title })
-          : tr(it.detail === "voting" ? "organi.consegne.membroVota" : "organi.consegne.membroSenzaVoto", {
+          ? tr("bodies.consegne.segretario", { title: it.title })
+          : tr(it.detail === "voting" ? "bodies.consegne.membroVota" : "bodies.consegne.membroSenzaVoto", {
               title: it.title,
             });
     case "approval":
-      return tr("usabilita.b4.ho.passo", { title: it.title, step: it.detail ?? "" });
+      return tr("handover.page.passo", { title: it.title, step: it.detail ?? "" });
     case "config":
       return it.title
-        ? tr("usabilita.b4.ho.delegaOggetto", { area: tr(`responsabili.area.${it.detail}` as Key), key: it.key })
-        : tr("usabilita.b4.ho.delegaArea", { area: tr(`responsabili.area.${it.detail}` as Key) });
+        ? tr("handover.page.delegaOggetto", { area: tr(`owners.area.${it.detail}` as Key), key: it.key })
+        : tr("handover.page.delegaArea", { area: tr(`owners.area.${it.detail}` as Key) });
     case "delegation":
-      return tr("usabilita.b4.ho.sostituto", { who: it.title, until: it.detail ?? "" });
+      return tr("handover.page.sostituto", { who: it.title, until: it.detail ?? "" });
     default:
       return it.title;
   }
@@ -134,7 +134,7 @@ export function SospensioneConConsegne({
       const errs: Record<string, unknown> = {};
       let moved = 0;
       // I ruoli, uno per uno, con le regole dell'editor dei ruoli: la motivazione è il passaggio di consegne.
-      const reason = tr("usabilita.b4.ho.motivo", { who: h.data?.member ?? "" });
+      const reason = tr("handover.page.motivo", { who: h.data?.member ?? "" });
       for (const it of items.filter((x) => x.kind === "role")) {
         try {
           if ((it.others ?? 0) === 0 || it.single) {
@@ -150,7 +150,7 @@ export function SospensioneConConsegne({
       }
       // Il resto in blocco.
       if (items.some((x) => x.kind !== "role")) {
-        const r = await handoverApi.apply(memberId, to, tr("usabilita.b4.ho.motivo", { who: h.data?.member ?? "" }));
+        const r = await handoverApi.apply(memberId, to, tr("handover.page.motivo", { who: h.data?.member ?? "" }));
         moved += Object.values(r.moved).reduce((a, b) => a + b, 0);
       }
       return { errs, moved };
@@ -168,8 +168,8 @@ export function SospensioneConConsegne({
   const groups = KINDS.map((k) => ({ k, list: items.filter((x) => x.kind === k) })).filter((g) => g.list.length > 0);
   const suspendPlain = (
     <ConfirmButton
-      label={items.length ? tr("usabilita.b4.ho.sospendiSenza") : tr("configurazione.admin.sospendi")}
-      confirm={tr("configurazione.admin.sospendiOra")}
+      label={items.length ? tr("handover.page.sospendiSenza") : tr("settings.admin.sospendi")}
+      confirm={tr("settings.admin.sospendiOra")}
       danger
       pending={pending}
       onConfirm={onSuspend}
@@ -178,17 +178,17 @@ export function SospensioneConConsegne({
   return (
     <div className="flex flex-col gap-2" data-testid="consegne">
       {items.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.ho.niente")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("handover.page.niente")}</p>
       ) : (
         <>
           <p className="m-0 text-[13px] font-medium">
-            {tr("usabilita.b4.ho.titolo", { count: items.length, who: h.data.member })}
+            {tr("handover.page.titolo", { count: items.length, who: h.data.member })}
           </p>
           <div className="flex flex-col gap-1">
             {groups.map((g) => (
               <details key={g.k} className="border-b border-hair py-1" open={g.list.length <= 5}>
                 <summary className="cursor-pointer text-[13px]">
-                  {tr(`usabilita.b4.ho.kind.${g.k}` as Key)}{" "}
+                  {tr(`handover.page.kind.${g.k}` as Key)}{" "}
                   <span className="font-mono text-[12px] text-muted tabular">{g.list.length}</span>
                 </summary>
                 <ul className="m-0 flex list-none flex-col gap-0.5 py-1 pl-4">
@@ -209,14 +209,14 @@ export function SospensioneConConsegne({
             ))}
           </div>
           {items.some((x) => x.kind === "body") && (
-            <p className="m-0 text-[12px] text-muted">{tr("organi.consegne.nota")}</p>
+            <p className="m-0 text-[12px] text-muted">{tr("bodies.consegne.nota")}</p>
           )}
           {items.some((x) => x.kind === "delegation") && (
-            <p className="m-0 text-[12px] text-muted">{tr("usabilita.b4.ho.sostitutiNota")}</p>
+            <p className="m-0 text-[12px] text-muted">{tr("handover.page.sostitutiNota")}</p>
           )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-col gap-1">
-              <span className="label">{tr("usabilita.b4.ho.passaA")}</span>
+              <span className="label">{tr("handover.page.passaA")}</span>
               <EntitySelect
                 kind="member"
                 className="field"
@@ -231,12 +231,12 @@ export function SospensioneConConsegne({
               onClick={() => run.mutate()}
               data-testid="consegne-passa"
             >
-              {tr("usabilita.b4.ho.passaESospendi")}
+              {tr("handover.page.passaESospendi")}
             </button>
           </div>
           {done !== null && Object.keys(failed).length > 0 && (
             <p role="status" className="m-0 text-[12.5px] text-danger">
-              {tr("usabilita.b4.ho.parziale", { moved: done, failed: Object.keys(failed).length })}
+              {tr("handover.page.parziale", { moved: done, failed: Object.keys(failed).length })}
             </p>
           )}
           <ErrorNote error={run.error} />

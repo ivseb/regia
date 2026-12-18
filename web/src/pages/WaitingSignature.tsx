@@ -21,13 +21,15 @@ export function WaitingSignature({ request, onDone }: { request: ApprovalRequest
     <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-3 text-[12.5px]" data-testid="firma-in-attesa">
       <p className="m-0 text-muted">
         {request.requested_by
-          ? t("firma.chiesta", { name: request.requested_by, when })
-          : t("firma.chiestaSenzaNome", { when })}
+          ? t("signature.chiesta", { name: request.requested_by, when })
+          : t("signature.chiestaSenzaNome", { when })}
       </p>
-      <RemindApproval request={request} onDone={onDone} noDueText={t("firma.senzaScadenza")} />
+      <RemindApproval request={request} onDone={onDone} noDueText={t("signature.senzaScadenza")} />
       {open.length > 0 && !open.some((s) => s.can_reassign) && (
         <p className="m-0 text-muted" data-testid="firma-scala-chi">
-          {managers.length > 0 ? t("firma.escalaChiNome", { names: managers.join(", ") }) : t("firma.escalaChi")}
+          {managers.length > 0
+            ? t("signature.escalaChiNome", { names: managers.join(", ") })
+            : t("signature.escalaChi")}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -42,7 +44,7 @@ export function WaitingSignature({ request, onDone }: { request: ApprovalRequest
         .filter((s) => s.can_reassign)
         .map((s) => (
           <p key={s.id} className="m-0 text-muted" data-testid="firma-scala-a">
-            {t("firma.scalaA", { approver: s.approver })}
+            {t("signature.scalaA", { approver: s.approver })}
           </p>
         ))}
     </div>

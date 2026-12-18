@@ -16,27 +16,27 @@ export function useKindLabel(): (k: CreateKind) => string {
     (k) => {
       switch (k) {
         case "request":
-          return tn.name("business_request", tr("tastiera.kind.request"));
+          return tn.name("business_request", tr("keyboard.kind.request"));
         case "story":
-          return tn.name("story", tr("tastiera.kind.story"));
+          return tn.name("story", tr("keyboard.kind.story"));
         case "task":
-          return tn.name("task", tr("tastiera.kind.task"));
+          return tn.name("task", tr("keyboard.kind.task"));
         case "bug":
-          return tn.name("bug", tr("tastiera.kind.bug"));
+          return tn.name("bug", tr("keyboard.kind.bug"));
         case "epic":
-          return tn.name("epic", tr("tastiera.kind.epic"));
+          return tn.name("epic", tr("keyboard.kind.epic"));
         case "document":
-          return tn.name("page", tr("tastiera.kind.document"));
+          return tn.name("page", tr("keyboard.kind.document"));
         case "risk":
-          return tn.name("risk", tr("tastiera.kind.risk"));
+          return tn.name("risk", tr("keyboard.kind.risk"));
         case "incident":
-          return tn.name("incident", tr("tastiera.kind.incident"));
+          return tn.name("incident", tr("keyboard.kind.incident"));
         case "risk_report":
-          return tr("ondata2.b.crea.kind.risk_report");
+          return tr("keyboard.createKinds.kind.risk_report");
         case "application":
-          return tn.name("application", tr("ondata2.b.crea.kind.application"));
+          return tn.name("application", tr("keyboard.createKinds.kind.application"));
         case "test_case":
-          return tn.name("test_case", tr("ondata2.b.crea.kind.test_case"));
+          return tn.name("test_case", tr("keyboard.createKinds.kind.test_case"));
         default:
           return tn.name(k, k); // un tipo del lavoro creato dall'editor
       }
@@ -92,20 +92,20 @@ export const SHORTCUT =
 
 /** «g» seguito da una lettera: vai alla pagina. Il filtro per permessi e moduli è quello del menu. */
 export const GO_KEYS: { key: string; to: string; label: Key }[] = [
-  { key: "r", to: "/richieste", label: "tastiera.go.requests" },
-  { key: "c", to: "/cruscotto", label: "tastiera.go.dashboard" },
-  { key: "a", to: "/approvazioni", label: "tastiera.go.approvals" },
-  { key: "b", to: "/delivery/board", label: "tastiera.go.board" },
-  { key: "l", to: "/delivery/backlog", label: "tastiera.go.backlog" },
-  { key: "m", to: "/delivery/mio-lavoro", label: "tastiera.go.mywork" },
-  { key: "t", to: "/tempo", label: "tastiera.go.time" },
-  { key: "d", to: "/documenti", label: "tastiera.go.documents" },
-  { key: "g", to: "/governance", label: "tastiera.go.governance" },
-  { key: "k", to: "/rischi", label: "tastiera.go.risks" },
-  { key: "s", to: "/devsecops", label: "tastiera.go.devsecops" },
-  { key: "e", to: "/architettura", label: "tastiera.go.architecture" },
-  { key: "n", to: "/notifiche", label: "tastiera.go.notifications" },
-  { key: "p", to: "/profilo", label: "tastiera.go.profile" },
+  { key: "r", to: "/richieste", label: "keyboard.go.requests" },
+  { key: "c", to: "/cruscotto", label: "keyboard.go.dashboard" },
+  { key: "a", to: "/approvazioni", label: "keyboard.go.approvals" },
+  { key: "b", to: "/delivery/board", label: "keyboard.go.board" },
+  { key: "l", to: "/delivery/backlog", label: "keyboard.go.backlog" },
+  { key: "m", to: "/delivery/mio-lavoro", label: "keyboard.go.mywork" },
+  { key: "t", to: "/tempo", label: "keyboard.go.time" },
+  { key: "d", to: "/documenti", label: "keyboard.go.documents" },
+  { key: "g", to: "/governance", label: "keyboard.go.governance" },
+  { key: "k", to: "/rischi", label: "keyboard.go.risks" },
+  { key: "s", to: "/devsecops", label: "keyboard.go.devsecops" },
+  { key: "e", to: "/architettura", label: "keyboard.go.architecture" },
+  { key: "n", to: "/notifiche", label: "keyboard.go.notifications" },
+  { key: "p", to: "/profilo", label: "keyboard.go.profile" },
 ];
 
 /** Azioni sull'elemento aperto (o sulla riga evidenziata della lista). */

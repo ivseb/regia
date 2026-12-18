@@ -37,7 +37,9 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
   const save = useMutation({
     mutationFn: (body: { on: boolean }) => riservatezzaApi.set(detail.element.id, { on: body.on, members, groups }),
     onSuccess: (_r, body) => {
-      setNote(!body.on ? t("riservatezza.removed") : c?.on ? t("riservatezza.savedList") : t("riservatezza.saved"));
+      setNote(
+        !body.on ? t("confidentiality.removed") : c?.on ? t("confidentiality.savedList") : t("confidentiality.saved"),
+      );
       refresh();
     },
   });
@@ -45,20 +47,20 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
   // Togliere l'accesso ristretto espone la richiesta a tutti: si chiede conferma.
   const remove = () => {
     setNote(null);
-    if (window.confirm(t("riservatezza.removeConfirm"))) save.mutate({ on: false });
+    if (window.confirm(t("confidentiality.removeConfirm"))) save.mutate({ on: false });
   };
   const locked = c.on && !c.can_remove;
 
   if (c.on && c.inherited) {
     return (
       <div className="flex flex-col gap-2 text-[13px]">
-        <p className="m-0">{t("riservatezza.inherited", { key: c.root_key ?? "" })}</p>
+        <p className="m-0">{t("confidentiality.inherited", { key: c.root_key ?? "" })}</p>
         {c.root_key && (
           <Link className="self-start" to="/e/$key" params={{ key: c.root_key }}>
-            {t("riservatezza.inheritedOpen", { key: c.root_key })}
+            {t("confidentiality.inheritedOpen", { key: c.root_key })}
           </Link>
         )}
-        <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.always")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.always")}</p>
       </div>
     );
   }
@@ -68,7 +70,7 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
       <div className="flex flex-col gap-2 text-[13px]">
         {c.on ? (
           <>
-            <p className="m-0 font-semibold">{t("riservatezza.who")}</p>
+            <p className="m-0 font-semibold">{t("confidentiality.who")}</p>
             {c.members.length + c.groups.length > 0 ? (
               <ul className="m-0 list-none p-0">
                 {[...c.members, ...c.groups].map((h) => (
@@ -76,16 +78,16 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
                 ))}
               </ul>
             ) : (
-              <p className="m-0 text-muted">{t("riservatezza.none")}</p>
+              <p className="m-0 text-muted">{t("confidentiality.none")}</p>
             )}
-            <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.always")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.always")}</p>
           </>
         ) : null}
-        <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.readOnly")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.readOnly")}</p>
         <ErrorNote error={save.error} />
         {c.can_remove && (
           <button type="button" className="btn touch-44 self-start" disabled={save.isPending} onClick={remove}>
-            {t("riservatezza.remove")}
+            {t("confidentiality.remove")}
           </button>
         )}
       </div>
@@ -102,7 +104,7 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
         save.mutate({ on });
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.intro")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.intro")}</p>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -111,37 +113,37 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
           disabled={locked}
           onChange={(e) => setOn(e.target.checked)}
         />
-        <span className="font-semibold">{t("riservatezza.toggle")}</span>
+        <span className="font-semibold">{t("confidentiality.toggle")}</span>
       </label>
-      {locked && <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.removeWho")}</p>}
+      {locked && <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.removeWho")}</p>}
       {on && (
         <>
           <div className="flex flex-col gap-1">
-            <span className="label m-0">{t("riservatezza.members")}</span>
+            <span className="label m-0">{t("confidentiality.members")}</span>
             <EntitySelect
               kind="member"
               multiple
               value={members}
               hints={hints}
-              placeholder={t("riservatezza.membersPlaceholder")}
-              aria-label={t("riservatezza.members")}
+              placeholder={t("confidentiality.membersPlaceholder")}
+              aria-label={t("confidentiality.members")}
               onChange={(v) => setMembers(v)}
             />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="label m-0">{t("riservatezza.groups")}</span>
+            <span className="label m-0">{t("confidentiality.groups")}</span>
             <EntitySelect
               kind="group"
               multiple
               value={groups}
               hints={hints}
-              placeholder={t("riservatezza.groupsPlaceholder")}
-              aria-label={t("riservatezza.groups")}
+              placeholder={t("confidentiality.groupsPlaceholder")}
+              aria-label={t("confidentiality.groups")}
               onChange={(v) => setGroups(v)}
             />
           </div>
-          <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.always")}</p>
-          <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.keepMe")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.always")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("confidentiality.keepMe")}</p>
         </>
       )}
       <ErrorNote error={save.error} />
@@ -152,7 +154,11 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
       )}
       <span className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={save.isPending || (!on && !c.on)}>
-          {save.isPending ? t("riservatezza.saving") : !on && c.on ? t("riservatezza.remove") : t("riservatezza.save")}
+          {save.isPending
+            ? t("confidentiality.saving")
+            : !on && c.on
+              ? t("confidentiality.remove")
+              : t("confidentiality.save")}
         </button>
       </span>
     </form>

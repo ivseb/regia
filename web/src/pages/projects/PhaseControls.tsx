@@ -53,7 +53,7 @@ export function GateLine({
   // L'errore della richiesta sta prima di ogni uscita anticipata: gli hook non cambiano quando il cancello si accende.
   const [askErr, setAskErr] = useState<unknown>(null);
   const [reason, setReason] = useState("");
-  if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("progetti.fasi.gate.none")}</span>;
+  if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("projects.fasi.gate.none")}</span>;
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
   const first = phase.route?.entries[0];
@@ -63,19 +63,19 @@ export function GateLine({
   let text: string;
   if (s === "pending")
     text = deciders.length
-      ? t("progetti.fasi.gate.pendingBy", { names: deciders.join(", ") })
-      : t("progetti.fasi.gate.pending");
+      ? t("projects.fasi.gate.pendingBy", { names: deciders.join(", ") })
+      : t("projects.fasi.gate.pending");
   else if (s === "approved")
     text =
       phase.gate_decided_by && phase.gate_decided_at
-        ? t("progetti.fasi.gate.approvedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) })
-        : t("progetti.fasi.gate.approved");
+        ? t("projects.fasi.gate.approvedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) })
+        : t("projects.fasi.gate.approved");
   else if (s === "rejected")
     text =
       phase.gate_decided_by && phase.gate_decided_at
-        ? t("progetti.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) })
-        : t("progetti.fasi.gate.rejected");
-  else text = t("progetti.fasi.gate.open");
+        ? t("projects.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) })
+        : t("projects.fasi.gate.rejected");
+  else text = t("projects.fasi.gate.open");
   const canAsk = canEdit && !phase.no_mandate && (s === "open" || s === "rejected") && !after;
   // il pulsante è solo della fase corrente; le fasi dopo dicono quando si potrà chiedere.
   const later = canEdit && (s === "open" || s === "rejected") && !!after;
@@ -95,31 +95,31 @@ export function GateLine({
     <span className="flex flex-col gap-1.5 text-[12.5px]" data-gate={s}>
       {(!preview || !after || s === "rejected" || sponsorOnly) && (
         <span className={s === "rejected" ? "text-flag" : s === "approved" ? "" : "text-muted"}>
-          <span className="font-semibold text-fg">{t("progetti.fasi.gate.label")}:</span> {text}
+          <span className="font-semibold text-fg">{t("projects.fasi.gate.label")}:</span> {text}
         </span>
       )}
       {phase.gate_context && phase.gate_context !== phase.name && (
-        <span className="text-muted">{t("progetti.governance.original", { name: phase.gate_context })}</span>
+        <span className="text-muted">{t("projects.governance.original", { name: phase.gate_context })}</span>
       )}
-      {phase.change_authorized && <span className="text-ok">{t("progetti.governance.approvedChange")}</span>}
+      {phase.change_authorized && <span className="text-ok">{t("projects.governance.approvedChange")}</span>}
       {s === "pending" && (phase.gate_steps ?? 0) > 1 && (
-        <span>{t("progetti.governance.stage", { n: phase.gate_step ?? 1, total: phase.gate_steps ?? 1 })}</span>
+        <span>{t("projects.governance.stage", { n: phase.gate_step ?? 1, total: phase.gate_steps ?? 1 })}</span>
       )}
       {phase.gate_comment && (s === "approved" || s === "rejected") && (
-        <span className="text-muted">{t("progetti.fasi.gate.comment", { text: phase.gate_comment })}</span>
+        <span className="text-muted">{t("projects.fasi.gate.comment", { text: phase.gate_comment })}</span>
       )}
       {s === "pending" && <GateWaiting phase={phase} />}
       {phase.waiver && (
         <span>
-          {t("progetti.governance.waiver")} · {phase.waiver}
+          {t("projects.governance.waiver")} · {phase.waiver}
         </span>
       )}
       {(s === "open" || s === "rejected") &&
         (sponsorOnly ? (
           <span className="text-muted">
             {first.names.length
-              ? t("progetti.fasi.gate.sponsor", { names: first.names.join(", ") })
-              : t("progetti.fasi.gate.noSponsor")}
+              ? t("projects.fasi.gate.sponsor", { names: first.names.join(", ") })
+              : t("projects.fasi.gate.noSponsor")}
           </span>
         ) : !after || phase.route?.gap || !preview ? (
           <DecisionPath route={phase.route} />
@@ -132,12 +132,12 @@ export function GateLine({
                     (steps[i - 1].step !== d.step
                       ? " → "
                       : d.mode === "any"
-                        ? ` ${t("progetti.governance.or")} `
+                        ? ` ${t("projects.governance.or")} `
                         : " + ")}
                   {d.label}
                 </span>
               ))}
-              <span className="sr-only"> · {t("progetti.governance.details", { name: phase.name })}</span>
+              <span className="sr-only"> · {t("projects.governance.details", { name: phase.name })}</span>
             </summary>
             <DecisionPath route={phase.route} />
           </details>
@@ -147,24 +147,24 @@ export function GateLine({
         <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-organo">
           <span>
             {phase.gate_meeting_at
-              ? t("progetti.fasi.gate.openMeeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) })
-              : t("progetti.fasi.gate.openNoMeeting", { body: phase.gate_body })}
+              ? t("projects.fasi.gate.openMeeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) })
+              : t("projects.fasi.gate.openNoMeeting", { body: phase.gate_body })}
           </span>
           {(phase.gate_body_members ?? []).length > 0 && (
-            <span>{t("progetti.fasi.gate.members", { names: (phase.gate_body_members ?? []).join(", ") })}</span>
+            <span>{t("projects.fasi.gate.members", { names: (phase.gate_body_members ?? []).join(", ") })}</span>
           )}
         </span>
       )}
       {canAsk && (
         <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={() => ask()}>
-          {s === "rejected" ? t("progetti.fasi.gate.askAgain") : t("progetti.fasi.gate.ask")}
+          {s === "rejected" ? t("projects.fasi.gate.askAgain") : t("projects.fasi.gate.ask")}
         </button>
       )}
       {canAsk && (phase.gate_from_model || phase.frozen) && (
         <details className="max-w-lg">
-          <summary className="cursor-pointer text-accent">{t("progetti.governance.exception")}</summary>
+          <summary className="cursor-pointer text-accent">{t("projects.governance.exception")}</summary>
           <label className="my-2 grid gap-1">
-            {t("progetti.governance.explain")}
+            {t("projects.governance.explain")}
             <textarea
               className="input w-full"
               rows={3}
@@ -174,13 +174,13 @@ export function GateLine({
             />
           </label>
           <button type="button" className="btn" disabled={busy || !reason.trim()} onClick={() => ask(true)}>
-            {t("progetti.governance.submit")}
+            {t("projects.governance.submit")}
           </button>
         </details>
       )}
       {later && (
         <span className="text-muted" data-testid="cancello-dopo">
-          {t("progetti.fasi.gate.after", { name: after ?? "" })}
+          {t("projects.fasi.gate.after", { name: after ?? "" })}
         </span>
       )}
       {canAsk && askErr != null && <AskError error={askErr} />}
@@ -194,13 +194,13 @@ function GateWaiting({ phase }: { phase: Phase }) {
   const bits: string[] = [];
   if (phase.gate_since) {
     const d = daysSince(phase.gate_since);
-    bits.push(d === 0 ? t("progetti.fasi.gate.sinceToday") : t("progetti.fasi.gate.since", { count: d }));
+    bits.push(d === 0 ? t("projects.fasi.gate.sinceToday") : t("projects.fasi.gate.since", { count: d }));
   }
   if (phase.gate_body) {
     bits.push(
       phase.gate_meeting_at
-        ? t("progetti.fasi.gate.meeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) })
-        : t("progetti.fasi.gate.noMeeting", { body: phase.gate_body }),
+        ? t("projects.fasi.gate.meeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) })
+        : t("projects.fasi.gate.noMeeting", { body: phase.gate_body }),
     );
   }
   const members = phase.gate_body_members ?? [];
@@ -208,7 +208,7 @@ function GateWaiting({ phase }: { phase: Phase }) {
   return (
     <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-attesa">
       {bits.length > 0 && <span>{bits.join(" · ")}</span>}
-      {members.length > 0 && <span>{t("progetti.fasi.gate.members", { names: members.join(", ") })}</span>}
+      {members.length > 0 && <span>{t("projects.fasi.gate.members", { names: members.join(", ") })}</span>}
     </span>
   );
 }
@@ -226,7 +226,7 @@ function AskError({ error }: { error: unknown }) {
       className="flex flex-col gap-1 border-l-[3px] border-flag pl-3 text-[13px]"
       data-testid="cancello-mancano"
     >
-      <span className="font-semibold">{t("progetti.fasi.gate.missingDocs", { count: names.length })}</span>
+      <span className="font-semibold">{t("projects.fasi.gate.missingDocs", { count: names.length })}</span>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {names.map((n, i) => (
           <li key={n + i}>
@@ -266,7 +266,7 @@ export function PhaseMenu({
     trigger.current?.focus({ preventScroll: true });
   };
   if (phase.structure_locked)
-    return compact ? null : <span className="text-xs text-muted">{t("progetti.governance.locked")}</span>;
+    return compact ? null : <span className="text-xs text-muted">{t("projects.governance.locked")}</span>;
   return (
     <span className={compact ? "contents" : "relative"}>
       <button
@@ -275,10 +275,10 @@ export function PhaseMenu({
         aria-haspopup="dialog"
         ref={trigger}
         aria-expanded={open}
-        aria-label={t("progetti.fasi.menuAria", { name: phase.name })}
+        aria-label={t("projects.fasi.menuAria", { name: phase.name })}
         onClick={() => setOpen(!open)}
       >
-        {compact ? <span aria-hidden="true">⋯</span> : t("progetti.fasi.menu")}
+        {compact ? <span aria-hidden="true">⋯</span> : t("projects.fasi.menu")}
       </button>
       {open && <PhaseEditor phase={phase} phases={phases} run={run} busy={busy} onClose={close} floating={!compact} />}
     </span>
@@ -343,7 +343,7 @@ export function PhaseEditor({
       setAsking(true);
       return;
     }
-    if (!on && pending && !window.confirm(t("progetti.fasi.offPending"))) return;
+    if (!on && pending && !window.confirm(t("projects.fasi.offPending"))) return;
     setGate(on);
     run(async () => {
       try {
@@ -363,7 +363,7 @@ export function PhaseEditor({
       ref={panel}
       tabIndex={-1}
       role="dialog"
-      aria-label={t("progetti.fasi.menuTitle", { name: phase.name })}
+      aria-label={t("projects.fasi.menuTitle", { name: phase.name })}
       className={`${floating ? "absolute right-0 top-full mt-1 w-[min(420px,calc(100vw-32px))]" : "absolute top-0 left-0 w-[min(460px,calc(100vw-32px))]"} z-40 flex flex-col gap-3 border-2 border-rule bg-bg p-3 text-[13px] font-normal normal-case tracking-normal text-fg`}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
@@ -373,15 +373,15 @@ export function PhaseEditor({
       }}
     >
       <div className="flex items-baseline gap-2">
-        <span className="font-semibold">{t("progetti.fasi.menuTitle", { name: phase.name })}</span>
+        <span className="font-semibold">{t("projects.fasi.menuTitle", { name: phase.name })}</span>
         <span className="ml-auto font-mono text-[11px] text-muted">
-          {t("progetti.fasi.position", { n: idx + 1, total: sorted.length })}
+          {t("projects.fasi.position", { n: idx + 1, total: sorted.length })}
         </span>
       </div>
-      <p className="m-0 text-[12px] text-muted">{t("progetti.fasi.editHint")}</p>
+      <p className="m-0 text-[12px] text-muted">{t("projects.fasi.editHint")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <span className="label">{t("progetti.fasi.name")}</span>
+          <span className="label">{t("projects.fasi.name")}</span>
           <input
             className="field"
             maxLength={200}
@@ -398,12 +398,12 @@ export function PhaseEditor({
           disabled={busy || !name.trim() || name.trim() === phase.name}
           onClick={rename}
         >
-          {t("progetti.fasi.rename")}
+          {t("projects.fasi.rename")}
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn py-1.5" disabled={busy || idx <= 0} onClick={() => move(idx - 1)}>
-          ↑ {t("progetti.fasi.moveUp")}
+          ↑ {t("projects.fasi.moveUp")}
         </button>
         <button
           type="button"
@@ -411,7 +411,7 @@ export function PhaseEditor({
           disabled={busy || idx < 0 || idx >= sorted.length - 1}
           onClick={() => move(idx + 1)}
         >
-          ↓ {t("progetti.fasi.moveDown")}
+          ↓ {t("projects.fasi.moveDown")}
         </button>
       </div>
       <label className="flex min-h-11 items-center gap-2">
@@ -422,20 +422,20 @@ export function PhaseEditor({
           disabled={busy}
           onChange={(e) => toggle(e.target.checked)}
         />
-        <span>{t("progetti.fasi.gateToggle")}</span>
+        <span>{t("projects.fasi.gateToggle")}</span>
       </label>
       {asking && (
         <div
           role="group"
-          aria-label={t("progetti.fasi.offModel.title")}
+          aria-label={t("projects.fasi.offModel.title")}
           className="flex flex-col gap-2 border-l-[3px] border-flag pl-3"
           data-testid="cancello-modello-motivo"
         >
           <span className="text-[12.5px]">
-            {pending ? t("progetti.fasi.offModel.helpPending") : t("progetti.fasi.offModel.help")}
+            {pending ? t("projects.fasi.offModel.helpPending") : t("projects.fasi.offModel.help")}
           </span>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.fasi.offModel.why")}</span>
+            <span className="label">{t("projects.fasi.offModel.why")}</span>
             <textarea
               className="field"
               rows={2}
@@ -446,7 +446,7 @@ export function PhaseEditor({
           </label>
           <span className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary py-1.5" disabled={busy || !why.trim()} onClick={switchOff}>
-              {t("progetti.fasi.offModel.go")}
+              {t("projects.fasi.offModel.go")}
             </button>
             <button
               type="button"
@@ -463,18 +463,18 @@ export function PhaseEditor({
       )}
       <div className="flex flex-col gap-1.5 border-t border-hair pt-3">
         <span className="text-[12px] text-muted">
-          {pending ? t("progetti.fasi.deleteHintPending") : t("progetti.fasi.deleteHint")}
+          {pending ? t("projects.fasi.deleteHintPending") : t("projects.fasi.deleteHint")}
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <ConfirmButton
-            label={t("progetti.fasi.delete")}
-            confirm={t("progetti.fasi.deleteConfirm")}
+            label={t("projects.fasi.delete")}
+            confirm={t("projects.fasi.deleteConfirm")}
             danger
             disabled={busy}
             onConfirm={() => run(() => projectsApi.deletePhase(phase.id)).then(onClose)}
           />
           <button type="button" className="btn ml-auto py-1.5" onClick={onClose}>
-            {t("progetti.fasi.close")}
+            {t("projects.fasi.close")}
           </button>
         </span>
       </div>
@@ -500,13 +500,13 @@ export function AddPhase({ refKey, run, busy }: { refKey: string; run: Run; busy
   if (!open)
     return (
       <button type="button" className="btn self-start py-1.5" disabled={busy} onClick={() => setOpen(true)}>
-        {t("progetti.fasi.add")}
+        {t("projects.fasi.add")}
       </button>
     );
   return (
-    <div role="group" aria-label={t("progetti.fasi.addTitle")} className="flex flex-col gap-2 border border-rule p-3">
+    <div role="group" aria-label={t("projects.fasi.addTitle")} className="flex flex-col gap-2 border border-rule p-3">
       <label className="flex flex-col gap-1">
-        <span className="label">{t("progetti.fasi.name")}</span>
+        <span className="label">{t("projects.fasi.name")}</span>
         <input
           autoFocus
           className="field"
@@ -526,11 +526,11 @@ export function AddPhase({ refKey, run, busy }: { refKey: string; run: Run; busy
           checked={gate}
           onChange={(e) => setGate(e.target.checked)}
         />
-        <span>{t("progetti.fasi.gateToggle")}</span>
+        <span>{t("projects.fasi.gateToggle")}</span>
       </label>
       <span className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary py-1.5" disabled={busy || !name.trim()} onClick={submit}>
-          {t("progetti.fasi.addGo")}
+          {t("projects.fasi.addGo")}
         </button>
         <button type="button" className="btn py-1.5" onClick={() => setOpen(false)}>
           {t("common.cancel")}
@@ -565,19 +565,19 @@ export function PhasesPanel({
   const cur = currentPhase(sorted);
   if (!always && !canEdit && sorted.every((p) => !p.gate_enabled)) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={t("progetti.fasi.title")}>
-      <h3 className="label m-0">{t("progetti.fasi.title")}</h3>
+    <section className="flex flex-col gap-2" aria-label={t("projects.fasi.title")}>
+      <h3 className="label m-0">{t("projects.fasi.title")}</h3>
       {canEdit && (
         <p className="m-0 text-[12.5px] text-muted">
           {sorted[0]?.no_mandate
-            ? t("progetti.governance.noMandate")
+            ? t("projects.governance.noMandate")
             : sorted[0]?.frozen
-              ? t("progetti.governance.help")
-              : t("progetti.fasi.help")}
+              ? t("projects.governance.help")
+              : t("projects.fasi.help")}
         </p>
       )}
       {sorted.length === 0 ? (
-        <p className="m-0 text-[13px] text-muted">{t("progetti.fasi.none")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("projects.fasi.none")}</p>
       ) : (
         <ol className="m-0 flex list-none flex-col p-0">
           {sorted.map((p, i) => (
@@ -597,7 +597,7 @@ export function PhasesPanel({
                   <span className="min-w-0 font-semibold break-words">{p.name}</span>
                   {cur?.id === p.id && sorted.length > 1 && (
                     <span className="shrink-0 border border-rule px-1 font-mono text-[10.5px] text-muted">
-                      {t("progetti.fasi.current")}
+                      {t("projects.fasi.current")}
                     </span>
                   )}
                 </span>

@@ -46,7 +46,7 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 - Scheda «Valutazioni» del progetto e del work package: `ReviewsSection` con `on` = `project` | `work_package`.
 - Scheda della valutazione: con `on_project` la riga dice «Progetto» e, se il work package non ha applicazione, il work package.
 - Configurazione → Valutazioni → Tipi: i due ambiti nuovi; «Quando si apre» propone i processi del progetto e del work package per i tipi di quegli ambiti.
-- Testi in `web/src/i18n/{it,en}/valutazioni-progetto.ts`.
+- Testi in `web/src/i18n/{it,en}/assessments-project.ts`.
 
 ## Requisiti
 

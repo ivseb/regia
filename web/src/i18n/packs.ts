@@ -2,13 +2,14 @@
 // pagine lazy. Il generatore applica lo stesso criterio a tutte le lingue.
 export function packFor(key: string) {
   if (
-    /^(auth|marchio|common|altro\.select|errors\.(auth|internal|db|request|kind))\./.test(key) ||
-    /^(errors\.(network|unknown|internal|validation|detailSuffix)|accordatura\.c\.login\.dimenticata)$/.test(key)
+    /^(auth|brand|common|entityPicker|errors\.(auth|internal|db|request|kind))\./.test(key) ||
+    /^errors\.(network|unknown|internal|validation|detailSuffix)$/.test(key)
   )
     return "public";
-  if (/^(altro\.(github|gitlab|gitea)|configurazione\.webhooks)\./.test(key)) return "integrations";
+  // github.app e gitea.operazioni servono anche fuori dalle pagine delle integrazioni.
+  if (/^(github\.(?!app\.)|gitlab\.|gitea\.(?!operazioni\.)|settings\.webhooks\.)/.test(key)) return "integrations";
   if (key.startsWith("governance.privacy.")) return "privacy";
-  if (key.startsWith("altro.import.")) return "imports";
+  if (key.startsWith("import.") && !key.startsWith("import.ore.")) return "imports";
   if (key.startsWith("knowledge.editor.")) return "editor";
   return "app";
 }

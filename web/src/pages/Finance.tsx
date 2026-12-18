@@ -67,7 +67,7 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
   const forbidden = ov.error instanceof ApiError && ov.error.status === 403;
   return (
     <>
-      <PageHeader path={t("accordatura.b.crumb.finance")} title={t("accordatura.b.finance.title")} />
+      <PageHeader path={t("budget.crumb.finance")} title={t("budget.finance.title")} />
       <FinanceTabs
         sub={
           <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex shrink-0 items-end gap-x-5">
@@ -370,20 +370,20 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         {fy && (
           <p className="m-0 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
             {feeds
-              ? t("accordatura2.b.fin.feeds", {
+              ? t("budget.financeView.feeds", {
                   basis:
                     ov.settings.portfolio_basis === "residual"
                       ? t("budget.fin.basis.residual")
                       : t("budget.fin.basis.envelope"),
                 })
-              : t("accordatura2.b.fin.manualBudget")}
+              : t("budget.financeView.manualBudget")}
             {ov.can_write && (
               <button
                 className="touch-44 text-accent underline"
                 onClick={() => link.mutate()}
                 disabled={link.isPending}
               >
-                {feeds ? t("budget.fin.unlink") : t("accordatura2.b.fin.useForPortfolio")}
+                {feeds ? t("budget.fin.unlink") : t("budget.financeView.useForPortfolio")}
               </button>
             )}
             <Link to="/cabina" className="text-accent underline max-md:py-2.5">
@@ -1161,9 +1161,9 @@ function NewBudget({
     >
       <h3 className="label m-0">{t("budget.fin.nuovoBudgetProposto")}</h3>
       {richiesta && (
-        <p className="m-0 text-[12.5px] text-muted">{t("selettori.budget.guida", { fy: fy?.name ?? "" })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("selectors.budget.guida", { fy: fy?.name ?? "" })}</p>
       )}
-      <Field label={t("selettori.budget.elemento")}>
+      <Field label={t("selectors.budget.elemento")}>
         <ElementPick
           className="field max-w-md"
           required
@@ -1172,7 +1172,7 @@ function NewBudget({
             setElement(v);
             setAllocId("");
           }}
-          aria-label={t("selettori.budget.elemento")}
+          aria-label={t("selectors.budget.elemento")}
           data-testid="budget-elemento"
         />
       </Field>
@@ -1181,12 +1181,12 @@ function NewBudget({
           {estimate != null ? (
             <>
               <span className="font-semibold">
-                {t("ondata2.c.budget.estimate", { range: euroRange(dm.estimate_low_cents, dm.estimate_high_cents) })}
+                {t("budget.whoDecides.estimate", { range: euroRange(dm.estimate_low_cents, dm.estimate_high_cents) })}
               </span>
-              <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.estimateUsed")}</span>
+              <span className="text-[12.5px] text-muted">{t("budget.whoDecides.estimateUsed")}</span>
             </>
           ) : (
-            <span className="text-muted">{t("ondata2.c.budget.noEstimate")}</span>
+            <span className="text-muted">{t("budget.whoDecides.noEstimate")}</span>
           )}
         </p>
       )}
@@ -1208,7 +1208,7 @@ function NewBudget({
           disabled={create.isPending || !element || lines.length === 0}
           onClick={() => create.mutate(true)}
         >
-          {t("selettori.budget.creaEInvia")}
+          {t("selectors.budget.creaEInvia")}
         </button>
         <button className="btn" disabled={create.isPending || !element}>
           {t("budget.fin.creaLaBozza")}
@@ -1395,9 +1395,9 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               route.data.entries.length ? (
                 <DecisionPath route={route.data} />
               ) : route.data.limit ? (
-                t("progetti.governance.threshold", { amount: (route.data.limit / 100).toLocaleString(), cur })
+                t("projects.governance.threshold", { amount: (route.data.limit / 100).toLocaleString(), cur })
               ) : (
-                t("progetti.governance.noSign")
+                t("projects.governance.noSign")
               )
             ) : (
               t("budget.fin.transferHelp")
@@ -1753,7 +1753,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           data-testid="voce-sforamento"
         >
           {t("budget.fin.overrunSaved", {
-            key: overrun.element_key || t("progetti.restricted"),
+            key: overrun.element_key || t("projects.restricted"),
             exposure: moneyExact(overrun.exposure_cents, overrun.currency),
             over: moneyExact(overrun.over_cents, overrun.currency),
             approved: moneyExact(overrun.approved_cents, overrun.currency),
@@ -3033,11 +3033,11 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       <BudgetSettingsForm canWrite={w} currency={ov.settings.base_currency} />
       <section
         className="flex min-w-0 flex-col gap-3"
-        aria-label={t("chi.approva.tab")}
+        aria-label={t("whoApproves.approva.tab")}
         data-testid="chi-approva-budget"
       >
-        <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.budget")}</p>
+        <SectionTitle>{t("whoApproves.approva.tab")}</SectionTitle>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("whoApproves.approva.nota.budget")}</p>
         <WhoApproves stage="@budget" />
         <WhoApproves stage="@budget_transfer" />
       </section>
@@ -3067,7 +3067,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               ))}
             </Select>
           </Field>
-          <Field label={t("accordatura2.b.fin.portfolioBudget")}>
+          <Field label={t("budget.financeView.portfolioBudget")}>
             <Select
               className="field"
               disabled={!w}

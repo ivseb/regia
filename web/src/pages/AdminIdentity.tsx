@@ -15,13 +15,13 @@ import { tr } from "../i18n/core";
 
 const SOURCE: Record<IdPGroup["source"], string> = {
   get scim() {
-    return tr("identita.source.scim");
+    return tr("identity.source.scim");
   },
   get oidc() {
-    return tr("identita.source.oidc");
+    return tr("identity.source.oidc");
   },
   get manual() {
-    return tr("identita.source.manual");
+    return tr("identity.source.manual");
   },
 };
 
@@ -43,19 +43,19 @@ export function IdentityTab() {
   const x = ov.data;
   return (
     <div className="flex max-w-[860px] flex-col gap-7 px-4 py-4 md:px-7">
-      <p className="m-0 text-muted">{t("identita.intro")}</p>
+      <p className="m-0 text-muted">{t("identity.intro")}</p>
       <AdminGroupPreview mappings={x.groups} />
-      {!x.oidc.enabled && <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("identita.oidcOff")}</p>}
+      {!x.oidc.enabled && <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("identity.oidcOff")}</p>}
       {x.all_members_roles.length > 0 && (
         <p className="m-0 border-l-2 border-danger pl-3 text-[12.5px]" role="note">
-          {t("identita.allMembersWarning", { roles: x.all_members_roles.join(", ") })}
+          {t("identity.allMembersWarning", { roles: x.all_members_roles.join(", ") })}
         </p>
       )}
       {x.only_viewer > 0 && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]" role="note">
-          {t("identita.onlyViewer", { count: x.only_viewer })}{" "}
+          {t("identity.onlyViewer", { count: x.only_viewer })}{" "}
           <Link to="/configurazione/persone" search={{ tab: "membri" }} className="text-accent">
-            {t("identita.onlyViewerLink")}
+            {t("identity.onlyViewerLink")}
           </Link>
         </p>
       )}
@@ -90,42 +90,42 @@ function SettingsSection({ settings, onSaved }: { settings: IdPSettings; onSaved
   });
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("identita.firstLogin")}</SectionTitle>
+      <SectionTitle>{t("identity.firstLogin")}</SectionTitle>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setOn(e.target.checked)} />
         <span>
-          <span className="font-medium">{t("identita.provisioning")}</span>
-          <span className="block text-[12.5px] text-muted">{t("identita.provisioningHelp")}</span>
+          <span className="font-medium">{t("identity.provisioning")}</span>
+          <span className="block text-[12.5px] text-muted">{t("identity.provisioningHelp")}</span>
         </span>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("identita.domains")}</span>
+        <span className="label">{t("identity.domains")}</span>
         <textarea
           className="field min-h-[72px] font-mono text-[12.5px]"
           value={domains}
           onChange={(e) => setDomains(e.target.value)}
-          placeholder={t("identita.domainsPlaceholder")}
+          placeholder={t("identity.domainsPlaceholder")}
         />
-        <span className="text-[12px] text-muted">{t("identita.domainsHelp")}</span>
+        <span className="text-[12px] text-muted">{t("identity.domainsHelp")}</span>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("identita.claim")}</span>
+        <span className="label">{t("identity.claim")}</span>
         <input
           className="field max-w-xs font-mono text-[12.5px]"
           value={claim}
           onChange={(e) => setClaim(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("identita.claimHelp")}</span>
+        <span className="text-[12px] text-muted">{t("identity.claimHelp")}</span>
       </label>
       <ErrorNote error={save.error} />
       {save.isSuccess && (
         <p className="m-0 text-ok" role="status">
-          {t("identita.saved")}
+          {t("identity.saved")}
         </p>
       )}
       <div>
         <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("configurazione.common.salva")}
+          {t("settings.common.salva")}
         </button>
       </div>
     </section>
@@ -165,13 +165,13 @@ function GroupsSection({
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{groups.length}</span>}>
-        {t("identita.groups")}
+        {t("identity.groups")}
       </SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("identita.groupsHelp")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("identity.groupsHelp")}</p>
       <p className="m-0 text-[12.5px]">
-        {scimActive ? t("identita.sourceScim") : t("identita.sourceClaim", { claim })}
+        {scimActive ? t("identity.sourceScim") : t("identity.sourceClaim", { claim })}
       </p>
-      <ul className="m-0 flex list-none flex-col p-0" aria-label={t("identita.groups")}>
+      <ul className="m-0 flex list-none flex-col p-0" aria-label={t("identity.groups")}>
         {groups.map((g) => (
           <li key={g.id} className="flex flex-col gap-1.5 border-b border-hair py-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -181,11 +181,11 @@ function GroupsSection({
               )}
               <Tag>{SOURCE[g.source]}</Tag>
               <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
-                {t("identita.people", { count: g.members })}
+                {t("identity.people", { count: g.members })}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-              {g.mappings.length === 0 && <span className="text-muted">{t("identita.unmapped")}</span>}
+              {g.mappings.length === 0 && <span className="text-muted">{t("identity.unmapped")}</span>}
               {g.mappings.map((m) => (
                 <span key={m.id} className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="text-muted">
@@ -198,7 +198,7 @@ function GroupsSection({
                     disabled={unmap.isPending}
                     onClick={() => unmap.mutate(m.id)}
                   >
-                    {t("configurazione.common.togli2")}
+                    {t("settings.common.togli2")}
                   </button>
                 </span>
               ))}
@@ -206,11 +206,11 @@ function GroupsSection({
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 className="field min-w-0 flex-1 py-1 text-[12.5px] sm:max-w-xs"
-                aria-label={t("identita.mapTo", { group: g.display_name || g.external_id })}
+                aria-label={t("identity.mapTo", { group: g.display_name || g.external_id })}
                 value=""
                 onChange={(e) => e.target.value && map.mutate({ idp: g.id, group: e.target.value })}
               >
-                <option value="">{t("identita.mapToPlaceholder")}</option>
+                <option value="">{t("identity.mapToPlaceholder")}</option>
                 {options
                   .filter((o) => !g.mappings.some((m) => m.group_id === o.id))
                   .map((o) => (
@@ -221,8 +221,8 @@ function GroupsSection({
               </Select>
               {g.source !== "scim" && (
                 <ConfirmButton
-                  label={t("identita.forget")}
-                  confirm={t("identita.forgetConfirm")}
+                  label={t("identity.forget")}
+                  confirm={t("identity.forgetConfirm")}
                   danger
                   pending={del.isPending}
                   onConfirm={() => del.mutate(g.id)}
@@ -231,7 +231,7 @@ function GroupsSection({
             </div>
           </li>
         ))}
-        {groups.length === 0 && <li className="py-1.5 text-muted">{t("identita.noGroups")}</li>}
+        {groups.length === 0 && <li className="py-1.5 text-muted">{t("identity.noGroups")}</li>}
       </ul>
       <form
         className="flex flex-wrap gap-2"
@@ -242,20 +242,20 @@ function GroupsSection({
       >
         <input
           className="field min-w-0 flex-1 font-mono text-[12.5px]"
-          aria-label={t("identita.externalId")}
-          placeholder={t("identita.externalId")}
+          aria-label={t("identity.externalId")}
+          placeholder={t("identity.externalId")}
           value={ext}
           onChange={(e) => setExt(e.target.value)}
         />
         <input
           className="field min-w-0 flex-1"
-          aria-label={t("identita.displayName")}
-          placeholder={t("identita.displayName")}
+          aria-label={t("identity.displayName")}
+          placeholder={t("identity.displayName")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <button className="btn py-1.5" disabled={!ext.trim() || add.isPending}>
-          {t("identita.addGroup")}
+          {t("identity.addGroup")}
         </button>
       </form>
       <MutError errors={[add.error, map.error, unmap.error, del.error]} />
@@ -286,32 +286,32 @@ function ScimSection({
   const revoke = useMutation({ mutationFn: (id: string) => idpApi.revokeToken(id), onSuccess: onChange });
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("identita.scim")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("identita.scimHelp")}</p>
+      <SectionTitle>{t("identity.scim")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("identity.scimHelp")}</p>
       <div className="flex flex-col gap-1">
-        <span className="label">{t("identita.scimURL")}</span>
+        <span className="label">{t("identity.scimURL")}</span>
         <code className="block select-all break-all font-mono text-[12.5px]">{baseURL}</code>
       </div>
       {secret && (
         <CopyBox
-          title={t("identita.tokenOnce")}
+          title={t("identity.tokenOnce")}
           value={secret}
-          note={t("identita.tokenOnceNote")}
+          note={t("identity.tokenOnceNote")}
           onDone={() => setSecret(null)}
         />
       )}
-      <ul className="m-0 flex list-none flex-col p-0" aria-label={t("identita.tokens")}>
+      <ul className="m-0 flex list-none flex-col p-0" aria-label={t("identity.tokens")}>
         {tokens.map((k) => (
           <li key={k.id} className="flex flex-wrap items-center gap-2 border-b border-hair py-2">
             <span className="font-medium">{k.name}</span>
             <code className="font-mono text-[11.5px] text-muted">{k.hint}…</code>
             <span className="text-[12px] text-muted">
-              {k.last_used_at ? t("identita.lastUsed", { when: ago(k.last_used_at) }) : t("identita.neverUsed")}
+              {k.last_used_at ? t("identity.lastUsed", { when: ago(k.last_used_at) }) : t("identity.neverUsed")}
             </span>
             <span className="ml-auto">
               <ConfirmButton
-                label={t("identita.revoke")}
-                confirm={t("identita.revokeConfirm")}
+                label={t("identity.revoke")}
+                confirm={t("identity.revokeConfirm")}
                 danger
                 pending={revoke.isPending}
                 onConfirm={() => revoke.mutate(k.id)}
@@ -319,7 +319,7 @@ function ScimSection({
             </span>
           </li>
         ))}
-        {tokens.length === 0 && <li className="py-1.5 text-muted">{t("identita.noTokens")}</li>}
+        {tokens.length === 0 && <li className="py-1.5 text-muted">{t("identity.noTokens")}</li>}
       </ul>
       <form
         className="flex flex-wrap gap-2"
@@ -330,13 +330,13 @@ function ScimSection({
       >
         <input
           className="field min-w-0 flex-1 sm:max-w-xs"
-          aria-label={t("identita.tokenName")}
-          placeholder={t("identita.tokenName")}
+          aria-label={t("identity.tokenName")}
+          placeholder={t("identity.tokenName")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <button className="btn py-1.5" disabled={create.isPending}>
-          {t("identita.newToken")}
+          {t("identity.newToken")}
         </button>
       </form>
       <MutError errors={[create.error, revoke.error]} />

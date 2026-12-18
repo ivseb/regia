@@ -1,3 +1,4 @@
+// Traduzione inglese di it/testing.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/testing";
 
@@ -230,7 +231,6 @@ export default {
     "Passed and failed out of applicable cases. Blocked and incomplete tests are still pending.",
   "testing.cycle.close": "Close the cycle",
   "testing.cycle.reopen": "Reopen the cycle",
-  // Chi apre il ciclo senza poterlo eseguire o modificare: quale ruolo serve e chi lo concede.
   "testing.cycle.access.both": "To run the tests you need the Tester role; to change the cycle, the Test manager role.",
   "testing.cycle.access.execute": "To run the tests you need the Tester role.",
   "testing.cycle.access.edit": "To change the cycle and plan cases you need the Test manager role.",

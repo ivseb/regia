@@ -11,7 +11,7 @@ import { ConfirmButton, MutError } from "./adminUi";
 
 function GuideLink({ g }: { g: PcGuide }) {
   const t = useT();
-  const kind = t(`configurazione.versioni.guides.kind.${g.kind}`);
+  const kind = t(`settings.versioni.guides.kind.${g.kind}`);
   const cls = "min-w-0 break-words text-accent no-underline hover:underline";
   return (
     <li className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -38,8 +38,8 @@ export function PercorsoGuide({ p, phaseName }: { p: DependencyPath; phaseName: 
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {inPhase.length > 0 && (
-        <section aria-label={t("configurazione.versioni.percorso.guidePhase")} className="flex flex-col gap-1">
-          <h3 className="label m-0">{t("configurazione.versioni.percorso.guidePhaseNamed", { phase: phaseName })}</h3>
+        <section aria-label={t("settings.versioni.percorso.guidePhase")} className="flex flex-col gap-1">
+          <h3 className="label m-0">{t("settings.versioni.percorso.guidePhaseNamed", { phase: phaseName })}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {inPhase.map((g) => (
               <GuideLink key={g.id} g={g} />
@@ -48,8 +48,8 @@ export function PercorsoGuide({ p, phaseName }: { p: DependencyPath; phaseName: 
         </section>
       )}
       {whole.length > 0 && (
-        <section aria-label={t("configurazione.versioni.percorso.guideProcess")} className="flex flex-col gap-1">
-          <h3 className="label m-0">{t("configurazione.versioni.percorso.guideProcess")}</h3>
+        <section aria-label={t("settings.versioni.percorso.guideProcess")} className="flex flex-col gap-1">
+          <h3 className="label m-0">{t("settings.versioni.percorso.guideProcess")}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {whole.map((g) => (
               <GuideLink key={g.id} g={g} />
@@ -68,17 +68,15 @@ export function VersionNotice({ p }: { p: DependencyPath }) {
   if (!n) return null;
   return (
     <div role="note" className="flex min-w-0 flex-col gap-1 border-l-2 border-flag pl-3 text-[13px]">
-      <span className="font-semibold">
-        {t("configurazione.versioni.percorso.noticeTitle", { date: date(n.since) })}
-      </span>
+      <span className="font-semibold">{t("settings.versioni.percorso.noticeTitle", { date: date(n.since) })}</span>
       <span className="text-muted">
-        {t("configurazione.versioni.percorso.noticeBody", {
+        {t("settings.versioni.percorso.noticeBody", {
           process: n.process_name,
           version: n.version,
           current: n.current_version,
         })}
-        {n.ends_at ? ` ${t("configurazione.versioni.percorso.noticeEnds", { date: date(n.ends_at) })}` : ""}
-        {!n.phase_exists ? ` ${t("configurazione.versioni.percorso.noticePhase")}` : ""}
+        {n.ends_at ? ` ${t("settings.versioni.percorso.noticeEnds", { date: date(n.ends_at) })}` : ""}
+        {!n.phase_exists ? ` ${t("settings.versioni.percorso.noticePhase")}` : ""}
       </span>
       {n.can_migrate ? (
         <Link
@@ -87,13 +85,13 @@ export function VersionNotice({ p }: { p: DependencyPath }) {
           hash="migrazione"
           className="w-fit text-accent no-underline hover:underline"
         >
-          {t("configurazione.versioni.percorso.noticeMigrate")}
+          {t("settings.versioni.percorso.noticeMigrate")}
         </Link>
       ) : (
         <span className="text-muted" data-testid="chiedi-responsabile">
           {n.owners?.length
-            ? t("responsabili.noticeAskOwner", { who: n.owners.join(", ") })
-            : t("configurazione.versioni.percorso.noticeAsk")}
+            ? t("owners.noticeAskOwner", { who: n.owners.join(", ") })
+            : t("settings.versioni.percorso.noticeAsk")}
         </span>
       )}
     </div>
@@ -117,7 +115,7 @@ export function ResumeOffer({ p }: { p: DependencyPath }) {
   if (!o && doneLabel) {
     return (
       <div role="status" className="border-l-2 border-accent pl-3 text-[13px]">
-        {t("configurazione.versioni.percorso.resumeDone", { label: doneLabel })}
+        {t("settings.versioni.percorso.resumeDone", { label: doneLabel })}
       </div>
     );
   }
@@ -125,30 +123,26 @@ export function ResumeOffer({ p }: { p: DependencyPath }) {
   const v = { process: o.process_name, phase: o.phase, label: o.label, to: o.to };
   return (
     <div role="note" className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]">
-      <span className="font-semibold">{t("configurazione.versioni.percorso.resumeTitle")}</span>
+      <span className="font-semibold">{t("settings.versioni.percorso.resumeTitle")}</span>
       <span className="text-muted">
-        {o.ready
-          ? t("configurazione.versioni.percorso.resumeReadyBody", v)
-          : t("configurazione.versioni.percorso.resumeBody", v)}
+        {o.ready ? t("settings.versioni.percorso.resumeReadyBody", v) : t("settings.versioni.percorso.resumeBody", v)}
       </span>
       {o.can_enable ? (
         <>
           <span className="text-muted">
             {o.ready
-              ? t("configurazione.versioni.percorso.resumeReadyEffect", v)
-              : `${t(o.roles.length ? "configurazione.versioni.percorso.resumeWho" : "configurazione.versioni.percorso.resumeWhoAll", v)} ${t("configurazione.versioni.percorso.resumeEffect", v)}`}
+              ? t("settings.versioni.percorso.resumeReadyEffect", v)
+              : `${t(o.roles.length ? "settings.versioni.percorso.resumeWho" : "settings.versioni.percorso.resumeWhoAll", v)} ${t("settings.versioni.percorso.resumeEffect", v)}`}
           </span>
           <div>
             <ConfirmButton
               label={
-                o.ready
-                  ? t("configurazione.versioni.percorso.resumeMove")
-                  : t("configurazione.versioni.percorso.resumeEnable", v)
+                o.ready ? t("settings.versioni.percorso.resumeMove") : t("settings.versioni.percorso.resumeEnable", v)
               }
               confirm={
                 o.ready
-                  ? t("configurazione.versioni.percorso.resumeMoveConfirm")
-                  : t("configurazione.versioni.percorso.resumeConfirm", v)
+                  ? t("settings.versioni.percorso.resumeMoveConfirm")
+                  : t("settings.versioni.percorso.resumeConfirm", v)
               }
               pending={enable.isPending}
               onConfirm={() => enable.mutate()}
@@ -159,8 +153,8 @@ export function ResumeOffer({ p }: { p: DependencyPath }) {
       ) : (
         <span className="text-muted" data-testid="chiedi-responsabile">
           {o.owners?.length
-            ? t("responsabili.resumeAskOwner", { who: o.owners.join(", ") })
-            : t("configurazione.versioni.percorso.resumeAsk")}
+            ? t("owners.resumeAskOwner", { who: o.owners.join(", ") })
+            : t("settings.versioni.percorso.resumeAsk")}
         </span>
       )}
     </div>

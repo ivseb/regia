@@ -72,7 +72,7 @@ export function ProposeCommittee({
       data-testid="proponi-comitato"
     >
       <h3 id="proponi-comitato" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
-        {t("comitato.status.title")}
+        {t("committee.status.title")}
       </h3>
       {v.proposals.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -80,30 +80,30 @@ export function ProposeCommittee({
             <li key={p.id} className="flex flex-col gap-0.5" data-testid={`proposta-${p.status}`}>
               <span>
                 {p.status === "open" &&
-                  t("comitato.status.open", {
+                  t("committee.status.open", {
                     body: p.body,
                     when: fmtDate(p.created_at),
-                    who: t(p.decider_role === "chair" ? "comitato.role.chair" : "comitato.role.secretary", {
+                    who: t(p.decider_role === "chair" ? "committee.role.chair" : "committee.role.secretary", {
                       name: p.decider,
                     }),
                   })}
                 {p.status === "added" &&
-                  t("comitato.status.added", { body: p.body, when: p.meeting_at ? fmtDate(p.meeting_at) : "" })}
+                  t("committee.status.added", { body: p.body, when: p.meeting_at ? fmtDate(p.meeting_at) : "" })}
                 {p.status === "declined" &&
                   (p.resolved_by
-                    ? t("comitato.status.declined", { who: p.resolved_by, body: p.body, note: p.resolved_note })
-                    : t("comitato.status.declinedNoBy", { body: p.body, note: p.resolved_note }))}
-                {p.status === "withdrawn" && t("comitato.status.withdrawn", { body: p.body })}
+                    ? t("committee.status.declined", { who: p.resolved_by, body: p.body, note: p.resolved_note })
+                    : t("committee.status.declinedNoBy", { body: p.body, note: p.resolved_note }))}
+                {p.status === "withdrawn" && t("committee.status.withdrawn", { body: p.body })}
                 {p.status === "added" && p.meeting_id && (
                   <>
                     {" "}
                     <Link to="/governance/sedute/$id" params={{ id: p.meeting_id }} className="text-accent underline">
-                      {t("comitato.status.addedLink")}
+                      {t("committee.status.addedLink")}
                     </Link>
                   </>
                 )}
               </span>
-              <span className="text-[12.5px] text-muted">{t("comitato.status.ask", { ask: p.ask })}</span>
+              <span className="text-[12.5px] text-muted">{t("committee.status.ask", { ask: p.ask })}</span>
               {p.can_withdraw && askWithdraw !== p.id && (
                 <button
                   type="button"
@@ -111,7 +111,7 @@ export function ProposeCommittee({
                   onClick={() => setAskWithdraw(p.id)}
                   data-testid="proposta-ritira"
                 >
-                  {t("comitato.withdraw.open")}
+                  {t("committee.withdraw.open")}
                 </button>
               )}
               {p.can_withdraw && askWithdraw === p.id && (
@@ -122,7 +122,7 @@ export function ProposeCommittee({
                   data-testid="proposta-ritira-conferma"
                 >
                   <p id={`ritira-${p.id}`} className="m-0">
-                    {t("comitato.withdraw.confirm", { body: p.body, who: p.decider })}
+                    {t("committee.withdraw.confirm", { body: p.body, who: p.decider })}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -131,10 +131,10 @@ export function ProposeCommittee({
                       disabled={withdraw.isPending}
                       onClick={() => withdraw.mutate(p.id)}
                     >
-                      {t("comitato.withdraw.yes")}
+                      {t("committee.withdraw.yes")}
                     </button>
                     <button type="button" className="btn touch-44" onClick={() => setAskWithdraw(null)}>
-                      {t("comitato.withdraw.no")}
+                      {t("committee.withdraw.no")}
                     </button>
                   </div>
                   <ErrorNote error={withdraw.error} />
@@ -153,31 +153,31 @@ export function ProposeCommittee({
             onClick={() => setOpen(true)}
             data-testid="proponi-comitato-apri"
           >
-            {t("comitato.propose.open")}
+            {t("committee.propose.open")}
           </button>
         </div>
       )}
       {v.can_propose && open && chosen && (
         <form
           className="flex flex-col gap-3"
-          aria-label={t("comitato.propose.title")}
+          aria-label={t("committee.propose.title")}
           onSubmit={(e) => {
             e.preventDefault();
             if (ask.trim()) send.mutate();
           }}
         >
-          <p className="m-0 text-muted">{t("comitato.propose.hint")}</p>
+          <p className="m-0 text-muted">{t("committee.propose.hint")}</p>
           <div className="flex flex-col gap-1">
-            <span className="label">{t("comitato.propose.body")}</span>
+            <span className="label">{t("committee.propose.body")}</span>
             <Select
-              aria-label={t("comitato.propose.body")}
+              aria-label={t("committee.propose.body")}
               className="field"
               value={chosen.id}
               onChange={(e) => setBodyId(e.target.value)}
             >
               {v.bodies.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {t("comitato.propose.bodyOption", {
+                  {t("committee.propose.bodyOption", {
                     name: b.name,
                     date: b.next_meeting_at ? fmtDate(b.next_meeting_at) : "",
                   })}
@@ -186,7 +186,7 @@ export function ProposeCommittee({
             </Select>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("comitato.propose.ask")}</span>
+            <span className="label">{t("committee.propose.ask")}</span>
             <textarea
               className="field min-h-[64px]"
               required
@@ -194,21 +194,21 @@ export function ProposeCommittee({
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("comitato.propose.askHint")}</span>
+            <span className="text-[12px] text-muted">{t("committee.propose.askHint")}</span>
           </label>
           <p className="m-0 text-muted">
-            {t("comitato.propose.next", {
-              who: t(chosen.decider_role === "chair" ? "comitato.role.chair" : "comitato.role.secretary", {
+            {t("committee.propose.next", {
+              who: t(chosen.decider_role === "chair" ? "committee.role.chair" : "committee.role.secretary", {
                 name: chosen.decider,
               }),
             })}
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={!ask.trim() || send.isPending}>
-              {t("comitato.propose.send")}
+              {t("committee.propose.send")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-              {t("comitato.propose.cancel")}
+              {t("committee.propose.cancel")}
             </button>
           </div>
           <ErrorNote error={send.error} />

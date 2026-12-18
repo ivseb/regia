@@ -25,9 +25,9 @@ export function WaitingProposals({ kinds, objKey }: { kinds: string[]; objKey?: 
       className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-flag pl-3"
       data-testid="proposta-in-attesa"
     >
-      <span>{t("configurazione.quattroOcchi.banner", { count: mine.length })}</span>
+      <span>{t("settings.quattroOcchi.banner", { count: mine.length })}</span>
       <Link to="/configurazione/modifiche/$id" params={{ id: mine[0].id }} className="text-accent underline">
-        {t("configurazione.quattroOcchi.banner.open")}
+        {t("settings.quattroOcchi.banner.open")}
       </Link>
     </p>
   );

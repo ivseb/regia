@@ -33,13 +33,13 @@ export function EmptyList({ typeKey }: { typeKey: string }) {
   return (
     <div className="flex flex-col gap-3 px-4 py-4 md:px-7" data-testid="lista-vuota">
       <EmptyState
-        title={t(`lavoro.vuoti.${typeKey}.titolo` as Key)}
-        text={t(`lavoro.vuoti.${typeKey}.testo` as Key)}
+        title={t(`work.vuoti.${typeKey}.titolo` as Key)}
+        text={t(`work.vuoti.${typeKey}.testo` as Key)}
         action={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {d.to && has(d.perm) && (
               <Link to={d.to as never} search={d.search as never} className="btn btn-primary no-underline">
-                {t(`lavoro.vuoti.${typeKey}.azione` as Key)}
+                {t(`work.vuoti.${typeKey}.azione` as Key)}
               </Link>
             )}
             {admin && (
@@ -48,7 +48,7 @@ export function EmptyList({ typeKey }: { typeKey: string }) {
                 search={{ tab: "modelli" }}
                 className="touch-44 inline-flex items-center text-accent underline"
               >
-                {t("lavoro.vuoti.modello")}
+                {t("work.vuoti.modello")}
               </Link>
             )}
           </div>

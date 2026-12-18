@@ -23,14 +23,14 @@ function useStatusLine() {
   const t = useT();
   return (d: Pick<AuthorDoc, "status" | "state_category" | "controlled">) => {
     if (!d.controlled && d.status === "accepted")
-      return { text: t("portale.documenti.stato.completato"), tone: "text-ok" };
+      return { text: t("portal.documenti.stato.completato"), tone: "text-ok" };
     if (d.controlled && d.state_category === "in_progress")
-      return { text: t("portale.documenti.stato.inRevisione"), tone: "text-accent" };
+      return { text: t("portal.documenti.stato.inRevisione"), tone: "text-accent" };
     if (d.controlled && d.state_category === "done")
-      return { text: t("portale.documenti.stato.approvato"), tone: "text-ok" };
+      return { text: t("portal.documenti.stato.approvato"), tone: "text-ok" };
     // Approvato e riaperto: la versione approvata resta in vigore mentre si scrive la successiva.
-    if (d.status === "accepted") return { text: t("portale.documenti.stato.nuovaVersione"), tone: "text-flag" };
-    return { text: t("portale.documenti.stato.daScrivere"), tone: "text-flag" };
+    if (d.status === "accepted") return { text: t("portal.documenti.stato.nuovaVersione"), tone: "text-flag" };
+    return { text: t("portal.documenti.stato.daScrivere"), tone: "text-flag" };
   };
 }
 
@@ -53,19 +53,19 @@ export function DocumentiDaScrivere() {
   return (
     <section
       className="flex flex-col gap-2"
-      aria-label={t("portale.documenti.home.title")}
+      aria-label={t("portal.documenti.home.title")}
       data-testid="portale-documenti"
     >
       <SectionTitle
         aside={
           <span className="font-mono text-[11.5px] text-muted tabular" data-testid="portale-documenti-conto">
-            {open === items.length ? items.length : t("portale.documenti.home.count", { open, total: items.length })}
+            {open === items.length ? items.length : t("portal.documenti.home.count", { open, total: items.length })}
           </span>
         }
       >
-        {t("portale.documenti.home.title")}
+        {t("portal.documenti.home.title")}
       </SectionTitle>
-      <p className="m-0 max-w-[70ch] text-[12.5px] text-muted">{t("portale.documenti.home.intro")}</p>
+      <p className="m-0 max-w-[70ch] text-[12.5px] text-muted">{t("portal.documenti.home.intro")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {shown.map((d) => {
           const s = status(d);
@@ -75,7 +75,7 @@ export function DocumentiDaScrivere() {
                 <span className="font-semibold break-words">{d.name}</span>
                 <span className="text-[12.5px] text-muted break-words">
                   <span className="font-mono text-[12px]">{d.project.key}</span> {d.project.title}
-                  {d.phase ? ` · ${t("portale.documenti.fase", { phase: d.phase })}` : ""}
+                  {d.phase ? ` · ${t("portal.documenti.fase", { phase: d.phase })}` : ""}
                   {" · "}
                   <span className={`font-semibold ${s.tone}`}>{s.text}</span>
                 </span>
@@ -84,11 +84,11 @@ export function DocumentiDaScrivere() {
                 to="/portale/documenti/$key"
                 params={{ key: d.key }}
                 className={`btn touch-44 no-underline ${d.status === "pending" && d.state_category !== "in_progress" ? "btn-primary" : ""}`}
-                aria-label={t("portale.documenti.home.openNamed", { name: d.name })}
+                aria-label={t("portal.documenti.home.openNamed", { name: d.name })}
               >
                 {d.status === "pending" && d.state_category !== "in_progress"
-                  ? t("portale.documenti.home.write")
-                  : t("portale.documenti.home.open")}
+                  ? t("portal.documenti.home.write")
+                  : t("portal.documenti.home.open")}
               </Link>
             </li>
           );
@@ -101,7 +101,7 @@ export function DocumentiDaScrivere() {
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? t("portale.home.showFewer") : t("portale.documenti.home.showAll", { count: items.length })}
+          {all ? t("portal.home.showFewer") : t("portal.documenti.home.showAll", { count: items.length })}
         </button>
       )}
     </section>
@@ -137,34 +137,34 @@ export function PortalDocumento({ docKey }: { docKey: string }) {
   return (
     <div className="mx-auto max-w-4xl" data-testid="portale-documento">
       <header className="flex flex-col gap-2 px-4 pt-6 pb-4 md:px-7">
-        <span className="font-mono text-[11.5px] text-muted">{t("portale.documenti.path")}</span>
+        <span className="font-mono text-[11.5px] text-muted">{t("portal.documenti.path")}</span>
         <h1 className="m-0 text-[30px] leading-[1.08] font-bold tracking-[-0.02em] break-words md:text-[34px]">
-          {d ? d.doc.name : t("portale.documenti.title")}
+          {d ? d.doc.name : t("portal.documenti.title")}
         </h1>
         {d && (
           <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-[13.5px] text-muted">
             <span>
               <span className="font-mono text-[12px]">{d.doc.project.key}</span> {d.doc.project.title}
             </span>
-            {d.doc.phase && <span>{t("portale.documenti.fase", { phase: d.doc.phase })}</span>}
+            {d.doc.phase && <span>{t("portal.documenti.fase", { phase: d.doc.phase })}</span>}
             <span className={`font-semibold ${s!.tone}`} data-testid="stato-documento">
               {s!.text}
             </span>
-            <span className="tabular">{t("portale.documenti.versione", { n: d.doc.version })}</span>
+            <span className="tabular">{t("portal.documenti.versione", { n: d.doc.version })}</span>
           </p>
         )}
       </header>
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
         {!editing && (
           <Link to="/portale" className="self-start text-[13px]">
-            {t("portale.documenti.back")}
+            {t("portal.documenti.back")}
           </Link>
         )}
         {q.isPending && <Loading />}
         {q.error &&
           (q.error instanceof ApiError && q.error.status === 404 ? (
             <p role="alert" className="m-0 border-l-[3px] border-flag pl-3">
-              {t("portale.documenti.notFound")}
+              {t("portal.documenti.notFound")}
             </p>
           ) : (
             <ErrorNote error={q.error} />
@@ -230,8 +230,8 @@ function Reader({
       {sent && (
         <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14.5px]" data-testid="documento-inviato">
           {sent === "review"
-            ? t("portale.documenti.sentDone", { approvers: approvers || t("portale.documenti.chiApprova") })
-            : t("portale.documenti.completedDone")}
+            ? t("portal.documenti.sentDone", { approvers: approvers || t("portal.documenti.chiApprova") })
+            : t("portal.documenti.completedDone")}
         </p>
       )}
       {!sent && <Situation d={d} inReview={inReview} rejected={rejected} />}
@@ -240,23 +240,23 @@ function Reader({
         <FirmaDelDocumento lr={lr} />
       )}
       {otherLock && <LockNote lock={otherLock} />}
-      <section className="flex flex-col gap-2" aria-label={t("portale.documenti.testo")}>
-        <SectionTitle>{t("portale.documenti.testo")}</SectionTitle>
+      <section className="flex flex-col gap-2" aria-label={t("portal.documenti.testo")}>
+        <SectionTitle>{t("portal.documenti.testo")}</SectionTitle>
         <article className="min-w-0 border border-rule p-4 break-words" data-testid="testo-documento">
           {d.body.trim() ? (
             <PageMarkdown text={d.body} />
           ) : (
-            <p className="m-0 text-muted">{t("portale.documenti.vuoto")}</p>
+            <p className="m-0 text-muted">{t("portal.documenti.vuoto")}</p>
           )}
         </article>
         {d.approved && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("portale.documenti.inVigore", { n: d.approved.version, date: date(d.approved.approved_at) })}
+            {t("portal.documenti.inVigore", { n: d.approved.version, date: date(d.approved.approved_at) })}
           </p>
         )}
       </section>
       {(d.can_edit || canSendHere || d.can_complete || d.blocked.length > 0 || send.error || complete.error) && (
-        <section className="flex flex-col gap-3 border-t border-rule pt-4" aria-label={t("portale.documenti.azioni")}>
+        <section className="flex flex-col gap-3 border-t border-rule pt-4" aria-label={t("portal.documenti.azioni")}>
           <div className="flex flex-wrap gap-2">
             {d.can_edit && (
               <button
@@ -264,7 +264,7 @@ function Reader({
                 className={`btn touch-44 ${!d.can_send || doc.version < 2 ? "btn-primary" : ""}`}
                 onClick={onEdit}
               >
-                {doc.version < 2 ? t("portale.documenti.scrivi") : t("portale.documenti.modifica")}
+                {doc.version < 2 ? t("portal.documenti.scrivi") : t("portal.documenti.modifica")}
               </button>
             )}
             {canSendHere && (
@@ -275,7 +275,7 @@ function Reader({
                 onClick={() => send.mutate()}
                 data-testid="manda-in-revisione"
               >
-                {t("portale.documenti.manda")}
+                {t("portal.documenti.manda")}
               </button>
             )}
             {d.can_complete && (
@@ -285,29 +285,29 @@ function Reader({
                 disabled={complete.isPending}
                 onClick={() => complete.mutate()}
               >
-                {t("portale.documenti.completa")}
+                {t("portal.documenti.completa")}
               </button>
             )}
           </div>
           {canSendHere && doc.version >= 2 && d.can_send && (
             <label className="flex max-w-2xl flex-col gap-1">
-              <span className="label">{t("portale.documenti.commento")}</span>
+              <span className="label">{t("portal.documenti.commento")}</span>
               <textarea
                 className="field min-h-[3.5rem]"
                 maxLength={2000}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              <span className="text-[12px] text-muted">{t("portale.documenti.commentoAiuto")}</span>
+              <span className="text-[12px] text-muted">{t("portal.documenti.commentoAiuto")}</span>
             </label>
           )}
           {canSendHere && doc.version < 2 && (
-            <p className="m-0 text-[13px] text-muted">{t("portale.documenti.primaScrivi")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("portal.documenti.primaScrivi")}</p>
           )}
           {d.blocked.length > 0 && (
             <ul
               className="m-0 flex flex-col gap-1 border-l-[3px] border-flag pl-3 text-[13px]"
-              aria-label={t("portale.documenti.bloccato")}
+              aria-label={t("portal.documenti.bloccato")}
             >
               {d.blocked.map((b) => (
                 <li key={b} className="list-none">
@@ -359,24 +359,23 @@ function FirmaDelDocumento({ lr }: { lr: NonNullable<AuthorPage["last_review"]> 
 function Situation({ d, inReview, rejected }: { d: AuthorPage; inReview: boolean; rejected?: ReviewStep }) {
   const t = useT();
   const doc = d.doc;
-  const approvers = doc.approvers.join(", ") || t("portale.documenti.chiApprova");
+  const approvers = doc.approvers.join(", ") || t("portal.documenti.chiApprova");
   let text: string;
   let border = "border-accent";
   if (!doc.controlled)
     text =
-      doc.status === "accepted" ? t("portale.documenti.sit.completato") : t("portale.documenti.sit.senzaApprovatori");
-  else if (inReview) text = t("portale.documenti.sit.inRevisione", { approvers });
+      doc.status === "accepted" ? t("portal.documenti.sit.completato") : t("portal.documenti.sit.senzaApprovatori");
+  else if (inReview) text = t("portal.documenti.sit.inRevisione", { approvers });
   else if (doc.state_category === "done")
-    ((text = t("portale.documenti.sit.approvato", { n: doc.approved_version ?? doc.version })), (border = "border-ok"));
+    ((text = t("portal.documenti.sit.approvato", { n: doc.approved_version ?? doc.version })), (border = "border-ok"));
   else if (rejected)
-    ((text = t("portale.documenti.sit.respinto", {
+    ((text = t("portal.documenti.sit.respinto", {
       who: rejected.decided_by ?? rejected.approver,
       date: date(rejected.decided_at),
     })),
       (border = "border-flag"));
-  else if (doc.approved_version)
-    text = t("portale.documenti.sit.nuovaVersione", { n: doc.approved_version, approvers });
-  else text = t("portale.documenti.sit.daScrivere", { approvers });
+  else if (doc.approved_version) text = t("portal.documenti.sit.nuovaVersione", { n: doc.approved_version, approvers });
+  else text = t("portal.documenti.sit.daScrivere", { approvers });
   return (
     <div
       className={`flex max-w-[70ch] flex-col gap-1 border-l-[3px] ${border} pl-3`}
@@ -396,7 +395,7 @@ function LockNote({ lock }: { lock: Lock }) {
   const t = useT();
   return (
     <p role="status" className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]">
-      {t("portale.documenti.lock.altro", {
+      {t("portal.documenti.lock.altro", {
         name: lock.name,
         time: fmtTime(lock.expires_at, { hour: "2-digit", minute: "2-digit" }),
       })}
@@ -475,25 +474,25 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
   return (
     <section
       className="flex flex-col gap-4"
-      aria-label={t("portale.documenti.editor.title")}
+      aria-label={t("portal.documenti.editor.title")}
       data-testid="editor-documento"
     >
-      <p className="m-0 max-w-[70ch] text-[14px] text-muted">{t("portale.documenti.editor.intro")}</p>
+      <p className="m-0 max-w-[70ch] text-[14px] text-muted">{t("portal.documenti.editor.intro")}</p>
       {draft && (
         <p role="status" className="m-0 border-l-[3px] border-accent pl-3 text-[13.5px]">
-          {t("portale.documenti.editor.bozzaRipresa")}
+          {t("portal.documenti.editor.bozzaRipresa")}
         </p>
       )}
       {held && (
         <div role="alert" className="flex flex-wrap items-center gap-3 border-l-[3px] border-flag pl-3 text-[13.5px]">
           <span>
-            {t("portale.documenti.lock.altro", {
+            {t("portal.documenti.lock.altro", {
               name: held.name,
               time: fmtTime(held.expires_at, { hour: "2-digit", minute: "2-digit" }),
             })}
           </span>
           <button type="button" className="btn touch-44" onClick={() => void takeLock(true)}>
-            {t("portale.documenti.lock.subentra")}
+            {t("portal.documenti.lock.subentra")}
           </button>
         </div>
       )}
@@ -508,13 +507,13 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
         />
       </div>
       <label className="flex max-w-2xl flex-col gap-1">
-        <span className="label">{t("portale.documenti.editor.nota")}</span>
+        <span className="label">{t("portal.documenti.editor.nota")}</span>
         <input
           className="field"
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={t("portale.documenti.editor.notaEsempio")}
+          placeholder={t("portal.documenti.editor.notaEsempio")}
         />
       </label>
       <ErrorNote error={save.error} />
@@ -524,7 +523,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
           className="btn touch-44 self-start"
           onClick={() => void takeLock(true).then(() => save.reset())}
         >
-          {t("portale.documenti.lock.subentra")}
+          {t("portal.documenti.lock.subentra")}
         </button>
       )}
       <div className="flex flex-wrap gap-2">
@@ -535,7 +534,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
           onClick={() => save.mutate()}
           data-testid="salva-documento"
         >
-          {t("portale.documenti.editor.salva")}
+          {t("portal.documenti.editor.salva")}
         </button>
         <button
           type="button"
@@ -545,7 +544,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
             onDone();
           }}
         >
-          {t("portale.documenti.editor.annulla")}
+          {t("portal.documenti.editor.annulla")}
         </button>
       </div>
     </section>

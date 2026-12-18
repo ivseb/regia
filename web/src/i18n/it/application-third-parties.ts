@@ -1,0 +1,83 @@
+// Scheda del software di terze parti nella pagina dell'applicazione (ThirdPartiesTab.tsx):
+// «Sono aggiornato?», «Cosa risolvo aggiornando?», «Cosa resta, e dove sta».
+import type { Source } from "../types";
+
+export default {
+  "application.terzeparti.titolo": "Software di terze parti",
+  "application.terzeparti.aggiornato.titolo": "Sono aggiornato?",
+  "application.terzeparti.aggiornato.nessun_deploy": "Nessun deploy dichiarato: Regia non sa quale versione gira.",
+  "application.terzeparti.aggiornato.nessuna_versione": "Nessuna versione in esercizio dichiarata.",
+  "application.terzeparti.aggiornato.da": "da {quando}",
+  "application.terzeparti.aggiornato.analizzata": "analizzata {quando}",
+  "application.terzeparti.aggiornato.mai_analizzata": "mai analizzata",
+  "application.terzeparti.aggiornato.produzione": "produzione",
+  "application.terzeparti.aggiornato.in_attesa": "Aggiornamenti in attesa secondo Renovate",
+  "application.terzeparti.aggiornato.nessuno": "Renovate non segnala aggiornamenti in attesa.",
+  "application.terzeparti.aggiornato.stato_pending_approval": "Da approvare",
+  "application.terzeparti.aggiornato.stato_open": "Proposta aperta",
+  "application.terzeparti.aggiornato.trovato": "trovato {quando}",
+  "application.terzeparti.aggiornato.servizio": "servizio {name}",
+  "application.terzeparti.risolvo.titolo": "Cosa risolvo aggiornando?",
+  "application.terzeparti.risolvo.nessuna": "Nessuna vulnerabilità da correggere.",
+  "application.terzeparti.risolvo.senza_analisi":
+    "Nessuna analisi di una versione in esercizio: senza, non si può dire quante vulnerabilità ci siano.",
+  "application.terzeparti.risolvo.con_correzione": {
+    one: "{count} ha una correzione a monte: si chiude quando il prodotto esce con i pacchetti aggiornati.",
+    other: "{count} hanno una correzione a monte: si chiudono quando il prodotto esce con i pacchetti aggiornati.",
+  },
+  "application.terzeparti.risolvo.senza_correzione": {
+    one: "{count} non ha ancora una correzione.",
+    other: "{count} non hanno ancora una correzione.",
+  },
+  "application.terzeparti.risolvo.nota":
+    "Finché la pipeline non analizza l'immagine proposta, Regia non può dire quante ne chiude un aggiornamento.",
+  "application.terzeparti.risolvo.di_cui": "di cui {elenco}",
+  "application.terzeparti.risolvo.critiche": { one: "{count} critica", other: "{count} critiche" },
+  "application.terzeparti.risolvo.alte": { one: "{count} alta", other: "{count} alte" },
+  "application.terzeparti.risolvo.altre": { one: "{count} di gravità minore", other: "{count} di gravità minore" },
+  "application.terzeparti.resta.titolo": "Cosa resta, e dove sta",
+  "application.terzeparti.resta.nessuna": "Non resta nessuna vulnerabilità da correggere.",
+  "application.terzeparti.resta.prime": "Da guardare per prime",
+  "application.terzeparti.resta.prime_spiega": "Quelle usate in attacchi nel mondo e le più gravi del prodotto stesso.",
+  "application.terzeparti.resta.sfruttata": "Usata in attacchi nel mondo",
+  "application.terzeparti.resta.sfruttata_title":
+    "Nel catalogo KEV della CISA: qualcuno l'ha già usata in attacchi reali. Non vuol dire che sia successo a voi.",
+  "application.terzeparti.resta.corretta_in": "corretta in {version}",
+  "application.terzeparti.resta.senza_correzione": "senza correzione",
+  "application.terzeparti.resta.dove": "Dove stanno",
+  "application.terzeparti.resta.gruppo_product": "Il prodotto stesso",
+  "application.terzeparti.resta.gruppo_bundled": "Programmi inclusi nell'immagine",
+  "application.terzeparti.resta.gruppo_os": "Pacchetti del sistema dentro l'immagine",
+  "application.terzeparti.resta.gruppo_libraries": "Librerie incluse",
+  "application.terzeparti.resta.gruppo_libraries_tipo": "Librerie incluse ({tipo})",
+  "application.terzeparti.resta.tipo_altro": "altro",
+  "application.terzeparti.resta.sintesi_critiche": { one: "{count} critica", other: "{count} critiche" },
+  "application.terzeparti.resta.sintesi_alte": { one: "{count} alta", other: "{count} alte" },
+  "application.terzeparti.resta.sintesi_altre": {
+    one: "{count} di gravità minore",
+    other: "{count} di gravità minore",
+  },
+  "application.terzeparti.resta.sintesi_kev": {
+    one: "{count} usata in attacchi nel mondo",
+    other: "{count} usate in attacchi nel mondo",
+  },
+  "application.terzeparti.resta.sintesi_correzione": "{count} con correzione a monte",
+  "application.terzeparti.resta.pacchetto_conta": { one: "{count} vulnerabilità", other: "{count} vulnerabilità" },
+  "application.terzeparti.resta.altri_pacchetti": { one: "e un altro pacchetto", other: "e altri {count} pacchetti" },
+  "application.terzeparti.resta.tutte": "Tutte nella pagina Vulnerabilità",
+  "application.terzeparti.resta.come_si_correggono":
+    "Queste vulnerabilità non si correggono da qui: si chiudono aggiornando il prodotto.",
+  "application.terzeparti.impatto.chiude": {
+    one: "Con questo aggiornamento si chiude {count}{dettaglio}",
+    other: "Con questo aggiornamento si chiudono {count}{dettaglio}",
+  },
+  "application.terzeparti.impatto.non_chiude": "Con questo aggiornamento non si chiude nessuna vulnerabilità",
+  "application.terzeparti.impatto.compaiono": { one: "ne compare {count}", other: "ne compaiono {count}" },
+  "application.terzeparti.impatto.restano": { one: "ne resta {count}", other: "ne restano {count}" },
+  "application.terzeparti.impatto.nessuna_nuova": "non ne compare nessuna",
+  "application.terzeparti.impatto.dettaglio": " ({elenco})",
+  "application.terzeparti.impatto.critiche": { one: "{count} critica", other: "{count} critiche" },
+  "application.terzeparti.impatto.alte": { one: "{count} alta", other: "{count} alte" },
+  "application.terzeparti.impatto.analizzata": "Analizzata l'immagine {target}, {quando}.",
+  "application.terzeparti.impatto.analizzata_senza_immagine": "Analizzata {quando}.",
+} satisfies Source;

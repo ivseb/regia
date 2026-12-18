@@ -66,7 +66,7 @@ function customCell(f: QueryField, names: Map<string, string>, labels: Record<st
       case "datetime":
         return new Date(String(v)).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" });
       case "boolean":
-        return v ? tr("altro.views.yesLower") : tr("altro.views.noLower");
+        return v ? tr("views.yesLower") : tr("views.noLower");
       case "money":
         return fmtMoney(v as Money);
       case "duration":
@@ -169,7 +169,7 @@ export function useListColumns(
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
   return useMemo(() => {
     // Le richieste chiamano «Responsabile» chi le segue, come la scheda (PeopleRoles.tsx): un nome solo.
-    const assigneeLabel = withDemand ? t("altro.views.col.owner") : t("altro.views.col.assignee");
+    const assigneeLabel = withDemand ? t("views.col.owner") : t("views.col.assignee");
     const person = (id: string | null | undefined) => {
       const n = id ? names.get(id) : undefined;
       return n ? <Persona name={n} /> : <span className="text-muted">—</span>;
@@ -178,7 +178,7 @@ export function useListColumns(
     const sys: Column[] = [
       {
         id: "key",
-        label: t("altro.views.col.key"),
+        label: t("views.col.key"),
         sort: "chiave",
         first: "asc",
         width: 96,
@@ -195,7 +195,7 @@ export function useListColumns(
       },
       {
         id: "title",
-        label: t("altro.views.col.title"),
+        label: t("views.col.title"),
         sort: "titolo",
         first: "asc",
         width: 340,
@@ -204,7 +204,7 @@ export function useListColumns(
       },
       {
         id: "state",
-        label: t("altro.views.col.state"),
+        label: t("views.col.state"),
         sort: "fase",
         first: "asc",
         width: 220,
@@ -212,25 +212,25 @@ export function useListColumns(
         cell: (el) =>
           el.state ? <StageChip states={reqStates} current={el.state} /> : <span className="text-muted">—</span>,
       },
-      { id: "type", label: t("altro.views.col.type"), width: 140, cell: (el) => tn.name(el.type, el.type_name) },
+      { id: "type", label: t("views.col.type"), width: 140, cell: (el) => tn.name(el.type, el.type_name) },
       {
         id: "space",
-        label: t("altro.views.col.space"),
+        label: t("views.col.space"),
         width: 80,
         cell: (el) => <span className="font-mono text-[12px]">{el.space_key}</span>,
       },
       {
         id: "labels",
-        label: t("lavoro.etichette.col"),
+        label: t("work.etichette.col"),
         width: 200,
         cell: (el) =>
           el.tags?.length ? <TagChips tags={el.tags} onPick={onPickTag} /> : <span className="text-muted">—</span>,
       },
       { id: "assignee", label: assigneeLabel, width: 160, cell: (el) => person(el.assignee_id) },
-      { id: "reporter", label: t("altro.views.col.reporter"), width: 160, cell: (el) => person(el.reporter_id) },
+      { id: "reporter", label: t("views.col.reporter"), width: 160, cell: (el) => person(el.reporter_id) },
       {
         id: "updated",
-        label: t("altro.views.col.updated"),
+        label: t("views.col.updated"),
         sort: "aggiornata",
         first: "desc",
         width: 120,
@@ -239,7 +239,7 @@ export function useListColumns(
       },
       {
         id: "created",
-        label: t("altro.views.col.created"),
+        label: t("views.col.created"),
         sort: "creata",
         first: "desc",
         width: 110,
@@ -248,7 +248,7 @@ export function useListColumns(
       },
       {
         id: "start",
-        label: t("altro.views.col.start"),
+        label: t("views.col.start"),
         sort: "inizio",
         first: "asc",
         width: 110,
@@ -257,7 +257,7 @@ export function useListColumns(
       },
       {
         id: "end",
-        label: t("altro.views.col.end"),
+        label: t("views.col.end"),
         sort: "fine",
         first: "asc",
         width: 110,
@@ -266,7 +266,7 @@ export function useListColumns(
       },
       {
         id: "resolved",
-        label: t("altro.views.col.resolved"),
+        label: t("views.col.resolved"),
         sort: "risolta",
         first: "desc",
         width: 110,
@@ -280,19 +280,19 @@ export function useListColumns(
       ? [
           {
             id: "unit",
-            label: t("tastiera.col.unit"),
+            label: t("keyboard.col.unit"),
             width: 150,
             cell: (el) => (el.demand?.unit ? <Unita name={el.demand.unit} /> : dash),
           },
           {
             id: "sponsor",
-            label: t("tastiera.col.sponsor"),
+            label: t("keyboard.col.sponsor"),
             width: 150,
             cell: (el) => (el.demand?.sponsor ? <Persona name={el.demand.sponsor} /> : dash),
           },
           {
             id: "estimate",
-            label: t("tastiera.col.estimate"),
+            label: t("keyboard.col.estimate"),
             width: 110,
             align: "right",
             cell: (el) =>
@@ -303,7 +303,7 @@ export function useListColumns(
           {
             // Scadenza normativa: in evidenza (colore e testo) quando c'è un obbligo.
             id: "deadline",
-            label: t("tastiera.col.deadline"),
+            label: t("keyboard.col.deadline"),
             sort: "scadenza",
             first: "asc",
             width: 140,
@@ -312,11 +312,11 @@ export function useListColumns(
               el.demand?.regulatory_deadline ? (
                 <span
                   className={el.demand.is_mandatory ? "font-bold whitespace-nowrap text-flag" : ""}
-                  title={el.demand.is_mandatory ? t("tastiera.col.mandatory") : undefined}
+                  title={el.demand.is_mandatory ? t("keyboard.col.mandatory") : undefined}
                 >
                   {el.demand.is_mandatory && <IconaOrologio />}
                   {date(el.demand.regulatory_deadline)}
-                  {el.demand.is_mandatory && <span className="sr-only"> · {t("tastiera.col.mandatory")}</span>}
+                  {el.demand.is_mandatory && <span className="sr-only"> · {t("keyboard.col.mandatory")}</span>}
                 </span>
               ) : (
                 dash
@@ -324,7 +324,7 @@ export function useListColumns(
           },
           {
             id: "score",
-            label: t("tastiera.col.score"),
+            label: t("keyboard.col.score"),
             width: 130,
             align: "right",
             cell: (el) =>
@@ -340,7 +340,7 @@ export function useListColumns(
           {
             // Fase con i giorni trascorsi nella fase.
             id: "stage",
-            label: t("tastiera.col.stage"),
+            label: t("keyboard.col.stage"),
             sort: "fase",
             first: "asc",
             width: 280,
@@ -350,7 +350,7 @@ export function useListColumns(
                 {el.state ? <StageChip states={reqStates} current={el.state} /> : dash}
                 {el.demand && (
                   <span className="ml-1.5 text-[12px] text-muted tabular">
-                    · {t("tastiera.col.stageDays", { count: el.demand.days_in_state })}
+                    · {t("keyboard.col.stageDays", { count: el.demand.days_in_state })}
                   </span>
                 )}
               </span>
@@ -362,19 +362,19 @@ export function useListColumns(
       ? [
           {
             id: "app_code",
-            label: t("applicazione.col.code"),
+            label: t("application.col.code"),
             width: 110,
             cell: (el) => <span className="font-mono text-[12px]">{appById.get(el.id)?.code ?? "—"}</span>,
           },
           {
             id: "app_team",
-            label: t("applicazione.col.team"),
+            label: t("application.col.team"),
             width: 170,
             cell: (el) => appById.get(el.id)?.team ?? dash,
           },
           {
             id: "app_criticality",
-            label: t("applicazione.col.criticality"),
+            label: t("application.col.criticality"),
             width: 150,
             cell: (el) => {
               const a = appById.get(el.id);
@@ -399,11 +399,11 @@ export function useListColumns(
       });
     // Raggruppabili: campi con pochi valori distinti.
     const groups: { id: string; label: string }[] = [
-      { id: "state", label: t("altro.views.col.state") },
-      { id: "type", label: t("altro.views.col.type") },
+      { id: "state", label: t("views.col.state") },
+      { id: "type", label: t("views.col.type") },
       { id: "assignee", label: assigneeLabel },
-      { id: "reporter", label: t("altro.views.col.reporter") },
-      { id: "space", label: t("altro.views.col.space") },
+      { id: "reporter", label: t("views.col.reporter") },
+      { id: "space", label: t("views.col.space") },
       ...(fields.data?.items ?? [])
         .filter((f) => f.source === "custom" && ["enum", "member", "boolean", "version"].includes(f.data_type ?? ""))
         .map((f) => ({ id: `f:${f.key}`, label: f.label })),
@@ -438,7 +438,7 @@ function groupLabel(
   return vals
     .map((x) => {
       if (f.data_type === "member") return ctx.names.get(String(x)) ?? "—";
-      if (f.data_type === "boolean") return x ? tr("altro.views.yes") : tr("altro.views.no");
+      if (f.data_type === "boolean") return x ? tr("views.yes") : tr("views.no");
       return f.options?.find((o) => o.id === x)?.name ?? String(x);
     })
     .join(", ");
@@ -490,7 +490,7 @@ export function ElementTable(p: ElementTableProps) {
     states,
     sel,
     empty,
-    emptyText = tr("altro.views.emptyDefault"),
+    emptyText = tr("views.emptyDefault"),
     renderTitle,
     selection,
     partial,
@@ -588,7 +588,7 @@ export function ElementTable(p: ElementTableProps) {
       .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], "it"))
       .map(([k, list]) => ({
         key: k,
-        label: k === NO_GROUP ? t("altro.views.noValue") : group === "state" ? stateName(k) : k,
+        label: k === NO_GROUP ? t("views.noValue") : group === "state" ? stateName(k) : k,
         items: list,
       }));
   }, [group, items, names, fields, labels, states, stateName, t]);
@@ -643,14 +643,14 @@ export function ElementTable(p: ElementTableProps) {
         />
         {onGroup && (
           <label className="flex items-center gap-2 text-[12.5px] whitespace-nowrap">
-            <span className="text-muted">{t("altro.views.groupBy")}</span>
+            <span className="text-muted">{t("views.groupBy")}</span>
             <Select
               className="field py-1 text-[12.5px]"
               value={group ?? ""}
               onChange={(e) => onGroup(e.target.value || undefined)}
-              aria-label={t("altro.views.groupBy")}
+              aria-label={t("views.groupBy")}
             >
-              <option value="">{t("altro.views.noGroupField")}</option>
+              <option value="">{t("views.noGroupField")}</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.label}
@@ -664,10 +664,10 @@ export function ElementTable(p: ElementTableProps) {
             className="text-[12.5px] text-accent underline"
             onClick={() => setClosed(closed.size ? new Set() : new Set(sections.map((s) => s.key)))}
           >
-            {closed.size ? t("altro.views.openAll") : t("altro.views.closeAll")}
+            {closed.size ? t("views.openAll") : t("views.closeAll")}
           </button>
         )}
-        {!wide && <span className="text-[12px] text-muted">{t("altro.views.narrow")}</span>}
+        {!wide && <span className="text-[12px] text-muted">{t("views.narrow")}</span>}
         {toolbar}
       </div>
       <table
@@ -689,12 +689,7 @@ export function ElementTable(p: ElementTableProps) {
           <tr className="label h-9 text-left">
             {selection && (
               <th scope="col" className="w-9 border-b-2 border-rule pr-2">
-                <input
-                  type="checkbox"
-                  aria-label={t("altro.views.selectAll")}
-                  checked={selectedAll}
-                  onChange={toggleAll}
-                />
+                <input type="checkbox" aria-label={t("views.selectAll")} checked={selectedAll} onChange={toggleAll} />
               </th>
             )}
             {cols.map((c) => {
@@ -710,7 +705,7 @@ export function ElementTable(p: ElementTableProps) {
                   {c.sort ? (
                     <button
                       className={`label inline-flex items-center gap-1 ${on ? "text-accent" : "text-fg hover:text-accent"}`}
-                      title={t("altro.views.sortBy", { name: c.label.toLowerCase() })}
+                      title={t("views.sortBy", { name: c.label.toLowerCase() })}
                       onClick={() => headerSort(c)}
                     >
                       {c.label}
@@ -725,7 +720,7 @@ export function ElementTable(p: ElementTableProps) {
                     <span
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label={t("altro.views.colWidth", { name: c.label })}
+                      aria-label={t("views.colWidth", { name: c.label })}
                       aria-valuenow={width(c)}
                       tabIndex={0}
                       onPointerDown={(e) => startResize(e, c)}
@@ -751,7 +746,7 @@ export function ElementTable(p: ElementTableProps) {
                         <input
                           type="checkbox"
                           className="ml-0"
-                          aria-label={t("altro.views.selectGroup", { name: s.label })}
+                          aria-label={t("views.selectGroup", { name: s.label })}
                           checked={allIn}
                           onChange={() => toggleGroup(s.items, !allIn)}
                         />
@@ -832,7 +827,7 @@ const Row = memo(function Row({
         <td className="w-9 py-2 pr-2 align-top">
           <input
             type="checkbox"
-            aria-label={t("altro.views.select", { key: el.key })}
+            aria-label={t("views.select", { key: el.key })}
             checked={!!selected}
             onChange={() => onToggle(el.id)}
           />
@@ -898,17 +893,17 @@ function ColumnMenu({
         aria-haspopup="true"
         onClick={() => setOpen((o) => !o)}
       >
-        {t("altro.views.columns")} <span className="font-mono text-muted tabular">{chosen.length}</span>
+        {t("views.columns")} <span className="font-mono text-muted tabular">{chosen.length}</span>
       </button>
       {open && (
         <div className="absolute top-full left-0 z-30 mt-1 w-[300px] max-w-[calc(100vw-32px)] border-[1.5px] border-rule bg-bg">
           <div className="label flex items-center justify-between border-b-2 border-rule px-3 py-2">
-            <span>{t("altro.views.visibleColumns")}</span>
+            <span>{t("views.visibleColumns")}</span>
             <button
               className="text-[12px] font-normal tracking-normal text-accent normal-case underline"
               onClick={onReset}
             >
-              {t("altro.views.reset")}
+              {t("views.reset")}
             </button>
           </div>
           <ul className="m-0 max-h-80 list-none overflow-y-auto p-0">
@@ -920,21 +915,21 @@ function ColumnMenu({
                     <input type="checkbox" checked={on} disabled={c.id === "key"} onChange={() => toggle(c.id)} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">{c.label}</span>
                     {c.id.startsWith("f:") && (
-                      <span className="font-mono text-[10.5px] text-muted">{t("altro.views.fieldTag")}</span>
+                      <span className="font-mono text-[10.5px] text-muted">{t("views.fieldTag")}</span>
                     )}
                   </label>
                   {on && (
                     <span className="flex gap-1">
                       <button
                         className="px-1 text-muted hover:text-fg max-md:size-10"
-                        aria-label={t("altro.views.moveBefore", { name: c.label })}
+                        aria-label={t("views.moveBefore", { name: c.label })}
                         onClick={() => move(c.id, -1)}
                       >
                         ↑
                       </button>
                       <button
                         className="px-1 text-muted hover:text-fg max-md:size-10"
-                        aria-label={t("altro.views.moveAfter", { name: c.label })}
+                        aria-label={t("views.moveAfter", { name: c.label })}
                         onClick={() => move(c.id, 1)}
                       >
                         ↓

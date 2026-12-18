@@ -19,7 +19,7 @@ export function RoleNote({ text }: { text: string }) {
       data-testid="test-ruolo-serve"
     >
       <span>{text}</span>
-      <span className="text-muted">{t("ondata2.b.test.concede", { nomi: grantorsText(who.data?.names) })}</span>
+      <span className="text-muted">{t("testing.plans.concede", { nomi: grantorsText(who.data?.names) })}</span>
     </p>
   );
 }

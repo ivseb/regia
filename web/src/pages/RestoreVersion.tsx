@@ -48,18 +48,18 @@ export function RestoreVersion({
       qc.setQueryData(["process", proc.key], p);
       void qc.invalidateQueries({ queryKey: ["processes"] });
       void qc.invalidateQueries({ queryKey: ["config-audit"] });
-      onRestored(esitoRipristino(p, t("configurazione.torna.processo.fatto", { version: number })));
+      onRestored(esitoRipristino(p, t("settings.torna.processo.fatto", { version: number })));
     },
   });
   return (
     <section
       className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3"
-      aria-label={t("configurazione.torna.processo.title", { version: number })}
+      aria-label={t("settings.torna.processo.title", { version: number })}
       data-testid="riporta-versione"
     >
-      <h3 className="m-0 text-[14px] font-semibold">{t("configurazione.torna.processo.title", { version: number })}</h3>
+      <h3 className="m-0 text-[14px] font-semibold">{t("settings.torna.processo.title", { version: number })}</h3>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {t("configurazione.torna.processo.intro", { version: number })}
+        {t("settings.torna.processo.intro", { version: number })}
       </p>
       {def.isPending && <Loading className="m-0 text-[12.5px] text-muted" />}
       <ErrorNote error={def.error} />
@@ -67,17 +67,15 @@ export function RestoreVersion({
         <div className="flex flex-col gap-1.5">
           <span className="label">
             {cur
-              ? t("configurazione.torna.processo.cosaCambia", { current: cur.number })
-              : t("configurazione.ripristino.cosaCambia")}
+              ? t("settings.torna.processo.cosaCambia", { current: cur.number })
+              : t("settings.ripristino.cosaCambia")}
           </span>
           {!cur ? (
             <p className="m-0 text-[13px] text-muted">
-              {t("configurazione.torna.processo.nessunaPubblicata", { version: number })}
+              {t("settings.torna.processo.nessunaPubblicata", { version: number })}
             </p>
           ) : changes.length === 0 ? (
-            <p className="m-0 text-[13px] text-muted">
-              {t("configurazione.torna.processo.uguale", { version: number })}
-            </p>
+            <p className="m-0 text-[13px] text-muted">{t("settings.torna.processo.uguale", { version: number })}</p>
           ) : (
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px]" data-testid="riporta-cambi">
               {changes.map((c, i) => (
@@ -92,11 +90,11 @@ export function RestoreVersion({
       {draft && (
         <div className="flex flex-col gap-1.5">
           <p className="m-0 max-w-3xl text-[12.5px] text-flag" data-testid="riporta-sostituisce">
-            {t("configurazione.torna.processo.sostituisce", { draft: draft.number, version: number })}
+            {t("settings.torna.processo.sostituisce", { draft: draft.number, version: number })}
           </p>
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" className="mt-1" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-            <span>{t("configurazione.torna.processo.confermaSostituzione")}</span>
+            <span>{t("settings.torna.processo.confermaSostituzione")}</span>
           </label>
         </div>
       )}
@@ -109,10 +107,10 @@ export function RestoreVersion({
           onClick={() => run.mutate()}
           data-testid="riporta-conferma"
         >
-          {t("configurazione.torna.processo.conferma")}
+          {t("settings.torna.processo.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("configurazione.torna.processo.annulla")}
+          {t("settings.torna.processo.annulla")}
         </button>
       </div>
     </section>

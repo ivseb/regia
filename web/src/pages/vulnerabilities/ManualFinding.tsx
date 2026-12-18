@@ -13,13 +13,13 @@ import { tr } from "../../i18n/core";
 
 const KIND_NAME: Record<string, string> = {
   get pentest() {
-    return tr("rilievi.tipo.pentest");
+    return tr("findings.tipo.pentest");
   },
   get audit() {
-    return tr("rilievi.tipo.audit");
+    return tr("findings.tipo.audit");
   },
   get other() {
-    return tr("rilievi.tipo.other");
+    return tr("findings.tipo.other");
   },
 };
 
@@ -29,7 +29,7 @@ export function NuovoRilievo({ onDone }: { onDone: (d: Detail) => void }) {
   return (
     <>
       <button type="button" className="btn" data-testid="nuovo-rilievo" onClick={() => setOpen(true)}>
-        {tr("rilievi.nuovo")}
+        {tr("findings.nuovo")}
       </button>
       {open && (
         <RilievoDialog
@@ -77,7 +77,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
   const ready = application !== "" && severity !== "" && title.trim() !== "";
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <Dialog title={tr("rilievi.titolo")} onClose={onClose} wide>
+    <Dialog title={tr("findings.titolo")} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         data-testid="rilievo-form"
@@ -86,12 +86,12 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
           if (ready) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted">{tr("rilievi.spiega")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("findings.spiega")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.applicazione")}</span>
+            <span className="label">{tr("findings.applicazione")}</span>
             <Select className="field" required value={application} onChange={(e) => setApplication(e.target.value)}>
-              <option value="">{tr("rilievi.scegli")}</option>
+              <option value="">{tr("findings.scegli")}</option>
               {(apps.data?.items ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -100,7 +100,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.da_dove")}</span>
+            <span className="label">{tr("findings.da_dove")}</span>
             <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as ManualKind)}>
               {MANUAL_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -111,26 +111,26 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
           </label>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("rilievi.cosa")}</span>
+          <span className="label">{tr("findings.cosa")}</span>
           <input
             className="field"
             required
             maxLength={200}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={tr("rilievi.cosa_esempio")}
+            placeholder={tr("findings.cosa_esempio")}
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.gravita")}</span>
+            <span className="label">{tr("findings.gravita")}</span>
             <Select
               className="field"
               required
               value={severity}
               onChange={(e) => setSeverity(e.target.value as Sev | "")}
             >
-              <option value="">{tr("rilievi.scegli")}</option>
+              <option value="">{tr("findings.scegli")}</option>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
                   {SEV_NAME[s]}
@@ -139,7 +139,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.trovato_il")}</span>
+            <span className="label">{tr("findings.trovato_il")}</span>
             <input
               type="date"
               className="field"
@@ -149,7 +149,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.identificativo")}</span>
+            <span className="label">{tr("findings.identificativo")}</span>
             <input
               className="field"
               maxLength={60}
@@ -159,9 +159,9 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             />
           </label>
         </div>
-        <p className="m-0 -mt-1 text-[12px] text-muted">{tr("rilievi.nota_campi")}</p>
+        <p className="m-0 -mt-1 text-[12px] text-muted">{tr("findings.nota_campi")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("rilievi.descrizione")}</span>
+          <span className="label">{tr("findings.descrizione")}</span>
           <textarea
             className="field min-h-24"
             maxLength={4000}
@@ -171,11 +171,11 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.chi")}</span>
+            <span className="label">{tr("findings.chi")}</span>
             <input className="field" maxLength={200} value={reporter} onChange={(e) => setReporter(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.collegamento")}</span>
+            <span className="label">{tr("findings.collegamento")}</span>
             <input
               type="url"
               className="field"
@@ -188,7 +188,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
         <ErrorNote error={apps.error ?? m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !ready}>
-            {tr("rilievi.registra")}
+            {tr("findings.registra")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -204,13 +204,13 @@ export function RilievoInfo({ manual }: { manual: ManualInfo }) {
   return (
     <section className="flex flex-col gap-1 rounded border border-hair p-3 text-[13px]" data-testid="rilievo-info">
       <p className="m-0 font-medium">
-        {tr("rilievi.inserito_a_mano", { kind: KIND_NAME[manual.kind] ?? manual.kind })}
-        {manual.reporter ? tr("rilievi.trovato_da", { who: manual.reporter }) : ""}
+        {tr("findings.inserito_a_mano", { kind: KIND_NAME[manual.kind] ?? manual.kind })}
+        {manual.reporter ? tr("findings.trovato_da", { who: manual.reporter }) : ""}
       </p>
       {manual.description && <p className="m-0 whitespace-pre-wrap">{manual.description}</p>}
       <p className="m-0 text-[12px] text-muted">
-        {manual.created_by ? tr("rilievi.registrato_da", { who: manual.created_by }) + " " : ""}
-        {tr("rilievi.si_chiude_a_mano")}
+        {manual.created_by ? tr("findings.registrato_da", { who: manual.created_by }) + " " : ""}
+        {tr("findings.si_chiude_a_mano")}
       </p>
     </section>
   );
@@ -231,7 +231,7 @@ export function CorreggiRilievo({ x }: { x: Detail }) {
         onClick={() => setOpen(true)}
         data-testid="correggi-rilievo"
       >
-        {tr("rilievi.correggi")}
+        {tr("findings.correggi")}
       </button>
       {open && <CorreggiDialog x={x} onClose={() => setOpen(false)} />}
     </>
@@ -257,7 +257,7 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
     },
   });
   return (
-    <Dialog title={tr("rilievi.correggi_titolo")} onClose={onClose} wide>
+    <Dialog title={tr("findings.correggi_titolo")} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         data-testid="correggi-rilievo-form"
@@ -266,14 +266,14 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
           if (title.trim() && application) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted">{tr("rilievi.correggi_spiega")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("findings.correggi_spiega")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("rilievi.cosa")}</span>
+          <span className="label">{tr("findings.cosa")}</span>
           <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.gravita")}</span>
+            <span className="label">{tr("findings.gravita")}</span>
             <Select className="field" value={severity} onChange={(e) => setSeverity(e.target.value as Sev)}>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
@@ -283,7 +283,7 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("rilievi.applicazione")}</span>
+            <span className="label">{tr("findings.applicazione")}</span>
             <Select className="field" required value={application} onChange={(e) => setApplication(e.target.value)}>
               {options.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -291,11 +291,11 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
                 </option>
               ))}
             </Select>
-            {x.manual?.from_test && <span className="text-[12px] text-muted">{tr("rilievi.correggi_solo_test")}</span>}
+            {x.manual?.from_test && <span className="text-[12px] text-muted">{tr("findings.correggi_solo_test")}</span>}
           </label>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("rilievi.descrizione")}</span>
+          <span className="label">{tr("findings.descrizione")}</span>
           <textarea
             className="field min-h-24"
             maxLength={4000}
@@ -306,7 +306,7 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
         <ErrorNote error={apps.error ?? m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !application}>
-            {tr("rilievi.correggi_salva")}
+            {tr("findings.correggi_salva")}
           </button>
           <button type="button" className="btn touch-44" onClick={onClose}>
             {tr("governance.compliance.annulla")}

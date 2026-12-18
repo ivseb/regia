@@ -64,41 +64,41 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
   const open = list.some((c) => c.status === "draft" || c.status === "pending");
   const b = plan.baseline;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("progetti.baseline.title")}>
-      <SectionTitle>{t("progetti.baseline.title")}</SectionTitle>
+    <section className="flex flex-col gap-3" aria-label={t("projects.baseline.title")}>
+      <SectionTitle>{t("projects.baseline.title")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("progetti.baseline.tolerance", { days: tol.days, pct: tol.budget_pct })}
+        {t("projects.baseline.tolerance", { days: tol.days, pct: tol.budget_pct })}
       </p>
       <ToleranceRow plan={plan} refKey={refKey} busy={busy} run={run} />
       {b ? (
         <>
           <p className="m-0" data-testid="baseline-corrente">
-            {t("progetti.baseline.current", {
+            {t("projects.baseline.current", {
               number: b.number,
               date: date(b.created_at),
-              who: b.created_by ?? t("progetti.common.none"),
+              who: b.created_by ?? t("projects.common.none"),
             })}
           </p>
           {/* Lo stesso linguaggio dei campi bloccati per fase: date e stime cambiano con una change request. */}
           <p className="m-0 flex items-start gap-1.5 text-[12.5px] text-muted" data-testid="baseline-bloccata">
             <Lucchetto className="mt-[3px]" />
-            <span>{t("blocchi.baseline", { number: b.number })}</span>
+            <span>{t("blocks.baseline", { number: b.number })}</span>
           </p>
         </>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="m-0">{t("progetti.baseline.none")}</p>
+          <p className="m-0">{t("projects.baseline.none")}</p>
           {plan.can_edit && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex min-w-64 flex-1 flex-col gap-1">
-                <span className="label">{t("progetti.baseline.noteLabel")}</span>
+                <span className="label">{t("projects.baseline.noteLabel")}</span>
                 <input className="field" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
               </label>
               <ConfirmStep
                 testId="baseline-fissa"
-                label={t("progetti.baseline.set")}
-                question={t("progetti.governo.baseline.question")}
-                confirmLabel={t("progetti.governo.baseline.go")}
+                label={t("projects.baseline.set")}
+                question={t("projects.governo.baseline.question")}
+                confirmLabel={t("projects.governo.baseline.go")}
                 disabled={busy || plan.items.length === 0}
                 onConfirm={() =>
                   void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))
@@ -111,7 +111,7 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
       <ErrorNote error={err} />
 
       {list.length > 0 && (
-        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.baseline.changeRequests")}>
+        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("projects.baseline.changeRequests")}>
           {list.map((c) => (
             <CRRow key={c.id} cr={c} busy={busy} run={run} />
           ))}
@@ -132,14 +132,14 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
           />
         ) : (
           <button className="btn touch-44 self-start" onClick={() => setAsking(true)}>
-            {t("progetti.baseline.ask")}
+            {t("projects.baseline.ask")}
           </button>
         ))}
 
       {b && bls.data && bls.data.items.length > 0 && (
         <details className="text-[13px]">
           <summary className="cursor-pointer text-muted">
-            {t("progetti.baseline.history", { count: bls.data.items.length })}
+            {t("projects.baseline.history", { count: bls.data.items.length })}
           </summary>
           <ul className="m-0 mt-2 flex list-none flex-col p-0">
             {bls.data.items.map((x) => (
@@ -156,13 +156,13 @@ function BaselineRow({ b }: { b: Baseline }) {
   const t = useT();
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5">
-      <span className="font-semibold">{t("progetti.baseline.number", { number: b.number })}</span>
-      {b.current && <span className="text-[12px] font-semibold">{t("progetti.baseline.inForce")}</span>}
+      <span className="font-semibold">{t("projects.baseline.number", { number: b.number })}</span>
+      {b.current && <span className="text-[12px] font-semibold">{t("projects.baseline.inForce")}</span>}
       <span className="tabular text-muted">
-        {t("progetti.baseline.span", { from: date(b.start), to: date(b.end) })}
+        {t("projects.baseline.span", { from: date(b.start), to: date(b.end) })}
       </span>
       <span className="text-muted">
-        {t("progetti.baseline.by", { date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}
+        {t("projects.baseline.by", { date: date(b.created_at), who: b.created_by ?? t("projects.common.none") })}
       </span>
       {b.change_request && <ItemLink itemKey={b.change_request.key} />}
       {b.note && <span className="basis-full text-muted">{b.note}</span>}
@@ -194,13 +194,13 @@ function CRRow({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <ItemLink itemKey={cr.key} />
         <span className="font-semibold">{cr.title}</span>
-        <span className={`text-[12.5px] ${tone}`}>{t(`progetti.baseline.status.${cr.status}`)}</span>
-        <span className="text-[12px] text-muted">{t(`progetti.baseline.origin.${cr.origin}`)}</span>
+        <span className={`text-[12.5px] ${tone}`}>{t(`projects.baseline.status.${cr.status}`)}</span>
+        <span className="text-[12px] text-muted">{t(`projects.baseline.origin.${cr.origin}`)}</span>
         <span className="ml-auto text-[12px] text-muted">{date(cr.created_at)}</span>
       </div>
       {cr.reason && (
         <p className="m-0 text-[13px]" data-testid="cr-motivo">
-          <span className="label mr-1.5 text-muted">{t("progetti.governo.cr.reason")}</span>
+          <span className="label mr-1.5 text-muted">{t("projects.governo.cr.reason")}</span>
           {cr.reason}
         </p>
       )}
@@ -216,21 +216,21 @@ function CRRow({
       )}
       {cr.budget_pct != null && cr.budget_pct !== 0 && (
         <p className="m-0 text-[13px] text-muted">
-          {t("progetti.baseline.budgetVariance", { pct: cr.budget_pct > 0 ? `+${cr.budget_pct}` : `${cr.budget_pct}` })}
+          {t("projects.baseline.budgetVariance", { pct: cr.budget_pct > 0 ? `+${cr.budget_pct}` : `${cr.budget_pct}` })}
         </p>
       )}
       {cr.status === "approved" && cr.new_baseline != null && (
-        <p className="m-0 text-[13px] text-muted">{t("progetti.baseline.became", { number: cr.new_baseline })}</p>
+        <p className="m-0 text-[13px] text-muted">{t("projects.baseline.became", { number: cr.new_baseline })}</p>
       )}
       {cr.status === "draft" && blocked && (
         <p role="status" className="m-0 text-[13px] text-danger">
-          {t("progetti.baseline.blocked")} {blocked}
+          {t("projects.baseline.blocked")} {blocked}
         </p>
       )}
       {cr.can_submit && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-64 flex-1 flex-col gap-1">
-            <span className="label">{t("progetti.baseline.reasonLabel")}</span>
+            <span className="label">{t("projects.baseline.reasonLabel")}</span>
             <input
               className="field"
               value={reason}
@@ -244,29 +244,29 @@ function CRRow({
             disabled={busy}
             onClick={() => run(() => projectsApi.submitChangeRequest(cr.id, reason))}
           >
-            {t("progetti.baseline.submit")}
+            {t("projects.baseline.submit")}
           </button>
           <button
             className="btn touch-44"
             disabled={busy}
             onClick={() => run(() => projectsApi.withdrawChangeRequest(cr.id))}
           >
-            {t("progetti.baseline.withdraw")}
+            {t("projects.baseline.withdraw")}
           </button>
         </div>
       )}
       {cr.status === "pending" && cr.can_withdraw && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] text-muted">{t("progetti.passo5.cr.pendingHelp")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.passo5.cr.pendingHelp")}</span>
           <button
             className="btn touch-44"
             disabled={busy}
             onClick={() =>
-              window.confirm(t("progetti.passo5.cr.withdrawConfirm")) &&
+              window.confirm(t("projects.passo5.cr.withdrawConfirm")) &&
               void run(() => projectsApi.withdrawChangeRequest(cr.id))
             }
           >
-            {t("progetti.passo5.cr.withdrawPending")}
+            {t("projects.passo5.cr.withdrawPending")}
           </button>
         </div>
       )}
@@ -284,7 +284,7 @@ function DeviationText({ d }: { d: Deviation }) {
         <>
           <span className="font-medium">{d.title || d.key}</span>
           <span className="text-muted">
-            {t(`progetti.passo5.scope.${d.kind === "scope_added" ? "added" : "removed"}`)}
+            {t(`projects.passo5.scope.${d.kind === "scope_added" ? "added" : "removed"}`)}
           </span>
           {(d.kind === "scope_added" ? d.end : d.baseline_end) && (
             <span className="tabular text-muted">{date(d.kind === "scope_added" ? d.end : d.baseline_end)}</span>
@@ -294,21 +294,21 @@ function DeviationText({ d }: { d: Deviation }) {
     case "budget":
       return (
         <>
-          <span className="font-medium">{t("progetti.passo5.cr.budget")}</span>
+          <span className="font-medium">{t("projects.passo5.cr.budget")}</span>
           <span className="tabular font-semibold text-danger">
-            {t("progetti.passo5.cr.budgetPct", { pct: d.pct != null && d.pct > 0 ? `+${d.pct}` : `${d.pct ?? 0}` })}
+            {t("projects.passo5.cr.budgetPct", { pct: d.pct != null && d.pct > 0 ? `+${d.pct}` : `${d.pct ?? 0}` })}
           </span>
         </>
       );
   }
   return (
     <>
-      <span className="font-medium">{d.kind === "project" ? t("progetti.baseline.projectEnd") : d.title}</span>
+      <span className="font-medium">{d.kind === "project" ? t("projects.baseline.projectEnd") : d.title}</span>
       <span className="tabular text-muted">
-        {t("progetti.baseline.deviation", { from: date(d.baseline_end), to: date(d.end) })}
+        {t("projects.baseline.deviation", { from: date(d.baseline_end), to: date(d.end) })}
       </span>
       <span className="tabular font-semibold text-danger">
-        {t("progetti.baseline.shift", { sign: "+", count: d.days })}
+        {t("projects.baseline.shift", { sign: "+", count: d.days })}
       </span>
     </>
   );
@@ -341,11 +341,11 @@ function ToleranceRow({
         className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted"
         data-testid="tolleranze-progetto"
       >
-        <span>{custom ? t("progetti.passo5.tol.own") : t("progetti.passo5.tol.tenant")}</span>
+        <span>{custom ? t("projects.passo5.tol.own") : t("projects.passo5.tol.tenant")}</span>
         {/* Il link solo a chi modifica il piano: chi ha la sola lettura (anche uno sponsor «Lettore») non lo vede. */}
         {plan.can_edit_tolerance && plan.can_edit && (
           <button type="button" className="btn btn-quiet px-0 text-[12.5px] underline" onClick={() => setEditing(true)}>
-            {t("progetti.passo5.tol.edit")}
+            {t("projects.passo5.tol.edit")}
           </button>
         )}
       </p>
@@ -355,7 +355,7 @@ function ToleranceRow({
   return (
     <form
       className="flex flex-wrap items-end gap-3 border border-hair p-3"
-      aria-label={t("progetti.passo5.tol.title")}
+      aria-label={t("projects.passo5.tol.title")}
       onSubmit={(e) => {
         e.preventDefault();
         void run(() => projectsApi.setTolerance(refKey, { days: num(days), budget_pct: num(pct) })).then(
@@ -363,9 +363,9 @@ function ToleranceRow({
         );
       }}
     >
-      <p className="m-0 basis-full text-[12.5px] text-muted">{t("progetti.passo5.tol.help")}</p>
+      <p className="m-0 basis-full text-[12.5px] text-muted">{t("projects.passo5.tol.help")}</p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("progetti.baseline.settings.days")}</span>
+        <span className="label">{t("projects.baseline.settings.days")}</span>
         <input
           className="field w-32"
           type="number"
@@ -373,12 +373,12 @@ function ToleranceRow({
           max={365}
           step={1}
           value={days}
-          placeholder={t("progetti.passo5.tol.inherit")}
+          placeholder={t("projects.passo5.tol.inherit")}
           onChange={(e) => setDays(e.target.value)}
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("progetti.baseline.settings.budget")}</span>
+        <span className="label">{t("projects.baseline.settings.budget")}</span>
         <input
           className="field w-32"
           type="number"
@@ -386,15 +386,15 @@ function ToleranceRow({
           max={100}
           step={0.5}
           value={pct}
-          placeholder={t("progetti.passo5.tol.inherit")}
+          placeholder={t("projects.passo5.tol.inherit")}
           onChange={(e) => setPct(e.target.value)}
         />
       </label>
       <button type="submit" className="btn btn-primary touch-44" disabled={busy}>
-        {t("progetti.passo5.tol.save")}
+        {t("projects.passo5.tol.save")}
       </button>
       <button type="button" className="btn touch-44" onClick={() => setEditing(false)}>
-        {t("progetti.piano.cancel")}
+        {t("projects.piano.cancel")}
       </button>
     </form>
   );
@@ -409,16 +409,16 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
   return (
     <ul
       className="m-0 list-none p-0 text-[13px]"
-      aria-label={t("progetti.baseline.changeRequests")}
+      aria-label={t("projects.baseline.changeRequests")}
       data-testid="cr-proposta"
     >
       {end && (
         <li data-testid="cr-scadenza" className="tabular">
           {cr.current_target
-            ? t("progetti.governo.cr.deadline", { from: date(cr.current_target), to: date(end) })
-            : t("progetti.governo.cr.deadlineNew", { to: date(end) })}
+            ? t("projects.governo.cr.deadline", { from: date(cr.current_target), to: date(end) })
+            : t("projects.governo.cr.deadlineNew", { to: date(end) })}
           {cr.status === "approved" && (
-            <span className="ml-2 text-muted">{t("progetti.governo.cr.deadlineApplied")}</span>
+            <span className="ml-2 text-muted">{t("projects.governo.cr.deadlineApplied")}</span>
           )}
         </li>
       )}
@@ -426,10 +426,10 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
         <li data-testid="cr-budget" className="flex flex-col">
           <span className="tabular">
             {cr.current_budget_cents != null
-              ? t("progetti.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
-              : t("progetti.governo.cr.budgetNew", { to: euro(budget) })}
+              ? t("projects.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
+              : t("projects.governo.cr.budgetNew", { to: euro(budget) })}
           </span>
-          <span className="text-[12.5px] text-muted">{t("progetti.governo.cr.budgetViaFinance")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.governo.cr.budgetViaFinance")}</span>
         </li>
       )}
     </ul>
@@ -455,7 +455,7 @@ function AskForm({
   return (
     <form
       className="flex flex-col gap-2 border border-hair p-3"
-      aria-label={t("progetti.baseline.ask")}
+      aria-label={t("projects.baseline.ask")}
       onSubmit={(e) => {
         e.preventDefault();
         if (!reason.trim() || !budgetOk) return;
@@ -467,13 +467,13 @@ function AskForm({
         });
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{t("progetti.baseline.askHelp")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("projects.baseline.askHelp")}</p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("progetti.baseline.titleLabel")}</span>
+        <span className="label">{t("projects.baseline.titleLabel")}</span>
         <input className="field" value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("progetti.baseline.reasonLabel")}</span>
+        <span className="label">{t("projects.baseline.reasonLabel")}</span>
         <textarea
           className="field min-h-20"
           required
@@ -484,7 +484,7 @@ function AskForm({
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("progetti.governo.cr.proposedEnd")}</span>
+          <span className="label">{t("projects.governo.cr.proposedEnd")}</span>
           <input
             type="date"
             className="field"
@@ -493,11 +493,11 @@ function AskForm({
             aria-describedby="cr-end-help"
           />
           <span id="cr-end-help" className="text-[12px] text-muted">
-            {t("progetti.governo.cr.endHelp")}
+            {t("projects.governo.cr.endHelp")}
           </span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("progetti.governo.cr.proposedBudget")}</span>
+          <span className="label">{t("projects.governo.cr.proposedBudget")}</span>
           <input
             type="number"
             inputMode="decimal"
@@ -510,16 +510,16 @@ function AskForm({
             aria-invalid={!budgetOk}
           />
           <span id="cr-budget-help" className="text-[12px] text-muted">
-            {t("progetti.governo.cr.budgetHelp")}
+            {t("projects.governo.cr.budgetHelp")}
           </span>
         </label>
       </div>
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary touch-44" disabled={busy || !reason.trim() || !budgetOk}>
-          {t("progetti.baseline.askGo")}
+          {t("projects.baseline.askGo")}
         </button>
         <button type="button" className="btn touch-44" onClick={onCancel}>
-          {t("progetti.piano.cancel")}
+          {t("projects.piano.cancel")}
         </button>
       </div>
     </form>

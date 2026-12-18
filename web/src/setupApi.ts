@@ -215,5 +215,7 @@ export const MODEL_KEYS: ModelKey[] = [
 
 /** Chiave del testo di un modello (nome, testo, cambia, somma): i modelli nuovi hanno i loro testi nell'area «giro». */
 export function modelKey(k: string, part: string): Key {
-  return (k === "demand_progetto" ? `giro.modello.${k}.${part}` : `configurazione.avvio.modello.${k}.${part}`) as Key;
+  return (
+    k === "demand_progetto" ? `config.demandProjectModel.${k}.${part}` : `settings.avvio.modello.${k}.${part}`
+  ) as Key;
 }

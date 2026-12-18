@@ -64,7 +64,7 @@ export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string })
     >
       {where.map((o) => (
         <div key={o.tenant_id} className="flex flex-col gap-2">
-          <p className="m-0">{t("organizzazioni.altrove", { key: key ?? "", name: o.name })}</p>
+          <p className="m-0">{t("organizations.altrove", { key: key ?? "", name: o.name })}</p>
           <div>
             <button
               type="button"
@@ -72,7 +72,7 @@ export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string })
               disabled={go.isPending}
               onClick={() => go.mutate(o.tenant_id)}
             >
-              {t("organizzazioni.vaiA", { name: o.name })}
+              {t("organizations.vaiA", { name: o.name })}
             </button>
           </div>
         </div>

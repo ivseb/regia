@@ -57,16 +57,16 @@ export function DraftFiles({
   return (
     <section
       className="flex flex-col gap-2 border-t border-hair pt-4"
-      aria-label={t("portale.nuova.files.title")}
+      aria-label={t("portal.nuova.files.title")}
       data-testid="portale-allegati-modulo"
     >
       <h3 className="m-0 text-[14px] font-bold">
-        {t("portale.nuova.files.title")}{" "}
-        <span className="font-normal text-muted">({t("portale.nuova.files.optional")})</span>
+        {t("portal.nuova.files.title")}{" "}
+        <span className="font-normal text-muted">({t("portal.nuova.files.optional")})</span>
       </h3>
-      <p className="m-0 text-[12.5px] text-muted">{t("portale.nuova.files.hint", { max: MAX_DRAFT_FILES })}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("portal.nuova.files.hint", { max: MAX_DRAFT_FILES })}</p>
       {files.length === 0 ? (
-        <p className="m-0 text-[13px] text-muted">{t("portale.nuova.files.none")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("portal.nuova.files.none")}</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {files.map((f) => (
@@ -76,10 +76,10 @@ export function DraftFiles({
               <button
                 type="button"
                 className="touch-44 text-[12.5px] text-muted underline hover:text-danger"
-                aria-label={t("portale.nuova.files.removeNamed", { name: f.name })}
+                aria-label={t("portal.nuova.files.removeNamed", { name: f.name })}
                 onClick={() => void remove(f)}
               >
-                {t("portale.nuova.files.remove")}
+                {t("portal.nuova.files.remove")}
               </button>
             </li>
           ))}
@@ -87,14 +87,14 @@ export function DraftFiles({
       )}
       {busy && (
         <p role="status" className="m-0 text-[12.5px] text-muted">
-          {t("portale.nuova.files.uploading", { name: busy })}
+          {t("portal.nuova.files.uploading", { name: busy })}
         </p>
       )}
       {full ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("portale.nuova.files.full", { max: MAX_DRAFT_FILES })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("portal.nuova.files.full", { max: MAX_DRAFT_FILES })}</p>
       ) : (
         <label className="btn min-h-[44px] cursor-pointer self-start md:min-h-0">
-          {t("portale.nuova.files.add")}
+          {t("portal.nuova.files.add")}
           <input
             type="file"
             multiple

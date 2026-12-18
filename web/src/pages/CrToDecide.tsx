@@ -39,8 +39,8 @@ export function CrToDecide({
       )}
       <CRProposal cr={cr} />
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="decisione-cr-esito">
-        <li>{t("portale.decisioni.cr.ifApprove")}</li>
-        <li>{t("portale.decisioni.cr.ifReject")}</li>
+        <li>{t("portal.decisioni.cr.ifApprove")}</li>
+        <li>{t("portal.decisioni.cr.ifReject")}</li>
       </ul>
     </div>
   );

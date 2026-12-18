@@ -1,0 +1,78 @@
+// Traduzione inglese di it/application-edit.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/application-edit";
+
+export default {
+  "application.edit": "Edit",
+  "application.editTitle": "Edit the application",
+  "application.rto": "RTO",
+  "application.rpo": "RPO",
+  "application.rtoHint": "How quickly the application must be available again after an outage.",
+  "application.rpoHint": "The most data that may be lost, measured in time.",
+  "application.durationEmpty": "Leave it empty if it hasn't been decided yet: the value is removed.",
+  "application.unit.min": "minutes",
+  "application.unit.h": "hours",
+  "application.unit.d": "days",
+  "application.codeHint":
+    "The code identifies the application in CSV imports. If it's wrong, fix it here: an import with the same name updates this application, with no duplicates.",
+  "application.origin": "Origin",
+  "application.origin.internal": "Built by us",
+  "application.origin.third_party": "Third-party",
+  "application.originHint":
+    "Third-party software (Gitea, Traefik...) is something we run but did not write: views mark it as «Third-party» and it can be isolated or hidden.",
+  "application.hosting": "Hosting",
+  "application.hostingHint": "Where it runs: for example on-premise, EU cloud, non-EU cloud, SaaS.",
+  "application.critical": "Supports a critical or important function (DORA)",
+  "application.continuityOnly":
+    "You can change RTO, RPO and the critical function. Code, team, criticality, data and hosting are changed by whoever manages the architecture.",
+  "application.save": "Save",
+  "application.cancel": "Cancel",
+  "application.saved": "Changes saved.",
+  "application.rtoRpo": "RTO / RPO",
+  "application.dataToReview": "«{value}»: to review, choose the kinds of data",
+  "application.dataNone": "Not stated",
+  "application.badDuration": "Write a number (decimals are fine), or leave it empty.",
+
+  "application.data.legend": "Data handled",
+  "application.data.hint":
+    "Choose every kind the application stores or processes. Privacy uses them to recognise personal data breaches: financial data and credentials count as personal too, unless they belong only to the company.",
+  "application.data.personali": "Personal",
+  "application.data.personali.hint": "names, contacts, personal records, identifiers",
+  "application.data.particolari": "Special categories",
+  "application.data.particolari.hint": "health, biometric, genetic, opinions (GDPR art. 9)",
+  "application.data.giudiziari": "Criminal records",
+  "application.data.giudiziari.hint": "convictions and offences (GDPR art. 10)",
+  "application.data.finanziari": "Financial",
+  "application.data.finanziari.hint": "accounts, cards, payments",
+  "application.data.credenziali": "Credentials",
+  "application.data.credenziali.hint": "passwords, keys, access tokens",
+  "application.data.aziendali": "Company only",
+  "application.data.aziendali.box": "Company data only, not about people",
+  "application.data.aziendali.hint": "company accounts, service keys: privacy does not count them as personal data",
+  "application.data.nessuno": "None of these",
+  "application.data.nessuno.hint": "only public, aggregated or technical data",
+
+  "application.providers.title": "ICT providers",
+  "application.providers.empty": "No ICT provider linked.",
+  "application.providers.pick": "Choose a provider",
+  "application.providers.link": "Link",
+  "application.providers.readOnly": "Providers are linked by whoever manages ICT risk.",
+  "application.providers.new": "Provider not there? Create it in the provider register",
+
+  "application.col.code": "Code",
+  "application.col.team": "Owner team",
+  "application.col.criticality": "Criticality",
+
+  "application.breach.title": "Possible personal data breach",
+  "application.breach.deadline": "Notify the supervisory authority by {when}",
+  "application.breach.notified": "Supervisory authority notified on {when}.",
+  "application.breach.notifiedLate": "Supervisory authority notified late, on {when}.",
+  "application.breach.notRequired": "The DPO decided that notifying the supervisory authority isn't required.",
+  "application.breach.why.application": "It affects applications with personal data: {apps}.",
+  "application.breach.why.treatment": "The DPO linked it to a processing activity with personal data.",
+  "application.breach.why.manual": "The DPO marked it as a personal data breach.",
+  "application.breach.alerted": "DPO alerted on {when} ({dpos}): they decide whether and how to notify.",
+  "application.breach.toAlert": "Tell the DPO ({dpos}): they decide whether and how to notify.",
+  "application.breach.noDpo": "Nobody in Regia has the DPO role: tell whoever handles data protection yourself.",
+  "application.breach.open": "Open the DPO view",
+} satisfies Translation<typeof it>;

@@ -47,28 +47,28 @@ export function StatoGate({ coverage }: { coverage: GateCoverage }) {
       data-testid="gate-copertura"
       className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]"
     >
-      <span className="text-muted">{t("rilasci.gate.coverage", { done, total: checks.length })}</span>
+      <span className="text-muted">{t("releases.gate.coverage", { done, total: checks.length })}</span>
       {blocked && (
         <b className="text-flag" data-testid="rilascio-bloccato-gate">
-          {t("rilasci.gate.tag")}
+          {t("releases.gate.tag")}
         </b>
       )}
-      {pending > 0 && <span data-testid="gate-attesa">{t("rilasci.gate.pending", { count: pending })}</span>}
+      {pending > 0 && <span data-testid="gate-attesa">{t("releases.gate.pending", { count: pending })}</span>}
       {unavailable > 0 && (
         <b className="text-flag" data-testid="gate-indisponibile">
-          {t("rilasci.gate.unavailable", { count: unavailable })}
+          {t("releases.gate.unavailable", { count: unavailable })}
         </b>
       )}
       {noPolicy > 0 && (
         <span className="text-muted" data-testid="gate-senza-regole">
-          {t("rilasci.gate.noPolicy", { count: noPolicy })}
+          {t("releases.gate.noPolicy", { count: noPolicy })}
         </span>
       )}
-      {unrecorded > 0 && <b className="text-flag">{t("rilasci.gate.unrecorded", { count: unrecorded })}</b>}
-      {!blocked && warning && <b className="text-flag">{t("rilasci.gate.warning")}</b>}
+      {unrecorded > 0 && <b className="text-flag">{t("releases.gate.unrecorded", { count: unrecorded })}</b>}
+      {!blocked && warning && <b className="text-flag">{t("releases.gate.warning")}</b>}
       {complete && !blocked && !warning && (
         <b className="text-ok">
-          {t(gates.every((g) => g.installed) ? "rilasci.gate.recorded" : "rilasci.gate.passed")}
+          {t(gates.every((g) => g.installed) ? "releases.gate.recorded" : "releases.gate.passed")}
         </b>
       )}
     </span>
@@ -83,7 +83,7 @@ function DestinazioniGate({ coverage }: { coverage: GateCoverage }) {
   return (
     <section className="flex min-w-0 flex-col items-start gap-2 text-[13px]">
       <details className="max-w-full [overflow-wrap:anywhere]" open={missing.length <= 3}>
-        <summary className="cursor-pointer font-semibold">{t("rilasci.gate.missing")}</summary>
+        <summary className="cursor-pointer font-semibold">{t("releases.gate.missing")}</summary>
         <ul className="mt-1 mb-0 pl-5">
           {missing.map(({ item, status }) => (
             <li key={item.check_id}>
@@ -93,10 +93,10 @@ function DestinazioniGate({ coverage }: { coverage: GateCoverage }) {
               {" — "}
               {t(
                 status === "no_policy"
-                  ? "rilasci.gate.noPolicyDetail"
+                  ? "releases.gate.noPolicyDetail"
                   : status === "incomplete"
-                    ? "rilasci.gate.incomplete"
-                    : "rilasci.gate.unavailableDetail",
+                    ? "releases.gate.incomplete"
+                    : "releases.gate.unavailableDetail",
               )}
             </li>
           ))}
@@ -104,7 +104,7 @@ function DestinazioniGate({ coverage }: { coverage: GateCoverage }) {
       </details>
       {retry && (
         <button type="button" className="btn touch-44" data-testid="gate-riprova" onClick={retry}>
-          {t("rilasci.gate.retry")}
+          {t("releases.gate.retry")}
         </button>
       )}
     </section>
@@ -127,8 +127,8 @@ export function GateDelRilascio({
   const planned = gates.filter((g) => !g.installed && (g.accepted || g.result === "warn"));
   const avanti = gates.filter((g) => g.installed && g.accepted);
   const blockedTitle = stop.every((g) => g.production)
-    ? t("rilasci.gate.bloccato")
-    : t("rilasci.gate.environmentBlock");
+    ? t("releases.gate.bloccato")
+    : t("releases.gate.environmentBlock");
   // una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
   const installate = gates.filter((g) => g.recorded && !g.accepted);
   if (
@@ -159,9 +159,9 @@ export function GateDelRilascio({
             <div key={g.check_id} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
-                <span className="text-muted"> · {t("rilasci.gate.in", { env: nomeAmbiente(g.environment) })}</span>
+                <span className="text-muted"> · {t("releases.gate.in", { env: nomeAmbiente(g.environment) })}</span>
                 {g.mode !== "block" && (
-                  <span className="text-muted"> · {t("rilasci.gate.modo", { mode: g.mode })}</span>
+                  <span className="text-muted"> · {t("releases.gate.modo", { mode: g.mode })}</span>
                 )}
               </p>
               <MotiviDelGate reasons={g.reasons.filter((r) => r.status === "fail")} />
@@ -173,7 +173,7 @@ export function GateDelRilascio({
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="gate-apri-pannello"
                 >
-                  {g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}
+                  {g.can_override ? t("releases.gate.chiediOverride") : t("releases.gate.apriPannello")}
                 </Link>
                 {canConfigure && (
                   <Link
@@ -181,7 +181,7 @@ export function GateDelRilascio({
                     className="touch-44 max-md:inline-flex max-md:items-center"
                     data-testid="gate-apri-regola"
                   >
-                    {t("rilasci.gate.apriRegola", { env: nomeAmbiente(g.environment) })}
+                    {t("releases.gate.apriRegola", { env: nomeAmbiente(g.environment) })}
                   </Link>
                 )}
               </p>
@@ -192,10 +192,10 @@ export function GateDelRilascio({
       {planned.length > 0 && (
         <section
           className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3"
-          aria-label={t("rilasci.gate.preview")}
+          aria-label={t("releases.gate.preview")}
           data-testid="gate-anteprima"
         >
-          <h3 className="m-0 text-[14px] font-semibold">{t("rilasci.gate.preview")}</h3>
+          <h3 className="m-0 text-[14px] font-semibold">{t("releases.gate.preview")}</h3>
           {planned.map((g) => (
             <div key={g.check_id} className="flex flex-col gap-1 text-[13px]">
               <p className="m-0">
@@ -203,7 +203,7 @@ export function GateDelRilascio({
                   {nome(g)} · {nomeAmbiente(g.environment)}
                 </strong>{" "}
                 {!g.accepted || g.accepted.how === "warn" ? (
-                  t("rilasci.gate.previewWarn")
+                  t("releases.gate.previewWarn")
                 ) : (
                   <Chi a={g.accepted} env={nomeAmbiente(g.environment)} />
                 )}
@@ -216,10 +216,10 @@ export function GateDelRilascio({
       {avanti.length > 0 && (
         <section
           className="flex min-w-0 flex-col gap-1.5"
-          aria-label={t("rilasci.gate.avanti")}
+          aria-label={t("releases.gate.avanti")}
           data-testid="gate-andato-avanti"
         >
-          <h3 className="m-0 text-[13px] font-semibold">{t("rilasci.gate.avanti")}</h3>
+          <h3 className="m-0 text-[13px] font-semibold">{t("releases.gate.avanti")}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {avanti.map((g) => (
               <li key={g.check_id} data-how={g.accepted!.how}>
@@ -235,7 +235,7 @@ export function GateDelRilascio({
       {installate.length > 0 && (
         <ul
           className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
-          aria-label={t("rilasci.gate.installata.titolo")}
+          aria-label={t("releases.gate.installata.titolo")}
           data-testid="gate-installata"
         >
           {installate.map((g) => (
@@ -257,17 +257,17 @@ export function Registrata({ g }: { g: Pick<ReleaseGate, "recorded"> }) {
   const t = useT();
   const r = g.recorded!;
   const esito = r.overridden
-    ? t("rilasci.gate.installata.esito.override")
+    ? t("releases.gate.installata.esito.override")
     : r.outcome === "pass"
-      ? t("rilasci.gate.installata.esito.pass")
+      ? t("releases.gate.installata.esito.pass")
       : r.outcome === "warn"
-        ? t("rilasci.gate.installata.esito.warn")
-        : t("rilasci.gate.installata.esito.fail");
+        ? t("releases.gate.installata.esito.warn")
+        : t("releases.gate.installata.esito.fail");
   return (
     <>
-      {t("rilasci.gate.installata", {
+      {t("releases.gate.installata", {
         when: fmtDateTime(r.at),
-        change: r.change ? t("rilasci.gate.installata.change", { change: r.change }) : "",
+        change: r.change ? t("releases.gate.installata.change", { change: r.change }) : "",
         esito,
       })}
     </>
@@ -283,7 +283,7 @@ function MotiviDelGate({ reasons }: { reasons: GateReason[] }) {
   return (
     <>
       <p className="m-0 text-[13px] text-muted" data-testid="gate-sintesi">
-        {t("rilasci.gate.sintesi", { count: reasons.length })}
+        {t("releases.gate.sintesi", { count: reasons.length })}
       </p>
       <ReasonList reasons={tutti ? reasons : reasons.slice(0, MOTIVI_IN_VISTA)} />
       {resto > 0 && (
@@ -294,7 +294,7 @@ function MotiviDelGate({ reasons }: { reasons: GateReason[] }) {
           data-testid="gate-tutti-motivi"
           onClick={() => setTutti((v) => !v)}
         >
-          {tutti ? t("rilasci.gate.menoMotivi") : t("rilasci.gate.tuttiMotivi", { count: reasons.length })}
+          {tutti ? t("releases.gate.menoMotivi") : t("releases.gate.tuttiMotivi", { count: reasons.length })}
         </button>
       )}
     </>
@@ -304,24 +304,24 @@ function MotiviDelGate({ reasons }: { reasons: GateReason[] }) {
 /** Chi ha accettato, in una frase: «override chiesto da X, approvato da Y il …». */
 function Chi({ a, env }: { a: GateAccepted; env: string }) {
   const t = useT();
-  const quando = a.at ? t("rilasci.gate.il", { when: fmtDateTime(a.at) }) : "";
+  const quando = a.at ? t("releases.gate.il", { when: fmtDateTime(a.at) }) : "";
   switch (a.how) {
     case "override":
       return (
         <>
-          {t("rilasci.gate.chi.override", {
-            by: a.by || t("rilasci.gate.qualcuno"),
-            approvato: a.approved_by?.length ? a.approved_by.join(", ") : t("rilasci.gate.qualcuno"),
+          {t("releases.gate.chi.override", {
+            by: a.by || t("releases.gate.qualcuno"),
+            approvato: a.approved_by?.length ? a.approved_by.join(", ") : t("releases.gate.qualcuno"),
             when: quando,
           })}
-          {a.reason && <span className="text-muted"> {t("rilasci.gate.chi.motivo", { reason: a.reason })}</span>}
+          {a.reason && <span className="text-muted"> {t("releases.gate.chi.motivo", { reason: a.reason })}</span>}
         </>
       );
     case "warn":
-      return <>{t("rilasci.gate.chi.warn", { env })}</>;
+      return <>{t("releases.gate.chi.warn", { env })}</>;
     case "ignored":
-      return <>{t("rilasci.gate.chi.ignored", { when: quando })}</>;
+      return <>{t("releases.gate.chi.ignored", { when: quando })}</>;
     default:
-      return <>{t("rilasci.gate.chi.noDecision", { env })}</>;
+      return <>{t("releases.gate.chi.noDecision", { env })}</>;
   }
 }

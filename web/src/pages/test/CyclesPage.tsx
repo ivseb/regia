@@ -145,7 +145,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
           <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>
         )}
         {!canWrite && (
-          <RoleNote text={canExecute ? t("ondata2.b.test.cicli.soloNuovo") : t("ondata2.b.test.cicli.soloLettura")} />
+          <RoleNote text={canExecute ? t("testing.plans.cicli.soloNuovo") : t("testing.plans.cicli.soloLettura")} />
         )}
 
         {!context && my.length > 0 && (
@@ -481,9 +481,9 @@ export function CycleDialog({
             className="-mt-1 flex flex-col gap-1.5 border-l-[3px] border-flag bg-sel/40 px-3 py-2"
             data-testid="change-sconosciuto"
           >
-            <span className="text-[13px]">{t("selettori.ciclo.sconosciuto", { number: unknown.number })}</span>
+            <span className="text-[13px]">{t("selectors.ciclo.sconosciuto", { number: unknown.number })}</span>
             <button type="button" className="btn self-start" onClick={() => done(unknown.id)}>
-              {t("selettori.ciclo.vaBene")}
+              {t("selectors.ciclo.vaBene")}
             </button>
           </div>
         )}

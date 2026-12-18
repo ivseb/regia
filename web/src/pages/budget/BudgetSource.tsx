@@ -154,7 +154,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
       </div>
       {isAuto && sel && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto">
-          {t("accordatura2.b.link.auto", { unit: sel.label })}
+          {t("budget.sourceLink.auto", { unit: sel.label })}
           {editable && (
             <>
               {" "}
@@ -163,7 +163,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
                 className="touch-44 text-accent underline"
                 onClick={() => pick.current?.querySelector<HTMLElement>("button, [role=combobox], input")?.focus()}
               >
-                {t("accordatura2.b.link.change")}
+                {t("budget.sourceLink.change")}
               </button>
             </>
           )}
@@ -171,7 +171,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
       )}
       {!selectedId && !hidden && opts.data && !opts.isPending && opts.data.auto_reason && items.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto-reason">
-          {t(`accordatura2.b.link.${opts.data.auto_reason}` as Key)}
+          {t(`budget.sourceLink.${opts.data.auto_reason}` as Key)}
         </p>
       )}
       {hidden && <p className="m-0 text-[12.5px] text-muted">{t("budget.link.hiddenHelp")}</p>}
@@ -186,7 +186,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
           <p className="m-0 text-[12px] text-muted">{t("budget.link.needsElement")}</p>
         ) : items.length === 0 ? (
           <p className="m-0 text-[12px] text-muted" data-testid="link-no-nodes">
-            {t("accordatura3.c.link.noNodes")}
+            {t("budget.sourceLinkAuto.noNodes")}
           </p>
         ) : !opts.data?.auto_reason ? (
           <p className="m-0 text-[12px] text-muted">{t("budget.link.help")}</p>
@@ -199,7 +199,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
               ["others", t("budget.link.others"), mny(sel.others_cents, cur)],
               ...(pending > 0 ? ([["pending", t("budget.tetti.pending"), mny(pending, cur)]] as const) : []),
               ...(sel.distributed_cents > 0
-                ? ([["distributed", t("accordatura2.b.link.distributed"), mny(sel.distributed_cents, cur)]] as const)
+                ? ([["distributed", t("budget.sourceLink.distributed"), mny(sel.distributed_cents, cur)]] as const)
                 : []),
               ["available", t("budget.link.available"), mny(sel.available_cents, cur)],
               ["uses", t("budget.link.uses"), counts ? mny(use, cur) : "—"],

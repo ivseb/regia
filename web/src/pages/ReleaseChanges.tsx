@@ -11,11 +11,11 @@ export function ReleaseChangesSection({ d }: { d: ReleaseDetail }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-4"
-      aria-label={tr("contesto.rilascio.titolo")}
+      aria-label={tr("context.rilascio.titolo")}
       data-testid="cosa-rilasciato"
     >
-      <SectionTitle>{tr("contesto.rilascio.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("contesto.rilascio.aiuto")}</p>
+      <SectionTitle>{tr("context.rilascio.titolo")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("context.rilascio.aiuto")}</p>
       <CommitList c={c} />
       <CveBlock c={c} />
       <SbomBlock c={c} />
@@ -28,19 +28,19 @@ function CommitList({ c }: { c: ReleaseChanges }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="commit-rilascio">
       <h3 className="label m-0">
-        {tr("contesto.rilascio.commit.titolo")}
+        {tr("context.rilascio.commit.titolo")}
         {l.available && (
           <span className="ml-2 font-mono normal-case tabular">
-            {tr("contesto.rilascio.commit.conteggio", { count: l.total })}
+            {tr("context.rilascio.commit.conteggio", { count: l.total })}
           </span>
         )}
       </h3>
-      {!l.available && <p className="m-0 text-[13px] text-flag">{tr("contesto.rilascio.commit.no_log")}</p>}
+      {!l.available && <p className="m-0 text-[13px] text-flag">{tr("context.rilascio.commit.no_log")}</p>}
       {l.available && l.commits.length === 0 && (
         <p className="m-0 text-[13px] text-muted">
           {c.previous_version
-            ? tr("contesto.rilascio.commit.nessuno", { precedente: c.previous_version })
-            : tr("contesto.rilascio.commit.nessuno_primo")}
+            ? tr("context.rilascio.commit.nessuno", { precedente: c.previous_version })
+            : tr("context.rilascio.commit.nessuno_primo")}
         </p>
       )}
       {l.commits.length > 0 && (
@@ -57,7 +57,7 @@ function CommitList({ c }: { c: ReleaseChanges }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden font-mono text-[12px] sm:inline"
-                  aria-label={tr("contesto.rilascio.commit.apri", { sha: x.sha.slice(0, 7) })}
+                  aria-label={tr("context.rilascio.commit.apri", { sha: x.sha.slice(0, 7) })}
                 >
                   {x.sha.slice(0, 7)}
                 </a>
@@ -80,11 +80,11 @@ function CommitList({ c }: { c: ReleaseChanges }) {
       )}
       {l.available && l.total > l.commits.length && (
         <p className="m-0 text-[12.5px] text-muted">
-          {tr("contesto.rilascio.commit.troncato", { mostrati: l.commits.length, totale: l.total })}
+          {tr("context.rilascio.commit.troncato", { mostrati: l.commits.length, totale: l.total })}
         </p>
       )}
       {l.available && l.partial && (
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("contesto.rilascio.commit.parziale")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("context.rilascio.commit.parziale")}</p>
       )}
     </div>
   );
@@ -98,7 +98,7 @@ function CveRows({ title, rows, total, tone }: { title: string; rows: CveChange[
     <div className="flex min-w-0 flex-col gap-1">
       <span className="label">{title}</span>
       {rows.length === 0 ? (
-        <span className="text-[13px] text-muted">{tr("contesto.rilascio.cve.nessuna")}</span>
+        <span className="text-[13px] text-muted">{tr("context.rilascio.cve.nessuna")}</span>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
           {rows.map((r) => (
@@ -114,14 +114,14 @@ function CveRows({ title, rows, total, tone }: { title: string; rows: CveChange[
                 {r.installed ? ` ${r.installed}` : ""}
               </span>
               {r.fixed_in && (
-                <span className="text-muted">{tr("contesto.rilascio.cve.correzione", { versione: r.fixed_in })}</span>
+                <span className="text-muted">{tr("context.rilascio.cve.correzione", { versione: r.fixed_in })}</span>
               )}
             </li>
           ))}
         </ul>
       )}
       {total > rows.length && (
-        <span className="text-[12px] text-muted">{tr("contesto.rilascio.cve.altre", { n: total - rows.length })}</span>
+        <span className="text-[12px] text-muted">{tr("context.rilascio.cve.altre", { n: total - rows.length })}</span>
       )}
     </div>
   );
@@ -130,20 +130,20 @@ function CveRows({ title, rows, total, tone }: { title: string; rows: CveChange[
 function CveBlock({ c }: { c: ReleaseChanges }) {
   const v = c.cve;
   const title = c.previous_version
-    ? tr("contesto.rilascio.cve.titolo", { precedente: c.previous_version })
-    : tr("contesto.rilascio.cve.titolo_senza");
+    ? tr("context.rilascio.cve.titolo", { precedente: c.previous_version })
+    : tr("context.rilascio.cve.titolo_senza");
   const reason = v.reason && REASON_CVE.includes(v.reason) ? v.reason : "no_previous_scan";
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="cve-rilascio">
       <h3 className="label m-0">{title}</h3>
       {!v.available ? (
         <p className="m-0 text-[13px] text-flag">
-          {tr(`contesto.rilascio.cve.${reason}` as "contesto.rilascio.cve.no_previous")}
+          {tr(`context.rilascio.cve.${reason}` as "context.rilascio.cve.no_previous")}
         </p>
       ) : (
         <>
           <p className="m-0 text-[13.5px] tabular">
-            {tr("contesto.rilascio.cve.riepilogo", {
+            {tr("context.rilascio.cve.riepilogo", {
               introdotte: v.introduced_total,
               chiuse: v.closed_total,
               invariate: v.unchanged,
@@ -151,12 +151,12 @@ function CveBlock({ c }: { c: ReleaseChanges }) {
           </p>
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
             <CveRows
-              title={tr("contesto.rilascio.cve.introdotte")}
+              title={tr("context.rilascio.cve.introdotte")}
               rows={v.introduced}
               total={v.introduced_total}
               tone="text-danger"
             />
-            <CveRows title={tr("contesto.rilascio.cve.chiuse")} rows={v.closed} total={v.closed_total} tone="text-ok" />
+            <CveRows title={tr("context.rilascio.cve.chiuse")} rows={v.closed} total={v.closed_total} tone="text-ok" />
           </div>
         </>
       )}
@@ -182,7 +182,7 @@ function PackageRows({ title, rows, total }: { title: string; rows: PackageChang
         ))}
       </ul>
       {total > rows.length && (
-        <span className="text-[12px] text-muted">{tr("contesto.rilascio.sbom.altri", { n: total - rows.length })}</span>
+        <span className="text-[12px] text-muted">{tr("context.rilascio.sbom.altri", { n: total - rows.length })}</span>
       )}
     </div>
   );
@@ -191,29 +191,29 @@ function PackageRows({ title, rows, total }: { title: string; rows: PackageChang
 function SbomBlock({ c }: { c: ReleaseChanges }) {
   const s = c.sbom;
   const title = c.previous_version
-    ? tr("contesto.rilascio.sbom.titolo", { precedente: c.previous_version })
-    : tr("contesto.rilascio.sbom.titolo_senza");
+    ? tr("context.rilascio.sbom.titolo", { precedente: c.previous_version })
+    : tr("context.rilascio.sbom.titolo_senza");
   const reason = s.reason && REASON_SBOM.includes(s.reason) ? s.reason : "no_previous_sbom";
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="sbom-rilascio">
       <h3 className="label m-0">{title}</h3>
       {!s.available ? (
         <p className="m-0 text-[13px] text-flag">
-          {tr(`contesto.rilascio.sbom.${reason}` as "contesto.rilascio.sbom.no_previous")}
+          {tr(`context.rilascio.sbom.${reason}` as "context.rilascio.sbom.no_previous")}
         </p>
       ) : (
         <>
           <p className="m-0 text-[13.5px] tabular">
-            {tr("contesto.rilascio.sbom.riepilogo", {
+            {tr("context.rilascio.sbom.riepilogo", {
               aggiunti: s.added_total,
               tolti: s.removed_total,
               cambiati: s.changed_total,
             })}
           </p>
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-3">
-            <PackageRows title={tr("contesto.rilascio.sbom.aggiunti")} rows={s.added} total={s.added_total} />
-            <PackageRows title={tr("contesto.rilascio.sbom.tolti")} rows={s.removed} total={s.removed_total} />
-            <PackageRows title={tr("contesto.rilascio.sbom.cambiati")} rows={s.changed} total={s.changed_total} />
+            <PackageRows title={tr("context.rilascio.sbom.aggiunti")} rows={s.added} total={s.added_total} />
+            <PackageRows title={tr("context.rilascio.sbom.tolti")} rows={s.removed} total={s.removed_total} />
+            <PackageRows title={tr("context.rilascio.sbom.cambiati")} rows={s.changed} total={s.changed_total} />
           </div>
         </>
       )}

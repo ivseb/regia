@@ -93,7 +93,7 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
   return (
     <>
       <PageHeader
-        path={tr("ondata2.c.plan.path", { key: p.request.key })}
+        path={tr("analysis.plan.path", { key: p.request.key })}
         title={p.request.title}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -106,9 +106,9 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
               >
                 {unscheduled > 0
                   ? unscheduled === 1
-                    ? tr("lavoro.plan.planOne")
-                    : tr("lavoro.plan.planMany", { count: unscheduled })
-                  : tr("lavoro.plan.replanAll")}
+                    ? tr("work.plan.planOne")
+                    : tr("work.plan.planMany", { count: unscheduled })
+                  : tr("work.plan.replanAll")}
               </button>
             )}
           </div>
@@ -121,18 +121,18 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
         </Suspense>
         {led && (
           <p className="m-0 max-w-3xl text-muted" data-testid="piano-origine">
-            {tr("progetti.contesto.stima")}
+            {tr("projects.contesto.stima")}
           </p>
         )}
         <ErrorNote error={detail.error ?? auto.error} />
         {p.tasks.length === 0 ? (
           <p className="text-muted">
             <Trans
-              k="lavoro.plan.noImpacts"
+              k="work.plan.noImpacts"
               slots={{
                 link: (
                   <Link to="/e/$key" params={{ key: p.request.key }} className="text-accent">
-                    {tr("lavoro.plan.technicalAnalysis")}
+                    {tr("work.plan.technicalAnalysis")}
                   </Link>
                 ),
               }}
@@ -159,24 +159,24 @@ function Summary({ plan, spans, crit }: { plan: Plan; spans: Map<string, Span>; 
     end <= d ? cal.workdays(cal.addDays(end, 1), d) : -cal.workdays(cal.addDays(d, 1), end);
   const effort = live.reduce((n, t) => n + (t.estimate_effort_days ?? 0), 0);
   const items: { k: string; v: string; tone?: string }[] = [
-    { k: tr("lavoro.plan.start"), v: cal.shortYear(start) },
-    { k: tr("lavoro.plan.expectedEnd"), v: cal.shortYear(end) },
-    { k: tr("lavoro.plan.duration"), v: tr("lavoro.plan.workdays", { count: days }) },
-    { k: tr("lavoro.plan.effort"), v: tr("lavoro.plan.personDays", { count: effort }) },
-    { k: tr("lavoro.plan.criticalPath"), v: tr("lavoro.plan.impacts", { count: crit.size }) },
+    { k: tr("work.plan.start"), v: cal.shortYear(start) },
+    { k: tr("work.plan.expectedEnd"), v: cal.shortYear(end) },
+    { k: tr("work.plan.duration"), v: tr("work.plan.workdays", { count: days }) },
+    { k: tr("work.plan.effort"), v: tr("work.plan.personDays", { count: effort }) },
+    { k: tr("work.plan.criticalPath"), v: tr("work.plan.impacts", { count: crit.size }) },
   ];
   if (deadline !== null) {
     const m = margin(deadline);
     items.push({
-      k: tr("lavoro.plan.regDeadline"),
-      v: m >= 0 ? tr("lavoro.plan.marginDays", { count: m }) : tr("lavoro.plan.lateDays", { count: -m }),
+      k: tr("work.plan.regDeadline"),
+      v: m >= 0 ? tr("work.plan.marginDays", { count: m }) : tr("work.plan.lateDays", { count: -m }),
       tone: m >= 0 ? "" : "text-danger",
     });
   } else if (desired !== null) {
     const m = margin(desired);
     items.push({
-      k: tr("lavoro.plan.desiredDate"),
-      v: m >= 0 ? tr("lavoro.plan.marginDays", { count: m }) : tr("lavoro.plan.overDays", { count: -m }),
+      k: tr("work.plan.desiredDate"),
+      v: m >= 0 ? tr("work.plan.marginDays", { count: m }) : tr("work.plan.overDays", { count: -m }),
       tone: m >= 0 ? "" : "text-flag",
     });
   }
@@ -194,7 +194,7 @@ function Summary({ plan, spans, crit }: { plan: Plan; spans: Map<string, Span>; 
 
 function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean }) {
   const tr = useT();
-  const noTeam = tr("lavoro.plan.noTeam");
+  const noTeam = tr("work.plan.noTeam");
   const qc = useQueryClient();
   const nav = useNavigate();
   const px = PX_PER_DAY[zoom];
@@ -330,10 +330,10 @@ function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean
 
   const markers = [
     ...(plan.request.regulatory_deadline
-      ? [{ at: plan.request.regulatory_deadline, label: tr("lavoro.plan.markerDeadline"), tone: "flag" as const }]
+      ? [{ at: plan.request.regulatory_deadline, label: tr("work.plan.markerDeadline"), tone: "flag" as const }]
       : []),
     ...(plan.request.desired_date
-      ? [{ at: plan.request.desired_date, label: tr("lavoro.plan.markerDesired"), tone: "muted" as const }]
+      ? [{ at: plan.request.desired_date, label: tr("work.plan.markerDesired"), tone: "muted" as const }]
       : []),
   ];
 
@@ -341,7 +341,7 @@ function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean
     <>
       <Summary plan={plan} spans={spans} crit={crit} />
       <p className="m-0 text-[12.5px] text-muted">
-        {plan.can_edit ? tr("lavoro.plan.helpEdit") : tr("lavoro.plan.helpReadOnly")} {tr("lavoro.plan.helpCritical")}
+        {plan.can_edit ? tr("work.plan.helpEdit") : tr("work.plan.helpReadOnly")} {tr("work.plan.helpCritical")}
       </p>
       <div ref={scroller} className="overflow-x-auto border border-hair" style={{ touchAction: "pan-x pan-y" }}>
         <div style={{ width: label + width }}>
@@ -415,20 +415,20 @@ function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean
                         ? "bg-fg text-bg" // i18n-ok: classi CSS
                         : "bg-accent text-accent-fg"; // i18n-ok: classi CSS
                 const wd = cal.workdays(span.s, span.e);
-                const dur = isGhost ? tr("lavoro.plan.toPlan") : tr("lavoro.plan.daysShort", { count: wd });
+                const dur = isGhost ? tr("work.plan.toPlan") : tr("work.plan.daysShort", { count: wd });
                 return (
                   <div
                     key={t.id}
                     role="button"
                     tabIndex={0}
-                    aria-label={tr("lavoro.plan.barAria", {
+                    aria-label={tr("work.plan.barAria", {
                       app: t.application,
                       from: cal.short(span.s),
                       to: cal.short(span.e),
                       what: dur,
                     })}
                     title={
-                      tr("lavoro.plan.barTitle", {
+                      tr("work.plan.barTitle", {
                         key: t.key,
                         app: t.application,
                         from: cal.shortYear(span.s),
@@ -436,7 +436,7 @@ function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean
                         days: wd,
                       }) +
                       (t.estimate_effort_days != null
-                        ? tr("lavoro.plan.barEstimate", { days: t.estimate_effort_days })
+                        ? tr("work.plan.barEstimate", { days: t.estimate_effort_days })
                         : "")
                     }
                     onPointerDown={(e) => onDown(e, t, span)}
@@ -477,7 +477,7 @@ function Gantt({ plan, zoom, narrow }: { plan: Plan; zoom: Zoom; narrow: boolean
                     )}
                     {dragging && (
                       <span className="pointer-events-none absolute -top-6 left-0 z-30 bg-fg px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-bg">
-                        {tr("lavoro.plan.dragLabel", { from: cal.short(span.s), to: cal.short(span.e), days: wd })}
+                        {tr("work.plan.dragLabel", { from: cal.short(span.s), to: cal.short(span.e), days: wd })}
                       </span>
                     )}
                   </div>
@@ -621,15 +621,15 @@ function LoadStrip({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between border-b-2 border-rule pb-1.5">
-        <h3 className="label m-0">{tr("lavoro.plan.teamLoad")}</h3>
-        <span className="hidden text-[12px] text-muted md:inline">{tr("lavoro.plan.teamLoadHelp")}</span>
+        <h3 className="label m-0">{tr("work.plan.teamLoad")}</h3>
+        <span className="hidden text-[12px] text-muted md:inline">{tr("work.plan.teamLoadHelp")}</span>
       </div>
       {/* Regione scorrevole raggiungibile da tastiera (axe: scrollable-region-focusable). */}
       <div
         className="overflow-x-auto outline-none focus-visible:outline-2 focus-visible:outline-accent"
         tabIndex={0}
         role="region"
-        aria-label={tr("lavoro.plan.teamLoad")}
+        aria-label={tr("work.plan.teamLoad")}
       >
         <div style={{ width: label + days * px }}>
           {rows.map((t) => (
@@ -642,7 +642,7 @@ function LoadStrip({
                   {t.name}
                 </span>
                 <span className="font-mono text-[10.5px] text-muted">
-                  {tr("lavoro.plan.perWeek", { count: t.capacity_days_week })}
+                  {tr("work.plan.perWeek", { count: t.capacity_days_week })}
                 </span>
               </div>
               <div className="relative" style={{ width: days * px }}>
@@ -655,7 +655,7 @@ function LoadStrip({
                   return (
                     <div
                       key={w.week}
-                      title={tr("lavoro.plan.weekTitle", {
+                      title={tr("work.plan.weekTitle", {
                         date: cal.short(ws),
                         load: w.load_days,
                         capacity: w.capacity_days,

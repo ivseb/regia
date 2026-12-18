@@ -71,9 +71,9 @@ export function IncidentBand({
             params={{ key: refKey }}
             className="inline-flex min-h-[44px] items-center font-semibold md:min-h-[24px]"
           >
-            {tr("crisi.band.open")}
+            {tr("crisis.band.open")}
           </Link>
-          <span className="text-[12.5px] text-muted">{tr("crisi.band.hint")}</span>
+          <span className="text-[12.5px] text-muted">{tr("crisis.band.hint")}</span>
         </div>
       )}
       {next ? (
@@ -120,7 +120,7 @@ export function IncidentBand({
               {tr("governance.incidentband.risolto_il", { date: date(x.resolved_at!) })}
             </span>
             {inResolved
-              ? tr("rischi.norme.inc.faseRisolto")
+              ? tr("risks.norme.inc.faseRisolto")
               : tr("governance.incidentband.ma_l_incidente_e_ancora", { state: detail.element.state })}
           </p>
           {forward.length > 0 && (

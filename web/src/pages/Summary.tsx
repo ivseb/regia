@@ -106,7 +106,7 @@ export function actionText(a: SummaryAction): string {
   // Un blocco che nomina già la fase d'arrivo arriva senza il nome del passaggio: si legge da solo.
   if (a.kind === "blocked" && !a.step) return sentence(a.detail ?? "");
   return (
-    lookup(`scheda.action.${a.kind}`, {
+    lookup(`summary.action.${a.kind}`, {
       count: a.count ?? 0,
       detail: a.detail ?? "",
       who: a.who ?? "",
@@ -179,7 +179,7 @@ function Actions({
             <span className="break-words">{actionText(a)}</span>
             {(a.who && a.kind !== "blocked") || a.mine ? (
               <span className="text-[12.5px] text-muted">
-                {a.mine ? t("scheda.mine") : t("scheda.who", { who: a.who ?? "" })}
+                {a.mine ? t("summary.mine") : t("summary.who", { who: a.who ?? "" })}
               </span>
             ) : null}
           </span>
@@ -195,7 +195,7 @@ function ToTab({ tab, onTab, primary }: { tab?: string; onTab: (t: SummaryTab) =
   if (!tab) return <span />;
   return (
     <button type="button" className={`btn ${primary ? "btn-primary" : ""}`} onClick={() => onTab(tab as SummaryTab)}>
-      {t("scheda.open")}
+      {t("summary.open")}
     </button>
   );
 }
@@ -205,7 +205,7 @@ function BriefKey({ k, noAccess }: { k: string; noAccess?: boolean }) {
   const t = useT();
   if (noAccess)
     return (
-      <span className={`${keyCls} text-muted`} aria-label={t("letture.link.noAccessAria", { key: k })}>
+      <span className={`${keyCls} text-muted`} aria-label={t("reads.link.noAccessAria", { key: k })}>
         {k}
       </span>
     );
@@ -233,9 +233,9 @@ function RiskList({ items, empty }: { items: SumRisk[]; empty: string }) {
                 · <span className={r.over_appetite ? "font-semibold text-danger" : ""}>{r.band}</span>
               </>
             )}
-            {r.over_appetite && <> · {t("scheda.req.riskOver")}</>}
-            {r.via && <> · {t("scheda.req.riskVia", { key: r.via })}</>}
-            {r.no_access && <> · {t("letture.link.noAccess")}</>}
+            {r.over_appetite && <> · {t("summary.req.riskOver")}</>}
+            {r.via && <> · {t("summary.req.riskVia", { key: r.via })}</>}
+            {r.no_access && <> · {t("reads.link.noAccess")}</>}
           </span>
         </li>
       ))}
@@ -269,39 +269,39 @@ function RequestSummaryBody({
   const evaluated = s.score?.value != null;
   const area = rank?.area;
   const decision = s.decision;
-  const stageName = (st: string) => lookup(`lavoro.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
+  const stageName = (st: string) => lookup(`work.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
   const missing = withoutBlocked(s.missing.filter((a) => a.kind !== "decision"));
   // I riquadri senza niente dentro («Nessun…») si raccolgono in una riga sola in fondo.
   const noReviews = !!s.reviews && s.reviews.items.length === 0;
   const noReqs = !!s.requirements && s.requirements.total === 0;
   const noRisks = s.risks.length === 0;
   const emptyBlocks = [
-    noReviews && t("accordatura.a.empty.reviews"),
-    noReqs && t("accordatura.a.empty.requirements"),
-    noRisks && t("accordatura.a.empty.risks"),
+    noReviews && t("summary.emptyState.reviews"),
+    noReqs && t("summary.emptyState.requirements"),
+    noRisks && t("summary.emptyState.risks"),
   ].filter(Boolean) as string[];
   return (
-    <div className="flex min-w-0 flex-col gap-6" aria-label={t("scheda.req.label")}>
+    <div className="flex min-w-0 flex-col gap-6" aria-label={t("summary.req.label")}>
       <Suspense fallback={null}>
         <RequestProjectBorn refKey={detail.element.key || detail.element.id} />
       </Suspense>
       {decision && (
         <section
-          aria-label={t("scheda.req.decision")}
+          aria-label={t("summary.req.decision")}
           className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">{t("scheda.req.decision")}</span>
+            <span className="font-semibold">{t("summary.req.decision")}</span>
             <span className="text-[12.5px] text-muted">
               {decision.amount_cents
-                ? t("scheda.req.decisionLine", { stage: decision.stage, amount: euro(decision.amount_cents) })
-                : t("scheda.req.decisionStage", { stage: decision.stage })}
+                ? t("summary.req.decisionLine", { stage: decision.stage, amount: euro(decision.amount_cents) })
+                : t("summary.req.decisionStage", { stage: decision.stage })}
               {" · "}
-              {t("scheda.req.decisionProgress", { done: decision.steps_done + 1, all: decision.steps_all })}
+              {t("summary.req.decisionProgress", { done: decision.steps_done + 1, all: decision.steps_all })}
             </span>
             {decision.waiting.length > 0 && (
               <span className="text-[12.5px] text-muted">
-                {t("scheda.req.decisionWaiting", { who: decision.waiting.join(", ") })}
+                {t("summary.req.decisionWaiting", { who: decision.waiting.join(", ") })}
               </span>
             )}
             <DecisionNumbers d={decision} />
@@ -311,7 +311,7 @@ function RequestSummaryBody({
             className={`btn touch-44 ${decision.can_decide ? "btn-primary" : ""}`}
             onClick={() => onTab("approvazioni")}
           >
-            {decision.can_decide ? t("scheda.req.decide") : t("scheda.req.openDecision")}
+            {decision.can_decide ? t("summary.req.decide") : t("summary.req.openDecision")}
           </button>
         </section>
       )}
@@ -333,13 +333,13 @@ function RequestSummaryBody({
         </p>
       )}
 
-      <Block title={t("scheda.req.missing")}>
+      <Block title={t("summary.req.missing")}>
         {/* I passaggi bloccati si leggono in cima, sotto i pulsanti e con il rimedio: qui solo un rimando. */}
-        {missing.blocked && <p className="m-0 text-[13px]">{t("scheda.req.blockedTop")}</p>}
+        {missing.blocked && <p className="m-0 text-[13px]">{t("summary.req.blockedTop")}</p>}
         <Actions
           items={missing.rest}
-          empty={missing.blocked ? "" : t("scheda.req.missingNone")}
-          label={t("scheda.req.missing")}
+          empty={missing.blocked ? "" : t("summary.req.missingNone")}
+          label={t("summary.req.missing")}
           open={(a) =>
             a.remedy ? (
               <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} />
@@ -350,79 +350,79 @@ function RequestSummaryBody({
         />
       </Block>
 
-      <NumbersBlock title={t("scheda.req.numbers")} inView={!!decision}>
+      <NumbersBlock title={t("summary.req.numbers")} inView={!!decision}>
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
           <Stat
-            label={t("scheda.req.score")}
+            label={t("summary.req.score")}
             value={
               s.score?.value != null
                 ? fmtNumber(s.score.value, { maximumFractionDigits: 1 })
-                : t("scheda.req.scoreNone")
+                : t("summary.req.scoreNone")
             }
             tone={s.score?.value == null ? "flag" : undefined}
           >
-            {s.score?.version != null && <span>{t("scheda.req.scoreVersion", { version: s.score.version })}</span>}
-            {s.score?.stale && <span className="text-flag">{t("scheda.req.scoreStale")}</span>}
+            {s.score?.version != null && <span>{t("summary.req.scoreVersion", { version: s.score.version })}</span>}
+            {s.score?.stale && <span className="text-flag">{t("summary.req.scoreStale")}</span>}
           </Stat>
           <Stat
-            label={t("scheda.req.rank")}
+            label={t("summary.req.rank")}
             value={
               evaluated
                 ? rank?.in_ranking
-                  ? t("scheda.req.rankOf", { position: rank.position, total: rank.total })
-                  : t("scheda.req.rankOut")
-                : t("scheda.vista.rankAfterEval")
+                  ? t("summary.req.rankOf", { position: rank.position, total: rank.total })
+                  : t("summary.req.rankOut")
+                : t("summary.vista.rankAfterEval")
             }
             tone={evaluated && rank?.in_ranking && rank.funded === false ? "flag" : undefined}
           >
             {/* Finché la richiesta non è valutata (nessun punteggio) non ha una posizione che valga: niente «8 di 8, sotto la linea». */}
             {evaluated && rank?.in_ranking && rank.funded != null && (
               <span className={rank.funded ? "text-ok" : "text-flag"}>
-                {rank.funded ? t("scheda.req.rankFunded") : t("scheda.req.rankUnfunded")}
+                {rank.funded ? t("summary.req.rankFunded") : t("summary.req.rankUnfunded")}
               </span>
             )}
-            {evaluated && rank?.in_ranking && rank.funded == null && <span>{t("scheda.req.rankNoBudget")}</span>}
+            {evaluated && rank?.in_ranking && rank.funded == null && <span>{t("summary.req.rankNoBudget")}</span>}
             {evaluated && rank?.in_ranking && rank.budget_cents != null && (
               <span>
-                {t("scheda.req.rankBudget", {
+                {t("summary.req.rankBudget", {
                   budget: euro(rank.budget_cents),
                   cumulative: euro(rank.cumulative_cents),
                 })}
               </span>
             )}
-            {evaluated && rank?.pinned && <span>{t("scheda.req.rankPinned")}</span>}
+            {evaluated && rank?.pinned && <span>{t("summary.req.rankPinned")}</span>}
           </Stat>
           <Stat
-            label={t("scheda.req.estimate")}
+            label={t("summary.req.estimate")}
             value={
               d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
                 ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
-                : t("scheda.req.estimateNone")
+                : t("summary.req.estimateNone")
             }
             tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
           />
           <Stat
-            label={t("scheda.req.deadline")}
+            label={t("summary.req.deadline")}
             value={
               d?.regulatory_deadline
                 ? date(d.regulatory_deadline)
                 : d?.desired_date
                   ? date(d.desired_date)
-                  : t("scheda.req.deadlineNone")
+                  : t("summary.req.deadlineNone")
             }
             tone={d?.regulatory_deadline ? "flag" : undefined}
           >
             {d?.regulatory_deadline && (
               <span className="text-flag">
-                {t("scheda.req.deadlineMandatory", { date: date(d.regulatory_deadline) })}
+                {t("summary.req.deadlineMandatory", { date: date(d.regulatory_deadline) })}
               </span>
             )}
             {d?.desired_date && d.regulatory_deadline && (
-              <span>{t("scheda.req.deadlineDesired", { date: date(d.desired_date) })}</span>
+              <span>{t("summary.req.deadlineDesired", { date: date(d.desired_date) })}</span>
             )}
             {d?.period_from && d.period_to && (
               <span data-testid="sintesi-periodo">
-                {t("scheda.req.period", { period: periodLabel(d.period_from, d.period_to, t) })}
+                {t("summary.req.period", { period: periodLabel(d.period_from, d.period_to, t) })}
               </span>
             )}
           </Stat>
@@ -430,29 +430,29 @@ function RequestSummaryBody({
         <div className="flex flex-wrap items-center gap-x-5 gap-y-0 text-[12.5px]">
           {rank?.in_ranking && (
             <Link to="/cabina" className={link}>
-              {t("scheda.req.openRanking")}
+              {t("summary.req.openRanking")}
             </Link>
           )}
           {s.days_in_stage != null && (
-            <span className="text-muted">{t("scheda.req.stageDays", { count: s.days_in_stage })}</span>
+            <span className="text-muted">{t("summary.req.stageDays", { count: s.days_in_stage })}</span>
           )}
         </div>
         {rank?.in_ranking && (
-          <div className="flex max-w-3xl flex-col gap-0.5 border-t border-hair pt-2" aria-label={t("scheda.req.area")}>
-            <span className="label">{t("scheda.req.area")}</span>
+          <div className="flex max-w-3xl flex-col gap-0.5 border-t border-hair pt-2" aria-label={t("summary.req.area")}>
+            <span className="label">{t("summary.req.area")}</span>
             {area ? (
               <>
                 <span className="font-semibold">
-                  {t("scheda.req.areaPos", { unit: area.unit, position: area.position, total: area.total })}
+                  {t("summary.req.areaPos", { unit: area.unit, position: area.position, total: area.total })}
                 </span>
                 <span className="text-[12.5px] text-muted">
-                  {area.period && <>{t("scheda.req.areaPeriod", { period: area.period })} · </>}
+                  {area.period && <>{t("summary.req.areaPeriod", { period: area.period })} · </>}
                   {area.has_allocation
-                    ? t("scheda.req.areaAlloc", {
+                    ? t("summary.req.areaAlloc", {
                         allocated: euro(area.allocated_cents),
                         residual: euro(area.residual_cents),
                       })
-                    : t("scheda.req.areaNoAlloc", { unit: area.unit })}
+                    : t("summary.req.areaNoAlloc", { unit: area.unit })}
                 </span>
                 {(() => {
                   // Numeri omogenei: quanto chiede la richiesta, quanto chiede chi la precede e quanto resta nell'area.
@@ -487,21 +487,21 @@ function RequestSummaryBody({
                     );
                   return a.fits_residual != null ? (
                     <span className={`text-[12.5px] ${a.fits_residual ? "text-ok" : "text-flag"}`}>
-                      {a.fits_residual ? t("scheda.req.areaFits") : t("scheda.req.areaNoFit")}
+                      {a.fits_residual ? t("summary.req.areaFits") : t("summary.req.areaNoFit")}
                     </span>
                   ) : null;
                 })()}
                 <span className="flex flex-wrap gap-x-5">
                   <Link to="/cabina" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>
-                    {t("scheda.req.openRanking")}
+                    {t("summary.req.openRanking")}
                   </Link>
                   <Link to="/budget" search={{ periodo: area.period_id }} className={link}>
-                    {t("scheda.req.openBudget")}
+                    {t("summary.req.openBudget")}
                   </Link>
                 </span>
               </>
             ) : (
-              <span className="text-[12.5px] text-muted">{t("scheda.req.areaNone")}</span>
+              <span className="text-[12.5px] text-muted">{t("summary.req.areaNone")}</span>
             )}
           </div>
         )}
@@ -513,7 +513,7 @@ function RequestSummaryBody({
       >
         {s.reviews && !noReviews && (
           <Block
-            title={t("scheda.req.reviews")}
+            title={t("summary.req.reviews")}
             attention={s.reviews.mandatory_open > 0}
             aside={
               <button
@@ -521,12 +521,12 @@ function RequestSummaryBody({
                 className="text-[12.5px] text-accent underline"
                 onClick={() => onTab("valutazioni")}
               >
-                {t("scheda.req.reviewsAll")}
+                {t("summary.req.reviewsAll")}
               </button>
             }
           >
             {s.reviews.items.length === 0 ? (
-              <p className="m-0 text-muted">{t("scheda.req.reviewsNone")}</p>
+              <p className="m-0 text-muted">{t("summary.req.reviewsNone")}</p>
             ) : (
               <ul className="m-0 flex list-none flex-col p-0">
                 {s.reviews.items.map((r) => (
@@ -541,20 +541,20 @@ function RequestSummaryBody({
                       </span>
                     </span>
                     <span className="text-[12.5px] text-muted">
-                      {t("scheda.req.reviewLine", { team: r.team, stage: stageName(r.stage) })}
+                      {t("summary.req.reviewLine", { team: r.team, stage: stageName(r.stage) })}
                       {r.required_missing > 0 && (
                         <>
                           {" "}
                           ·{" "}
                           <span className="text-flag">
-                            {t("scheda.req.reviewMissing", { count: r.required_missing })}
+                            {t("summary.req.reviewMissing", { count: r.required_missing })}
                           </span>
                         </>
                       )}
                       {r.late_days > 0 && (
                         <>
                           {" "}
-                          · <span className="text-danger">{t("scheda.req.reviewLate", { count: r.late_days })}</span>
+                          · <span className="text-danger">{t("summary.req.reviewLate", { count: r.late_days })}</span>
                         </>
                       )}
                     </span>
@@ -562,7 +562,7 @@ function RequestSummaryBody({
                 ))}
                 {s.reviews.open > s.reviews.items.length && (
                   <li className="py-1.5 text-[12.5px] text-muted">
-                    {t("scheda.more", { count: s.reviews.open - s.reviews.items.length })}
+                    {t("summary.more", { count: s.reviews.open - s.reviews.items.length })}
                   </li>
                 )}
               </ul>
@@ -572,33 +572,33 @@ function RequestSummaryBody({
 
         {s.requirements && !noReqs && (
           <Block
-            title={t("scheda.req.requirements")}
+            title={t("summary.req.requirements")}
             attention={s.requirements.to_accept + s.requirements.open + s.requirements.to_verify > 0}
             aside={
               <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("requisiti")}>
-                {t("scheda.req.reqsAll")}
+                {t("summary.req.reqsAll")}
               </button>
             }
           >
             {s.requirements.total === 0 ? (
-              <p className="m-0 text-muted">{t("scheda.req.reqNone")}</p>
+              <p className="m-0 text-muted">{t("summary.req.reqNone")}</p>
             ) : (
               <>
                 <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                   <Stat
-                    label={t("scheda.req.reqAccept")}
+                    label={t("summary.req.reqAccept")}
                     value={s.requirements.to_accept}
                     tone={s.requirements.to_accept > 0 ? "flag" : undefined}
                   />
                   <Stat
-                    label={t("scheda.req.reqOpen")}
+                    label={t("summary.req.reqOpen")}
                     value={s.requirements.open}
                     tone={s.requirements.open > 0 ? "flag" : undefined}
                   />
-                  <Stat label={t("scheda.req.reqVerify")} value={s.requirements.to_verify} />
-                  <Stat label={t("scheda.req.reqDone")} value={s.requirements.verified} tone="ok" />
+                  <Stat label={t("summary.req.reqVerify")} value={s.requirements.to_verify} />
+                  <Stat label={t("summary.req.reqDone")} value={s.requirements.verified} tone="ok" />
                 </dl>
-                {s.requirements.ready && <p className="m-0 text-ok">{t("scheda.req.reqReady")}</p>}
+                {s.requirements.ready && <p className="m-0 text-ok">{t("summary.req.reqReady")}</p>}
                 <ul className="m-0 flex list-none flex-col p-0">
                   {s.requirements.top.map((r) => (
                     <li key={r.key} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
@@ -607,7 +607,7 @@ function RequestSummaryBody({
                       </Link>
                       <span className="min-w-0 flex-[1_1_10rem] break-words">{r.title}</span>
                       <span className="text-[12.5px] text-muted">
-                        {lookup(`scheda.req.reqStatus.${r.status}`) ?? r.status}
+                        {lookup(`summary.req.reqStatus.${r.status}`) ?? r.status}
                       </span>
                     </li>
                   ))}
@@ -618,17 +618,17 @@ function RequestSummaryBody({
         )}
 
         {!noRisks && (
-          <Block title={t("scheda.req.risks")} attention={s.risks.some((r) => r.over_appetite)}>
-            <RiskList items={s.risks} empty={t("scheda.req.risksNone")} />
+          <Block title={t("summary.req.risks")} attention={s.risks.some((r) => r.over_appetite)}>
+            <RiskList items={s.risks} empty={t("summary.req.risksNone")} />
           </Block>
         )}
 
         {s.impacts > 0 && (
-          <Block title={detail.project_led ? t("scheda.req.areas") : t("scheda.req.impactsOpen")}>
+          <Block title={detail.project_led ? t("summary.req.areas") : t("summary.req.impactsOpen")}>
             <p className="m-0 flex flex-wrap items-center gap-x-4">
-              <span>{t("scheda.req.impacts", { count: s.impacts })}</span>
+              <span>{t("summary.req.impacts", { count: s.impacts })}</span>
               <button type="button" className="text-accent underline" onClick={() => onTab("analisi")}>
-                {t("scheda.open")}
+                {t("summary.open")}
               </button>
             </p>
           </Block>
@@ -637,7 +637,7 @@ function RequestSummaryBody({
       {s.budget_check && <BudgetCheckBlock check={s.budget_check} refKey={detail.element.key || detail.element.id} />}
       {emptyBlocks.length > 0 && (
         <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
-          {t("accordatura.a.emptyLine", { what: emptyBlocks.join(", ") })}
+          {t("summary.emptyLine", { what: emptyBlocks.join(", ") })}
         </p>
       )}
     </div>
@@ -675,19 +675,19 @@ function Application360Body({
       case "vuln_kev":
         return (
           <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="btn no-underline">
-            {t("scheda.open")}
+            {t("summary.open")}
           </Link>
         );
       case "pipeline_gap":
         return (
           <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="btn no-underline">
-            {t("scheda.open")}
+            {t("summary.open")}
           </Link>
         );
       case "incident_open":
         return s.incidents[0] && !s.incidents[0].no_access ? (
           <Link to="/e/$key" params={{ key: s.incidents[0].key }} className="btn no-underline">
-            {t("scheda.open")}
+            {t("summary.open")}
           </Link>
         ) : (
           <span />
@@ -696,7 +696,7 @@ function Application360Body({
         const r = s.risks.find((x) => x.over_appetite);
         return r && !r.no_access ? (
           <Link to="/e/$key" params={{ key: r.key }} className="btn no-underline">
-            {t("scheda.open")}
+            {t("summary.open")}
           </Link>
         ) : (
           <span />
@@ -710,7 +710,7 @@ function Application360Body({
             search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
             className="btn no-underline"
           >
-            {t("scheda.open")}
+            {t("summary.open")}
           </Link>
         );
       default:
@@ -735,29 +735,29 @@ function Application360Body({
       vulnAttn,
       <Block
         key="vulns"
-        title={t("scheda.app.vulns")}
+        title={t("summary.app.vulns")}
         attention={vulnAttn}
         aside={
           <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="text-[12.5px]">
-            {t("scheda.app.vulnAll")}
+            {t("summary.app.vulnAll")}
           </Link>
         }
       >
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <Stat label={t("scheda.app.vulnOpen")} value={v.open} />
-          <Stat label={t("scheda.app.vulnOverdue")} value={v.overdue} tone={v.overdue > 0 ? "danger" : undefined} />
-          <Stat label={t("scheda.app.vulnSoon")} value={v.soon} tone={v.soon > 0 ? "flag" : undefined} />
+          <Stat label={t("summary.app.vulnOpen")} value={v.open} />
+          <Stat label={t("summary.app.vulnOverdue")} value={v.overdue} tone={v.overdue > 0 ? "danger" : undefined} />
+          <Stat label={t("summary.app.vulnSoon")} value={v.soon} tone={v.soon > 0 ? "flag" : undefined} />
           <Stat
-            label={t("scheda.app.vulnCritical")}
+            label={t("summary.app.vulnCritical")}
             value={v.critical_open}
             tone={v.critical_open > 0 ? "danger" : undefined}
           />
         </dl>
         {v.critical_open > 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("scheda.app.vulnProd", { count: v.critical_prod })}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("summary.app.vulnProd", { count: v.critical_prod })}</p>
         )}
         {v.items.length === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.vulnNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.vulnNone")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {v.items.map((i) => (
@@ -771,14 +771,14 @@ function Application360Body({
                 </Link>
                 <span className="min-w-0 flex-[1_1_10rem] break-words">{i.package ?? ""}</span>
                 <span className="text-[12.5px] text-muted">
-                  {lookup(`scheda.app.sev.${i.severity}`) ?? i.severity}
+                  {lookup(`summary.app.sev.${i.severity}`) ?? i.severity}
                   {i.overdue ? (
                     <>
                       {" "}
-                      · <span className="font-semibold text-danger">{t("scheda.app.vulnLate")}</span>
+                      · <span className="font-semibold text-danger">{t("summary.app.vulnLate")}</span>
                     </>
                   ) : i.days_left != null ? (
-                    <> · {t("scheda.app.vulnDays", { count: i.days_left })}</>
+                    <> · {t("summary.app.vulnDays", { count: i.days_left })}</>
                   ) : null}
                 </span>
               </li>
@@ -795,22 +795,22 @@ function Application360Body({
       relAttn,
       <Block
         key="releases"
-        title={t("scheda.app.releases")}
+        title={t("summary.app.releases")}
         attention={relAttn}
         aside={
           <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("produzione")}>
-            {t("scheda.app.releasesAll")}
+            {t("summary.app.releasesAll")}
           </button>
         }
       >
         {r.latest.length === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.releasesNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.releasesNone")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {r.latest.map((x, i) => (
               <li key={`${x.service}-${x.version}-${i}`} className="flex flex-col border-b border-hair py-1.5">
                 <span className="break-words">
-                  {t("scheda.app.releaseLine", {
+                  {t("summary.app.releaseLine", {
                     service: x.service,
                     version: x.version,
                     env: nomeAmbiente(x.environment),
@@ -818,21 +818,21 @@ function Application360Body({
                 </span>
                 <span className="text-[12.5px] text-muted">
                   {ago(x.at)}
-                  {x.request_key && <> · {t("scheda.app.releaseRequest", { key: x.request_key })}</>}
+                  {x.request_key && <> · {t("summary.app.releaseRequest", { key: x.request_key })}</>}
                 </span>
               </li>
             ))}
           </ul>
         )}
         <p className="m-0 text-[12.5px] text-muted">
-          {t("scheda.app.releaseServices", { count: r.services })}
+          {t("summary.app.releaseServices", { count: r.services })}
           {r.stale > 0 && (
             <>
               {" "}
-              · <span className="text-flag">{t("scheda.app.releaseStale", { count: r.stale })}</span>
+              · <span className="text-flag">{t("summary.app.releaseStale", { count: r.stale })}</span>
             </>
           )}
-          {r.unscanned > 0 && <> · {t("scheda.app.releaseUnscanned", { count: r.unscanned })}</>}
+          {r.unscanned > 0 && <> · {t("summary.app.releaseUnscanned", { count: r.unscanned })}</>}
         </p>
       </Block>,
     );
@@ -844,26 +844,26 @@ function Application360Body({
       gateAttn,
       <Block
         key="gate"
-        title={t("scheda.app.gate")}
+        title={t("summary.app.gate")}
         attention={gateAttn}
         aside={
           <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("gate")}>
-            {t("scheda.app.gateAll")}
+            {t("summary.app.gateAll")}
           </button>
         }
       >
         {g.cells.length === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.gateNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.gateNone")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {g.cells.map((c) => (
               <li key={c.environment} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <span className={`min-w-0 flex-1 ${c.result === "fail" ? "font-semibold text-danger" : ""}`}>
-                  {t("scheda.app.gateCell", {
+                  {t("summary.app.gateCell", {
                     env: nomeAmbiente(c.environment),
                     result: c.result
-                      ? (lookup(`scheda.app.gateResult.${c.result}`) ?? c.result)
-                      : t("scheda.app.gateNoDecision"),
+                      ? (lookup(`summary.app.gateResult.${c.result}`) ?? c.result)
+                      : t("summary.app.gateNoDecision"),
                   })}
                 </span>
                 {c.version && <span className="font-mono text-[11.5px] text-muted">{c.version}</span>}
@@ -872,7 +872,9 @@ function Application360Body({
           </ul>
         )}
         {g.overrides_pending > 0 && (
-          <p className="m-0 text-[12.5px] text-flag">{t("scheda.app.gateOverrides", { count: g.overrides_pending })}</p>
+          <p className="m-0 text-[12.5px] text-flag">
+            {t("summary.app.gateOverrides", { count: g.overrides_pending })}
+          </p>
         )}
       </Block>,
     );
@@ -884,32 +886,32 @@ function Application360Body({
       pipeAttn,
       <Block
         key="pipeline"
-        title={t("scheda.app.pipeline")}
+        title={t("summary.app.pipeline")}
         attention={pipeAttn}
         aside={
           <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="text-[12.5px]">
-            {t("scheda.app.pipelineAll")}
+            {t("summary.app.pipelineAll")}
           </Link>
         }
       >
         {!p.configured ? (
-          <p className="m-0 text-muted">{t("scheda.app.pipelineNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.pipelineNone")}</p>
         ) : (
           <>
             <p className="m-0">
               <span className={`font-semibold ${p.status === "aderente" ? "text-ok" : "text-flag"}`}>
-                {lookup(`scheda.app.pipelineStatus.${p.status}`) ?? p.status}
+                {lookup(`summary.app.pipelineStatus.${p.status}`) ?? p.status}
               </span>
-              <span className="text-muted"> · {t("scheda.app.pipelineClass", { class: p.class })}</span>
+              <span className="text-muted"> · {t("summary.app.pipelineClass", { class: p.class })}</span>
             </p>
             {p.missing.length > 0 ? (
               <p className="m-0 text-[12.5px] text-muted">
-                {t("scheda.app.pipelineMissing", { list: p.missing.join(", ") })}
+                {t("summary.app.pipelineMissing", { list: p.missing.join(", ") })}
               </p>
             ) : p.status === "aderente" ? (
-              <p className="m-0 text-[12.5px] text-muted">{t("scheda.app.pipelineOk")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{t("summary.app.pipelineOk")}</p>
             ) : (
-              <p className="m-0 text-[12.5px] text-muted">{t("scheda.app.pipelineNoRun")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{t("summary.app.pipelineNoRun")}</p>
             )}
           </>
         )}
@@ -923,7 +925,7 @@ function Application360Body({
       compAttn,
       <Block
         key="compliance"
-        title={t("scheda.app.compliance")}
+        title={t("summary.app.compliance")}
         attention={compAttn}
         aside={
           <Link
@@ -931,16 +933,16 @@ function Application360Body({
             search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
             className="text-[12.5px]"
           >
-            {t("scheda.app.complianceAll")}
+            {t("summary.app.complianceAll")}
           </Link>
         }
       >
         {!c || c.applicable === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.complianceNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.complianceNone")}</p>
         ) : (
           <>
             <p className="m-0 font-semibold">
-              {t("scheda.app.complianceLine", { percent: c.percent, covered: c.covered, applicable: c.applicable })}
+              {t("summary.app.complianceLine", { percent: c.percent, covered: c.covered, applicable: c.applicable })}
             </p>
             <ul className="m-0 flex list-none flex-col p-0">
               {c.controls.map((x) => (
@@ -950,7 +952,7 @@ function Application360Body({
                   </Link>
                   <span className="min-w-0 flex-[1_1_10rem] break-words">{x.title}</span>
                   <span className={`text-[12.5px] ${x.valid ? "text-muted" : "font-semibold text-flag"}`}>
-                    {x.valid ? t("scheda.app.controlValid") : t("scheda.app.controlInvalid")}
+                    {x.valid ? t("summary.app.controlValid") : t("summary.app.controlInvalid")}
                   </span>
                 </li>
               ))}
@@ -965,8 +967,8 @@ function Application360Body({
     const over = s.risks.some((r) => r.over_appetite);
     add(
       over,
-      <Block key="risks" title={t("scheda.app.risks")} attention={over}>
-        <RiskList items={s.risks} empty={t("scheda.app.risksNone")} />
+      <Block key="risks" title={t("summary.app.risks")} attention={over}>
+        <RiskList items={s.risks} empty={t("summary.app.risksNone")} />
       </Block>,
     );
   }
@@ -974,9 +976,9 @@ function Application360Body({
   if (s.has_incidents) {
     add(
       s.incidents_open > 0,
-      <Block key="incidents" title={t("scheda.app.incidents")} attention={s.incidents_open > 0}>
+      <Block key="incidents" title={t("summary.app.incidents")} attention={s.incidents_open > 0}>
         {s.incidents.length === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.incidentsNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.incidentsNone")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {s.incidents.map((i) => (
@@ -988,11 +990,11 @@ function Application360Body({
                   {i.major && (
                     <>
                       {" "}
-                      · <span className="font-semibold text-danger">{t("scheda.app.incidentMajor")}</span>
+                      · <span className="font-semibold text-danger">{t("summary.app.incidentMajor")}</span>
                     </>
                   )}{" "}
                   · {ago(i.detected_at)}
-                  {i.no_access && <> · {t("letture.link.noAccess")}</>}
+                  {i.no_access && <> · {t("reads.link.noAccess")}</>}
                 </span>
               </li>
             ))}
@@ -1006,7 +1008,7 @@ function Application360Body({
     false,
     <Block
       key="requests"
-      title={t("scheda.app.requests")}
+      title={t("summary.app.requests")}
       aside={
         s.requests_open > 5 ? (
           <span className="font-mono text-[11.5px] text-muted tabular">{s.requests_open}</span>
@@ -1014,7 +1016,7 @@ function Application360Body({
       }
     >
       {s.requests.length === 0 ? (
-        <p className="m-0 text-muted">{t("scheda.app.requestsNone")}</p>
+        <p className="m-0 text-muted">{t("summary.app.requestsNone")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {s.requests.map((r) => (
@@ -1029,7 +1031,7 @@ function Application360Body({
                 <Link to="/e/$key" params={{ key: r.key }} className="text-muted">
                   {r.key}
                 </Link>{" "}
-                · {t("scheda.app.requestLine", { request: r.state, stage: r.request_state })}
+                · {t("summary.app.requestLine", { request: r.state, stage: r.request_state })}
               </span>
             </li>
           ))}
@@ -1043,9 +1045,9 @@ function Application360Body({
   if (s.has_documents) {
     add(
       false,
-      <Block key="docs" title={t("scheda.app.documents")}>
+      <Block key="docs" title={t("summary.app.documents")}>
         {s.documents.length === 0 ? (
-          <p className="m-0 text-muted">{t("scheda.app.documentsNone")}</p>
+          <p className="m-0 text-muted">{t("summary.app.documentsNone")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {s.documents.map((d) => (
@@ -1056,7 +1058,7 @@ function Application360Body({
                 <span className="min-w-0 flex-[1_1_10rem] break-words">{d.title}</span>
                 <span className="text-[12.5px] text-muted">
                   {d.space}
-                  {d.controlled && <> · {t("scheda.app.documentControlled")}</>}
+                  {d.controlled && <> · {t("summary.app.documentControlled")}</>}
                 </span>
               </li>
             ))}
@@ -1069,20 +1071,20 @@ function Application360Body({
   // Ciò che richiede azione sta in cima, anche tra i riquadri.
   const ordered = [...blocks.filter((b) => b.attn), ...blocks.filter((b) => !b.attn)];
   return (
-    <div className="flex min-w-0 flex-col gap-6" aria-label={t("scheda.app.label")}>
-      <Block title={t("scheda.app.attention")} attention={s.actions.length > 0}>
+    <div className="flex min-w-0 flex-col gap-6" aria-label={t("summary.app.label")}>
+      <Block title={t("summary.app.attention")} attention={s.actions.length > 0}>
         <Actions
           items={s.actions}
-          empty={t("scheda.app.attentionNone")}
-          label={t("scheda.app.attention")}
+          empty={t("summary.app.attentionNone")}
+          label={t("summary.app.attention")}
           open={open}
         />
       </Block>
-      <Block title={t("scheda.app.owners")}>
+      <Block title={t("summary.app.owners")}>
         <dl className="m-0 grid grid-cols-[minmax(96px,34%)_minmax(0,1fr)]">
           {app && (
             <>
-              <dt className="border-b border-hair py-1.5 text-muted">{t("scheda.app.criticality")}</dt>
+              <dt className="border-b border-hair py-1.5 text-muted">{t("summary.app.criticality")}</dt>
               <dd className="m-0 border-b border-hair py-1.5">
                 <Criticality value={app.criticality} critical={app.supports_critical_function} />
               </dd>
@@ -1090,13 +1092,13 @@ function Application360Body({
                 <>
                   <dt className="border-b border-hair py-1.5 text-muted">RTO / RPO</dt>
                   <dd className="m-0 border-b border-hair py-1.5">
-                    {t("scheda.app.rtoRpo", { rto: app.rto_minutes ?? "—", rpo: app.rpo_minutes ?? "—" })}
+                    {t("summary.app.rtoRpo", { rto: app.rto_minutes ?? "—", rpo: app.rpo_minutes ?? "—" })}
                   </dd>
                 </>
               ) : null}
               {app.data_classification && (
                 <>
-                  <dt className="border-b border-hair py-1.5 text-muted">{t("scheda.app.data")}</dt>
+                  <dt className="border-b border-hair py-1.5 text-muted">{t("summary.app.data")}</dt>
                   <dd className="m-0 border-b border-hair py-1.5">{dataText(app)}</dd>
                 </>
               )}
@@ -1104,11 +1106,11 @@ function Application360Body({
           )}
           {s.team && (
             <>
-              <dt className="border-b border-hair py-1.5 text-muted">{t("scheda.app.teamLabel")}</dt>
+              <dt className="border-b border-hair py-1.5 text-muted">{t("summary.app.teamLabel")}</dt>
               <dd className="m-0 border-b border-hair py-1.5">
                 {s.team}
                 {s.team_lead && (
-                  <span className="text-muted"> · {t("scheda.app.teamLead", { name: s.team_lead })}</span>
+                  <span className="text-muted"> · {t("summary.app.teamLead", { name: s.team_lead })}</span>
                 )}
               </dd>
             </>
@@ -1120,7 +1122,7 @@ function Application360Body({
             </div>
           ))}
         </dl>
-        {!s.team && s.owners.length === 0 && <p className="m-0 text-muted">{t("scheda.app.ownersNone")}</p>}
+        {!s.team && s.owners.length === 0 && <p className="m-0 text-muted">{t("summary.app.ownersNone")}</p>}
         <Suspense fallback={null}>
           <AssignedTo appKey={s.key} />
         </Suspense>
@@ -1161,7 +1163,7 @@ function DepsBlock({ name, deps }: { name: string; deps: NonNullable<App360["dep
           </li>
         ))}
         {items.length > shown.length && (
-          <li className="text-[12.5px] text-muted">{t("scheda.more", { count: items.length - shown.length })}</li>
+          <li className="text-[12.5px] text-muted">{t("summary.more", { count: items.length - shown.length })}</li>
         )}
       </ul>
     );
@@ -1169,38 +1171,38 @@ function DepsBlock({ name, deps }: { name: string; deps: NonNullable<App360["dep
   const empty = deps.dependencies.length === 0 && deps.dependents.length === 0;
   return (
     <Block
-      title={t("scheda.app.deps")}
+      title={t("summary.app.deps")}
       aside={
         <Link to="/architettura/mappa" className="text-[12.5px]">
-          {t("scheda.app.depsOpen")}
+          {t("summary.app.depsOpen")}
         </Link>
       }
     >
       {empty ? (
-        <p className="m-0 text-muted">{t("scheda.app.depsNone")}</p>
+        <p className="m-0 text-muted">{t("summary.app.depsNone")}</p>
       ) : (
         <div
           role="group"
-          aria-label={t("scheda.app.depsMap", { name })}
+          aria-label={t("summary.app.depsMap", { name })}
           className="@container/dipendenze grid auto-cols-fr gap-3"
         >
           <div className="flex min-w-0 flex-col gap-1 @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">
-            <span className="label">{t("scheda.app.depsUses")}</span>
+            <span className="label">{t("summary.app.depsUses")}</span>
             {deps.dependencies.length > 0 ? (
               list(deps.dependencies)
             ) : (
-              <span className="text-muted">{tr("scheda.none")}</span>
+              <span className="text-muted">{tr("summary.none")}</span>
             )}
           </div>
           <div className="min-w-0 border-2 border-fg px-3 py-2 text-center font-semibold break-words @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">
             {name}
           </div>
           <div className="flex min-w-0 flex-col gap-1 @min-[31rem]/dipendenze:row-start-1 @min-[31rem]/dipendenze:self-center">
-            <span className="label">{t("scheda.app.depsUsedBy")}</span>
+            <span className="label">{t("summary.app.depsUsedBy")}</span>
             {deps.dependents.length > 0 ? (
               list(deps.dependents)
             ) : (
-              <span className="text-muted">{tr("scheda.none")}</span>
+              <span className="text-muted">{tr("summary.none")}</span>
             )}
           </div>
         </div>

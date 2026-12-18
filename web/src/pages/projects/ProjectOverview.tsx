@@ -73,14 +73,14 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     byMode: n.by_mode.length === 0,
   };
   const emptyNames = [
-    emptyBlocks.late && t("progetti.overview.late"),
-    emptyBlocks.blocked && t("progetti.overview.blocked"),
-    emptyBlocks.changes && t("progetti.overview.changes"),
-    emptyBlocks.conflicts && t("progetti.fornitori.conflict.title"),
-    emptyBlocks.waiting && t("progetti.fornitori.pending.title"),
-    moduleOn(enabled, "grc") && emptyBlocks.risks && t("progetti.overview.risks"),
-    emptyBlocks.roles && t("progetti.overview.roles"),
-    emptyBlocks.byMode && t("progetti.overview.byMode"),
+    emptyBlocks.late && t("projects.overview.late"),
+    emptyBlocks.blocked && t("projects.overview.blocked"),
+    emptyBlocks.changes && t("projects.overview.changes"),
+    emptyBlocks.conflicts && t("projects.fornitori.conflict.title"),
+    emptyBlocks.waiting && t("projects.fornitori.pending.title"),
+    moduleOn(enabled, "grc") && emptyBlocks.risks && t("projects.overview.risks"),
+    emptyBlocks.roles && t("projects.overview.roles"),
+    emptyBlocks.byMode && t("projects.overview.byMode"),
   ].filter(Boolean) as string[];
   // Quante cose contiene «Altri dettagli»: programma, numero di spesa, budget, scadenza e richieste, status report, modi di consegna.
   const moreCount =
@@ -93,11 +93,11 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       <RichiestaDelBusiness requests={q.data.project.requests} projectKey={refKey} />
       {empty ? (
         <EmptyState
-          title={t("progetti.overview.emptyTitle")}
-          text={t("progetti.overview.emptyText")}
+          title={t("projects.overview.emptyTitle")}
+          text={t("projects.overview.emptyText")}
           action={
             <button type="button" className="btn btn-primary" onClick={() => onTab("piano")}>
-              {t("progetti.overview.openPlan")}
+              {t("projects.overview.openPlan")}
             </button>
           }
         />
@@ -111,7 +111,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           <ProjectFrame data={q.data} refKey={refKey} part="alert" />
           <div className="grid gap-7 md:grid-cols-2">
             {!emptyBlocks.late && (
-              <Block title={t("progetti.overview.late")}>
+              <Block title={t("projects.overview.late")}>
                 <ul className="m-0 list-none p-0">
                   {n.late.map((i) => (
                     <LateRow key={i.id} item={i} />
@@ -120,7 +120,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
             {!emptyBlocks.blocked && (
-              <Block title={t("progetti.overview.blocked")}>
+              <Block title={t("projects.overview.blocked")}>
                 {n.blocked.length === 0 ? null : (
                   <ul className="m-0 list-none p-0">
                     {n.blocked.map((b) => (
@@ -131,7 +131,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                         <ItemLink itemKey={b.item.key} title={b.item.title} />
                         <span className="text-muted">
                           {/* A parole: il tipo di dipendenza (fine→inizio…) resta nel piano. */}
-                          {b.reason === "waiting" ? t("progetti.overview.waiting") : t("progetti.overview.violated")}
+                          {b.reason === "waiting" ? t("projects.overview.waiting") : t("projects.overview.violated")}
                         </span>
                         <ItemLink itemKey={b.waits_on.key} title={b.waits_on.title} />
                       </li>
@@ -141,24 +141,24 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                 {n.external_late.length > 0 && (
                   <ul
                     className="m-0 list-none p-0"
-                    aria-label={t("progetti.passo6.dep.lateTitle")}
+                    aria-label={t("projects.passo6.dep.lateTitle")}
                     data-testid="panoramica-dipendenze"
                   >
                     {n.external_late.map((d) => (
                       <li key={d.id} className="flex flex-col border-b border-hair py-1">
                         <span>
-                          {d.item ? `${d.item.key} ${d.item.title}` : t("progetti.passo6.dep.wholeProject")}{" "}
-                          {t("progetti.passo6.dep.needs")}{" "}
+                          {d.item ? `${d.item.key} ${d.item.title}` : t("projects.passo6.dep.wholeProject")}{" "}
+                          {t("projects.passo6.dep.needs")}{" "}
                           {d.milestone_project
-                            ? `${d.milestone_project.key} · ${d.milestone?.title ?? t("progetti.restricted")}`
-                            : t("progetti.restricted")}
+                            ? `${d.milestone_project.key} · ${d.milestone?.title ?? t("projects.restricted")}`
+                            : t("projects.restricted")}
                         </span>
                         <span className="tabular text-[12.5px] font-semibold text-danger">
-                          {t("progetti.passo6.dep.dates", {
+                          {t("projects.passo6.dep.dates", {
                             need: d.need_by ? date(d.need_by) : "—",
                             date: d.milestone_date ? date(d.milestone_date) : "—",
                           })}{" "}
-                          · {t("progetti.passo6.dep.late", { count: d.late_days })}
+                          · {t("projects.passo6.dep.late", { count: d.late_days })}
                         </span>
                       </li>
                     ))}
@@ -167,19 +167,19 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
             {!emptyBlocks.changes && (
-              <Block title={t("progetti.overview.changes")}>
+              <Block title={t("projects.overview.changes")}>
                 {n.open_change_requests === 0 ? (
-                  <None text={t("progetti.overview.changesNone")} />
+                  <None text={t("projects.overview.changesNone")} />
                 ) : (
                   <p className="m-0 font-semibold">
-                    {t("progetti.overview.changesCount", { count: n.open_change_requests })}
+                    {t("projects.overview.changesCount", { count: n.open_change_requests })}
                   </p>
                 )}
                 {n.open_change_requests > 0 && <OpenChangeRequests refKey={refKey} />}
                 {(n.scope_added.length > 0 || n.scope_removed.length > 0) && (
                   <ul
                     className="m-0 list-none p-0"
-                    aria-label={t("progetti.passo5.scope.title")}
+                    aria-label={t("projects.passo5.scope.title")}
                     data-testid="panoramica-perimetro"
                   >
                     {n.scope_added.map((i) => (
@@ -188,7 +188,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                         className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hair py-1"
                       >
                         <ItemLink itemKey={i.key} title={i.title} />
-                        <span className="text-[12.5px] font-semibold">{t("progetti.passo5.scope.added")}</span>
+                        <span className="text-[12.5px] font-semibold">{t("projects.passo5.scope.added")}</span>
                       </li>
                     ))}
                     {n.scope_removed.map((i) => (
@@ -197,13 +197,13 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                         className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hair py-1"
                       >
                         <ItemLink itemKey={i.key} title={i.title} />
-                        <span className="text-[12.5px] font-semibold">{t("progetti.passo5.scope.removed")}</span>
+                        <span className="text-[12.5px] font-semibold">{t("projects.passo5.scope.removed")}</span>
                       </li>
                     ))}
                   </ul>
                 )}
                 {n.over_tolerance.length > 0 && (
-                  <ul className="m-0 list-none p-0" aria-label={t("progetti.baseline.overTolerance")}>
+                  <ul className="m-0 list-none p-0" aria-label={t("projects.baseline.overTolerance")}>
                     {n.over_tolerance.map((i) => (
                       <li
                         key={i.id}
@@ -211,7 +211,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                       >
                         <ItemLink itemKey={i.key} title={i.title} />
                         <span className="tabular text-[12.5px] font-semibold text-danger">
-                          {t("progetti.baseline.shift", { sign: "+", count: i.days_late })}
+                          {t("projects.baseline.shift", { sign: "+", count: i.days_late })}
                         </span>
                       </li>
                     ))}
@@ -227,13 +227,13 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                     className="btn btn-quiet self-start px-0 underline"
                     onClick={() => onTab("piano")}
                   >
-                    {t("progetti.baseline.openPlan")}
+                    {t("projects.baseline.openPlan")}
                   </button>
                 )}
               </Block>
             )}
             {!emptyBlocks.conflicts && (
-              <Block title={t("progetti.fornitori.conflict.title")}>
+              <Block title={t("projects.fornitori.conflict.title")}>
                 <ul className="m-0 list-none p-0" data-testid="panoramica-conflitti">
                   {conflicts.map((c) => (
                     <li key={c.item_id + c.application_id} className="border-b border-hair py-1.5">
@@ -248,18 +248,18 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
             )}
             {/* SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
             {!emptyBlocks.waiting && (
-              <Block title={t("progetti.fornitori.pending.title")} term="sal">
+              <Block title={t("projects.fornitori.pending.title")} term="sal">
                 <WaitingList refKey={refKey} fallback={null} />
               </Block>
             )}
             {moduleOn(enabled, "grc") && !emptyBlocks.risks && (
-              <Block title={t("progetti.overview.risks")}>
+              <Block title={t("projects.overview.risks")}>
                 <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
               </Block>
             )}
             {/* Se il semaforo li nomina già (con «Assegna») non si ripetono qui. */}
             {!emptyBlocks.roles && !n.reasons.includes("missing_roles") && (
-              <Block title={t("progetti.overview.roles")}>
+              <Block title={t("projects.overview.roles")}>
                 <ul className="m-0 list-none p-0">
                   {n.missing_roles.map((r) => (
                     <li
@@ -276,7 +276,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           </div>
           {emptyNames.length > 0 && (
             <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
-              {t("accordatura.a.emptyLine", { what: emptyNames.join(", ") })}
+              {t("summary.emptyLine", { what: emptyNames.join(", ") })}
             </p>
           )}
         </>
@@ -284,28 +284,28 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}
       {/* I rischi si collegano anche prima di avere un piano: all'avvio del progetto servono già. */}
       {empty && moduleOn(enabled, "grc") && !emptyBlocks.risks && (
-        <Block title={t("progetti.overview.risks")}>
+        <Block title={t("projects.overview.risks")}>
           <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
         </Block>
       )}
       {/* Le fasi stanno nella scheda «Piano»: qui solo quella in corso, in una riga. */}
       <CurrentPhase data={q.data} onTab={onTab} />
       {/* Il resto, chiuso: serve di rado o sta già in una scheda. */}
-      <Details title={t("progetti.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
+      <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
         <ProgramRow data={q.data} refKey={refKey} />
         {!empty && <HeadMore data={q.data} />}
         {!empty && moduleOn(enabled, "demand") && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
         {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
         {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
         {!empty && !emptyBlocks.byMode && (
-          <Block title={t("progetti.overview.byMode")}>
+          <Block title={t("projects.overview.byMode")}>
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
               {n.by_mode.map((m) => (
                 <li key={m.mode} className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-semibold">{t(`progetti.common.mode.${m.mode}`)}</span>
+                    <span className="font-semibold">{t(`projects.common.mode.${m.mode}`)}</span>
                     <span className="tabular text-[12.5px] text-muted">
-                      {t("progetti.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
+                      {t("projects.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
                     </span>
                   </div>
                   <ProgressBar percent={m.progress} />
@@ -313,7 +313,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               ))}
             </ul>
             <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
-              {t("progetti.overview.openWp")}
+              {t("projects.overview.openWp")}
             </button>
           </Block>
         )}
@@ -364,7 +364,7 @@ function ProgramRow({ data, refKey }: { data: Overview; refKey: string }) {
   const items = programs.data?.items ?? [];
   return (
     <div className="flex flex-col gap-1" data-testid="riga-programma">
-      <span className="label text-muted">{t("progetti.fornitori.program.label")}</span>
+      <span className="label text-muted">{t("projects.fornitori.program.label")}</span>
       <div className="flex flex-wrap items-center gap-3">
         {program ? (
           <Link
@@ -375,17 +375,17 @@ function ProgramRow({ data, refKey }: { data: Overview; refKey: string }) {
             {program.key} · {program.title}
           </Link>
         ) : (
-          <span className="text-muted">{t("progetti.fornitori.program.none")}</span>
+          <span className="text-muted">{t("projects.fornitori.program.none")}</span>
         )}
         {canPick && (
           <Select
             className="field w-full sm:w-72"
-            aria-label={t("progetti.fornitori.program.pick")}
+            aria-label={t("projects.fornitori.program.pick")}
             disabled={busy}
             value={program?.id ?? ""}
             onChange={(e) => void set(e.target.value)}
           >
-            <option value="">{t("progetti.fornitori.program.none")}</option>
+            <option value="">{t("projects.fornitori.program.none")}</option>
             {program && !items.some((p) => p.id === program.id) && (
               <option value={program.id}>
                 {program.key} · {program.title}
@@ -428,7 +428,7 @@ function ReportNote({ refKey, signal }: { refKey: string; signal: string }) {
     >
       <RagMark value={last.overall as RAG} />
       <span>
-        {t(differs ? "progetti.overview.reportDiffers" : "progetti.overview.reportSays", {
+        {t(differs ? "projects.overview.reportDiffers" : "projects.overview.reportSays", {
           rag: RAG_LABEL[last.overall as RAG],
           date: date(last.period_end),
         })}
@@ -445,37 +445,37 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   const nm = n.next_milestone;
   const b = moduleOn(useMe().data, "demand") ? n.budget : undefined;
   return (
-    <section aria-label={t("progetti.overview.signal")} className="flex flex-col gap-5">
+    <section aria-label={t("projects.overview.signal")} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
-        <span className="label text-muted">{t("progetti.overview.signal")}</span>
+        <span className="label text-muted">{t("projects.overview.signal")}</span>
         <span className="flex items-center gap-2 text-[18px] font-semibold">
           <SignalMark value={n.signal} size={14} />
-          {t(`progetti.common.signal.${n.signal}`)}
+          {t(`projects.common.signal.${n.signal}`)}
         </span>
         {n.reasons.length === 0 && waitingGates.length === 0 ? (
-          <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
+          <span className="text-[13px] text-muted">{t("projects.overview.noReasons")}</span>
         ) : n.reasons.length === 0 ? null : (
           <ul className="m-0 list-none p-0 text-[13px]">
             {/* Per i ruoli mancanti: quali sono e «Assegna», che apre l'editor in «Persone e ruoli» (PeopleRoles.tsx). */}
             {n.reasons.map((r) =>
               r === "missing_roles" && n.missing_roles.length > 0 ? (
                 <li key={r} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {t("ruoli.missingReason", { roles: n.missing_roles.map((m) => m.name).join(", ") })}
+                  {t("roles.missingReason", { roles: n.missing_roles.map((m) => m.name).join(", ") })}
                   <AssignRoleButton refKey={refKey} role={n.missing_roles[0].key} name={n.missing_roles[0].name} />
                 </li>
               ) : r === "spend_ahead" && n.spend_ahead ? (
                 <li key={r} data-testid="motivo-spesa-avanti">
-                  {t("progetti.governo.reason.spendAhead", {
+                  {t("projects.governo.reason.spendAhead", {
                     spent: n.spend_ahead.consumption_pct,
                     done: n.spend_ahead.progress_pct,
                   })}
                 </li>
               ) : r === "past_target" && !n.end && n.margin_days != null ? (
                 <li key={r} data-testid="motivo-scadenza-passata">
-                  {t("progetti.governo.reason.pastTargetNoPlan", { days: Math.abs(n.margin_days) })}
+                  {t("projects.governo.reason.pastTargetNoPlan", { days: Math.abs(n.margin_days) })}
                 </li>
               ) : (
-                <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
+                <li key={r}>{t(`projects.overview.reason.${r}`)}</li>
               ),
             )}
           </ul>
@@ -499,19 +499,19 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             search={{ tab: "budget", richiesta: refKey }}
             className="text-[12.5px] font-semibold text-accent underline"
           >
-            {t("rimedio.budget")}
+            {t("remedy.budget")}
           </Link>
         </p>
       )}
       <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t("progetti.overview.progress")}>
+        <Stat label={t("projects.overview.progress")}>
           <span className="tabular text-[24px] font-bold leading-none">{Math.round(n.progress)}%</span>
           <ProgressBar percent={n.progress} className="mt-1" />
           <span className="text-[12.5px] text-muted">
-            {t("progetti.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
+            {t("projects.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
           </span>
         </Stat>
-        <Stat label={t("progetti.overview.nextMilestone")}>
+        <Stat label={t("projects.overview.nextMilestone")}>
           {nm ? (
             <>
               <ItemLink itemKey={nm.key} title={nm.title} />
@@ -519,27 +519,27 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                 {date(nm.date)}
                 {nm.days_late > 0 && (
                   <span className="ml-2 font-semibold text-danger">
-                    {t("progetti.common.daysLate", { count: nm.days_late })}
+                    {t("projects.common.daysLate", { count: nm.days_late })}
                   </span>
                 )}
               </span>
             </>
           ) : (
-            <span className="text-muted">{t("progetti.overview.noNextMilestone")}</span>
+            <span className="text-muted">{t("projects.overview.noNextMilestone")}</span>
           )}
         </Stat>
-        <Stat label={t("progetti.overview.baseline")} term="baseline">
+        <Stat label={t("projects.overview.baseline")} term="baseline">
           {n.baseline_end ? (
             <>
               {n.variance_days != null && (
                 <span className={`tabular text-[18px] font-semibold ${n.end_over_tolerance ? "text-danger" : ""}`}>
-                  {t("progetti.baseline.variance", {
+                  {t("projects.baseline.variance", {
                     sign: n.variance_days > 0 ? "+" : n.variance_days < 0 ? "−" : "",
                     count: Math.abs(n.variance_days),
                   })}
                   {n.variance_pct != null && n.variance_pct !== 0 && (
                     <span className="ml-2 text-[13px] font-normal text-muted">
-                      {t("progetti.baseline.variancePct", {
+                      {t("projects.baseline.variancePct", {
                         pct: n.variance_pct > 0 ? `+${n.variance_pct}` : `${n.variance_pct}`,
                       })}
                     </span>
@@ -547,43 +547,43 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                 </span>
               )}
               <span className="tabular text-[12.5px] text-muted">
-                {t("progetti.baseline.endOf", { number: n.baseline ?? 0, date: date(n.baseline_end) })}
+                {t("projects.baseline.endOf", { number: n.baseline ?? 0, date: date(n.baseline_end) })}
               </span>
               {n.budget_variance_pct != null && (
                 <span
                   className={`tabular text-[12.5px] ${n.budget_over_tolerance ? "font-semibold text-danger" : "text-muted"}`}
                 >
-                  {t("progetti.baseline.budgetVariance", {
+                  {t("projects.baseline.budgetVariance", {
                     pct: n.budget_variance_pct > 0 ? `+${n.budget_variance_pct}` : `${n.budget_variance_pct}`,
                   })}
                 </span>
               )}
             </>
           ) : (
-            <span className="text-muted">{t("progetti.overview.baselineNone")}</span>
+            <span className="text-muted">{t("projects.overview.baselineNone")}</span>
           )}
           {n.end && (
             <span className="tabular text-[12.5px] text-muted">
-              {t("progetti.overview.forecast")}: {date(n.end)}
+              {t("projects.overview.forecast")}: {date(n.end)}
             </span>
           )}
         </Stat>
-        <Stat label={t("progetti.overview.margin")}>
+        <Stat label={t("projects.overview.margin")}>
           {n.margin_days != null ? (
             <>
               <span className={`tabular font-semibold ${n.margin_days < 0 ? "text-danger" : ""}`}>
                 {n.margin_days < 0
-                  ? t("progetti.overview.marginMinus", { count: Math.abs(n.margin_days) })
-                  : t("progetti.overview.marginPlus", { count: n.margin_days })}
+                  ? t("projects.overview.marginMinus", { count: Math.abs(n.margin_days) })
+                  : t("projects.overview.marginPlus", { count: n.margin_days })}
               </span>
               {n.target && n.target_kind && (
                 <span className="tabular text-[12.5px] text-muted">
-                  {t(`progetti.overview.target.${n.target_kind}`, { date: date(n.target) })}
+                  {t(`projects.overview.target.${n.target_kind}`, { date: date(n.target) })}
                 </span>
               )}
             </>
           ) : (
-            <span className="text-muted">{t("progetti.overview.marginNone")}</span>
+            <span className="text-muted">{t("projects.overview.marginNone")}</span>
           )}
         </Stat>
       </dl>
@@ -597,31 +597,31 @@ function HeadMore({ data }: { data: Overview }) {
   const b = data.numbers.budget;
   return (
     <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label={t("progetti.overview.budget")}>
+      <Stat label={t("projects.overview.budget")}>
         {b ? (
           <>
             <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>
             <span className="text-[12.5px] text-muted">
               {b.approved_cents != null
-                ? t("progetti.overview.budgetOf", { approved: euro(b.approved_cents) })
-                : t("progetti.overview.budgetNoApproved")}
+                ? t("projects.overview.budgetOf", { approved: euro(b.approved_cents) })
+                : t("projects.overview.budgetNoApproved")}
             </span>
             {b.approved_cents != null && b.approved_cents > 0 && (
               <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />
             )}
             {b.unlocked_cents != null && (
               <span className="tabular text-[12.5px] text-muted">
-                {t("progetti.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
+                {t("projects.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
               </span>
             )}
             {b.committed_cents > 0 && (
               <span className="tabular text-[12.5px] text-muted">
-                {t("progetti.overview.budgetCommitted", { amount: euro(b.committed_cents) })}
+                {t("projects.overview.budgetCommitted", { amount: euro(b.committed_cents) })}
               </span>
             )}
           </>
         ) : (
-          <span className="text-muted">{t("progetti.overview.budgetNone")}</span>
+          <span className="text-muted">{t("projects.overview.budgetNone")}</span>
         )}
       </Stat>
     </dl>
@@ -667,10 +667,10 @@ function GatesWaiting({ data }: { data: Overview }) {
       {waitingGates.map((p) => (
         <li key={p.id}>
           {p.gate_since && daysSince(p.gate_since) > 0
-            ? t("progetti.overview.gateWaiting", { phase: p.name, count: daysSince(p.gate_since) })
-            : t("progetti.overview.gateWaitingToday", { phase: p.name })}
+            ? t("projects.overview.gateWaiting", { phase: p.name, count: daysSince(p.gate_since) })
+            : t("projects.overview.gateWaitingToday", { phase: p.name })}
           {p.gate_deciders && p.gate_deciders.length > 0
-            ? ` · ${t("progetti.overview.gateDecides", { names: p.gate_deciders.join(", ") })}`
+            ? ` · ${t("projects.overview.gateDecides", { names: p.gate_deciders.join(", ") })}`
             : ""}
         </li>
       ))}
@@ -686,11 +686,11 @@ function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => v
   const cur = currentPhase(phases) ?? phases[phases.length - 1];
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]" data-testid="fase-corrente">
-      <span className="label text-muted">{t("progetti.overview.currentPhase")}</span>
+      <span className="label text-muted">{t("projects.overview.currentPhase")}</span>
       <span className="font-semibold">{cur.name}</span>
       <span className="tabular text-muted">{Math.round(cur.progress)}%</span>
       <button type="button" className="text-accent underline" onClick={() => onTab("piano")}>
-        {t("progetti.overview.phasesInPlan", { count: phases.length })}
+        {t("projects.overview.phasesInPlan", { count: phases.length })}
       </button>
     </p>
   );
@@ -708,7 +708,7 @@ function OpenChangeRequests({ refKey }: { refKey: string }) {
   return (
     <ul
       className="m-0 flex list-none flex-col gap-2 p-0"
-      aria-label={t("progetti.governo.cr.openTitle")}
+      aria-label={t("projects.governo.cr.openTitle")}
       data-testid="panoramica-change-request"
     >
       {open.map((c) => (
@@ -718,8 +718,8 @@ function OpenChangeRequests({ refKey }: { refKey: string }) {
             <span className="min-w-0 break-words font-semibold">{c.title}</span>
           </span>
           <span className="min-w-0 break-words text-[13px]" data-testid="panoramica-cr-motivo">
-            <span className="label mr-1.5 text-muted">{t("progetti.governo.cr.reason")}</span>
-            {c.reason || <span className="text-muted">{t("progetti.governo.cr.noReason")}</span>}
+            <span className="label mr-1.5 text-muted">{t("projects.governo.cr.reason")}</span>
+            {c.reason || <span className="text-muted">{t("projects.governo.cr.noReason")}</span>}
           </span>
           <CRProposal cr={c} />
         </li>
@@ -759,7 +759,7 @@ function LateRow({ item }: { item: ItemRef }) {
     <li className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hair py-1">
       <ItemLink itemKey={item.key} title={item.title} />
       <span className="tabular text-[12.5px] font-semibold text-danger">
-        {t("progetti.common.daysLate", { count: item.days_late })}
+        {t("projects.common.daysLate", { count: item.days_late })}
       </span>
     </li>
   );
@@ -780,7 +780,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
-      aria-label={t("progetti.passo5.budget.title")}
+      aria-label={t("projects.passo5.budget.title")}
       data-testid="panoramica-budget"
     >
       <SectionTitle
@@ -791,37 +791,37 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
               search={{ richiesta: sources[0] ?? refKey }}
               className="text-[12px] text-accent underline"
             >
-              {t("progetti.passo5.budget.openFinance")}
+              {t("projects.passo5.budget.openFinance")}
             </Link>
           ) : undefined
         }
       >
-        {t("progetti.passo5.budget.title")}
+        {t("projects.passo5.budget.title")}
       </SectionTitle>
       {!b ? (
-        <None text={t("progetti.passo5.budget.none")} />
+        <None text={t("projects.passo5.budget.none")} />
       ) : (
         <>
           <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-            <Stat label={t("progetti.passo5.budget.approved")}>
+            <Stat label={t("projects.passo5.budget.approved")}>
               <span className="tabular text-[16px] font-semibold">
                 {b.approved_cents != null ? euro(b.approved_cents) : "—"}
               </span>
               {b.unlocked_cents != null && (
                 <span className="tabular text-[12px] text-muted">
-                  {t("progetti.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
+                  {t("projects.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
                 </span>
               )}
               {b.pending_cents != null && (
                 <span className="tabular text-[12px] text-muted">
-                  {t("progetti.passo5.budget.pending", { amount: euro(b.pending_cents) })}
+                  {t("projects.passo5.budget.pending", { amount: euro(b.pending_cents) })}
                 </span>
               )}
             </Stat>
-            <Stat label={t("progetti.passo5.budget.committed")}>
+            <Stat label={t("projects.passo5.budget.committed")}>
               <span className="tabular text-[16px] font-semibold">{euro(b.committed_cents)}</span>
             </Stat>
-            <Stat label={t("progetti.passo5.budget.spent")}>
+            <Stat label={t("projects.passo5.budget.spent")}>
               <span
                 className={`tabular text-[16px] font-semibold ${b.consumption_pct != null && b.consumption_pct > 100 ? "text-danger" : ""}`}
               >
@@ -829,11 +829,11 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
               </span>
               {b.consumption_pct != null && (
                 <span className="tabular text-[12px] text-muted">
-                  {t("progetti.passo5.budget.consumption", { pct: Math.round(b.consumption_pct) })}
+                  {t("projects.passo5.budget.consumption", { pct: Math.round(b.consumption_pct) })}
                 </span>
               )}
             </Stat>
-            <Stat label={t("progetti.passo5.budget.forecast")}>
+            <Stat label={t("projects.passo5.budget.forecast")}>
               <span className="tabular text-[16px] font-semibold">
                 {b.forecast_cents != null ? euro(b.forecast_cents) : "—"}
               </span>
@@ -841,19 +841,19 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
           </dl>
           {b.overrun_cents != null && b.overrun_cents > 0 && (
             <p role="alert" className="m-0 text-[13px] font-semibold text-danger" data-testid="budget-sforato">
-              {t("progetti.passo5.budget.overrun", {
+              {t("projects.passo5.budget.overrun", {
                 amount: moneyExact(b.overrun_cents, b.currency),
                 pct: Math.round(b.exposure_pct ?? 0),
               })}
             </p>
           )}
           {list.length > 0 && (
-            <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("progetti.passo5.budget.versions")}>
+            <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("projects.passo5.budget.versions")}>
               {list.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1">
                   <ItemLink itemKey={v.element_key} />
                   <span>
-                    {t("progetti.passo5.budget.version", {
+                    {t("projects.passo5.budget.version", {
                       year: v.fiscal_year,
                       version: versionLabel(v.version, v.kind),
                     })}
@@ -870,7 +870,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
         <Suspense fallback={null}>
           {/* Il nodo da cui attinge è quello della richiesta a cui il budget appartiene. */}
           {sources.length === 0 ? (
-            <BudgetSourceList elementKey={refKey} emptyText={t("accordatura.b.budget.emptyProject")} />
+            <BudgetSourceList elementKey={refKey} emptyText={t("projects.overviewBudget.emptyProject")} />
           ) : (
             sources.map((k) => <BudgetSourceList key={k} elementKey={k} />)
           )}
@@ -894,10 +894,10 @@ function ReportsBlock({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) =>
   const draft = items.some((r) => r.status === "draft");
   const sc = q.data?.schedule;
   return (
-    <Block title={t("progetti.passo5.report.title")}>
+    <Block title={t("projects.passo5.report.title")}>
       <div data-testid="panoramica-report" className="flex flex-col gap-2">
         {sent.length === 0 ? (
-          <None text={t("progetti.passo5.report.none")} />
+          <None text={t("projects.passo5.report.none")} />
         ) : (
           <ul className="m-0 list-none p-0">
             {sent.map((r) => (
@@ -906,24 +906,24 @@ function ReportsBlock({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) =>
                 <span className="tabular">{date(r.period_end)}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{r.sections.summary}</span>
                 <span className="text-[12px] text-muted">
-                  {r.acknowledged_at ? t("progetti.passo5.report.seen") : t("progetti.passo5.report.unseen")}
+                  {r.acknowledged_at ? t("projects.passo5.report.seen") : t("projects.passo5.report.unseen")}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        {draft && <p className="m-0 text-[12.5px] font-semibold">{t("progetti.passo5.report.draft")}</p>}
+        {draft && <p className="m-0 text-[12.5px] font-semibold">{t("projects.passo5.report.draft")}</p>}
         {sc?.overdue && (
-          <p className="m-0 text-[12.5px] font-semibold text-danger">{t("lavoro.statusreports.reportLate")}</p>
+          <p className="m-0 text-[12.5px] font-semibold text-danger">{t("work.statusreports.reportLate")}</p>
         )}
         {sc?.next_due && !sc.overdue && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("progetti.passo5.report.next", { date: date(sc.next_due) })}
+            {t("projects.passo5.report.next", { date: date(sc.next_due) })}
           </p>
         )}
         <ErrorNote error={q.error} />
         <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("stato")}>
-          {q.data?.can_edit ? t("progetti.passo5.report.write") : t("progetti.passo5.report.open")}
+          {q.data?.can_edit ? t("projects.passo5.report.write") : t("projects.passo5.report.open")}
         </button>
       </div>
     </Block>

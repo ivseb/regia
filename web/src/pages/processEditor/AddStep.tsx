@@ -44,7 +44,7 @@ export function AddStep({
   const ready = name.trim() !== "" && (!needGate || gate.condition.trim() !== "");
   return (
     <form
-      aria-label={t("configurazione.passo.titolo")}
+      aria-label={t("settings.passo.titolo")}
       data-testid="aggiungi-passo"
       className="flex min-w-0 flex-col gap-4 border-y-2 border-rule py-4"
       onSubmit={(e) => {
@@ -59,10 +59,10 @@ export function AddStep({
         });
       }}
     >
-      <h3 className="label m-0">{t("configurazione.passo.titolo")}</h3>
+      <h3 className="label m-0">{t("settings.passo.titolo")}</h3>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("configurazione.passo.dopo")}</span>
+          <span className="label">{t("settings.passo.dopo")}</span>
           <Select className="field" value={after} onChange={(e) => setAfter(e.target.value)}>
             {main.map((p) => (
               <option key={p.name} value={p.name}>
@@ -72,27 +72,27 @@ export function AddStep({
           </Select>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("configurazione.passo.nome")}</span>
+          <span className="label">{t("settings.passo.nome")}</span>
           <input
             className="field"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={t("configurazione.passo.nomeEsempio")}
+            placeholder={t("settings.passo.nomeEsempio")}
           />
         </label>
       </div>
       {after && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="passo-sintesi">
           {next
-            ? t("configurazione.passo.sintesiTra", { after, next: next.name })
-            : t("configurazione.passo.sintesiInFondo", { after })}
+            ? t("settings.passo.sintesiTra", { after, next: next.name })
+            : t("settings.passo.sintesiInFondo", { after })}
         </p>
       )}
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1 p-0">{t("configurazione.passo.chiLoFaAvanzare")}</legend>
+        <legend className="label mb-1 p-0">{t("settings.passo.chiLoFaAvanzare")}</legend>
         {roles.length === 0 ? (
-          <p className="m-0 text-[12.5px] text-muted">{t("configurazione.passo.chiunque")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("settings.passo.chiunque")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {roles.map((k) => (
@@ -101,7 +101,7 @@ export function AddStep({
                 <button
                   type="button"
                   className="touch-44 inline-flex items-center px-1 text-muted underline hover:text-danger"
-                  aria-label={t("configurazione.passo.togliRuolo", { name: roleName(k) })}
+                  aria-label={t("settings.passo.togliRuolo", { name: roleName(k) })}
                   onClick={() => setRoles(roles.filter((x) => x !== k))}
                 >
                   ×
@@ -113,11 +113,11 @@ export function AddStep({
         {free.length > 0 && (
           <Select
             className="field w-full sm:w-72"
-            aria-label={t("configurazione.passo.aggiungiRuolo")}
+            aria-label={t("settings.passo.aggiungiRuolo")}
             value=""
             onChange={(e) => e.target.value && setRoles([...roles, e.target.value])}
           >
-            <option value="">{t("configurazione.passo.aggiungiRuolo")}</option>
+            <option value="">{t("settings.passo.aggiungiRuolo")}</option>
             {free.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.name}
@@ -130,17 +130,17 @@ export function AddStep({
       <div className="flex min-w-0 flex-col gap-2">
         <label className="inline-flex min-h-11 items-center gap-2 text-[13px] md:min-h-0">
           <input type="checkbox" checked={needWhen} onChange={(e) => setNeedWhen(e.target.checked)} />
-          {t("configurazione.passo.serveCondizione")}
+          {t("settings.passo.serveCondizione")}
         </label>
         {needWhen && (
           <ConditionBuilder
-            label={t("configurazione.processEditor.soloSe")}
+            label={t("settings.processEditor.soloSe")}
             value={when}
             onChange={setWhen}
             facts={meta.facts}
             type={meta.type.key}
             sample={meta.sample}
-            empty={t("configurazione.passo.sempre")}
+            empty={t("settings.passo.sempre")}
             extraValues={extraValues}
           />
         )}
@@ -149,36 +149,36 @@ export function AddStep({
       <div className="flex min-w-0 flex-col gap-2">
         <label className="inline-flex min-h-11 items-center gap-2 text-[13px] md:min-h-0">
           <input type="checkbox" checked={needGate} onChange={(e) => setNeedGate(e.target.checked)} />
-          {t("configurazione.passo.serveGate")}
+          {t("settings.passo.serveGate")}
         </label>
         {needGate && (
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid="passo-gate">
-            <legend className="label px-1">{t("configurazione.passo.gate")}</legend>
+            <legend className="label px-1">{t("settings.passo.gate")}</legend>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("configurazione.passo.gateNome")}</span>
+              <span className="label">{t("settings.passo.gateNome")}</span>
               <input
                 className="field"
                 value={gate.name}
-                placeholder={name.trim() || t("configurazione.passo.gateNomeEsempio")}
+                placeholder={name.trim() || t("settings.passo.gateNomeEsempio")}
                 onChange={(e) => setGate({ ...gate, name: e.target.value })}
               />
             </label>
             <ConditionBuilder
-              label={t("configurazione.processEditor.deveValere")}
+              label={t("settings.processEditor.deveValere")}
               value={gate.condition}
               onChange={(v) => setGate({ ...gate, condition: v })}
               facts={meta.facts}
               type={meta.type.key}
               sample={meta.sample}
-              empty={t("configurazione.processEditor.vaAggiuntaAlmenoUna")}
+              empty={t("settings.processEditor.vaAggiuntaAlmenoUna")}
               extraValues={extraValues}
             />
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("configurazione.processEditor.messaggioQuandoNonE")}</span>
+              <span className="label">{t("settings.processEditor.messaggioQuandoNonE")}</span>
               <input
                 className="field"
                 value={gate.message}
-                placeholder={t("configurazione.processEditor.esServeUnaStima")}
+                placeholder={t("settings.processEditor.esServeUnaStima")}
                 onChange={(e) => setGate({ ...gate, message: e.target.value })}
               />
             </label>
@@ -188,10 +188,10 @@ export function AddStep({
 
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!ready}>
-          {t("configurazione.passo.aggiungi")}
+          {t("settings.passo.aggiungi")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("configurazione.common.annulla")}
+          {t("settings.common.annulla")}
         </button>
       </div>
     </form>

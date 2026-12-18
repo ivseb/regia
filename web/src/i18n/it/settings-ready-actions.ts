@@ -1,0 +1,90 @@
+// Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, anteprima in frasi, conferma.
+import type { Source } from "../types";
+
+export default {
+  "settings.azioniPronte.path": "configurazione / azioni pronte",
+  "settings.azioniPronte.passi": "Passi",
+  "settings.azioniPronte.passo": "{n}. {name}",
+  "settings.azioniPronte.passo.domande": "Cosa vuoi fare",
+  "settings.azioniPronte.passo.conferma": "Conferma",
+  "settings.azioniPronte.torna": "Indietro",
+  "settings.azioniPronte.avanti": "Avanti",
+  "settings.azioniPronte.conferma": "Conferma e applica",
+  "settings.azioniPronte.proponi": "Conferma e proponi",
+  "settings.azioniPronte.anteprima.titolo": "Ecco cosa succederà",
+  "settings.azioniPronte.anteprima.intro": "Non è stato cambiato niente. Controlla le frasi e conferma.",
+  "settings.azioniPronte.risultato": "Ecco cosa è successo.",
+  "settings.azioniPronte.fatto.titolo": "Fatto",
+  "settings.azioniPronte.fatto.proposta": "Proposta inviata",
+  "settings.azioniPronte.fatto.altra": "Fai un'altra azione",
+  "settings.azioniPronte.link.process": "Apri il processo",
+  "settings.azioniPronte.link.template": "Apri il questionario",
+  "settings.azioniPronte.link.proposal": "Vedi la modifica proposta",
+  "settings.azioniPronte.link.vulns": "Apri le scadenze delle vulnerabilità",
+  "settings.azioniPronte.link.requirement": "Apri la norma",
+  "settings.azioniPronte.pronte": "Azioni pronte:",
+  "settings.azioniPronte.vai.domanda": "Aggiungi o togli una domanda",
+  "settings.azioniPronte.vai.campo": "Rendi obbligatorio un campo",
+  "settings.azioniPronte.vai.indietro": "Aggiungi un passaggio per tornare indietro",
+  "settings.azioniPronte.vai.sla": "Cambia i giorni di scadenza",
+  "settings.azioniPronte.vai.norma": "Vale anche per un'altra applicazione",
+
+  "settings.azioniPronte.processo": "Quale processo",
+  "settings.azioniPronte.nessunProcesso": "Non gestisci nessun processo pubblicato.",
+  "settings.azioniPronte.bozzaAperta": "Questo processo ha una bozza non pubblicata: prima pubblicala o scartala.",
+
+  "settings.azioniPronte.domanda.title": "Aggiungi o togli una domanda",
+  "settings.azioniPronte.domanda.intro":
+    "Scegli il questionario del tuo team e dì cosa vuoi cambiare. Le valutazioni già aperte restano come sono: la domanda nuova compare nelle prossime.",
+  "settings.azioniPronte.domanda.questionario": "Quale questionario",
+  "settings.azioniPronte.domanda.nessuno": "Non hai questionari da modificare.",
+  "settings.azioniPronte.domanda.bozza":
+    "Questo questionario ha una bozza non pubblicata: prima pubblicala o scartala.",
+  "settings.azioniPronte.domanda.cosa": "Cosa vuoi fare",
+  "settings.azioniPronte.domanda.aggiungi": "Aggiungere una domanda",
+  "settings.azioniPronte.domanda.togli": "Togliere una domanda",
+  "settings.azioniPronte.domanda.testo": "La domanda",
+  "settings.azioniPronte.domanda.tipo": "Come si risponde",
+  "settings.azioniPronte.domanda.tipo.yes_no": "Sì o no",
+  "settings.azioniPronte.domanda.tipo.text": "Scrivendo un testo",
+  "settings.azioniPronte.domanda.tipo.single": "Scegliendo tra alcune risposte",
+  "settings.azioniPronte.domanda.scelte": "Le risposte possibili",
+  "settings.azioniPronte.domanda.scelteAiuto": "Una per riga, almeno due.",
+  "settings.azioniPronte.domanda.obbligatoria": "Bisogna rispondere",
+  "settings.azioniPronte.domanda.sezione": "In quale parte del questionario",
+  "settings.azioniPronte.domanda.ultimaSezione": "In fondo",
+  "settings.azioniPronte.domanda.quale": "Quale domanda togliere",
+
+  "settings.azioniPronte.campo.title": "Rendi obbligatorio un campo",
+  "settings.azioniPronte.campo.intro":
+    "Scegli un processo, una fase e un campo: da quel momento, per portare una richiesta in quella fase il campo deve essere compilato.",
+  "settings.azioniPronte.campo.fase": "Per entrare in quale fase",
+  "settings.azioniPronte.campo.faseAiuto": "La richiesta non entra nella fase se il campo è vuoto.",
+  "settings.azioniPronte.campo.campo": "Quale campo",
+
+  "settings.azioniPronte.indietro.title": "Aggiungi un passaggio per tornare indietro",
+  "settings.azioniPronte.indietro.intro":
+    "Aggiungi un pulsante per riportare una richiesta da una fase a una precedente. Le richieste che oggi sono ferme in quella fase passano da sole alla versione nuova del processo, così lo vedono subito.",
+  "settings.azioniPronte.indietro.da": "Da quale fase si torna indietro",
+  "settings.azioniPronte.indietro.a": "In quale fase si torna",
+  "settings.azioniPronte.indietro.chi": "Chi può farlo",
+  "settings.azioniPronte.indietro.chiunque": "Nessuno scelto: lo fa chiunque possa modificare la richiesta.",
+  "settings.azioniPronte.indietro.soloRuoli": "Lo fa solo chi ha uno di questi ruoli sulla richiesta.",
+
+  "settings.azioniPronte.sla.title": "Cambia i giorni per correggere",
+  "settings.azioniPronte.sla.intro":
+    "Scegli una gravità e quanti giorni ci sono per correggere le vulnerabilità. Le scadenze di quelle già aperte si ricalcolano.",
+  "settings.azioniPronte.sla.gravita": "Quale gravità",
+  "settings.azioniPronte.sla.criticita": "Per quali applicazioni",
+  "settings.azioniPronte.sla.tutte": "Per tutte",
+  "settings.azioniPronte.sla.giorni": "Giorni per correggere",
+  "settings.azioniPronte.sla.oggi": "Oggi: {days} giorni.",
+
+  "settings.azioniPronte.norma.title": "Questa norma vale anche per un'applicazione",
+  "settings.azioniPronte.norma.intro":
+    "Scegli una norma e un'applicazione: la norma verrà segnata come applicabile a quell'applicazione. Le altre decisioni già prese restano.",
+  "settings.azioniPronte.norma.norma": "La norma",
+  "settings.azioniPronte.norma.normativa": "Quale normativa",
+  "settings.azioniPronte.norma.requisito": "Quale requisito",
+  "settings.azioniPronte.norma.applicazione": "Per quale applicazione",
+} satisfies Source;

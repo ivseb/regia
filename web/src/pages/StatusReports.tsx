@@ -67,17 +67,17 @@ export function Rag({ value, label = true }: { value: RAG; label?: boolean }) {
 }
 
 const SECTION_LABELS: { key: keyof Omit<Sections, "notes">; label: Key; hint: Key }[] = [
-  { key: "summary", label: "lavoro.statusreports.secSummary", hint: "lavoro.statusreports.hintSummary" },
-  { key: "done", label: "lavoro.statusreports.secDone", hint: "lavoro.statusreports.hintDone" },
-  { key: "next", label: "lavoro.statusreports.secNext", hint: "lavoro.statusreports.hintNext" },
-  { key: "risks", label: "lavoro.statusreports.secRisks", hint: "lavoro.statusreports.hintRisks" },
-  { key: "decisions", label: "lavoro.statusreports.secDecisions", hint: "lavoro.statusreports.hintDecisions" },
+  { key: "summary", label: "work.statusreports.secSummary", hint: "work.statusreports.hintSummary" },
+  { key: "done", label: "work.statusreports.secDone", hint: "work.statusreports.hintDone" },
+  { key: "next", label: "work.statusreports.secNext", hint: "work.statusreports.hintNext" },
+  { key: "risks", label: "work.statusreports.secRisks", hint: "work.statusreports.hintRisks" },
+  { key: "decisions", label: "work.statusreports.secDecisions", hint: "work.statusreports.hintDecisions" },
 ];
 
 function period(r: { period_start: string | null; period_end: string }) {
   return r.period_start
     ? `${date(r.period_start)} – ${date(r.period_end)}`
-    : tr("lavoro.statusreports.periodUntil", { date: date(r.period_end) });
+    : tr("work.statusreports.periodUntil", { date: date(r.period_end) });
 }
 
 // ---------------------------------------------------------------------
@@ -122,20 +122,20 @@ function ReportsBody({ refKey }: { refKey: string }) {
       {!project && list.data.can_ask_update && (list.data.managers?.length ?? 0) > 0 && (
         <AskUpdate refKey={refKey} managers={list.data.managers!} />
       )}
-      {project && (sent.length > 0 || draft) && <SectionTitle>{t("progetti.passo6.request.old")}</SectionTitle>}
+      {project && (sent.length > 0 || draft) && <SectionTitle>{t("projects.passo6.request.old")}</SectionTitle>}
       {can_edit && !draft && !project && (
         <div className="flex flex-wrap items-center gap-3">
           <button className="btn btn-primary" disabled={create.isPending} onClick={() => create.mutate()}>
-            {create.isPending ? t("lavoro.statusreports.preparing") : t("lavoro.statusreports.new")}
+            {create.isPending ? t("work.statusreports.preparing") : t("work.statusreports.new")}
           </button>
-          <span className="text-[12.5px] text-muted">{t("lavoro.statusreports.newHint")}</span>
+          <span className="text-[12.5px] text-muted">{t("work.statusreports.newHint")}</span>
           <ErrorNote error={create.error} />
         </div>
       )}
       {draft && can_edit && <DraftEditor key={draft.id} report={draft} refKey={refKey} />}
       {sent.length === 0 && !draft && !project && (
         <p className="m-0 text-muted">
-          {kind === "project" ? t("ondata.compiti.c.report.noneSentProject") : t("lavoro.statusreports.noneSent")}
+          {kind === "project" ? t("projects.statusReports.noneSentProject") : t("work.statusreports.noneSent")}
         </p>
       )}
       {compare && shown && <CompareView id={compare} onClose={() => setCompare(null)} />}
@@ -173,7 +173,7 @@ function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] })
       setNote("");
     },
   });
-  const label = t("ondata.compiti.c.report.ask", { names });
+  const label = t("projects.statusReports.ask", { names });
   return (
     <section className="flex flex-col gap-2" aria-label={label} data-testid="chiedi-aggiornamento">
       {open ? (
@@ -185,21 +185,21 @@ function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] })
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("ondata.compiti.c.report.note")}</span>
+            <span className="label">{t("projects.statusReports.note")}</span>
             <textarea
               className="field min-h-20"
               maxLength={1000}
               value={note}
-              placeholder={t("ondata.compiti.c.report.notePlaceholder")}
+              placeholder={t("projects.statusReports.notePlaceholder")}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
           <span className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={ask.isPending}>
-              {ask.isPending ? t("ondata.compiti.c.report.sending") : t("ondata.compiti.c.report.send", { names })}
+              {ask.isPending ? t("projects.statusReports.sending") : t("projects.statusReports.send", { names })}
             </button>
             <button type="button" className="btn" onClick={() => setOpen(false)}>
-              {t("ondata.compiti.c.report.cancel")}
+              {t("projects.statusReports.cancel")}
             </button>
           </span>
         </form>
@@ -215,12 +215,12 @@ function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] })
           >
             {label}
           </button>
-          <span className="text-[12.5px] text-muted">{t("ondata.compiti.c.report.askHint", { names })}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.statusReports.askHint", { names })}</span>
         </div>
       )}
       {ask.isSuccess && !open && (
         <p role="status" className="m-0 text-[13px] text-ok">
-          {t("ondata.compiti.c.report.sent", { names: ask.data.to.join(", ") || names })}
+          {t("projects.statusReports.sent", { names: ask.data.to.join(", ") || names })}
         </p>
       )}
       <ErrorNote error={ask.error} />
@@ -236,17 +236,17 @@ function ProjectReports({ link }: { link: ProjectLink }) {
   return (
     <section
       className="flex flex-col gap-3 border-l-2 border-accent pl-4"
-      aria-label={t("progetti.passo6.request.title")}
+      aria-label={t("projects.passo6.request.title")}
       data-testid="stato-progetto"
     >
-      <SectionTitle>{t("progetti.passo6.request.title")}</SectionTitle>
+      <SectionTitle>{t("projects.passo6.request.title")}</SectionTitle>
       {link.restricted || !link.key ? (
-        <p className="m-0 text-[13px]">{t("progetti.passo6.request.restricted")}</p>
+        <p className="m-0 text-[13px]">{t("projects.passo6.request.restricted")}</p>
       ) : (
         <>
           <p className="m-0 text-[13px]">
             <Trans
-              k="progetti.passo6.request.moved"
+              k="projects.passo6.request.moved"
               slots={{
                 project: (
                   <Link
@@ -263,17 +263,17 @@ function ProjectReports({ link }: { link: ProjectLink }) {
           {r ? (
             <article
               className="flex flex-col gap-2"
-              aria-label={t("progetti.passo6.request.latest", { period: period(r) })}
+              aria-label={t("projects.passo6.request.latest", { period: period(r) })}
             >
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <h3 className="m-0 text-[16px] font-bold">
-                  {t("progetti.passo6.request.latest", { period: period(r) })}
+                  {t("projects.passo6.request.latest", { period: period(r) })}
                 </h3>
                 <Rag value={r.overall} />
               </div>
               <ul
                 className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[12.5px]"
-                aria-label={t("progetti.passo6.request.signals")}
+                aria-label={t("projects.passo6.request.signals")}
               >
                 {DIMENSIONS.filter((d) => d.key !== "overall").map((d) => (
                   <li key={d.key} className="flex items-center gap-1.5">
@@ -289,15 +289,15 @@ function ProjectReports({ link }: { link: ProjectLink }) {
               )}
               <p className="m-0 text-[12.5px] text-muted">
                 {r.submitted_at
-                  ? t("lavoro.statusreports.submittedOn", { date: date(r.submitted_at) })
-                  : t("lavoro.statusreports.submitted")}
-                {r.author ? ` ${t("lavoro.statusreports.by", { name: r.author })}` : ""}
+                  ? t("work.statusreports.submittedOn", { date: date(r.submitted_at) })
+                  : t("work.statusreports.submitted")}
+                {r.author ? ` ${t("work.statusreports.by", { name: r.author })}` : ""}
                 {" · "}
-                {r.acknowledged_at ? t("progetti.passo5.report.seen") : t("progetti.passo5.report.unseen")}
+                {r.acknowledged_at ? t("projects.passo5.report.seen") : t("projects.passo5.report.unseen")}
               </p>
             </article>
           ) : (
-            <p className="m-0 text-[13px] text-muted">{t("progetti.passo6.request.noneYet")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("projects.passo6.request.noneYet")}</p>
           )}
           <Link
             to="/e/$key"
@@ -305,7 +305,7 @@ function ProjectReports({ link }: { link: ProjectLink }) {
             search={{ scheda: "stato" }}
             className="btn self-start no-underline"
           >
-            {t("progetti.passo6.request.open", { count: link.submitted })}
+            {t("projects.passo6.request.open", { count: link.submitted })}
           </Link>
         </>
       )}
@@ -324,20 +324,20 @@ function ScheduleBar({ refKey, data }: { refKey: string; data: ReportList }) {
     onSuccess: (d) => qc.setQueryData(["status-reports", refKey], d),
   });
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.statusreports.frequency")}>
-      <SectionTitle>{t("lavoro.statusreports.frequency")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("work.statusreports.frequency")}>
+      <SectionTitle>{t("work.statusreports.frequency")}</SectionTitle>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3 text-[13px]">
         <div className="flex flex-col gap-0.5">
-          <span className="label text-muted">{t("lavoro.statusreports.every")}</span>
+          <span className="label text-muted">{t("work.statusreports.every")}</span>
           {data.can_edit ? (
             <Select
               className="field py-1"
-              aria-label={t("lavoro.statusreports.frequencyOfReports")}
+              aria-label={t("work.statusreports.frequencyOfReports")}
               value={s.frequency ?? ""}
               onChange={(e) => save.mutate({ frequency: e.target.value })}
             >
               <option value="">
-                {t("lavoro.statusreports.likeOrg", { value: FREQUENCIES[s.tenant_frequency].toLowerCase() })}
+                {t("work.statusreports.likeOrg", { value: FREQUENCIES[s.tenant_frequency].toLowerCase() })}
               </option>
               {(Object.keys(FREQUENCIES) as Frequency[]).map((f) => (
                 <option key={f} value={f}>
@@ -350,12 +350,12 @@ function ScheduleBar({ refKey, data }: { refKey: string; data: ReportList }) {
           )}
         </div>
         <div className="flex flex-col gap-0.5">
-          <span className="label text-muted">{t("lavoro.statusreports.nextReport")}</span>
+          <span className="label text-muted">{t("work.statusreports.nextReport")}</span>
           {data.can_edit && s.effective_frequency !== "off" ? (
             <input
               type="date"
               className="field py-1"
-              aria-label={t("lavoro.statusreports.nextReportDate")}
+              aria-label={t("work.statusreports.nextReportDate")}
               value={s.next_due ?? ""}
               onChange={(e) => save.mutate({ frequency: s.frequency ?? "", next_due: e.target.value })}
             />
@@ -363,18 +363,18 @@ function ScheduleBar({ refKey, data }: { refKey: string; data: ReportList }) {
             <span className="font-mono tabular">{s.next_due ? date(s.next_due) : "—"}</span>
           )}
         </div>
-        {s.overdue && <span className="font-semibold text-danger">{t("lavoro.statusreports.reportLate")}</span>}
+        {s.overdue && <span className="font-semibold text-danger">{t("work.statusreports.reportLate")}</span>}
         {!s.expected && kind === "project" && (
           <span className="text-[12px] text-muted">
-            {t("progetti.passo5.report.reminder", { days: s.reminder_days })}
+            {t("projects.passo5.report.reminder", { days: s.reminder_days })}
           </span>
         )}
         {!s.expected && kind !== "project" && (
           <span className="text-[12px] text-muted">
-            {t("lavoro.statusreports.reminder", {
+            {t("work.statusreports.reminder", {
               phases:
-                s.expected_in_phases.map((p) => t("lavoro.statusreports.quoted", { text: p })).join(", ") ||
-                t("lavoro.statusreports.configured"),
+                s.expected_in_phases.map((p) => t("work.statusreports.quoted", { text: p })).join(", ") ||
+                t("work.statusreports.configured"),
               days: s.reminder_days,
             })}
           </span>
@@ -443,20 +443,20 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
   return (
     <section
       className="flex flex-col gap-5 border-l-2 border-accent pl-4"
-      aria-label={t("lavoro.statusreports.draftLabel")}
+      aria-label={t("work.statusreports.draftLabel")}
     >
       <SectionTitle
         aside={
           <span className="font-mono text-[11.5px] text-muted">
-            {t("lavoro.statusreports.draftVersion", { version: r.version })}
+            {t("work.statusreports.draftVersion", { version: r.version })}
           </span>
         }
       >
-        {t("lavoro.statusreports.new")}
+        {t("work.statusreports.new")}
       </SectionTitle>
       <div className="flex flex-wrap gap-4">
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.statusreports.from")}</span>
+          <span className="label text-muted">{t("work.statusreports.from")}</span>
           <input
             type="date"
             className="field py-1"
@@ -465,7 +465,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.statusreports.to")}</span>
+          <span className="label text-muted">{t("work.statusreports.to")}</span>
           <input
             type="date"
             className="field py-1"
@@ -477,9 +477,9 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       </div>
 
       <fieldset className="m-0 flex flex-col gap-0 border-0 p-0">
-        <legend className="label mb-2 p-0">{t("lavoro.statusreports.lights")}</legend>
+        <legend className="label mb-2 p-0">{t("work.statusreports.lights")}</legend>
         <p className="m-0 mb-2 text-[12.5px] text-muted">
-          {t("lavoro.statusreports.lightsHint", { date: date(r.data.as_of) })}
+          {t("work.statusreports.lightsHint", { date: date(r.data.as_of) })}
         </p>
         {DIMENSIONS.map((d) => {
           const v = r[d.key];
@@ -514,17 +514,17 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
                 {d.key !== "overall" && (
                   <input
                     className="field py-1 text-[12.5px]"
-                    aria-label={t("lavoro.statusreports.noteOn", { name: d.label.toLowerCase() })}
-                    placeholder={t("lavoro.statusreports.notePlaceholder")}
+                    aria-label={t("work.statusreports.noteOn", { name: d.label.toLowerCase() })}
+                    placeholder={t("work.statusreports.notePlaceholder")}
                     value={r.sections.notes[d.key] ?? ""}
                     onChange={(e) => setNote(d.key, e.target.value)}
                   />
                 )}
                 <span className="text-[12px] text-muted">
-                  {t("lavoro.statusreports.suggested", { value: RAG_LABEL[proposed].toLowerCase() })}
+                  {t("work.statusreports.suggested", { value: RAG_LABEL[proposed].toLowerCase() })}
                   {why.length > 0 && ` · ${why.join("; ")}`}
                   {v !== proposed && (
-                    <span className="font-semibold text-fg"> {t("lavoro.statusreports.correctedByHand")}</span>
+                    <span className="font-semibold text-fg"> {t("work.statusreports.correctedByHand")}</span>
                   )}
                 </span>
               </div>
@@ -535,7 +535,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
 
       <DataPanel report={r} />
       {/* Una volta sola, senza la parola tecnica. */}
-      <p className="m-0 text-[12px] text-muted">{t("lavoro.statusreports.markdownHint")}</p>
+      <p className="m-0 text-[12px] text-muted">{t("work.statusreports.markdownHint")}</p>
 
       {SECTION_LABELS.map((s) => (
         <label key={s.key} className="flex flex-col gap-1.5">
@@ -552,39 +552,39 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       <div className="flex flex-wrap items-center gap-2">
         <ConfirmStep
           testId="report-invia"
-          label={submit.isPending ? t("lavoro.statusreports.sending") : t("lavoro.statusreports.send")}
-          question={t("progetti.governo.report.question")}
-          confirmLabel={t("progetti.governo.report.go")}
+          label={submit.isPending ? t("work.statusreports.sending") : t("work.statusreports.send")}
+          question={t("projects.governo.report.question")}
+          confirmLabel={t("projects.governo.report.go")}
           disabled={submit.isPending || !r.sections.summary.trim()}
           onConfirm={() => submit.mutate()}
         />
         <button className="btn" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending
-            ? t("lavoro.statusreports.saving")
+            ? t("work.statusreports.saving")
             : dirty
-              ? t("lavoro.statusreports.saveDraft")
-              : t("lavoro.statusreports.draftSaved")}
+              ? t("work.statusreports.saveDraft")
+              : t("work.statusreports.draftSaved")}
         </button>
         <button
           className="btn"
           disabled={refresh.isPending}
           onClick={() => refresh.mutate()}
-          title={t("lavoro.statusreports.refreshTitle")}
+          title={t("work.statusreports.refreshTitle")}
         >
-          {t("lavoro.statusreports.refresh")}
+          {t("work.statusreports.refresh")}
         </button>
         <button
           className="btn btn-danger ml-auto"
           disabled={remove.isPending}
-          onClick={() => window.confirm(t("lavoro.statusreports.deleteConfirm")) && remove.mutate()}
+          onClick={() => window.confirm(t("work.statusreports.deleteConfirm")) && remove.mutate()}
         >
-          {t("lavoro.statusreports.deleteDraft")}
+          {t("work.statusreports.deleteDraft")}
         </button>
       </div>
-      <p className="m-0 text-[12px] text-muted">{t("lavoro.statusreports.afterSend")}</p>
+      <p className="m-0 text-[12px] text-muted">{t("work.statusreports.afterSend")}</p>
       {err instanceof ApiError && err.status === 409 ? (
         <p role="alert" className="m-0 text-danger">
-          {t("lavoro.statusreports.conflict")}
+          {t("work.statusreports.conflict")}
         </p>
       ) : (
         <ErrorNote error={err} />
@@ -595,7 +595,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
         search={{ scheda: "piano" }}
         className="self-start text-[12px] text-accent underline"
       >
-        {t("lavoro.statusreports.openPlan")}
+        {t("work.statusreports.openPlan")}
       </Link>
     </section>
   );
@@ -636,12 +636,12 @@ function Progress({ actual, planned }: { actual: number | null; planned: number 
     <div
       className="flex flex-col gap-1"
       role="img"
-      aria-label={t("lavoro.statusreports.progressLabel", { done: pct(actual), expected: pct(planned) })}
+      aria-label={t("work.statusreports.progressLabel", { done: pct(actual), expected: pct(planned) })}
     >
       {(
         [
-          [t("lavoro.statusreports.progressDone"), actual, "bg-fg"],
-          [t("lavoro.statusreports.progressExpected"), planned, "bg-muted"],
+          [t("work.statusreports.progressDone"), actual, "bg-fg"],
+          [t("work.statusreports.progressExpected"), planned, "bg-muted"],
         ] as const
       ).map(([l, v, cls]) => (
         <div key={l} className="grid grid-cols-[76px_minmax(0,1fr)_44px] items-center gap-2 text-[11.5px]">
@@ -674,7 +674,7 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       <Link to="/e/$key" params={{ key: r.key }} className="font-mono text-accent no-underline hover:underline">
         {r.key}
       </Link>{" "}
-      {r.restricted ? <span className="text-muted">{t("progetti.restricted")}</span> : r.title}
+      {r.restricted ? <span className="text-muted">{t("projects.restricted")}</span> : r.title}
     </>
   );
   const rows: { key: string; body: ReactNode }[] = [
@@ -682,7 +682,7 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       key: "l" + r.id,
       body: (
         <>
-          {ref(r)} — <span className="text-danger">{t("progetti.passo5.report.late", { count: r.days_late })}</span>
+          {ref(r)} — <span className="text-danger">{t("projects.passo5.report.late", { count: r.days_late })}</span>
         </>
       ),
     })),
@@ -691,7 +691,7 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       body: (
         <>
           {ref(r)} —{" "}
-          <span className="text-danger">{t("progetti.passo5.report.overTolerance", { count: r.days_late })}</span>
+          <span className="text-danger">{t("projects.passo5.report.overTolerance", { count: r.days_late })}</span>
         </>
       ),
     })),
@@ -699,7 +699,7 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       key: "a" + r.id,
       body: (
         <>
-          {ref(r)} — <span className="font-semibold">{t("progetti.passo5.scope.added")}</span>
+          {ref(r)} — <span className="font-semibold">{t("projects.passo5.scope.added")}</span>
         </>
       ),
     })),
@@ -707,7 +707,7 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       key: "r" + r.id,
       body: (
         <>
-          {ref(r)} — <span className="font-semibold">{t("progetti.passo5.scope.removed")}</span>
+          {ref(r)} — <span className="font-semibold">{t("projects.passo5.scope.removed")}</span>
         </>
       ),
     })),
@@ -715,68 +715,68 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
       key: "k" + r.id,
       body: (
         <>
-          {t("progetti.passo5.report.risk")} {ref(r)}
+          {t("projects.passo5.report.risk")} {ref(r)}
         </>
       ),
     })),
   ];
   const counters = [
-    pd.blocked > 0 && t("progetti.passo5.report.blocked", { count: pd.blocked }),
-    pd.claims_pending > 0 && t("progetti.passo5.report.claims", { count: pd.claims_pending }),
-    pd.conflicts > 0 && t("progetti.passo5.report.conflicts", { count: pd.conflicts }),
-    pd.open_change_requests > 0 && t("progetti.passo5.report.changes", { count: pd.open_change_requests }),
-    pd.missing_roles.length > 0 && t("progetti.passo5.report.roles", { roles: pd.missing_roles.join(", ") }),
+    pd.blocked > 0 && t("projects.passo5.report.blocked", { count: pd.blocked }),
+    pd.claims_pending > 0 && t("projects.passo5.report.claims", { count: pd.claims_pending }),
+    pd.conflicts > 0 && t("projects.passo5.report.conflicts", { count: pd.conflicts }),
+    pd.open_change_requests > 0 && t("projects.passo5.report.changes", { count: pd.open_change_requests }),
+    pd.missing_roles.length > 0 && t("projects.passo5.report.roles", { roles: pd.missing_roles.join(", ") }),
   ].filter(Boolean) as string[];
   return (
     <section
       className="flex flex-col gap-4"
-      aria-label={t("lavoro.statusreports.periodData")}
+      aria-label={t("work.statusreports.periodData")}
       data-testid="report-dati-progetto"
     >
       <SectionTitle
         aside={
           <span className="font-mono text-[11.5px] text-muted">
-            {t("lavoro.statusreports.asOfPhase", { date: date(d.as_of), phase: d.phase })}
+            {t("work.statusreports.asOfPhase", { date: date(d.as_of), phase: d.phase })}
           </span>
         }
       >
-        {t("lavoro.statusreports.data")}
+        {t("work.statusreports.data")}
       </SectionTitle>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 2xl:grid-cols-4">
         <Fact
-          label={t("progetti.passo5.report.workPackages")}
+          label={t("projects.passo5.report.workPackages")}
           value={`${pd.work_packages_done}/${pd.work_packages}`}
-          note={t("progetti.passo5.report.milestones", { done: pd.milestones_done, total: pd.milestones })}
+          note={t("projects.passo5.report.milestones", { done: pd.milestones_done, total: pd.milestones })}
           tone={sc.tasks_late ? "danger" : undefined}
         />
         <Fact
-          label={t("lavoro.statusreports.plannedEnd")}
+          label={t("work.statusreports.plannedEnd")}
           value={sc.end ? date(sc.end) : "—"}
           note={
             pd.baseline != null && pd.variance_days != null
-              ? t("progetti.passo5.report.variance", {
+              ? t("projects.passo5.report.variance", {
                   number: pd.baseline,
                   sign: pd.variance_days > 0 ? "+" : pd.variance_days < 0 ? "−" : "",
                   count: Math.abs(pd.variance_days),
                 })
-              : t("progetti.passo5.report.noBaseline")
+              : t("projects.passo5.report.noBaseline")
           }
           tone={pd.variance_days != null && pd.variance_days > pd.tolerance_days ? "danger" : undefined}
         />
         {c.hidden ? (
-          <Fact label={t("progetti.overview.budget")} value="—" note={t("progetti.passo5.report.budgetHidden")} />
+          <Fact label={t("projects.overview.budget")} value="—" note={t("projects.passo5.report.budgetHidden")} />
         ) : (
           <>
             <Fact
-              label={t("lavoro.statusreports.approvedBudget")}
+              label={t("work.statusreports.approvedBudget")}
               value={money(c.approved_cents, c.currency)}
               note={
                 pd.budget_variance_pct != null
-                  ? t("progetti.baseline.budgetVariance", {
+                  ? t("projects.baseline.budgetVariance", {
                       pct: pd.budget_variance_pct > 0 ? `+${pd.budget_variance_pct}` : `${pd.budget_variance_pct}`,
                     })
                   : c.forecast_cents != null
-                    ? t("lavoro.statusreports.forecast", { value: money(c.forecast_cents, c.currency) })
+                    ? t("work.statusreports.forecast", { value: money(c.forecast_cents, c.currency) })
                     : undefined
               }
               tone={
@@ -786,9 +786,9 @@ function ProjectDataPanel({ report }: { report: StatusReport }) {
               }
             />
             <Fact
-              label={t("lavoro.statusreports.actual")}
+              label={t("work.statusreports.actual")}
               value={money(c.actual_cents, c.currency)}
-              note={t("lavoro.statusreports.committed", { value: money(c.committed_cents, c.currency) })}
+              note={t("work.statusreports.committed", { value: money(c.committed_cents, c.currency) })}
               tone={c.consumption_pct != null && c.consumption_pct > 100 ? "danger" : undefined}
             />
           </>
@@ -816,56 +816,54 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
   const c = d.cost;
   const late = sc.end && sc.regulatory_deadline && sc.end > sc.regulatory_deadline;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("lavoro.statusreports.periodData")}>
+    <section className="flex flex-col gap-4" aria-label={t("work.statusreports.periodData")}>
       <SectionTitle
         aside={
           <span className="font-mono text-[11.5px] text-muted">
-            {t("lavoro.statusreports.asOfPhase", { date: date(d.as_of), phase: d.phase })}
+            {t("work.statusreports.asOfPhase", { date: date(d.as_of), phase: d.phase })}
           </span>
         }
       >
-        {t("lavoro.statusreports.data")}
+        {t("work.statusreports.data")}
       </SectionTitle>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 2xl:grid-cols-4">
         <Fact
-          label={t("lavoro.statusreports.impacts")}
+          label={t("work.statusreports.impacts")}
           value={`${sc.tasks_done}/${sc.tasks}`}
-          note={
-            sc.tasks_late ? t("lavoro.statusreports.nLate", { n: sc.tasks_late }) : t("lavoro.statusreports.released")
-          }
+          note={sc.tasks_late ? t("work.statusreports.nLate", { n: sc.tasks_late }) : t("work.statusreports.released")}
           tone={sc.tasks_late ? "danger" : undefined}
         />
         <Fact
-          label={t("lavoro.statusreports.plannedEnd")}
+          label={t("work.statusreports.plannedEnd")}
           value={sc.end ? date(sc.end) : "—"}
           note={
             sc.regulatory_deadline
-              ? t("lavoro.statusreports.regDeadline", { date: date(sc.regulatory_deadline) })
+              ? t("work.statusreports.regDeadline", { date: date(sc.regulatory_deadline) })
               : sc.desired_date
-                ? t("lavoro.statusreports.desired", { date: date(sc.desired_date) })
+                ? t("work.statusreports.desired", { date: date(sc.desired_date) })
                 : undefined
           }
           tone={late ? "danger" : undefined}
         />
         <Fact
-          label={t("lavoro.statusreports.approvedBudget")}
+          label={t("work.statusreports.approvedBudget")}
           value={money(c.approved_cents, c.currency)}
           note={
             c.forecast_cents != null
-              ? t("lavoro.statusreports.forecast", { value: money(c.forecast_cents, c.currency) })
+              ? t("work.statusreports.forecast", { value: money(c.forecast_cents, c.currency) })
               : undefined
           }
         />
         <Fact
-          label={t("lavoro.statusreports.actual")}
+          label={t("work.statusreports.actual")}
           value={money(c.actual_cents, c.currency)}
           note={
             c.consumption_pct != null
-              ? t("lavoro.statusreports.consumptionPct", {
+              ? t("work.statusreports.consumptionPct", {
                   pct: pct(c.consumption_pct),
                   value: money(c.committed_cents, c.currency),
                 })
-              : t("lavoro.statusreports.committed", { value: money(c.committed_cents, c.currency) })
+              : t("work.statusreports.committed", { value: money(c.committed_cents, c.currency) })
           }
           tone={c.consumption_pct != null && c.consumption_pct > 100 ? "danger" : undefined}
         />
@@ -874,7 +872,7 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
       {(c.cpi != null || c.spi != null) && (
         <p className="m-0 text-[12.5px]">
           <Trans
-            k="lavoro.statusreports.earnedValue"
+            k="work.statusreports.earnedValue"
             params={{ date: c.ev_as_of ? date(c.ev_as_of) : "—" }}
             slots={{
               cpi: <span className="font-mono tabular">{ratio(c.cpi)}</span>,
@@ -892,7 +890,7 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
               </Link>{" "}
               {x.application}
               {x.team && <span className="text-muted"> · {x.team}</span>} —{" "}
-              <span className="text-danger">{t("lavoro.statusreports.expectedEnd", { date: date(x.end) })}</span>
+              <span className="text-danger">{t("work.statusreports.expectedEnd", { date: date(x.end) })}</span>
             </li>
           ))}
           {d.reviews_late.map((r) => (
@@ -907,7 +905,7 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
               {r.team}
               {" — "}
               <span className="text-danger">
-                {t(r.mandatory ? "lavoro.statusreports.reviewLateMandatory" : "lavoro.statusreports.reviewLate", {
+                {t(r.mandatory ? "work.statusreports.reviewLateMandatory" : "work.statusreports.reviewLate", {
                   n: r.late_days,
                 })}
               </span>
@@ -918,7 +916,7 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
               <Link to="/e/$key" params={{ key: b.key }} className="font-mono text-accent no-underline hover:underline">
                 {b.key}
               </Link>{" "}
-              {b.application} — <span className="font-semibold">{t("lavoro.statusreports.blocked")}</span> {b.reason}
+              {b.application} — <span className="font-semibold">{t("work.statusreports.blocked")}</span> {b.reason}
             </li>
           ))}
         </ul>
@@ -937,9 +935,9 @@ function ReportBody({ report }: { report: StatusReport }) {
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b-2 border-rule text-left">
-            <th className="label py-1.5 pr-3">{t("lavoro.statusreports.colScope")}</th>
-            <th className="label py-1.5 pr-3">{t("lavoro.statusreports.colStatus")}</th>
-            <th className="label py-1.5">{t("lavoro.statusreports.colNote")}</th>
+            <th className="label py-1.5 pr-3">{t("work.statusreports.colScope")}</th>
+            <th className="label py-1.5 pr-3">{t("work.statusreports.colStatus")}</th>
+            <th className="label py-1.5">{t("work.statusreports.colNote")}</th>
           </tr>
         </thead>
         <tbody>
@@ -981,33 +979,28 @@ function ReportView({ report, refKey, onCompare }: { report: StatusReport; refKe
     onSuccess: () => qc.invalidateQueries({ queryKey: ["status-reports", refKey] }),
   });
   return (
-    <article
-      className="flex flex-col gap-5"
-      aria-label={t("lavoro.statusreports.reportOf", { period: period(report) })}
-    >
+    <article className="flex flex-col gap-5" aria-label={t("work.statusreports.reportOf", { period: period(report) })}>
       <header className="flex flex-col gap-2 border-b-2 border-rule pb-3">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h3 className="m-0 text-[20px] font-bold">
-            {t("lavoro.statusreports.reportOf", { period: period(report) })}
-          </h3>
+          <h3 className="m-0 text-[20px] font-bold">{t("work.statusreports.reportOf", { period: period(report) })}</h3>
           <Rag value={report.overall} />
         </div>
         <p className="m-0 text-[12.5px] text-muted">
           {report.submitted_at
-            ? t("lavoro.statusreports.submittedOn", { date: date(report.submitted_at) })
-            : t("lavoro.statusreports.submitted")}
-          {report.author ? ` ${t("lavoro.statusreports.by", { name: report.author })}` : ""}
+            ? t("work.statusreports.submittedOn", { date: date(report.submitted_at) })
+            : t("work.statusreports.submitted")}
+          {report.author ? ` ${t("work.statusreports.by", { name: report.author })}` : ""}
           {report.acknowledged_at &&
-            ` ${t("lavoro.statusreports.acked", { name: report.acknowledged_by_name ?? "—", date: date(report.acknowledged_at) })}`}
+            ` ${t("work.statusreports.acked", { name: report.acknowledged_by_name ?? "—", date: date(report.acknowledged_at) })}`}
         </p>
         <div className="flex flex-wrap gap-2">
           {report.can_acknowledge && (
             <button className="btn btn-primary" disabled={ack.isPending} onClick={() => ack.mutate()}>
-              {t("lavoro.statusreports.acknowledge")}
+              {t("work.statusreports.acknowledge")}
             </button>
           )}
           <button className="btn" onClick={() => setPrinting(true)}>
-            {t("lavoro.statusreports.print")}
+            {t("work.statusreports.print")}
           </button>
           <a className="btn no-underline" href={reportApi.markdownUrl(report.id)} download>
             {/* i18n-ok: nome del formato */}
@@ -1015,7 +1008,7 @@ function ReportView({ report, refKey, onCompare }: { report: StatusReport; refKe
           </a>
           {report.prev_id && (
             <button className="btn" onClick={onCompare}>
-              {t("lavoro.statusreports.compare")}
+              {t("work.statusreports.compare")}
             </button>
           )}
         </div>
@@ -1056,21 +1049,21 @@ function PrintReport({ report, onDone }: { report: StatusReport; onDone: () => v
     <div className="print-page flex flex-col gap-5">
       <header className="flex flex-col gap-1 border-b-2 border-rule pb-2">
         <span className="font-mono text-[11px] text-muted">
-          {t("lavoro.statusreports.printHeader", { key: report.element_key })}
+          {t("work.statusreports.printHeader", { key: report.element_key })}
         </span>
         <h1 className="m-0 text-[24px] leading-tight font-bold">{report.element_title}</h1>
         <p className="m-0 text-[12px]">
-          {t("lavoro.statusreports.printPeriod", {
+          {t("work.statusreports.printPeriod", {
             period: period(report),
             date: report.submitted_at ? date(report.submitted_at) : "—",
           })}
-          {report.author ? ` ${t("lavoro.statusreports.by", { name: report.author })}` : ""}{" "}
-          {t("lavoro.statusreports.printOverall")} <Rag value={report.overall} />
+          {report.author ? ` ${t("work.statusreports.by", { name: report.author })}` : ""}{" "}
+          {t("work.statusreports.printOverall")} <Rag value={report.overall} />
         </p>
       </header>
       <ReportBody report={report} />
       <footer className="border-t border-hair pt-1 font-mono text-[10px] text-muted">
-        {t("lavoro.statusreports.printFooter", { key: report.element_key, date: fmtDate(new Date()) })}
+        {t("work.statusreports.printFooter", { key: report.element_key, date: fmtDate(new Date()) })}
       </footer>
     </div>,
     root,
@@ -1088,9 +1081,9 @@ function History({
 }) {
   const t = useT();
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.statusreports.history")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.statusreports.history")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
-        {t("lavoro.statusreports.history")}
+        {t("work.statusreports.history")}
       </SectionTitle>
       <ol className="m-0 flex list-none flex-col p-0">
         {items.map((r) => (
@@ -1105,10 +1098,10 @@ function History({
                 <span className="min-w-0 text-[12px] break-words text-muted">
                   {r.author ?? "—"} ·{" "}
                   {r.status === "draft"
-                    ? t("lavoro.statusreports.draftShort")
+                    ? t("work.statusreports.draftShort")
                     : r.acknowledged_at
-                      ? t("lavoro.statusreports.ackedShort")
-                      : t("lavoro.statusreports.ackPending")}
+                      ? t("work.statusreports.ackedShort")
+                      : t("work.statusreports.ackPending")}
                 </span>
               </span>
               <span className="flex items-center gap-2">
@@ -1131,9 +1124,9 @@ function History({
 // Confronto
 
 const TREND: Record<string, { sign: string; cls: string; label: Key }> = {
-  better: { sign: "▲", cls: "text-ok", label: "lavoro.statusreports.trendBetter" },
-  worse: { sign: "▼", cls: "text-danger", label: "lavoro.statusreports.trendWorse" },
-  same: { sign: "=", cls: "text-muted", label: "lavoro.statusreports.trendSame" },
+  better: { sign: "▲", cls: "text-ok", label: "work.statusreports.trendBetter" },
+  worse: { sign: "▼", cls: "text-danger", label: "work.statusreports.trendWorse" },
+  same: { sign: "=", cls: "text-muted", label: "work.statusreports.trendSame" },
 };
 
 function fmtChange(field: string, v: unknown, currency: string): ReactNode {
@@ -1155,24 +1148,24 @@ function CompareView({ id, onClose }: { id: string; onClose: () => void }) {
   const c: Comparison = cmp.data;
   const cur = c.to.data.cost.currency;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("lavoro.statusreports.comparison")}>
+    <section className="flex flex-col gap-3" aria-label={t("work.statusreports.comparison")}>
       <SectionTitle
         aside={
           <button className="text-[12px] text-accent underline" onClick={onClose}>
-            {t("lavoro.statusreports.closeComparison")}
+            {t("work.statusreports.closeComparison")}
           </button>
         }
       >
-        {t("lavoro.statusreports.comparisonRange", { from: period(c.from), to: period(c.to) })}
+        {t("work.statusreports.comparisonRange", { from: period(c.from), to: period(c.to) })}
       </SectionTitle>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
-              <th className="label py-1.5 pr-3">{t("lavoro.statusreports.colItem")}</th>
-              <th className="label py-1.5 pr-3">{t("lavoro.statusreports.colBefore")}</th>
-              <th className="label py-1.5 pr-3">{t("lavoro.statusreports.colNow")}</th>
-              <th className="label py-1.5">{t("lavoro.statusreports.colTrend")}</th>
+              <th className="label py-1.5 pr-3">{t("work.statusreports.colItem")}</th>
+              <th className="label py-1.5 pr-3">{t("work.statusreports.colBefore")}</th>
+              <th className="label py-1.5 pr-3">{t("work.statusreports.colNow")}</th>
+              <th className="label py-1.5">{t("work.statusreports.colTrend")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1196,7 +1189,7 @@ function CompareView({ id, onClose }: { id: string; onClose: () => void }) {
         {[c.from, c.to].map((r) => (
           <div key={r.id} className="flex min-w-0 flex-col gap-2">
             <h4 className="label m-0 border-b border-hair pb-1">
-              {t("lavoro.statusreports.summaryOf", { period: period(r) })}
+              {t("work.statusreports.summaryOf", { period: period(r) })}
             </h4>
             <div className="leading-relaxed">
               <Markdown text={r.sections.summary || "—"} />

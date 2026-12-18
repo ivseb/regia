@@ -25,18 +25,18 @@ function rowsOf(m: C4Model, t: ReturnType<typeof useT>): Row[] {
   const s = m.sources;
   const deps: Row = {
     id: "deps",
-    label: t(m.level === "component" ? "altro.c4g.src.depsComp" : "altro.c4g.src.deps", { count: s.dependencies }),
+    label: t(m.level === "component" ? "c4Guide.src.depsComp" : "c4Guide.src.deps", { count: s.dependencies }),
     count: s.dependencies,
-    zero: t(m.level === "component" ? "altro.c4g.src.zeroDepsComp" : "altro.c4g.src.zeroDeps"),
+    zero: t(m.level === "component" ? "c4Guide.src.zeroDepsComp" : "c4Guide.src.zeroDeps"),
     counts: true,
     action: "link",
     to: "deps",
   };
   const databases: Row = {
     id: "databases",
-    label: t("altro.c4g.src.databases", { count: s.databases }),
+    label: t("c4Guide.src.databases", { count: s.databases }),
     count: s.databases,
-    zero: t("altro.c4g.src.zeroDatabases"),
+    zero: t("c4Guide.src.zeroDatabases"),
     counts: true,
     action: m.level === "container" ? "tech" : undefined,
     to: m.level === "container" ? undefined : "element",
@@ -47,26 +47,26 @@ function rowsOf(m: C4Model, t: ReturnType<typeof useT>): Row[] {
       deps,
       {
         id: "services",
-        label: t("altro.c4g.src.services", { count: s.services }),
+        label: t("c4Guide.src.services", { count: s.services }),
         count: s.services,
-        zero: t("altro.c4g.src.zeroServices"),
+        zero: t("c4Guide.src.zeroServices"),
         counts: true,
         to: "services",
       },
       databases,
       {
         id: "tech",
-        label: t("altro.c4g.src.tech", { count: s.technologies }),
+        label: t("c4Guide.src.tech", { count: s.technologies }),
         count: s.technologies,
-        zero: t("altro.c4g.src.zeroTech"),
+        zero: t("c4Guide.src.zeroTech"),
         counts: false,
         action: "tech",
       },
       {
         id: "assets",
-        label: t("altro.c4g.src.assets", { count: s.assets }),
+        label: t("c4Guide.src.assets", { count: s.assets }),
         count: s.assets,
-        zero: t("altro.c4g.src.zeroAssets"),
+        zero: t("c4Guide.src.zeroAssets"),
         counts: true,
         to: "element",
       },
@@ -75,9 +75,9 @@ function rowsOf(m: C4Model, t: ReturnType<typeof useT>): Row[] {
   return [
     {
       id: "modules",
-      label: t("altro.c4g.src.modules", { count: s.modules }),
+      label: t("c4Guide.src.modules", { count: s.modules }),
       count: s.modules,
-      zero: t("altro.c4g.src.zeroModules"),
+      zero: t("c4Guide.src.zeroModules"),
       counts: true,
       to: "element",
     },
@@ -111,19 +111,19 @@ export function C4Fonti({
     if (r.to === "deps")
       return (
         <Link to="/architettura/dipendenze" className="text-accent underline">
-          {t("altro.c4g.src.goDeps")}
+          {t("c4Guide.src.goDeps")}
         </Link>
       );
     if (r.to === "services")
       return (
         <Link to="/devsecops/ambienti" className="text-accent underline">
-          {t("altro.c4g.src.goServices")}
+          {t("c4Guide.src.goServices")}
         </Link>
       );
     if (r.to === "element" && root)
       return (
         <Link to="/e/$key" params={{ key: root.key }} className="text-accent underline">
-          {t("altro.c4g.src.goElement")}
+          {t("c4Guide.src.goElement")}
         </Link>
       );
     return null;
@@ -135,18 +135,16 @@ export function C4Fonti({
       data-testid="c4-fonti"
     >
       <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2">
-        <span className={`label ${poor ? "text-flag" : ""}`}>{t("altro.c4g.src.title")}</span>
+        <span className={`label ${poor ? "text-flag" : ""}`}>{t("c4Guide.src.title")}</span>
         <span className="text-[12.5px] text-muted">
-          {empty === 0
-            ? t("altro.c4g.src.summaryOk")
-            : t("altro.c4g.src.summary", { count: empty, total: counted.length })}
+          {empty === 0 ? t("c4Guide.src.summaryOk") : t("c4Guide.src.summary", { count: empty, total: counted.length })}
         </span>
       </summary>
       <div className="flex flex-col gap-2 border-t border-hair px-3 py-2">
-        <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.src.intro")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("c4Guide.src.intro")}</p>
         {poor && (
           <p role="status" className="m-0 text-[13px] font-semibold text-flag">
-            {t("altro.c4g.src.poor")}
+            {t("c4Guide.src.poor")}
           </p>
         )}
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -165,7 +163,7 @@ export function C4Fonti({
                 <span className="flex flex-wrap gap-x-3 text-[12.5px]">
                   {canWrite && r.action && (
                     <button className="text-accent underline" onClick={() => onOpen(r.action!)}>
-                      {r.action === "link" ? t("altro.c4g.add.openLink") : t("altro.c4g.add.openTech")}
+                      {r.action === "link" ? t("c4Guide.add.openLink") : t("c4Guide.add.openTech")}
                     </button>
                   )}
                   {goto(r)}
@@ -198,20 +196,20 @@ export function C4Aggiungi({
   return (
     <section
       className="flex flex-col gap-2 border-t border-hair pt-3"
-      aria-label={t("altro.c4g.add.title")}
+      aria-label={t("c4Guide.add.title")}
       id="c4-aggiungi"
     >
-      <span className="label">{t("altro.c4g.add.title")}</span>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.add.help")}</p>
+      <span className="label">{t("c4Guide.add.title")}</span>
+      <p className="m-0 text-[12.5px] text-muted">{t("c4Guide.add.help")}</p>
       {open !== "link" && (
         <button className="btn self-start" onClick={() => onOpen("link")}>
-          {t("altro.c4g.add.openLink")}
+          {t("c4Guide.add.openLink")}
         </button>
       )}
       {open === "link" && <AddLink model={model} onClose={() => onOpen(null)} onChanged={onChanged} />}
       {model.level === "container" && open !== "tech" && (
         <button className="btn self-start" onClick={() => onOpen("tech")}>
-          {t("altro.c4g.add.openTech")}
+          {t("c4Guide.add.openTech")}
         </button>
       )}
       {model.level === "container" && open === "tech" && (
@@ -285,18 +283,18 @@ function AddLink({
   return (
     <form
       className="flex flex-col gap-2 border border-hair p-2"
-      aria-label={t("altro.c4g.link.title")}
+      aria-label={t("c4Guide.link.title")}
       onSubmit={(e) => {
         e.preventDefault();
         setDone(false);
         if (rt && otherId && subjectKey) create.mutate();
       }}
     >
-      <SectionTitle>{t("altro.c4g.link.title")}</SectionTitle>
-      {!subject && !graph.isPending && <p className="m-0 text-[12.5px] text-danger">{t("altro.c4g.link.noRoot")}</p>}
+      <SectionTitle>{t("c4Guide.link.title")}</SectionTitle>
+      {!subject && !graph.isPending && <p className="m-0 text-[12.5px] text-danger">{t("c4Guide.link.noRoot")}</p>}
       {model.level === "component" && modules.length > 0 && (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("altro.c4g.link.subject")}</span>
+          <span className="label">{t("c4Guide.link.subject")}</span>
           <Select className="field" value={subjectKey} onChange={(e) => (setSubjectId(e.target.value), setOtherId(""))}>
             {modules.map((n) => (
               <option key={n.id} value={n.element_id!}>
@@ -307,14 +305,14 @@ function AddLink({
         </label>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("altro.c4g.link.other")}</span>
+        <span className="label">{t("c4Guide.link.other")}</span>
         <Select
           className="field"
-          aria-label={t("altro.c4g.link.other")}
+          aria-label={t("c4Guide.link.other")}
           value={otherId}
           onChange={(e) => (setOtherId(e.target.value), setDone(false))}
         >
-          <option value="">{t("altro.c4g.link.choose")}</option>
+          <option value="">{t("c4Guide.link.choose")}</option>
           {candidates.map((n) => (
             <option key={n.id} value={n.id}>
               {label(n)}
@@ -323,17 +321,17 @@ function AddLink({
         </Select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("altro.c4g.link.dir")}</span>
+        <span className="label">{t("c4Guide.link.dir")}</span>
         <Select className="field" value={dir} onChange={(e) => setDir(e.target.value as "out" | "in")}>
-          <option value="out">{t("altro.c4g.link.dirOut")}</option>
-          <option value="in">{t("altro.c4g.link.dirIn")}</option>
+          <option value="out">{t("c4Guide.link.dirOut")}</option>
+          <option value="in">{t("c4Guide.link.dirIn")}</option>
         </Select>
       </label>
       {typeOpts.length === 0 && subject ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.link.noTypes")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("c4Guide.link.noTypes")}</p>
       ) : (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("altro.c4g.link.type")}</span>
+          <span className="label">{t("c4Guide.link.type")}</span>
           <Select className="field" value={rt?.key ?? ""} onChange={(e) => setTypeKey(e.target.value)}>
             {typeOpts.map((x) => (
               <option key={x.key} value={x.key}>
@@ -345,19 +343,19 @@ function AddLink({
       )}
       {has("protocol") && (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("altro.c4g.link.protocol")}</span>
+          <span className="label">{t("c4Guide.link.protocol")}</span>
           <input className="field" value={protocol} onChange={(e) => setProtocol(e.target.value)} maxLength={60} />
         </label>
       )}
       {has("data") && (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("altro.c4g.link.data")}</span>
+          <span className="label">{t("c4Guide.link.data")}</span>
           <input className="field" value={data} onChange={(e) => setData(e.target.value)} maxLength={120} />
         </label>
       )}
       {rt && subject && other && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("altro.c4g.link.preview", {
+          {t("c4Guide.link.preview", {
             a: dir === "out" ? subject.name : other.name,
             rel: rt.outward_name,
             b: dir === "out" ? other.name : subject.name,
@@ -366,15 +364,15 @@ function AddLink({
       )}
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !rt || !otherId || !subject}>
-          {t("altro.c4g.link.submit")}
+          {t("c4Guide.link.submit")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("altro.c4g.add.close")}
+          {t("c4Guide.add.close")}
         </button>
       </div>
       {done && (
         <p role="status" className="m-0 text-[12.5px]">
-          {t("altro.c4g.link.done")}
+          {t("c4Guide.link.done")}
         </p>
       )}
       <ErrorNote error={create.error} />
@@ -422,24 +420,24 @@ function AddTech({
   return (
     <form
       className="flex flex-col gap-2 border border-hair p-2"
-      aria-label={t("altro.c4g.tech.title")}
+      aria-label={t("c4Guide.tech.title")}
       onSubmit={(e) => {
         e.preventDefault();
         setDone(false);
         if (pick && root) add.mutate();
       }}
     >
-      <SectionTitle>{t("altro.c4g.tech.title")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.tech.help")}</p>
+      <SectionTitle>{t("c4Guide.tech.title")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("c4Guide.tech.help")}</p>
       {loaded && (techs.data?.items.length ?? 0) === 0 ? (
-        <p className="m-0 text-[12.5px]">{t("altro.c4g.tech.empty")}</p>
+        <p className="m-0 text-[12.5px]">{t("c4Guide.tech.empty")}</p>
       ) : loaded && free.length === 0 ? (
-        <p className="m-0 text-[12.5px]">{t("altro.c4g.tech.allUsed")}</p>
+        <p className="m-0 text-[12.5px]">{t("c4Guide.tech.allUsed")}</p>
       ) : (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("altro.c4g.tech.pick")}</span>
+          <span className="label">{t("c4Guide.tech.pick")}</span>
           <Select className="field" value={pick} onChange={(e) => (setPick(e.target.value), setDone(false))}>
-            <option value="">{t("altro.c4g.tech.choose")}</option>
+            <option value="">{t("c4Guide.tech.choose")}</option>
             {free.map((x) => (
               <option key={x.id} value={x.id}>
                 {`${x.name}${x.version ? ` ${x.version}` : ""}${x.category ? ` · ${x.category}` : ""}`}
@@ -451,19 +449,19 @@ function AddTech({
       <div className="flex flex-wrap items-center gap-2">
         {free.length > 0 && (
           <button className="btn btn-primary" disabled={add.isPending || !pick || !root}>
-            {t("altro.c4g.tech.submit")}
+            {t("c4Guide.tech.submit")}
           </button>
         )}
         <Link to="/architettura/razionalizzazione" className="text-[12.5px] text-accent underline">
-          {t("altro.c4g.tech.goCatalog")}
+          {t("c4Guide.tech.goCatalog")}
         </Link>
         <button type="button" className="btn" onClick={onClose}>
-          {t("altro.c4g.add.close")}
+          {t("c4Guide.add.close")}
         </button>
       </div>
       {done && (
         <p role="status" className="m-0 text-[12.5px]">
-          {t("altro.c4g.tech.done")}
+          {t("c4Guide.tech.done")}
         </p>
       )}
       <ErrorNote error={add.error} />

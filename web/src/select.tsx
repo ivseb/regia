@@ -169,7 +169,7 @@ function Core(p: CoreProps) {
   if (p.multiple)
     shown = (
       <span className="text-muted">
-        {ids.length ? tr("altro.select.addAnother") : (p.placeholder ?? tr("altro.select.add"))}
+        {ids.length ? tr("entityPicker.addAnother") : (p.placeholder ?? tr("entityPicker.add"))}
       </span>
     );
   else if (single !== "")
@@ -179,7 +179,7 @@ function Core(p: CoreProps) {
   else
     shown = (
       <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere] text-muted">
-        {none ?? p.placeholder ?? tr("altro.select.choose")}
+        {none ?? p.placeholder ?? tr("entityPicker.choose")}
       </span>
     );
 
@@ -217,7 +217,7 @@ function Core(p: CoreProps) {
                 <button
                   type="button"
                   className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted hover:text-danger max-sm:min-h-11 max-sm:min-w-11"
-                  aria-label={tr("altro.select.remove", { name: labelOf(id) })}
+                  aria-label={tr("entityPicker.remove", { name: labelOf(id) })}
                   onClick={() => remove(id)}
                 >
                   ×
@@ -276,9 +276,9 @@ type Pos = { left: number; width: number; top?: number; bottom?: number; maxHeig
 
 /** I titoli «Recenti», «Attuale» e «Tutti» li crea selectLogic.ts (in italiano, con i test): qui si traducono. */
 function sectionTitle(title: string | undefined): string | undefined {
-  if (title === "Recenti") return tr("altro.select.section.recent");
-  if (title === "Attuale") return tr("altro.select.section.current");
-  if (title === "Tutti") return tr("altro.select.section.all");
+  if (title === "Recenti") return tr("entityPicker.section.recent");
+  if (title === "Attuale") return tr("entityPicker.section.current");
+  if (title === "Tutti") return tr("entityPicker.section.all");
   return title;
 }
 
@@ -341,7 +341,7 @@ function Panel({
   const meOpt: Opt | undefined = meId
     ? {
         value: meId,
-        label: tr("altro.select.meSuffix", { name: meLabels[meId] || me.data?.display_name || tr("altro.select.me") }),
+        label: tr("entityPicker.meSuffix", { name: meLabels[meId] || me.data?.display_name || tr("entityPicker.me") }),
       }
     : undefined;
   // Mentre cambia la ricerca non si mostrano né si possono scegliere
@@ -522,7 +522,7 @@ function Panel({
       onClick={(e) => e.stopPropagation()}
       role={phone ? "dialog" : undefined}
       aria-modal={phone ? true : undefined}
-      aria-label={phone ? (p["aria-label"] ?? p.placeholder ?? tr("altro.select.choice")) : undefined}
+      aria-label={phone ? (p["aria-label"] ?? p.placeholder ?? tr("entityPicker.choice")) : undefined}
       className={
         phone
           ? "fixed inset-0 z-[70] flex flex-col bg-bg text-fg"
@@ -547,23 +547,23 @@ function Panel({
               aria-autocomplete="list"
               aria-activedescendant={active >= 0 ? optId(active) : undefined}
               aria-label={
-                p["aria-label"] ? tr("altro.select.searchOf", { label: p["aria-label"] }) : tr("altro.select.search")
+                p["aria-label"] ? tr("entityPicker.searchOf", { label: p["aria-label"] }) : tr("entityPicker.search")
               }
               autoComplete="off"
               spellCheck={false}
-              placeholder={p.placeholder ?? tr("altro.select.searchPlaceholder")}
+              placeholder={p.placeholder ?? tr("entityPicker.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="min-h-9 w-full min-w-0 flex-1 border-0 bg-field px-2.5 py-2 text-fg placeholder:text-muted focus-visible:outline-offset-[-2px] max-sm:min-h-11"
             />
           ) : (
             <span className="min-w-0 flex-1 px-2 font-semibold [overflow-wrap:anywhere]">
-              {p["aria-label"] ?? p.placeholder ?? tr("altro.select.chooseTitle")}
+              {p["aria-label"] ?? p.placeholder ?? tr("entityPicker.chooseTitle")}
             </span>
           )}
           {phone && (
             <button type="button" className="btn min-h-11" onClick={() => onClose(true)}>
-              {tr("altro.select.close")}
+              {tr("entityPicker.close")}
             </button>
           )}
         </div>
@@ -646,14 +646,14 @@ function Panel({
           ));
         })()}
         {loading && flat.length === 0 && (
-          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.searching")}</div>
+          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("entityPicker.searching")}</div>
         )}
         {noResults && !failed && (
-          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.noResults")}</div>
+          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("entityPicker.noResults")}</div>
         )}
-        {failed && <div className="px-2.5 py-2 text-[12.5px] text-danger">{tr("altro.select.failed")}</div>}
+        {failed && <div className="px-2.5 py-2 text-[12.5px] text-danger">{tr("entityPicker.failed")}</div>}
         {server && !loading && flat.length >= 20 && !query.trim() && (
-          <div className="px-2.5 py-1.5 text-[12px] text-muted">{tr("altro.select.typeToNarrow")}</div>
+          <div className="px-2.5 py-1.5 text-[12px] text-muted">{tr("entityPicker.typeToNarrow")}</div>
         )}
       </div>
       {flat.length > rendered && (
@@ -663,15 +663,15 @@ function Panel({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => showCount(rendered + 80)}
         >
-          {tr("scala.more", { n: flat.length - rendered })}
+          {tr("scale.more", { n: flat.length - rendered })}
         </button>
       )}
       <div role="status" aria-live="polite" className="sr-only">
         {loading
-          ? tr("altro.select.searchingSr")
+          ? tr("entityPicker.searchingSr")
           : noResults
-            ? tr("altro.select.noResults")
-            : tr("altro.select.results", { count: flat.length })}
+            ? tr("entityPicker.noResults")
+            : tr("entityPicker.results", { count: flat.length })}
       </div>
     </div>
   );
@@ -779,7 +779,7 @@ export function OptionSelect(props: OptionSelectProps) {
 }
 
 const WITH_ME: EntityKind[] = ["member"];
-const entityPlaceholder = (kind: EntityKind): string => tr(`altro.select.entity.${kind}` as Key);
+const entityPlaceholder = (kind: EntityKind): string => tr(`entityPicker.entity.${kind}` as Key);
 
 type EntitySelectProps = Omit<Passthrough, "name"> &
   Choice & {

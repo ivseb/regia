@@ -60,20 +60,20 @@ import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } f
 // approvazioni attive dell'organo, presenze, decisioni e verbale.
 
 const MEETING_STATUS: Record<MeetingStatus, Key> = {
-  planned: "lavoro.governance.status.planned",
-  convened: "lavoro.governance.status.convened",
-  held: "lavoro.governance.status.held",
-  minuted: "lavoro.governance.status.minuted",
-  cancelled: "lavoro.governance.status.cancelled",
+  planned: "work.governance.status.planned",
+  convened: "work.governance.status.convened",
+  held: "work.governance.status.held",
+  minuted: "work.governance.status.minuted",
+  cancelled: "work.governance.status.cancelled",
 };
 const STEPS: MeetingStatus[] = ["planned", "convened", "held", "minuted"];
 
 const OUTCOMES: Record<string, Key> = {
-  approved: "lavoro.governance.outcome.approved",
-  approved_with_conditions: "lavoro.governance.outcome.approved_with_conditions",
-  rejected: "lavoro.governance.outcome.rejected",
-  deferred: "lavoro.governance.outcome.deferred",
-  informational: "lavoro.governance.outcome.informational",
+  approved: "work.governance.outcome.approved",
+  approved_with_conditions: "work.governance.outcome.approved_with_conditions",
+  rejected: "work.governance.outcome.rejected",
+  deferred: "work.governance.outcome.deferred",
+  informational: "work.governance.outcome.informational",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -132,12 +132,12 @@ export function Governance() {
   return (
     <>
       <PageHeader
-        path={t("lavoro.governance.path")}
-        title={t("lavoro.governance.title")}
+        path={t("work.governance.path")}
+        title={t("work.governance.title")}
         actions={
           manageable.length > 0 && (
             <button className="btn btn-primary" onClick={() => setCreating((c) => !c)}>
-              {creating ? t("lavoro.governance.close") : t("lavoro.governance.newMeeting")}
+              {creating ? t("work.governance.close") : t("work.governance.newMeeting")}
             </button>
           )
         }
@@ -152,12 +152,12 @@ export function Governance() {
             aside={
               canNew && (
                 <button className="text-[12px] text-accent underline" onClick={() => setEditing("new")}>
-                  {t("lavoro.governance.newBody")}
+                  {t("work.governance.newBody")}
                 </button>
               )
             }
           >
-            {t("lavoro.governance.bodies")}
+            {t("work.governance.bodies")}
           </SectionTitle>
           {canNew && <OrganiDoppi bodies={(bodies.data?.items ?? []).filter((b) => !b.archived)} />}
           {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
@@ -169,10 +169,10 @@ export function Governance() {
                   {b.kind_name.trim().toLowerCase() !== b.name.trim().toLowerCase() && (
                     <span className="text-[12px] text-muted">{b.kind_name}</span>
                   )}
-                  {b.archived && <span className="text-[12px] text-muted">{t("lavoro.governance.archived")}</span>}
+                  {b.archived && <span className="text-[12px] text-muted">{t("work.governance.archived")}</span>}
                   {b.pending > 0 && (
                     <span className="font-mono text-[12px] font-semibold text-accent tabular">
-                      {t("lavoro.governance.pending", { count: b.pending })}
+                      {t("work.governance.pending", { count: b.pending })}
                     </span>
                   )}
                   {(canAdmin || b.can_edit) && (
@@ -180,46 +180,46 @@ export function Governance() {
                       className="ml-auto text-[12px] text-accent underline"
                       onClick={() => setEditing(editing === b ? null : b)}
                     >
-                      {editing === b ? t("lavoro.governance.close") : t("lavoro.governance.edit")}
+                      {editing === b ? t("work.governance.close") : t("work.governance.edit")}
                     </button>
                   )}
                 </div>
                 <OwnerLine area="governance" kind="governance_body" objectKey={b.id} />
                 <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-[12.5px]">
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.chair")}</span> {b.chair ?? "—"}
+                    <span className="text-muted">{t("work.governance.chair")}</span> {b.chair ?? "—"}
                     <Assenza away={b.chair_away} role="chair" />
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.secretary")}</span> {b.secretary ?? "—"}
+                    <span className="text-muted">{t("work.governance.secretary")}</span> {b.secretary ?? "—"}
                     <Assenza away={b.secretary_away} role="secretary" />
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.members")}</span>{" "}
+                    <span className="text-muted">{t("work.governance.members")}</span>{" "}
                     <span className="tabular">
-                      {t("lavoro.governance.membersCount", {
+                      {t("work.governance.membersCount", {
                         total: b.effective.length,
                         voting: b.effective.filter((m) => m.voting).length,
                       })}
                     </span>
                     {b.groups.length > 0 && (
                       <span className="text-muted">
-                        {t("lavoro.governance.groupsList", { groups: b.groups.map((g) => g.name).join(", ") })}
+                        {t("work.governance.groupsList", { groups: b.groups.map((g) => g.name).join(", ") })}
                       </span>
                     )}
                   </span>
                   <MembriAssenti body={b} />
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.quorum")}</span>{" "}
+                    <span className="text-muted">{t("work.governance.quorum")}</span>{" "}
                     <span className="font-mono tabular">{b.quorum_required}</span>
-                    {b.quorum == null && <span className="text-muted">{t("lavoro.governance.majority")}</span>}
+                    {b.quorum == null && <span className="text-muted">{t("work.governance.majority")}</span>}
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.decision")}</span>{" "}
-                    {b.inline_decision ? t("lavoro.governance.decisionInline") : t("lavoro.governance.decisionAfter")}
+                    <span className="text-muted">{t("work.governance.decision")}</span>{" "}
+                    {b.inline_decision ? t("work.governance.decisionInline") : t("work.governance.decisionAfter")}
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.nextMeeting")}</span>{" "}
+                    <span className="text-muted">{t("work.governance.nextMeeting")}</span>{" "}
                     {b.next_meeting ? dayTime(b.next_meeting) : "—"}
                   </span>
                 </div>
@@ -231,7 +231,7 @@ export function Governance() {
                     className="m-0 text-[13px] font-semibold text-ok"
                     data-testid="organo-salvato"
                   >
-                    {t("lavoro.governance.body.saved", { name: b.name })}
+                    {t("work.governance.body.saved", { name: b.name })}
                   </p>
                 )}
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
@@ -253,14 +253,14 @@ export function Governance() {
               onClick={() => setShowArchived(!showArchived)}
               data-testid="organi-mostra-archiviati"
             >
-              {showArchived ? t("organi.archivia.nascondi") : t("organi.archivia.mostra", { count: archivedCount })}
+              {showArchived ? t("bodies.archivia.nascondi") : t("bodies.archivia.mostra", { count: archivedCount })}
             </button>
           )}
         </section>
 
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t("lavoro.governance.upcoming")}</SectionTitle>
-          <MeetingList items={upcomingShown} empty={t("lavoro.governance.noUpcoming")} />
+          <SectionTitle>{t("work.governance.upcoming")}</SectionTitle>
+          <MeetingList items={upcomingShown} empty={t("work.governance.noUpcoming")} />
         </section>
 
         <section className="flex flex-col gap-3">
@@ -269,7 +269,7 @@ export function Governance() {
               <span className="flex items-center gap-1">
                 <button
                   className="btn px-2 py-0.5"
-                  aria-label={t("lavoro.governance.prevMonth")}
+                  aria-label={t("work.governance.prevMonth")}
                   onClick={() => {
                     setTouched(true);
                     setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
@@ -282,7 +282,7 @@ export function Governance() {
                 </span>
                 <button
                   className="btn px-2 py-0.5"
-                  aria-label={t("lavoro.governance.nextMonth")}
+                  aria-label={t("work.governance.nextMonth")}
                   onClick={() => {
                     setTouched(true);
                     setMonth(next);
@@ -293,20 +293,20 @@ export function Governance() {
               </span>
             }
           >
-            {t("lavoro.governance.calendar")}
+            {t("work.governance.calendar")}
           </SectionTitle>
           <MonthGrid month={month} items={meetings.data?.items ?? []} />
           {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
             <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
-              {t("organi.calendario.giaSopra")}
+              {t("bodies.calendario.giaSopra")}
             </p>
           ) : (
             <MeetingList
               items={monthRest}
               empty={
                 nextMeeting
-                  ? t("lavoro.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
-                  : t("lavoro.governance.noMeetings")
+                  ? t("work.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
+                  : t("work.governance.noMeetings")
               }
             />
           )}
@@ -389,7 +389,7 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
               {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
             </span>
             <span className="font-mono text-[12px] text-muted tabular">
-              {t("lavoro.governance.decidedCount", { decided: m.decided, total: m.items })}
+              {t("work.governance.decidedCount", { decided: m.decided, total: m.items })}
             </span>
             <span
               className={`w-24 text-right text-[12px] ${m.status === "minuted" ? "font-semibold" : m.status === "cancelled" ? "text-muted" : "text-accent"}`}
@@ -446,7 +446,7 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.governance.form.body")}</span>
+        <span className="label">{t("work.governance.form.body")}</span>
         <Select className="field" value={body} onChange={(e) => setBody(e.target.value)}>
           {bodies.map((b) => (
             <option key={b.id} value={b.id}>
@@ -456,7 +456,7 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
         </Select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.governance.form.when")}</span>
+        <span className="label">{t("work.governance.form.when")}</span>
         <input
           className="field"
           type="datetime-local"
@@ -466,20 +466,20 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.governance.form.title")}</span>
+        <span className="label">{t("work.governance.form.title")}</span>
         <input
           className="field"
-          placeholder={sel ? t("lavoro.governance.form.titlePh", { name: sel.name }) : ""}
+          placeholder={sel ? t("work.governance.form.titlePh", { name: sel.name }) : ""}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.governance.form.location")}</span>
+        <span className="label">{t("work.governance.form.location")}</span>
         <input className="field" value={location} onChange={(e) => setLocation(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.governance.form.link")}</span>
+        <span className="label">{t("work.governance.form.link")}</span>
         <input
           className="field"
           type="url"
@@ -491,12 +491,12 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
       <label className="flex items-center gap-2 self-end pb-2">
         <input type="checkbox" checked={propose} onChange={(e) => setPropose(e.target.checked)} />
         {sel && sel.pending > 0
-          ? t("lavoro.governance.form.proposePending", { count: sel.pending })
-          : t("lavoro.governance.form.propose")}
+          ? t("work.governance.form.proposePending", { count: sel.pending })
+          : t("work.governance.form.propose")}
       </label>
       <div className="flex gap-2 md:col-span-2">
         <button className="btn btn-primary" disabled={create.isPending || !body || !when}>
-          {t("lavoro.governance.form.schedule")}
+          {t("work.governance.form.schedule")}
         </button>
       </div>
       <div className="md:col-span-2">
@@ -586,8 +586,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.body.name")}{" "}
-            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("work.governance.body.name")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("bodies.form.obbligatorio")}</span>
           </span>
           <input
             id="organo-nome"
@@ -600,14 +600,14 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           />
           {missing === "name" && (
             <span id="organo-nome-err" role="alert" className="text-[12.5px] text-danger">
-              {t("organi.form.nomeManca")}
+              {t("bodies.form.nomeManca")}
             </span>
           )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.body.type")}{" "}
-            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("work.governance.body.type")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("bodies.form.obbligatorio")}</span>
           </span>
           <Select
             id="organo-tipo"
@@ -617,7 +617,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
             aria-describedby={missing === "kind" ? "organo-tipo-err" : undefined}
             onChange={(e) => (setKind(e.target.value), setMissing(null))}
           >
-            <option value="">{t("organi.form.tipoScegli")}</option>
+            <option value="">{t("bodies.form.tipoScegli")}</option>
             {Object.entries(kinds).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -627,12 +627,12 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           </Select>
           {missing === "kind" && (
             <span id="organo-tipo-err" role="alert" className="text-[12.5px] text-danger">
-              {t("organi.form.tipoManca")}
+              {t("bodies.form.tipoManca")}
             </span>
           )}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.body.quorum")}</span>
+          <span className="label">{t("work.governance.body.quorum")}</span>
           <input
             className="field tabular"
             inputMode="numeric"
@@ -642,8 +642,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.chair")}{" "}
-            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("work.governance.chair")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("bodies.form.obbligatorio")}</span>
           </span>
           <EntitySelect
             id="organo-presidente"
@@ -659,12 +659,12 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           />
           {missing === "chair" && (
             <span id="organo-presidente-err" role="alert" className="text-[12.5px] text-danger">
-              {t("organi.form.presidenteManca")}
+              {t("bodies.form.presidenteManca")}
             </span>
           )}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.secretary")}</span>
+          <span className="label">{t("work.governance.secretary")}</span>
           <EntitySelect
             kind="member"
             filter={(o) => !o.requester}
@@ -678,8 +678,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={inline} onChange={(e) => setInline(e.target.checked)} />
         <span className="flex flex-col">
-          <span>{t("lavoro.governance.body.inline")}</span>
-          <span className="text-[12.5px] text-muted">{t("lavoro.governance.body.inlineHint")}</span>
+          <span>{t("work.governance.body.inline")}</span>
+          <span className="text-[12.5px] text-muted">{t("work.governance.body.inlineHint")}</span>
         </span>
       </label>
       <label className="flex items-start gap-2">
@@ -718,13 +718,13 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           data-testid="organo-ratifica"
         />
         <span className="flex flex-col">
-          <span>{t("deroghe.ratifica.setting")}</span>
-          <span className="text-[12.5px] text-muted">{t("deroghe.ratifica.settingHint")}</span>
+          <span>{t("waivers.ratifica.setting")}</span>
+          <span className="text-[12.5px] text-muted">{t("waivers.ratifica.settingHint")}</span>
         </span>
       </label>
       <BookableFields value={agenda} onChange={setAgenda} />
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label pb-1">{t("lavoro.governance.members")}</legend>
+        <legend className="label pb-1">{t("work.governance.members")}</legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((m) => {
             const on = m.id in members || m.id === chair;
@@ -754,7 +754,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
                       disabled={m.id === chair}
                       onChange={(e) => setMembers((s) => ({ ...s, [m.id]: e.target.checked }))}
                     />
-                    {t("lavoro.governance.body.votes")}
+                    {t("work.governance.body.votes")}
                   </label>
                 )}
               </div>
@@ -764,8 +764,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       </fieldset>
       {(catalog?.groups.length ?? 0) > 0 && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="label pb-1">{t("lavoro.governance.body.groups")}</legend>
-          <p className="m-0 pb-1 text-[12.5px] text-muted">{t("lavoro.governance.body.groupsHint")}</p>
+          <legend className="label pb-1">{t("work.governance.body.groups")}</legend>
+          <p className="m-0 pb-1 text-[12.5px] text-muted">{t("work.governance.body.groupsHint")}</p>
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             {catalog?.groups.map((g) => {
               const on = g.id in groups;
@@ -795,7 +795,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
                         checked={groups[g.id] !== false}
                         onChange={(e) => setGroups((s) => ({ ...s, [g.id]: e.target.checked }))}
                       />
-                      {t("lavoro.governance.body.groupVote")}
+                      {t("work.governance.body.groupVote")}
                     </label>
                   )}
                 </div>
@@ -806,7 +806,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       )}
       {body && body.effective.some((m) => m.via_group) && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("lavoro.governance.body.sitting", {
+          {t("work.governance.body.sitting", {
             count: body.effective.length,
             viaGroup: body.effective.filter((m) => m.via_group).length,
           })}
@@ -814,10 +814,10 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       )}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {body ? t("lavoro.governance.body.save") : t("lavoro.governance.body.create")}
+          {body ? t("work.governance.body.save") : t("work.governance.body.create")}
         </button>
         <button type="button" className="btn" onClick={() => onDone()}>
-          {t("lavoro.governance.cancel")}
+          {t("work.governance.cancel")}
         </button>
       </div>
       <ErrorNote error={save.error} />
@@ -869,7 +869,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
   if (!mt.data) return null;
   const m: MeetingMore = mt.data;
   const d = new Date(m.scheduled_at);
-  const when = t("lavoro.governance.when", {
+  const when = t("work.governance.when", {
     date: fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
   });
@@ -881,7 +881,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
   return (
     <>
       <PageHeader
-        path={t("lavoro.governance.meetingPath", { body: m.body.toLowerCase() })}
+        path={t("work.governance.meetingPath", { body: m.body.toLowerCase() })}
         title={m.title.trim() || `${m.body} · ${dayTime(m.scheduled_at).split(" · ")[0]}`}
         actions={
           <MeetingActions
@@ -899,19 +899,19 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
           {m.location && <span className="text-muted">{m.location}</span>}
           {m.link && (
             <a href={m.link} target="_blank" rel="noreferrer noopener" className="text-accent">
-              {t("lavoro.governance.linkText")}
+              {t("work.governance.linkText")}
             </a>
           )}
         </p>
         {m.status === "cancelled" ? (
           <>
-            <span className="font-semibold text-danger">{t("lavoro.governance.canceledTitle")}</span>
+            <span className="font-semibold text-danger">{t("work.governance.canceledTitle")}</span>
             <SedutaAnnullata m={m} />
           </>
         ) : (
           <span
             className="flex max-w-xl flex-col gap-1"
-            aria-label={t("lavoro.governance.statusAria", { status: t(MEETING_STATUS[m.status]) })}
+            aria-label={t("work.governance.statusAria", { status: t(MEETING_STATUS[m.status]) })}
           >
             <span className="flex gap-0.5" aria-hidden="true">
               {STEPS.map((s, i) => (
@@ -934,31 +934,31 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
           >
             <strong>
               {m.status === "minuted" || m.status === "cancelled"
-                ? t("scala.past")
+                ? t("scale.past")
                 : m.can_decide
-                  ? t(officer ? "scala.official" : "scala.asAdmin")
-                  : t(attendee?.voting ? "scala.voter" : "scala.reader")}
+                  ? t(officer ? "scale.official" : "scale.asAdmin")
+                  : t(attendee?.voting ? "scale.voter" : "scale.reader")}
             </strong>
             <div>
-              {t("lavoro.governance.chair")} · {m.chair || t("scala.unspecified")}
-              {m.secretary && "  ·  " + t("lavoro.governance.secretary") + " · " + m.secretary}
+              {t("work.governance.chair")} · {m.chair || t("scale.unspecified")}
+              {m.secretary && "  ·  " + t("work.governance.secretary") + " · " + m.secretary}
             </div>
             {m.status === "held" && (
-              <span>{t("scala.attendance", { count: m.quorum.present, required: m.quorum.required })}</span>
+              <span>{t("scale.attendance", { count: m.quorum.present, required: m.quorum.required })}</span>
             )}
-            {(m.status === "planned" || m.status === "convened") && <span>{t("scala.before")}</span>}
+            {(m.status === "planned" || m.status === "convened") && <span>{t("scale.before")}</span>}
           </section>
         )}
         {cab && (
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
+            <Link to="/change/cab">{t("releases.desk.cab")}</Link>
             {m.can_manage && (m.status === "planned" || m.status === "convened") && (
               <button className="btn" disabled={compose.isPending} onClick={() => compose.mutate()}>
-                {t("rilasci.desk.compose")}
+                {t("releases.desk.compose")}
               </button>
             )}
             {m.status === "held" && !m.quorum.reached && (
-              <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>
+              <span className="text-flag">{t("releases.desk.noQuorum")}</span>
             )}
             <ErrorNote error={compose.error} />
           </div>
@@ -978,13 +978,13 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
             <SectionTitle
               aside={
                 <span className="font-mono text-[12px] text-muted tabular">
-                  {t("lavoro.governance.decidedCount", { decided, total: m.items.length })}
+                  {t("work.governance.decidedCount", { decided, total: m.items.length })}
                 </span>
               }
             >
-              {t("lavoro.governance.agenda")}
+              {t("work.governance.agenda")}
             </SectionTitle>
-            {m.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.governance.noAgenda")}</p>}
+            {m.items.length === 0 && <p className="m-0 text-muted">{t("work.governance.noAgenda")}</p>}
             <RiepilogoConflitti items={m.items} />
             {/* Ordine del giorno composto: i punti stanno raggruppati per scopo. */}
             {(() => {
@@ -1088,24 +1088,22 @@ function AgendaRow({
             {it.amount_cents != null && <span className="font-mono tabular">{moneyExact(it.amount_cents)}</span>}
             {it.score != null && (
               <span className="font-mono text-muted tabular">
-                {t("lavoro.governance.score", { score: fmtScore(it.score) })}
+                {t("work.governance.score", { score: fmtScore(it.score) })}
               </span>
             )}
             {it.is_mandatory && (
               <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">
-                {t("lavoro.governance.mandatory")}
+                {t("work.governance.mandatory")}
               </span>
             )}
-            {it.step_active && !it.outcome && (
-              <span className="text-accent">{t("lavoro.governance.waitingBoard")}</span>
-            )}
-            {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
+            {it.step_active && !it.outcome && <span className="text-accent">{t("work.governance.waitingBoard")}</span>}
+            {it.proposed && <span className="text-muted">{t("work.governance.proposed")}</span>}
             <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
           {/* che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
           {it.ask && (
             <span className="text-[13px] font-semibold" data-testid="punto-domanda">
-              {t("comitato.item.ask", { ask: it.ask })}
+              {t("committee.item.ask", { ask: it.ask })}
             </span>
           )}
           {it.summary && (
@@ -1119,7 +1117,7 @@ function AgendaRow({
             className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}
           >
             {t(esitoScopo(it.purpose, outcome) ?? OUTCOMES[outcome])}
-            {rect && <span className="font-normal"> · {t("comitati.correggi.rettificata")}</span>}
+            {rect && <span className="font-normal"> · {t("committees.correggi.rettificata")}</span>}
           </span>
         ) : (
           m.can_manage &&
@@ -1129,7 +1127,7 @@ function AgendaRow({
               disabled={remove.isPending}
               onClick={() => remove.mutate()}
             >
-              {t("lavoro.governance.remove")}
+              {t("work.governance.remove")}
             </button>
           )
         )}
@@ -1139,10 +1137,10 @@ function AgendaRow({
       <AgendaItemContext it={it} />
       {it.outcome && (it.conditions || it.note) && (
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
-          {it.conditions && <span>{t("lavoro.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
+          {it.conditions && <span>{t("work.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
           {it.note && <Markdown text={it.note} />}
           {it.decided_by && (
-            <span>{t("lavoro.governance.recordedBy", { name: it.decided_by }).replace(/^\s*·\s*/, "")}</span>
+            <span>{t("work.governance.recordedBy", { name: it.decided_by }).replace(/^\s*·\s*/, "")}</span>
           )}
         </div>
       )}
@@ -1192,34 +1190,34 @@ function AgendaRow({
                 disabled={decide.isPending || !m.quorum.reached}
                 onClick={() => attempt("approved")}
               >
-                {t("lavoro.governance.approve")}
+                {t("work.governance.approve")}
               </button>
               <button
                 className="btn py-1.5"
                 disabled={!m.quorum.reached}
                 onClick={() => setMode("approved_with_conditions")}
               >
-                {t("lavoro.governance.withConditions")}
+                {t("work.governance.withConditions")}
               </button>
               <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("deferred")}>
-                {t("lavoro.governance.defer")}
+                {t("work.governance.defer")}
               </button>
               <button
                 className="btn btn-danger py-1.5"
                 disabled={!m.quorum.reached}
                 onClick={() => setMode("rejected")}
               >
-                {t("lavoro.governance.reject")}
+                {t("work.governance.reject")}
               </button>
               <button className="btn py-1.5" disabled={decide.isPending} onClick={() => setMode("informational")}>
-                {t("lavoro.governance.acknowledge")}
+                {t("work.governance.acknowledge")}
               </button>
               {!m.quorum.reached && (
-                <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>
+                <span className="self-center text-[12px] text-danger">{t("work.governance.noQuorum")}</span>
               )}
               {/* «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
               <p className="m-0 basis-full text-[12px] text-muted">
-                {t(it.step_active ? "accordatura2.a.deferExplain" : "accordatura2.a.deferExplainAtti")}
+                {t(it.step_active ? "governance.deferExplain" : "governance.deferExplainMinutes")}
               </p>
             </div>
           ) : (
@@ -1234,8 +1232,8 @@ function AgendaRow({
               <label className="flex flex-col gap-1">
                 <span className="label">
                   {mode === "rejected" || mode === "deferred"
-                    ? t("lavoro.governance.reason")
-                    : t("lavoro.governance.notes")}
+                    ? t("work.governance.reason")
+                    : t("work.governance.notes")}
                 </span>
                 <textarea
                   className="field min-h-14"
@@ -1249,12 +1247,12 @@ function AgendaRow({
                   className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
                   disabled={decide.isPending}
                 >
-                  {t("lavoro.governance.record", {
-                    outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "lavoro.governance.outcome.approved"),
+                  {t("work.governance.record", {
+                    outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "work.governance.outcome.approved"),
                   })}
                 </button>
                 <button type="button" className="btn" onClick={() => setMode(null)}>
-                  {t("lavoro.governance.cancel")}
+                  {t("work.governance.cancel")}
                 </button>
               </div>
             </form>
@@ -1280,9 +1278,9 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
       setAdded(
         d.status === "convened"
           ? (d.notified ?? 0) > 0
-            ? t("comitato.agenda.addedNotified", { count: d.notified ?? 0 })
-            : t("comitato.agenda.addedNobody")
-          : t("comitato.agenda.addedLater"),
+            ? t("committee.agenda.addedNotified", { count: d.notified ?? 0 })
+            : t("committee.agenda.addedNobody")
+          : t("committee.agenda.addedLater"),
       );
       onDone(d);
     },
@@ -1291,7 +1289,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
     <div className="flex flex-col gap-2 pt-2">
       {m.proposals.length > 0 && (
         <>
-          <span className="label text-muted">{t("lavoro.governance.waitingDecision")}</span>
+          <span className="label text-muted">{t("work.governance.waitingDecision")}</span>
           <ul className="m-0 flex list-none flex-col p-0">
             {m.proposals.map((p) => (
               <li key={p.element_id} className="flex items-center gap-3 border-b border-hair py-1.5 text-[13px]">
@@ -1311,7 +1309,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
                   <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span>
                 ) : null}
                 <button className="btn py-1" disabled={add.isPending} onClick={() => add.mutate(p.key)}>
-                  {t("lavoro.governance.add")}
+                  {t("work.governance.add")}
                 </button>
               </li>
             ))}
@@ -1331,14 +1329,14 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
           types={["business_request", "project"]}
           memory="punto-seduta"
           className="field max-w-sm"
-          placeholder={t("selettori.seduta.cerca")}
-          aria-label={t("selettori.seduta.punto")}
+          placeholder={t("selectors.seduta.cerca")}
+          aria-label={t("selectors.seduta.punto")}
           value={ref}
           onChange={setRef}
           data-testid="punto-seduta"
         />
         <button className="btn shrink-0" disabled={add.isPending || !ref.trim()}>
-          {t("lavoro.governance.addItem")}
+          {t("work.governance.addItem")}
         </button>
       </form>
       {added && !add.error && (
@@ -1362,15 +1360,15 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
   const q = m.quorum;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.governance.attendance")}</SectionTitle>
+      <SectionTitle>{t("work.governance.attendance")}</SectionTitle>
       <p className={`m-0 flex items-baseline gap-2 ${q.reached ? "text-ok" : "text-danger"}`}>
         <span className="font-mono text-[22px] font-bold tabular">{q.present}</span>
         <span className="text-[12.5px]">
-          {t("lavoro.governance.quorumLine", {
+          {t("work.governance.quorumLine", {
             count: q.present,
             required: q.required,
             voting: q.voting,
-            status: q.reached ? t("lavoro.governance.quorumReached") : t("lavoro.governance.quorumNot"),
+            status: q.reached ? t("work.governance.quorumReached") : t("work.governance.quorumNot"),
           })}
         </span>
       </p>
@@ -1387,15 +1385,15 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
               <span>{a.name}</span>
               <span className="text-[12px] text-muted">
                 {a.member_id === m.chair_id
-                  ? t("lavoro.governance.roleChair")
+                  ? t("work.governance.roleChair")
                   : a.member_id === m.secretary_id
-                    ? t("lavoro.governance.roleSecretary")
+                    ? t("work.governance.roleSecretary")
                     : ""}
-                {!a.voting ? t("lavoro.governance.noVote") : ""}
+                {!a.voting ? t("work.governance.noVote") : ""}
               </span>
             </label>
             <span className={`text-[12px] ${a.present ? "font-semibold" : "text-muted"}`}>
-              {a.present ? t("lavoro.governance.present") : t("lavoro.governance.absent")}
+              {a.present ? t("work.governance.present") : t("work.governance.absent")}
             </span>
           </li>
         ))}
@@ -1440,16 +1438,14 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
   if (m.status === "minuted") {
     return (
       <section className="flex flex-col gap-2">
-        <SectionTitle
-          aside={<span className="text-[12px] font-semibold">{t("lavoro.governance.minutesApproved")}</span>}
-        >
-          {t("lavoro.governance.minutes")}
+        <SectionTitle aside={<span className="text-[12px] font-semibold">{t("work.governance.minutesApproved")}</span>}>
+          {t("work.governance.minutes")}
         </SectionTitle>
         <div className="text-[13px]">
           <PageMarkdown text={m.minutes ?? ""} compact />
         </div>
         <p className="m-0 border-t border-hair pt-2 text-[12px] text-muted">
-          {t("lavoro.governance.approvedBy", {
+          {t("work.governance.approvedBy", {
             name: m.minutes_approved_by ?? "—",
             date: m.minutes_approved_at ? new Date(m.minutes_approved_at).toLocaleString(loc()) : "—",
           })}
@@ -1465,18 +1461,18 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
-        aside={changedFromDraft && <span className="text-[12px] text-muted">{t("lavoro.governance.draftEdited")}</span>}
+        aside={changedFromDraft && <span className="text-[12px] text-muted">{t("work.governance.draftEdited")}</span>}
       >
-        {t("lavoro.governance.minutes")}
+        {t("work.governance.minutes")}
       </SectionTitle>
       {!editable ? (
         <>
           <p className="m-0 text-[12.5px] text-muted">
             {m.status === "cancelled"
-              ? t("lavoro.governance.minutesCanceled")
+              ? t("work.governance.minutesCanceled")
               : notStarted
-                ? t("accordatura.b.minutes.notStarted")
-                : t("lavoro.governance.minutesDraftInfo")}
+                ? t("governance.minutes.notStarted")
+                : t("work.governance.minutesDraftInfo")}
           </p>
           {m.status !== "cancelled" && !notStarted && (
             <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted">
@@ -1488,7 +1484,7 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
         <>
           <textarea
             className="field min-h-[300px] text-[12.5px] leading-relaxed"
-            aria-label={t("lavoro.governance.minutesAria")}
+            aria-label={t("work.governance.minutesAria")}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -1497,7 +1493,7 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
           />
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
-              {t("lavoro.governance.saveDraft")}
+              {t("work.governance.saveDraft")}
             </button>
             <button
               className="btn"
@@ -1506,11 +1502,11 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
                 setDirty(true);
               }}
             >
-              {t("lavoro.governance.regenerate")}
+              {t("work.governance.regenerate")}
             </button>
             {m.can_approve && !confirming && (
               <button className="btn btn-primary" disabled={approve.isPending} onClick={() => setConfirming(true)}>
-                {t("lavoro.governance.approveMinutes")}
+                {t("work.governance.approveMinutes")}
               </button>
             )}
           </div>
@@ -1536,8 +1532,8 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
           {!m.can_approve && (
             <p className="m-0 text-[12px] text-muted">
               {m.chair
-                ? t("lavoro.governance.chairApprovesNamed", { chair: m.chair })
-                : t("lavoro.governance.chairApproves")}
+                ? t("work.governance.chairApprovesNamed", { chair: m.chair })
+                : t("work.governance.chairApproves")}
             </p>
           )}
           <ErrorNote error={save.error ?? approve.error} />
@@ -1563,10 +1559,10 @@ export function DaRatificare({ bodyId, cab = false }: { bodyId: string; cab?: bo
   return (
     <section
       className="mt-2 flex flex-col gap-1 border-l-2 border-accent pl-3"
-      aria-label={t("deroghe.ratifica.title", { count: items.length })}
+      aria-label={t("waivers.ratifica.title", { count: items.length })}
       data-testid="organo-da-ratificare"
     >
-      <h3 className="m-0 text-[13px] font-semibold">{t("deroghe.ratifica.title", { count: items.length })}</h3>
+      <h3 className="m-0 text-[13px] font-semibold">{t("waivers.ratifica.title", { count: items.length })}</h3>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
         {items.map((it) => (
           <li key={it.element_id} className="flex flex-wrap gap-x-2">
@@ -1582,13 +1578,13 @@ export function DaRatificare({ bodyId, cab = false }: { bodyId: string; cab?: bo
             )}
             <span className="text-muted">
               {it.steps
-                .map((s) => t("deroghe.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) }))
+                .map((s) => t("waivers.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) }))
                 .join("; ")}
             </span>
           </li>
         ))}
       </ul>
-      <p className="m-0 text-[12.5px] text-muted">{t("deroghe.ratifica.hint")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("waivers.ratifica.hint")}</p>
     </section>
   );
 }

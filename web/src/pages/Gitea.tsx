@@ -37,25 +37,25 @@ import { fmtNumber, fmtTime } from "../i18n/format";
 export type GiteaTab = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
 export const GITEA_TABS: GiteaTab[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 const TAB_LABELS: Record<GiteaTab, Key> = {
-  integrazioni: "altro.gitea.tab.integrazioni",
-  repository: "altro.gitea.tab.repository",
-  profili: "altro.gitea.tab.profili",
-  sincronizzazioni: "altro.gitea.tab.sincronizzazioni",
+  integrazioni: "gitea.tab.integrazioni",
+  repository: "gitea.tab.repository",
+  profili: "gitea.tab.profili",
+  sincronizzazioni: "gitea.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/configurazione/integrazioni/gitea";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  running: { label: "altro.gitea.sync.running", tone: "muted" },
-  ok: { label: "altro.gitea.sync.ok", tone: "ok" },
-  partial: { label: "altro.gitea.sync.partial", tone: "flag" },
-  error: { label: "altro.gitea.sync.error", tone: "danger" },
-  rate_limited: { label: "altro.gitea.sync.rate_limited", tone: "flag" },
+  running: { label: "gitea.sync.running", tone: "muted" },
+  ok: { label: "gitea.sync.ok", tone: "ok" },
+  partial: { label: "gitea.sync.partial", tone: "flag" },
+  error: { label: "gitea.sync.error", tone: "danger" },
+  rate_limited: { label: "gitea.sync.rate_limited", tone: "flag" },
 };
 const TRIGGER: Record<GTRun["trigger"], Key> = {
-  schedule: "altro.gitea.trigger.schedule",
-  manual: "altro.gitea.trigger.manual",
-  webhook: "altro.gitea.trigger.webhook",
+  schedule: "gitea.trigger.schedule",
+  manual: "gitea.trigger.manual",
+  webhook: "gitea.trigger.webhook",
 };
 
 type Search = { tab?: GiteaTab; sel?: string; integrazione?: string };
@@ -68,8 +68,8 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("altro.gitea.path")} title="Gitea" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("altro.gitea.needAdmin")}</p>
+        <PageHeader path={t("gitea.path")} title="Gitea" /* i18n-ok: nome del prodotto */ />
+        <p className="px-4 text-muted md:px-7">{t("gitea.needAdmin")}</p>
       </>
     );
   }
@@ -78,12 +78,12 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
   return (
     <>
       <PageHeader
-        path={t("altro.gitea.path")}
+        path={t("gitea.path")}
         title="Gitea" /* i18n-ok: nome del prodotto */
         actions={
           tab === "integrazioni" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
-              {t("altro.gitea.newIntegration")}
+              {t("gitea.newIntegration")}
             </button>
           ) : undefined
         }
@@ -91,7 +91,7 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("altro.gitea.sections")}
+          aria-label={t("gitea.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {GITEA_TABS.map((k) => (
@@ -110,7 +110,7 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
       </TabRail>
       {list.data && !list.data.storing && (
         <p className="mx-4 mt-4 max-w-[760px] border-l-2 border-flag pl-3 text-[13px] md:mx-7">
-          {t("altro.gitea.notStoring")}
+          {t("gitea.notStoring")}
         </p>
       )}
       <ErrorNote error={list.error} />
@@ -120,11 +120,11 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
       {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
-            k="altro.gitea.noIntegrationYet"
+            k="gitea.noIntegrationYet"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
-                  {t("altro.gitea.tab.integrazioni")}
+                  {t("gitea.tab.integrazioni")}
                 </Link>
               ),
             }}
@@ -162,7 +162,7 @@ function IntegrationPicker({
     <div className="flex flex-col gap-4 px-4 py-5 md:px-7">
       {items.length > 1 && (
         <label className="flex max-w-[420px] flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.integration")}</span>
+          <span className="label">{t("gitea.integration")}</span>
           <Select className="field" value={current.id} onChange={(e) => onPick(e.target.value)}>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
@@ -179,7 +179,7 @@ function IntegrationPicker({
 
 function SyncTag({ status }: { status: SyncStatus | null }) {
   const t = useT();
-  if (!status) return <Tag>{t("altro.gitea.neverSynced")}</Tag>;
+  if (!status) return <Tag>{t("gitea.neverSynced")}</Tag>;
   const s = SYNC[status];
   return <Tag tone={s.tone}>{t(s.label)}</Tag>;
 }
@@ -188,8 +188,8 @@ function rateText(
   t: ReturnType<typeof useT>,
   r: { remaining: number; limit: number; reset: string } | null | undefined,
 ) {
-  if (!r) return t("altro.gitea.rateNone");
-  return t("altro.gitea.rate", {
+  if (!r) return t("gitea.rateNone");
+  return t("gitea.rate", {
     remaining: fmtNumber(r.remaining),
     limit: fmtNumber(r.limit),
     time: fmtTime(r.reset, { hour: "2-digit", minute: "2-digit" }),
@@ -228,12 +228,12 @@ function IntegrationsTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.gitea.intro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("gitea.intro")}</p>
         {secret && (
           <CopyBox
-            title={t("altro.gitea.secretTitle")}
+            title={t("gitea.secretTitle")}
             value={secret}
-            note={t("altro.gitea.secretNote")}
+            note={t("gitea.secretNote")}
             onDone={() => setSecret(null)}
           />
         )}
@@ -246,15 +246,13 @@ function IntegrationsTab({
                 onClick={() => onSelect(i.id)}
               >
                 <span className="font-medium hover:underline">{i.name}</span>
-                {!i.active && <Tag>{t("altro.gitea.inactive")}</Tag>}
+                {!i.active && <Tag>{t("gitea.inactive")}</Tag>}
                 <SyncTag status={i.sync.last_status} />
-                {i.repos.suggested > 0 && (
-                  <Tag tone="accent">{t("altro.gitea.toLink", { count: i.repos.suggested })}</Tag>
-                )}
+                {i.repos.suggested > 0 && <Tag tone="accent">{t("gitea.toLink", { count: i.repos.suggested })}</Tag>}
                 <span className="ml-auto text-[12px] text-muted">
                   {i.sync.last_finished_at
-                    ? t("altro.gitea.lastRead", { when: ago(i.sync.last_finished_at) })
-                    : t("altro.gitea.neverRead")}
+                    ? t("gitea.lastRead", { when: ago(i.sync.last_finished_at) })
+                    : t("gitea.neverRead")}
                 </span>
               </button>
               <span
@@ -264,20 +262,20 @@ function IntegrationsTab({
                 {i.config.base_url} · {[...(i.config.owners ?? []), ...(i.config.repositories ?? [])].join(", ")}
               </span>
               <span className="block text-[12px] text-muted tabular">
-                {t("altro.gitea.summary", { confirmed: i.repos.confirmed, total: i.repos.total })}
+                {t("gitea.summary", { confirmed: i.repos.confirmed, total: i.repos.total })}
                 {i.profile_name && (
-                  <> · {t("altro.gitea.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
+                  <> · {t("gitea.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
                 )}
               </span>
             </li>
           ))}
-          {data.items.length === 0 && <li className="py-8 text-muted">{t("altro.gitea.noIntegrations")}</li>}
+          {data.items.length === 0 && <li className="py-8 text-muted">{t("gitea.noIntegrations")}</li>}
         </ul>
         <TokenHelp />
       </div>
       {selected && (
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
-          <SidePanel label={t("altro.gitea.panelLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("gitea.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
               <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
             ) : it ? (
@@ -289,7 +287,7 @@ function IntegrationsTab({
                 onDeleted={() => onSelect(undefined)}
               />
             ) : (
-              <p className="text-muted">{t("altro.gitea.notFound")}</p>
+              <p className="text-muted">{t("gitea.notFound")}</p>
             )}
           </SidePanel>
         </div>
@@ -302,27 +300,24 @@ function TokenHelp() {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("altro.gitea.tokenHelpTitle")}</SectionTitle>
+      <SectionTitle>{t("gitea.tokenHelpTitle")}</SectionTitle>
       <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
         <li>
-          <Trans
-            k="altro.gitea.tokenHelp1"
-            slots={{ add: <span className="font-medium">{t("altro.gitea.tokenAdd")}</span> }}
-          />
+          <Trans k="gitea.tokenHelp1" slots={{ add: <span className="font-medium">{t("gitea.tokenAdd")}</span> }} />
         </li>
         <li>
           <Trans
-            /* i18n-ok: nomi tecnici */ k="altro.gitea.tokenHelp2"
+            /* i18n-ok: nomi tecnici */ k="gitea.tokenHelp2"
             slots={{
               scope: <span className="font-mono text-[12px]">read:repository</span>,
               org: <span className="font-mono text-[12px]">read:organization</span>,
             }}
           />
         </li>
-        <li>{t("altro.gitea.tokenHelp3")}</li>
-        <li>{t("altro.gitea.tokenHelp4")}</li>
+        <li>{t("gitea.tokenHelp3")}</li>
+        <li>{t("gitea.tokenHelp4")}</li>
       </ol>
-      <p className="m-0 text-muted">{t("altro.gitea.tokenHelpGuide")}</p>
+      <p className="m-0 text-muted">{t("gitea.tokenHelpGuide")}</p>
     </section>
   );
 }
@@ -400,9 +395,9 @@ function IntegrationForm({
         save.mutate();
       }}
     >
-      {!it && <SectionTitle>{t("altro.gitea.newIntegration")}</SectionTitle>}
+      {!it && <SectionTitle>{t("gitea.newIntegration")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.name")}</span>
+        <span className="label">{t("gitea.name")}</span>
         <input
           className="field"
           required
@@ -413,7 +408,7 @@ function IntegrationForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.address")}</span>
+        <span className="label">{t("gitea.address")}</span>
         <input
           className="field font-mono"
           required
@@ -421,26 +416,25 @@ function IntegrationForm({
           aria-invalid={bad("base_url")}
           onChange={(e) => setBaseURL(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.gitea.addressHelp")}</span>
+        <span className="text-[12px] text-muted">{t("gitea.addressHelp")}</span>
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("altro.gitea.what")}</legend>
+        <legend className="label mb-1.5 p-0">{t("gitea.what")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="scope" checked={!byRepo} onChange={() => setByRepo(false)} />{" "}
-          {t("altro.gitea.scopeOwners")}
+          {t("gitea.scopeOwners")}
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="scope" checked={byRepo} onChange={() => setByRepo(true)} />{" "}
-          {t("altro.gitea.scopeRepos")}
+          <input type="radio" name="scope" checked={byRepo} onChange={() => setByRepo(true)} /> {t("gitea.scopeRepos")}
         </label>
       </fieldset>
       {!byRepo ? (
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.owners")}</span>
+          <span className="label">{t("gitea.owners")}</span>
           <input
             className="field font-mono"
             required
-            placeholder={t("altro.gitea.ownersPh")}
+            placeholder={t("gitea.ownersPh")}
             value={owners}
             aria-invalid={bad("owners")}
             onChange={(e) => setOwners(e.target.value)}
@@ -448,11 +442,11 @@ function IntegrationForm({
         </label>
       ) : (
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.repos")}</span>
+          <span className="label">{t("gitea.repos")}</span>
           <textarea
             className="field min-h-12 font-mono text-[12px]"
             required
-            placeholder={t("altro.gitea.reposPh")}
+            placeholder={t("gitea.reposPh")}
             value={repos}
             aria-invalid={bad("repositories")}
             onChange={(e) => setRepos(e.target.value)}
@@ -460,27 +454,27 @@ function IntegrationForm({
         </label>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.tokenLabel")}</span>
+        <span className="label">{t("gitea.tokenLabel")}</span>
         <input
           className="field font-mono"
           type="password"
           autoComplete="off"
           required={!it?.has_token}
-          placeholder={it?.has_token ? t("altro.gitea.savedKeep") : t("altro.gitea.tokenPh")}
+          placeholder={it?.has_token ? t("gitea.savedKeep") : t("gitea.tokenPh")}
           value={token}
           aria-invalid={bad("token")}
           onChange={(e) => setToken(e.target.value)}
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.profile")}</span>
+        <span className="label">{t("gitea.profile")}</span>
         <Select
           className="field"
           value={profileID}
           aria-invalid={bad("profile_id")}
           onChange={(e) => setProfileID(e.target.value)}
         >
-          <option value="">{t("altro.gitea.noProfile")}</option>
+          <option value="">{t("gitea.noProfile")}</option>
           {(profiles.data?.items ?? []).map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} (v{p.version})
@@ -489,11 +483,11 @@ function IntegrationForm({
         </Select>
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.gitea.profileHelp"
+            k="gitea.profileHelp"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "profili" }}>
-                  {t("altro.gitea.profileHelpLink")}
+                  {t("gitea.profileHelpLink")}
                 </Link>
               ),
             }}
@@ -502,7 +496,7 @@ function IntegrationForm({
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.interval")}</span>
+          <span className="label">{t("gitea.interval")}</span>
           <input
             className="field tabular"
             type="number"
@@ -514,20 +508,20 @@ function IntegrationForm({
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.verdictCheck")}</span>
+          <span className="label">{t("gitea.verdictCheck")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.gitea.verdictPh")}
+            placeholder={t("gitea.verdictPh")}
             value={verdict}
             onChange={(e) => setVerdict(e.target.value)}
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitea.env")}</span>
+          <span className="label">{t("gitea.env")}</span>
           <input
             className="field font-mono"
-            placeholder={t("ambienti.pubblicata.campo_vuoto")}
-            title={t("ambienti.pubblicata.campo_aiuto")}
+            placeholder={t("environments.pubblicata.campo_vuoto")}
+            title={t("environments.pubblicata.campo_aiuto")}
             value={env}
             aria-invalid={bad("release_environment")}
             onChange={(e) => setEnv(e.target.value)}
@@ -535,18 +529,18 @@ function IntegrationForm({
         </label>
       </div>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("aggiornamenti.robot.authors")}</span>
+        <span className="label">{t("updates.robot.authors")}</span>
         <textarea
           className="field min-h-12 font-mono text-[12px]"
-          placeholder={t("aggiornamenti.robot.authorsPh")}
+          placeholder={t("updates.robot.authorsPh")}
           value={authors}
           aria-invalid={bad("update_authors")}
           onChange={(e) => setAuthors(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("aggiornamenti.robot.authorsHelp")}</span>
+        <span className="text-[12px] text-muted">{t("updates.robot.authorsHelp")}</span>
       </label>
       <details className="flex flex-col gap-3">
-        <summary className="cursor-pointer text-muted">{t("altro.gitea.advanced")}</summary>
+        <summary className="cursor-pointer text-muted">{t("gitea.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex items-start gap-2">
             <input
@@ -557,18 +551,14 @@ function IntegrationForm({
               onChange={(e) => setPriv(e.target.checked)}
             />
             <span>
-              {t("altro.gitea.internalNet")}
+              {t("gitea.internalNet")}
               <span className="block text-[12px] text-muted">
-                {data.dev
-                  ? t("altro.gitea.devMode")
-                  : data.allow_private
-                    ? t("altro.gitea.allowPriv")
-                    : t("altro.gitea.noPriv")}
+                {data.dev ? t("gitea.devMode") : data.allow_private ? t("gitea.allowPriv") : t("gitea.noPriv")}
               </span>
             </span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.gitea.ca")}</span>
+            <span className="label">{t("gitea.ca")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
               placeholder="-----BEGIN CERTIFICATE-----"
@@ -578,12 +568,12 @@ function IntegrationForm({
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.gitea.hook")}</span>
+            <span className="label">{t("gitea.hook")}</span>
             <input
               className="field font-mono"
               type="password"
               autoComplete="off"
-              placeholder={it?.has_webhook_secret ? t("altro.gitea.savedKeep") : t("altro.gitea.hookPh")}
+              placeholder={it?.has_webhook_secret ? t("gitea.savedKeep") : t("gitea.hookPh")}
               value={hook}
               aria-invalid={bad("webhook_secret")}
               onChange={(e) => setHook(e.target.value)}
@@ -591,22 +581,22 @@ function IntegrationForm({
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
-            {t("altro.gitea.archived")}
+            {t("gitea.archived")}
           </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
-        {t("altro.gitea.auth.active")}
+        {t("gitea.auth.active")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {it ? t("altro.gitea.save") : t("altro.gitea.create")}
+          {it ? t("gitea.save") : t("gitea.create")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("altro.gitea.cancel")}
+            {t("gitea.cancel")}
           </button>
         )}
       </div>
@@ -618,30 +608,30 @@ function IntegrationForm({
 function Steps({ it, tested }: { it: GTIntegration; tested: GTTestResult | null }) {
   const t = useT();
   const steps: { done: boolean; label: string; to?: { tab: GiteaTab }; hint: string }[] = [
-    { done: it.has_token, label: t("altro.gitea.step.token"), hint: t("altro.gitea.step.tokenHint") },
-    { done: !!tested?.ok, label: t("altro.gitea.step.tested"), hint: t("altro.gitea.step.testedHint") },
+    { done: it.has_token, label: t("gitea.step.token"), hint: t("gitea.step.tokenHint") },
+    { done: !!tested?.ok, label: t("gitea.step.tested"), hint: t("gitea.step.testedHint") },
     {
       done: it.repos.total > 0,
-      label: t("altro.gitea.step.found"),
+      label: t("gitea.step.found"),
       to: { tab: "repository" },
-      hint: t("altro.gitea.step.foundHint"),
+      hint: t("gitea.step.foundHint"),
     },
     {
       done: it.repos.confirmed > 0,
-      label: t("altro.gitea.step.linked"),
+      label: t("gitea.step.linked"),
       to: { tab: "repository" },
-      hint: t("altro.gitea.step.linkedHint"),
+      hint: t("gitea.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
-      label: t("altro.gitea.step.synced"),
+      label: t("gitea.step.synced"),
       to: { tab: "sincronizzazioni" },
-      hint: t("altro.gitea.step.syncedHint"),
+      hint: t("gitea.step.syncedHint"),
     },
   ];
   const next = steps.findIndex((s) => !s.done);
   return (
-    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("altro.gitea.progress")}>
+    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("gitea.progress")}>
       {steps.map((s, i) => (
         <li key={s.label} className="flex items-baseline gap-2 text-[13px]">
           <span
@@ -709,19 +699,19 @@ function IntegrationPanel({
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{it.name}</h2>
         <span className="text-[12px] text-muted">
-          {t("altro.gitea.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
+          {t("gitea.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
         </span>
       </div>
       <Steps it={it} tested={result} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? t("altro.gitea.testing") : t("altro.gitea.test")}
+          {test.isPending ? t("gitea.testing") : t("gitea.test")}
         </button>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integrazione: it.id }}>
-          {t("altro.gitea.tab.repository")}
+          {t("gitea.tab.repository")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
-          {t("altro.gitea.tab.sincronizzazioni")}
+          {t("gitea.tab.sincronizzazioni")}
         </Link>
       </div>
       {result && (
@@ -744,31 +734,29 @@ function IntegrationPanel({
       )}
       <MutError errors={[test.error, secret.error, del.error]} />
       <dl className="m-0">
-        <KV label={t("altro.gitea.tokenLabelShort")}>
-          {it.has_token ? t("altro.gitea.tokenLine") : t("altro.gitea.tokenMissing")}
-        </KV>
+        <KV label={t("gitea.tokenLabelShort")}>{it.has_token ? t("gitea.tokenLine") : t("gitea.tokenMissing")}</KV>
         <KV label="Webhook">
           <span className="block break-all font-mono text-[12px]">{webhookURL}</span>
           <span className="text-[12px] text-muted">
-            {it.has_webhook_secret ? t("altro.gitea.secretSet") : t("altro.gitea.noSecret")}
+            {it.has_webhook_secret ? t("gitea.secretSet") : t("gitea.noSecret")}
           </span>
         </KV>
-        <KV label={t("altro.gitea.lastReadLabel")}>
+        <KV label={t("gitea.lastReadLabel")}>
           <SyncTag status={it.sync.last_status} /> {it.sync.last_finished_at && dateTime(it.sync.last_finished_at)}
           {it.sync.last_error && <span className="block text-[12px] text-danger">{it.sync.last_error}</span>}
         </KV>
-        <KV label={t("altro.gitea.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("gitea.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <ConfirmButton
-          label={it.has_webhook_secret ? t("altro.gitea.newSecret") : t("altro.gitea.genSecret")}
-          confirm={it.has_webhook_secret ? t("altro.gitea.replaceSecret") : t("altro.gitea.generate")}
+          label={it.has_webhook_secret ? t("gitea.newSecret") : t("gitea.genSecret")}
+          confirm={it.has_webhook_secret ? t("gitea.replaceSecret") : t("gitea.generate")}
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
         <ConfirmButton
-          label={t("altro.gitea.delete")}
-          confirm={t("altro.gitea.deleteIntegration")}
+          label={t("gitea.delete")}
+          confirm={t("gitea.deleteIntegration")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -784,10 +772,10 @@ function IntegrationPanel({
 // ---------------------------------------------------------------------
 
 const PROJECT_STATUS: Record<Repository["status"], { label: Key; tone: "ok" | "accent" | "muted" | "fg" }> = {
-  confirmed: { label: "altro.gitea.status.confirmed", tone: "ok" },
-  suggested: { label: "altro.gitea.status.suggested", tone: "accent" },
-  none: { label: "altro.gitea.status.none", tone: "fg" },
-  ignored: { label: "altro.gitea.status.ignored", tone: "muted" },
+  confirmed: { label: "gitea.status.confirmed", tone: "ok" },
+  suggested: { label: "gitea.status.suggested", tone: "accent" },
+  none: { label: "gitea.status.none", tone: "fg" },
+  ignored: { label: "gitea.status.ignored", tone: "muted" },
 };
 
 function ReposTab({ it }: { it: GTIntegration }) {
@@ -820,14 +808,14 @@ function ReposTab({ it }: { it: GTIntegration }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary py-1.5" disabled={discover.isPending} onClick={() => discover.mutate()}>
-          {discover.isPending ? t("altro.gitea.reading") : t("altro.gitea.discover")}
+          {discover.isPending ? t("gitea.reading") : t("gitea.discover")}
         </button>
         <button
           className="btn py-1.5"
           disabled={accept.isPending || chosen.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("altro.gitea.confirmChosen", { count: chosen.length })}
+          {t("gitea.confirmChosen", { count: chosen.length })}
         </button>
         {suggested.length > 0 && (
           <button
@@ -835,38 +823,38 @@ function ReposTab({ it }: { it: GTIntegration }) {
             className="text-[12px] text-accent underline"
             onClick={() => setChosen(suggested.map((r) => r.id))}
           >
-            {t("altro.gitea.chooseAll")}
+            {t("gitea.chooseAll")}
           </button>
         )}
         <input
           className="field ml-auto w-auto min-w-[140px]"
           type="search"
-          aria-label={t("altro.gitea.searchAria")}
-          placeholder={t("altro.gitea.searchPh")}
+          aria-label={t("gitea.searchAria")}
+          placeholder={t("gitea.searchPh")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <Select
           className="field w-auto"
-          aria-label={t("altro.gitea.filter")}
+          aria-label={t("gitea.filter")}
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
         >
-          <option value="tutti">{t("altro.gitea.f.all")}</option>
-          <option value="suggested">{t("altro.gitea.f.suggested")}</option>
-          <option value="none">{t("altro.gitea.f.none")}</option>
-          <option value="confirmed">{t("altro.gitea.f.confirmed")}</option>
-          <option value="ignored">{t("altro.gitea.f.ignored")}</option>
+          <option value="tutti">{t("gitea.f.all")}</option>
+          <option value="suggested">{t("gitea.f.suggested")}</option>
+          <option value="none">{t("gitea.f.none")}</option>
+          <option value="confirmed">{t("gitea.f.confirmed")}</option>
+          <option value="ignored">{t("gitea.f.ignored")}</option>
         </Select>
       </div>
       {discover.data && (
         <p role="status" className="m-0 text-[13px] text-muted">
-          {t("altro.gitea.discovered", {
+          {t("gitea.discovered", {
             found: discover.data.found,
             new: discover.data.new,
             suggested: discover.data.suggested,
           })}
-          {discover.data.missing > 0 && t("altro.gitea.discoveredMissing", { missing: discover.data.missing })}.
+          {discover.data.missing > 0 && t("gitea.discoveredMissing", { missing: discover.data.missing })}.
         </p>
       )}
       {discover.data?.tag_questions && (
@@ -877,7 +865,7 @@ function ReposTab({ it }: { it: GTIntegration }) {
         />
       )}
       <MutError errors={[discover.error, accept.error, repos.error]} />
-      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.gitea.reposNote")}</p>
+      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("gitea.reposNote")}</p>
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((r) => (
           <RepoRow
@@ -893,7 +881,7 @@ function ReposTab({ it }: { it: GTIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("altro.gitea.noRepos")}</li>}
+        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("gitea.noRepos")}</li>}
       </ul>
     </div>
   );
@@ -933,7 +921,7 @@ function RepoRow({
         {r.status === "suggested" && (
           <input
             type="checkbox"
-            aria-label={t("altro.gitea.choose", { name: r.full_name })}
+            aria-label={t("gitea.choose", { name: r.full_name })}
             checked={checked}
             onChange={(e) => onCheck(e.target.checked)}
           />
@@ -942,22 +930,22 @@ function RepoRow({
           {r.full_name}
         </a>
         <Tag tone={st.tone}>{t(st.label)}</Tag>
-        {r.archived && <Tag>{t("altro.gitea.archivedTag")}</Tag>}
-        {r.missing && <Tag tone="flag">{t("altro.gitea.missingTag")}</Tag>}
+        {r.archived && <Tag>{t("gitea.archivedTag")}</Tag>}
+        {r.missing && <Tag tone="flag">{t("gitea.missingTag")}</Tag>}
         {r.last_error && (
           <Tag tone="danger" title={r.last_error}>
-            {t("altro.gitea.errorTag")}
+            {t("gitea.errorTag")}
           </Tag>
         )}
         <span className="ml-auto text-[12px] text-muted">
-          {r.last_synced_at ? t("altro.gitea.readAgo", { when: ago(r.last_synced_at) }) : ""}
+          {r.last_synced_at ? t("gitea.readAgo", { when: ago(r.last_synced_at) }) : ""}
         </span>
       </div>
       {r.description && <span className="text-[12.5px] text-muted">{r.description}</span>}
       {r.status === "confirmed" && r.application && (
         <span className="text-[13px]">
           <Trans
-            k="altro.gitea.confirmedLine"
+            k="gitea.confirmedLine"
             slots={{
               name: <span className="font-medium">{r.application.name}</span>,
               code: (
@@ -971,7 +959,7 @@ function RepoRow({
       {r.status === "suggested" && r.suggestion && (
         <span className="text-[13px]">
           <Trans
-            k="altro.gitea.suggestionLine"
+            k="gitea.suggestionLine"
             slots={{
               name: <span className="font-medium">{r.suggestion.application.name}</span>,
               score: (
@@ -988,9 +976,9 @@ function RepoRow({
       {r.status !== "confirmed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-            <span className="label">{t("altro.gitea.application")}</span>
+            <span className="label">{t("gitea.application")}</span>
             <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="">{t("altro.gitea.pick")}</option>
+              <option value="">{t("gitea.pick")}</option>
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
@@ -999,7 +987,7 @@ function RepoRow({
             </Select>
           </label>
           <label className="flex min-w-[140px] flex-[1_1_160px] flex-col gap-1">
-            <span className="label">{t("altro.gitea.service")}</span>
+            <span className="label">{t("gitea.service")}</span>
             <input className="field font-mono" value={svc} onChange={(e) => setSvc(e.target.value)} />
           </label>
           <button
@@ -1007,15 +995,15 @@ function RepoRow({
             disabled={!app || map.isPending}
             onClick={() => map.mutate("confirmed")}
           >
-            {t("altro.gitea.link")}
+            {t("gitea.link")}
           </button>
           {r.status !== "ignored" ? (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("ignored")}>
-              {t("altro.gitea.ignore")}
+              {t("gitea.ignore")}
             </button>
           ) : (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("none")}>
-              {t("altro.gitea.resume")}
+              {t("gitea.resume")}
             </button>
           )}
         </div>
@@ -1027,7 +1015,7 @@ function RepoRow({
             disabled={map.isPending}
             onClick={() => map.mutate("none")}
           >
-            {t("altro.gitea.unlink")}
+            {t("gitea.unlink")}
           </button>
         </div>
       )}
@@ -1059,28 +1047,24 @@ function SyncTab({ it }: { it: GTIntegration }) {
   return (
     <div className="flex flex-col gap-5">
       <dl className="m-0 max-w-[760px]">
-        <KV label={t("altro.gitea.state")}>
+        <KV label={t("gitea.state")}>
           <SyncTag status={it.sync.running ? "running" : it.sync.last_status} />{" "}
           {it.sync.last_finished_at && (
-            <span className="text-muted">
-              {t("altro.gitea.lastShort", { when: dateTime(it.sync.last_finished_at) })}
-            </span>
+            <span className="text-muted">{t("gitea.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
           )}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
           )}
         </KV>
-        <KV label={t("altro.gitea.next")}>
+        <KV label={t("gitea.next")}>
           {it.active
             ? it.sync.next_run_at
               ? dateTime(it.sync.next_run_at)
-              : t("altro.gitea.withinMinute")
-            : t("altro.gitea.deactivated")}
+              : t("gitea.withinMinute")
+            : t("gitea.deactivated")}
         </KV>
-        <KV label={t("altro.gitea.intervalLabel")}>
-          {t("altro.gitea.everyMinutes", { count: it.config.interval_minutes })}
-        </KV>
-        <KV label={t("altro.gitea.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("gitea.intervalLabel")}>{t("gitea.everyMinutes", { count: it.config.interval_minutes })}</KV>
+        <KV label={t("gitea.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <button
@@ -1088,11 +1072,11 @@ function SyncTab({ it }: { it: GTIntegration }) {
           disabled={sync.isPending || it.sync.running || !it.active}
           onClick={() => sync.mutate(false)}
         >
-          {t("altro.gitea.syncNow")}
+          {t("gitea.syncNow")}
         </button>
         <ConfirmButton
-          label={t("altro.gitea.rereadAll")}
-          confirm={t("altro.gitea.rereadConfirm")}
+          label={t("gitea.rereadAll")}
+          confirm={t("gitea.rereadConfirm")}
           pending={sync.isPending}
           disabled={it.sync.running || !it.active}
           onConfirm={() => sync.mutate(true)}
@@ -1103,13 +1087,13 @@ function SyncTab({ it }: { it: GTIntegration }) {
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{runs.data?.items.length ?? 0}</span>}
         >
-          {t("altro.gitea.latest")}
+          {t("gitea.latest")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {(runs.data?.items ?? []).map((r) => (
             <RunRow key={r.id} r={r} />
           ))}
-          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("altro.gitea.noRuns")}</li>}
+          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("gitea.noRuns")}</li>}
         </ul>
       </section>
     </div>
@@ -1130,7 +1114,7 @@ function RunRow({ r }: { r: GTRun }) {
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(r.started_at)}</span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {t("altro.gitea.statsLine", {
+        {t("gitea.statsLine", {
           repos: s.repos,
           releases: s.releases,
           sboms: s.sboms,
@@ -1140,7 +1124,7 @@ function RunRow({ r }: { r: GTRun }) {
           requests: s.requests,
           seconds: fmtNumber(s.duration_ms / 1000, { maximumFractionDigits: 1 }),
         })}
-        {s.profile_version ? <> · {t("altro.gitea.profileVersion", { version: s.profile_version })}</> : null}
+        {s.profile_version ? <> · {t("gitea.profileVersion", { version: s.profile_version })}</> : null}
       </span>
       {r.error && <span className="break-words text-[12px] text-danger">{r.error}</span>}
       {notes > 0 && (
@@ -1150,7 +1134,7 @@ function RunRow({ r }: { r: GTRun }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("altro.gitea.hideDetails") : t("altro.gitea.notes", { count: notes })}
+          {open ? t("gitea.hideDetails") : t("gitea.notes", { count: notes })}
         </button>
       )}
       {open && (
@@ -1203,14 +1187,14 @@ function ProfilesTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.gitea.profilesIntro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("gitea.profilesIntro")}</p>
         {(presets.data?.presets ?? []).map((p, i) => (
           <section key={p.key} className="flex max-w-[680px] flex-col gap-2 border-l-2 border-accent pl-3">
             <span className="font-medium">{p.name}</span>
             <span className="text-[12.5px] text-muted">{p.description}</span>
             <div>
               <button className="btn btn-primary py-1.5" disabled={create.isPending} onClick={() => create.mutate(i)}>
-                {t("altro.gitea.createFromPreset")}
+                {t("gitea.createFromPreset")}
               </button>
             </div>
           </section>
@@ -1228,19 +1212,17 @@ function ProfilesTab({
                 <span className="font-mono text-[11.5px] text-muted">{p.key}</span>
                 <Tag tone="fg">v{p.version}</Tag>
                 <span className="ml-auto text-[12px] text-muted">
-                  {p.used_by.length
-                    ? t("altro.gitea.usedBy", { names: p.used_by.join(", ") })
-                    : t("altro.gitea.unused")}
+                  {p.used_by.length ? t("gitea.usedBy", { names: p.used_by.join(", ") }) : t("gitea.unused")}
                 </span>
               </button>
             </li>
           ))}
-          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("altro.gitea.noProfiles")}</li>}
+          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("gitea.noProfiles")}</li>}
         </ul>
         <p className="m-0 max-w-[680px] text-[12.5px] text-muted">
           {/* i18n-ok: nome del file */}
           <Trans
-            k="altro.gitea.assetsHelp"
+            k="gitea.assetsHelp"
             slots={{
               star: <span className="font-mono">*</span>,
               q: <span className="font-mono">?</span>,
@@ -1251,7 +1233,7 @@ function ProfilesTab({
       </div>
       {prof && (
         <div className="flex min-w-0 flex-[1_1_520px]">
-          <SidePanel label={t("altro.gitea.editorLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("gitea.editorLabel")} onClose={() => onSelect(undefined)}>
             <ProfileEditor key={prof.id + prof.version} p={prof} integrations={integrations} />
           </SidePanel>
         </div>
@@ -1302,14 +1284,14 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GTIntegr
         <h2 className="m-0 text-[22px] font-bold">{p.name}</h2>
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.gitea.versionLine"
+            k="gitea.versionLine"
             params={{ version: p.version }}
             slots={{ key: <span className="font-mono">{p.key}</span> }}
           />
         </span>
       </div>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.definition")}</span>
+        <span className="label">{t("gitea.definition")}</span>
         <textarea
           className="field min-h-[280px] font-mono text-[12px] leading-[1.45]"
           spellCheck={false}
@@ -1323,29 +1305,29 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GTIntegr
       </label>
       {!parsed.ok && (
         <p role="alert" className="m-0 text-danger">
-          {t("altro.gitea.invalidJson", { error: parsed.error })}
+          {t("gitea.invalidJson", { error: parsed.error })}
         </p>
       )}
       {problems && problems.length === 0 && (
         <p role="status" className="m-0 text-ok">
-          {t("altro.gitea.valid")}
+          {t("gitea.valid")}
         </p>
       )}
       {problems && problems.length > 0 && (
         <ul role="alert" className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger pl-3 text-[12.5px]">
           {problems.map((x) => (
             <li key={x.path + x.message}>
-              <span className="font-mono">{x.path || t("altro.gitea.profileFallback")}</span>: {x.message}
+              <span className="font-mono">{x.path || t("gitea.profileFallback")}</span>: {x.message}
             </li>
           ))}
         </ul>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitea.versionNote")}</span>
+        <span className="label">{t("gitea.versionNote")}</span>
         <input
           className="field"
           maxLength={500}
-          placeholder={t("altro.gitea.notePh")}
+          placeholder={t("gitea.notePh")}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -1356,13 +1338,13 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GTIntegr
           disabled={!parsed.ok || save.isPending}
           onClick={() => save.mutate()}
         >
-          {dirty ? t("altro.gitea.saveNew") : t("altro.gitea.save")}
+          {dirty ? t("gitea.saveNew") : t("gitea.save")}
         </button>
         <button className="btn py-1.5" disabled={!parsed.ok || validate.isPending} onClick={() => validate.mutate()}>
-          {t("altro.gitea.validate")}
+          {t("gitea.validate")}
         </button>
         <a className="btn py-1.5 no-underline" href={githubApi.exportURL(p.id)} download>
-          {t("altro.gitea.export")}
+          {t("gitea.export")}
         </a>
       </div>
       <MutError errors={[save.error, validate.error]} />
@@ -1386,16 +1368,16 @@ function PreviewBox({ integrations, definition }: { integrations: GTIntegration[
     if (!proj && options.length) setProj((options.find((r) => r.status === "confirmed") ?? options[0]).full_name);
   }, [proj, options]);
   if (!integrations.length) {
-    return <p className="m-0 text-[12.5px] text-muted">{t("altro.gitea.needIntegration")}</p>;
+    return <p className="m-0 text-[12.5px] text-muted">{t("gitea.needIntegration")}</p>;
   }
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("altro.gitea.tryTitle")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.gitea.tryHelp")}</p>
+      <SectionTitle>{t("gitea.tryTitle")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("gitea.tryHelp")}</p>
       <div className="flex flex-wrap items-end gap-2">
         {integrations.length > 1 && (
           <label className="flex min-w-[160px] flex-1 flex-col gap-1">
-            <span className="label">{t("altro.gitea.integration")}</span>
+            <span className="label">{t("gitea.integration")}</span>
             <Select
               className="field"
               value={integ}
@@ -1413,7 +1395,7 @@ function PreviewBox({ integrations, definition }: { integrations: GTIntegration[
           </label>
         )}
         <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-          <span className="label">{t("altro.gitea.repo")}</span>
+          <span className="label">{t("gitea.repo")}</span>
           <Select className="field" value={proj} onChange={(e) => setProj(e.target.value)}>
             {options.map((r) => (
               <option key={r.id} value={r.full_name}>
@@ -1423,10 +1405,10 @@ function PreviewBox({ integrations, definition }: { integrations: GTIntegration[
           </Select>
         </label>
         <label className="flex min-w-[110px] flex-1 flex-col gap-1">
-          <span className="label">{t("altro.gitea.tag")}</span>
+          <span className="label">{t("gitea.tag")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.gitea.tagPh")}
+            placeholder={t("gitea.tagPh")}
             value={tag}
             onChange={(e) => setTag(e.target.value)}
           />
@@ -1436,7 +1418,7 @@ function PreviewBox({ integrations, definition }: { integrations: GTIntegration[
           disabled={!proj || !definition || run.isPending}
           onClick={() => run.mutate()}
         >
-          {run.isPending ? t("altro.gitea.tryReading") : t("altro.gitea.try")}
+          {run.isPending ? t("gitea.tryReading") : t("gitea.try")}
         </button>
       </div>
       <MutError errors={[run.error]} />
@@ -1453,11 +1435,11 @@ function PreviewResult({ p }: { p: Preview }) {
     <div className="flex flex-col gap-3 border-l-2 border-accent pl-3">
       <span className="text-[12px] text-muted">
         <Trans
-          k="altro.gitea.headline"
+          k="gitea.headline"
           params={{ repository: p.repository, profile: p.profile, requests: p.requests }}
           slots={{
             service: <span className="font-mono">{p.service.name}</span>,
-            app: p.service.application ? t("altro.gitea.appPart", { name: p.service.application }) : "",
+            app: p.service.application ? t("gitea.appPart", { name: p.service.application }) : "",
           }}
         />
       </span>
@@ -1465,7 +1447,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k={r.environment ? "altro.gitea.releaseLine" : "ambienti.pubblicata.connettore"}
+              k={r.environment ? "gitea.releaseLine" : "environments.pubblicata.connettore"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{
                 tag: <span className="font-mono">{p.release_tag}</span>,
@@ -1473,12 +1455,10 @@ function PreviewResult({ p }: { p: Preview }) {
               }}
             />
           </KV>
-          <KV label={t("altro.gitea.source")}>
-            {p.assets_read.length ? p.assets_read.join(", ") : t("altro.gitea.noFile")}
+          <KV label={t("gitea.source")}>
+            {p.assets_read.length ? p.assets_read.join(", ") : t("gitea.noFile")}
             {p.assets.length > 0 && (
-              <span className="block text-[12px] text-muted">
-                {t("altro.gitea.present", { names: p.assets.join(", ") })}
-              </span>
+              <span className="block text-[12px] text-muted">{t("gitea.present", { names: p.assets.join(", ") })}</span>
             )}
           </KV>
           {r.commit && (
@@ -1486,13 +1466,11 @@ function PreviewResult({ p }: { p: Preview }) {
               <span className="font-mono text-[12px]">{r.commit.slice(0, 12)}</span>
             </KV>
           )}
-          <KV label={t("altro.gitea.who")}>
-            {r.requested_by ? t("altro.gitea.publishedBy", { name: r.requested_by }) : "—"}
-          </KV>
+          <KV label={t("gitea.who")}>{r.requested_by ? t("gitea.publishedBy", { name: r.requested_by }) : "—"}</KV>
           {cves && (
-            <KV label={t("altro.gitea.cves")}>
+            <KV label={t("gitea.cves")}>
               <span className="tabular">
-                {t("altro.gitea.cveLine", {
+                {t("gitea.cveLine", {
                   critical: cves.critical,
                   fixableCritical: cves.fixable_critical,
                   high: cves.high,
@@ -1504,7 +1482,7 @@ function PreviewResult({ p }: { p: Preview }) {
             </KV>
           )}
           {p.vulnerabilities && p.vulnerabilities.sample.length > 0 && (
-            <KV label={t("altro.gitea.topVulns")}>
+            <KV label={t("gitea.topVulns")}>
               <span className="flex flex-col gap-0.5 text-[12.5px]">
                 {p.vulnerabilities.sample.slice(0, 5).map((v) => (
                   <span key={v.id + v.package}>
@@ -1515,16 +1493,16 @@ function PreviewResult({ p }: { p: Preview }) {
               </span>
             </KV>
           )}
-          {p.sbom && <KV label="SBOM">{t("altro.gitea.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>}
+          {p.sbom && <KV label="SBOM">{t("gitea.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>}
         </dl>
       ) : (
-        <span className="text-muted">{t("altro.gitea.noRelease")}</span>
+        <span className="text-muted">{t("gitea.noRelease")}</span>
       )}
       {p.check_run && (
         <div className="flex flex-col gap-1 text-[13px]">
           <span>
             <Trans
-              k="altro.gitea.pipelineOn"
+              k="gitea.pipelineOn"
               slots={{
                 ref: <span className="font-mono text-[12px]">{p.check_run.ref}</span>,
                 commit: <span className="font-mono text-[12px]">{p.check_run.commit.slice(0, 12)}</span>,

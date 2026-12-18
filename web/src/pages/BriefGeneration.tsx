@@ -104,17 +104,17 @@ export function GenerationProgress({ stage, cancel }: { stage: Stage; cancel: ()
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-accent bg-sel p-3" data-testid="brief-progress">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong role="status">{t(`lavoro.br.gen.${stage}`)}</strong>
+        <strong role="status">{t(`work.br.gen.${stage}`)}</strong>
         <AiMark busy />
         <span className="tabular-nums" role="timer">
-          {t("lavoro.br.gen.elapsed", { n: elapsed })}
+          {t("work.br.gen.elapsed", { n: elapsed })}
         </span>
       </div>
-      <progress className="w-full" aria-label={t(`lavoro.br.gen.${stage}`)} />
+      <progress className="w-full" aria-label={t(`work.br.gen.${stage}`)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted">{t(elapsed >= 30 ? "lavoro.br.gen.slow" : "lavoro.br.gen.wait")}</span>
+        <span className="text-muted">{t(elapsed >= 30 ? "work.br.gen.slow" : "work.br.gen.wait")}</span>
         <button className="btn touch-44" type="button" onClick={cancel}>
-          {t("lavoro.br.gen.cancel")}
+          {t("work.br.gen.cancel")}
         </button>
       </div>
     </div>

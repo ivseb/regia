@@ -25,7 +25,7 @@
 ## Frontend
 - `web/src/versions.tsx`: `VersionFlow` (passi, date, regola per fase, anteprima, conferma), `VersionLifecycle` (stato con date), `VigoreDates` (cambio date). Non conosce i processi: riceve `loadPreview` e `publish`. L'adattatore dei processi è `ProcessPublishFlow` in `pages/Processes.tsx`.
 - Guide: `pages/ProcessGuides.tsx` (pagina del processo), `pages/RequestPathVersions.tsx` (pannello del percorso: «Guida di questa fase» e avviso sobrio).
-- Testi: area `configurazione-versioni.ts` (chiavi `configurazione.versioni.*`), anche quelli del percorso.
+- Testi: area `settings-versions.ts` (chiavi `settings.versioni.*`), anche quelli del percorso.
 
 ## Agganciare gli altri moduli
 Questionari, scorecard, politiche di approvazione, matrici SLA, politiche della pipeline, regole, cataloghi di requisiti, budget:

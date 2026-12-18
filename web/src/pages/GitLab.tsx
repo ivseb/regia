@@ -36,25 +36,25 @@ import { fmtNumber, fmtTime } from "../i18n/format";
 export type GitLabTab = "integrazioni" | "progetti" | "profili" | "sincronizzazioni";
 export const GITLAB_TABS: GitLabTab[] = ["integrazioni", "progetti", "profili", "sincronizzazioni"];
 const TAB_LABELS: Record<GitLabTab, Key> = {
-  integrazioni: "altro.gitlab.tab.integrazioni",
-  progetti: "altro.gitlab.tab.progetti",
-  profili: "altro.gitlab.tab.profili",
-  sincronizzazioni: "altro.gitlab.tab.sincronizzazioni",
+  integrazioni: "gitlab.tab.integrazioni",
+  progetti: "gitlab.tab.progetti",
+  profili: "gitlab.tab.profili",
+  sincronizzazioni: "gitlab.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/configurazione/integrazioni/gitlab";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  running: { label: "altro.gitlab.sync.running", tone: "muted" },
-  ok: { label: "altro.gitlab.sync.ok", tone: "ok" },
-  partial: { label: "altro.gitlab.sync.partial", tone: "flag" },
-  error: { label: "altro.gitlab.sync.error", tone: "danger" },
-  rate_limited: { label: "altro.gitlab.sync.rate_limited", tone: "flag" },
+  running: { label: "gitlab.sync.running", tone: "muted" },
+  ok: { label: "gitlab.sync.ok", tone: "ok" },
+  partial: { label: "gitlab.sync.partial", tone: "flag" },
+  error: { label: "gitlab.sync.error", tone: "danger" },
+  rate_limited: { label: "gitlab.sync.rate_limited", tone: "flag" },
 };
 const TRIGGER: Record<GLRun["trigger"], Key> = {
-  schedule: "altro.gitlab.trigger.schedule",
-  manual: "altro.gitlab.trigger.manual",
-  webhook: "altro.gitlab.trigger.webhook",
+  schedule: "gitlab.trigger.schedule",
+  manual: "gitlab.trigger.manual",
+  webhook: "gitlab.trigger.webhook",
 };
 
 type Search = { tab?: GitLabTab; sel?: string; integrazione?: string };
@@ -67,8 +67,8 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("altro.gitlab.path")} title="GitLab" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("altro.gitlab.needAdmin")}</p>
+        <PageHeader path={t("gitlab.path")} title="GitLab" /* i18n-ok: nome del prodotto */ />
+        <p className="px-4 text-muted md:px-7">{t("gitlab.needAdmin")}</p>
       </>
     );
   }
@@ -77,12 +77,12 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
   return (
     <>
       <PageHeader
-        path={t("altro.gitlab.path")}
+        path={t("gitlab.path")}
         title="GitLab" /* i18n-ok: nome del prodotto */
         actions={
           tab === "integrazioni" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
-              {t("altro.gitlab.newIntegration")}
+              {t("gitlab.newIntegration")}
             </button>
           ) : undefined
         }
@@ -90,7 +90,7 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("altro.gitlab.sections")}
+          aria-label={t("gitlab.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {GITLAB_TABS.map((k) => (
@@ -109,7 +109,7 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
       </TabRail>
       {list.data && !list.data.storing && (
         <p className="mx-4 mt-4 max-w-[760px] border-l-2 border-flag pl-3 text-[13px] md:mx-7">
-          {t("altro.gitlab.notStoring")}
+          {t("gitlab.notStoring")}
         </p>
       )}
       <ErrorNote error={list.error} />
@@ -119,11 +119,11 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
       {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
-            k="altro.gitlab.noIntegrationYet"
+            k="gitlab.noIntegrationYet"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
-                  {t("altro.gitlab.tab.integrazioni")}
+                  {t("gitlab.tab.integrazioni")}
                 </Link>
               ),
             }}
@@ -161,7 +161,7 @@ function IntegrationPicker({
     <div className="flex flex-col gap-4 px-4 py-5 md:px-7">
       {items.length > 1 && (
         <label className="flex max-w-[420px] flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.integration")}</span>
+          <span className="label">{t("gitlab.integration")}</span>
           <Select className="field" value={current.id} onChange={(e) => onPick(e.target.value)}>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
@@ -178,7 +178,7 @@ function IntegrationPicker({
 
 function SyncTag({ status }: { status: SyncStatus | null }) {
   const t = useT();
-  if (!status) return <Tag>{t("altro.gitlab.neverSynced")}</Tag>;
+  if (!status) return <Tag>{t("gitlab.neverSynced")}</Tag>;
   const s = SYNC[status];
   return <Tag tone={s.tone}>{t(s.label)}</Tag>;
 }
@@ -187,8 +187,8 @@ function rateText(
   t: ReturnType<typeof useT>,
   r: { remaining: number; limit: number; reset: string } | null | undefined,
 ) {
-  if (!r) return t("altro.gitlab.rateNone");
-  return t("altro.gitlab.rate", {
+  if (!r) return t("gitlab.rateNone");
+  return t("gitlab.rate", {
     remaining: fmtNumber(r.remaining),
     limit: fmtNumber(r.limit),
     time: fmtTime(r.reset, { hour: "2-digit", minute: "2-digit" }),
@@ -227,12 +227,12 @@ function IntegrationsTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.gitlab.intro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("gitlab.intro")}</p>
         {secret && (
           <CopyBox
-            title={t("altro.gitlab.secretTitle")}
+            title={t("gitlab.secretTitle")}
             value={secret}
-            note={t("altro.gitlab.secretNote")}
+            note={t("gitlab.secretNote")}
             onDone={() => setSecret(null)}
           />
         )}
@@ -245,15 +245,15 @@ function IntegrationsTab({
                 onClick={() => onSelect(i.id)}
               >
                 <span className="font-medium hover:underline">{i.name}</span>
-                {!i.active && <Tag>{t("altro.gitlab.inactive")}</Tag>}
+                {!i.active && <Tag>{t("gitlab.inactive")}</Tag>}
                 <SyncTag status={i.sync.last_status} />
                 {i.projects.suggested > 0 && (
-                  <Tag tone="accent">{t("altro.gitlab.toLink", { count: i.projects.suggested })}</Tag>
+                  <Tag tone="accent">{t("gitlab.toLink", { count: i.projects.suggested })}</Tag>
                 )}
                 <span className="ml-auto text-[12px] text-muted">
                   {i.sync.last_finished_at
-                    ? t("altro.gitlab.lastRead", { when: ago(i.sync.last_finished_at) })
-                    : t("altro.gitlab.neverRead")}
+                    ? t("gitlab.lastRead", { when: ago(i.sync.last_finished_at) })
+                    : t("gitlab.neverRead")}
                 </span>
               </button>
               <span
@@ -263,20 +263,20 @@ function IntegrationsTab({
                 {i.config.base_url} · {[...(i.config.groups ?? []), ...(i.config.projects ?? [])].join(", ")}
               </span>
               <span className="block text-[12px] text-muted tabular">
-                {t("altro.gitlab.summary", { confirmed: i.projects.confirmed, total: i.projects.total })}
+                {t("gitlab.summary", { confirmed: i.projects.confirmed, total: i.projects.total })}
                 {i.profile_name && (
-                  <> · {t("altro.gitlab.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
+                  <> · {t("gitlab.profileOf", { name: i.profile_name, version: i.profile_version ?? "" })}</>
                 )}
               </span>
             </li>
           ))}
-          {data.items.length === 0 && <li className="py-8 text-muted">{t("altro.gitlab.noIntegrations")}</li>}
+          {data.items.length === 0 && <li className="py-8 text-muted">{t("gitlab.noIntegrations")}</li>}
         </ul>
         <TokenHelp />
       </div>
       {selected && (
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
-          <SidePanel label={t("altro.gitlab.panelLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("gitlab.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
               <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
             ) : it ? (
@@ -288,7 +288,7 @@ function IntegrationsTab({
                 onDeleted={() => onSelect(undefined)}
               />
             ) : (
-              <p className="text-muted">{t("altro.gitlab.notFound")}</p>
+              <p className="text-muted">{t("gitlab.notFound")}</p>
             )}
           </SidePanel>
         </div>
@@ -301,27 +301,24 @@ function TokenHelp() {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("altro.gitlab.tokenHelpTitle")}</SectionTitle>
+      <SectionTitle>{t("gitlab.tokenHelpTitle")}</SectionTitle>
       <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
         <li>
-          <Trans
-            k="altro.gitlab.tokenHelp1"
-            slots={{ add: <span className="font-medium">{t("altro.gitlab.tokenAdd")}</span> }}
-          />
+          <Trans k="gitlab.tokenHelp1" slots={{ add: <span className="font-medium">{t("gitlab.tokenAdd")}</span> }} />
         </li>
         <li>
           <Trans
-            /* i18n-ok: nomi tecnici */ k="altro.gitlab.tokenHelp2"
+            /* i18n-ok: nomi tecnici */ k="gitlab.tokenHelp2"
             slots={{
               role: <span className="font-mono text-[12px]">Reporter</span>,
               scope: <span className="font-mono text-[12px]">read_api</span>,
             }}
           />
         </li>
-        <li>{t("altro.gitlab.tokenHelp3")}</li>
-        <li>{t("altro.gitlab.tokenHelp4")}</li>
+        <li>{t("gitlab.tokenHelp3")}</li>
+        <li>{t("gitlab.tokenHelp4")}</li>
       </ol>
-      <p className="m-0 text-muted">{t("altro.gitlab.tokenHelpGuide")}</p>
+      <p className="m-0 text-muted">{t("gitlab.tokenHelpGuide")}</p>
     </section>
   );
 }
@@ -399,9 +396,9 @@ function IntegrationForm({
         save.mutate();
       }}
     >
-      {!it && <SectionTitle>{t("altro.gitlab.newIntegration")}</SectionTitle>}
+      {!it && <SectionTitle>{t("gitlab.newIntegration")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.name")}</span>
+        <span className="label">{t("gitlab.name")}</span>
         <input
           className="field"
           required
@@ -412,7 +409,7 @@ function IntegrationForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.address")}</span>
+        <span className="label">{t("gitlab.address")}</span>
         <input
           className="field font-mono"
           required
@@ -420,26 +417,26 @@ function IntegrationForm({
           aria-invalid={bad("base_url")}
           onChange={(e) => setBaseURL(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.gitlab.addressHelp")}</span>
+        <span className="text-[12px] text-muted">{t("gitlab.addressHelp")}</span>
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("altro.gitlab.what")}</legend>
+        <legend className="label mb-1.5 p-0">{t("gitlab.what")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="scope" checked={!byProject} onChange={() => setByProject(false)} />{" "}
-          {t("altro.gitlab.scopeGroups")}
+          {t("gitlab.scopeGroups")}
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="scope" checked={byProject} onChange={() => setByProject(true)} />{" "}
-          {t("altro.gitlab.scopeProjects")}
+          {t("gitlab.scopeProjects")}
         </label>
       </fieldset>
       {!byProject ? (
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.groups")}</span>
+          <span className="label">{t("gitlab.groups")}</span>
           <input
             className="field font-mono"
             required
-            placeholder={t("altro.gitlab.groupsPh")}
+            placeholder={t("gitlab.groupsPh")}
             value={groups}
             aria-invalid={bad("groups")}
             onChange={(e) => setGroups(e.target.value)}
@@ -447,11 +444,11 @@ function IntegrationForm({
         </label>
       ) : (
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.projects")}</span>
+          <span className="label">{t("gitlab.projects")}</span>
           <textarea
             className="field min-h-12 font-mono text-[12px]"
             required
-            placeholder={t("altro.gitlab.projectsPh")}
+            placeholder={t("gitlab.projectsPh")}
             value={projects}
             aria-invalid={bad("projects")}
             onChange={(e) => setProjects(e.target.value)}
@@ -459,27 +456,27 @@ function IntegrationForm({
         </label>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.tokenLabel")}</span>
+        <span className="label">{t("gitlab.tokenLabel")}</span>
         <input
           className="field font-mono"
           type="password"
           autoComplete="off"
           required={!it?.has_token}
-          placeholder={it?.has_token ? t("altro.gitlab.savedKeep") : "glpat-…"}
+          placeholder={it?.has_token ? t("gitlab.savedKeep") : "glpat-…"}
           value={token}
           aria-invalid={bad("token")}
           onChange={(e) => setToken(e.target.value)}
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.profile")}</span>
+        <span className="label">{t("gitlab.profile")}</span>
         <Select
           className="field"
           value={profileID}
           aria-invalid={bad("profile_id")}
           onChange={(e) => setProfileID(e.target.value)}
         >
-          <option value="">{t("altro.gitlab.noProfile")}</option>
+          <option value="">{t("gitlab.noProfile")}</option>
           {(profiles.data?.items ?? []).map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} (v{p.version})
@@ -488,11 +485,11 @@ function IntegrationForm({
         </Select>
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.gitlab.profileHelp"
+            k="gitlab.profileHelp"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "profili" }}>
-                  {t("altro.gitlab.profileHelpLink")}
+                  {t("gitlab.profileHelpLink")}
                 </Link>
               ),
             }}
@@ -501,7 +498,7 @@ function IntegrationForm({
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.interval")}</span>
+          <span className="label">{t("gitlab.interval")}</span>
           <input
             className="field tabular"
             type="number"
@@ -513,20 +510,20 @@ function IntegrationForm({
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.verdictJob")}</span>
+          <span className="label">{t("gitlab.verdictJob")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.gitlab.verdictPh")}
+            placeholder={t("gitlab.verdictPh")}
             value={verdict}
             onChange={(e) => setVerdict(e.target.value)}
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.gitlab.env")}</span>
+          <span className="label">{t("gitlab.env")}</span>
           <input
             className="field font-mono"
-            placeholder={t("ambienti.pubblicata.campo_vuoto")}
-            title={t("ambienti.pubblicata.campo_aiuto")}
+            placeholder={t("environments.pubblicata.campo_vuoto")}
+            title={t("environments.pubblicata.campo_aiuto")}
             value={env}
             aria-invalid={bad("release_environment")}
             onChange={(e) => setEnv(e.target.value)}
@@ -534,18 +531,18 @@ function IntegrationForm({
         </label>
       </div>
       <details className="flex flex-col gap-3">
-        <summary className="cursor-pointer text-muted">{t("altro.gitlab.advanced")}</summary>
+        <summary className="cursor-pointer text-muted">{t("gitlab.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.gitlab.jobs")}</span>
+            <span className="label">{t("gitlab.jobs")}</span>
             <input
               className="field font-mono"
-              placeholder={t("altro.gitlab.jobsPh")}
+              placeholder={t("gitlab.jobsPh")}
               value={jobs}
               aria-invalid={bad("artifact_jobs")}
               onChange={(e) => setJobs(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("altro.gitlab.jobsHelp")}</span>
+            <span className="text-[12px] text-muted">{t("gitlab.jobsHelp")}</span>
           </label>
           <label className="flex items-start gap-2">
             <input
@@ -556,18 +553,14 @@ function IntegrationForm({
               onChange={(e) => setPriv(e.target.checked)}
             />
             <span>
-              {t("altro.gitlab.internalNet")}
+              {t("gitlab.internalNet")}
               <span className="block text-[12px] text-muted">
-                {data.dev
-                  ? t("altro.gitlab.devMode")
-                  : data.allow_private
-                    ? t("altro.gitlab.allowPriv")
-                    : t("altro.gitlab.noPriv")}
+                {data.dev ? t("gitlab.devMode") : data.allow_private ? t("gitlab.allowPriv") : t("gitlab.noPriv")}
               </span>
             </span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.gitlab.ca")}</span>
+            <span className="label">{t("gitlab.ca")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
               placeholder="-----BEGIN CERTIFICATE-----"
@@ -577,12 +570,12 @@ function IntegrationForm({
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.gitlab.hook")}</span>
+            <span className="label">{t("gitlab.hook")}</span>
             <input
               className="field font-mono"
               type="password"
               autoComplete="off"
-              placeholder={it?.has_webhook_secret ? t("altro.gitlab.savedKeep") : t("altro.gitlab.hookPh")}
+              placeholder={it?.has_webhook_secret ? t("gitlab.savedKeep") : t("gitlab.hookPh")}
               value={hook}
               aria-invalid={bad("webhook_secret")}
               onChange={(e) => setHook(e.target.value)}
@@ -590,22 +583,22 @@ function IntegrationForm({
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
-            {t("altro.gitlab.archived")}
+            {t("gitlab.archived")}
           </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
-        {t("altro.gitlab.auth.active")}
+        {t("gitlab.auth.active")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {it ? t("altro.gitlab.save") : t("altro.gitlab.create")}
+          {it ? t("gitlab.save") : t("gitlab.create")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("altro.gitlab.cancel")}
+            {t("gitlab.cancel")}
           </button>
         )}
       </div>
@@ -617,30 +610,30 @@ function IntegrationForm({
 function Steps({ it, tested }: { it: GLIntegration; tested: GLTestResult | null }) {
   const t = useT();
   const steps: { done: boolean; label: string; to?: { tab: GitLabTab }; hint: string }[] = [
-    { done: it.has_token, label: t("altro.gitlab.step.token"), hint: t("altro.gitlab.step.tokenHint") },
-    { done: !!tested?.ok, label: t("altro.gitlab.step.tested"), hint: t("altro.gitlab.step.testedHint") },
+    { done: it.has_token, label: t("gitlab.step.token"), hint: t("gitlab.step.tokenHint") },
+    { done: !!tested?.ok, label: t("gitlab.step.tested"), hint: t("gitlab.step.testedHint") },
     {
       done: it.projects.total > 0,
-      label: t("altro.gitlab.step.found"),
+      label: t("gitlab.step.found"),
       to: { tab: "progetti" },
-      hint: t("altro.gitlab.step.foundHint"),
+      hint: t("gitlab.step.foundHint"),
     },
     {
       done: it.projects.confirmed > 0,
-      label: t("altro.gitlab.step.linked"),
+      label: t("gitlab.step.linked"),
       to: { tab: "progetti" },
-      hint: t("altro.gitlab.step.linkedHint"),
+      hint: t("gitlab.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
-      label: t("altro.gitlab.step.synced"),
+      label: t("gitlab.step.synced"),
       to: { tab: "sincronizzazioni" },
-      hint: t("altro.gitlab.step.syncedHint"),
+      hint: t("gitlab.step.syncedHint"),
     },
   ];
   const next = steps.findIndex((s) => !s.done);
   return (
-    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("altro.gitlab.progress")}>
+    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("gitlab.progress")}>
       {steps.map((s, i) => (
         <li key={s.label} className="flex items-baseline gap-2 text-[13px]">
           <span
@@ -708,19 +701,19 @@ function IntegrationPanel({
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{it.name}</h2>
         <span className="text-[12px] text-muted">
-          {t("altro.gitlab.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
+          {t("gitlab.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
         </span>
       </div>
       <Steps it={it} tested={result} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? t("altro.gitlab.testing") : t("altro.gitlab.test")}
+          {test.isPending ? t("gitlab.testing") : t("gitlab.test")}
         </button>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integrazione: it.id }}>
-          {t("altro.gitlab.tab.progetti")}
+          {t("gitlab.tab.progetti")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
-          {t("altro.gitlab.tab.sincronizzazioni")}
+          {t("gitlab.tab.sincronizzazioni")}
         </Link>
       </div>
       {result && (
@@ -752,31 +745,29 @@ function IntegrationPanel({
       )}
       <MutError errors={[test.error, secret.error, del.error]} />
       <dl className="m-0">
-        <KV label={t("altro.gitlab.tokenLabelShort")}>
-          {it.has_token ? t("altro.gitlab.tokenLine") : t("altro.gitlab.tokenMissing")}
-        </KV>
+        <KV label={t("gitlab.tokenLabelShort")}>{it.has_token ? t("gitlab.tokenLine") : t("gitlab.tokenMissing")}</KV>
         <KV label="Webhook">
           <span className="block break-all font-mono text-[12px]">{webhookURL}</span>
           <span className="text-[12px] text-muted">
-            {it.has_webhook_secret ? t("altro.gitlab.secretSet") : t("altro.gitlab.noSecret")}
+            {it.has_webhook_secret ? t("gitlab.secretSet") : t("gitlab.noSecret")}
           </span>
         </KV>
-        <KV label={t("altro.gitlab.lastReadLabel")}>
+        <KV label={t("gitlab.lastReadLabel")}>
           <SyncTag status={it.sync.last_status} /> {it.sync.last_finished_at && dateTime(it.sync.last_finished_at)}
           {it.sync.last_error && <span className="block text-[12px] text-danger">{it.sync.last_error}</span>}
         </KV>
-        <KV label={t("altro.gitlab.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("gitlab.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <ConfirmButton
-          label={it.has_webhook_secret ? t("altro.gitlab.newSecret") : t("altro.gitlab.genSecret")}
-          confirm={it.has_webhook_secret ? t("altro.gitlab.replaceSecret") : t("altro.gitlab.generate")}
+          label={it.has_webhook_secret ? t("gitlab.newSecret") : t("gitlab.genSecret")}
+          confirm={it.has_webhook_secret ? t("gitlab.replaceSecret") : t("gitlab.generate")}
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
         <ConfirmButton
-          label={t("altro.gitlab.delete")}
-          confirm={t("altro.gitlab.deleteIntegration")}
+          label={t("gitlab.delete")}
+          confirm={t("gitlab.deleteIntegration")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -792,10 +783,10 @@ function IntegrationPanel({
 // ---------------------------------------------------------------------
 
 const PROJECT_STATUS: Record<Repository["status"], { label: Key; tone: "ok" | "accent" | "muted" | "fg" }> = {
-  confirmed: { label: "altro.gitlab.status.confirmed", tone: "ok" },
-  suggested: { label: "altro.gitlab.status.suggested", tone: "accent" },
-  none: { label: "altro.gitlab.status.none", tone: "fg" },
-  ignored: { label: "altro.gitlab.status.ignored", tone: "muted" },
+  confirmed: { label: "gitlab.status.confirmed", tone: "ok" },
+  suggested: { label: "gitlab.status.suggested", tone: "accent" },
+  none: { label: "gitlab.status.none", tone: "fg" },
+  ignored: { label: "gitlab.status.ignored", tone: "muted" },
 };
 
 function ProjectsTab({ it }: { it: GLIntegration }) {
@@ -828,14 +819,14 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary py-1.5" disabled={discover.isPending} onClick={() => discover.mutate()}>
-          {discover.isPending ? t("altro.gitlab.reading") : t("altro.gitlab.discover")}
+          {discover.isPending ? t("gitlab.reading") : t("gitlab.discover")}
         </button>
         <button
           className="btn py-1.5"
           disabled={accept.isPending || chosen.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("altro.gitlab.confirmChosen", { count: chosen.length })}
+          {t("gitlab.confirmChosen", { count: chosen.length })}
         </button>
         {suggested.length > 0 && (
           <button
@@ -843,42 +834,42 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
             className="text-[12px] text-accent underline"
             onClick={() => setChosen(suggested.map((r) => r.id))}
           >
-            {t("altro.gitlab.chooseAll")}
+            {t("gitlab.chooseAll")}
           </button>
         )}
         <input
           className="field ml-auto w-auto min-w-[140px]"
           type="search"
-          aria-label={t("altro.gitlab.searchAria")}
-          placeholder={t("altro.gitlab.searchPh")}
+          aria-label={t("gitlab.searchAria")}
+          placeholder={t("gitlab.searchPh")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <Select
           className="field w-auto"
-          aria-label={t("altro.gitlab.filter")}
+          aria-label={t("gitlab.filter")}
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
         >
-          <option value="tutti">{t("altro.gitlab.f.all")}</option>
-          <option value="suggested">{t("altro.gitlab.f.suggested")}</option>
-          <option value="none">{t("altro.gitlab.f.none")}</option>
-          <option value="confirmed">{t("altro.gitlab.f.confirmed")}</option>
-          <option value="ignored">{t("altro.gitlab.f.ignored")}</option>
+          <option value="tutti">{t("gitlab.f.all")}</option>
+          <option value="suggested">{t("gitlab.f.suggested")}</option>
+          <option value="none">{t("gitlab.f.none")}</option>
+          <option value="confirmed">{t("gitlab.f.confirmed")}</option>
+          <option value="ignored">{t("gitlab.f.ignored")}</option>
         </Select>
       </div>
       {discover.data && (
         <p role="status" className="m-0 text-[13px] text-muted">
-          {t("altro.gitlab.discovered", {
+          {t("gitlab.discovered", {
             found: discover.data.found,
             new: discover.data.new,
             suggested: discover.data.suggested,
           })}
-          {discover.data.missing > 0 && t("altro.gitlab.discoveredMissing", { missing: discover.data.missing })}.
+          {discover.data.missing > 0 && t("gitlab.discoveredMissing", { missing: discover.data.missing })}.
         </p>
       )}
       <MutError errors={[discover.error, accept.error, projects.error]} />
-      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.gitlab.projectsNote")}</p>
+      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("gitlab.projectsNote")}</p>
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((r) => (
           <ProjectRow
@@ -894,7 +885,7 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("altro.gitlab.noProjects")}</li>}
+        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("gitlab.noProjects")}</li>}
       </ul>
     </div>
   );
@@ -934,7 +925,7 @@ function ProjectRow({
         {r.status === "suggested" && (
           <input
             type="checkbox"
-            aria-label={t("altro.gitlab.choose", { name: r.full_name })}
+            aria-label={t("gitlab.choose", { name: r.full_name })}
             checked={checked}
             onChange={(e) => onCheck(e.target.checked)}
           />
@@ -943,22 +934,22 @@ function ProjectRow({
           {r.full_name}
         </a>
         <Tag tone={st.tone}>{t(st.label)}</Tag>
-        {r.archived && <Tag>{t("altro.gitlab.archivedTag")}</Tag>}
-        {r.missing && <Tag tone="flag">{t("altro.gitlab.missingTag")}</Tag>}
+        {r.archived && <Tag>{t("gitlab.archivedTag")}</Tag>}
+        {r.missing && <Tag tone="flag">{t("gitlab.missingTag")}</Tag>}
         {r.last_error && (
           <Tag tone="danger" title={r.last_error}>
-            {t("altro.gitlab.errorTag")}
+            {t("gitlab.errorTag")}
           </Tag>
         )}
         <span className="ml-auto text-[12px] text-muted">
-          {r.last_synced_at ? t("altro.gitlab.readAgo", { when: ago(r.last_synced_at) }) : ""}
+          {r.last_synced_at ? t("gitlab.readAgo", { when: ago(r.last_synced_at) }) : ""}
         </span>
       </div>
       {r.description && <span className="text-[12.5px] text-muted">{r.description}</span>}
       {r.status === "confirmed" && r.application && (
         <span className="text-[13px]">
           <Trans
-            k="altro.gitlab.confirmedLine"
+            k="gitlab.confirmedLine"
             slots={{
               name: <span className="font-medium">{r.application.name}</span>,
               code: (
@@ -972,7 +963,7 @@ function ProjectRow({
       {r.status === "suggested" && r.suggestion && (
         <span className="text-[13px]">
           <Trans
-            k="altro.gitlab.suggestionLine"
+            k="gitlab.suggestionLine"
             slots={{
               name: <span className="font-medium">{r.suggestion.application.name}</span>,
               score: (
@@ -989,9 +980,9 @@ function ProjectRow({
       {r.status !== "confirmed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-            <span className="label">{t("altro.gitlab.application")}</span>
+            <span className="label">{t("gitlab.application")}</span>
             <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="">{t("altro.gitlab.pick")}</option>
+              <option value="">{t("gitlab.pick")}</option>
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
@@ -1000,7 +991,7 @@ function ProjectRow({
             </Select>
           </label>
           <label className="flex min-w-[140px] flex-[1_1_160px] flex-col gap-1">
-            <span className="label">{t("altro.gitlab.service")}</span>
+            <span className="label">{t("gitlab.service")}</span>
             <input className="field font-mono" value={svc} onChange={(e) => setSvc(e.target.value)} />
           </label>
           <button
@@ -1008,15 +999,15 @@ function ProjectRow({
             disabled={!app || map.isPending}
             onClick={() => map.mutate("confirmed")}
           >
-            {t("altro.gitlab.link")}
+            {t("gitlab.link")}
           </button>
           {r.status !== "ignored" ? (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("ignored")}>
-              {t("altro.gitlab.ignore")}
+              {t("gitlab.ignore")}
             </button>
           ) : (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("none")}>
-              {t("altro.gitlab.resume")}
+              {t("gitlab.resume")}
             </button>
           )}
         </div>
@@ -1028,7 +1019,7 @@ function ProjectRow({
             disabled={map.isPending}
             onClick={() => map.mutate("none")}
           >
-            {t("altro.gitlab.unlink")}
+            {t("gitlab.unlink")}
           </button>
         </div>
       )}
@@ -1060,28 +1051,24 @@ function SyncTab({ it }: { it: GLIntegration }) {
   return (
     <div className="flex flex-col gap-5">
       <dl className="m-0 max-w-[760px]">
-        <KV label={t("altro.gitlab.state")}>
+        <KV label={t("gitlab.state")}>
           <SyncTag status={it.sync.running ? "running" : it.sync.last_status} />{" "}
           {it.sync.last_finished_at && (
-            <span className="text-muted">
-              {t("altro.gitlab.lastShort", { when: dateTime(it.sync.last_finished_at) })}
-            </span>
+            <span className="text-muted">{t("gitlab.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
           )}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
           )}
         </KV>
-        <KV label={t("altro.gitlab.next")}>
+        <KV label={t("gitlab.next")}>
           {it.active
             ? it.sync.next_run_at
               ? dateTime(it.sync.next_run_at)
-              : t("altro.gitlab.withinMinute")
-            : t("altro.gitlab.deactivated")}
+              : t("gitlab.withinMinute")
+            : t("gitlab.deactivated")}
         </KV>
-        <KV label={t("altro.gitlab.intervalLabel")}>
-          {t("altro.gitlab.everyMinutes", { count: it.config.interval_minutes })}
-        </KV>
-        <KV label={t("altro.gitlab.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
+        <KV label={t("gitlab.intervalLabel")}>{t("gitlab.everyMinutes", { count: it.config.interval_minutes })}</KV>
+        <KV label={t("gitlab.rateLimits")}>{rateText(t, it.sync.rate_limit)}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <button
@@ -1089,11 +1076,11 @@ function SyncTab({ it }: { it: GLIntegration }) {
           disabled={sync.isPending || it.sync.running || !it.active}
           onClick={() => sync.mutate(false)}
         >
-          {t("altro.gitlab.syncNow")}
+          {t("gitlab.syncNow")}
         </button>
         <ConfirmButton
-          label={t("altro.gitlab.rereadAll")}
-          confirm={t("altro.gitlab.rereadConfirm")}
+          label={t("gitlab.rereadAll")}
+          confirm={t("gitlab.rereadConfirm")}
           pending={sync.isPending}
           disabled={it.sync.running || !it.active}
           onConfirm={() => sync.mutate(true)}
@@ -1104,13 +1091,13 @@ function SyncTab({ it }: { it: GLIntegration }) {
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{runs.data?.items.length ?? 0}</span>}
         >
-          {t("altro.gitlab.latest")}
+          {t("gitlab.latest")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {(runs.data?.items ?? []).map((r) => (
             <RunRow key={r.id} r={r} />
           ))}
-          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("altro.gitlab.noRuns")}</li>}
+          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("gitlab.noRuns")}</li>}
         </ul>
       </section>
     </div>
@@ -1131,7 +1118,7 @@ function RunRow({ r }: { r: GLRun }) {
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(r.started_at)}</span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {t("altro.gitlab.statsLine", {
+        {t("gitlab.statsLine", {
           projects: s.projects,
           releases: s.releases,
           sboms: s.sboms,
@@ -1144,7 +1131,7 @@ function RunRow({ r }: { r: GLRun }) {
           requests: s.requests,
           seconds: fmtNumber(s.duration_ms / 1000, { maximumFractionDigits: 1 }),
         })}
-        {s.profile_version ? <> · {t("altro.gitlab.profileVersion", { version: s.profile_version })}</> : null}
+        {s.profile_version ? <> · {t("gitlab.profileVersion", { version: s.profile_version })}</> : null}
       </span>
       {r.error && <span className="break-words text-[12px] text-danger">{r.error}</span>}
       {notes > 0 && (
@@ -1154,7 +1141,7 @@ function RunRow({ r }: { r: GLRun }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("altro.gitlab.hideDetails") : t("altro.gitlab.notes", { count: notes })}
+          {open ? t("gitlab.hideDetails") : t("gitlab.notes", { count: notes })}
         </button>
       )}
       {open && (
@@ -1207,14 +1194,14 @@ function ProfilesTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.gitlab.profilesIntro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("gitlab.profilesIntro")}</p>
         {(presets.data?.presets ?? []).map((p, i) => (
           <section key={p.key} className="flex max-w-[680px] flex-col gap-2 border-l-2 border-accent pl-3">
             <span className="font-medium">{p.name}</span>
             <span className="text-[12.5px] text-muted">{p.description}</span>
             <div>
               <button className="btn btn-primary py-1.5" disabled={create.isPending} onClick={() => create.mutate(i)}>
-                {t("altro.gitlab.createFromPreset")}
+                {t("gitlab.createFromPreset")}
               </button>
             </div>
           </section>
@@ -1232,19 +1219,17 @@ function ProfilesTab({
                 <span className="font-mono text-[11.5px] text-muted">{p.key}</span>
                 <Tag tone="fg">v{p.version}</Tag>
                 <span className="ml-auto text-[12px] text-muted">
-                  {p.used_by.length
-                    ? t("altro.gitlab.usedBy", { names: p.used_by.join(", ") })
-                    : t("altro.gitlab.unused")}
+                  {p.used_by.length ? t("gitlab.usedBy", { names: p.used_by.join(", ") }) : t("gitlab.unused")}
                 </span>
               </button>
             </li>
           ))}
-          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("altro.gitlab.noProfiles")}</li>}
+          {list.data && items.length === 0 && <li className="py-8 text-muted">{t("gitlab.noProfiles")}</li>}
         </ul>
         <p className="m-0 max-w-[680px] text-[12.5px] text-muted">
           {/* i18n-ok: nome del file */}
           <Trans
-            k="altro.gitlab.assetsHelp"
+            k="gitlab.assetsHelp"
             slots={{
               star: <span className="font-mono">*</span>,
               q: <span className="font-mono">?</span>,
@@ -1255,7 +1240,7 @@ function ProfilesTab({
       </div>
       {prof && (
         <div className="flex min-w-0 flex-[1_1_520px]">
-          <SidePanel label={t("altro.gitlab.editorLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("gitlab.editorLabel")} onClose={() => onSelect(undefined)}>
             <ProfileEditor key={prof.id + prof.version} p={prof} integrations={integrations} />
           </SidePanel>
         </div>
@@ -1306,14 +1291,14 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GLIntegr
         <h2 className="m-0 text-[22px] font-bold">{p.name}</h2>
         <span className="text-[12px] text-muted">
           <Trans
-            k="altro.gitlab.versionLine"
+            k="gitlab.versionLine"
             params={{ version: p.version }}
             slots={{ key: <span className="font-mono">{p.key}</span> }}
           />
         </span>
       </div>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.definition")}</span>
+        <span className="label">{t("gitlab.definition")}</span>
         <textarea
           className="field min-h-[280px] font-mono text-[12px] leading-[1.45]"
           spellCheck={false}
@@ -1327,29 +1312,29 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GLIntegr
       </label>
       {!parsed.ok && (
         <p role="alert" className="m-0 text-danger">
-          {t("altro.gitlab.invalidJson", { error: parsed.error })}
+          {t("gitlab.invalidJson", { error: parsed.error })}
         </p>
       )}
       {problems && problems.length === 0 && (
         <p role="status" className="m-0 text-ok">
-          {t("altro.gitlab.valid")}
+          {t("gitlab.valid")}
         </p>
       )}
       {problems && problems.length > 0 && (
         <ul role="alert" className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger pl-3 text-[12.5px]">
           {problems.map((x) => (
             <li key={x.path + x.message}>
-              <span className="font-mono">{x.path || t("altro.gitlab.profileFallback")}</span>: {x.message}
+              <span className="font-mono">{x.path || t("gitlab.profileFallback")}</span>: {x.message}
             </li>
           ))}
         </ul>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.gitlab.versionNote")}</span>
+        <span className="label">{t("gitlab.versionNote")}</span>
         <input
           className="field"
           maxLength={500}
-          placeholder={t("altro.gitlab.notePh")}
+          placeholder={t("gitlab.notePh")}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -1360,13 +1345,13 @@ function ProfileEditor({ p, integrations }: { p: Profile; integrations: GLIntegr
           disabled={!parsed.ok || save.isPending}
           onClick={() => save.mutate()}
         >
-          {dirty ? t("altro.gitlab.saveNew") : t("altro.gitlab.save")}
+          {dirty ? t("gitlab.saveNew") : t("gitlab.save")}
         </button>
         <button className="btn py-1.5" disabled={!parsed.ok || validate.isPending} onClick={() => validate.mutate()}>
-          {t("altro.gitlab.validate")}
+          {t("gitlab.validate")}
         </button>
         <a className="btn py-1.5 no-underline" href={githubApi.exportURL(p.id)} download>
-          {t("altro.gitlab.export")}
+          {t("gitlab.export")}
         </a>
       </div>
       <MutError errors={[save.error, validate.error]} />
@@ -1394,16 +1379,16 @@ function PreviewBox({ integrations, definition }: { integrations: GLIntegration[
     if (!proj && options.length) setProj((options.find((r) => r.status === "confirmed") ?? options[0]).full_name);
   }, [proj, options]);
   if (!integrations.length) {
-    return <p className="m-0 text-[12.5px] text-muted">{t("altro.gitlab.needIntegration")}</p>;
+    return <p className="m-0 text-[12.5px] text-muted">{t("gitlab.needIntegration")}</p>;
   }
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("altro.gitlab.tryTitle")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.gitlab.tryHelp")}</p>
+      <SectionTitle>{t("gitlab.tryTitle")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("gitlab.tryHelp")}</p>
       <div className="flex flex-wrap items-end gap-2">
         {integrations.length > 1 && (
           <label className="flex min-w-[160px] flex-1 flex-col gap-1">
-            <span className="label">{t("altro.gitlab.integration")}</span>
+            <span className="label">{t("gitlab.integration")}</span>
             <Select
               className="field"
               value={integ}
@@ -1421,7 +1406,7 @@ function PreviewBox({ integrations, definition }: { integrations: GLIntegration[
           </label>
         )}
         <label className="flex min-w-[200px] flex-[2_1_220px] flex-col gap-1">
-          <span className="label">{t("altro.gitlab.project")}</span>
+          <span className="label">{t("gitlab.project")}</span>
           <Select className="field" value={proj} onChange={(e) => setProj(e.target.value)}>
             {options.map((r) => (
               <option key={r.id} value={r.full_name}>
@@ -1431,10 +1416,10 @@ function PreviewBox({ integrations, definition }: { integrations: GLIntegration[
           </Select>
         </label>
         <label className="flex min-w-[110px] flex-1 flex-col gap-1">
-          <span className="label">{t("altro.gitlab.tag")}</span>
+          <span className="label">{t("gitlab.tag")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.gitlab.tagPh")}
+            placeholder={t("gitlab.tagPh")}
             value={tag}
             onChange={(e) => setTag(e.target.value)}
           />
@@ -1444,7 +1429,7 @@ function PreviewBox({ integrations, definition }: { integrations: GLIntegration[
           disabled={!proj || !definition || run.isPending}
           onClick={() => run.mutate()}
         >
-          {run.isPending ? t("altro.gitlab.tryReading") : t("altro.gitlab.try")}
+          {run.isPending ? t("gitlab.tryReading") : t("gitlab.try")}
         </button>
       </div>
       <MutError errors={[run.error]} />
@@ -1461,11 +1446,11 @@ function PreviewResult({ p }: { p: Preview }) {
     <div className="flex flex-col gap-3 border-l-2 border-accent pl-3">
       <span className="text-[12px] text-muted">
         <Trans
-          k="altro.gitlab.headline"
+          k="gitlab.headline"
           params={{ repository: p.repository, profile: p.profile, requests: p.requests }}
           slots={{
             service: <span className="font-mono">{p.service.name}</span>,
-            app: p.service.application ? t("altro.gitlab.appPart", { name: p.service.application }) : "",
+            app: p.service.application ? t("gitlab.appPart", { name: p.service.application }) : "",
           }}
         />
       </span>
@@ -1473,7 +1458,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k={r.environment ? "altro.gitlab.releaseLine" : "ambienti.pubblicata.connettore"}
+              k={r.environment ? "gitlab.releaseLine" : "environments.pubblicata.connettore"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{
                 tag: <span className="font-mono">{p.release_tag}</span>,
@@ -1481,11 +1466,11 @@ function PreviewResult({ p }: { p: Preview }) {
               }}
             />
           </KV>
-          <KV label={t("altro.gitlab.source")}>
-            {p.assets_read.length ? p.assets_read.join(", ") : t("altro.gitlab.noFile")}
+          <KV label={t("gitlab.source")}>
+            {p.assets_read.length ? p.assets_read.join(", ") : t("gitlab.noFile")}
             {p.assets.length > 0 && (
               <span className="block text-[12px] text-muted">
-                {t("altro.gitlab.present", { names: p.assets.join(", ") })}
+                {t("gitlab.present", { names: p.assets.join(", ") })}
               </span>
             )}
           </KV>
@@ -1494,13 +1479,11 @@ function PreviewResult({ p }: { p: Preview }) {
               <span className="font-mono text-[12px]">{r.commit.slice(0, 12)}</span>
             </KV>
           )}
-          <KV label={t("altro.gitlab.who")}>
-            {r.requested_by ? t("altro.gitlab.publishedBy", { name: r.requested_by }) : "—"}
-          </KV>
+          <KV label={t("gitlab.who")}>{r.requested_by ? t("gitlab.publishedBy", { name: r.requested_by }) : "—"}</KV>
           {cves && (
-            <KV label={t("altro.gitlab.cves")}>
+            <KV label={t("gitlab.cves")}>
               <span className="tabular">
-                {t("altro.gitlab.cveLine", {
+                {t("gitlab.cveLine", {
                   critical: cves.critical,
                   fixableCritical: cves.fixable_critical,
                   high: cves.high,
@@ -1512,7 +1495,7 @@ function PreviewResult({ p }: { p: Preview }) {
             </KV>
           )}
           {p.vulnerabilities && p.vulnerabilities.sample.length > 0 && (
-            <KV label={t("altro.gitlab.topVulns")}>
+            <KV label={t("gitlab.topVulns")}>
               <span className="flex flex-col gap-0.5 text-[12.5px]">
                 {p.vulnerabilities.sample.slice(0, 5).map((v) => (
                   <span key={v.id + v.package}>
@@ -1523,18 +1506,16 @@ function PreviewResult({ p }: { p: Preview }) {
               </span>
             </KV>
           )}
-          {p.sbom && (
-            <KV label="SBOM">{t("altro.gitlab.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>
-          )}
+          {p.sbom && <KV label="SBOM">{t("gitlab.sbom", { format: p.sbom.format, count: p.sbom.components })}</KV>}
         </dl>
       ) : (
-        <span className="text-muted">{t("altro.gitlab.noRelease")}</span>
+        <span className="text-muted">{t("gitlab.noRelease")}</span>
       )}
       {p.check_run && (
         <div className="flex flex-col gap-1 text-[13px]">
           <span>
             <Trans
-              k="altro.gitlab.pipelineOn"
+              k="gitlab.pipelineOn"
               slots={{
                 ref: <span className="font-mono text-[12px]">{p.check_run.ref}</span>,
                 commit: <span className="font-mono text-[12px]">{p.check_run.commit.slice(0, 12)}</span>,

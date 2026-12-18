@@ -189,7 +189,7 @@ export default function BriefPanel(props: Props) {
       hidden
       ref={local ? result : doc}
       accept={local ? ".json" : canScan ? ".docx,.txt,.md,.pdf,.png,.jpg,.jpeg" : ".docx,.txt,.md"}
-      aria-label={local ? t("lavoro.br.import") : t("lavoro.br.read")}
+      aria-label={local ? t("work.br.import") : t("work.br.read")}
       onChange={(e) => {
         const f = e.currentTarget.files?.[0];
         e.currentTarget.value = "";
@@ -199,16 +199,16 @@ export default function BriefPanel(props: Props) {
   );
   const alternatives = (
     <div className="flex flex-col gap-2">
-      {!props.project && !online && <p className="m-0 text-muted">{t("lavoro.br.localNote")}</p>}
+      {!props.project && !online && <p className="m-0 text-muted">{t("work.br.localNote")}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" disabled={busy} onClick={() => download(data, "brief.regia-input.json")}>
-          {t("lavoro.br.download")}
+          {t("work.br.download")}
         </button>
         <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
-          {t("lavoro.br.import")}
+          {t("work.br.import")}
         </button>
       </div>
-      <span className="text-[13px] text-muted">{t("lavoro.br.sensitive")}</span>
+      <span className="text-[13px] text-muted">{t("work.br.sensitive")}</span>
     </div>
   );
   return (
@@ -231,15 +231,15 @@ export default function BriefPanel(props: Props) {
         <>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => doc.current?.click()}>
-              {t("lavoro.br.read")}
+              {t("work.br.read")}
             </button>
             {localFiles && !online && (
               <button type="button" className="btn" disabled={busy} onClick={() => result.current?.click()}>
-                {t("lavoro.br.import")}
+                {t("work.br.import")}
               </button>
             )}
           </div>
-          <p className="m-0 text-muted">{t(canScan ? "lavoro.br.scan.supported" : "lavoro.br.supported")}</p>
+          <p className="m-0 text-muted">{t(canScan ? "work.br.scan.supported" : "work.br.supported")}</p>
           {canScan && (
             <label className="flex items-start gap-2">
               <input
@@ -249,42 +249,42 @@ export default function BriefPanel(props: Props) {
                 disabled={busy}
                 onChange={(e) => setPictures(e.target.checked)}
               />
-              {t("lavoro.br.scan.include")}
+              {t("work.br.scan.include")}
             </label>
           )}
           {localFiles && online && (
             <details>
-              <summary className="cursor-pointer font-semibold">{t("lavoro.br.scan.alternative")}</summary>
+              <summary className="cursor-pointer font-semibold">{t("work.br.scan.alternative")}</summary>
               <button type="button" className="btn mt-2" disabled={busy} onClick={() => result.current?.click()}>
-                {t("lavoro.br.import")}
+                {t("work.br.import")}
               </button>
             </details>
           )}
           <details>
-            <summary className="cursor-pointer font-semibold">{t("lavoro.br.paste")}</summary>
+            <summary className="cursor-pointer font-semibold">{t("work.br.paste")}</summary>
             <textarea
               disabled={busy}
               className="field my-2 min-h-32"
-              aria-label={t("lavoro.br.paste")}
+              aria-label={t("work.br.paste")}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
             <button type="button" disabled={busy || !text.trim()} onClick={() => prepare()} className="btn">
-              {t("lavoro.br.extract")}
+              {t("work.br.extract")}
             </button>
           </details>
         </>
       )}
-      {busy && !generation.stage && <div role="status">{t("lavoro.br.busy")}</div>}
+      {busy && !generation.stage && <div role="status">{t("work.br.busy")}</div>}
       {failure && failure !== "failed" && (
         <div role="alert" className="text-flag">
-          {t(`lavoro.br.${failure}`)}
+          {t(`work.br.${failure}`)}
         </div>
       )}
       {data && preview && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong className="text-[16px]">{preview.result ? t("lavoro.br.result") : t("lavoro.br.preview")}</strong>
+            <strong className="text-[16px]">{preview.result ? t("work.br.result") : t("work.br.preview")}</strong>
             <button
               type="button"
               className="btn"
@@ -296,13 +296,13 @@ export default function BriefPanel(props: Props) {
                 setFailure(undefined);
               }}
             >
-              {t("lavoro.br.reset")}
+              {t("work.br.reset")}
             </button>
           </div>
-          {preview.partial && <div className="text-flag">{t("lavoro.br.partial")}</div>}
+          {preview.partial && <div className="text-flag">{t("work.br.partial")}</div>}
           <div className="rounded-lg border border-hair bg-sel p-3">
             <strong>
-              {t("lavoro.br.counter", {
+              {t("work.br.counter", {
                 n: data.sources.length,
                 total: data.coverage.total,
                 tables: data.coverage.tables,
@@ -310,7 +310,7 @@ export default function BriefPanel(props: Props) {
             </strong>
             {!!(data.coverage.media + data.coverage.embedded + data.coverage.comments) && (
               <p className="mb-0 mt-1 text-muted">
-                {t("lavoro.br.omitted", {
+                {t("work.br.omitted", {
                   media: data.coverage.media,
                   embedded: data.coverage.embedded,
                   comments: data.coverage.comments,
@@ -319,7 +319,7 @@ export default function BriefPanel(props: Props) {
             )}
             {laws(data.sources).length > 1 && (
               <p className="mb-0 mt-2 font-semibold text-flag">
-                {t("lavoro.br.warning", { refs: laws(data.sources).join(" · ") })}
+                {t("work.br.warning", { refs: laws(data.sources).join(" · ") })}
               </p>
             )}
           </div>
@@ -328,17 +328,17 @@ export default function BriefPanel(props: Props) {
               {generation.stage && <GenerationProgress stage={generation.stage} cancel={generation.cancel} />}
               {generation.error && (
                 <p role="alert" className="m-0 font-semibold text-flag">
-                  {t(`lavoro.br.gen.${generation.error}`)}
+                  {t(`work.br.gen.${generation.error}`)}
                 </p>
               )}
               {!!billing && !generation.error && (
                 <p role="status" className="m-0 text-flag">
-                  {t("lavoro.br.gen.billing")}
+                  {t("work.br.gen.billing")}
                 </p>
               )}
               {available && blocked && !generation.error && (
                 <p role="status" className="m-0 text-flag">
-                  {t("lavoro.br.gen.budget")}
+                  {t("work.br.gen.budget")}
                 </p>
               )}
               {online && !generation.stage && (
@@ -350,7 +350,7 @@ export default function BriefPanel(props: Props) {
                       checked={consent}
                       onChange={(e) => setConsent(e.target.checked)}
                     />
-                    {t("lavoro.br.consent")}
+                    {t("work.br.consent")}
                   </label>
                   <button
                     type="button"
@@ -358,7 +358,7 @@ export default function BriefPanel(props: Props) {
                     className="btn btn-primary self-start"
                     onClick={generate}
                   >
-                    <AiMark /> {t("lavoro.br.send")}
+                    <AiMark /> {t("work.br.send")}
                   </button>
                 </>
               )}
@@ -366,7 +366,7 @@ export default function BriefPanel(props: Props) {
                 !generation.stage &&
                 (online ? (
                   <details>
-                    <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
+                    <summary className="cursor-pointer text-muted">{t("work.br.scan.alternative")}</summary>
                     {alternatives}
                   </details>
                 ) : (
@@ -393,14 +393,14 @@ export default function BriefPanel(props: Props) {
                 className="btn"
                 onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}
               >
-                {t("lavoro.br.export")}
+                {t("work.br.export")}
               </button>
               <p className="text-muted">
-                {t("lavoro.br.exportHint")} {t("lavoro.br.sensitive")}
+                {t("work.br.exportHint")} {t("work.br.sensitive")}
               </p>
             </div>
           )}
-          {analysis && failure === "failed" && <div role="alert">{t("lavoro.br.failed")}</div>}
+          {analysis && failure === "failed" && <div role="alert">{t("work.br.failed")}</div>}
         </>
       )}
     </div>
@@ -450,7 +450,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   );
   const source = (id: number, expanded = false) => (
     <details key={String(expanded)} open={expanded} className="mt-1 text-[13px] text-muted">
-      <summary className="cursor-pointer font-semibold">{t("lavoro.br.source", { id })}</summary>
+      <summary className="cursor-pointer font-semibold">{t("work.br.source", { id })}</summary>
       <p className="my-1 border-l-2 border-rule pl-3">{sources.get(id)}</p>
     </details>
   );
@@ -459,23 +459,23 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   const selected = draft.impacts.filter(
     (h) => picked.has(h.key) && !saved.has(h.key) && !analysis?.existing.has(visible.get(h.key)!.id),
   );
-  const kind = (h: Suggestion) => t(`lavoro.br.${h.kind}`);
+  const kind = (h: Suggestion) => t(`work.br.${h.kind}`);
   const line = (h: Suggestion) =>
     [
-      h.generated ? (preview.edited ? t("lavoro.br.edited") : t("lavoro.br.ai")) : t("lavoro.br.rule"),
+      h.generated ? (preview.edited ? t("work.br.edited") : t("work.br.ai")) : t("work.br.rule"),
       kind(h),
-      t("lavoro.br.source", { id: h.ref }),
+      t("work.br.source", { id: h.ref }),
       note(h).trim(),
     ]
       .filter(Boolean)
       .join(" · ");
-  const fieldLabel = (key: Draft["fields"][number]["key"]) => target(key)?.name ?? t(`lavoro.br.${key}`);
+  const fieldLabel = (key: Draft["fields"][number]["key"]) => target(key)?.name ?? t(`work.br.${key}`);
   const list = (key: "requirements" | "questions", rows: Requirement[]) =>
     rows.length > 0 && (
       <div>
-        <h4 className="mb-1 mt-2 text-[16px]">{t(`lavoro.br.${key}`)}</h4>
+        <h4 className="mb-1 mt-2 text-[16px]">{t(`work.br.${key}`)}</h4>
         {key === "requirements" && target("requisiti_business") && (
-          <p className="my-1 text-muted">{t("lavoro.br.to", { name: target("requisiti_business")!.name })}</p>
+          <p className="my-1 text-muted">{t("work.br.to", { name: target("requisiti_business")!.name })}</p>
         )}
         {rows.map((r, i) => (
           <div className="border-t border-hair py-2" key={i}>
@@ -484,10 +484,10 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               <div className="ml-6 flex flex-col gap-2 rounded-lg bg-sel p-3">
                 {source(r.ref, true)}
                 {/\d/.test((sources.get(r.ref) ?? "") + r.text + r.test) && (
-                  <strong className="text-[13px]">{t("lavoro.br.checkValues")}</strong>
+                  <strong className="text-[13px]">{t("work.br.checkValues")}</strong>
                 )}
                 <label>
-                  {key === "requirements" ? t("lavoro.br.editRequirement") : t("lavoro.br.editQuestion")}
+                  {key === "requirements" ? t("work.br.editRequirement") : t("work.br.editQuestion")}
                   <textarea
                     disabled={busy}
                     className="field mt-1 min-h-20"
@@ -498,7 +498,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                 </label>
                 {key === "requirements" && (
                   <label>
-                    {t("lavoro.br.test")}
+                    {t("work.br.test")}
                     <textarea
                       disabled={busy}
                       className="field mt-1 min-h-20"
@@ -508,13 +508,13 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                     />
                   </label>
                 )}
-                {!r.text.trim() && <div role="alert">{t("lavoro.br.emptyText")}</div>}
+                {!r.text.trim() && <div role="alert">{t("work.br.emptyText")}</div>}
               </div>
             ) : (
               <>
                 {r.test && (
                   <p className="my-1 pl-6">
-                    {t("lavoro.br.test")} · {r.test}
+                    {t("work.br.test")} · {r.test}
                   </p>
                 )}
                 <div className="pl-6">{source(r.ref)}</div>
@@ -528,7 +528,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     reviewed(key).flatMap((r, i) =>
       picked.has(key + i)
         ? [
-            `- ${r.text} (${t("lavoro.br.source", { id: r.ref })})${r.test ? "\n  " + t("lavoro.br.test") + " · " + r.test : ""}`,
+            `- ${r.text} (${t("work.br.source", { id: r.ref })})${r.test ? "\n  " + t("work.br.test") + " · " + r.test : ""}`,
           ]
         : [],
     );
@@ -542,7 +542,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     if (!picked.has(field.key)) continue;
     const value = (notes[field.key] ?? field.text).trim();
     if (!value) continue;
-    const cited = value + " (" + t("lavoro.br.source", { id: field.ref }) + ")";
+    const cited = value + " (" + t("work.br.source", { id: field.ref }) + ")";
     if (target(field.key)) extra[field.key] = cited;
     else fallback.push(fieldLabel(field.key) + " · " + cited);
   }
@@ -554,10 +554,10 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     summary.trim(),
     ...data.sources.filter((s) => picked.has("p" + s.id)).map((s) => s.text),
     ...fallback,
-    !extra.requisiti_business && section(t("lavoro.br.requirements"), requirements),
-    section(t("lavoro.br.questions"), describe("questions")),
+    !extra.requisiti_business && section(t("work.br.requirements"), requirements),
+    section(t("work.br.questions"), describe("questions")),
     section(
-      t("lavoro.br.note"),
+      t("work.br.note"),
       selected.map((h) => "- " + appLabel(h.key) + " · " + line(h)),
     ),
   ]
@@ -594,11 +594,11 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
       {result && (
         <div className="flex flex-wrap gap-2 text-[13px] text-muted">
           <strong>
-            {preview.edited ? t("lavoro.br.edited") : preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}
+            {preview.edited ? t("work.br.edited") : preview.remote ? t("work.br.online") : t("work.br.local")}
           </strong>
           {usage && [usage.input, usage.output, usage.ms].every(Number.isFinite) && (
             <span>
-              {t("lavoro.br.usage", {
+              {t("work.br.usage", {
                 input: usage.input,
                 output: usage.output,
                 seconds: (usage.ms / 1000).toFixed(1),
@@ -606,34 +606,32 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
             </span>
           )}
           {preview.remote && typeof usage?.usd === "number" && (
-            <span>{t("lavoro.br.cost", { usd: usage.usd.toFixed(4) })}</span>
+            <span>{t("work.br.cost", { usd: usage.usd.toFixed(4) })}</span>
           )}
         </div>
       )}
       {result && (
         <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
           {!analysis && (
-            <span className="rounded-md bg-sel px-2 py-1">
-              {t("lavoro.br.countR", { n: draft.requirements.length })}
-            </span>
+            <span className="rounded-md bg-sel px-2 py-1">{t("work.br.countR", { n: draft.requirements.length })}</span>
           )}
           {!analysis && (
-            <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countQ", { n: draft.questions.length })}</span>
+            <span className="rounded-md bg-sel px-2 py-1">{t("work.br.countQ", { n: draft.questions.length })}</span>
           )}
           {data.scope === "internal" && (
-            <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countI", { n: draft.impacts.length })}</span>
+            <span className="rounded-md bg-sel px-2 py-1">{t("work.br.countI", { n: draft.impacts.length })}</span>
           )}
         </div>
       )}
-      {draft.skipped > 0 && <div className="text-muted">{t("lavoro.br.skipped", { n: draft.skipped })}</div>}
+      {draft.skipped > 0 && <div className="text-muted">{t("work.br.skipped", { n: draft.skipped })}</div>}
       <details>
-        <summary className="cursor-pointer font-semibold">{t("lavoro.br.view")}</summary>
+        <summary className="cursor-pointer font-semibold">{t("work.br.view")}</summary>
         <div className="mt-2 max-h-80 overflow-y-auto rounded-lg border border-hair px-3">
           {data.sources.map((s) => (
             <div key={s.id} className="border-b border-hair py-2">
-              <strong>{t("lavoro.br.source", { id: s.id })}</strong>
+              <strong>{t("work.br.source", { id: s.id })}</strong>
               <p className="my-1">{s.text}</p>
-              {!analysis && select("p" + s.id, t("lavoro.br.pin"))}
+              {!analysis && select("p" + s.id, t("work.br.pin"))}
             </div>
           ))}
           {data.apps.map((a) => (
@@ -650,7 +648,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
         <>
           <div className="grid min-w-0 gap-3 md:grid-cols-[2fr_1fr]">
             <label className="min-w-0 font-semibold">
-              {t("lavoro.br.title")}
+              {t("work.br.title")}
               <input
                 className="field mt-1"
                 maxLength={500}
@@ -660,9 +658,9 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               />
             </label>
             <label className="min-w-0 font-semibold">
-              {t("lavoro.br.driver")}
+              {t("work.br.driver")}
               <Select className="field mt-1" value={driver} onChange={(e) => setDriver(e.target.value)}>
-                <option value="">{t("lavoro.br.unknown")}</option>
+                <option value="">{t("work.br.unknown")}</option>
                 {Object.entries(DRIVERS).map(([v, s]) => (
                   <option key={v} value={v}>
                     {s}
@@ -672,7 +670,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
             </label>
           </div>
           <label className="font-semibold">
-            {t("lavoro.br.summary")}
+            {t("work.br.summary")}
             <textarea
               className="field mt-1 min-h-24 font-normal"
               disabled={busy}
@@ -682,14 +680,14 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
           </label>
           {draft.fields.length > 0 && (
             <div>
-              <h4 className="mb-1 mt-2 text-[16px]">{t("lavoro.br.context")}</h4>
+              <h4 className="mb-1 mt-2 text-[16px]">{t("work.br.context")}</h4>
               {draft.fields.map((f) => (
                 <div key={f.key} className="border-t border-hair py-2">
                   {select(f.key, fieldLabel(f.key))}
                   <div className="pl-6">
                     {picked.has(f.key) ? (
                       <label>
-                        {t("lavoro.br.to", { name: target(f.key)?.name ?? t("lavoro.br.summary") })}
+                        {t("work.br.to", { name: target(f.key)?.name ?? t("work.br.summary") })}
                         <textarea
                           className="field mt-1 min-h-20"
                           maxLength={500}
@@ -713,9 +711,9 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
       )}
       {data.scope === "internal" && (
         <div data-testid="brief-impacts">
-          <h4 className="m-0 text-[16px]">{t("lavoro.br.impacts", { count: draft.impacts.length })}</h4>
+          <h4 className="m-0 text-[16px]">{t("work.br.impacts", { count: draft.impacts.length })}</h4>
           <p className="mt-1 mb-2 text-muted">
-            {!draft.impacts.length ? t("lavoro.br.empty") : analysis ? t("lavoro.br.review") : t("lavoro.br.handoff")}
+            {!draft.impacts.length ? t("work.br.empty") : analysis ? t("work.br.review") : t("work.br.handoff")}
           </p>
           {draft.impacts.map((h) => {
             const app = visible.get(h.key)!;
@@ -725,26 +723,26 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
                   {select(h.key, appLabel(h.key), exists)}
                   <strong className={exists ? "text-muted" : "text-accent"}>
-                    {saved.has(h.key) ? t("lavoro.br.saved") : exists ? t("lavoro.br.already") : kind(h)}
+                    {saved.has(h.key) ? t("work.br.saved") : exists ? t("work.br.already") : kind(h)}
                   </strong>
                 </div>
                 <div className="pl-6">
                   <div className="text-[13px] text-muted">
                     {[
                       app.team,
-                      h.generated ? (preview.edited ? t("lavoro.br.edited") : t("lavoro.br.ai")) : t("lavoro.br.rule"),
+                      h.generated ? (preview.edited ? t("work.br.edited") : t("work.br.ai")) : t("work.br.rule"),
                       h.basis === "exclusion"
-                        ? t("lavoro.br.exclusion")
+                        ? t("work.br.exclusion")
                         : h.basis === "action"
-                          ? t("lavoro.br.action")
-                          : t("lavoro.br.match"),
+                          ? t("work.br.action")
+                          : t("work.br.match"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </div>
                   {picked.has(h.key) && !exists ? (
                     <label className="mt-2 block">
-                      {t("lavoro.br.explain")}
+                      {t("work.br.explain")}
                       <textarea
                         disabled={busy}
                         className="field"
@@ -764,13 +762,13 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
           {!!indirect.length && (
             <details className="border-t border-hair py-2">
               <summary className="cursor-pointer font-semibold">
-                {t("lavoro.br.indirect", { count: indirect.length })}
+                {t("work.br.indirect", { count: indirect.length })}
               </summary>
-              <p>{t("lavoro.br.indirectText")}</p>
+              <p>{t("work.br.indirectText")}</p>
               {indirect.map((a) => (
                 <div className="py-2" key={a.key}>
                   {appLabel(a.key)}{" "}
-                  {a.match === "link" && a.via && visible.has(a.via) ? t("lavoro.br.via", { key: a.via }) : ""}
+                  {a.match === "link" && a.via && visible.has(a.via) ? t("work.br.via", { key: a.via }) : ""}
                   {source(a.refs[0])}
                 </div>
               ))}
@@ -786,13 +784,13 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
             disabled={!selected.length || busy}
             onClick={save}
           >
-            {t("lavoro.br.save", { count: selected.length })}
+            {t("work.br.save", { count: selected.length })}
           </button>
         )
       ) : (
         <>
           <p className="m-0 text-muted">
-            {t("lavoro.br.keep")} {portal ? t("lavoro.br.portal") : ""}
+            {t("work.br.keep")} {portal ? t("work.br.portal") : ""}
           </p>
           <button
             type="button"
@@ -803,7 +801,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               done();
             }}
           >
-            {t("lavoro.br.apply")}
+            {t("work.br.apply")}
           </button>
         </>
       )}

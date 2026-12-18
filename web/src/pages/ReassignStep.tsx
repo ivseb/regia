@@ -17,7 +17,7 @@ export function ReassignedNote({ step }: { step: Step }) {
   if (!step.reassigned_at) return null;
   return (
     <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted [overflow-wrap:anywhere]" data-testid="passo-riassegnato">
-      {t("riassegna.note", {
+      {t("reassign.note", {
         from: step.reassigned_from ?? "?",
         to: step.approver,
         date: fmtDate(step.reassigned_at),
@@ -53,11 +53,11 @@ export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: (
     <>
       <div className={escalate ? "" : "pl-4 md:pl-7"}>
         <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>
-          {escalate ? t("firma.scala") : t("riassegna.open")}
+          {escalate ? t("signature.scala") : t("reassign.open")}
         </button>
       </div>
       {open && (
-        <Dialog title={t("riassegna.title")} onClose={close}>
+        <Dialog title={t("reassign.title")} onClose={close}>
           <form
             className="flex flex-col gap-3"
             onSubmit={(e) => {
@@ -65,14 +65,14 @@ export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: (
               if (ready) run.mutate();
             }}
           >
-            <p className="m-0 text-[13.5px]">{t("riassegna.intro", { approver: step.approver })}</p>
+            <p className="m-0 text-[13.5px]">{t("reassign.intro", { approver: step.approver })}</p>
             <div className="flex flex-col gap-1">
               <span className="label" aria-hidden="true">
-                {t("riassegna.who")}
+                {t("reassign.who")}
               </span>
               <EntitySelect
                 kind="member"
-                aria-label={t("riassegna.who")}
+                aria-label={t("reassign.who")}
                 memory="riassegna.persona"
                 filter={(o) => !o.requester}
                 value={member}
@@ -80,27 +80,27 @@ export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: (
               />
             </div>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("riassegna.reason")}</span>
+              <span className="label">{t("reassign.reason")}</span>
               <textarea
                 className="field min-h-20"
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
-              <span className="text-[12px] text-muted">{t("riassegna.reasonHelp")}</span>
+              <span className="text-[12px] text-muted">{t("reassign.reasonHelp")}</span>
             </label>
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[12.5px] text-muted">
-              <li>{t("riassegna.p.inbox")}</li>
-              <li>{t("riassegna.p.history")}</li>
-              <li>{t("riassegna.p.decisions")}</li>
+              <li>{t("reassign.p.inbox")}</li>
+              <li>{t("reassign.p.history")}</li>
+              <li>{t("reassign.p.decisions")}</li>
             </ul>
             <ErrorNote error={run.error} />
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary touch-44" disabled={!ready || run.isPending}>
-                {t("riassegna.confirm")}
+                {t("reassign.confirm")}
               </button>
               <button type="button" className="btn touch-44" onClick={close}>
-                {t("riassegna.cancel")}
+                {t("reassign.cancel")}
               </button>
             </div>
           </form>

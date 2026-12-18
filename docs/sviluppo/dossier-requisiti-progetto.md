@@ -6,7 +6,7 @@ requisiti nascono anche sul progetto e sui work package, non solo sulla richiest
 ## Dossier: una domanda legata a un dato
 
 Nel modello del questionario una domanda può avere `dossier: "<chiave>"`: la chiave di un campo che esiste sul
-progetto, sul work package, sulla richiesta o sull'impatto, oppure un dato dell'applicazione (`applicazione.<nome>`,
+progetto, sul work package, sulla richiesta o sull'impatto, oppure un dato dell'applicazione (`application.<nome>`,
 sola lettura, letto da `ext_application`).
 
 - **Dove si cerca il dato.** Prima sul work package (o sull'impatto), poi sul progetto (o sulla richiesta). Il

@@ -344,7 +344,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
             className="btn no-underline"
             data-testid="vai-cruscotto"
           >
-            {tr("pannelli.cru.vai_cruscotto")}
+            {tr("panels.cru.vai_cruscotto")}
           </Link>
           {puoPianificare && (
             <Link
@@ -353,7 +353,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
               className="btn no-underline"
               data-testid="vai-pianifica"
             >
-              {tr("ondata.rilasci.pianifica")}
+              {tr("releases.manage.pianifica")}
             </Link>
           )}
         </div>
@@ -364,7 +364,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
           className="btn self-start no-underline"
           data-testid="vai-stato"
         >
-          {tr("pannelli.cru.vai_stato")}
+          {tr("panels.cru.vai_stato")}
         </Link>
       )}
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
@@ -547,7 +547,7 @@ function ServiceTr({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boole
         <td className="px-3 py-2 font-mono text-[12.5px] tabular">
           {s.prod_version ? (
             r && r.version === s.prod_version ? (
-              <Link to="/rilasci/$id" params={{ id: r.id }} title={tr("rilasci.apri_rilascio")}>
+              <Link to="/rilasci/$id" params={{ id: r.id }} title={tr("releases.apri_rilascio")}>
                 {s.prod_version}
               </Link>
             ) : (
@@ -668,7 +668,7 @@ function History({ id }: { id: string }) {
               to="/rilasci/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
-              title={tr("rilasci.apri_rilascio")}
+              title={tr("releases.apri_rilascio")}
             >
               {r.version}
             </Link>
@@ -875,7 +875,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
               to="/rilasci/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
-              title={tr("rilasci.apri_rilascio")}
+              title={tr("releases.apri_rilascio")}
             >
               {r.version}
             </Link>
@@ -1232,8 +1232,8 @@ function ServicesConfig({ c }: { c: Config }) {
       qc.invalidateQueries(); // sparisce da molti elenchi: matrice, vulnerabilità, azioni, pipeline
     },
   });
-  const slice = useHistorySearch("services", tr("presidio.serviceFilter"));
-  const past = useHistorySearch("archived", tr("presidio.archivedFilter"));
+  const slice = useHistorySearch("services", tr("oversight.serviceFilter"));
+  const past = useHistorySearch("archived", tr("oversight.archivedFilter"));
   const [expanded, setExpanded] = useState(false);
   const active = useQuery({
     queryKey: ["dso-config", "services", slice.params],
@@ -1417,7 +1417,7 @@ function ArchiveService({
 }
 
 function ChangesConfig({ c }: { c: Config }) {
-  const history = useHistorySearch("changes", tr("presidio.changeFilter"));
+  const history = useHistorySearch("changes", tr("oversight.changeFilter"));
   const changes = useQuery({
     queryKey: ["dso-config", "changes", history.params],
     queryFn: () => dsoApi.configChanges(history.params),
@@ -1510,8 +1510,8 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
           disabled={!canEdit}
           value={req}
           hints={hints}
-          noneLabel={tr("rifiniture.change.nessuna")}
-          placeholder={tr("selettori.change.cerca")}
+          noneLabel={tr("releases.noChangeLinked.nessuna")}
+          placeholder={tr("selectors.change.cerca")}
           onChange={(v: string) => setReq(v)}
         />
         {canEdit && (

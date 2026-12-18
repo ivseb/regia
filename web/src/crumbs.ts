@@ -39,7 +39,5 @@ export function crumbs(...parts: Crumb[]): string {
   // hanno la loro, il resto sta in «rischi e conformità».
   if (parts[0] === "governance")
     parts = ["devsecops", "architecture", "documents"].includes(parts[1]) ? parts.slice(1) : ["grc", ...parts.slice(1)];
-  return parts
-    .map((p) => (p === "auditSpace" ? tr("ondata2.a.crumb.auditSpace") : tr(`common.crumb.${p}`)))
-    .join(" / ");
+  return parts.map((p) => (p === "auditSpace" ? tr("shell.crumbs.auditSpace") : tr(`common.crumb.${p}`))).join(" / ");
 }

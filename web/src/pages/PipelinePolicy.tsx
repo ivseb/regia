@@ -62,7 +62,7 @@ const TABS: { key: PolicyTab; label: string }[] = [
   {
     key: "aderenza",
     get label() {
-      return tr("pannelli.col.chi_segue");
+      return tr("panels.col.chi_segue");
     },
   },
 ];
@@ -339,13 +339,13 @@ function MatrixTab({ state, fromVersion }: { state: PolicyState; fromVersion?: n
     return (
       <>
         <p className="m-0 max-w-3xl border-l-2 border-accent pl-3" data-testid="politica-precompilata">
-          {tr("aderenza.osservata.precompilata")}
+          {tr("adherence.osservata.precompilata")}
         </p>
         <MatrixEditor
           key={`${state.version}-precompilata`}
           state={state}
           initial={prefill}
-          note={tr("aderenza.osservata.nota")}
+          note={tr("adherence.osservata.nota")}
         />
       </>
     );
@@ -918,21 +918,21 @@ function ImpactPanel({
               <StatusCounts c={impact.after.apps} label={tr("governance.pipelinepolicy.applicazioni_dopo")} />
               <StatusCounts c={impact.after.services} label={tr("governance.pipelinepolicy.servizi_dopo")} />
               <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="policy-impact">
-                <strong>{tr("presidio.dry")}</strong>
+                <strong>{tr("oversight.dry")}</strong>
                 <span>
-                  {tr("presidio.affected")} · {impact.review.length} · {tr("presidio.plans")} · {impact.plans}
+                  {tr("oversight.affected")} · {impact.review.length} · {tr("oversight.plans")} · {impact.plans}
                 </span>
                 <span>
-                  {tr("presidio.teams")} · {impact.teams} · {tr("presidio.missingTeams")} · {impact.unowned}
+                  {tr("oversight.teams")} · {impact.teams} · {tr("oversight.missingTeams")} · {impact.unowned}
                 </span>
-                <span className="text-sm text-muted">{tr("presidio.dryNote")}</span>
+                <span className="text-sm text-muted">{tr("oversight.dryNote")}</span>
                 {impact.review.length > 0 && (
                   <details>
-                    <summary className="cursor-pointer">{tr("presidio.serviceRisk")}</summary>
+                    <summary className="cursor-pointer">{tr("oversight.serviceRisk")}</summary>
                     {review.controls}
                     {review.items.map((a) => (
                       <div key={a.key} className="border-b border-hair py-1 text-sm">
-                        {a.key} · {a.name} · {a.team || tr("presidio.noOwner")} · {tr("presidio.plans")} {a.plans}
+                        {a.key} · {a.name} · {a.team || tr("oversight.noOwner")} · {tr("oversight.plans")} {a.plans}
                       </div>
                     ))}
                   </details>

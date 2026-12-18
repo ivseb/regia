@@ -79,19 +79,19 @@ const COLLECTOR_NAMES: Record<string, string> = {
     return tr("governance.compliancesections.rilasci_e_gate_devsecops");
   },
   get "devsecops.gate"() {
-    return tr("selettori.raccolta.gate");
+    return tr("selectors.raccolta.gate");
   },
   get "devsecops.certification"() {
-    return tr("selettori.raccolta.certificazione");
+    return tr("selectors.raccolta.certificazione");
   },
   get "devsecops.tests"() {
-    return tr("selettori.raccolta.test");
+    return tr("selectors.raccolta.test");
   },
   get "continuity.test"() {
-    return tr("selettori.raccolta.continuita");
+    return tr("selectors.raccolta.continuita");
   },
   get "iam.access_review"() {
-    return tr("selettori.raccolta.accessi");
+    return tr("selectors.raccolta.accessi");
   },
 };
 const collectorName = (k: string) => COLLECTOR_NAMES[k] ?? k;
@@ -184,7 +184,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
             </Select>
           </label>
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 md:col-span-2" data-testid="raccolte-controllo">
-            <legend className="label mb-1 text-muted">{tr("selettori.raccolta.titolo")}</legend>
+            <legend className="label mb-1 text-muted">{tr("selectors.raccolta.titolo")}</legend>
             {[...Object.keys(COLLECTOR_NAMES), ...form.collectors.filter((k) => !(k in COLLECTOR_NAMES))].map((k) => (
               <label key={k} className="flex items-baseline gap-2">
                 <input
@@ -347,7 +347,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
           }}
         >
           <RequirementRows rows={rows} onChange={setRows} />
-          <span className="text-[12px] text-muted">{tr("selettori.req.aiutoParziale")}</span>
+          <span className="text-[12px] text-muted">{tr("selectors.req.aiutoParziale")}</span>
           <ErrorNote error={save.error} />
           <span className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
@@ -484,7 +484,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.tipo")}</span>
         <Select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-          <option value="attachment">{tr("selettori.evidenza.allegato")}</option>
+          <option value="attachment">{tr("selectors.evidenza.allegato")}</option>
           <option value="link">{tr("governance.compliancesections.link")}</option>
           <option value="knowledge_page">{tr("governance.compliancesections.pagina_knowledge")}</option>
           <option value="note">{tr("governance.compliancesections.nota_2")}</option>
@@ -496,7 +496,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       </label>
       {f.kind === "attachment" && (
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("selettori.evidenza.file")}</span>
+          <span className="label text-muted">{tr("selectors.evidenza.file")}</span>
           <input
             className="field"
             type="file"
@@ -522,7 +522,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       )}
       {f.kind === "knowledge_page" && (
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("selettori.evidenza.pagina")}</span>
+          <span className="label text-muted">{tr("selectors.evidenza.pagina")}</span>
           <EntitySelect
             kind="element"
             types={["page"]}
@@ -530,7 +530,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
             required
             value={f.page}
             onChange={(v) => setF({ ...f, page: v })}
-            placeholder={tr("selettori.evidenza.cercaPagina")}
+            placeholder={tr("selectors.evidenza.cercaPagina")}
           />
         </label>
       )}
@@ -554,7 +554,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       </label>
       {f.scope !== "tenant" ? (
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{tr(`selettori.evidenza.perimetro.${f.scope}` as Key)}</span>
+          <span className="label text-muted">{tr(`selectors.evidenza.perimetro.${f.scope}` as Key)}</span>
           <ScopeTargetSelect scope={f.scope} value={f.target} onChange={(v) => setF({ ...f, target: v })} />
         </label>
       ) : (
@@ -620,7 +620,7 @@ export function ScopeTargetSelect({
         required
         value={value}
         onChange={onChange}
-        placeholder={tr("selettori.evidenza.cercaProcesso")}
+        placeholder={tr("selectors.evidenza.cercaProcesso")}
         data-testid="perimetro-evidenza"
       />
     );
@@ -725,7 +725,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
               ] as [string, React.ReactNode][])
             : []),
           ...(e.page_restricted
-            ? ([[tr("governance.compliancesections.pagina"), tr("progetti.restricted")]] as [string, React.ReactNode][])
+            ? ([[tr("governance.compliancesections.pagina"), tr("projects.restricted")]] as [string, React.ReactNode][])
             : []),
           [tr("governance.compliancesections.caricata_da"), e.created_by || "—"],
           ...(e.kind === "attachment"
@@ -768,14 +768,14 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           onClick={() => setEditing(true)}
           data-testid="modifica-evidenza-apri"
         >
-          {tr("gestibile.evidenza.modifica")}
+          {tr("manageable.evidenza.modifica")}
         </button>
       )}
       {editing && <ModificaEvidenza e={e} refKey={refKey} onClose={() => setEditing(false)} />}
       {/* Già approvata e firmata: non si riscrive. Chi può revocarla sa come rimediare. */}
       {e.source === "manual" && (e.status === "valid" || e.status === "expiring") && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="evidenza-bloccata">
-          {e.can.revoke ? tr("gestibile.evidenza.bloccata_rimedio") : tr("gestibile.evidenza.bloccata")}
+          {e.can.revoke ? tr("manageable.evidenza.bloccata_rimedio") : tr("manageable.evidenza.bloccata")}
         </p>
       )}
       {(e.can.validate || e.can.reject || e.can.revoke) && (
@@ -1000,33 +1000,39 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
     },
   });
   if (!r.assessable)
-    return r.mapped_controls.length === 0 ? <span className="text-muted">{tr("ondata2.a.req.gruppo")}</span> : null;
+    return r.mapped_controls.length === 0 ? (
+      <span className="text-muted">{tr("governance.complianceSections.gruppo")}</span>
+    ) : null;
   if (!r.can_edit)
-    return r.mapped_controls.length === 0 ? <span className="text-muted">{tr("ondata2.a.req.nessunoChi")}</span> : null;
+    return r.mapped_controls.length === 0 ? (
+      <span className="text-muted">{tr("governance.complianceSections.nessunoChi")}</span>
+    ) : null;
   return (
     <div className="flex flex-col gap-2" data-testid="requisito-controlli">
-      {r.mapped_controls.length === 0 && <span className="text-muted">{tr("ondata2.a.req.nessuno")}</span>}
+      {r.mapped_controls.length === 0 && (
+        <span className="text-muted">{tr("governance.complianceSections.nessuno")}</span>
+      )}
       {mode === "" && (
         <span className="flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={() => setMode("link")}>
-            {tr("ondata2.a.req.collega")}
+            {tr("governance.complianceSections.collega")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("new")}>
-            {tr("ondata2.a.req.nuovo")}
+            {tr("governance.complianceSections.nuovo")}
           </button>
         </span>
       )}
       {mode === "link" && (
         <form
           className="flex flex-wrap items-end gap-2"
-          aria-label={tr("ondata2.a.req.collega")}
+          aria-label={tr("governance.complianceSections.collega")}
           onSubmit={(e) => {
             e.preventDefault();
             if (pick) link.mutate();
           }}
         >
           <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-            <span className="label text-muted">{tr("ondata2.a.req.scegli")}</span>
+            <span className="label text-muted">{tr("governance.complianceSections.scegli")}</span>
             <OptionSelect
               value={pick}
               onChange={setPick}
@@ -1036,10 +1042,10 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
             />
           </label>
           <button className="btn btn-primary" disabled={!pick || link.isPending}>
-            {tr("ondata2.a.req.collegaOk")}
+            {tr("governance.complianceSections.collegaOk")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
-            {tr("ondata2.a.req.annulla")}
+            {tr("governance.complianceSections.annulla")}
           </button>
           <span className="basis-full">
             <ErrorNote error={controls.error ?? link.error} />
@@ -1049,28 +1055,28 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
       {mode === "new" && (
         <form
           className="flex flex-wrap items-end gap-2"
-          aria-label={tr("ondata2.a.req.nuovo")}
+          aria-label={tr("governance.complianceSections.nuovo")}
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
           }}
         >
           <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-            <span className="label text-muted">{tr("ondata2.a.req.nuovoTitolo")}</span>
+            <span className="label text-muted">{tr("governance.complianceSections.nuovoTitolo")}</span>
             <input
               className="field"
               required
               maxLength={300}
               value={title}
-              placeholder={tr("ondata2.a.req.nuovoEsempio")}
+              placeholder={tr("governance.complianceSections.nuovoEsempio")}
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
           <button className="btn btn-primary" disabled={!title.trim() || create.isPending}>
-            {tr("ondata2.a.req.crea")}
+            {tr("governance.complianceSections.crea")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
-            {tr("ondata2.a.req.annulla")}
+            {tr("governance.complianceSections.annulla")}
           </button>
           <span className="basis-full">
             <ErrorNote error={create.error} />

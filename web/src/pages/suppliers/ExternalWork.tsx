@@ -34,10 +34,10 @@ export function SupplierWork({ member }: { member: string }) {
     <section
       className="flex flex-col gap-3 px-4 md:px-7"
       data-testid="supplier-security-work"
-      aria-label={t("fornitori.work.mine")}
+      aria-label={t("suppliers.work.mine")}
     >
-      <SectionTitle>{t("fornitori.work.mine")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-sm text-muted">{t("fornitori.work.externalHint")}</p>
+      <SectionTitle>{t("suppliers.work.mine")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-sm text-muted">{t("suppliers.work.externalHint")}</p>
       {rows.map((row) => (
         <ExternalRecord key={row.id} row={row} refresh={() => work.refetch()} />
       ))}
@@ -54,25 +54,25 @@ function ExternalRecord({ row, refresh }: { row: WorkSummary; refresh: () => Pro
   });
   return (
     <article className="flex min-w-0 max-w-3xl flex-col gap-2 border-l-2 border-hair pl-3 [overflow-wrap:anywhere]">
-      <strong>{t("fornitori.work.until", { date: fmtDateTime(row.expires_at) })}</strong>
+      <strong>{t("suppliers.work.until", { date: fmtDateTime(row.expires_at) })}</strong>
       <p className="m-0 whitespace-pre-wrap">{row.scope}</p>
       {row.materials && (
         <div>
-          <span className="label">{t("fornitori.work.shared")}</span>
+          <span className="label">{t("suppliers.work.shared")}</span>
           <p className="my-1 whitespace-pre-wrap">{row.materials}</p>
         </div>
       )}
       {row.submitted_at ? (
         <details>
           <summary className="cursor-pointer">
-            {t("fornitori.work.received", { date: fmtDateTime(row.submitted_at) })}
+            {t("suppliers.work.received", { date: fmtDateTime(row.submitted_at) })}
           </summary>
           <p className="whitespace-pre-wrap">{row.report}</p>
         </details>
       ) : row.taken_at ? (
         <>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("fornitori.work.report")}</span>
+            <span className="label">{t("suppliers.work.report")}</span>
             <textarea
               className="field"
               maxLength={30000}
@@ -83,8 +83,8 @@ function ExternalRecord({ row, refresh }: { row: WorkSummary; refresh: () => Pro
           </label>
           <div>
             <ConfirmButton
-              label={t("fornitori.work.deliver")}
-              confirm={t("fornitori.work.confirmReturn")}
+              label={t("suppliers.work.deliver")}
+              confirm={t("suppliers.work.confirmReturn")}
               onConfirm={() => {
                 if (report.trim()) action.mutate();
               }}
@@ -100,7 +100,7 @@ function ExternalRecord({ row, refresh }: { row: WorkSummary; refresh: () => Pro
           disabled={action.isPending}
           onClick={() => action.mutate()}
         >
-          {t("fornitori.work.take")}
+          {t("suppliers.work.take")}
         </button>
       )}
       <ErrorNote error={action.error} />

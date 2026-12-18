@@ -30,24 +30,26 @@ export function OpenConditions({ refKey, withRequest = false }: { refKey: string
   if (items.length === 0) return null;
   return (
     <section
-      aria-label={t("rifiniture.condizioni.title")}
+      aria-label={t("committees.openConditions.title")}
       className="flex max-w-3xl flex-col gap-1.5 border-l-[3px] border-flag bg-sel/40 px-3 py-2"
       data-testid="condizioni-aperte"
     >
-      <span className="font-semibold">{t("rifiniture.condizioni.title")}</span>
-      <span className="text-[12.5px] text-muted">{t("rifiniture.condizioni.help", { count: items.length })}</span>
+      <span className="font-semibold">{t("committees.openConditions.title")}</span>
+      <span className="text-[12.5px] text-muted">{t("committees.openConditions.help", { count: items.length })}</span>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
         {items.map((c) => (
           <li key={c.id} className="flex flex-wrap items-baseline gap-x-2">
             <span className="min-w-0 break-words">«{c.text}»</span>
             <span className="text-[12.5px] text-muted">
-              {c.owner ? t("rifiniture.condizioni.owner", { owner: c.owner }) : t("rifiniture.condizioni.noOwner")}
+              {c.owner
+                ? t("committees.openConditions.owner", { owner: c.owner })
+                : t("committees.openConditions.noOwner")}
             </span>
             {c.due && (
               <span className={`text-[12.5px] ${c.late ? "font-semibold text-danger" : "text-muted"}`}>
                 {c.late
-                  ? t("rifiniture.condizioni.late", { due: date(c.due) })
-                  : t("rifiniture.condizioni.due", { due: date(c.due) })}
+                  ? t("committees.openConditions.late", { due: date(c.due) })
+                  : t("committees.openConditions.due", { due: date(c.due) })}
               </span>
             )}
             {withRequest && (
@@ -70,7 +72,7 @@ export function OpenConditions({ refKey, withRequest = false }: { refKey: string
           search={{ scheda: "approvazioni" }}
           className="self-start text-[12.5px] text-accent underline"
         >
-          {t("rifiniture.condizioni.open")}
+          {t("committees.openConditions.open")}
         </Link>
       )}
     </section>

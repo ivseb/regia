@@ -43,7 +43,7 @@ export function MapPage({ focus }: { focus?: string }) {
   return (
     <EaPage active="mappa" wide>
       <ErrorNote error={graph.error} />
-      {graph.isPending && <p className="px-4 py-6 text-muted md:px-7">{t("altro.ea.map.loading")}</p>}
+      {graph.isPending && <p className="px-4 py-6 text-muted md:px-7">{t("ea.map.loading")}</p>}
       {graph.data && <GraphExplorer graph={graph.data} focus={focus} />}
     </EaPage>
   );
@@ -196,7 +196,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const hidden = ids.filter((id) => !visible.has(id)).length;
   const saveDiagram = useInvioUnico({
     mutationFn: () => {
-      const name = sel ? t("altro.ea.map.around", { name: sel.name }) : t("altro.ea.map.mapView");
+      const name = sel ? t("ea.map.around", { name: sel.name }) : t("ea.map.mapView");
       return eaApi.createDiagram({
         name,
         kind: "dependency",
@@ -222,13 +222,13 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           aria-expanded={showFilters}
           onClick={() => setShowFilters(!showFilters)}
         >
-          {showFilters ? t("altro.ea.map.hideFilters") : t("altro.ea.map.filters")}
+          {showFilters ? t("ea.map.hideFilters") : t("ea.map.filters")}
         </button>
         <div
           className={`${showFilters ? "flex" : "hidden"} flex-wrap items-end gap-x-4 gap-y-2 border-b border-hair px-4 py-3 md:flex md:px-7`}
         >
           <fieldset className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0">
-            <legend className="label mb-1">{t("altro.ea.map.types")}</legend>
+            <legend className="label mb-1">{t("ea.map.types")}</legend>
             {graph.node_types.map((nt) => (
               <label key={nt.key} className="flex items-center gap-1.5 text-[12.5px]">
                 <input
@@ -249,9 +249,9 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             ))}
           </fieldset>
           <label className="flex w-40 flex-col gap-1">
-            <span className="label">{t("altro.ea.map.team")}</span>
+            <span className="label">{t("ea.map.team")}</span>
             <Select className="field py-1" value={team} onChange={(e) => setTeam(e.target.value)}>
-              <option value="">{t("altro.ea.map.allTeams")}</option>
+              <option value="">{t("ea.map.allTeams")}</option>
               {graph.teams.map((tm) => (
                 <option key={tm.key} value={tm.key}>
                   {tm.name}
@@ -260,17 +260,17 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             </Select>
           </label>
           <label className="flex w-36 flex-col gap-1">
-            <span className="label">{t("altro.ea.map.criticality")}</span>
+            <span className="label">{t("ea.map.criticality")}</span>
             <Select className="field py-1" value={minCrit} onChange={(e) => setMinCrit(Number(e.target.value))}>
-              <option value={0}>{t("altro.ea.map.critAll")}</option>
-              <option value={2}>{t("altro.ea.map.critMedium")}</option>
-              <option value={3}>{t("altro.ea.map.critHigh")}</option>
-              <option value={4}>{t("altro.ea.map.critCritical")}</option>
+              <option value={0}>{t("ea.map.critAll")}</option>
+              <option value={2}>{t("ea.map.critMedium")}</option>
+              <option value={3}>{t("ea.map.critHigh")}</option>
+              <option value={4}>{t("ea.map.critCritical")}</option>
             </Select>
           </label>
           <label className="flex items-center gap-1.5 pb-1.5 text-[12.5px]">
             <input type="checkbox" checked={doraOnly} onChange={(e) => setDoraOnly(e.target.checked)} />
-            {norme.dora ? t("rischi.norme.soloCriticheDora") : t("rischi.norme.soloCritiche")}
+            {norme.dora ? t("risks.norme.soloCriticheDora") : t("risks.norme.soloCritiche")}
           </label>
           <form
             className="flex min-w-0 flex-[1_1_200px] flex-col gap-1"
@@ -280,7 +280,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             }}
           >
             <label className="label" htmlFor="ea-cerca">
-              {t("altro.ea.map.find")}
+              {t("ea.map.find")}
             </label>
             <input
               id="ea-cerca"
@@ -288,7 +288,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
               list="ea-nodi"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("altro.ea.map.findPlaceholder")}
+              placeholder={t("ea.map.findPlaceholder")}
             />
             <datalist id="ea-nodi">
               {graph.nodes.slice(0, 3000).map((n) => (
@@ -302,18 +302,18 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         {/* Comandi della tela */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
           <label className="flex items-center gap-1.5 text-[12.5px]">
-            <span className="text-muted">{t("altro.ea.map.layout")}</span>
+            <span className="text-muted">{t("ea.map.layout")}</span>
             <Select
               className="field w-auto py-0.5"
               value={layoutKind}
               onChange={(e) => setLayoutKind(e.target.value as LayoutKind)}
             >
-              <option value="forze">{t("altro.ea.map.layoutForce")}</option>
-              <option value="strati">{t("altro.ea.map.layoutLayers")}</option>
+              <option value="forze">{t("ea.map.layoutForce")}</option>
+              <option value="strati">{t("ea.map.layoutLayers")}</option>
             </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[12.5px]">
-            <span className="text-muted">{t("altro.ea.map.color")}</span>
+            <span className="text-muted">{t("ea.map.color")}</span>
             <Select
               className="field w-auto py-0.5"
               value={colorMode}
@@ -328,34 +328,30 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           </label>
           <label className="flex items-center gap-1.5 text-[12.5px]">
             <input type="checkbox" checked={alwaysLabels} onChange={(e) => setLabelsChoice(e.target.checked)} />
-            {t("altro.ea.map.alwaysLabels")}
+            {t("ea.map.alwaysLabels")}
           </label>
           {continuityOn && (
             <label className="flex items-center gap-1.5 text-[12.5px]">
               <input type="checkbox" checked={showContinuity} onChange={(e) => setShowContinuity(e.target.checked)} />
-              {t("continuita.map.toggle")}
+              {t("continuity.map.toggle")}
             </label>
           )}
           <span className="ml-auto flex flex-wrap gap-1.5">
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.map.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
+            <button className="btn px-2.5 py-1" aria-label={t("ea.map.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
-            <button
-              className="btn px-2.5 py-1"
-              aria-label={t("altro.ea.map.zoomOut")}
-              onClick={() => vp.zoomAt(1 / 1.3)}
-            >
+            <button className="btn px-2.5 py-1" aria-label={t("ea.map.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(positions.values())}>
-              {t("altro.ea.map.fit")}
+              {t("ea.map.fit")}
             </button>
             <button
               className="btn px-2.5 py-1"
               onClick={() => setRelayout((n) => n + 1)}
-              title={t("altro.ea.map.relayoutTitle")}
+              title={t("ea.map.relayoutTitle")}
             >
-              {t("altro.ea.map.relayout")}
+              {t("ea.map.relayout")}
             </button>
             <button
               className="btn px-2.5 py-1"
@@ -384,7 +380,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans [&.moving_text]:hidden"
             role="img"
-            aria-label={t("altro.ea.map.graphLabel", { nodes: nodes.length, edges: edges.length })}
+            aria-label={t("ea.map.graphLabel", { nodes: nodes.length, edges: edges.length })}
             {...vp.bind}
           >
             <g ref={vp.gRef}>
@@ -411,33 +407,33 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           </svg>
           <Legend colorMode={colorMode} />
           <p className="pointer-events-none absolute top-2 right-3 m-0 font-mono text-[11px] text-muted">
-            {t("altro.ea.map.counts", { nodes: nodes.length, edges: edges.length })}
+            {t("ea.map.counts", { nodes: nodes.length, edges: edges.length })}
           </p>
         </div>
         {edgeKinds.length <= 1 && nodes.length > 0 && (
           <p className="m-0 px-4 py-2 text-[12.5px] text-muted md:px-7" data-testid="mappa-un-tipo">
             {edgeKinds.length === 0
-              ? t("altro.eaordine.mappa.nessunCollegamento")
-              : t("altro.eaordine.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
+              ? t("ea.order.mappa.nessunCollegamento")
+              : t("ea.order.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
             <Link to="/architettura/dipendenze" className="text-accent underline">
-              {t("altro.eaordine.mappa.vaiDipendenze")}
+              {t("ea.order.mappa.vaiDipendenze")}
             </Link>
           </p>
         )}
         <p className="m-0 px-4 py-2 text-[12px] text-muted md:px-7">
-          {t("altro.ea.map.help")}
-          {showContinuity && <span className="block">{t("continuita.map.legend")}</span>}
+          {t("ea.map.help")}
+          {showContinuity && <span className="block">{t("continuity.map.legend")}</span>}
         </p>
         {showContinuity && <ErrorNote error={cont.error} />}
       </div>
       <aside
         className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[380px] lg:border-l lg:px-5"
-        aria-label={t("altro.ea.map.selectedLabel")}
+        aria-label={t("ea.map.selectedLabel")}
       >
         {!sel && (
           <>
-            <SectionTitle>{t("altro.ea.map.impactAnalysis")}</SectionTitle>
-            <p className="m-0 text-muted">{t("altro.ea.map.impactIntro")}</p>
+            <SectionTitle>{t("ea.map.impactAnalysis")}</SectionTitle>
+            <p className="m-0 text-muted">{t("ea.map.impactIntro")}</p>
           </>
         )}
         {sel && (
@@ -459,18 +455,18 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         )}
         {hidden > 0 && (
           <p role="status" className="m-0 text-[13px] text-flag">
-            {t("altro.regia.scopeNote")} · {hidden}
+            {t("ea.mapImpact.scopeNote")} · {hidden}
           </p>
         )}
         {canWrite && (
           <div className="flex flex-col gap-1">
-            {ids.length > 2000 && <p className="text-flag">{t("altro.regia.tooMany")}</p>}
+            {ids.length > 2000 && <p className="text-flag">{t("ea.mapImpact.tooMany")}</p>}
             <button
               className="btn self-start"
               disabled={saveDiagram.isPending || ids.length === 0 || ids.length > 2000}
               onClick={() => saveDiagram.mutate()}
             >
-              {sel ? t("altro.ea.map.saveAround") : t("altro.ea.map.saveView")}
+              {sel ? t("ea.map.saveAround") : t("ea.map.saveView")}
             </button>
             <ErrorNote error={saveDiagram.error} />
           </div>
@@ -660,17 +656,17 @@ function SelectionPanel({
   const dependents = useMemo(() => reach(adj.dependents, node.id, depth), [adj, node.id, depth]);
   const dependencies = useMemo(() => reach(adj.dependencies, node.id, depth), [adj, node.id, depth]);
   const facts: [string, ReactNode][] = [
-    [t("altro.ea.map.factType"), node.type_name],
-    [t("altro.ea.map.factPhase"), node.state || "—"],
+    [t("ea.map.factType"), node.type_name],
+    [t("ea.map.factPhase"), node.state || "—"],
   ];
   if (node.type === "application") {
-    facts.push([t("altro.ea.map.team"), node.team ?? "—"]);
+    facts.push([t("ea.map.team"), node.team ?? "—"]);
     facts.push([
-      t("altro.ea.map.criticality"),
+      t("ea.map.criticality"),
       `${node.criticality ? CRITICALITY[node.criticality] : "—"}${node.dora ? ` · ${norme.etichettaCritica()}` : ""}`,
     ]);
-    facts.push(["TIME", node.time ? TIME[node.time] : t("altro.ea.map.notRated")]); // i18n-ok: sigla
-    if (node.end_of_support) facts.push([t("altro.ea.map.factEndOfSupport"), node.end_of_support]);
+    facts.push(["TIME", node.time ? TIME[node.time] : t("ea.map.notRated")]); // i18n-ok: sigla
+    if (node.end_of_support) facts.push([t("ea.map.factEndOfSupport"), node.end_of_support]);
   }
   return (
     <>
@@ -685,7 +681,7 @@ function SelectionPanel({
           </Link>
           <h2 className="m-0 text-[20px] leading-tight font-bold">{node.name}</h2>
         </div>
-        <button className="btn px-2 py-0.5" aria-label={t("altro.ea.map.closeSelection")} onClick={onClose}>
+        <button className="btn px-2 py-0.5" aria-label={t("ea.map.closeSelection")} onClick={onClose}>
           ×
         </button>
       </div>
@@ -698,12 +694,12 @@ function SelectionPanel({
         ))}
       </dl>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1">{t("altro.ea.map.highlight")}</legend>
+        <legend className="label mb-1">{t("ea.map.highlight")}</legend>
         {(
           [
-            ["dependents", t("altro.ea.map.dirDependents", { name: short(node.name, 30) })],
-            ["dependencies", t("altro.ea.map.dirDependencies", { name: short(node.name, 30) })],
-            ["both", t("altro.ea.map.dirBoth")],
+            ["dependents", t("ea.map.dirDependents", { name: short(node.name, 30) })],
+            ["dependencies", t("ea.map.dirDependencies", { name: short(node.name, 30) })],
+            ["both", t("ea.map.dirBoth")],
           ] as const
         ).map(([v, label]) => (
           <label key={v} className="flex items-center gap-2 text-[12.5px]">
@@ -712,20 +708,20 @@ function SelectionPanel({
           </label>
         ))}
         <label className="mt-1 flex items-center gap-2 text-[12.5px]">
-          <span className="text-muted">{t("altro.ea.map.levels")}</span>
+          <span className="text-muted">{t("ea.map.levels")}</span>
           <Select className="field w-auto py-0.5" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-            <option value={0}>{t("altro.ea.map.allLevels")}</option>
+            <option value={0}>{t("ea.map.allLevels")}</option>
           </Select>
         </label>
       </fieldset>
       <ImpactList
-        title={t("altro.ea.map.listDependentsTitle")}
-        hint={t("altro.regia.impactHint")}
+        title={t("ea.map.listDependentsTitle")}
+        hint={t("ea.mapImpact.impactHint")}
         levels={dependents}
         next={adj.dependencies}
         byID={byID}
@@ -733,8 +729,8 @@ function SelectionPanel({
         csv={eaApi.impactCsvUrl(node.key || node.id, "dependents", depth)}
       />
       <ImpactList
-        title={t("altro.ea.map.listDependenciesTitle")}
-        hint={t("altro.ea.map.listDependenciesHint")}
+        title={t("ea.map.listDependenciesTitle")}
+        hint={t("ea.map.listDependenciesHint")}
         levels={dependencies}
         next={adj.dependents}
         byID={byID}
@@ -775,7 +771,7 @@ function ImpactList({
         aside={
           rows.length > 0 && (
             <a className="text-[12px] text-accent underline" href={csv} download>
-              {t("altro.ea.map.downloadCsv")}
+              {t("ea.map.downloadCsv")}
             </a>
           )
         }
@@ -784,7 +780,7 @@ function ImpactList({
       </SectionTitle>
       <p className="m-0 text-[12px] text-muted">
         {hint}{" "}
-        {rows.length === 0 ? t("altro.regia.noneFound") : t("altro.ea.map.itemsSummary", { count: rows.length, apps })}
+        {rows.length === 0 ? t("ea.mapImpact.noneFound") : t("ea.map.itemsSummary", { count: rows.length, apps })}
       </p>
       {rows.length > 0 && (
         <ol className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0">
@@ -792,17 +788,14 @@ function ImpactList({
             const n = byID.get(id)!;
             return (
               <li key={id} className="flex items-baseline gap-2 border-b border-hair py-1 text-[12.5px]">
-                <span
-                  className="w-5 shrink-0 text-right font-mono text-[11px] text-muted"
-                  title={t("altro.ea.map.level")}
-                >
+                <span className="w-5 shrink-0 text-right font-mono text-[11px] text-muted" title={t("ea.map.level")}>
                   {l}
                 </span>
                 <button className="min-w-0 flex-1 break-words text-left hover:text-accent" onClick={() => onPick(id)}>
                   {n.name}
                   {l > 1 && (
                     <span className="block text-[11px] text-muted">
-                      {t("altro.regia.via")} {byID.get(next.get(id)?.find((p) => levels.get(p) === l - 1) ?? "")?.name}
+                      {t("ea.mapImpact.via")} {byID.get(next.get(id)?.find((p) => levels.get(p) === l - 1) ?? "")?.name}
                     </span>
                   )}
                 </button>
@@ -819,7 +812,7 @@ function ImpactList({
       )}
       {rows.length > limit && (
         <button className="text-accent underline" onClick={() => setLimit((n) => n + 100)}>
-          {t("altro.regia.further")} · {limit}/{rows.length}
+          {t("ea.mapImpact.further")} · {limit}/{rows.length}
         </button>
       )}
     </section>

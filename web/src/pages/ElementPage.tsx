@@ -225,23 +225,23 @@ function tabsFor(
   const show = (k: TabKey, meaning: string, onProject = false) =>
     !req || k === only || (reached(d, meaning) && !(onProject && led));
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
-  if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("scheda.tab") });
+  if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("summary.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
   // Il programma, come il progetto, si apre sulla Panoramica (numeri aggregati e roadmap dei suoi progetti).
-  if (ty === "project" || ty === "program") tabs.push({ key: "panoramica", label: t("progetti.tab.overview") });
+  if (ty === "project" || ty === "program") tabs.push({ key: "panoramica", label: t("projects.tab.overview") });
   // Il work package è la parte del progetto di chi la segue: si apre sul suo cruscotto, poi piano, conti e dati.
   if (ty === "work_package")
     tabs.push(
-      { key: "panoramica", label: t("progetti.cruscotto.tab.part") },
-      { key: "piano", label: t("progetti.cruscotto.tab.plan") },
-      { key: "conti", label: t("progetti.cruscotto.tab.money") },
+      { key: "panoramica", label: t("projects.cruscotto.tab.part") },
+      { key: "piano", label: t("projects.cruscotto.tab.plan") },
+      { key: "conti", label: t("projects.cruscotto.tab.money") },
     );
   if (PLAN_ITEM_TYPES.includes(ty))
     tabs.push({
       key: "dettagli",
-      label: ty === "work_package" ? t("progetti.cruscotto.tab.data") : t("lavoro.elementpage.tabDetails"),
+      label: ty === "work_package" ? t("projects.cruscotto.tab.data") : t("work.elementpage.tabDetails"),
     });
-  tabs.push({ key: "attivita", label: t("lavoro.elementpage.tabActivity") });
+  tabs.push({ key: "attivita", label: t("work.elementpage.tabActivity") });
   if (
     ty === "business_request" ||
     d.impact ||
@@ -254,65 +254,65 @@ function tabsFor(
       key: "dettagli",
       label:
         ty === "requirement"
-          ? t("lavoro.elementpage.tabVerification")
+          ? t("work.elementpage.tabVerification")
           : req
-            ? t("lavoro.elementpage.tabRequestData")
-            : t("lavoro.elementpage.tabDetails"),
+            ? t("work.elementpage.tabRequestData")
+            : t("work.elementpage.tabDetails"),
     });
   if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli"))
-    tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+    tabs.push({ key: "dettagli", label: t("work.elementpage.tabDetails") });
   // Asset logico e capability: la scheda con l'architettura (EaSection) era disegnata ma senza scheda che la aprisse.
   if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "dettagli"))
-    tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+    tabs.push({ key: "dettagli", label: t("work.elementpage.tabDetails") });
   // Conformità (piano, passo 20): controlli ed evidenze hanno la loro scheda di dettaglio.
   if (ty === "control" || ty === "evidence")
     tabs.push({
       key: "dettagli",
-      label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence"),
+      label: ty === "control" ? t("work.elementpage.tabCompliance") : t("work.elementpage.tabEvidence"),
     });
-  if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuita.biaSection.title") });
-  if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuita.test.title") });
+  if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuity.biaSection.title") });
+  if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuity.test.title") });
   if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
   if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
-  if (ty === "security_test") tabs.push({ key: "dettagli", label: t("sicurezza.summary") });
+  if (ty === "security_test") tabs.push({ key: "dettagli", label: t("security.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request")
-    tabs.push({ key: "analisi", label: led ? t("lavoro.elementpage.tabAreas") : t("lavoro.elementpage.tabAnalysis") });
+    tabs.push({ key: "analisi", label: led ? t("work.elementpage.tabAreas") : t("work.elementpage.tabAnalysis") });
   // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
   const reviewsHere = !(req && noReviews && only !== "valutazioni");
   if ((ty === "business_request" && reviewsHere) || ty === "impact")
-    tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+    tabs.push({ key: "valutazioni", label: t("work.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package")
-    tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+    tabs.push({ key: "valutazioni", label: t("work.elementpage.tabReviews") });
   if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione", true)) || ty === "impact")
-    tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+    tabs.push({ key: "requisiti", label: t("work.elementpage.tabRequirements") });
   // Il progetto può avere requisiti propri anche senza una richiesta di origine.
-  if (ty === "project") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if (ty === "project") tabs.push({ key: "requisiti", label: t("work.elementpage.tabRequirements") });
   if ((ty === "business_request" && show("piano", "approvata", true)) || ty === "project")
-    tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
+    tabs.push({ key: "piano", label: req ? t("analysis.plan.tab") : t("work.elementpage.tabPlan") });
   if (ty === "project")
     tabs.push(
-      { key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) },
-      { key: "milestone", label: t("progetti.tab.milestones") },
+      { key: "wp", label: tn.plural("work_package", t("projects.tab.workPackages")) },
+      { key: "milestone", label: t("projects.tab.milestones") },
     );
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project")
-    tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
-  if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
-  if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
+    tabs.push({ key: "stato", label: t("work.elementpage.tabStatus") });
+  if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("work.elementpage.tabProduction") });
+  if (ty === "application") tabs.push({ key: "produzione", label: t("work.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
   if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true)))
-    tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+    tabs.push({ key: "gate", label: t("work.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn)
-    tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
+    tabs.push({ key: "progetti", label: tn.plural("project", t("projects.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni, anche se non c'è un'approvazione.
   if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
-    tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
-  if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
-  if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("tracciabilita.tab") });
-  tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
+    tabs.push({ key: "approvazioni", label: t("work.elementpage.tabApprovals"), count: d.approvals.length });
+  if (ty === "project") tabs.push({ key: "documenti", label: t("projects.documenti.tab") });
+  if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("traceability.tab") });
+  tabs.push({ key: "allegati", label: t("work.elementpage.tabAttachments") });
   return tabs;
 }
 
@@ -475,7 +475,7 @@ export function ElementPage({
         )}
         <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-hair lg:grid-cols-[minmax(0,1fr)_340px]">
           <aside
-            aria-label={t("lavoro.elementpage.sidebarLabel")}
+            aria-label={t("work.elementpage.sidebarLabel")}
             className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
           >
             <Sidebar
@@ -676,10 +676,10 @@ function Header({
     return !!ph && ph.category !== "done" && ph.category !== "cancelled";
   });
   const closedText = canReopen
-    ? t("accordatura.a.closed")
+    ? t("summary.closedElement")
     : c && c.targets.length > 0
-      ? t("accordatura2.a.closedFinalCorrect")
-      : t("accordatura2.a.closedFinal");
+      ? t("summary.closedFinalCorrect")
+      : t("summary.closedFinal");
   useCorreggiDaBlocco(!!c && c.targets.length > 0, (to) => openCorrection(to));
   useEffect(() => {
     // Arrivati da un campo bloccato di un'altra pagina: il rimedio annunciato prima che la scheda ci fosse.
@@ -693,8 +693,8 @@ function Header({
   const obbligo = detail.demand?.is_mandatory ? (
     <span className="pillola pillola-flag self-start font-semibold">
       {detail.demand.regulatory_deadline
-        ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) })
-        : t("lavoro.elementpage.mandatory")}
+        ? t("work.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) })
+        : t("work.elementpage.mandatory")}
     </span>
   ) : null;
   return (
@@ -715,14 +715,14 @@ function Header({
             {detail.application?.code ? (
               <CatalogId code={detail.application.code} itemKey={el.key} />
             ) : (
-              el.key || t("lavoro.elementpage.draft")
+              el.key || t("work.elementpage.draft")
             )}
           </span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
           {detail.previous_keys && detail.previous_keys.length > 0 && (
-            <span data-testid="chiavi-precedenti" title={t("chiavi.precedenti.spiega")}>
+            <span data-testid="chiavi-precedenti" title={t("keys.precedenti.spiega")}>
               {" · "}
-              {t("chiavi.precedenti.etichetta", { keys: detail.previous_keys.join(", ") })}
+              {t("keys.precedenti.etichetta", { keys: detail.previous_keys.join(", ") })}
             </span>
           )}
         </span>
@@ -757,12 +757,12 @@ function Header({
       )}
       {readOnly === "approval" && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="in-approvazione-sola-lettura">
-          {t("accordatura2.a.inApproval")}
+          {t("summary.inApproval")}
         </p>
       )}
       {readOnly === "frozen" && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="in-portafoglio-ferma">
-          {t("richieste.ferma.line")}
+          {t("requests.ferma.line")}
         </p>
       )}
       {detail.element.confidential && <ConfidentialLabel />}
@@ -774,15 +774,15 @@ function Header({
           className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
         >
           <span className="flex min-w-0 flex-col">
-            <span className="font-semibold">{t("lavoro.elementpage.awaitingDecision")}</span>
+            <span className="font-semibold">{t("work.elementpage.awaitingDecision")}</span>
             <span className="text-[12.5px] text-muted">
-              {t("lavoro.elementpage.stage", { stage: waiting.stage })}
+              {t("work.elementpage.stage", { stage: waiting.stage })}
               {waiting.amount_cents ? ` · ${euro(waiting.amount_cents)}` : null}
             </span>
           </span>
           {active !== "approvazioni" && (
             <button type="button" className="btn btn-primary touch-44 ml-auto" onClick={() => onTab("approvazioni")}>
-              {t("lavoro.elementpage.goToDecision")}
+              {t("work.elementpage.goToDecision")}
             </button>
           )}
         </div>
@@ -796,12 +796,12 @@ function Header({
         >
           <span className="flex min-w-0 flex-1 basis-60 flex-col">
             <span className="font-semibold">
-              {t("separazione.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}
+              {t("separation.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}
             </span>
-            <span className="text-[12.5px] text-muted">{t("separazione.puoi")}</span>
+            <span className="text-[12.5px] text-muted">{t("separation.puoi")}</span>
           </span>
           <button type="button" className="btn touch-44" onClick={() => onTab("approvazioni")}>
-            {t("separazione.decidi")}
+            {t("separation.decidi")}
           </button>
         </div>
       )}
@@ -827,12 +827,12 @@ function Header({
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             {obbligo}
             <span>
-              {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")}{" "}
+              {el.type === "project" ? t("projects.head.state") : t("work.elementpage.currentStage")}{" "}
               <StageChip states={detail.phases} current={el.state} bare />
             </span>
             {detail.process && (
               <span>
-                {t("lavoro.elementpage.process")} {detail.process.name}{" "}
+                {t("work.elementpage.process")} {detail.process.name}{" "}
                 <span className="font-mono tabular">v{detail.process.version}</span>
               </span>
             )}
@@ -881,7 +881,7 @@ function Header({
           data-rimedio="correct_phase"
         >
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
-            {t("percorso.correggi.title")}
+            {t("path.correggi.title")}
           </h3>
           <CorreggiFasePanel
             key={correctTo ?? ""}
@@ -917,7 +917,7 @@ function Title({ detail }: { detail: ElementDetail }) {
           <button
             type="button"
             className={`max-md:min-h-11 -mx-1 px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
-            title={t("lavoro.elementpage.editTitle")}
+            title={t("work.elementpage.editTitle")}
             onClick={() => {
               setDraft(detail.element.title);
               save.reset();
@@ -942,7 +942,7 @@ function Title({ detail }: { detail: ElementDetail }) {
       onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
     >
       <label className="sr-only" htmlFor="titolo">
-        {t("lavoro.elementpage.title")}
+        {t("work.elementpage.title")}
       </label>
       <input
         id="titolo"
@@ -955,10 +955,10 @@ function Title({ detail }: { detail: ElementDetail }) {
       />
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {t("lavoro.elementpage.save")}
+          {t("work.elementpage.save")}
         </button>
         <button type="button" className="btn" onClick={() => setEditing(false)}>
-          {t("lavoro.elementpage.cancel")}
+          {t("work.elementpage.cancel")}
         </button>
       </span>
       <ErrorNote error={save.error} />
@@ -994,7 +994,7 @@ function MoreMenu({
   const el = detail.element;
   const [copied, setCopied] = useState(false);
   return (
-    <Altro label={t("lavoro.elementpage.moreLabel")} ruolo="menu">
+    <Altro label={t("work.elementpage.moreLabel")} ruolo="menu">
       <button
         type="button"
         role="menuitem"
@@ -1011,16 +1011,16 @@ function MoreMenu({
           }, 900);
         }}
       >
-        {copied ? t("lavoro.elementpage.linkCopied") : t("lavoro.elementpage.copyLink")}
+        {copied ? t("work.elementpage.linkCopied") : t("work.elementpage.copyLink")}
       </button>
       {onBrief && (
         <button type="button" role="menuitem" data-testid="vista-breve-in-altro" onClick={onBrief}>
-          {t("vistaBreve.brief")}
+          {t("shortView.brief")}
         </button>
       )}
       {onCorrect && (
         <button type="button" role="menuitem" onClick={onCorrect}>
-          {t("percorso.correggi.open")}
+          {t("path.correggi.open")}
         </button>
       )}
       {onAsk && (
@@ -1032,7 +1032,7 @@ function MoreMenu({
             onAsk();
           }}
         >
-          {t("portale.chiedi.open")}
+          {t("portal.chiedi.open")}
         </button>
       )}
       {onPropose && (
@@ -1045,8 +1045,8 @@ function MoreMenu({
             onPropose();
           }}
         >
-          <span>{t("comitato.propose.open")}</span>
-          <span className="text-[12px] text-muted">{t("comitato.propose.menuHint")}</span>
+          <span>{t("committee.propose.open")}</span>
+          <span className="text-[12px] text-muted">{t("committee.propose.menuHint")}</span>
         </button>
       )}
       {onBook && (
@@ -1090,27 +1090,27 @@ function MoreMenu({
             onWorkAction?.(a);
           }}
         >
-          {t(`lavoro.gestibile.menu.${a}`)}
+          {t(`work.gestibile.menu.${a}`)}
         </button>
       ))}
       {el.type === "business_request" && (
         <>
           <Link role="menuitem" to="/richieste" search={{ sel: el.key }}>
-            {t("lavoro.elementpage.showInList")}
+            {t("work.elementpage.showInList")}
           </Link>
           <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }}>
-            {t("ondata2.c.plan.tab")}
+            {t("analysis.plan.tab")}
           </Link>
         </>
       )}
       {el.type === "review" && (
         <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }}>
-          {t("lavoro.elementpage.openQuestionnaire")}
+          {t("work.elementpage.openQuestionnaire")}
         </Link>
       )}
       {detail.impact && (
         <Link role="menuitem" to="/e/$key" params={{ key: detail.impact.request_key }}>
-          {t("lavoro.elementpage.requestKey", { key: detail.impact.request_key })}
+          {t("work.elementpage.requestKey", { key: detail.impact.request_key })}
         </Link>
       )}
     </Altro>
@@ -1134,7 +1134,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
     <section
       id="descrizione-scheda"
       className="flex scroll-mt-24 flex-col gap-2"
-      aria-label={t("lavoro.elementpage.description")}
+      aria-label={t("work.elementpage.description")}
     >
       <SectionTitle
         aside={
@@ -1148,7 +1148,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           />
         }
       >
-        {t("lavoro.elementpage.description")}
+        {t("work.elementpage.description")}
       </SectionTitle>
       {editing ? (
         <form
@@ -1159,7 +1159,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           }}
         >
           <label className="sr-only" htmlFor="descrizione">
-            {t("lavoro.elementpage.description")}
+            {t("work.elementpage.description")}
           </label>
           <textarea
             id="descrizione"
@@ -1171,12 +1171,12 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           />
           <span className="flex flex-wrap items-center gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {t("lavoro.elementpage.save")}
+              {t("work.elementpage.save")}
             </button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>
-              {t("lavoro.elementpage.cancel")}
+              {t("work.elementpage.cancel")}
             </button>
-            <span className="text-[12px] text-muted">{t("ondata2.c.description.help")}</span>
+            <span className="text-[12px] text-muted">{t("summary.descriptionHelp.help")}</span>
           </span>
           <ErrorNote error={save.error} />
         </form>
@@ -1196,12 +1196,12 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
               onClick={() => setExpanded((v) => !v)}
               data-testid="descrizione-mostra-tutta"
             >
-              {expanded ? t("lavoro.elementpage.descriptionLess") : t("lavoro.elementpage.descriptionAll")}
+              {expanded ? t("work.elementpage.descriptionLess") : t("work.elementpage.descriptionAll")}
             </button>
           )}
         </div>
       ) : (
-        <p className="m-0 text-muted">{t("lavoro.elementpage.noDescription")}</p>
+        <p className="m-0 text-muted">{t("work.elementpage.noDescription")}</p>
       )}
     </section>
   );
@@ -1282,11 +1282,11 @@ function BarraSchede({
   const groups = raggruppa(type, tabs);
   if (!groups) return <Tabs tabs={tabs} active={active} onTab={onTab} />;
   const open = gruppoDi(groups, active) ?? groups[0];
-  const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
+  const label = (k: string) => t(`projects.gruppi.${k}` as "projects.gruppi.piano");
   return (
     <nav
       ref={bar}
-      aria-label={t("progetti.gruppi.aria")}
+      aria-label={t("projects.gruppi.aria")}
       data-testid="schede-gruppi"
       className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"
     >
@@ -1311,7 +1311,7 @@ function BarraSchede({
               )}
             </button>
             {on && (
-              <div role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="flex shrink-0 gap-5 md:contents">
+              <div role="tablist" aria-label={t("work.elementpage.tabs")} className="flex shrink-0 gap-5 md:contents">
                 {g.tabs.map((tb) => {
                   const sel = tb.key === active;
                   return (
@@ -1355,7 +1355,7 @@ function Tabs({
     <div
       ref={bar}
       role="tablist"
-      aria-label={t("lavoro.elementpage.tabs")}
+      aria-label={t("work.elementpage.tabs")}
       className={
         wrap
           ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair"
@@ -1387,7 +1387,7 @@ function Tabs({
 function NessunaApprovazione({ refKey }: { refKey: string }) {
   const t = useT();
   const n = useNumeroPrenotazioni(refKey);
-  return n > 0 ? null : <p className="m-0 text-muted">{t("lavoro.elementpage.noApprovals")}</p>;
+  return n > 0 ? null : <p className="m-0 text-muted">{t("work.elementpage.noApprovals")}</p>;
 }
 
 function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; onTab: (t: TabKey) => void }) {
@@ -1507,7 +1507,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           )}
           {el.type === "review" && (
             <Link to="/valutazioni/$key" params={{ key: el.key }} className="btn btn-primary self-start no-underline">
-              {t("lavoro.elementpage.openQuestionnaire")}
+              {t("work.elementpage.openQuestionnaire")}
             </Link>
           )}
           {(el.type === "requirement" || el.type === "exception") && (
@@ -1675,22 +1675,22 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
   const nComments = comments.data?.items.length ?? 0;
   const nEvents = (hist.data?.items ?? []).filter((a) => a.kind !== "comment").length;
   return (
-    <section ref={ref} id="commenti" className="flex flex-col gap-2" aria-label={t("lavoro.elementpage.tabActivity")}>
+    <section ref={ref} id="commenti" className="flex flex-col gap-2" aria-label={t("work.elementpage.tabActivity")}>
       <div
         role="radiogroup"
-        aria-label={t("lavoro.elementpage.activityFilter")}
+        aria-label={t("work.elementpage.activityFilter")}
         className="flex self-start border border-hair text-[12px]"
       >
         {(
           [
-            ["tutto", t("lavoro.elementpage.filterAll")],
+            ["tutto", t("work.elementpage.filterAll")],
             [
               "commenti",
               nComments
-                ? t("lavoro.elementpage.filterCommentsN", { count: nComments })
-                : t("lavoro.elementpage.filterComments"),
+                ? t("work.elementpage.filterCommentsN", { count: nComments })
+                : t("work.elementpage.filterComments"),
             ],
-            ["storia", t("lavoro.elementpage.filterHistory")],
+            ["storia", t("work.elementpage.filterHistory")],
           ] as [Filter, string][]
         ).map(([k, label]) => (
           <button
@@ -1713,7 +1713,7 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
       </ol>
       {comments.data && hist.data && entries.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {filter === "commenti" ? t("lavoro.elementpage.noComments") : t("lavoro.elementpage.nothingToShow")}
+          {filter === "commenti" ? t("work.elementpage.noComments") : t("work.elementpage.nothingToShow")}
         </p>
       )}
       {filter === "commenti" && nEvents > 0 && (
@@ -1722,7 +1722,7 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
           className="touch-44 self-start py-1 text-left text-[12.5px] text-muted underline hover:text-fg"
           onClick={() => setFilter("tutto")}
         >
-          {t("lavoro.elementpage.systemEvents", { count: nEvents })}
+          {t("work.elementpage.systemEvents", { count: nEvents })}
         </button>
       )}
       {filter !== "storia" && <CommentComposer refKey={key} />}
@@ -1748,25 +1748,25 @@ function PlanPreview({ refKey }: { refKey: string }) {
   const to = Math.max(...dated.map((k) => days(k.end!)), rq.end ? days(rq.end) : -Infinity);
   const span = Math.max(to - from + 1, 1);
   return (
-    <section className="flex flex-col gap-3" aria-label={t("ondata2.c.plan.tab")}>
+    <section className="flex flex-col gap-3" aria-label={t("analysis.plan.tab")}>
       <SectionTitle
         aside={
           <Link to="/richieste/$key/piano" params={{ key: rq.key }} className="text-[12px] text-accent underline">
-            {t("lavoro.elementpage.openGantt")}
+            {t("work.elementpage.openGantt")}
           </Link>
         }
       >
-        {t("ondata2.c.plan.tab")}
+        {t("analysis.plan.tab")}
       </SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.elementpage.window")}{" "}
+        {t("work.elementpage.window")}{" "}
         <span className="text-fg tabular">
           {rq.start ? date(rq.start) : "—"} → {rq.end ? date(rq.end) : "—"}
         </span>{" "}
-        · {t("lavoro.elementpage.scheduled", { scheduled: rq.scheduled, count: rq.impacts })}
+        · {t("work.elementpage.scheduled", { scheduled: rq.scheduled, count: rq.impacts })}
       </p>
       {tasks.length === 0 ? (
-        <p className="m-0 text-muted">{t("lavoro.elementpage.noImpacts")}</p>
+        <p className="m-0 text-muted">{t("work.elementpage.noImpacts")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {tasks.map((k) => {
@@ -1794,8 +1794,8 @@ function PlanPreview({ refKey }: { refKey: string }) {
                   className="relative block h-3 bg-hair"
                   aria-label={
                     ok
-                      ? t("lavoro.elementpage.fromTo", { from: date(k.start), to: date(k.end) })
-                      : t("lavoro.elementpage.unscheduled")
+                      ? t("work.elementpage.fromTo", { from: date(k.start), to: date(k.end) })
+                      : t("work.elementpage.unscheduled")
                   }
                 >
                   {ok && (
@@ -1930,7 +1930,7 @@ function Sidebar({
       ) : (
         (shown > 0 || hasDataElsewhere(el.type)) && (
           <SideSection
-            title={t("lavoro.elementpage.fields")}
+            title={t("work.elementpage.fields")}
             open={!narrow || el.type !== "project"}
             aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}
           >
@@ -1941,28 +1941,28 @@ function Sidebar({
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
       {hasPeople && (
         <SideSection
-          title={t("lavoro.elementpage.peopleRoles")}
+          title={t("work.elementpage.peopleRoles")}
           open={el.type === "project" && holders > 0}
           aside={count(holders)}
         >
           <PeopleRoles detail={detail} />
         </SideSection>
       )}
-      <SideSection title={t("lavoro.elementpage.dates")} open={false}>
+      <SideSection title={t("work.elementpage.dates")} open={false}>
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
           {(
             [
-              [t("lavoro.elementpage.created"), ago(el.created_at), el.created_at],
-              [t("lavoro.elementpage.updated"), ago(el.updated_at), el.updated_at],
+              [t("work.elementpage.created"), ago(el.created_at), el.created_at],
+              [t("work.elementpage.updated"), ago(el.updated_at), el.updated_at],
               // Le date pianificate le scrive il piano: qui si leggono, e solo se ci sono.
               ...(el.start_at
-                ? [[t("lavoro.elementpage.plannedStart"), date(el.start_at), null] as [string, string, null]]
+                ? [[t("work.elementpage.plannedStart"), date(el.start_at), null] as [string, string, null]]
                 : []),
               ...(el.due_at
-                ? [[t("lavoro.elementpage.plannedEnd"), date(el.due_at), null] as [string, string, null]]
+                ? [[t("work.elementpage.plannedEnd"), date(el.due_at), null] as [string, string, null]]
                 : []),
               ...(el.resolved_at
-                ? [[t("lavoro.elementpage.closed"), date(el.resolved_at), el.resolved_at] as [string, string, string]]
+                ? [[t("work.elementpage.closed"), date(el.resolved_at), el.resolved_at] as [string, string, string]]
                 : []),
             ] as [string, string, string | null][]
           ).map(([k, v, iso]) => (
@@ -1977,7 +1977,7 @@ function Sidebar({
       </SideSection>
       {/* Riservatezza: «Chi la vede» (compare per le richieste e per ciò che è già riservato). */}
       {(el.type === "business_request" || detail.confidential?.on) && detail.confidential && (
-        <SideSection title={t("riservatezza.title")} open={false}>
+        <SideSection title={t("confidentiality.title")} open={false}>
           <ConfidentialSide detail={detail} />
         </SideSection>
       )}
@@ -2028,9 +2028,9 @@ const LINKS_TOP_SHOWN = 5;
 /** Il riepilogo di un gruppo lungo: «tutti Verificato» o «180 chiusi, 5 aperti». */
 function summaryOf(t: T, list: LinkedElement[]): string {
   const states = new Set(list.map((x) => x.state || x.type_name));
-  if (states.size === 1) return t("lavoro.elementpage.linksAll", { state: [...states][0] });
+  if (states.size === 1) return t("work.elementpage.linksAll", { state: [...states][0] });
   const closed = list.filter((x) => x.state_category === "done" || x.state_category === "cancelled").length;
-  return t("lavoro.elementpage.linksSplit", { closed, open: list.length - closed });
+  return t("work.elementpage.linksSplit", { closed, open: list.length - closed });
 }
 
 /** Un gruppo di collegamenti: l'elenco, o (se lungo) il riepilogo con «Mostra l'elenco» e, se c'è, il rimando alla scheda. */
@@ -2061,11 +2061,11 @@ function LinkGroup({
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <span>{note ?? summaryOf(t, list)}</span>
           <button type="button" className="text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? t("lavoro.elementpage.linksHide") : t("lavoro.elementpage.linksShow")}
+            {all ? t("work.elementpage.linksHide") : t("work.elementpage.linksShow")}
           </button>
           {tab && onTab && (
             <button type="button" className="text-accent underline" onClick={() => onTab(tab)}>
-              {t("lavoro.elementpage.linksTab")}
+              {t("work.elementpage.linksTab")}
             </button>
           )}
         </p>
@@ -2118,7 +2118,7 @@ function Links({
   if (l && n === 0 && !canAdd) return null;
   return (
     <SideSection
-      title={t("lavoro.elementpage.links")}
+      title={t("work.elementpage.links")}
       open={open || (!!l && n === 0) || touched}
       aside={<span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>}
     >
@@ -2139,12 +2139,12 @@ function Links({
           onClick={() => setEverything(!everything)}
           data-testid="collegamenti-mostra-tutti"
         >
-          {everything ? t("lavoro.elementpage.linksTopHide") : t("lavoro.elementpage.linksTopShow", { count: n })}
+          {everything ? t("work.elementpage.linksTopHide") : t("work.elementpage.linksTopShow", { count: n })}
         </button>
       )}
       {!folded && l?.parent && (
         <div className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.elementpage.parent")}</span>
+          <span className="label text-muted">{t("work.elementpage.parent")}</span>
           <LinkRow l={l.parent} />
         </div>
       )}
@@ -2155,13 +2155,13 @@ function Links({
             label={type}
             list={list}
             tab={tabs?.[list[0].type]}
-            note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined}
+            note={list[0].type === "deliverable" && tabs ? t("work.elementpage.linksDocsNote") : undefined}
             onTab={onTab}
           />
         ))}
       {!folded && l && l.relations.length > 0 && (
         <LinkGroup
-          label={t("lavoro.elementpage.relations")}
+          label={t("work.elementpage.relations")}
           list={l.relations}
           tab={tabs?.[l.relations[0].type]}
           onTab={onTab}
@@ -2178,7 +2178,7 @@ function Links({
             setTouched(true);
           }}
         >
-          {t("collegamenti.add")}
+          {t("links.add")}
         </button>
       )}
     </SideSection>
@@ -2221,9 +2221,9 @@ function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType
       }}
     >
       <label className="flex flex-col gap-1 text-[12.5px] text-muted">
-        {t("collegamenti.type")}
+        {t("links.type")}
         <Select
-          aria-label={t("collegamenti.type")}
+          aria-label={t("links.type")}
           value={kind}
           onChange={(e) => {
             setKind(e.target.value);
@@ -2238,11 +2238,11 @@ function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType
         </Select>
       </label>
       <div className="flex flex-col gap-1 text-[12.5px] text-muted">
-        <span>{t("collegamenti.target")}</span>
+        <span>{t("links.target")}</span>
         <EntitySelect
           kind="element"
-          aria-label={t("collegamenti.target")}
-          placeholder={t("collegamenti.targetPlaceholder")}
+          aria-label={t("links.target")}
+          placeholder={t("links.targetPlaceholder")}
           types={chosen.target_type ? [chosen.target_type] : undefined}
           filter={(o) => !o.label.startsWith(`${refKey} `) && o.value !== refKey}
           value={target}
@@ -2252,10 +2252,10 @@ function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType
       <ErrorNote error={add.error} />
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary min-h-[44px] sm:min-h-0" disabled={!target || add.isPending}>
-          {t("collegamenti.submit")}
+          {t("links.submit")}
         </button>
         <button type="button" className="btn min-h-[44px] sm:min-h-0" onClick={onDone}>
-          {t("collegamenti.cancel")}
+          {t("links.cancel")}
         </button>
       </div>
     </form>
@@ -2285,8 +2285,8 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
       <span className="text-[11.5px] text-muted">
         {l.relation ? `${l.relation} · ` : ""}
         {l.state || l.type_name}
-        {manage ? ` · ${t(`collegamenti.manage.${manage}` as Key)}` : ""}
-        {l.no_access ? ` · ${t("letture.link.noAccess")}` : ""}
+        {manage ? ` · ${t(`links.manage.${manage}` as Key)}` : ""}
+        {l.no_access ? ` · ${t("reads.link.noAccess")}` : ""}
       </span>
     </>
   );
@@ -2294,7 +2294,7 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
   const row = l.no_access ? (
     <div
       className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg"
-      aria-label={t("letture.link.noAccessAria", { key: l.key })}
+      aria-label={t("reads.link.noAccessAria", { key: l.key })}
     >
       {body}
     </div>
@@ -2314,11 +2314,11 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
       <button
         type="button"
         className="flex min-h-[44px] shrink-0 items-center text-[12px] text-accent underline sm:min-h-0 sm:py-0.5"
-        aria-label={t("collegamenti.removeAria", { key: l.key })}
+        aria-label={t("links.removeAria", { key: l.key })}
         disabled={remove.isPending}
         onClick={() => remove.mutate()}
       >
-        {t("collegamenti.remove")}
+        {t("links.remove")}
       </button>
       <ErrorNote error={remove.error} />
     </div>
@@ -2337,17 +2337,17 @@ function Watchers({ refKey }: { refKey: string }) {
   const { followers, following, auto } = st.data;
   return (
     <SideSection
-      title={t("lavoro.elementpage.watchers")}
+      title={t("work.elementpage.watchers")}
       open={false}
       aside={<span className="font-mono text-[11.5px] text-muted tabular">{followers || ""}</span>}
     >
       <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.elementpage.followers", { count: followers })}{" "}
+        {t("work.elementpage.followers", { count: followers })}{" "}
         {following
           ? auto
-            ? t("lavoro.elementpage.followingAuto")
-            : t("lavoro.elementpage.following")
-          : t("lavoro.elementpage.notFollowing")}
+            ? t("work.elementpage.followingAuto")
+            : t("work.elementpage.following")
+          : t("work.elementpage.notFollowing")}
       </p>
       <button
         type="button"
@@ -2356,7 +2356,7 @@ function Watchers({ refKey }: { refKey: string }) {
         disabled={set.isPending}
         onClick={() => set.mutate(!following)}
       >
-        {following ? t("configurazione.collab.nonSeguire") : t("configurazione.collab.segui")}
+        {following ? t("settings.collab.nonSeguire") : t("settings.collab.segui")}
       </button>
       <ErrorNote error={set.error} />
       <FollowersList refKey={refKey} />

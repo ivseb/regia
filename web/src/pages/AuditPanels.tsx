@@ -194,7 +194,7 @@ export function RequestItem({
           <ErrorNote error={edit.error} />
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={edit.isPending || !eTitle.trim()}>
-              {tr("gestibile.salva")}
+              {tr("manageable.salva")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode("")}>
               {tr("governance.auditor.cancel")}
@@ -253,7 +253,7 @@ export function RequestItem({
           )}
           {canEdit && r.status === "open" && (
             <button className="btn touch-44" onClick={() => setMode("edit")} data-testid="modifica-richiesta-apri">
-              {tr("gestibile.modifica")}
+              {tr("manageable.modifica")}
             </button>
           )}
           {r.can_close && (
@@ -399,7 +399,7 @@ export function FindingItem({
           <ErrorNote error={edit.error} />
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={edit.isPending || !eTitle.trim()}>
-              {tr("gestibile.salva")}
+              {tr("manageable.salva")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode("")}>
               {tr("governance.auditor.cancel")}
@@ -461,7 +461,7 @@ export function FindingItem({
         <div className="flex flex-wrap gap-2">
           {canEdit && f.status !== "closed" && (
             <button className="btn touch-44" onClick={() => setMode("edit")} data-testid="modifica-rilievo-apri">
-              {tr("gestibile.modifica")}
+              {tr("manageable.modifica")}
             </button>
           )}
           {f.can_plan && (

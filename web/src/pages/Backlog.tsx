@@ -170,14 +170,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   if (!current)
     return (
       <>
-        <PageHeader path={crumbs("delivery", "backlog")} title={t("lavoro.backlog.title")} />
+        <PageHeader path={crumbs("delivery", "backlog")} title={t("work.backlog.title")} />
         <div className="px-4 md:px-7">
           <EmptyState
-            title={t("lavoro.backlog.noSpace")}
-            text={t("lavoro.backlog.noSpaceText")}
+            title={t("work.backlog.noSpace")}
+            text={t("work.backlog.noSpaceText")}
             action={
               <Link to="/tempo/team" className="btn no-underline">
-                {t("lavoro.backlog.goTeams")}
+                {t("work.backlog.goTeams")}
               </Link>
             }
           />
@@ -212,7 +212,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     },
   };
   const destinations = [
-    { id: BACKLOG, label: t("lavoro.backlog.name") },
+    { id: BACKLOG, label: t("work.backlog.name") },
     ...(d?.sprints ?? []).map((s) => ({ id: s.id, label: s.title })),
   ];
 
@@ -220,17 +220,17 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     <>
       <PageHeader
         path={`${crumbs("delivery", "backlog")} / ${current}`}
-        title={t("lavoro.backlog.title")}
+        title={t("work.backlog.title")}
         actions={
           <>
             {d?.can_work && (
               <button className="btn btn-primary" onClick={() => setCreating(true)}>
-                {t("lavoro.backlog.newItem")}
+                {t("work.backlog.newItem")}
               </button>
             )}
             {d?.can_manage && (
               <button className="btn" onClick={() => setNewSprint(true)}>
-                {t("lavoro.backlog.newSprint")}
+                {t("work.backlog.newSprint")}
               </button>
             )}
           </>
@@ -239,14 +239,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2 px-4 pb-3 md:px-7">
         <SpacePicker value={current} items={spaceList} onChange={(k) => onSearch({ spazio: k, q: search.q })} />
         <Link to="/delivery/board" search={{ spazio: current }} className="pb-1.5 text-[12.5px] text-accent underline">
-          {t("lavoro.backlog.board")}
+          {t("work.backlog.board")}
         </Link>
         {d && (
           <span className="ml-auto pb-1.5 font-mono text-[11.5px] text-muted tabular">
             {d.more && d.backlog_total
-              ? t("lavoro.backlog.countOf", { n: lists.get(BACKLOG)?.length ?? 0, total: d.backlog_total })
-              : t("lavoro.backlog.count", { n: lists.get(BACKLOG)?.length ?? 0 })}
-            {d.truncated ? t("lavoro.backlog.tooMany") : ""}
+              ? t("work.backlog.countOf", { n: lists.get(BACKLOG)?.length ?? 0, total: d.backlog_total })
+              : t("work.backlog.count", { n: lists.get(BACKLOG)?.length ?? 0 })}
+            {d.truncated ? t("work.backlog.tooMany") : ""}
           </span>
         )}
       </div>
@@ -263,13 +263,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
         onChange={setDraft}
         onSubmit={(v) => onSearch({ spazio: current, q: v.trim() || undefined })}
         submitted={{ query: search.q ?? "", error: data.error }}
-        label={t("lavoro.backlog.filter")}
+        label={t("work.backlog.filter")}
         aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ spazio: current, q })} />}
       />
       {d && !d.can_work && (
         <div className="pt-2">
           <ReadOnlyBanner
-            what={d.can_manage ? t("lavoro.backlog.readOnlyLead") : t("lavoro.backlog.readOnly")}
+            what={d.can_manage ? t("work.backlog.readOnlyLead") : t("work.backlog.readOnly")}
             from={d.access_from}
             lead={d.can_manage}
           />
@@ -297,8 +297,8 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                   <span className="font-mono text-[11.5px] text-muted tabular">
                     {s.start ? fmtDay(s.start) : "—"} → {s.end ? fmtDay(s.end) : "—"}
                   </span>
-                  <span className="font-mono text-[11.5px] text-muted tabular" title={t("lavoro.backlog.sprintTip")}>
-                    {t("lavoro.backlog.sprintStats", {
+                  <span className="font-mono text-[11.5px] text-muted tabular" title={t("work.backlog.sprintTip")}>
+                    {t("work.backlog.sprintStats", {
                       points: fmtPoints(s.points),
                       done: fmtPoints(s.points_done),
                       closed: s.items_done,
@@ -308,14 +308,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                   {d.can_manage && (
                     <span className="ml-auto flex gap-2">
                       <button className="text-[12px] text-accent underline" onClick={() => setEditing(s)}>
-                        {t("lavoro.backlog.edit")}
+                        {t("work.backlog.edit")}
                       </button>
                       {s.category === "todo" && (
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           {/* Con uno sprint già attivo nello spazio l'avvio non è possibile: il motivo sta accanto al pulsante. */}
                           {active && (
                             <span className="text-[12px] text-muted" id={`avvio-${s.id}`}>
-                              {t("accordatura.c.backlog.avvioBloccato", { sprint: active.title })}
+                              {t("work.backlogEmpty.avvioBloccato", { sprint: active.title })}
                             </span>
                           )}
                           <button
@@ -324,13 +324,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                             aria-describedby={active ? `avvio-${s.id}` : undefined}
                             onClick={() => start.mutate(s)}
                           >
-                            {t("lavoro.backlog.startSprint")}
+                            {t("work.backlog.startSprint")}
                           </button>
                         </span>
                       )}
                       {s.category === "in_progress" && (
                         <button className="btn py-0.5 text-[12.5px]" onClick={() => setClosing(s)}>
-                          {t("lavoro.backlog.closeSprint")}
+                          {t("work.backlog.closeSprint")}
                         </button>
                       )}
                       {(s.category === "todo" || s.category === "in_progress") && (
@@ -338,14 +338,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                           className="ml-4 border-l border-hair pl-4 text-[12px] text-danger underline"
                           onClick={() => setCancelling(s)}
                         >
-                          {t("lavoro.backlog.cancelSprint")}
+                          {t("work.backlog.cancelSprint")}
                         </button>
                       )}
                     </span>
                   )}
                 </div>
                 {startError?.key === s.key && <ErrorNote error={startError.error} />}
-                {s.goal && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.goal", { goal: s.goal })}</p>}
+                {s.goal && <p className="m-0 text-[12.5px] text-muted">{t("work.backlog.goal", { goal: s.goal })}</p>}
                 <ItemList
                   list={s.id}
                   items={lists.get(s.id) ?? []}
@@ -363,31 +363,31 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
             ))}
             {d.can_manage && (d.closed?.length ?? 0) > 0 && (
               <section
-                aria-label={t("lavoro.backlog.closedSprints")}
+                aria-label={t("work.backlog.closedSprints")}
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]"
               >
-                <h2 className="label m-0 text-muted">{t("lavoro.backlog.closedSprints")}</h2>
+                <h2 className="label m-0 text-muted">{t("work.backlog.closedSprints")}</h2>
                 {d.closed!.map((s) => (
                   <span key={s.id} className="flex items-baseline gap-2">
                     <Link to="/e/$key" params={{ key: s.key }} className="text-fg no-underline hover:text-accent">
                       {s.title}
                     </Link>
                     <button className="text-[12px] text-accent underline" onClick={() => setReopening(s)}>
-                      {t("lavoro.backlog.reopenSprint")}
+                      {t("work.backlog.reopenSprint")}
                     </button>
                   </span>
                 ))}
               </section>
             )}
-            <section aria-label={t("lavoro.backlog.name")} className="flex flex-col gap-1.5">
+            <section aria-label={t("work.backlog.name")} className="flex flex-col gap-1.5">
               <div className="flex items-baseline gap-3 border-b-2 border-rule pb-1.5">
-                <h2 className="m-0 text-[15px] font-bold">{t("lavoro.backlog.name")}</h2>
+                <h2 className="m-0 text-[15px] font-bold">{t("work.backlog.name")}</h2>
                 <span className="font-mono text-[11.5px] text-muted tabular">
                   {lists.get(BACKLOG)?.length ?? 0}
                   {d.more && d.backlog_total ? ` / ${d.backlog_total}` : ""}
                 </span>
                 {d.can_work && (
-                  <QuickAdd spaceKey={current} target={t("dafare.backlog.quickTop")} types={d.create_types} />
+                  <QuickAdd spaceKey={current} target={t("todo.backlog.quickTop")} types={d.create_types} />
                 )}
               </div>
               <ItemList
@@ -407,7 +407,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                   disabled={data.isFetching}
                   onClick={() => setLimit(limit + BACKLOG_PAGE)}
                 >
-                  {t("lavoro.backlog.loadMore", { n: (d.backlog_total ?? 0) - (lists.get(BACKLOG)?.length ?? 0) })}
+                  {t("work.backlog.loadMore", { n: (d.backlog_total ?? 0) - (lists.get(BACKLOG)?.length ?? 0) })}
                 </button>
               )}
             </section>
@@ -421,11 +421,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
               >
                 <div className="flex items-baseline gap-3 border-b-2 border-rule pb-1.5">
                   <h2 id="epic-senza-story" className="m-0 text-[15px] font-bold">
-                    {t("ondata.compiti.backlog.emptyEpics")}
+                    {t("work.backlogEpics.emptyEpics")}
                   </h2>
                   <span className="font-mono text-[11.5px] text-muted tabular">{d.empty_epics!.length}</span>
                 </div>
-                <p className="m-0 text-[12.5px] text-muted">{t("ondata.compiti.backlog.emptyEpicsHint")}</p>
+                <p className="m-0 text-[12.5px] text-muted">{t("work.backlogEpics.emptyEpicsHint")}</p>
                 <ul className="m-0 flex list-none flex-col p-0">
                   {d.empty_epics!.map((e) => (
                     <li
@@ -450,9 +450,9 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                         to="/e/$key"
                         params={{ key: e.key }}
                         className="text-[12.5px] text-accent underline"
-                        aria-label={t("ondata.compiti.backlog.addStoriesTo", { key: e.key })}
+                        aria-label={t("work.backlogEpics.addStoriesTo", { key: e.key })}
                       >
-                        {t("ondata.compiti.done.addStories")}
+                        {t("todo.tasks.done.addStories")}
                       </Link>
                     </li>
                   ))}
@@ -462,12 +462,12 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
           </div>
           <aside
             className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:self-start"
-            aria-label={t("lavoro.backlog.burndown")}
+            aria-label={t("work.backlog.burndown")}
           >
             {active ? (
               <BurndownPanel sprintKey={active.key} />
             ) : (
-              <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.noActive")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{t("work.backlog.noActive")}</p>
             )}
             {projectsOn && (
               <Suspense fallback={null}>
@@ -600,10 +600,10 @@ function ItemList({
         {items.length === 0 && (
           <li className="flex h-[44px] items-center border border-dashed border-hair px-3 text-[12.5px] text-muted">
             {list === BACKLOG
-              ? t("lavoro.backlog.emptyBacklog")
+              ? t("work.backlog.emptyBacklog")
               : dnd.canDrag
-                ? t("lavoro.backlog.emptySprint")
-                : t("lavoro.backlog.emptySprintNoDrag")}
+                ? t("work.backlog.emptySprint")
+                : t("work.backlog.emptySprintNoDrag")}
           </li>
         )}
         {items.slice(start, end).map((it, i) => (
@@ -679,7 +679,7 @@ const Row = memo(function Row({
         <SelectBox
           id={it.id}
           checked={dnd.sel.has(it.id)}
-          label={t("lavoro.backlog.select", { key: it.key })}
+          label={t("work.backlog.select", { key: it.key })}
           onToggle={dnd.onSelect}
         />
       )}
@@ -723,7 +723,7 @@ const Row = memo(function Row({
       <Person name={it.assignee ? d.members[it.assignee] : undefined} />
       {d.can_work && (
         <Select
-          aria-label={t("lavoro.backlog.move", { key: it.key })}
+          aria-label={t("work.backlog.move", { key: it.key })}
           className={`field shrink-0 cursor-pointer appearance-none px-2 py-0.5 text-center text-[13px] ${narrow ? "ml-auto h-11 w-[80px]" : "w-[76px]"}`}
           value=""
           onChange={(e) => {
@@ -734,13 +734,13 @@ const Row = memo(function Row({
           }}
         >
           <option value="">{t("ux.moveItem")}</option>
-          {position > 0 && <option value="^">{t("lavoro.backlog.top")}</option>}
-          {position < count - 1 && <option value="v">{t("lavoro.backlog.bottom")}</option>}
+          {position > 0 && <option value="^">{t("work.backlog.top")}</option>}
+          {position < count - 1 && <option value="v">{t("work.backlog.bottom")}</option>}
           {destinations
             .filter((x) => x.id !== list)
             .map((x) => (
               <option key={x.id} value={x.id}>
-                {t("lavoro.backlog.moveTo", { label: x.label })}
+                {t("work.backlog.moveTo", { label: x.label })}
               </option>
             ))}
         </Select>
@@ -779,7 +779,7 @@ function QuickAdd({
     mutationFn: () => workApi.createItem(spaceKey, { type, title: title.trim(), sprint }),
     onSuccess: (el) => {
       setTitle("");
-      setDone(t("dafare.backlog.quickDone", { key: el.key }));
+      setDone(t("todo.backlog.quickDone", { key: el.key }));
       qc.invalidateQueries({ queryKey: ["work"] });
     },
   });
@@ -796,7 +796,7 @@ function QuickAdd({
       }}
     >
       <Select
-        aria-label={t("lavoro.backlog.type")}
+        aria-label={t("work.backlog.type")}
         className="field w-auto py-1 text-[12.5px]"
         value={type}
         onChange={(e) => setType(e.target.value)}
@@ -808,9 +808,9 @@ function QuickAdd({
         ))}
       </Select>
       <input
-        aria-label={t("dafare.backlog.quickAria", { target })}
+        aria-label={t("todo.backlog.quickAria", { target })}
         className="field min-w-0 flex-1 py-1 text-[12.5px]"
-        placeholder={t("dafare.backlog.quickPlaceholder")}
+        placeholder={t("todo.backlog.quickPlaceholder")}
         value={title}
         onChange={(e) => {
           setTitle(e.target.value);
@@ -819,7 +819,7 @@ function QuickAdd({
       />
       {footer && (
         <button className="btn py-1 text-[12.5px]" disabled={add.isPending || !title.trim()}>
-          {t("dafare.backlog.quickAdd")}
+          {t("todo.backlog.quickAdd")}
         </button>
       )}
       {done && (
@@ -829,7 +829,7 @@ function QuickAdd({
       )}
       {add.error && (
         <span className="text-[12px] text-danger">
-          {add.error instanceof ApiError ? add.error.message : t("lavoro.backlog.error")}
+          {add.error instanceof ApiError ? add.error.message : t("work.backlog.error")}
         </span>
       )}
     </form>
@@ -858,7 +858,7 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
   });
   return (
     <Dialog
-      title={sprint ? t("lavoro.backlog.editTitle", { title: sprint.title }) : t("lavoro.backlog.newSprint")}
+      title={sprint ? t("work.backlog.editTitle", { title: sprint.title }) : t("work.backlog.newSprint")}
       onClose={onClose}
     >
       <form
@@ -871,10 +871,10 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.backlog.sprintName")}</span>
+          <span className="label">{t("work.backlog.sprintName")}</span>
           <input
             className="field"
-            placeholder={t("lavoro.backlog.sprintExample")}
+            placeholder={t("work.backlog.sprintExample")}
             required={!!sprint}
             maxLength={200}
             value={title}
@@ -882,16 +882,16 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.backlog.goalLabel")}</span>
+          <span className="label text-muted">{t("work.backlog.goalLabel")}</span>
           <textarea className="field min-h-16" value={goal} onChange={(e) => setGoal(e.target.value)} />
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.backlog.start")}</span>
+            <span className="label text-muted">{t("work.backlog.start")}</span>
             <input className="field" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.backlog.end")}</span>
+            <span className="label text-muted">{t("work.backlog.end")}</span>
             <input
               className="field"
               type="date"
@@ -903,7 +903,7 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
         </div>
         <ErrorNote error={save.error} />
         <button className="btn btn-primary self-start" disabled={save.isPending}>
-          {sprint ? t("lavoro.backlog.save") : t("lavoro.backlog.createSprint")}
+          {sprint ? t("work.backlog.save") : t("work.backlog.createSprint")}
         </button>
       </form>
     </Dialog>
@@ -924,13 +924,11 @@ function CloseDialog({ sprint, others, onClose }: { sprint: SprintView; others: 
     },
   });
   return (
-    <Dialog title={t("lavoro.backlog.closeTitle", { title: sprint.title })} onClose={onClose}>
-      <p className="m-0">
-        {open === 0 ? t("lavoro.backlog.allClosed") : t("lavoro.backlog.openWhere", { count: open })}
-      </p>
+    <Dialog title={t("work.backlog.closeTitle", { title: sprint.title })} onClose={onClose}>
+      <p className="m-0">{open === 0 ? t("work.backlog.allClosed") : t("work.backlog.openWhere", { count: open })}</p>
       {open > 0 && (
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className="sr-only">{t("lavoro.backlog.destination")}</legend>
+          <legend className="sr-only">{t("work.backlog.destination")}</legend>
           {planned.map((s) => (
             <label key={s.id} className="flex items-center gap-2">
               <input type="radio" name="dest" checked={dest === s.key} onChange={() => setDest(s.key)} />
@@ -939,13 +937,13 @@ function CloseDialog({ sprint, others, onClose }: { sprint: SprintView; others: 
           ))}
           <label className="flex items-center gap-2">
             <input type="radio" name="dest" checked={dest === "backlog"} onChange={() => setDest("backlog")} />
-            {t("lavoro.backlog.backToBacklog")}
+            {t("work.backlog.backToBacklog")}
           </label>
         </fieldset>
       )}
       <ErrorNote error={close.error} />
       <button className="btn btn-primary self-start" disabled={close.isPending} onClick={() => close.mutate()}>
-        {t("lavoro.backlog.closeSprint")}
+        {t("work.backlog.closeSprint")}
       </button>
     </Dialog>
   );
@@ -957,7 +955,7 @@ function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
   const [reason, setReason] = useState("");
   const reopen = useMutation({ mutationFn: () => workApi.reopenSprint(sprint.key, reason.trim()), onSuccess: onDone });
   return (
-    <Dialog title={t("lavoro.backlog.reopenTitle", { sprint: sprint.title })} onClose={onClose}>
+    <Dialog title={t("work.backlog.reopenTitle", { sprint: sprint.title })} onClose={onClose}>
       <form
         className="flex flex-col gap-2"
         onSubmit={(e) => {
@@ -965,9 +963,9 @@ function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
           if (reason.trim()) reopen.mutate();
         }}
       >
-        <p className="m-0 text-[13px] text-muted">{t("lavoro.backlog.reopenIntro")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("work.backlog.reopenIntro")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.backlog.reopenReason")}</span>
+          <span className="label text-muted">{t("work.backlog.reopenReason")}</span>
           <textarea
             className="field"
             rows={3}
@@ -979,7 +977,7 @@ function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
         </label>
         <ErrorNote error={reopen.error} />
         <button className="btn btn-primary self-start" disabled={reopen.isPending || !reason.trim()}>
-          {t("lavoro.backlog.reopenSprint")}
+          {t("work.backlog.reopenSprint")}
         </button>
       </form>
     </Dialog>
@@ -992,7 +990,7 @@ function CancelDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
   const [reason, setReason] = useState("");
   const cancel = useMutation({ mutationFn: () => workApi.cancelSprint(sprint.key, reason.trim()), onSuccess: onDone });
   return (
-    <Dialog title={t("lavoro.backlog.cancelTitle", { sprint: sprint.title })} onClose={onClose}>
+    <Dialog title={t("work.backlog.cancelTitle", { sprint: sprint.title })} onClose={onClose}>
       <form
         className="flex flex-col gap-2"
         onSubmit={(e) => {
@@ -1001,10 +999,10 @@ function CancelDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
         }}
       >
         <p className="m-0 text-[13px] text-muted">
-          {sprint.category === "in_progress" ? t("lavoro.backlog.cancelIntroActive") : t("lavoro.backlog.cancelIntro")}
+          {sprint.category === "in_progress" ? t("work.backlog.cancelIntroActive") : t("work.backlog.cancelIntro")}
         </p>
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.backlog.cancelReason")}</span>
+          <span className="label text-muted">{t("work.backlog.cancelReason")}</span>
           <textarea
             className="field"
             rows={3}
@@ -1017,7 +1015,7 @@ function CancelDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
         </label>
         <ErrorNote error={cancel.error} />
         <button className="btn btn-primary self-start" disabled={cancel.isPending || !reason.trim()}>
-          {t("lavoro.backlog.cancelSprint")}
+          {t("work.backlog.cancelSprint")}
         </button>
       </form>
     </Dialog>
@@ -1039,7 +1037,7 @@ const dayNum = (s: string) => Date.parse(s + "T00:00:00Z") / DAY;
 
 export function BurndownChart({ b }: { b: Burndown }) {
   const t = useT();
-  const unit = b.unit === "points" ? t("lavoro.backlog.unitPoints") : t("lavoro.backlog.unitItems");
+  const unit = b.unit === "points" ? t("work.backlog.unitPoints") : t("work.backlog.unitItems");
   const W = 360;
   const H = 180;
   const pad = { l: 34, r: 10, t: 12, b: 26 };
@@ -1061,7 +1059,7 @@ export function BurndownChart({ b }: { b: Burndown }) {
     steps.push(`${sx(Math.min(dayNum(last.day) + 1, x1))},${sy(last.value)}`);
   }
   const todayX = sx(Math.floor(Date.now() / DAY));
-  const summary = t("lavoro.backlog.summary", {
+  const summary = t("work.backlog.summary", {
     title: b.sprint.title,
     remaining: fmtPoints(b.remaining),
     unit,
@@ -1069,12 +1067,12 @@ export function BurndownChart({ b }: { b: Burndown }) {
     committed: fmtPoints(b.committed),
   });
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.backlog.burndownSprint")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.backlog.burndownSprint")}>
       <div className="flex items-baseline justify-between border-b-2 border-rule pb-1.5">
-        <h3 className="label m-0">{t("lavoro.backlog.burndownOf", { title: b.sprint.title })}</h3>
+        <h3 className="label m-0">{t("work.backlog.burndownOf", { title: b.sprint.title })}</h3>
         <span className="font-mono text-[11.5px] text-muted tabular">{unit}</span>
       </div>
-      {b.goal && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.goal", { goal: b.goal })}</p>}
+      {b.goal && <p className="m-0 text-[12.5px] text-muted">{t("work.backlog.goal", { goal: b.goal })}</p>}
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={summary}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
@@ -1122,26 +1120,26 @@ export function BurndownChart({ b }: { b: Burndown }) {
       <p className="m-0 flex flex-wrap gap-x-4 text-[12.5px]">
         <span>
           <Trans
-            k="lavoro.backlog.remaining"
+            k="work.backlog.remaining"
             slots={{ n: <span className="font-mono font-semibold tabular">{fmtPoints(b.remaining)}</span> }}
           />
         </span>
         <span className="text-muted">
           <Trans
-            k="lavoro.backlog.completed"
+            k="work.backlog.completed"
             slots={{ n: <span className="font-mono tabular">{fmtPoints(b.completed)}</span> }}
           />
         </span>
         <span className="text-muted">
           <Trans
-            k="lavoro.backlog.committed"
+            k="work.backlog.committed"
             slots={{ n: <span className="font-mono tabular">{fmtPoints(b.committed)}</span> }}
           />
         </span>
         {b.scope > b.committed && (
           <span className="text-flag">
             <Trans
-              k="lavoro.backlog.added"
+              k="work.backlog.added"
               slots={{ n: <span className="font-mono tabular">{fmtPoints(b.scope - b.committed)}</span> }}
             />
           </span>
@@ -1149,14 +1147,14 @@ export function BurndownChart({ b }: { b: Burndown }) {
       </p>
       <p className="m-0 flex items-center gap-3 text-[11.5px] text-muted" aria-hidden="true">
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-[2px] w-4 bg-accent" /> {t("lavoro.backlog.actual")}
+          <span className="inline-block h-[2px] w-4 bg-accent" /> {t("work.backlog.actual")}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block w-4 border-t border-dashed border-muted" /> {t("lavoro.backlog.ideal")}
+          <span className="inline-block w-4 border-t border-dashed border-muted" /> {t("work.backlog.ideal")}
         </span>
       </p>
       <details className="text-[12px]">
-        <summary className="cursor-pointer text-muted">{t("lavoro.backlog.daily")}</summary>
+        <summary className="cursor-pointer text-muted">{t("work.backlog.daily")}</summary>
         <table className="mt-1 w-full border-collapse">
           <tbody>
             {b.actual.map((p) => (

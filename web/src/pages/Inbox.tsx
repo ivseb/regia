@@ -13,7 +13,7 @@ function OnBehalf({ name }: { name: string }) {
   const t = useT();
   return (
     <span className="block text-[12.5px] text-flag" data-testid="inbox-sostituto">
-      {t("sostituti.inbox.onBehalf", { name })}
+      {t("substitutes.inbox.onBehalf", { name })}
     </span>
   );
 }
@@ -25,7 +25,7 @@ export function Inbox() {
   const items = inbox.data?.items ?? [];
   return (
     <>
-      <PageHeader path={t("lavoro.inbox.path")} title={t("lavoro.inbox.title")} />
+      <PageHeader path={t("work.inbox.path")} title={t("work.inbox.title")} />
       <div className="overflow-x-auto px-4 md:px-7 pb-8">
         <ErrorNote error={inbox.error} />
         <table className="w-full border-collapse tabular">
@@ -35,16 +35,16 @@ export function Inbox() {
                 ID
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {tn.name("business_request", t("lavoro.inbox.col.request"))}
+                {tn.name("business_request", t("work.inbox.col.request"))}
               </th>
               <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
-                {t("lavoro.inbox.col.stage")}
+                {t("work.inbox.col.stage")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3 text-right">
-                {t("lavoro.inbox.col.amount")}
+                {t("work.inbox.col.amount")}
               </th>
               <th scope="col" className="hidden border-b-2 border-rule pl-3 text-right sm:table-cell">
-                {t("lavoro.inbox.col.waiting")}
+                {t("work.inbox.col.waiting")}
               </th>
             </tr>
           </thead>
@@ -54,7 +54,7 @@ export function Inbox() {
                 {it.approval_subject === "timesheet" ? (
                   <>
                     <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
-                      {t("lavoro.inbox.timesheetStage")}
+                      {t("work.inbox.timesheetStage")}
                     </td>
                     <td className="px-3 py-2.5">
                       <Link
@@ -65,21 +65,21 @@ export function Inbox() {
                         }}
                         className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
                       >
-                        {t("lavoro.inbox.timesheetOpen", { name: it.title })}
+                        {t("work.inbox.timesheetOpen", { name: it.title })}
                         {it.timesheet_week && (
                           <span className="font-normal text-muted">
-                            · {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}
+                            · {t("work.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}
                           </span>
                         )}
                       </Link>
                       {it.on_behalf_of && <OnBehalf name={it.on_behalf_of} />}
                     </td>
-                    <td className="hidden px-3 py-2.5 sm:table-cell">{t("lavoro.inbox.timesheetStage")}</td>
+                    <td className="hidden px-3 py-2.5 sm:table-cell">{t("work.inbox.timesheetStage")}</td>
                   </>
                 ) : (
                   <>
                     <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
-                      {it.element_key || t("separazione.trasferimento.riga")}
+                      {it.element_key || t("separation.trasferimento.riga")}
                     </td>
                     <td className="px-3 py-2.5">
                       <Link
@@ -95,7 +95,7 @@ export function Inbox() {
                         {it.title}
                       </Link>
                       {it.on_behalf_of && <OnBehalf name={it.on_behalf_of} />}
-                      {it.by_admin && <span className="block text-[12.5px] text-flag">{t("separazione.dafare")}</span>}
+                      {it.by_admin && <span className="block text-[12.5px] text-flag">{t("separation.dafare")}</span>}
                     </td>
                     <td className="hidden px-3 py-2.5 sm:table-cell">{it.stage}</td>
                   </>
@@ -109,7 +109,7 @@ export function Inbox() {
             {!inbox.isPending && items.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 text-muted">
-                  {t("lavoro.inbox.empty")}
+                  {t("work.inbox.empty")}
                 </td>
               </tr>
             )}

@@ -27,13 +27,13 @@ export function ProgramOverview({ refKey }: { refKey: string }) {
     <div className="flex max-w-[1100px] flex-col gap-7">
       <Head view={q.data} />
       {projects.length === 0 ? (
-        <EmptyState title={t("progetti.programmi.table.title")} text={t("progetti.programmi.empty")} />
+        <EmptyState title={t("projects.programmi.table.title")} text={t("projects.programmi.empty")} />
       ) : (
         <>
-          <Block title={t("progetti.programmi.table.title")}>
+          <Block title={t("projects.programmi.table.title")}>
             <ProjectsTable projects={projects} />
           </Block>
-          <Block title={t("progetti.programmi.roadmap.title")}>
+          <Block title={t("projects.programmi.roadmap.title")}>
             <Roadmap projects={projects} />
           </Block>
         </>
@@ -66,56 +66,56 @@ function Head({ view }: { view: ProgramView }) {
   const nm = n.next_milestone;
   const b = n.budget;
   return (
-    <section aria-label={t("progetti.overview.signal")} className="flex flex-col gap-5">
+    <section aria-label={t("projects.overview.signal")} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
-        <span className="label text-muted">{t("progetti.overview.signal")}</span>
+        <span className="label text-muted">{t("projects.overview.signal")}</span>
         <span className="flex items-center gap-2 text-[18px] font-semibold">
           <SignalMark value={n.signal} size={14} />
-          {t(`progetti.common.signal.${n.signal}`)}
+          {t(`projects.common.signal.${n.signal}`)}
         </span>
         {n.reasons.length === 0 ? (
-          <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
+          <span className="text-[13px] text-muted">{t("projects.overview.noReasons")}</span>
         ) : (
           <ul className="m-0 list-none p-0 text-[13px]">
             {n.reasons.map((r) => (
-              <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
+              <li key={r}>{t(`projects.overview.reason.${r}`)}</li>
             ))}
           </ul>
         )}
       </div>
       <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat label={t("progetti.overview.progress")}>
+        <Stat label={t("projects.overview.progress")}>
           <span className="tabular text-[24px] font-bold leading-none">{Math.round(n.progress)}%</span>
           <ProgressBar percent={n.progress} className="mt-1" />
           <span className="text-[12.5px] text-muted">
-            {t("progetti.programmi.overview.progressSub", { count: view.projects.length })}
+            {t("projects.programmi.overview.progressSub", { count: view.projects.length })}
           </span>
         </Stat>
-        <Stat label={t("progetti.programmi.overview.dates")}>
+        <Stat label={t("projects.programmi.overview.dates")}>
           {n.start || n.end ? (
             <span className="tabular text-[18px] font-semibold">
               {n.start && n.end ? `${date(n.start)} – ${date(n.end)}` : date(n.end ?? n.start)}
             </span>
           ) : (
-            <span className="text-muted">{t("progetti.common.none")}</span>
+            <span className="text-muted">{t("projects.common.none")}</span>
           )}
           {n.baseline_end && (
             <span className="tabular text-[12.5px] text-muted">
-              {t("progetti.programmi.overview.baselineEnd", { date: date(n.baseline_end) })}
+              {t("projects.programmi.overview.baselineEnd", { date: date(n.baseline_end) })}
             </span>
           )}
           {n.variance_days != null && n.variance_days !== 0 && (
             <span
               className={`tabular text-[12.5px] ${n.end_over_tolerance ? "font-semibold text-danger" : "text-muted"}`}
             >
-              {t("progetti.baseline.variance", {
+              {t("projects.baseline.variance", {
                 sign: n.variance_days > 0 ? "+" : "−",
                 count: Math.abs(n.variance_days),
               })}
             </span>
           )}
         </Stat>
-        <Stat label={t("progetti.overview.nextMilestone")}>
+        <Stat label={t("projects.overview.nextMilestone")}>
           {nm ? (
             <>
               <ItemLink itemKey={nm.key} title={nm.title} />
@@ -123,49 +123,49 @@ function Head({ view }: { view: ProgramView }) {
                 {date(nm.date)}
                 {nm.days_late > 0 && (
                   <span className="ml-2 font-semibold text-danger">
-                    {t("progetti.common.daysLate", { count: nm.days_late })}
+                    {t("projects.common.daysLate", { count: nm.days_late })}
                   </span>
                 )}
               </span>
             </>
           ) : (
-            <span className="text-muted">{t("progetti.overview.noNextMilestone")}</span>
+            <span className="text-muted">{t("projects.overview.noNextMilestone")}</span>
           )}
         </Stat>
-        <Stat label={t("progetti.programmi.overview.lateWp")}>
+        <Stat label={t("projects.programmi.overview.lateWp")}>
           {n.late.length > 0 ? (
             <span className="tabular text-[18px] font-semibold text-danger">{n.late.length}</span>
           ) : (
-            <span className="text-muted">{t("progetti.programmi.onTime")}</span>
+            <span className="text-muted">{t("projects.programmi.onTime")}</span>
           )}
           {n.blocked.length > 0 && (
             <span className="text-[12.5px] text-muted">
-              {t("progetti.programmi.overview.blocked")}:{" "}
+              {t("projects.programmi.overview.blocked")}:{" "}
               <span className="tabular font-semibold">{n.blocked.length}</span>
             </span>
           )}
         </Stat>
-        <Stat label={t("progetti.programmi.overview.claims")}>
+        <Stat label={t("projects.programmi.overview.claims")}>
           {n.claims_pending > 0 ? (
             <span className="tabular text-[18px] font-semibold text-flag">{n.claims_pending}</span>
           ) : (
-            <span className="text-muted">{t("progetti.programmi.overview.claimsNone")}</span>
+            <span className="text-muted">{t("projects.programmi.overview.claimsNone")}</span>
           )}
         </Stat>
-        <Stat label={t("progetti.programmi.overview.conflicts")}>
+        <Stat label={t("projects.programmi.overview.conflicts")}>
           {n.conflicts.length > 0 ? (
             <span className="tabular text-[18px] font-semibold text-flag">{n.conflicts.length}</span>
           ) : (
-            <span className="text-muted">{t("progetti.programmi.overview.conflictsNone")}</span>
+            <span className="text-muted">{t("projects.programmi.overview.conflictsNone")}</span>
           )}
         </Stat>
         {b && (
-          <Stat label={t("progetti.overview.budget")}>
+          <Stat label={t("projects.overview.budget")}>
             <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>
             <span className="text-[12.5px] text-muted">
               {b.approved_cents != null
-                ? t("progetti.overview.budgetOf", { approved: euro(b.approved_cents) })
-                : t("progetti.overview.budgetNoApproved")}
+                ? t("projects.overview.budgetOf", { approved: euro(b.approved_cents) })
+                : t("projects.overview.budgetNoApproved")}
             </span>
             {b.approved_cents != null && b.approved_cents > 0 && (
               <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />
@@ -187,11 +187,11 @@ function range(a: string | null, b: string | null, none: string): string {
 
 function Variance({ p }: { p: ProgramProject }) {
   const t = useT();
-  if (p.variance_days == null) return <span className="text-muted">{t("progetti.common.none")}</span>;
-  if (p.variance_days === 0) return <span className="text-muted">{t("progetti.programmi.table.onBaseline")}</span>;
+  if (p.variance_days == null) return <span className="text-muted">{t("projects.common.none")}</span>;
+  if (p.variance_days === 0) return <span className="text-muted">{t("projects.programmi.table.onBaseline")}</span>;
   return (
     <span className={`tabular whitespace-nowrap ${p.variance_days > 0 ? "font-semibold text-danger" : ""}`}>
-      {t("progetti.baseline.shift", { sign: p.variance_days > 0 ? "+" : "−", count: Math.abs(p.variance_days) })}
+      {t("projects.baseline.shift", { sign: p.variance_days > 0 ? "+" : "−", count: Math.abs(p.variance_days) })}
     </span>
   );
 }
@@ -207,8 +207,8 @@ function BudgetCell({ p }: { p: ProgramProject }) {
       <span className="text-muted">
         {" "}
         {b.approved_cents != null
-          ? t("progetti.passo5.budget.ofApproved", { amount: euro(b.approved_cents) })
-          : t("progetti.overview.budgetNoApproved")}
+          ? t("projects.passo5.budget.ofApproved", { amount: euro(b.approved_cents) })
+          : t("projects.overview.budgetNoApproved")}
       </span>
     </span>
   );
@@ -216,25 +216,25 @@ function BudgetCell({ p }: { p: ProgramProject }) {
 
 function ProjectsTable({ projects }: { projects: ProgramProject[] }) {
   const t = useT();
-  const none = t("progetti.common.none");
+  const none = t("projects.common.none");
   const anyBudget = projects.some((p) => p.budget);
   return (
     <>
       <table
         className="hidden w-full border-collapse text-[13px] md:table"
-        aria-label={t("progetti.programmi.table.title")}
+        aria-label={t("projects.programmi.table.title")}
       >
         <thead>
           <tr>
-            <th className={th}>{t("progetti.programmi.table.project")}</th>
-            <th className={th}>{t("progetti.programmi.table.pm")}</th>
-            <th className={th}>{t("progetti.programmi.table.signal")}</th>
-            <th className={th}>{t("progetti.programmi.table.progress")}</th>
-            <th className={th}>{t("progetti.programmi.table.forecast")}</th>
-            <th className={th}>{t("progetti.programmi.table.baseline")}</th>
-            <th className={th}>{t("progetti.programmi.table.variance")}</th>
-            <th className={th}>{t("progetti.programmi.table.late")}</th>
-            {anyBudget && <th className={th}>{t("progetti.overview.budget")}</th>}
+            <th className={th}>{t("projects.programmi.table.project")}</th>
+            <th className={th}>{t("projects.programmi.table.pm")}</th>
+            <th className={th}>{t("projects.programmi.table.signal")}</th>
+            <th className={th}>{t("projects.programmi.table.progress")}</th>
+            <th className={th}>{t("projects.programmi.table.forecast")}</th>
+            <th className={th}>{t("projects.programmi.table.baseline")}</th>
+            <th className={th}>{t("projects.programmi.table.variance")}</th>
+            <th className={th}>{t("projects.programmi.table.late")}</th>
+            {anyBudget && <th className={th}>{t("projects.overview.budget")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -245,7 +245,7 @@ function ProjectsTable({ projects }: { projects: ProgramProject[] }) {
                 <div className="font-semibold">{p.title}</div>
               </td>
               <td className={td}>
-                {p.project_manager ?? <span className="text-muted">{t("progetti.programmi.table.noPm")}</span>}
+                {p.project_manager ?? <span className="text-muted">{t("projects.programmi.table.noPm")}</span>}
               </td>
               <td className={td}>
                 <SignalName value={p.signal} />
@@ -266,10 +266,10 @@ function ProjectsTable({ projects }: { projects: ProgramProject[] }) {
               <td className={td}>
                 {p.late > 0 ? (
                   <span className="font-semibold text-danger">
-                    {t("progetti.programmi.lateCount", { count: p.late })}
+                    {t("projects.programmi.lateCount", { count: p.late })}
                   </span>
                 ) : (
-                  <span className="text-muted">{t("progetti.programmi.onTime")}</span>
+                  <span className="text-muted">{t("projects.programmi.onTime")}</span>
                 )}
               </td>
               {anyBudget && (
@@ -281,7 +281,7 @@ function ProjectsTable({ projects }: { projects: ProgramProject[] }) {
           ))}
         </tbody>
       </table>
-      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.programmi.table.title")}>
+      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.programmi.table.title")}>
         {projects.map((p) => (
           <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
             <div className="flex items-baseline justify-between gap-3">
@@ -294,23 +294,23 @@ function ProjectsTable({ projects }: { projects: ProgramProject[] }) {
               <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
             </div>
             <span className="text-[12.5px] text-muted">
-              {p.project_manager ?? t("progetti.programmi.table.noPm")} ·{" "}
+              {p.project_manager ?? t("projects.programmi.table.noPm")} ·{" "}
               <span className="tabular">{range(p.start, p.end, none)}</span>
             </span>
             {(p.baseline_start || p.baseline_end) && (
               <span className="text-[12.5px] text-muted">
-                {t("progetti.baseline.phone", { dates: range(p.baseline_start, p.baseline_end, none) })}{" "}
+                {t("projects.baseline.phone", { dates: range(p.baseline_start, p.baseline_end, none) })}{" "}
                 <Variance p={p} />
               </span>
             )}
             {p.late > 0 && (
               <span className="text-[12.5px] font-semibold text-danger">
-                {t("progetti.programmi.lateCount", { count: p.late })}
+                {t("projects.programmi.lateCount", { count: p.late })}
               </span>
             )}
             {p.budget && (
               <span className="text-[12.5px]">
-                {t("progetti.overview.budget")}: <BudgetCell p={p} />
+                {t("projects.overview.budget")}: <BudgetCell p={p} />
               </span>
             )}
           </li>
@@ -362,24 +362,24 @@ function nextMonth(t: number): number {
 }
 
 function milestoneLabel(m: RoadmapMilestone, t: ReturnType<typeof useT>): string {
-  if (m.restricted) return t("progetti.programmi.roadmap.restricted");
+  if (m.restricted) return t("projects.programmi.roadmap.restricted");
   const state =
     markOf(m) === "reached"
-      ? t("progetti.programmi.roadmap.stateReached")
+      ? t("projects.programmi.roadmap.stateReached")
       : markOf(m) === "late"
-        ? t("progetti.programmi.roadmap.stateLate", { days: m.days_late })
-        : t("progetti.programmi.roadmap.statePlanned");
+        ? t("projects.programmi.roadmap.stateLate", { days: m.days_late })
+        : t("projects.programmi.roadmap.statePlanned");
   const base = m.date
-    ? t("progetti.programmi.roadmap.milestone", { title: m.title, date: date(m.date) })
-    : t("progetti.programmi.roadmap.milestoneNoDate", { title: m.title });
-  return `${base} · ${state}${m.contractual ? ` · ${t("progetti.programmi.roadmap.stateContractual")}` : ""}`;
+    ? t("projects.programmi.roadmap.milestone", { title: m.title, date: date(m.date) })
+    : t("projects.programmi.roadmap.milestoneNoDate", { title: m.title });
+  return `${base} · ${state}${m.contractual ? ` · ${t("projects.programmi.roadmap.stateContractual")}` : ""}`;
 }
 
 /** Roadmap dei progetti con le milestone e (passo 6) le dipendenze da milestone di altri progetti. La usano il
  * programma e la roadmap di portafoglio. */
 export function Roadmap({ projects }: { projects: ProgramProject[] }) {
   const t = useT();
-  const none = t("progetti.common.none");
+  const none = t("projects.common.none");
   // Intervallo: dal primo giorno del mese del primo punto all'inizio del mese dopo l'ultimo.
   const pts: number[] = [];
   for (const p of projects) {
@@ -403,9 +403,9 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
   return (
     <div className="flex flex-col gap-3">
       {hasDates && (
-        <div className="hidden md:block" role="group" aria-label={t("progetti.programmi.roadmap.aria")}>
+        <div className="hidden md:block" role="group" aria-label={t("projects.programmi.roadmap.aria")}>
           <div className="grid grid-cols-[200px_1fr] gap-x-3">
-            <div className="label self-end pb-1 text-muted">{t("progetti.programmi.roadmap.axis")}</div>
+            <div className="label self-end pb-1 text-muted">{t("projects.programmi.roadmap.axis")}</div>
             <div className="relative h-7 border-b border-rule" aria-hidden="true">
               {months.map((m, i) => (
                 <span
@@ -428,7 +428,7 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
                   className="absolute -top-0.5 text-[10.5px] font-semibold text-accent"
                   style={{ left: pct(todayDay), transform: "translateX(-50%)" }}
                 >
-                  {t("progetti.programmi.roadmap.today")}
+                  {t("projects.programmi.roadmap.today")}
                 </span>
               )}
             </div>
@@ -467,8 +467,8 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
                     {bs && be && (
                       <span
                         role="img"
-                        aria-label={t("progetti.programmi.roadmap.baselineBar", { from: date(bs), to: date(be) })}
-                        title={t("progetti.programmi.roadmap.baselineBar", { from: date(bs), to: date(be) })}
+                        aria-label={t("projects.programmi.roadmap.baselineBar", { from: date(bs), to: date(be) })}
+                        title={t("projects.programmi.roadmap.baselineBar", { from: date(bs), to: date(be) })}
                         className="absolute top-[22px] block h-1.5 border border-muted bg-muted/25"
                         style={{ left: pct(cal.parse(bs)), width: widthPct(cal.parse(bs), cal.parse(be)) }}
                       />
@@ -509,53 +509,53 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
           </div>
           <ul
             className="m-0 mt-3 flex list-none flex-wrap gap-x-5 gap-y-1.5 p-0 text-[12.5px] text-muted"
-            aria-label={t("progetti.programmi.roadmap.legend")}
+            aria-label={t("projects.programmi.roadmap.legend")}
           >
             <li className="flex items-center gap-2">
               <Diamond mark="planned" contractual={false} size={11} />
-              {t("progetti.programmi.roadmap.legendPlanned")}
+              {t("projects.programmi.roadmap.legendPlanned")}
             </li>
             <li className="flex items-center gap-2">
               <Diamond mark="reached" contractual={false} size={11} />
-              {t("progetti.programmi.roadmap.legendReached")}
+              {t("projects.programmi.roadmap.legendReached")}
             </li>
             <li className="flex items-center gap-2">
               <Diamond mark="late" contractual={false} size={11} />
-              {t("progetti.programmi.roadmap.legendLate")}
+              {t("projects.programmi.roadmap.legendLate")}
             </li>
             <li className="flex items-center gap-2">
               <Diamond mark="planned" contractual size={11} />
-              {t("progetti.programmi.roadmap.legendContractual")}
+              {t("projects.programmi.roadmap.legendContractual")}
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="block h-1.5 w-6 border border-muted bg-muted/25" />
-              {t("progetti.programmi.roadmap.legendBaseline")}
+              {t("projects.programmi.roadmap.legendBaseline")}
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="font-bold">
                 ⇠
               </span>
-              {t("progetti.passo6.dep.legend")}
+              {t("projects.passo6.dep.legend")}
             </li>
           </ul>
         </div>
       )}
       {!hasDates && (
-        <p className="m-0 hidden text-[13px] text-muted md:block">{t("progetti.programmi.roadmap.noneInRange")}</p>
+        <p className="m-0 hidden text-[13px] text-muted md:block">{t("projects.programmi.roadmap.noneInRange")}</p>
       )}
-      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.programmi.roadmap.title")}>
+      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.programmi.roadmap.title")}>
         {projects.map((p) => (
           <li key={p.id} className="flex flex-col gap-1 border-b border-hair py-3">
             <div className="flex items-baseline justify-between gap-3">
               <ItemLink itemKey={p.key} />
               <span className="tabular text-[12.5px]">
-                {range(p.start, p.end, t("progetti.programmi.roadmap.noDates"))}
+                {range(p.start, p.end, t("projects.programmi.roadmap.noDates"))}
               </span>
             </div>
             <span className="font-semibold">{p.title}</span>
             {(p.baseline_start || p.baseline_end) && (
               <span className="tabular text-[12.5px] text-muted">
-                {t("progetti.baseline.phone", { dates: range(p.baseline_start, p.baseline_end, none) })}
+                {t("projects.baseline.phone", { dates: range(p.baseline_start, p.baseline_end, none) })}
               </span>
             )}
             {(p.external ?? []).map((d) => (
@@ -567,7 +567,7 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
               </span>
             ))}
             {p.milestones.length === 0 ? (
-              <span className="text-[12.5px] text-muted">{t("progetti.programmi.roadmap.noMilestones")}</span>
+              <span className="text-[12.5px] text-muted">{t("projects.programmi.roadmap.noMilestones")}</span>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {p.milestones.map((m) => (
@@ -588,14 +588,14 @@ export function Roadmap({ projects }: { projects: ProgramProject[] }) {
 /** «Ha bisogno di PRJ-3 IDP pronto entro il 31/03 (prevista il 08/04, in ritardo di 6 giorni)». */
 function depLabel(d: CrossDep, t: ReturnType<typeof useT>): string {
   const ms = d.milestone_project
-    ? `${d.milestone_project.key} ${d.milestone?.title ?? t("progetti.restricted")}`
-    : t("progetti.restricted");
-  const base = t("progetti.passo6.dep.roadmap", {
+    ? `${d.milestone_project.key} ${d.milestone?.title ?? t("projects.restricted")}`
+    : t("projects.restricted");
+  const base = t("projects.passo6.dep.roadmap", {
     milestone: ms,
     need: d.need_by ? date(d.need_by) : "—",
     date: d.milestone_date ? date(d.milestone_date) : "—",
   });
-  return d.late_days > 0 ? `${base} · ${t("progetti.passo6.dep.late", { count: d.late_days })}` : base;
+  return d.late_days > 0 ? `${base} · ${t("projects.passo6.dep.late", { count: d.late_days })}` : base;
 }
 
 function RoadmapRow({ p, children }: { p: ProgramProject; children: ReactNode }) {

@@ -624,7 +624,7 @@ export const EVENT_KINDS: Record<string, string> = {
     return tr("governance.riskapi.comunicazione");
   },
   get decision() {
-    return tr("crisi.event.decision");
+    return tr("crisis.event.decision");
   },
   get notification() {
     return tr("governance.riskapi.notifica");

@@ -65,27 +65,27 @@ export function DaFare() {
   return (
     <>
       <PageHeader
-        path={t("dafare.path")}
-        title={t("dafare.title")}
+        path={t("todo.path")}
+        title={t("todo.title")}
         nota={
           <p className="m-0 text-muted" aria-live="polite">
             {todo.isPending ? (
-              t("dafare.loading")
+              t("todo.loading")
             ) : total > 0 ? (
-              <strong className="text-fg">{t("dafare.summaryDetail", { n: total })}</strong>
+              <strong className="text-fg">{t("todo.summaryDetail", { n: total })}</strong>
             ) : (
               ""
             )}
             {!!data?.counts.waiting && (
-              <span className="ml-2 inline-block">{t("dafare.waitCount", { n: data.counts.waiting })}</span>
+              <span className="ml-2 inline-block">{t("todo.waitCount", { n: data.counts.waiting })}</span>
             )}
-            {data && todayItems.length > 0 && <> {t("dafare.fermi.summaryWork", { count: todayItems.length })}</>}
+            {data && todayItems.length > 0 && <> {t("todo.fermi.summaryWork", { count: todayItems.length })}</>}
             <DoneNote msg={msg} />
           </p>
         }
         actions={
           <Link to="/notifiche" className="btn no-underline">
-            {t("dafare.activity")}
+            {t("todo.activity")}
           </Link>
         }
       />
@@ -101,7 +101,7 @@ export function DaFare() {
             {data && (
               <>
                 {total === 0 && <EmptyDone data={data} work={withWork ? todayItems.length : 0} />}
-                {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
+                {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("todo.more")}</p>}
                 {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo. */}
                 {withWork && todayItems.length > 0 && <Today items={todayItems} loading={false} />}
                 <Focus data={data} work={todayItems} />
@@ -155,27 +155,27 @@ function DaSapere({ data }: { data: Todo }) {
       <ApprovazioniFermeNote />
       {u && (
         <p className="m-0" data-testid="vulnerabilita-senza-assegnatario">
-          {t("dafare.unowned.text", { count: u.open })}
+          {t("todo.unowned.text", { count: u.open })}
           {u.critical > 0 && (
             <>
               {" "}
-              <span className="font-semibold text-danger">{t("dafare.unowned.critical", { count: u.critical })}</span>
+              <span className="font-semibold text-danger">{t("todo.unowned.critical", { count: u.critical })}</span>
             </>
           )}{" "}
           <Link to="/devsecops/vulnerabilita" className="text-accent underline">
-            {t("dafare.unowned.link")}
+            {t("todo.unowned.link")}
           </Link>
         </p>
       )}
       {righe && <RigheSole data={data} />}
       {avvio && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
-          <span>{t("configurazione.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
+          <span>{t("settings.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
           <Link to="/configurazione/avvio" className="text-accent underline max-md:py-2">
-            {t("configurazione.avvio.striscia.apri")}
+            {t("settings.avvio.striscia.apri")}
           </Link>
           <button type="button" className="touch-44 text-muted underline" onClick={avvio.hide}>
-            {t("accordatura.c.avvio.nonMostrare")}
+            {t("setupGuide.homeStart.nonMostrare")}
           </button>
         </p>
       )}
@@ -185,7 +185,7 @@ function DaSapere({ data }: { data: Todo }) {
     return (
       <aside aria-labelledby="da-sapere-t" className="flex min-w-0 flex-col gap-2 xl:col-start-2 xl:row-start-1">
         <h2 id="da-sapere-t" className="label m-0 border-b border-hair py-1">
-          {t("pulizia.daSapere")}
+          {t("todo.mustKnow")}
         </h2>
         {corpo}
       </aside>
@@ -193,11 +193,11 @@ function DaSapere({ data }: { data: Todo }) {
   return (
     <Gruppo
       id="da-sapere"
-      title={t("pulizia.daSapere")}
+      title={t("todo.mustKnow")}
       count={n}
       riepilogo={
         u && u.critical > 0 ? (
-          <span className="font-semibold text-danger">{t("pulizia.daSapere.critiche", { count: u.critical })}</span>
+          <span className="font-semibold text-danger">{t("todo.mustKnow.critiche", { count: u.critical })}</span>
         ) : undefined
       }
     >
@@ -213,9 +213,9 @@ function ConfigChanges({ items }: { items: Proposal[] }) {
   return (
     <Section
       id={SECTION_ID.config}
-      title={t("configurazione.quattroOcchi.todo.title")}
+      title={t("settings.quattroOcchi.todo.title")}
       count={items.length}
-      hint={t("configurazione.quattroOcchi.todo.hint")}
+      hint={t("settings.quattroOcchi.todo.hint")}
     >
       {items.map((p) => (
         <Card key={p.id}>
@@ -224,8 +224,7 @@ function ConfigChanges({ items }: { items: Proposal[] }) {
               <div className="flex flex-col gap-0.5" data-testid="dafare-modifica">
                 <span className="text-[15px] font-semibold">{proposalTitle(p)}</span>
                 <span className="text-[12.5px] text-muted">
-                  {t("configurazione.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} ·{" "}
-                  {fmtDateTime(p.proposed_at)}
+                  {t("settings.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} · {fmtDateTime(p.proposed_at)}
                 </span>
               </div>
             }
@@ -235,7 +234,7 @@ function ConfigChanges({ items }: { items: Proposal[] }) {
                 params={{ id: p.id }}
                 className="btn touch-44 self-start no-underline"
               >
-                {t("configurazione.quattroOcchi.todo.open")}
+                {t("settings.quattroOcchi.todo.open")}
               </Link>
             }
           />
@@ -288,35 +287,35 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   const access = useQuery({ queryKey: ["access", "mine"], queryFn: accessApi.mine, staleTime: 30_000 });
   const accessN = (access.data?.items ?? []).filter((i) => i.decision === "pending").length;
   const items = [
-    { id: SECTION_ID.decisions, label: t("pulizia.salto.decisions"), n: c.decisions },
-    { id: SECTION_ID.reviews, label: t("pulizia.salto.reviews"), n: c.reviews },
-    { id: SECTION_ID.verify, label: t("pulizia.salto.verify"), n: c.verifications },
-    { id: SECTION_ID.impacts, label: t("pulizia.salto.impacts"), n: c.impacts },
-    { id: SECTION_ID.time, label: t("pulizia.salto.time"), n: c.time + c.reports },
-    { id: SECTION_ID.mentions, label: t("pulizia.salto.mentions"), n: c.mentions },
-    { id: SECTION_ID.config, label: t("pulizia.salto.config"), n: c.config_changes },
+    { id: SECTION_ID.decisions, label: t("todo.jumpTo.decisions"), n: c.decisions },
+    { id: SECTION_ID.reviews, label: t("todo.jumpTo.reviews"), n: c.reviews },
+    { id: SECTION_ID.verify, label: t("todo.jumpTo.verify"), n: c.verifications },
+    { id: SECTION_ID.impacts, label: t("todo.jumpTo.impacts"), n: c.impacts },
+    { id: SECTION_ID.time, label: t("todo.jumpTo.time"), n: c.time + c.reports },
+    { id: SECTION_ID.mentions, label: t("todo.jumpTo.mentions"), n: c.mentions },
+    { id: SECTION_ID.config, label: t("todo.jumpTo.config"), n: c.config_changes },
     // Le sezioni aggiunte, nell'ordine della pagina.
     ...MORE_SECTIONS.map((x) => ({
       id: x.id,
-      label: t(`pulizia.salto.${x.key}` as const),
+      label: t(`todo.jumpTo.${x.key}` as const),
       n:
         x.key === "checks" || x.key === "setup"
           ? sectionItems(data, x.key).length
           : ((c[x.key as keyof typeof c] as number | undefined) ?? 0),
     })),
-    { id: CONDITIONS_ID, label: t("pulizia.salto.conditions"), n: c.conditions ?? 0 },
-    { id: AGENDA_ID, label: t("pulizia.salto.agenda"), n: c.agenda ?? 0 },
+    { id: CONDITIONS_ID, label: t("todo.jumpTo.conditions"), n: c.conditions ?? 0 },
+    { id: AGENDA_ID, label: t("todo.jumpTo.agenda"), n: c.agenda ?? 0 },
   ]
     .filter((x) => x.n > 0)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("pulizia.salto.access"), n: accessN });
-  if (hasToday) items.unshift({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0 });
+  if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("todo.jumpTo.access"), n: accessN });
+  if (hasToday) items.unshift({ id: SECTION_ID.today, label: t("todo.sec.today"), n: 0 });
   // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto: serve per saltare tra più sezioni.
   const [expanded, setExpanded] = useState(false);
   if (items.length < 2) return null;
   const compact = items.length > 6;
   return (
-    <nav aria-label={t("dafare.jump")} className="ux-jumps" data-testid="dafare-salti">
+    <nav aria-label={t("todo.jump")} className="ux-jumps" data-testid="dafare-salti">
       {(compact && !expanded ? items.slice(0, 5) : items).map((x) => (
         <a
           key={x.id}
@@ -350,12 +349,12 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const open = work > 0 || (data.releases?.planned ?? 0) > 0 || (data.to_decide?.count ?? 0) > 0;
   const title =
     work > 0
-      ? t("dafare.empty.titleWork")
+      ? t("todo.empty.titleWork")
       : u
-        ? t("dafare.empty.titleUnowned")
+        ? t("todo.empty.titleUnowned")
         : open
-          ? t("dafare.empty.titleUnowned")
-          : t("dafare.empty.title");
+          ? t("todo.empty.titleUnowned")
+          : t("todo.empty.title");
   return (
     <section
       aria-label={title}
@@ -364,18 +363,18 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
       <h2 className="m-0 text-[19px] font-bold">{title}</h2>
       <p className="m-0">
         {m
-          ? t("dafare.empty.next", {
+          ? t("todo.empty.next", {
               body: m.body,
               when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
             })
-          : t("dafare.empty.noMeeting")}
+          : t("todo.empty.noMeeting")}
       </p>
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
         <Link to="/notifiche" className="text-accent underline">
-          {t("dafare.empty.activity")}
+          {t("todo.empty.activity")}
         </Link>
         <Link to="/governance" className="text-accent underline">
-          {t("dafare.empty.governance")}
+          {t("todo.empty.governance")}
         </Link>
       </p>
     </section>
@@ -387,14 +386,13 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
 
 const DECISIONS: {
   key: Decision;
-  label:
-    "dafare.decision.approved" | "dafare.decision.conditions" | "dafare.decision.deferred" | "dafare.decision.rejected";
+  label: "todo.decision.approved" | "todo.decision.conditions" | "todo.decision.deferred" | "todo.decision.rejected";
   quiet?: boolean;
 }[] = [
-  { key: "approved", label: "dafare.decision.approved" },
-  { key: "approved_with_conditions", label: "dafare.decision.conditions" },
-  { key: "deferred", label: "dafare.decision.deferred", quiet: true },
-  { key: "rejected", label: "dafare.decision.rejected", quiet: true },
+  { key: "approved", label: "todo.decision.approved" },
+  { key: "approved_with_conditions", label: "todo.decision.conditions" },
+  { key: "deferred", label: "todo.decision.deferred", quiet: true },
+  { key: "rejected", label: "todo.decision.rejected", quiet: true },
 ];
 
 /**
@@ -408,16 +406,14 @@ export function decisionWhat(
   switch (d.approval_subject) {
     case "budget": {
       const m = /(\d{4})\D.*?\bv(\d+)/.exec(d.stage);
-      return m
-        ? t("ondata.compiti.decision.budget", { year: m[1], version: m[2] })
-        : t("ondata.compiti.decision.budgetPlain");
+      return m ? t("todo.tasks.decision.budget", { year: m[1], version: m[2] }) : t("todo.tasks.decision.budgetPlain");
     }
     case "budget_transfer":
-      return t("ondata.compiti.decision.transfer");
+      return t("todo.tasks.decision.transfer");
     case "change_request":
-      return t("ondata.compiti.decision.change");
+      return t("todo.tasks.decision.change");
     case "stage_gate":
-      return d.is_request ? t("ondata.compiti.decision.request") : null;
+      return d.is_request ? t("todo.tasks.decision.request") : null;
     default:
       return null;
   }
@@ -429,27 +425,27 @@ function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
   const rows: [string, string][] = [];
   if (c.application)
     rows.push([
-      t("dafare.ctx.application"),
+      t("todo.ctx.application"),
       [c.application, c.environment && nomeAmbiente(c.environment), c.version].filter(Boolean).join(" · "),
     ]);
-  if (c.requirement) rows.push([t("dafare.ctx.requirement"), c.requirement]);
-  if (c.reason) rows.push([t("dafare.ctx.reason"), c.reason]);
-  if (c.compensating) rows.push([t("dafare.ctx.compensating"), c.compensating]);
-  if (c.hours) rows.push([t("dafare.ctx.duration"), t("dafare.ctx.hours", { count: c.hours })]);
-  if (c.until) rows.push([t("dafare.ctx.until"), fmtDate(c.until)]);
+  if (c.requirement) rows.push([t("todo.ctx.requirement"), c.requirement]);
+  if (c.reason) rows.push([t("todo.ctx.reason"), c.reason]);
+  if (c.compensating) rows.push([t("todo.ctx.compensating"), c.compensating]);
+  if (c.hours) rows.push([t("todo.ctx.duration"), t("todo.ctx.hours", { count: c.hours })]);
+  if (c.until) rows.push([t("todo.ctx.until"), fmtDate(c.until)]);
   if (c.documents?.length)
     rows.push([
-      t("dafare.ctx.documents"),
+      t("todo.ctx.documents"),
       c.documents
-        .map((x) => `${x.title}: ${x.approved ? t("dafare.ctx.docApproved") : t("dafare.ctx.docMissing")}`)
+        .map((x) => `${x.title}: ${x.approved ? t("todo.ctx.docApproved") : t("todo.ctx.docMissing")}`)
         .join(" · "),
     ]);
   if (c.phase)
     rows.push([
-      t("dafare.ctx.ifApproved"),
-      c.next_phase ? t("dafare.ctx.nextPhase", { phase: c.next_phase }) : t("dafare.ctx.lastPhase"),
+      t("todo.ctx.ifApproved"),
+      c.next_phase ? t("todo.ctx.nextPhase", { phase: c.next_phase }) : t("todo.ctx.lastPhase"),
     ]);
-  if (c.requested_by) rows.push([t("dafare.ctx.requestedBy"), c.requested_by]);
+  if (c.requested_by) rows.push([t("todo.ctx.requestedBy"), c.requested_by]);
   if (rows.length === 0) return null;
   return (
     <dl
@@ -472,9 +468,9 @@ function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneM
   return (
     <Section
       id={SECTION_ID.decisions}
-      title={t("dafare.sec.decisions")}
+      title={t("todo.sec.decisions")}
       count={items.length}
-      hint={cases < items.length ? t("dafare.unique", { steps: items.length, cases }) : t("dafare.hint.decisions")}
+      hint={cases < items.length ? t("todo.unique", { steps: items.length, cases }) : t("todo.hint.decisions")}
     >
       {items.map((d) => (
         <DecisionCard key={d.step_id} d={d} onDone={onDone} />
@@ -505,13 +501,13 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       dafareApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: (_r, v) => {
       onDone({
-        text: t("dafare.decision.done", {
+        text: t("todo.decision.done", {
           key: d.element_key || d.title,
-          decision: t(`dafare.decision.result.${v.decision}` as const),
+          decision: t(`todo.decision.result.${v.decision}` as const),
         }),
         link: d.element_key
           ? {
-              label: t("ondata.compiti.done.open", { key: d.element_key }),
+              label: t("todo.tasks.done.open", { key: d.element_key }),
               to: "/e/$key",
               params: { key: d.element_key },
             }
@@ -543,33 +539,33 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
     decide.mutate({ decision: choice, note: text.trim() });
   };
   const noteLabel = d.by_admin
-    ? t("separazione.byAdmin.why")
+    ? t("separation.byAdmin.why")
     : choice === "approved" || withConds
-      ? t("dafare.note.optional")
-      : t("dafare.note.reason");
+      ? t("todo.note.optional")
+      : t("todo.note.reason");
   const cum = d.cumulative_cents;
   const what = decisionWhat(t, d);
   const changeBox = d.change ? (
     <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-change">
       {d.change.reason && (
         <p className="m-0 whitespace-pre-wrap">
-          <span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>
+          <span className="label mr-1.5 text-muted">{t("todo.change.reason")}</span>
           {d.change.reason}
         </p>
       )}
       {d.change.proposed_end && (
         <p className="m-0">
-          <span className="label mr-1.5 text-muted">{t("dafare.change.end")}</span>
+          <span className="label mr-1.5 text-muted">{t("todo.change.end")}</span>
           {d.change.current_target
-            ? t("dafare.change.fromTo", { from: fmtDate(d.change.current_target), to: fmtDate(d.change.proposed_end) })
+            ? t("todo.change.fromTo", { from: fmtDate(d.change.current_target), to: fmtDate(d.change.proposed_end) })
             : fmtDate(d.change.proposed_end)}
         </p>
       )}
       {d.change.proposed_budget_cents != null && (
         <p className="m-0">
-          <span className="label mr-1.5 text-muted">{t("dafare.change.budget")}</span>
+          <span className="label mr-1.5 text-muted">{t("todo.change.budget")}</span>
           {d.change.current_budget_cents != null
-            ? t("dafare.change.fromTo", {
+            ? t("todo.change.fromTo", {
                 from: euro(d.change.current_budget_cents),
                 to: euro(d.change.proposed_budget_cents),
               })
@@ -577,7 +573,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </p>
       )}
       {!d.change.reason && !d.change.proposed_end && d.change.proposed_budget_cents == null && (
-        <p className="m-0 text-muted">{t("dafare.change.none")}</p>
+        <p className="m-0 text-muted">{t("todo.change.none")}</p>
       )}
     </div>
   ) : null;
@@ -616,11 +612,11 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           >
             {d.funded
               ? d.budget_cents === 0
-                ? t("dafare.decision.fundedZero")
-                : t("dafare.decision.inBudgetYes", { cum: euro(cum), budget: euro(d.budget_cents) })
+                ? t("todo.decision.fundedZero")
+                : t("todo.decision.inBudgetYes", { cum: euro(cum), budget: euro(d.budget_cents) })
               : d.budget_cents === 0
-                ? t("dafare.decision.inBudgetNoZero")
-                : t("dafare.decision.inBudgetNo", { cum: euro(cum), budget: euro(d.budget_cents) })}
+                ? t("todo.decision.inBudgetNoZero")
+                : t("todo.decision.inBudgetNo", { cum: euro(cum), budget: euro(d.budget_cents) })}
           </span>
         )}
         {d.summary && (
@@ -630,55 +626,53 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           </span>
         )}
         <span className="text-[12.5px] text-muted">
-          {t("dafare.decision.stage", { stage: d.stage })}
-          {d.body ? ` · ${t("dafare.decision.body", { body: d.body })}` : ""} ·{" "}
+          {t("todo.decision.stage", { stage: d.stage })}
+          {d.body ? ` · ${t("todo.decision.body", { body: d.body })}` : ""} ·{" "}
           {waitingFor(d.requested_at)
-            ? t("dafare.decision.waiting", { ago: waitingFor(d.requested_at)! })
+            ? t("todo.decision.waiting", { ago: waitingFor(d.requested_at)! })
             : ago(d.requested_at)}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
-        {d.by_admin && <Chip tone="flag">{t("separazione.dafare")}</Chip>}
+        {d.on_behalf_of && <Chip tone="flag">{t("substitutes.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
+        {d.by_admin && <Chip tone="flag">{t("separation.dafare")}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
         {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta. */}
         {d.amount_cents != null && d.amount_cents > 0 && (
           <Chip>
             {t(
               d.approval_subject === "budget"
-                ? "dafare.decision.amountBudget"
+                ? "todo.decision.amountBudget"
                 : d.approval_subject === "budget_transfer"
-                  ? "separazione.trasferimento.importo"
-                  : "dafare.decision.amountEstimate",
+                  ? "separation.trasferimento.importo"
+                  : "todo.decision.amountEstimate",
               { amount: euro(d.amount_cents) },
             )}
           </Chip>
         )}
-        {d.mandatory && <Chip tone="flag">{t("dafare.decision.mandatory")}</Chip>}
+        {d.mandatory && <Chip tone="flag">{t("todo.decision.mandatory")}</Chip>}
         {d.reviews_mandatory_open > 0 && (
-          <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>
+          <Chip tone="flag">{t("todo.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>
         )}
         {d.requirements_to_accept > 0 && (
-          <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>
+          <Chip tone="flag">{t("todo.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>
         )}
       </div>
       {/* Punteggio e posizione a richiesta, spiegati (decisione del 10/12: in cima il sì o no sul budget). */}
       {(d.score != null || d.position != null) && (
         <details className="text-[13px]" data-testid="decisione-graduatoria">
-          <summary className="cursor-pointer text-accent max-md:py-2.5">{t("dafare.decision.whyRank")}</summary>
+          <summary className="cursor-pointer text-accent max-md:py-2.5">{t("todo.decision.whyRank")}</summary>
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
             {d.score != null && (
-              <li>
-                {t("dafare.decision.scoreExplained", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}
-              </li>
+              <li>{t("todo.decision.scoreExplained", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</li>
             )}
             {d.position != null && (
-              <li>{t("dafare.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>
+              <li>{t("todo.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>
             )}
             {cum != null && d.budget_cents != null && d.budget_cents > 0 && (
-              <li>{t("dafare.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>
+              <li>{t("todo.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>
             )}
-            <li className="text-muted">{t("dafare.decision.cutExplained")}</li>
+            <li className="text-muted">{t("todo.decision.cutExplained")}</li>
           </ul>
         </details>
       )}
@@ -689,19 +683,19 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           <p className="m-0">
             <span className="font-mono font-semibold">{d.vuln_exception.code}</span>
             {" · "}
-            {t("dafare.exc.until", { date: fmtDate(d.vuln_exception.until) })}
-            {d.vuln_exception.requested_by ? ` · ${t("dafare.exc.by", { name: d.vuln_exception.requested_by })}` : ""}
+            {t("todo.exc.until", { date: fmtDate(d.vuln_exception.until) })}
+            {d.vuln_exception.requested_by ? ` · ${t("todo.exc.by", { name: d.vuln_exception.requested_by })}` : ""}
           </p>
           <p className="m-0 whitespace-pre-wrap">
-            <span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>
+            <span className="label mr-1.5 text-muted">{t("todo.change.reason")}</span>
             {d.vuln_exception.reason}
           </p>
           <p className="m-0 whitespace-pre-wrap">
-            <span className="label mr-1.5 text-muted">{t("dafare.exc.compensating")}</span>
-            {d.vuln_exception.compensating || <span className="text-muted">{t("dafare.exc.noCompensating")}</span>}
+            <span className="label mr-1.5 text-muted">{t("todo.exc.compensating")}</span>
+            {d.vuln_exception.compensating || <span className="text-muted">{t("todo.exc.noCompensating")}</span>}
           </p>
           <div className="flex flex-col gap-0.5">
-            <span className="label text-muted">{t("dafare.exc.findings", { count: d.vuln_exception.total })}</span>
+            <span className="label text-muted">{t("todo.exc.findings", { count: d.vuln_exception.total })}</span>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {d.vuln_exception.findings.map((f) => (
                 <li key={f.id} className="min-w-0 break-words">
@@ -716,7 +710,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             </ul>
             {d.vuln_exception.total > d.vuln_exception.findings.length && (
               <span className="text-[12.5px] text-muted">
-                {t("dafare.exc.more", { count: d.vuln_exception.total - d.vuln_exception.findings.length })}
+                {t("todo.exc.more", { count: d.vuln_exception.total - d.vuln_exception.findings.length })}
               </span>
             )}
           </div>
@@ -734,7 +728,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         <>
           <div
             role="group"
-            aria-label={t("dafare.decision.group", { key: d.element_key || d.title })}
+            aria-label={t("todo.decision.group", { key: d.element_key || d.title })}
             className="flex flex-wrap gap-2"
           >
             {DECISIONS.filter((x) => d.element_key || x.key !== "approved_with_conditions").map((x) => (
@@ -745,7 +739,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
                 className={`btn ${x.quiet ? "btn-quiet" : ""} ${choice === x.key ? "btn-primary" : ""}`}
                 onClick={() => setChoice(choice === x.key ? null : x.key)}
               >
-                {t(d.by_admin && x.key === "approved" ? "separazione.byAdmin.approve" : x.label)}
+                {t(d.by_admin && x.key === "approved" ? "separation.byAdmin.approve" : x.label)}
               </button>
             ))}
           </div>
@@ -775,10 +769,10 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
                   className="btn btn-primary"
                   disabled={decide.isPending || (needsText && !text.trim()) || (withConds && !condsOk)}
                 >
-                  {decide.isPending ? t("dafare.decision.sending") : t("dafare.decision.send")}
+                  {decide.isPending ? t("todo.decision.sending") : t("todo.decision.send")}
                 </button>
                 <button type="button" className="btn btn-quiet" onClick={() => setChoice(null)}>
-                  {t("dafare.cancel")}
+                  {t("todo.cancel")}
                 </button>
               </span>
               <OutcomeNote d={d} choice={choice} />
@@ -788,9 +782,9 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </>
       ) : (
         <div className="flex flex-col items-start gap-1.5">
-          <p className="m-0 text-[12.5px] text-muted">{t("dafare.decision.packageFirst")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("todo.decision.packageFirst")}</p>
           <Link {...doveSiDecide(d)} className="btn btn-primary no-underline">
-            {t("dafare.decision.openPackage")}
+            {t("todo.decision.openPackage")}
           </Link>
         </div>
       )}
@@ -808,29 +802,29 @@ function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
     if (d.approval_subject === "vuln_exception") {
       return choice === "rejected" || choice === "deferred" ? (
         <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
-          {t(choice === "rejected" ? "dafare.exc.rejectExplain" : "dafare.exc.deferExplain")}
+          {t(choice === "rejected" ? "todo.exc.rejectExplain" : "todo.exc.deferExplain")}
         </p>
       ) : null;
     }
     return choice === "deferred" ? (
       <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
-        {t(d.approval_subject === "exception" ? "aperti.b.rinvia.deroga" : "aperti.b.rinvia.altro")}
+        {t(d.approval_subject === "exception" ? "todo.postpone.deroga" : "todo.postpone.altro")}
       </p>
     ) : null;
   }
   const text = to
     ? choice === "rejected"
-      ? t("accordatura.c.dafare.esito.reject", { phase: to })
+      ? t("todo.hints.esito.reject", { phase: to })
       : choice === "deferred"
-        ? t("accordatura.c.dafare.esito.defer", { phase: to })
+        ? t("todo.hints.esito.defer", { phase: to })
         : choice === "approved_with_conditions"
-          ? t("accordatura.c.dafare.esito.conditions", { phase: to })
-          : t("accordatura.c.dafare.esito.approve", { phase: to })
+          ? t("todo.hints.esito.conditions", { phase: to })
+          : t("todo.hints.esito.approve", { phase: to })
     : choice === "rejected"
-      ? t("accordatura.c.dafare.esito.rejectStay")
+      ? t("todo.hints.esito.rejectStay")
       : choice === "deferred"
-        ? t("accordatura.c.dafare.esito.deferStay")
-        : t("accordatura.c.dafare.esito.approveStay");
+        ? t("todo.hints.esito.deferStay")
+        : t("todo.hints.esito.approveStay");
   return (
     <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
       {text}
@@ -846,12 +840,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
   // Le più in ritardo prima (a parità resta l'ordine di arrivo).
   const items = useMemo(() => [...all].sort((a, b) => Math.max(b.late_days, 0) - Math.max(a.late_days, 0)), [all]);
   return (
-    <Section
-      id={SECTION_ID.reviews}
-      title={t("dafare.sec.reviews")}
-      count={items.length}
-      hint={t("dafare.hint.reviews")}
-    >
+    <Section id={SECTION_ID.reviews} title={t("todo.sec.reviews")} count={items.length} hint={t("todo.hint.reviews")}>
       {items.map((r) => (
         <Card key={`${r.role}-${r.id}`} label={r.key}>
           <CardRow
@@ -876,26 +865,26 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
                 </span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-[12.5px] text-muted">
-                    {r.request_key} {r.request_title} · {t("dafare.review.team", { team: r.team })}
+                    {r.request_key} {r.request_title} · {t("todo.review.team", { team: r.team })}
                   </span>
                   <span className="flex flex-wrap gap-1.5">
                     <Chip tone={r.role === "dispute" ? "flag" : ""}>
                       {r.role === "dispute"
-                        ? t("dafare.review.dispute")
+                        ? t("todo.review.dispute")
                         : r.role === "compile"
-                          ? t("dafare.review.compile")
-                          : t("dafare.review.exam")}
+                          ? t("todo.review.compile")
+                          : t("todo.review.exam")}
                     </Chip>
-                    {r.mandatory && <Chip tone="flag">{t("dafare.review.mandatory")}</Chip>}
+                    {r.mandatory && <Chip tone="flag">{t("todo.review.mandatory")}</Chip>}
                     {r.required_missing > 0 && (
-                      <Chip tone="flag">{t("dafare.review.missing", { count: r.required_missing })}</Chip>
+                      <Chip tone="flag">{t("todo.review.missing", { count: r.required_missing })}</Chip>
                     )}
                     {r.due_on && (
                       <Chip tone={r.late_days > 0 ? "danger" : ""}>
-                        {t("dafare.review.due", { date: fmtDate(r.due_on) })}
+                        {t("todo.review.due", { date: fmtDate(r.due_on) })}
                       </Chip>
                     )}
-                    {r.late_days > 0 && <Chip tone="danger">{t("dafare.review.late", { count: r.late_days })}</Chip>}
+                    {r.late_days > 0 && <Chip tone="danger">{t("todo.review.late", { count: r.late_days })}</Chip>}
                   </span>
                 </span>
               </>
@@ -903,10 +892,10 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
             actions={
               <Link to="/valutazioni/$key" params={{ key: r.key }} className="btn touch-44 no-underline">
                 {r.role === "dispute"
-                  ? t("dafare.review.openDispute")
+                  ? t("todo.review.openDispute")
                   : r.role === "compile"
-                    ? t("dafare.review.openCompile")
-                    : t("dafare.review.openExam")}
+                    ? t("todo.review.openCompile")
+                    : t("todo.review.openExam")}
               </Link>
             }
           />
@@ -919,7 +908,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
 function Verifications({ items }: { items: TodoVerify[] }) {
   const t = useT();
   return (
-    <Section id={SECTION_ID.verify} title={t("dafare.sec.verify")} count={items.length} hint={t("dafare.hint.verify")}>
+    <Section id={SECTION_ID.verify} title={t("todo.sec.verify")} count={items.length} hint={t("todo.hint.verify")}>
       {items.map((v) => (
         <Card key={v.requirement_id + v.impact_key} label={v.requirement_key}>
           <CardRow
@@ -950,9 +939,9 @@ function Verifications({ items }: { items: TodoVerify[] }) {
                   </span>
                   <span className="flex flex-wrap gap-1.5">
                     {v.category && <Chip>{v.category}</Chip>}
-                    {v.team && <Chip>{t("dafare.review.team", { team: v.team })}</Chip>}
-                    {v.implemented_by && <Chip>{t("dafare.verify.by", { name: v.implemented_by })}</Chip>}
-                    <Chip>{t("dafare.verify.since", { ago: ago(v.since) })}</Chip>
+                    {v.team && <Chip>{t("todo.review.team", { team: v.team })}</Chip>}
+                    {v.implemented_by && <Chip>{t("todo.verify.by", { name: v.implemented_by })}</Chip>}
+                    <Chip>{t("todo.verify.since", { ago: ago(v.since) })}</Chip>
                   </span>
                 </span>
               </>
@@ -964,7 +953,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
                 search={{ scheda: "dettagli" }}
                 className="btn touch-44 no-underline"
               >
-                {t("dafare.verify.open")}
+                {t("todo.verify.open")}
               </Link>
             }
           />
@@ -980,12 +969,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
 function Impacts({ items }: { items: TodoImpact[] }) {
   const t = useT();
   return (
-    <Section
-      id={SECTION_ID.impacts}
-      title={t("dafare.sec.impacts")}
-      count={items.length}
-      hint={t("dafare.hint.impacts")}
-    >
+    <Section id={SECTION_ID.impacts} title={t("todo.sec.impacts")} count={items.length} hint={t("todo.hint.impacts")}>
       {items.map((i) => (
         <ImpactCard key={i.id} i={i} />
       ))}
@@ -1042,35 +1026,35 @@ function ImpactCard({ i }: { i: TodoImpact }) {
         </span>
         <span className="text-[12.5px] text-muted">
           {i.request_key} {i.request_title}
-          {i.team ? ` · ${t("dafare.review.team", { team: i.team })}` : ""}
+          {i.team ? ` · ${t("todo.review.team", { team: i.team })}` : ""}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Chip>{t("dafare.impact.state", { state: stateName(i.state) })}</Chip>
+        <Chip>{t("todo.impact.state", { state: stateName(i.state) })}</Chip>
         <Chip tone={i.effort_days == null ? "flag" : ""}>
           {i.effort_days == null
-            ? t("dafare.impact.noEstimate")
-            : t("dafare.impact.days", {
+            ? t("todo.impact.noEstimate")
+            : t("todo.impact.days", {
                 count: i.effort_days,
                 days: fmtNumber(i.effort_days, { maximumFractionDigits: 2 }),
               })}
         </Chip>
-        {i.from && i.to && <Chip>{t("dafare.impact.period", { from: fmtDate(i.from), to: fmtDate(i.to) })}</Chip>}
+        {i.from && i.to && <Chip>{t("todo.impact.period", { from: fmtDate(i.from), to: fmtDate(i.to) })}</Chip>}
         {free != null && i.capacity_days != null ? (
           <Chip tone={over ? "danger" : "ok"}>
-            {t("dafare.impact.capacity", {
+            {t("todo.impact.capacity", {
               free: fmtNumber(free, { maximumFractionDigits: 1 }),
               capacity: fmtNumber(i.capacity_days, { maximumFractionDigits: 1 }),
-              weeks: t("dafare.impact.weeks", { count: i.weeks }),
+              weeks: t("todo.impact.weeks", { count: i.weeks }),
             })}
           </Chip>
         ) : (
-          <Chip>{t("dafare.impact.noCapacity")}</Chip>
+          <Chip>{t("todo.impact.noCapacity")}</Chip>
         )}
       </div>
       {over && (
         <p className="m-0 text-[12.5px] text-danger">
-          {t("dafare.impact.over", {
+          {t("todo.impact.over", {
             days: fmtNumber((i.effort_days ?? 0) - (free ?? 0), { maximumFractionDigits: 1 }),
           })}
         </p>
@@ -1084,7 +1068,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
             aria-describedby={blocked ? `blocco-${i.id}` : undefined}
             onClick={() => acceptNow.mutate()}
           >
-            {t("dafare.impact.accept")}
+            {t("todo.impact.accept")}
           </button>
         )}
         {i.can_estimate && (
@@ -1096,7 +1080,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
               setText(i.effort_days != null ? String(i.effort_days).replace(".", ",") : "");
             }}
           >
-            {t("dafare.impact.estimate")}
+            {t("todo.impact.estimate")}
           </button>
         )}
         {reject && (
@@ -1108,12 +1092,12 @@ function ImpactCard({ i }: { i: TodoImpact }) {
               setText("");
             }}
           >
-            {t("dafare.impact.reject")}
+            {t("todo.impact.reject")}
           </button>
         )}
         {!accept && !reject && !i.can_estimate && (
           <Link to="/e/$key" params={{ key: i.key }} className="btn no-underline">
-            {t("dafare.impact.open")}
+            {t("todo.impact.open")}
           </Link>
         )}
       </div>
@@ -1132,7 +1116,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
         >
           <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
             <span className="label text-muted">
-              {mode === "estimate" ? t("dafare.impact.estimateLabel") : t("dafare.impact.reasonLabel")}
+              {mode === "estimate" ? t("todo.impact.estimateLabel") : t("todo.impact.reasonLabel")}
             </span>
             <input
               autoFocus
@@ -1144,10 +1128,10 @@ function ImpactCard({ i }: { i: TodoImpact }) {
             />
           </label>
           <button className="btn btn-primary" disabled={!valid || run.isPending}>
-            {mode === "estimate" ? t("dafare.impact.saveEstimate") : t("dafare.decision.send")}
+            {mode === "estimate" ? t("todo.impact.saveEstimate") : t("todo.decision.send")}
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => setMode(null)}>
-            {t("dafare.cancel")}
+            {t("todo.cancel")}
           </button>
         </form>
       )}
@@ -1169,7 +1153,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
     mutationFn: (w: TodoWeek) => tempoApi.submit(w.week),
     onSuccess: (ts, w) => {
       setNote("");
-      setSent({ week: w.week, who: ts.submit_to?.join(", ") || t("lavoro.timesheet.approverFallback") });
+      setSent({ week: w.week, who: ts.submit_to?.join(", ") || t("work.timesheet.approverFallback") });
       refresh();
     },
   });
@@ -1177,25 +1161,25 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
     mutationFn: (week: string) => tempoApi.withdraw(week),
     onSuccess: () => {
       setSent(null);
-      setNote(t("dafare.time.sendUndone"));
+      setNote(t("todo.time.sendUndone"));
       refresh();
     },
   });
   return (
     <Section
       id={SECTION_ID.time}
-      title={t("dafare.sec.time")}
+      title={t("todo.sec.time")}
       count={weeks.length + reports.length}
       keep={!!note || !!sent}
-      hint={t("dafare.hint.time")}
+      hint={t("todo.hint.time")}
     >
       <li className="list-none" role="status">
         {note && <span className="text-ok">{note}</span>}
         {sent && (
           <span className="flex flex-wrap items-center gap-2" data-testid="settimana-inviata">
-            <span className="text-ok">{t("dafare.time.sentTo", { week: weekLabel(sent.week), who: sent.who })}</span>
+            <span className="text-ok">{t("todo.time.sentTo", { week: weekLabel(sent.week), who: sent.who })}</span>
             <button type="button" className="btn py-1" disabled={undo.isPending} onClick={() => undo.mutate(sent.week)}>
-              {t("dafare.time.undoSend")}
+              {t("todo.time.undoSend")}
             </button>
           </span>
         )}
@@ -1207,14 +1191,14 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
               <>
                 <span className="text-[15px] font-semibold">
                   {w.kind === "submit"
-                    ? t("dafare.time.submit", { week: weekLabel(w.week), time: totalText(w.minutes) })
+                    ? t("todo.time.submit", { week: weekLabel(w.week), time: totalText(w.minutes) })
                     : w.kind === "correction"
-                      ? t("dafare.time.correction", {
+                      ? t("todo.time.correction", {
                           member: w.member ?? "",
                           week: weekLabel(w.week),
                           reason: w.reason ?? "",
                         })
-                      : t("dafare.time.approve", {
+                      : t("todo.time.approve", {
                           member: w.member ?? "",
                           week: weekLabel(w.week),
                           time: totalText(w.minutes),
@@ -1226,10 +1210,10 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
               w.kind === "submit" && (
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-primary" disabled={submit.isPending} onClick={() => submit.mutate(w)}>
-                    {t("dafare.time.sendButton")}
+                    {t("todo.time.sendButton")}
                   </button>
                   <Link to="/tempo" search={{ settimana: w.week }} className="btn btn-quiet no-underline">
-                    {t("dafare.time.open")}
+                    {t("todo.time.open")}
                   </Link>
                 </div>
               )
@@ -1260,17 +1244,17 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                       search={{ scheda: "stato" }}
                       className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline"
                     >
-                      {t("dafare.report.title", { title: r.title })}
+                      {t("todo.report.title", { title: r.title })}
                     </Link>
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Chip tone={r.late ? "danger" : ""}>
                     {r.late
-                      ? t("dafare.report.late", { date: fmtDate(r.due) })
-                      : t("dafare.report.due", { date: fmtDate(r.due) })}
+                      ? t("todo.report.late", { date: fmtDate(r.due) })
+                      : t("todo.report.due", { date: fmtDate(r.due) })}
                   </Chip>
-                  {r.draft && <Chip>{t("dafare.report.draft")}</Chip>}
+                  {r.draft && <Chip>{t("todo.report.draft")}</Chip>}
                 </div>
               </>
             }
@@ -1281,7 +1265,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                 search={{ scheda: "stato" }}
                 className="btn self-start no-underline"
               >
-                {r.draft ? t("dafare.report.continue") : t("dafare.report.write")}
+                {r.draft ? t("todo.report.continue") : t("todo.report.write")}
               </Link>
             }
           />
@@ -1311,7 +1295,7 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
       else await tempoApi.declineCorrection(w.member_id!, w.week, reason.trim());
     },
     onSuccess: (_r, m) => {
-      onDone(t(m === "reopen" ? "dafare.time.reopened" : "dafare.time.keptClosed", { member }));
+      onDone(t(m === "reopen" ? "todo.time.reopened" : "todo.time.keptClosed", { member }));
       setMode(null);
       setReason("");
       qc.invalidateQueries({ queryKey: ["tempo"] });
@@ -1331,7 +1315,7 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
           }}
         >
           <label htmlFor={`${id}-motivo`} className="text-[14px] font-semibold">
-            {t(mode === "reopen" ? "dafare.time.reopenReason" : "dafare.time.keepReason")}
+            {t(mode === "reopen" ? "todo.time.reopenReason" : "todo.time.keepReason")}
           </label>
           <textarea
             id={`${id}-motivo`}
@@ -1345,23 +1329,23 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
           />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary" disabled={!ok || act.isPending}>
-              {t(mode === "reopen" ? "dafare.time.reopen" : "dafare.time.keepClosed")}
+              {t(mode === "reopen" ? "todo.time.reopen" : "todo.time.keepClosed")}
             </button>
             <button type="button" className="btn" onClick={() => setMode(null)}>
-              {t("dafare.ts.cancel")}
+              {t("todo.ts.cancel")}
             </button>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" onClick={() => setMode("reopen")}>
-            {t("dafare.time.reopen")}
+            {t("todo.time.reopen")}
           </button>
           <button className="btn" onClick={() => setMode("keep")}>
-            {t("dafare.time.keepClosed")}
+            {t("todo.time.keepClosed")}
           </button>
           <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
-            {t("dafare.ts.open")}
+            {t("todo.ts.open")}
           </Link>
         </div>
       )}
@@ -1382,7 +1366,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
     mutationFn: (approve: boolean) =>
       tempoApi.decide(w.member_id!, w.week, approve, approve ? undefined : reason.trim()),
     onSuccess: (_, approve) => {
-      onDone(t(approve ? "dafare.ts.approved" : "dafare.ts.rejected", { member }));
+      onDone(t(approve ? "todo.ts.approved" : "todo.ts.rejected", { member }));
       refresh();
     },
   });
@@ -1398,7 +1382,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
       {days.some((m) => m > 0) && (
         <details className="text-[14px]">
           <summary className="touch-44 inline-flex cursor-pointer items-center text-accent">
-            {t("dafare.ts.detail")}
+            {t("todo.ts.detail")}
           </summary>
           <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 tabular">
             {days.map((m, i) =>
@@ -1414,7 +1398,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
       {rejecting ? (
         <form onSubmit={submitReject} noValidate className="flex max-w-xl flex-col gap-2">
           <label htmlFor={`${id}-motivo`} className="text-[14px] font-semibold">
-            {t("dafare.ts.reason")}
+            {t("todo.ts.reason")}
           </label>
           <textarea
             id={`${id}-motivo`}
@@ -1437,11 +1421,11 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
             }}
           />
           <p id={`${id}-aiuto`} className={`m-0 text-[12.5px] ${missing ? "text-danger" : "text-muted"}`}>
-            {missing ? t("dafare.ts.reasonRequired") : t("dafare.ts.reasonHint")}
+            {missing ? t("todo.ts.reasonRequired") : t("todo.ts.reasonHint")}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary" disabled={decide.isPending}>
-              {t("dafare.ts.confirm")}
+              {t("todo.ts.confirm")}
             </button>
             <button
               type="button"
@@ -1451,7 +1435,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
                 setMissing(false);
               }}
             >
-              {t("dafare.ts.cancel")}
+              {t("todo.ts.cancel")}
             </button>
             {/* Mentre si scrive il motivo il timesheet resta a portata di mano. */}
             <Link
@@ -1459,20 +1443,20 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
               search={{ settimana: w.week, persona: w.member_id }}
               className="btn btn-quiet no-underline"
             >
-              {t("dafare.ts.open")}
+              {t("todo.ts.open")}
             </Link>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-            {t("dafare.ts.approve")}
+            {t("todo.ts.approve")}
           </button>
           <button className="btn" onClick={() => setRejecting(true)}>
-            {t("dafare.ts.reject")}
+            {t("todo.ts.reject")}
           </button>
           <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
-            {t("dafare.ts.open")}
+            {t("todo.ts.open")}
           </Link>
         </div>
       )}
@@ -1491,9 +1475,9 @@ function Mentions({ data }: { data: Todo }) {
   return (
     <Section
       id={SECTION_ID.mentions}
-      title={t("dafare.sec.mentions")}
+      title={t("todo.sec.mentions")}
       count={data.mentions.length}
-      hint={t("dafare.hint.mentions")}
+      hint={t("todo.hint.mentions")}
     >
       {data.mentions.map((n) => {
         const excerpt = typeof n.payload.excerpt === "string" ? n.payload.excerpt : "";
@@ -1522,11 +1506,11 @@ function Mentions({ data }: { data: Todo }) {
                   onClick={() => read.mutate(n.id)}
                   className="btn btn-primary no-underline"
                 >
-                  {t("dafare.mention.reply")}
+                  {t("todo.mention.reply")}
                 </Link>
               )}
               <button className="btn" disabled={read.isPending} onClick={() => read.mutate(n.id)}>
-                {t("dafare.mention.done")}
+                {t("todo.mention.done")}
               </button>
             </div>
           </Card>
@@ -1594,7 +1578,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       return { key: tm.key, minutes };
     },
     onSuccess: (r) => {
-      setNote(t("dafare.today.logged", { time: fmtMinutes(r.minutes), key: r.key }));
+      setNote(t("todo.today.logged", { time: fmtMinutes(r.minutes), key: r.key }));
       qc.invalidateQueries({ queryKey: ["tempo"] });
       qc.invalidateQueries({ queryKey: ["todo"] });
       qc.invalidateQueries({ queryKey: ["work"] });
@@ -1641,23 +1625,23 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       className="flex scroll-mt-16 flex-col gap-3"
     >
       <h2 id={`${SECTION_ID.today}-t`} className="label m-0 border-b border-hair py-1">
-        {t("dafare.fermi.workTitle")}
+        {t("todo.fermi.workTitle")}
       </h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
         {day && (day.capacity > 0 || day.total > 0) && (
           <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
             {day.capacity > 0
-              ? t("dafare.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) })
-              : t("dafare.recorded", { time: totalText(day.total) })}
+              ? t("todo.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) })
+              : t("todo.recorded", { time: totalText(day.total) })}
           </p>
         )}
         {canSubmit && (
           <button className="btn" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            {t("dafare.today.submit")}
+            {t("todo.today.submit")}
           </button>
         )}
         {sheet && sheet.status === "submitted" && (
-          <span className="text-[12.5px] text-muted">{t("dafare.today.submitted")}</span>
+          <span className="text-[12.5px] text-muted">{t("todo.today.submitted")}</span>
         )}
         {note && <span className="text-[12.5px] text-ok">{note}</span>}
       </div>
@@ -1667,14 +1651,14 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
           <span className="min-w-0 flex-1 break-words">
             <span className="font-mono text-[12.5px] text-accent">{timer.key}</span> {timer.title}
           </span>
-          <span className="font-mono tabular">{t("dafare.today.running", { time: fmtMinutes(elapsed) })}</span>
+          <span className="font-mono tabular">{t("todo.today.running", { time: fmtMinutes(elapsed) })}</span>
           <button className="btn btn-primary" onClick={stop}>
-            {t("dafare.today.stop")}
+            {t("todo.today.stop")}
           </button>
         </div>
       )}
       {loading && <Loading className="text-muted" rows={2} />}
-      {!loading && items.length === 0 && <p className="m-0 text-muted">{t("dafare.today.none")}</p>}
+      {!loading && items.length === 0 && <p className="m-0 text-muted">{t("todo.today.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {shown.map((it) => {
           const running = timer?.key === it.key;
@@ -1703,27 +1687,25 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
                 {/* un documento in bozza è da scrivere e mandare in revisione: lo stato nudo non dice che cosa fare. */}
                 {it.type === "page" && it.category === "todo" && (
                   <span className="font-medium text-fg" data-testid="today-doc-bozza">
-                    {t("dafare.today.docBozza")}
+                    {t("todo.today.docBozza")}
                   </span>
                 )}
                 {it.due && (
                   <span className={`tabular ${overdue ? "font-semibold text-danger" : ""}`}>
                     {overdue
-                      ? t("dafare.today.overdue", { date: fmtDate(it.due) })
-                      : t("dafare.today.due", { date: fmtDate(it.due) })}
+                      ? t("todo.today.overdue", { date: fmtDate(it.due) })
+                      : t("todo.today.due", { date: fmtDate(it.due) })}
                   </span>
                 )}
                 {loggable && (
                   <button
                     className={`btn py-1 ${running ? "btn-primary" : ""}`}
                     aria-label={
-                      running
-                        ? t("dafare.today.stopAria", { key: it.key })
-                        : t("dafare.today.startAria", { key: it.key })
+                      running ? t("todo.today.stopAria", { key: it.key }) : t("todo.today.startAria", { key: it.key })
                     }
                     onClick={() => (running ? stop() : start(it))}
                   >
-                    {running ? t("dafare.today.stop") : t("dafare.today.start")}
+                    {running ? t("todo.today.stop") : t("todo.today.start")}
                   </button>
                 )}
               </span>
@@ -1733,7 +1715,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       </ul>
       {items.length > shown.length && (
         <Link to="/delivery/mio-lavoro" className="self-start text-[12.5px] text-accent underline">
-          {t("dafare.today.all", { count: items.length })}
+          {t("todo.today.all", { count: items.length })}
         </Link>
       )}
     </section>

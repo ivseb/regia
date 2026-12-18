@@ -101,28 +101,28 @@ const EVENT_TEXT: Record<string, string> = {
     return tr("governance.vulnerabilities.eccezione_revocata");
   },
   get vex() {
-    return tr("vulnerabilita.evento.vex");
+    return tr("vulnerabilities.evento.vex");
   },
   get vex_ended() {
-    return tr("vulnerabilita.evento.vex_ended");
+    return tr("vulnerabilities.evento.vex_ended");
   },
   get fix_attempt() {
-    return tr("vulnerabilita.evento.fix_attempt");
+    return tr("vulnerabilities.evento.fix_attempt");
   },
   get fix_decision() {
-    return tr("vulnerabilita.evento.fix_decision");
+    return tr("vulnerabilities.evento.fix_decision");
   },
   get fix_withdrawn() {
-    return tr("vulnerabilita.evento.fix_withdrawn");
+    return tr("vulnerabilities.evento.fix_withdrawn");
   },
   get campaign() {
-    return tr("vulnerabilita.evento.campaign");
+    return tr("vulnerabilities.evento.campaign");
   },
   get manual_created() {
-    return tr("rilievi.evento");
+    return tr("findings.evento");
   },
   get manual_edited() {
-    return tr("rilievi.evento_corretto");
+    return tr("findings.evento_corretto");
   },
 };
 
@@ -146,9 +146,9 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <span>
                 <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.strato")}</span>
                 {x.layer === "image"
-                  ? tr("accordatura3.vulnerabilita.dettaglio.strato_immagine")
+                  ? tr("vulnerabilities.detailView.strato_immagine")
                   : x.layer === "app"
-                    ? tr("accordatura3.vulnerabilita.dettaglio.strato_applicazione")
+                    ? tr("vulnerabilities.detailView.strato_applicazione")
                     : "—"}
               </span>
               <span>
@@ -165,13 +165,13 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {(x.kev || x.epss != null) && (
               <div className="flex flex-wrap gap-x-5 gap-y-1">
                 {x.kev && (
-                  <span className="font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>
-                    {tr("vulnerabilita.kev.label")}
+                  <span className="font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
+                    {tr("vulnerabilities.kev.label")}
                   </span>
                 )}
                 {x.epss != null && (
-                  <span title={tr("vulnerabilita.epss.title")}>
-                    <span className="label mr-1.5 text-muted">{tr("vulnerabilita.epss.etichetta")}</span>
+                  <span title={tr("vulnerabilities.epss.title")}>
+                    <span className="label mr-1.5 text-muted">{tr("vulnerabilities.epss.etichetta")}</span>
                     {testoEpss(x.epss)}
                   </span>
                 )}
@@ -179,12 +179,12 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             )}
             {x.statement && (
               <span className="text-[12.5px]">
-                <span className="label text-muted">{tr("vulnerabilita.dettaglio.triage")}</span>{" "}
+                <span className="label text-muted">{tr("vulnerabilities.dettaglio.triage")}</span>{" "}
                 <span className="font-mono font-semibold">{x.statement}</span>
                 {" · "}
                 {x.statement_status === "not_affected"
-                  ? tr("vulnerabilita.risposta.not_affected")
-                  : tr("vulnerabilita.risposta.affected")}
+                  ? tr("vulnerabilities.risposta.not_affected")
+                  : tr("vulnerabilities.risposta.affected")}
               </span>
             )}
             {x.manual ? (
@@ -255,7 +255,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <div
                 className="flex flex-col gap-2 border-t border-hair pt-2"
                 role="group"
-                aria-label={tr("accordatura3.vulnerabilita.dettaglio.azioni")}
+                aria-label={tr("vulnerabilities.detailView.azioni")}
                 data-testid="azioni-dettaglio"
               >
                 {msg && (
@@ -340,8 +340,10 @@ const EXC_STATUS: Record<string, string> = {
 function PrAperta({ updates }: { updates?: Item["updates"] }) {
   if (!updates || updates.length === 0) return null;
   const u = updates[0];
-  const testo = u.to ? tr("vulnerabilita.schede.pr_aperta_verso", { to: u.to }) : tr("vulnerabilita.schede.pr_aperta");
-  const title = tr("vulnerabilita.schede.pr_title", { title: u.title });
+  const testo = u.to
+    ? tr("vulnerabilities.schede.pr_aperta_verso", { to: u.to })
+    : tr("vulnerabilities.schede.pr_aperta");
+  const title = tr("vulnerabilities.schede.pr_title", { title: u.title });
   return (
     <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 text-[11.5px]" data-testid="pr-aperta">
       {u.url ? (
@@ -360,7 +362,9 @@ function PrAperta({ updates }: { updates?: Item["updates"] }) {
         </span>
       )}
       {updates.length > 1 && (
-        <span className="text-muted tabular">{tr("vulnerabilita.schede.pr_altre", { count: updates.length - 1 })}</span>
+        <span className="text-muted tabular">
+          {tr("vulnerabilities.schede.pr_altre", { count: updates.length - 1 })}
+        </span>
       )}
     </span>
   );
@@ -372,7 +376,7 @@ function DoveGira({ where }: { where?: Item["where"] }) {
   if (where.length === 0)
     return (
       <span className="block text-muted" data-testid="dove-gira">
-        {tr("ambienti.vuln.riga.non_gira")}
+        {tr("environments.vuln.riga.non_gira")}
       </span>
     );
   return (
@@ -402,7 +406,7 @@ function NotaAmbiente({ it, env }: { it: Item; env: string }) {
     if (!it.where?.length) return null;
     return (
       <span className="block text-[11.5px] text-muted" data-testid="corretta-altrove">
-        {auto ? tr("ambienti.vuln.riga.corretta_altrove") : tr("ambienti.vuln.riga.risolta_qui_gira")}
+        {auto ? tr("environments.vuln.riga.corretta_altrove") : tr("environments.vuln.riga.risolta_qui_gira")}
       </span>
     );
   }
@@ -410,7 +414,7 @@ function NotaAmbiente({ it, env }: { it: Item; env: string }) {
   if (!qui || qui.production) return null;
   return (
     <span className="block text-[11.5px] text-muted" data-testid="corretta-in-produzione">
-      {auto ? tr("ambienti.vuln.riga.corretta_in_prod") : tr("ambienti.vuln.riga.risolta_qui_gira")}
+      {auto ? tr("environments.vuln.riga.corretta_in_prod") : tr("environments.vuln.riga.risolta_qui_gira")}
     </span>
   );
 }
@@ -480,7 +484,7 @@ function Row({
               className="mt-0.5 block min-w-0 break-words text-[12.5px] text-muted"
               data-testid="stessa-cve-altri-pacchetti"
             >
-              {tr("rimedi.stessa_cve", { count: altri.length })}{" "}
+              {tr("remedies.stessa_cve", { count: altri.length })}{" "}
               <span className="font-medium text-fg">{altri.map((a) => a.package ?? "—").join(", ")}</span>
             </span>
           )}
@@ -861,20 +865,20 @@ function ExceptionDialog({
       >
         <p className="m-0 text-[12.5px] text-muted">
           {plan
-            ? tr("deroghe.piano.intro", { count: ids.length })
+            ? tr("waivers.piano.intro", { count: ids.length })
             : tr("governance.vulnerabilities.l_eccezione_accetta_il_rischio", { count: ids.length })}
         </p>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="label mb-1">{tr("deroghe.piano.tipo")}</legend>
+          <legend className="label mb-1">{tr("waivers.piano.tipo")}</legend>
           {(["eccezione", "piano_rimedio"] as const).map((k) => (
             <label key={k} className="flex items-start gap-2">
               <input type="radio" name="exc-kind" className="mt-1" checked={kind === k} onChange={() => setKind(k)} />
               <span>
                 <span className="font-medium">
-                  {tr(k === "eccezione" ? "deroghe.piano.tipo.eccezione" : "deroghe.piano.tipo.piano")}
+                  {tr(k === "eccezione" ? "waivers.piano.tipo.eccezione" : "waivers.piano.tipo.piano")}
                 </span>
                 <span className="block text-[12.5px] text-muted">
-                  {tr(k === "eccezione" ? "deroghe.piano.tipo.eccezione.aiuto" : "deroghe.piano.tipo.piano.aiuto")}
+                  {tr(k === "eccezione" ? "waivers.piano.tipo.eccezione.aiuto" : "waivers.piano.tipo.piano.aiuto")}
                 </span>
               </span>
             </label>
@@ -902,7 +906,7 @@ function ExceptionDialog({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">
-              {plan ? tr("deroghe.piano.obiettivo") : tr("governance.compliance.valida_fino_al")}
+              {plan ? tr("waivers.piano.obiettivo") : tr("governance.compliance.valida_fino_al")}
             </span>
             <input
               className="field"
@@ -931,12 +935,12 @@ function ExceptionDialog({
         </div>
         {plan && (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="label mb-1">{tr("deroghe.piano.tappe")}</legend>
+            <legend className="label mb-1">{tr("waivers.piano.tappe")}</legend>
             {steps.map((x, i) => (
               <div key={i} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
                 <label className="flex flex-col gap-1">
                   <span className="text-[12px] text-muted">
-                    {tr("deroghe.piano.tappa", { n: i + 1 })} · {tr("deroghe.piano.azione")}
+                    {tr("waivers.piano.tappa", { n: i + 1 })} · {tr("waivers.piano.azione")}
                   </span>
                   <input
                     className="field"
@@ -946,7 +950,7 @@ function ExceptionDialog({
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-muted">{tr("deroghe.piano.entro")}</span>
+                  <span className="text-[12px] text-muted">{tr("waivers.piano.entro")}</span>
                   <input
                     className="field"
                     type="date"
@@ -963,7 +967,7 @@ function ExceptionDialog({
                     className="btn touch-44"
                     onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}
                   >
-                    {tr("deroghe.piano.togli")}
+                    {tr("waivers.piano.togli")}
                   </button>
                 )}
               </div>
@@ -973,9 +977,9 @@ function ExceptionDialog({
               className="btn self-start"
               onClick={() => setSteps((l) => [...l, { action: "", due: until }])}
             >
-              {tr("deroghe.piano.aggiungi")}
+              {tr("waivers.piano.aggiungi")}
             </button>
-            {!stepsOk && <p className="m-0 text-[12.5px] text-muted">{tr("deroghe.piano.serveTappa")}</p>}
+            {!stepsOk && <p className="m-0 text-[12.5px] text-muted">{tr("waivers.piano.serveTappa")}</p>}
           </fieldset>
         )}
         <ErrorNote error={m.error} />
@@ -1048,7 +1052,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
             <span className="flex flex-col">
               <span className="font-mono text-[13px] font-semibold">{e.key}</span>
               {e.kind === "piano_rimedio" && (
-                <span className="text-[12px] font-semibold text-muted">{tr("deroghe.piano.tipo.piano")}</span>
+                <span className="text-[12px] font-semibold text-muted">{tr("waivers.piano.tipo.piano")}</span>
               )}
             </span>
             <span className="min-w-0 text-[12.5px]">
@@ -1078,30 +1082,30 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               {(e.class_name || (e.renewal_count ?? 0) > 0 || e.renewal_of) && (
                 <span className="block text-muted">
                   {[
-                    e.class_name ? tr("deroghe.piano.classe", { name: e.class_name }) : "",
+                    e.class_name ? tr("waivers.piano.classe", { name: e.class_name }) : "",
                     e.max_renewals != null
-                      ? tr("deroghe.piano.rinnovi", { used: e.renewal_count ?? 0, max: e.max_renewals })
+                      ? tr("waivers.piano.rinnovi", { used: e.renewal_count ?? 0, max: e.max_renewals })
                       : (e.renewal_count ?? 0) > 0
-                        ? tr("deroghe.piano.rinnoviSenzaMax", { used: e.renewal_count ?? 0 })
+                        ? tr("waivers.piano.rinnoviSenzaMax", { used: e.renewal_count ?? 0 })
                         : "",
-                    e.renewal_of ? tr("deroghe.piano.rinnovoDi", { key: e.renewal_of }) : "",
+                    e.renewal_of ? tr("waivers.piano.rinnovoDi", { key: e.renewal_of }) : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
               )}
               {e.steps && e.steps.length > 0 && (
-                <ol className="m-0 mt-1 flex list-none flex-col gap-1 p-0" aria-label={tr("deroghe.piano.tappe")}>
+                <ol className="m-0 mt-1 flex list-none flex-col gap-1 p-0" aria-label={tr("waivers.piano.tappe")}>
                   {e.steps.map((st) => (
                     <li key={st.id} className="flex flex-wrap items-baseline gap-x-2">
                       <span className="tabular text-muted">{st.ordinal}.</span>
                       <span className={st.done ? "text-muted line-through" : ""}>{st.action}</span>
                       <span className={`tabular ${st.late && !st.done ? "font-semibold text-danger" : "text-muted"}`}>
                         {day(st.due)}
-                        {st.late && !st.done ? ` · ${tr("deroghe.piano.inRitardo")}` : ""}
+                        {st.late && !st.done ? ` · ${tr("waivers.piano.inRitardo")}` : ""}
                       </span>
                       {st.done ? (
-                        <span className="text-ok">{tr("deroghe.piano.fatta")}</span>
+                        <span className="text-ok">{tr("waivers.piano.fatta")}</span>
                       ) : canAct && e.status === "approved" ? (
                         <button
                           type="button"
@@ -1109,7 +1113,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                           disabled={stepDone.isPending}
                           onClick={() => stepDone.mutate(st.id)}
                         >
-                          {tr("deroghe.piano.segnaFatta")}
+                          {tr("waivers.piano.segnaFatta")}
                         </button>
                       ) : null}
                     </li>
@@ -1239,37 +1243,37 @@ const SCHEDE: { key: Vista; label: string }[] = [
   {
     key: "elenco",
     get label() {
-      return tr("pannelli.vul.vai.elenco");
+      return tr("panels.vul.vai.elenco");
     },
   },
   {
     key: "cve",
     get label() {
-      return tr("pannelli.vul.vai.cve");
+      return tr("panels.vul.vai.cve");
     },
   },
   {
     key: "correzioni",
     get label() {
-      return tr("pannelli.vul.vai.correzioni");
+      return tr("panels.vul.vai.correzioni");
     },
   },
   {
     key: "eccezioni",
     get label() {
-      return tr("pannelli.vul.vai.eccezioni");
+      return tr("panels.vul.vai.eccezioni");
     },
   },
   {
     key: "campagne",
     get label() {
-      return tr("pannelli.vul.vai.campagne");
+      return tr("panels.vul.vai.campagne");
     },
   },
   {
     key: "operazioni",
     get label() {
-      return tr("pannelli.vul.vai.operazioni");
+      return tr("panels.vul.vai.operazioni");
     },
   },
 ];
@@ -1395,17 +1399,17 @@ export function VulnerabilitiesPage() {
             role="note"
             data-testid="vulnerabilita-parziale"
           >
-            {tr("letture.vulns.partial")}
+            {tr("reads.vulns.partial")}
           </p>
         )}
         {canRead && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Link to="/devsecops/vulnerabilita" className="text-accent underline" data-testid="torna-interventi">
-              {tr("pannelli.vul.torna")}
+              {tr("panels.vul.torna")}
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
             {view === "elenco" && d?.can_secure && (
-              <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />
+              <NuovoRilievo onDone={(r) => setMsg(tr("findings.registrato", { code: r.cve }))} />
             )}
           </div>
         )}
@@ -1426,9 +1430,9 @@ export function VulnerabilitiesPage() {
                   className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}
                 >
                   {!canRead && key === "elenco"
-                    ? tr("letture.vulns.tab.followed")
+                    ? tr("reads.vulns.tab.followed")
                     : !canRead && key === "eccezioni"
-                      ? tr("letture.vulns.tab.teamExceptions")
+                      ? tr("reads.vulns.tab.teamExceptions")
                       : label}
                 </button>
               ))}
@@ -1499,14 +1503,14 @@ export function VulnerabilitiesPage() {
                     />
                     {tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}
                   </label>
-                  <label className="flex items-center gap-2" title={tr("vulnerabilita.kev.title")}>
+                  <label className="flex items-center gap-2" title={tr("vulnerabilities.kev.title")}>
                     <input
                       type="checkbox"
                       className="size-4"
                       checked={kev}
                       onChange={(e) => setKev(e.target.checked)}
                     />
-                    {tr("vulnerabilita.filtro.solo_sfruttate")}
+                    {tr("vulnerabilities.filtro.solo_sfruttate")}
                   </label>
                 </div>
               </div>
@@ -1554,10 +1558,10 @@ export function VulnerabilitiesPage() {
                   <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
                   <p className="m-0 text-[12.5px] text-muted" data-testid="numeri-di" aria-live="polite">
                     {env === ALL_ENVS
-                      ? tr("ambienti.vuln.numeri_di_tutti")
+                      ? tr("environments.vuln.numeri_di_tutti")
                       : envProd
-                        ? tr("ambienti.vuln.numeri_di_prod", { env })
-                        : tr("ambienti.vuln.numeri_di", { env })}
+                        ? tr("environments.vuln.numeri_di_prod", { env })
+                        : tr("environments.vuln.numeri_di", { env })}
                   </p>
                 </div>
               )}
@@ -1568,7 +1572,7 @@ export function VulnerabilitiesPage() {
         {view === "eccezioni" && (
           <div className="flex flex-col gap-8">
             <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">
-              {canRead ? tr("vulnerabilita.schede.decisioni_spiega") : tr("letture.vulns.exceptions.team")}
+              {canRead ? tr("vulnerabilities.schede.decisioni_spiega") : tr("reads.vulns.exceptions.team")}
             </p>
             <ExceptionsRegistry canAct={!!d?.can_act} />
             {canRead && <StatementsRegistry />}
@@ -1666,7 +1670,7 @@ export function VulnerabilitiesPage() {
             )}
             {/* Chi vede le vulnerabilità senza poterle prendere in carico: chi lo fa e a chi chiedere il ruolo. */}
             {d && !d.can_secure && items.length > 0 && (
-              <WhoCanDoIt perm="devsecops.vuln" what={tr("chifacosa.what.vuln")} />
+              <WhoCanDoIt perm="devsecops.vuln" what={tr("whoDoesWhat.what.vuln")} />
             )}
             {d?.can_act && items.length > 0 && (
               <label className="flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[12.5px]">

@@ -75,21 +75,21 @@ function useFleet(status: string, mine: boolean, application = "", q = "", page 
 export function duration(seconds: number | null | undefined) {
   if (seconds == null) return "—";
   if (seconds >= 3600)
-    return (seconds / 3600).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " " + tr("presidio.h");
-  if (seconds >= 60) return Math.round(seconds / 60) + " " + tr("presidio.min");
-  return Math.round(seconds * 10) / 10 + " " + tr("presidio.s");
+    return (seconds / 3600).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " " + tr("oversight.h");
+  if (seconds >= 60) return Math.round(seconds / 60) + " " + tr("oversight.min");
+  return Math.round(seconds * 10) / 10 + " " + tr("oversight.s");
 }
 function state(key: string) {
   const names: Record<string, string> = {
-    passed: tr("presidio.passed"),
-    failed: tr("presidio.failed"),
-    running: tr("presidio.running"),
-    queued: tr("presidio.queued"),
-    stale: tr("presidio.stale"),
-    future: tr("presidio.future"),
-    missing: tr("presidio.missing"),
-    skipped: tr("presidio.skipped"),
-    not_run: tr("presidio.not_run"),
+    passed: tr("oversight.passed"),
+    failed: tr("oversight.failed"),
+    running: tr("oversight.running"),
+    queued: tr("oversight.queued"),
+    stale: tr("oversight.stale"),
+    future: tr("oversight.future"),
+    missing: tr("oversight.missing"),
+    skipped: tr("oversight.skipped"),
+    not_run: tr("oversight.not_run"),
   };
   return (
     <b className={key === "failed" ? "text-danger" : key === "passed" ? "text-ok" : "text-flag"}>{names[key] ?? key}</b>
@@ -98,7 +98,7 @@ function state(key: string) {
 function Source({ url }: { url?: string }) {
   return url && /^https?:\/\//i.test(url) ? (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      {tr("presidio.source")}
+      {tr("oversight.source")}
     </a>
   ) : null;
 }
@@ -106,7 +106,7 @@ function Checks({ checks }: { checks: Check[] }) {
   return (
     <ul className="m-0 list-none p-0 text-[13px]">
       {!checks?.length ? (
-        <li className="text-muted">{tr("presidio.noreport")}</li>
+        <li className="text-muted">{tr("oversight.noreport")}</li>
       ) : (
         checks.map((c, i) => (
           <li className="flex flex-wrap items-baseline gap-x-2 py-0.5" key={i}>
@@ -138,7 +138,7 @@ function History({ service }: { service: string }) {
     <div data-testid="pipeline-history" className="border-l-2 border-rule pl-3">
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={2} />}
-      {q.data?.total === 0 && <p>{tr("presidio.nothing")}</p>}
+      {q.data?.total === 0 && <p>{tr("oversight.nothing")}</p>}
       {q.data?.items.map((r) => (
         <div key={r.id} className="border-b border-hair py-2">
           <div className="flex flex-wrap items-center gap-x-3">
@@ -188,14 +188,14 @@ export function PipelineList({ application = "" }: { application?: string }) {
         ?.controls.filter((c) => c.status === "missing" || c.status === "weaker")
     : [];
   const filters: [string, string, number | undefined][] = [
-    ["", tr("presidio.all"), d?.fleet],
-    ["failed", tr("presidio.failed"), d?.failed],
-    ["active", tr("presidio.running"), d?.active],
-    ["unknown", tr("presidio.unknown"), d?.unknown],
-    ["passed", tr("presidio.passed"), d?.passed],
+    ["", tr("oversight.all"), d?.fleet],
+    ["failed", tr("oversight.failed"), d?.failed],
+    ["active", tr("oversight.running"), d?.active],
+    ["unknown", tr("oversight.unknown"), d?.unknown],
+    ["passed", tr("oversight.passed"), d?.passed],
   ];
   return (
-    <Sezione title={tr("presidio.last")} note={tr("presidio.pipeHelp")} testid="pipeline-list">
+    <Sezione title={tr("oversight.last")} note={tr("oversight.pipeHelp")} testid="pipeline-list">
       <div className="flex flex-wrap items-center gap-2 py-3">
         {filters.map(([k, label, n]) => (
           <button
@@ -221,21 +221,21 @@ export function PipelineList({ application = "" }: { application?: string }) {
                 set(0);
               }}
             />
-            {tr("presidio.mine")}
+            {tr("oversight.mine")}
           </label>
         )}
         <input
           type="search"
           className="field max-w-sm"
-          aria-label={tr("presidio.scope")}
-          placeholder={tr("presidio.scope")}
+          aria-label={tr("oversight.scope")}
+          placeholder={tr("oversight.scope")}
           value={input}
           onChange={(e) => edit(e.target.value)}
         />
       </div>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={3} />}
-      {d?.total === 0 && <p>{tr("presidio.nothing")}</p>}
+      {d?.total === 0 && <p>{tr("oversight.nothing")}</p>}
       {d?.items.map((s) => (
         <article
           key={s.id}
@@ -260,28 +260,28 @@ export function PipelineList({ application = "" }: { application?: string }) {
               <Source url={s.url} />
             </div>
             <div className="min-w-0">
-              <strong>{tr("presidio.check")}</strong>
+              <strong>{tr("oversight.check")}</strong>
               <Checks checks={s.checks} />
             </div>
             <div className="min-w-0 text-[13px]">
               <b>
-                {tr("presidio.runs")} · {s.runs}
+                {tr("oversight.runs")} · {s.runs}
               </b>
               <div>
-                {tr("presidio.failed")} · {s.failed} / {s.runs}
+                {tr("oversight.failed")} · {s.failed} / {s.runs}
               </div>
               <div>
-                {tr("presidio.time")} · {duration(s.duration_ms === null ? null : s.duration_ms / 1000)}
+                {tr("oversight.time")} · {duration(s.duration_ms === null ? null : s.duration_ms / 1000)}
               </div>
               <div>
-                {tr("presidio.retry")} · {s.retries}
+                {tr("oversight.retry")} · {s.retries}
               </div>
               <div>
-                {tr("presidio.recovery")} · {duration(s.recovery_seconds)}
+                {tr("oversight.recovery")} · {duration(s.recovery_seconds)}
               </div>
               {s.version && (
                 <div className="mt-2 text-muted">
-                  {tr("presidio.prod")} · <b>{s.version}</b> {s.environment}{" "}
+                  {tr("oversight.prod")} · <b>{s.version}</b> {s.environment}{" "}
                   {s.started_at && new Date(s.started_at).toLocaleDateString()}
                 </div>
               )}
@@ -294,16 +294,16 @@ export function PipelineList({ application = "" }: { application?: string }) {
               aria-expanded={expanded === s.id}
               onClick={() => expand(expanded === s.id ? "" : s.id)}
             >
-              {tr("presidio.history")}
+              {tr("oversight.history")}
             </button>
           ) : null}
           {expanded === s.id && (
             <div className="pt-3">
-              <p className="text-muted">{tr("presidio.meaning")}</p>
+              <p className="text-muted">{tr("oversight.meaning")}</p>
               <ErrorNote error={policy.error} />
               {!!expected?.length && (
                 <p className="text-flag">
-                  {tr("presidio.required")} · {expected.map((c) => c.name).join(", ")}
+                  {tr("oversight.required")} · {expected.map((c) => c.name).join(", ")}
                 </p>
               )}
               <History key={s.id} service={s.id} />
@@ -319,22 +319,22 @@ export function PipelinesPage() {
   const me = useMe().data;
   return (
     <Pannello
-      title={tr("presidio.pipeline")}
+      title={tr("oversight.pipeline")}
       testid="pannello-pipeline"
       actions={
         <Link className="btn" to="/devsecops/metriche">
-          {tr("presidio.metric")}
+          {tr("oversight.metric")}
         </Link>
       }
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-muted">{tr("presidio.passedHelp")}</span>
+        <span className="text-muted">{tr("oversight.passedHelp")}</span>
         {pathVisible(me, "/configurazione/collegamenti") && (
-          <Link to="/configurazione/collegamenti">{tr("presidio.guide")}</Link>
+          <Link to="/configurazione/collegamenti">{tr("oversight.guide")}</Link>
         )}
         {me?.active_tenant?.permissions.some((x) => x === "*" || x === "tenant.admin" || x === "devsecops.admin") && (
           <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }}>
-            {tr("presidio.policy")}
+            {tr("oversight.policy")}
           </Link>
         )}
       </div>
@@ -357,28 +357,28 @@ export function Priorita({ mine }: { mine: boolean }) {
   const style =
     "flex min-w-0 grow basis-52 flex-col border-l-2 border-rule py-1 pl-3 text-fg no-underline hover:bg-sel";
   return (
-    <section aria-label={tr("presidio.work")} data-testid="presidio" className="flex flex-wrap gap-4">
+    <section aria-label={tr("oversight.work")} data-testid="presidio" className="flex flex-wrap gap-4">
       <Link to="/devsecops/pipeline" className={style}>
-        <strong>{tr("presidio.failedService")}</strong>
+        <strong>{tr("oversight.failedService")}</strong>
         <b className="text-[24px] tabular">{f.data?.failed ?? "—"}</b>
         <span className="text-muted">
-          {tr("presidio.unknown")} · {f.data?.unknown ?? "—"}
+          {tr("oversight.unknown")} · {f.data?.unknown ?? "—"}
         </span>
       </Link>
       {canVuln && (
         <Link to="/devsecops/vulnerabilita" className={style}>
-          <strong>{tr("presidio.open")}</strong>
+          <strong>{tr("oversight.open")}</strong>
           <b className="text-[24px] tabular">{v.data?.open ?? "—"}</b>
           <span className="text-muted">
-            {tr("presidio.residual")} · {v.data?.accepted ?? "—"}
+            {tr("oversight.residual")} · {v.data?.accepted ?? "—"}
           </span>
         </Link>
       )}
       {gate && (
         <Link to="/devsecops/gate" className={style}>
-          <strong>{tr("presidio.blocked")}</strong>
+          <strong>{tr("oversight.blocked")}</strong>
           <b className="text-[24px] tabular">{g.data?.page?.blocks ?? "—"}</b>
-          <span className="text-muted">{tr(mine ? "presidio.gateNote" : "presidio.gate")}</span>
+          <span className="text-muted">{tr(mine ? "oversight.gateNote" : "oversight.gate")}</span>
         </Link>
       )}
       <ErrorNote error={f.error || v.error || g.error} />
@@ -395,22 +395,22 @@ export function DependencyPath({ application, canVuln }: { application: string; 
       <div className="flex flex-wrap items-center gap-3">
         {pathVisible(me, "/devsecops/pipeline") && (
           <button type="button" className="btn" onClick={() => set(!expanded)} aria-expanded={expanded}>
-            {tr("presidio.historyBtn")}
+            {tr("oversight.historyBtn")}
           </button>
         )}
         {canVuln && (
           <Link to="/devsecops/vulnerabilita" search={{ app: application }}>
-            {tr("presidio.appRisk")} · {risk.data?.installs ? risk.data.open : "—"}
+            {tr("oversight.appRisk")} · {risk.data?.installs ? risk.data.open : "—"}
           </Link>
         )}
         {pathVisible(me, "/devsecops/gate") && (
           <Link to="/e/$key" params={{ key: application }} search={{ scheda: "gate" }}>
-            {tr("presidio.gate")}
+            {tr("oversight.gate")}
           </Link>
         )}
         {pathVisible(me, "/devsecops/metriche") && (
           <Link to="/devsecops/metriche" search={{ ambito: "application", soggetto: application }}>
-            {tr("presidio.metric")}
+            {tr("oversight.metric")}
           </Link>
         )}
       </div>
@@ -435,18 +435,18 @@ export function Delivery({ application = "", team = "" }: { application?: string
   const rows = d
     ? [
         [
-          tr("presidio.rework"),
+          tr("oversight.rework"),
           d.successful
             ? d.reworked + " / " + d.successful + " · " + ((100 * d.reworked) / d.successful).toFixed(1) + "%"
             : "—",
         ],
-        [tr("presidio.episodes"), d.episodes],
-        [tr("presidio.pending"), d.pending],
-        [tr("presidio.restore"), duration(d.recovery_seconds)],
+        [tr("oversight.episodes"), d.episodes],
+        [tr("oversight.pending"), d.pending],
+        [tr("oversight.restore"), duration(d.recovery_seconds)],
       ]
     : [];
   return (
-    <Sezione title={tr("presidio.delivery")} testid="delivery-summary">
+    <Sezione title={tr("oversight.delivery")} testid="delivery-summary">
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={2} />}
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -458,7 +458,7 @@ export function Delivery({ application = "", team = "" }: { application?: string
         ))}
       </dl>
       <p className="m-0 max-w-[105ch] text-sm text-muted">
-        {tr("presidio.method")} {tr("presidio.reworkNote")}
+        {tr("oversight.method")} {tr("oversight.reworkNote")}
       </p>
     </Sezione>
   );

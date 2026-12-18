@@ -37,9 +37,9 @@ const stageGate: Rule[] = [
 ];
 
 test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sola", () => {
-  assert.equal(thresholdLabel(stageGate, 0, amount), "chi.approva.soglia.fino(v=50000€)");
-  assert.equal(thresholdLabel(stageGate, 2, amount), "chi.approva.soglia.oltre(v=250000€)");
-  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "chi.approva.soglia.sempre");
+  assert.equal(thresholdLabel(stageGate, 0, amount), "whoApproves.approva.soglia.fino(v=50000€)");
+  assert.equal(thresholdLabel(stageGate, 2, amount), "whoApproves.approva.soglia.oltre(v=250000€)");
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "whoApproves.approva.soglia.sempre");
   const risk: Fmt = { say, money, kind: "risk", levels: [{ score: 3, name: "alta" }] };
   assert.equal(
     thresholdLabel(
@@ -50,7 +50,7 @@ test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sol
       0,
       risk,
     ),
-    "chi.approva.soglia.oltre(v=alta)",
+    "whoApproves.approva.soglia.oltre(v=alta)",
   );
 });
 
@@ -88,8 +88,8 @@ test("confini e importi scritti a mano", () => {
 });
 
 test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
-  assert.equal(stepsLine([["Sponsor"], ["PMO", "Finanza"]], say), "Sponsor → PMOchi.approva.eFinanza");
-  assert.equal(stepsLine([], say), "chi.approva.nessunaApprovazione");
+  assert.equal(stepsLine([["Sponsor"], ["PMO", "Finanza"]], say), "Sponsor → PMOwhoApproves.approva.eFinanza");
+  assert.equal(stepsLine([], say), "whoApproves.approva.nessunaApprovazione");
   assert.equal(
     changeText(
       {
@@ -98,22 +98,22 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
       },
       amount,
     ),
-    "chi.approva.cambia.passi(soglia=chi.approva.soglia.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
+    "whoApproves.approva.cambia.passi(soglia=whoApproves.approva.soglia.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
   );
   assert.equal(
     changeText({ code: "outcome_changed", params: { outcome: "reject", before: "Respinta", after: "" } }, amount),
-    "chi.approva.cambia.esito.reject(prima=Respinta,dopo=chi.approva.esito.nessuna)",
+    "whoApproves.approva.cambia.esito.reject(prima=Respinta,dopo=whoApproves.approva.esito.nessuna)",
   );
   assert.equal(
     changeText({ code: "open_requests", params: { count: 2 } }, amount),
-    "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.other(count=2),aperti=chi.approva.cosa.other.aperti(count=2))",
+    "whoApproves.approva.cambia.aperte(count=2,cosa=whoApproves.approva.cosa.other(count=2),aperti=whoApproves.approva.cosa.other.aperti(count=2))",
   );
-  assert.equal(changeText({ code: "none" }, amount), "chi.approva.cambia.nessuno");
+  assert.equal(changeText({ code: "none" }, amount), "whoApproves.approva.cambia.nessuno");
 });
 
 test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo nome", () => {
   const one: Fmt = { ...amount, context: [{ when: {}, steps: [] }] };
-  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "chi.approva.soglia.sempre");
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "whoApproves.approva.soglia.sempre");
   assert.equal(
     thresholdLabel(
       [
@@ -123,12 +123,12 @@ test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo 
       0,
       amount,
     ),
-    "chi.approva.nuovoCaso",
+    "whoApproves.approva.nuovoCaso",
   );
   const doc: Fmt = { ...amount, area: "kb_document" };
   assert.equal(
     changeText({ code: "open_requests", params: { count: 2 } }, doc),
-    "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.kb_document(count=2),aperti=chi.approva.cosa.kb_document.aperti(count=2))",
+    "whoApproves.approva.cambia.aperte(count=2,cosa=whoApproves.approva.cosa.kb_document(count=2),aperti=whoApproves.approva.cosa.kb_document.aperti(count=2))",
   );
 });
 
@@ -165,7 +165,7 @@ test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza i
   };
   const filled: Rule[] = [{ when: { if: "dimensione: grande" }, steps: [] }, out[1]];
   assert.equal(thresholdLabel(filled, 0, f), "Se dimensione: grande");
-  assert.equal(thresholdLabel(filled, 1, f), "chi.approva.soglia.altrimenti");
+  assert.equal(thresholdLabel(filled, 1, f), "whoApproves.approva.soglia.altrimenti");
 });
 
 test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre valida", () => {

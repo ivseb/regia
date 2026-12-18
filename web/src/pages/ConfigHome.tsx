@@ -128,7 +128,7 @@ export function ConfigHome() {
             <div className="flex flex-col gap-6">
               {admin && (
                 <Link className="btn justify-self-start" to="/configurazione/avvio" search={{ tab: "guida" }}>
-                  {t("guidaAvvio.openGuide")}
+                  {t("setupGuide.openGuide")}
                 </Link>
               )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
@@ -139,8 +139,8 @@ export function ConfigHome() {
                     className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
                     data-testid="ingresso-avvio"
                   >
-                    <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
-                    <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
+                    <span className="text-[16px] font-bold">{t("path.inizia")}</span>
+                    <span className="text-[12.5px] text-muted">{t("settings.homeSetup.ingresso")}</span>
                   </Link>
                 )}
                 <Link
@@ -148,14 +148,14 @@ export function ConfigHome() {
                   className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
                   data-testid="ingresso-mappa"
                 >
-                  <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
-                  <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
+                  <span className="text-[16px] font-bold">{t("map.ingresso.title")}</span>
+                  <span className="text-[12.5px] text-muted">{t("map.ingresso.text")}</span>
                 </Link>
               </div>
               {admin && (
-                <nav aria-label={t("configurazione.admin.personeEAccessi")} data-testid="config-accessi">
+                <nav aria-label={t("settings.admin.personeEAccessi")} data-testid="config-accessi">
                   <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
-                    {t("configurazione.admin.personeEAccessi")}
+                    {t("settings.admin.personeEAccessi")}
                   </h2>
                   <div className="flex flex-wrap gap-x-4">
                     {all

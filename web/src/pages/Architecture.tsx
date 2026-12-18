@@ -360,7 +360,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">
                   {a.joined_into ? (
                     <span className="text-muted">
-                      {tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}
+                      {tr("application.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}
                     </span>
                   ) : (
                     a.state
@@ -451,10 +451,10 @@ function NewApplication() {
         />
       </label>
       <label className="flex w-44 flex-col gap-1">
-        <span className="label">{tr("applicazione.origin")}</span>
+        <span className="label">{tr("application.origin")}</span>
         <Select className="field" value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>
-          <option value="internal">{tr("applicazione.origin.internal")}</option>
-          <option value="third_party">{tr("applicazione.origin.third_party")}</option>
+          <option value="internal">{tr("application.origin.internal")}</option>
+          <option value="third_party">{tr("application.origin.third_party")}</option>
         </Select>
       </label>
       <label className="flex w-32 flex-col gap-1">

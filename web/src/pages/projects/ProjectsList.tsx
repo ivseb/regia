@@ -78,12 +78,12 @@ export function ProjectsPage() {
     queryFn: () => projectsApi.list(closed, needle, page * 25, 25),
     enabled: !onPrograms && !onMap,
   });
-  const none = t("progetti.list.noDates");
+  const none = t("projects.list.noDates");
   const all = q.data?.items ?? [];
   const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)));
   const lead = (p: ProjectSummary) =>
     p.project_manager ??
-    (p.coordinators ? t("progetti.list.coordOnly", { who: p.coordinators }) : t("progetti.list.noPm"));
+    (p.coordinators ? t("projects.list.coordOnly", { who: p.coordinators }) : t("projects.list.noPm"));
   // Le colonne vuote per tutti i progetti non si mostrano: sul telefono resta la riga.
   const anyDates = items.some((p) => p.start || p.end);
   const anyNext = items.some((p) => p.next_milestone);
@@ -93,14 +93,14 @@ export function ProjectsPage() {
   return (
     <>
       <PageHeader
-        path={t("progetti.list.path")}
-        title={t("progetti.list.title")}
+        path={t("projects.list.path")}
+        title={t("projects.list.title")}
         actions={
           canWrite &&
           !onPrograms &&
           !onMap && (
             <Link to="/progetti/nuovo" className="btn btn-primary no-underline">
-              {t("progetti.list.new")}
+              {t("projects.list.new")}
             </Link>
           )
         }
@@ -108,7 +108,7 @@ export function ProjectsPage() {
       {
         <div
           role="tablist"
-          aria-label={t("progetti.programmi.tabs")}
+          aria-label={t("projects.programmi.tabs")}
           className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7"
         >
           {tabKeys.map((k) => (
@@ -123,16 +123,16 @@ export function ProjectsPage() {
               className={`min-h-[44px] cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-2.5 md:min-h-0 ${tab === k ? "border-fg font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`}
             >
               {k === "progetti"
-                ? tn.plural("project", t("progetti.programmi.tabProjects"))
+                ? tn.plural("project", t("projects.programmi.tabProjects"))
                 : k === "programmi"
-                  ? tn.plural("program", t("progetti.programmi.tabPrograms"))
-                  : t("progetti.passo6.map.tab")}
+                  ? tn.plural("program", t("projects.programmi.tabPrograms"))
+                  : t("projects.passo6.map.tab")}
             </button>
           ))}
         </div>
       }
       {onPrograms && settings.data?.programs_enabled === false && (
-        <p className="mx-4 text-muted md:mx-7">{t("progetti.list.archive")}</p>
+        <p className="mx-4 text-muted md:mx-7">{t("projects.list.archive")}</p>
       )}
       {onPrograms && (
         <ProgramsTab
@@ -165,25 +165,25 @@ export function ProjectsPage() {
               type="search"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              aria-label={t("progetti.list.filter")}
-              placeholder={t("progetti.list.filter")}
+              aria-label={t("projects.list.filter")}
+              placeholder={t("projects.list.filter")}
               className="field w-full min-w-0 sm:w-80"
             />
             <label className="flex min-h-11 items-center gap-2">
               <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
-              {t("progetti.list.attention")}
+              {t("projects.list.attention")}
             </label>
             <label className="flex min-h-11 items-center gap-2">
               <input type="checkbox" checked={held} onChange={(e) => setHeld(e.target.checked)} />
-              {t("progetti.list.heldOnly")}
+              {t("projects.list.heldOnly")}
             </label>
             <label className="flex min-h-11 items-center gap-2">
               <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
-              {t("progetti.list.includeClosed")}
+              {t("projects.list.includeClosed")}
             </label>
             {q.data && (
               <span className="tabular text-muted" role="status">
-                {t("progetti.list.count", { shown: items.length, n: all.length })}
+                {t("projects.list.count", { shown: items.length, n: all.length })}
               </span>
             )}
             {(term || attention || held || closed) && (
@@ -196,11 +196,11 @@ export function ProjectsPage() {
                   setClosed(false);
                 }}
               >
-                {t("progetti.list.reset")}
+                {t("projects.list.reset")}
               </button>
             )}
           </div>
-          {(page > 0 || q.data?.more) && <p className="m-0 text-sm text-muted">{t("scala.local")}</p>}
+          {(page > 0 || q.data?.more) && <p className="m-0 text-sm text-muted">{t("scale.local")}</p>}
           <Pages
             page={page}
             more={!!q.data?.more}
@@ -208,17 +208,17 @@ export function ProjectsPage() {
             busy={q.isFetching}
           />
           {q.data && items.length === 0 && (page > 0 || !!needle || all.length > 0) && (
-            <p role="status">{t("scala.empty")}</p>
+            <p role="status">{t("scale.empty")}</p>
           )}
           {q.error && <ErrorNote error={q.error} />}
           {!q.data && !q.error && <Loading className="m-0 text-muted" />}
           {q.data && all.length === 0 && !needle && !page && (
             <EmptyState
-              title={t("progetti.list.emptyTitle")}
-              text={t("progetti.list.emptyText")}
+              title={t("projects.list.emptyTitle")}
+              text={t("projects.list.emptyText")}
               action={
                 <Link to="/progetti/nuovo" className="btn no-underline">
-                  {t("progetti.list.new")}
+                  {t("projects.list.new")}
                 </Link>
               }
             />
@@ -227,19 +227,19 @@ export function ProjectsPage() {
             <>
               <table
                 className="hidden w-full border-collapse text-[13px] @min-[52rem]/elenco:table"
-                aria-label={t("progetti.list.title")}
+                aria-label={t("projects.list.title")}
               >
                 <thead>
                   <tr>
-                    <th className={th}>{t("progetti.list.project")}</th>
-                    <th className={th} title={t("progetti.list.signalHint")}>
-                      {t("progetti.list.signal")}
+                    <th className={th}>{t("projects.list.project")}</th>
+                    <th className={th} title={t("projects.list.signalHint")}>
+                      {t("projects.list.signal")}
                     </th>
-                    <th className={th}>{t("progetti.list.progress")}</th>
-                    <th className={th}>{t("progetti.list.coord")}</th>
-                    {anyDates && <th className={th}>{t("progetti.list.dates")}</th>}
-                    {anyNext && <th className={th}>{t("progetti.list.next")}</th>}
-                    <th className={th}>{t("progetti.list.late")}</th>
+                    <th className={th}>{t("projects.list.progress")}</th>
+                    <th className={th}>{t("projects.list.coord")}</th>
+                    {anyDates && <th className={th}>{t("projects.list.dates")}</th>}
+                    {anyNext && <th className={th}>{t("projects.list.next")}</th>}
+                    <th className={th}>{t("projects.list.late")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -249,12 +249,12 @@ export function ProjectsPage() {
                         <ItemLink itemKey={p.key} />
                         <TitleLink itemKey={p.key} title={p.title} block />
                         <div className="text-[12px] text-muted">
-                          {p.state} · {t("progetti.list.workPackages", { count: p.work_packages })}
+                          {p.state} · {t("projects.list.workPackages", { count: p.work_packages })}
                         </div>
                       </td>
                       <td className={td}>
                         {ended(p) ? (
-                          <span className="text-muted">{t("progetti.common.none")}</span>
+                          <span className="text-muted">{t("projects.common.none")}</span>
                         ) : (
                           <SignalName value={p.signal} />
                         )}
@@ -276,17 +276,17 @@ export function ProjectsPage() {
                               <div className="tabular text-[12px] text-muted">{date(p.next_milestone.date)}</div>
                             </>
                           ) : (
-                            <span className="text-muted">{t("progetti.list.noMilestone")}</span>
+                            <span className="text-muted">{t("projects.list.noMilestone")}</span>
                           )}
                         </td>
                       )}
                       <td className={td}>
                         {p.late > 0 ? (
                           <span className="font-semibold text-danger">
-                            {t("progetti.list.lateCount", { count: p.late })}
+                            {t("projects.list.lateCount", { count: p.late })}
                           </span>
                         ) : (
-                          <span className="text-muted">{t("progetti.list.onTime")}</span>
+                          <span className="text-muted">{t("projects.list.onTime")}</span>
                         )}
                       </td>
                     </tr>
@@ -295,7 +295,7 @@ export function ProjectsPage() {
               </table>
               <ul
                 className="m-0 flex list-none flex-col p-0 @min-[52rem]/elenco:hidden"
-                aria-label={t("progetti.list.title")}
+                aria-label={t("projects.list.title")}
               >
                 {items.map((p) => (
                   <li
@@ -322,15 +322,15 @@ export function ProjectsPage() {
                     <span className="text-[12.5px]">
                       {anyNext && (
                         <>
-                          {t("progetti.list.next")}:{" "}
+                          {t("projects.list.next")}:{" "}
                           {p.next_milestone
                             ? `${p.next_milestone.title}, ${date(p.next_milestone.date)}`
-                            : t("progetti.list.noMilestone")}
+                            : t("projects.list.noMilestone")}
                         </>
                       )}
                       {p.late > 0 && (
                         <span className="ml-2 font-semibold text-danger">
-                          {t("progetti.list.lateCount", { count: p.late })}
+                          {t("projects.list.lateCount", { count: p.late })}
                         </span>
                       )}
                     </span>
@@ -360,7 +360,7 @@ function ProgramsTab({
   const tn = useTypeNames();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const none = t("progetti.common.none");
+  const none = t("projects.common.none");
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -375,15 +375,15 @@ function ProgramsTab({
     e.preventDefault();
     if (title.trim()) create.mutate();
   };
-  const listLabel = tn.plural("program", t("progetti.programmi.title"));
-  const newLabel = tn.create("program", t("progetti.programmi.new"));
+  const listLabel = tn.plural("program", t("projects.programmi.title"));
+  const newLabel = tn.create("program", t("projects.programmi.new"));
   const dates = (p: ProgramSummary) =>
     p.start && p.end ? `${date(p.start)} – ${date(p.end)}` : p.end || p.start ? date(p.end ?? p.start) : none;
   const lateCell = (p: ProgramSummary) =>
     p.late > 0 ? (
-      <span className="font-semibold text-danger">{t("progetti.programmi.lateCount", { count: p.late })}</span>
+      <span className="font-semibold text-danger">{t("projects.programmi.lateCount", { count: p.late })}</span>
     ) : (
-      <span className="text-muted">{t("progetti.programmi.onTime")}</span>
+      <span className="text-muted">{t("projects.programmi.onTime")}</span>
     );
   return (
     <div
@@ -405,7 +405,7 @@ function ProgramsTab({
         >
           <div className="flex flex-col gap-1">
             <label className="label text-muted" htmlFor="npg-title">
-              {t("progetti.programmi.name")}
+              {t("projects.programmi.name")}
             </label>
             <input
               id="npg-title"
@@ -419,7 +419,7 @@ function ProgramsTab({
           </div>
           <div className="flex flex-col gap-1">
             <label className="label text-muted" htmlFor="npg-body">
-              {t("progetti.programmi.description")}
+              {t("projects.programmi.description")}
             </label>
             <textarea
               id="npg-body"
@@ -431,10 +431,10 @@ function ProgramsTab({
           <ErrorNote error={create.error} />
           <div className="flex flex-wrap gap-3">
             <button type="submit" className="btn btn-primary touch-44" disabled={create.isPending || !title.trim()}>
-              {create.isPending ? t("progetti.programmi.creating") : t("progetti.programmi.create")}
+              {create.isPending ? t("projects.programmi.creating") : t("projects.programmi.create")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-              {t("progetti.programmi.cancel")}
+              {t("projects.programmi.cancel")}
             </button>
           </div>
         </form>
@@ -442,19 +442,19 @@ function ProgramsTab({
       {error != null && <ErrorNote error={error} />}
       {!loaded && error == null && <Loading className="m-0 text-muted" />}
       {loaded && items.length === 0 && (
-        <EmptyState title={t("progetti.programmi.emptyTitle")} text={t("progetti.programmi.emptyText")} />
+        <EmptyState title={t("projects.programmi.emptyTitle")} text={t("projects.programmi.emptyText")} />
       )}
       {items.length > 0 && (
         <>
           <table className="hidden w-full border-collapse text-[13px] @min-[52rem]/elenco:table" aria-label={listLabel}>
             <thead>
               <tr>
-                <th className={th}>{t("progetti.programmi.program")}</th>
-                <th className={th}>{t("progetti.programmi.signal")}</th>
-                <th className={th}>{t("progetti.programmi.progress")}</th>
-                <th className={th}>{t("progetti.programmi.dates")}</th>
-                <th className={th}>{t("progetti.programmi.next")}</th>
-                <th className={th}>{t("progetti.programmi.late")}</th>
+                <th className={th}>{t("projects.programmi.program")}</th>
+                <th className={th}>{t("projects.programmi.signal")}</th>
+                <th className={th}>{t("projects.programmi.progress")}</th>
+                <th className={th}>{t("projects.programmi.dates")}</th>
+                <th className={th}>{t("projects.programmi.next")}</th>
+                <th className={th}>{t("projects.programmi.late")}</th>
               </tr>
             </thead>
             <tbody>
@@ -464,7 +464,7 @@ function ProgramsTab({
                     <ItemLink itemKey={p.key} />
                     <TitleLink itemKey={p.key} title={p.title} block />
                     <div className="text-[12px] text-muted">
-                      {p.state} · {t("progetti.programmi.projects", { count: p.projects })}
+                      {p.state} · {t("projects.programmi.projects", { count: p.projects })}
                     </div>
                   </td>
                   <td className={td}>
@@ -484,7 +484,7 @@ function ProgramsTab({
                         <div className="tabular text-[12px] text-muted">{date(p.next_milestone.date)}</div>
                       </>
                     ) : (
-                      <span className="text-muted">{t("progetti.programmi.noMilestone")}</span>
+                      <span className="text-muted">{t("projects.programmi.noMilestone")}</span>
                     )}
                   </td>
                   <td className={td}>{lateCell(p)}</td>
@@ -508,17 +508,17 @@ function ProgramsTab({
                   <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
                 </div>
                 <span className="text-[12.5px] text-muted">
-                  {t("progetti.programmi.projects", { count: p.projects })} ·{" "}
+                  {t("projects.programmi.projects", { count: p.projects })} ·{" "}
                   <span className="tabular">{dates(p)}</span>
                 </span>
                 <span className="text-[12.5px]">
-                  {t("progetti.programmi.next")}:{" "}
+                  {t("projects.programmi.next")}:{" "}
                   {p.next_milestone
                     ? `${p.next_milestone.title}, ${date(p.next_milestone.date)}`
-                    : t("progetti.programmi.noMilestone")}
+                    : t("projects.programmi.noMilestone")}
                   {p.late > 0 && (
                     <span className="ml-2 font-semibold text-danger">
-                      {t("progetti.programmi.lateCount", { count: p.late })}
+                      {t("projects.programmi.lateCount", { count: p.late })}
                     </span>
                   )}
                 </span>
@@ -589,7 +589,7 @@ export function NewProjectPage() {
   };
   return (
     <>
-      <PageHeader path={t("progetti.new.path")} title={t("progetti.new.title")} />
+      <PageHeader path={t("projects.new.path")} title={t("projects.new.title")} />
       <div className="max-w-[980px] px-4 pt-4 md:px-7">
         {!importing && (
           <button
@@ -598,7 +598,7 @@ export function NewProjectPage() {
             aria-pressed={resume}
             onClick={() => setResume(!resume)}
           >
-            {t(resume ? "percorsi.normal" : "percorsi.ongoing")}
+            {t(resume ? "requestPaths.normal" : "requestPaths.ongoing")}
           </button>
         )}
         {!resume && <BriefEntry project={{ onToggle: setImporting }} />}
@@ -611,7 +611,7 @@ export function NewProjectPage() {
       >
         <div className="flex flex-col gap-1">
           <label className="label text-muted" htmlFor="np-title">
-            {t("progetti.new.name")}
+            {t("projects.new.name")}
           </label>
           <input
             id="np-title"
@@ -624,7 +624,7 @@ export function NewProjectPage() {
         </div>
         <div className="flex flex-col gap-1">
           <label className="label text-muted" htmlFor="np-body">
-            {t("progetti.new.description")}
+            {t("projects.new.description")}
           </label>
           <textarea
             id="np-body"
@@ -634,25 +634,25 @@ export function NewProjectPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="label text-muted">{t("ruoli.create.pm")}</span>
+          <span className="label text-muted">{t("roles.create.pm")}</span>
           <EntitySelect
             kind="member"
             value={pmValue}
-            aria-label={t("ruoli.create.pm")}
+            aria-label={t("roles.create.pm")}
             onChange={(v: string) => setPm(v)}
           />
-          <span className="text-[12px] text-muted">{t("ruoli.create.pmHelp")}</span>
+          <span className="text-[12px] text-muted">{t("roles.create.pmHelp")}</span>
         </div>
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="label mb-1 p-0 text-muted">{t("progetti.new.template")}</legend>
-          <p className="m-0 mb-1 text-[12.5px] text-muted">{t("progetti.new.templateHint")}</p>
+          <legend className="label mb-1 p-0 text-muted">{t("projects.new.template")}</legend>
+          <p className="m-0 mb-1 text-[12.5px] text-muted">{t("projects.new.templateHint")}</p>
           {[
             ...orgTemplates.map((m) => ({
               k: m.key,
               name: m.name,
               hint: m.description || m.phases.map((p) => p.name).join(" · "),
             })),
-            ...TEMPLATES.map((k) => ({ k, name: t(`progetti.new.template.${k}`), hint: t(`progetti.new.hint.${k}`) })),
+            ...TEMPLATES.map((k) => ({ k, name: t(`projects.new.template.${k}`), hint: t(`projects.new.hint.${k}`) })),
           ].map(({ k, name, hint }) => (
             <label
               key={k}
@@ -678,7 +678,7 @@ export function NewProjectPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label className="label text-muted" htmlFor="np-start">
-              {t("progetti.new.start")}
+              {t("projects.new.start")}
             </label>
             <input
               id="np-start"
@@ -690,7 +690,7 @@ export function NewProjectPage() {
           </div>
           <div className="flex flex-col gap-1">
             <label className="label text-muted" htmlFor="np-end">
-              {t("progetti.new.end")}
+              {t("projects.new.end")}
             </label>
             <input
               id="np-end"
@@ -704,12 +704,12 @@ export function NewProjectPage() {
         </div>
         {badRange && (
           <p role="alert" className="m-0 text-danger">
-            {t("progetti.new.endBeforeStart")}
+            {t("projects.new.endBeforeStart")}
           </p>
         )}
         <div className="flex flex-col gap-1">
           <label className="label text-muted" htmlFor="np-deadline">
-            {t("progetti.scadenza.label")}
+            {t("projects.scadenza.label")}
           </label>
           <input
             id="np-deadline"
@@ -720,7 +720,7 @@ export function NewProjectPage() {
             aria-describedby="np-deadline-help"
           />
           <p id="np-deadline-help" className="m-0 text-[12.5px] text-muted">
-            {t("progetti.scadenza.newHelp")}
+            {t("projects.scadenza.newHelp")}
           </p>
         </div>
         <ErrorNote error={create.error} />
@@ -730,10 +730,10 @@ export function NewProjectPage() {
             className="btn btn-primary"
             disabled={create.isPending || !title.trim() || badRange || !pmValue}
           >
-            {create.isPending ? t("progetti.new.creating") : t("progetti.new.create")}
+            {create.isPending ? t("projects.new.creating") : t("projects.new.create")}
           </button>
           <Link to="/progetti" className="btn no-underline">
-            {t("progetti.new.cancel")}
+            {t("projects.new.cancel")}
           </Link>
         </div>
       </form>
@@ -763,17 +763,17 @@ function GatesWaiting({ p }: { p: ProjectSummary }) {
     p.report && ["green", "amber", "red"].includes(p.signal) && p.report !== p.signal ? (p.report as RAG) : null;
   return (
     <>
-      {p.gate_held && !p.gates_waiting && <div className="text-[12px] text-flag">{t("progetti.list.gateHeld")}</div>}
+      {p.gate_held && !p.gates_waiting && <div className="text-[12px] text-flag">{t("projects.list.gateHeld")}</div>}
       {!!p.gates_waiting && (
         <div className="text-[12px] text-flag" data-testid="cancelli-in-attesa">
           {d > 0
-            ? t("progetti.list.gatesWaiting", { count: p.gates_waiting, days: d })
-            : t("progetti.list.gatesWaitingToday", { count: p.gates_waiting })}
+            ? t("projects.list.gatesWaiting", { count: p.gates_waiting, days: d })
+            : t("projects.list.gatesWaitingToday", { count: p.gates_waiting })}
         </div>
       )}
       {says && (
         <div className="text-[12px] text-muted" data-testid="report-diverso">
-          {t("progetti.list.reportSays", { rag: RAG_LABEL[says] })}
+          {t("projects.list.reportSays", { rag: RAG_LABEL[says] })}
         </div>
       )}
     </>

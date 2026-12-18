@@ -13,27 +13,27 @@ import { problemiPolitica } from "../../vulnCampaign";
 
 export const UNIONE: Record<string, string> = {
   get none() {
-    return tr("vulnerabilita.rnv.unione.none");
+    return tr("vulnerabilities.rnv.unione.none");
   },
   get patch() {
-    return tr("vulnerabilita.rnv.unione.patch");
+    return tr("vulnerabilities.rnv.unione.patch");
   },
   get minor() {
-    return tr("vulnerabilita.rnv.unione.minor");
+    return tr("vulnerabilities.rnv.unione.minor");
   },
 };
 const ORARIO: Record<string, string> = {
   get any() {
-    return tr("vulnerabilita.rnv.orario.any");
+    return tr("vulnerabilities.rnv.orario.any");
   },
   get weekdays_night() {
-    return tr("vulnerabilita.rnv.orario.weekdays_night");
+    return tr("vulnerabilities.rnv.orario.weekdays_night");
   },
   get weekend() {
-    return tr("vulnerabilita.rnv.orario.weekend");
+    return tr("vulnerabilities.rnv.orario.weekend");
   },
   get monday_morning() {
-    return tr("vulnerabilita.rnv.orario.monday_morning");
+    return tr("vulnerabilities.rnv.orario.monday_morning");
   },
 };
 
@@ -43,19 +43,19 @@ function copy<T>(v: T): T {
 
 export function RenovatePolicyEditor() {
   const q = useQuery({ queryKey: ["vuln-renovate-policy"], queryFn: campaignApi.renovatePolicy });
-  const title = tr("vulnerabilita.rnv.politica.titolo");
+  const title = tr("vulnerabilities.rnv.politica.titolo");
   return (
     <section className="flex flex-col gap-4" aria-label={title} data-testid="politica-renovate">
       <SectionTitle
         aside={
           q.data?.default ? (
-            <span className="text-[12px] text-muted">{tr("vulnerabilita.rnv.politica.predefinita")}</span>
+            <span className="text-[12px] text-muted">{tr("vulnerabilities.rnv.politica.predefinita")}</span>
           ) : undefined
         }
       >
         {title}
       </SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("vulnerabilita.rnv.politica.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("vulnerabilities.rnv.politica.spiega")}</p>
       <ErrorNote error={q.error} />
       {q.data && <Editor v={q.data} />}
     </section>
@@ -106,11 +106,11 @@ function Editor({ v }: { v: RenovatePolicyView }) {
     <>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse">
-          <caption className="sr-only">{tr("vulnerabilita.rnv.politica.tabella")}</caption>
+          <caption className="sr-only">{tr("vulnerabilities.rnv.politica.tabella")}</caption>
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="w-[240px] border-b-2 border-rule pr-3 text-muted">
-                {tr("vulnerabilita.rnv.politica.regola_criticita")}
+                {tr("vulnerabilities.rnv.politica.regola_criticita")}
               </th>
               {crits.map((k) => (
                 <th key={k} scope="col" className="border-b-2 border-rule px-2">
@@ -122,9 +122,9 @@ function Editor({ v }: { v: RenovatePolicyView }) {
           <tbody>
             <tr className="border-b border-hair align-top">
               <th scope="row" className="py-2 pr-3 text-left">
-                <span className="font-semibold">{tr("vulnerabilita.rnv.politica.giorni")}</span>
+                <span className="font-semibold">{tr("vulnerabilities.rnv.politica.giorni")}</span>
                 <span className="block text-[12px] font-normal text-muted">
-                  {tr("vulnerabilita.rnv.politica.giorni_hint")}
+                  {tr("vulnerabilities.rnv.politica.giorni_hint")}
                 </span>
               </th>
               {crits.map((k) => (
@@ -135,7 +135,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
                     min={0}
                     max={v.max_days}
                     disabled={ro}
-                    aria-label={tr("vulnerabilita.rnv.politica.giorni_cella", { criticita: CRIT_NAME[k] })}
+                    aria-label={tr("vulnerabilities.rnv.politica.giorni_cella", { criticita: CRIT_NAME[k] })}
                     value={p.classes[k]?.min_release_age_days ?? ""}
                     onChange={(e) =>
                       setClass(k, {
@@ -148,9 +148,9 @@ function Editor({ v }: { v: RenovatePolicyView }) {
             </tr>
             <tr className="border-b border-hair align-top">
               <th scope="row" className="py-2 pr-3 text-left">
-                <span className="font-semibold">{tr("vulnerabilita.rnv.politica.unione")}</span>
+                <span className="font-semibold">{tr("vulnerabilities.rnv.politica.unione")}</span>
                 <span className="block text-[12px] font-normal text-muted">
-                  {tr("vulnerabilita.rnv.politica.unione_hint")}
+                  {tr("vulnerabilities.rnv.politica.unione_hint")}
                 </span>
               </th>
               {crits.map((k) => (
@@ -159,7 +159,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
                     className="field w-full py-1.5"
                     disabled={ro || k === "critical"}
                     value={p.classes[k]?.automerge ?? "none"}
-                    aria-label={tr("vulnerabilita.rnv.politica.unione_cella", { criticita: CRIT_NAME[k] })}
+                    aria-label={tr("vulnerabilities.rnv.politica.unione_cella", { criticita: CRIT_NAME[k] })}
                     onChange={(e) => setClass(k, { automerge: e.target.value as "none" | "patch" | "minor" })}
                   >
                     {(v.automerge.length ? v.automerge : ["none", "patch", "minor"]).map((x) => (
@@ -174,11 +174,11 @@ function Editor({ v }: { v: RenovatePolicyView }) {
           </tbody>
         </table>
       </div>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.rnv.politica.legenda")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.rnv.politica.legenda")}</p>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.rnv.politica.orario")}</span>
+          <span className="label">{tr("vulnerabilities.rnv.politica.orario")}</span>
           <Select
             className="field"
             disabled={ro}
@@ -193,7 +193,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.rnv.politica.fuso")}</span>
+          <span className="label">{tr("vulnerabilities.rnv.politica.fuso")}</span>
           <input
             className="field font-mono"
             disabled={ro}
@@ -203,7 +203,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.rnv.politica.limite")}</span>
+          <span className="label">{tr("vulnerabilities.rnv.politica.limite")}</span>
           <input
             className="field w-24 text-right font-mono"
             type="number"
@@ -215,33 +215,41 @@ function Editor({ v }: { v: RenovatePolicyView }) {
               setP((x) => ({ ...x, pr_limit: e.target.value.trim() === "" ? 0 : Math.round(Number(e.target.value)) }))
             }
           />
-          <span className="text-[12px] text-muted">{tr("vulnerabilita.rnv.politica.limite_hint")}</span>
+          <span className="text-[12px] text-muted">{tr("vulnerabilities.rnv.politica.limite_hint")}</span>
         </label>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {flag("lock_fixes", tr("vulnerabilita.rnv.politica.blocca"), tr("vulnerabilita.rnv.politica.blocca_hint"))}
+        {flag("lock_fixes", tr("vulnerabilities.rnv.politica.blocca"), tr("vulnerabilities.rnv.politica.blocca_hint"))}
         {flag(
           "block_overrides",
-          tr("vulnerabilita.rnv.politica.override"),
-          tr("vulnerabilita.rnv.politica.override_hint"),
+          tr("vulnerabilities.rnv.politica.override"),
+          tr("vulnerabilities.rnv.politica.override_hint"),
         )}
-        {flag("group_non_major", tr("vulnerabilita.rnv.politica.gruppo"), tr("vulnerabilita.rnv.politica.gruppo_hint"))}
-        {flag("major_approval", tr("vulnerabilita.rnv.politica.major"), tr("vulnerabilita.rnv.politica.major_hint"))}
+        {flag(
+          "group_non_major",
+          tr("vulnerabilities.rnv.politica.gruppo"),
+          tr("vulnerabilities.rnv.politica.gruppo_hint"),
+        )}
+        {flag(
+          "major_approval",
+          tr("vulnerabilities.rnv.politica.major"),
+          tr("vulnerabilities.rnv.politica.major_hint"),
+        )}
       </div>
 
       <details className="border-t border-hair pt-2" data-testid="renovate-esempio">
         <summary className="cursor-pointer text-[12.5px] font-semibold text-muted">
-          {tr("vulnerabilita.fx.tecnici.titolo")}
+          {tr("vulnerabilities.fx.tecnici.titolo")}
         </summary>
-        <p className="mt-2 mb-1 text-[12.5px] text-muted">{tr("vulnerabilita.rnv.politica.esempio")}</p>
+        <p className="mt-2 mb-1 text-[12.5px] text-muted">{tr("vulnerabilities.rnv.politica.esempio")}</p>
         <pre className="m-0 max-h-96 overflow-auto border border-hair bg-sel/40 p-3 font-mono text-[12px]">
           {v.example}
         </pre>
       </details>
 
       {ro ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.rnv.politica.sola_lettura")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.rnv.politica.sola_lettura")}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-3 border-t border-hair pt-3">
           <button
@@ -250,11 +258,11 @@ function Editor({ v }: { v: RenovatePolicyView }) {
             disabled={save.isPending || !dirty || problems.length > 0}
             onClick={() => save.mutate()}
           >
-            {tr("vulnerabilita.rnv.politica.salva")}
+            {tr("vulnerabilities.rnv.politica.salva")}
           </button>
           {dirty && (
             <button type="button" className="btn" onClick={() => setP(copy(v.policy))}>
-              {tr("configurazione.common.annullaLeModifiche")}
+              {tr("settings.common.annullaLeModifiche")}
             </button>
           )}
           {problems.map((c) => (
@@ -264,10 +272,10 @@ function Editor({ v }: { v: RenovatePolicyView }) {
           ))}
           {save.isSuccess && !dirty && (
             <span className="text-[12.5px] text-ok" role="status">
-              {tr("vulnerabilita.rnv.politica.salvata")}
+              {tr("vulnerabilities.rnv.politica.salvata")}
             </span>
           )}
-          {dirty && <span className="text-[12.5px] text-muted">{tr("configurazione.vuln.modificheNonSalvate")}</span>}
+          {dirty && <span className="text-[12.5px] text-muted">{tr("settings.vuln.modificheNonSalvate")}</span>}
           <ErrorNote error={save.error} />
         </div>
       )}

@@ -11,7 +11,7 @@ import { useT } from "../i18n/react";
 /** Al posto di chiave e titolo, dove una voce conta nei totali ma è di un elemento riservato che chi guarda non vede. */
 export function VoceRiservata({ className = "" }: { className?: string }) {
   const t = useT();
-  return <span className={`text-muted ${className}`}>{t("progetti.restricted")}</span>;
+  return <span className={`text-muted ${className}`}>{t("projects.restricted")}</span>;
 }
 
 /** Un mese «AAAA-MM» (o una data «AAAA-MM-GG») scritto nella lingua della persona: «set 2026», «Sep 2026». */
@@ -49,9 +49,9 @@ export function ratio(v: number | null | undefined): string {
 export const kindLabel = (k: string) => lookup(`budget.fui.kind.${k}`) ?? k;
 /** Versione del budget, uguale ovunque: «v1», «v2 (revisione)»; il nome del tipo non si accosta allo stato. */
 export function versionLabel(version: number, kind: string): string {
-  if (kind === "revised") return tr("accordatura.b.ver.revised", { version });
-  if (kind === "forecast") return tr("accordatura.b.ver.forecast", { version });
-  return tr("accordatura.b.ver.plain", { version });
+  if (kind === "revised") return tr("budget.versions.revised", { version });
+  if (kind === "forecast") return tr("budget.versions.forecast", { version });
+  return tr("budget.versions.plain", { version });
 }
 export const statusLabel = (k: string) => lookup(`budget.fui.status.${k}`) ?? k;
 export const sourceLabel = (k: string) => lookup(`budget.fui.source.${k}`) ?? k;

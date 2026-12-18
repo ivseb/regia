@@ -83,7 +83,7 @@ export function LockNote({
     return (
       <span className="flex items-start gap-1.5 text-[12.5px] text-muted" data-testid="blocco-richiedente">
         <Lucchetto className="mt-[3px]" />
-        <span>{t("blocchi.richiedente", { phase: lock.phase, until: lock.until })}</span>
+        <span>{t("blocks.richiedente", { phase: lock.phase, until: lock.until })}</span>
       </span>
     );
   }
@@ -94,7 +94,7 @@ export function LockNote({
     >
       <span className="flex items-start gap-1.5 text-muted">
         <Lucchetto className="mt-[3px]" />
-        <span>{t("blocchi.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}</span>
+        <span>{t("blocks.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}</span>
       </span>
       {canGoBack ? (
         <button
@@ -102,10 +102,10 @@ export function LockNote({
           className="self-start text-[12.5px] font-semibold text-accent underline"
           onClick={() => riporta(lock.until)}
         >
-          {t("blocchi.riporta", { until: lock.until })}
+          {t("blocks.riporta", { until: lock.until })}
         </button>
       ) : (
-        !compact && <span className="text-muted">{t("blocchi.chiedi", { key: elementKey, until: lock.until })}</span>
+        !compact && <span className="text-muted">{t("blocks.chiedi", { key: elementKey, until: lock.until })}</span>
       )}
     </span>
   );
@@ -140,8 +140,8 @@ export function NeedNote({
     return (
       <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
         {named
-          ? t("blocchi.serve.ufficioCampo", { field: need.name, since: need.since })
-          : t("blocchi.serve.ufficio", { since: need.since })}
+          ? t("blocks.serve.ufficioCampo", { field: need.name, since: need.since })
+          : t("blocks.serve.ufficio", { since: need.since })}
       </span>
     );
   }
@@ -149,8 +149,8 @@ export function NeedNote({
     return (
       <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
         {named
-          ? t("blocchi.serve.breveCampo", { field: need.name, since: need.since })
-          : t("blocchi.serve.breve", { since: need.since })}
+          ? t("blocks.serve.breveCampo", { field: need.name, since: need.since })
+          : t("blocks.serve.breve", { since: need.since })}
       </span>
     );
   }
@@ -158,8 +158,8 @@ export function NeedNote({
     <span className="flex flex-col gap-1 text-[12.5px]" data-testid={`serve-${need.key}`}>
       <span className="text-muted">
         {need.until
-          ? t("blocchi.serve.motivo", { key: elementKey, phase: need.phase, since: need.since, gate: need.gate })
-          : t("blocchi.serve.sempre", { key: elementKey, since: need.since, gate: need.gate })}
+          ? t("blocks.serve.motivo", { key: elementKey, phase: need.phase, since: need.since, gate: need.gate })
+          : t("blocks.serve.sempre", { key: elementKey, since: need.since, gate: need.gate })}
       </span>
       {canGoBack ? (
         <button
@@ -167,11 +167,11 @@ export function NeedNote({
           className="self-start text-[12.5px] font-semibold text-accent underline"
           onClick={() => riporta(need.until)}
         >
-          {t("blocchi.serve.riporta", { until: need.until })}
+          {t("blocks.serve.riporta", { until: need.until })}
         </button>
       ) : (
         need.until && (
-          <span className="text-muted">{t("blocchi.serve.chiedi", { key: elementKey, until: need.until })}</span>
+          <span className="text-muted">{t("blocks.serve.chiedi", { key: elementKey, until: need.until })}</span>
         )
       )}
     </span>
@@ -186,7 +186,7 @@ export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey
   if (n) {
     return (
       <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="serve-errore">
-        <span className="text-[13px] font-semibold">{t("blocchi.serve.errore", { field: n.name || n.key })}</span>
+        <span className="text-[13px] font-semibold">{t("blocks.serve.errore", { field: n.name || n.key })}</span>
         <NeedNote need={n} elementKey={n.elementKey ?? elementKey} />
       </div>
     );
@@ -195,11 +195,11 @@ export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey
   return (
     <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="blocco-errore">
       <span className="text-[13px] font-semibold">
-        {l.requester ? t("blocchi.erroreRichiedente") : t("blocchi.errore", { field: l.name || l.key })}
+        {l.requester ? t("blocks.erroreRichiedente") : t("blocks.errore", { field: l.name || l.key })}
       </span>
       <LockNote lock={l} elementKey={l.elementKey ?? elementKey} />
       {!l.requester && (
-        <span className="text-[12px] text-muted">{t("blocchi.dopo", { key: l.elementKey ?? elementKey })}</span>
+        <span className="text-[12px] text-muted">{t("blocks.dopo", { key: l.elementKey ?? elementKey })}</span>
       )}
     </div>
   );
@@ -251,15 +251,15 @@ export function PropostaBlocchi({
       data-testid="proposta-blocchi"
     >
       <h3 id={`proposta-blocchi-${typeKey}`} className="m-0 text-[13px] font-semibold">
-        {t("blocchi.proposta.title", { type: typeName })}
+        {t("blocks.proposta.title", { type: typeName })}
       </h3>
-      <p className="m-0 text-muted">{t("blocchi.proposta.intro")}</p>
+      <p className="m-0 text-muted">{t("blocks.proposta.intro")}</p>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
         {items.map((it) => (
           <li key={it.key}>
             {it.requester
-              ? t("blocchi.proposta.richiedente", { until: it.until })
-              : t("blocchi.proposta.item", { name: it.name, until: it.until })}
+              ? t("blocks.proposta.richiedente", { until: it.until })
+              : t("blocks.proposta.item", { name: it.name, until: it.until })}
           </li>
         ))}
       </ul>
@@ -270,10 +270,10 @@ export function PropostaBlocchi({
           disabled={decide.isPending}
           onClick={() => decide.mutate(true)}
         >
-          {t("blocchi.proposta.accept")}
+          {t("blocks.proposta.accept")}
         </button>
         <button type="button" className="btn" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
-          {t("blocchi.proposta.dismiss")}
+          {t("blocks.proposta.dismiss")}
         </button>
       </div>
       <ErrorNote error={decide.error} />
@@ -307,23 +307,23 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
     >
       {heading ? (
         <SectionTitle>
-          <span id={`blocchi-${typeKey}`}>{t("blocchi.config.title", { type: tl.type.name })}</span>
+          <span id={`blocchi-${typeKey}`}>{t("blocks.config.title", { type: tl.type.name })}</span>
         </SectionTitle>
       ) : (
         <span id={`blocchi-${typeKey}`} className="sr-only">
-          {t("blocchi.config.title", { type: tl.type.name })}
+          {t("blocks.config.title", { type: tl.type.name })}
         </span>
       )}
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("blocchi.config.intro")}</p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("blocks.config.intro")}</p>
       {tl.can_edit && <PropostaBlocchi typeKey={typeKey} typeName={tl.type.name} items={tl.proposal} />}
       <table className="w-full max-w-3xl border-collapse text-[13px]">
         <thead>
           <tr className="label h-8 text-left">
             <th scope="col" className="border-b-2 border-rule pr-3">
-              {t("blocchi.config.field")}
+              {t("blocks.config.field")}
             </th>
             <th scope="col" className="border-b-2 border-rule px-3">
-              {t("blocchi.config.until")}
+              {t("blocks.config.until")}
             </th>
           </tr>
         </thead>
@@ -334,11 +334,11 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
               <tr key={it.kind + it.key} className="border-b border-hair align-top">
                 <td className="py-2 pr-3">
                   <label htmlFor={id} className="font-medium">
-                    {it.requester ? t("blocchi.config.richiedente") : it.name}
+                    {it.requester ? t("blocks.config.richiedente") : it.name}
                   </label>
                   <span className="block text-[12px] text-muted">
-                    {it.kind === "field" ? t("blocchi.config.kindField") : t("blocchi.config.kindData")}
-                    {it.default ? ` · ${t("blocchi.config.default", { phase: it.default })}` : ""}
+                    {it.kind === "field" ? t("blocks.config.kindField") : t("blocks.config.kindData")}
+                    {it.default ? ` · ${t("blocks.config.default", { phase: it.default })}` : ""}
                   </span>
                   {it.problem && <span className="block text-[12px] text-flag">{it.problem}</span>}
                 </td>
@@ -352,22 +352,22 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
                         disabled={set.isPending}
                         onChange={(e) => set.mutate({ key: it.key, until: e.target.value })}
                       >
-                        <option value="">{t("blocchi.config.always")}</option>
+                        <option value="">{t("blocks.config.always")}</option>
                         {tl.phases.map((p) => (
                           <option key={p} value={p}>
-                            {t("blocchi.config.untilPhase", { phase: p })}
+                            {t("blocks.config.untilPhase", { phase: p })}
                           </option>
                         ))}
                       </Select>
                       {savedKey === it.key && !set.isPending && (
                         <span role="status" className="text-[12px] text-muted">
-                          {t("blocchi.config.saved")}
+                          {t("blocks.config.saved")}
                         </span>
                       )}
                     </span>
                   ) : (
                     <span id={id}>
-                      {it.until ? t("blocchi.config.untilPhase", { phase: it.until }) : t("blocchi.config.always")}
+                      {it.until ? t("blocks.config.untilPhase", { phase: it.until }) : t("blocks.config.always")}
                     </span>
                   )}
                 </td>

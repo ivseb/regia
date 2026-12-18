@@ -1,0 +1,52 @@
+// Traduzione inglese di it/projects-dashboard.ts: le note sui testi stanno lì.
+
+export default {
+  "projects.cruscotto.tab.part": "The part",
+  "projects.cruscotto.tab.plan": "Plan",
+  "projects.cruscotto.tab.money": "Accounts",
+  "projects.cruscotto.tab.data": "Data",
+  "projects.cruscotto.head.title": "The part in brief",
+  "projects.cruscotto.head.progress": "Progress",
+  "projects.cruscotto.head.end": "Expected end",
+  "projects.cruscotto.head.noDates": "No dates",
+  "projects.cruscotto.head.late": "{days} working days beyond the baseline",
+  "projects.cruscotto.head.next": "Next milestone: {title}, {date}",
+  "projects.cruscotto.head.noNext": "No milestone set: add one in the plan.",
+  "projects.cruscotto.head.money": "Spent and committed",
+  "projects.cruscotto.head.ofBudget": "of a {budget} share",
+  "projects.cruscotto.head.risks": "Open risks",
+  "projects.cruscotto.head.noRisks": "No risk linked to the part.",
+  "projects.cruscotto.time.title": "The part over time",
+  "projects.cruscotto.time.part": "The whole part",
+  "projects.cruscotto.time.legend": "Filled bar: progress. Diamond: milestone. Vertical line: today.",
+  "projects.cruscotto.time.noDates": "The part has no dates yet: write them below to see it over time.",
+  "projects.cruscotto.dates.title": "Dates of the part",
+  "projects.cruscotto.status.title": "Status of the part",
+  "projects.cruscotto.acc.none":
+    "No cost and no hours recorded so far on the work of this part. They appear here month by month as soon as the team logs hours or costs arrive.",
+  "projects.cruscotto.acc.months": "Month by month",
+  "projects.cruscotto.acc.month": "Month",
+  "projects.cruscotto.acc.committed": "Committed",
+  "projects.cruscotto.acc.people": "Hours logged",
+  "projects.cruscotto.acc.person": "Person",
+  "projects.cruscotto.acc.hours": "Hours",
+  "projects.cruscotto.risk.title": "Risks of the part",
+  "projects.cruscotto.risk.none":
+    "No risk linked. The ones you link here are also seen by whoever coordinates, in the project overview.",
+  "projects.cruscotto.change.hint":
+    "The part is in the project baseline: if you need more time or more budget than approved, ask for a variation. Whoever approves the project decides.",
+  "projects.cruscotto.change.go": "Ask for a variation on the project plan",
+  "projects.cruscotto.mine.title": "The parts you follow",
+  "projects.cruscotto.mine.help":
+    "The parts of open projects entrusted to you or your team. Open a part to plan it and follow its accounts, milestones and risks.",
+  "projects.cruscotto.mine.toAccept": "To be accepted",
+  "projects.cruscotto.mine.next": "Next milestone:",
+  "projects.cruscotto.mine.end": "Expected end:",
+  "projects.cruscotto.mine.noDates": "No dates",
+  "projects.cruscotto.mine.left": "{amount} left",
+  "projects.cruscotto.mine.risks": "{count} open risks",
+  "projects.cruscotto.mine.risk": "1 open risk",
+  "projects.cruscotto.mine.noQuota": "Share not assigned yet",
+  "projects.cruscotto.next.appoint":
+    "{role}: nobody appointed. If you want to entrust the part to a person, appoint them above; until then the team lead follows it.",
+} as const;

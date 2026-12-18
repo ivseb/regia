@@ -84,7 +84,7 @@ function Reconciliation({ gap }: { gap: Gap }) {
       <span>{t("proof.scope")}</span>
       {!locked && (
         <div className="flex flex-wrap items-center gap-3">
-          <Link to="/configurazione/collegamenti">{t("adozione.receipts")}</Link>
+          <Link to="/configurazione/collegamenti">{t("adoption.receipts")}</Link>
           <button type="button" className="btn" disabled={q.isFetching} onClick={() => void q.refetch()}>
             {t("proof.refresh")}
           </button>
@@ -187,7 +187,7 @@ function Reconciliation({ gap }: { gap: Gap }) {
             disabled={!ready || note.trim().length < 5 || save.isPending || q.isFetching || q.isError}
             onClick={() => save.mutate()}
           >
-            {t("adozione.confirm")}
+            {t("adoption.confirm")}
           </button>
           <ErrorNote error={save.error ?? q.error} />
         </>
@@ -202,7 +202,7 @@ export function Recovery({ gap }: { gap: Gap }) {
   return (
     <section className="flex min-w-0 flex-col gap-2 border-l-4 border-flag px-3 py-1">
       <strong>
-        {t("adozione.gap")} · {date(gap.started_at)} – {gap.resumed_at ? date(gap.resumed_at) : t("adozione.paused")}
+        {t("adoption.gap")} · {date(gap.started_at)} – {gap.resumed_at ? date(gap.resumed_at) : t("adoption.paused")}
       </strong>
       {gap.resumed_at && (
         <details onToggle={(e) => setOpen(e.currentTarget.open)}>

@@ -63,7 +63,7 @@ export function ConfirmStep({
           {confirmLabel}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
-          {t("progetti.governo.confirm.cancel")}
+          {t("projects.governo.confirm.cancel")}
         </button>
       </div>
     </div>

@@ -11,21 +11,21 @@ import type { Key } from "../i18n/core";
 import { moveRow, sectionRows, settingsInput, spaceKey, type SectionRow, type SpaceRow } from "../certification";
 
 const SECTION_NAME: Record<CertSection, Key> = {
-  change: "rilasci.certificazione.sezione.change",
-  releases: "rilasci.certificazione.sezione.releases",
-  items: "rilasci.certificazione.sezione.items",
-  tests: "rilasci.certificazione.sezione.tests",
-  sonar: "rilasci.certificazione.sezione.sonar",
-  security: "rilasci.certificazione.sezione.security",
-  gate: "rilasci.certificazione.sezione.gate",
+  change: "releases.certificazione.sezione.change",
+  releases: "releases.certificazione.sezione.releases",
+  items: "releases.certificazione.sezione.items",
+  tests: "releases.certificazione.sezione.tests",
+  sonar: "releases.certificazione.sezione.sonar",
+  security: "releases.certificazione.sezione.security",
+  gate: "releases.certificazione.sezione.gate",
 };
 
 export function ReleaseSettingsSection() {
   const t = useT();
   const q = useQuery({ queryKey: ["release-settings"], queryFn: rilasciApi.settings });
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-label={t("rilasci.certificazione.impostazioni.titolo")}>
-      <SectionTitle>{t("rilasci.certificazione.impostazioni.titolo")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-4" aria-label={t("releases.certificazione.impostazioni.titolo")}>
+      <SectionTitle>{t("releases.certificazione.impostazioni.titolo")}</SectionTitle>
       <ErrorNote error={q.error} />
       {!q.data && !q.error && <Loading rows={4} />}
       {/* Senza key: dopo il salvataggio il modulo resta com'è (con «Salvato» o con l'errore). */}
@@ -61,7 +61,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
         save.mutate();
       }}
     >
-      {ro && <p className="m-0 text-[12.5px] text-muted">{t("rilasci.certificazione.impostazioni.solaLettura")}</p>}
+      {ro && <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.solaLettura")}</p>}
 
       <label className="flex max-w-3xl items-start gap-3">
         <input
@@ -73,16 +73,16 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
           onChange={(e) => setClose(e.target.checked)}
         />
         <span className="flex min-w-0 flex-col">
-          <span className="font-semibold">{t("rilasci.certificazione.impostazioni.chiusura")}</span>
-          <span className="text-[12px] text-muted">{t("rilasci.certificazione.impostazioni.chiusuraAiuto")}</span>
+          <span className="font-semibold">{t("releases.certificazione.impostazioni.chiusura")}</span>
+          <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.chiusuraAiuto")}</span>
         </span>
       </label>
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="label">{t("rilasci.certificazione.impostazioni.eccezioni")}</span>
-        <span className="text-[12px] text-muted">{t("rilasci.certificazione.impostazioni.eccezioniAiuto")}</span>
+        <span className="label">{t("releases.certificazione.impostazioni.eccezioni")}</span>
+        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.eccezioniAiuto")}</span>
         {spaces.length === 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("rilasci.certificazione.impostazioni.nessunaEccezione")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.nessunaEccezione")}</p>
         )}
         <ul className="m-0 flex max-w-xl list-none flex-col gap-1.5 p-0">
           {spaces.map((sp, i) => {
@@ -92,7 +92,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
               <li key={i} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto] items-center gap-2">
                 <span className="flex min-w-0 flex-col">
                   <input
-                    aria-label={t("rilasci.certificazione.impostazioni.spazio")}
+                    aria-label={t("releases.certificazione.impostazioni.spazio")}
                     className="field py-1 font-mono uppercase"
                     disabled={ro}
                     value={sp.key}
@@ -101,23 +101,23 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                   {name && <span className="truncate text-[11.5px] text-muted">{name}</span>}
                 </span>
                 <Select
-                  aria-label={t("rilasci.certificazione.impostazioni.chiudeSpazio", { key: k || "—" })}
+                  aria-label={t("releases.certificazione.impostazioni.chiudeSpazio", { key: k || "—" })}
                   className="field py-1"
                   disabled={ro}
                   value={sp.close ? "yes" : "no"}
                   onChange={(e) => setSpace(i, { close: e.target.value === "yes" })}
                 >
-                  <option value="yes">{t("rilasci.certificazione.impostazioni.si")}</option>
-                  <option value="no">{t("rilasci.certificazione.impostazioni.no")}</option>
+                  <option value="yes">{t("releases.certificazione.impostazioni.si")}</option>
+                  <option value="no">{t("releases.certificazione.impostazioni.no")}</option>
                 </Select>
                 {!ro ? (
                   <button
                     type="button"
                     className="text-[12px] text-muted underline hover:text-danger"
-                    aria-label={t("rilasci.certificazione.impostazioni.togliSpazio", { key: k || "—" })}
+                    aria-label={t("releases.certificazione.impostazioni.togliSpazio", { key: k || "—" })}
                     onClick={() => setSpaces((l) => l.filter((_, j) => j !== i))}
                   >
-                    {t("rilasci.certificazione.impostazioni.togli")}
+                    {t("releases.certificazione.impostazioni.togli")}
                   </button>
                 ) : (
                   <span />
@@ -132,14 +132,14 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
             className="self-start text-[12.5px] text-accent underline"
             onClick={() => setSpaces((l) => [...l, { key: "", close: !close }])}
           >
-            {t("rilasci.certificazione.impostazioni.aggiungiSpazio")}
+            {t("releases.certificazione.impostazioni.aggiungiSpazio")}
           </button>
         )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="label">{t("rilasci.certificazione.impostazioni.sezioni")}</span>
-        <span className="text-[12px] text-muted">{t("rilasci.certificazione.impostazioni.sezioniAiuto")}</span>
+        <span className="label">{t("releases.certificazione.impostazioni.sezioni")}</span>
+        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.sezioniAiuto")}</span>
         <ol className="m-0 flex max-w-md list-none flex-col p-0">
           {rows.map((r, i) => {
             const name = t(SECTION_NAME[r.key]);
@@ -159,7 +159,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                     <button
                       type="button"
                       className="btn px-2 py-0.5"
-                      aria-label={t("rilasci.certificazione.impostazioni.su", { name })}
+                      aria-label={t("releases.certificazione.impostazioni.su", { name })}
                       disabled={i === 0}
                       onClick={() => setRows((l) => moveRow(l, i, -1))}
                     >
@@ -168,7 +168,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                     <button
                       type="button"
                       className="btn px-2 py-0.5"
-                      aria-label={t("rilasci.certificazione.impostazioni.giu", { name })}
+                      aria-label={t("releases.certificazione.impostazioni.giu", { name })}
                       disabled={i === rows.length - 1}
                       onClick={() => setRows((l) => moveRow(l, i, 1))}
                     >
@@ -185,11 +185,11 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
       {!ro && (
         <span className="flex items-center gap-3">
           <button className="btn btn-primary" disabled={save.isPending}>
-            {t("rilasci.certificazione.impostazioni.salva")}
+            {t("releases.certificazione.impostazioni.salva")}
           </button>
           {save.isSuccess && (
             <span role="status" className="text-[12.5px] text-ok">
-              {t("rilasci.certificazione.impostazioni.salvato")}
+              {t("releases.certificazione.impostazioni.salvato")}
             </span>
           )}
         </span>

@@ -42,7 +42,7 @@ function Fatto({ p, version, moved }: { p: ProcessProposal; version: number; mov
   const t = useT();
   return (
     <div role="status" className="border-l-2 border-accent pl-3 text-[13px]" data-testid="proposta-fatta">
-      {t("proposte.done", { label: p.label, process: p.process_name, version, count: moved })}
+      {t("proposals.done", { label: p.label, process: p.process_name, version, count: moved })}
     </div>
   );
 }
@@ -73,15 +73,15 @@ function Proposta({
       className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]"
       data-testid={`proposta-${p.key}`}
     >
-      <span className="font-semibold">{t(`proposte.${p.key}.title`, v)}</span>
-      <span className="text-muted">{t(`proposte.${p.key}.body`, v)}</span>
+      <span className="font-semibold">{t(`proposals.${p.key}.title`, v)}</span>
+      <span className="text-muted">{t(`proposals.${p.key}.body`, v)}</span>
       {p.can_enable ? (
         <>
-          <span className="text-muted">{p.ready ? t("proposte.ready", v) : t("proposte.effect", v)}</span>
+          <span className="text-muted">{p.ready ? t("proposals.ready", v) : t("proposals.effect", v)}</span>
           <div>
             <ConfirmButton
-              label={p.ready ? t("proposte.move") : t("proposte.apply")}
-              confirm={p.ready ? t("proposte.moveConfirm", v) : t("proposte.applyConfirm", v)}
+              label={p.ready ? t("proposals.move") : t("proposals.apply")}
+              confirm={p.ready ? t("proposals.moveConfirm", v) : t("proposals.applyConfirm", v)}
               pending={apply.isPending}
               onConfirm={() => apply.mutate()}
             />
@@ -90,7 +90,7 @@ function Proposta({
         </>
       ) : (
         <span className="text-muted">
-          {p.owners.length ? t("proposte.askOwner", { who: p.owners.join(", ") }) : t("proposte.ask")}
+          {p.owners.length ? t("proposals.askOwner", { who: p.owners.join(", ") }) : t("proposals.ask")}
         </span>
       )}
     </div>

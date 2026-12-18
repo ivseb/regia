@@ -44,7 +44,7 @@ export function EvidencePanel({ d }: { d: PageDetail }) {
   // «Evidenza di…» vale per i controlli e i requisiti (e finché non c'è nulla di collegato); per un progetto, un'applicazione o un rischio il
   // documento «riguarda» l'elemento: il titolo neutro non promette una prova che nessuno ha chiesto.
   const neutral = d.links.length > 0 && !d.links.some((l) => EVIDENCE_TYPES.includes(l.type));
-  const title = neutral ? t("progetti.documenti.evidence.title") : t("knowledge.evidence.title");
+  const title = neutral ? t("projects.documenti.evidence.title") : t("knowledge.evidence.title");
   const groups = [...GROUPS.map((g) => g.id), "others" as const]
     .map((id) => ({ id, items: d.links.filter((l) => groupOf(l) === id) }))
     .filter((g) => g.items.length > 0);

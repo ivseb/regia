@@ -45,14 +45,14 @@ export function useHistorySearch(scope: string, label?: string, limit = 25) {
           <input
             type="search"
             className="field max-w-xs"
-            aria-label={label || t("scala.narrow")}
-            placeholder={label || t("scala.narrow")}
+            aria-label={label || t("scale.narrow")}
+            placeholder={label || t("scale.narrow")}
             value={value}
             onChange={(e) => set({ ...filter, value: e.target.value })}
           />
         )}
         {page.controls(total, busy)}
-        {!!search && !busy && total === 0 && <span role="status">{t("scala.empty")}</span>}
+        {!!search && !busy && total === 0 && <span role="status">{t("scale.empty")}</span>}
       </div>
     ),
   };
@@ -74,11 +74,11 @@ function HistoryNav({
   if (busy && total == null)
     return (
       <span aria-live="polite" className="text-sm text-muted">
-        {t("presidio.loadingPage")}
+        {t("oversight.loadingPage")}
       </span>
     );
   if (!total || offset > last) return null;
-  const range = t("scala.range", { from: offset + 1, to: Math.min(total, offset + limit), n: total });
+  const range = t("scale.range", { from: offset + 1, to: Math.min(total, offset + limit), n: total });
   if (!last) return <span className="tabular text-xs text-muted">{range}</span>;
   return (
     <div
@@ -89,11 +89,11 @@ function HistoryNav({
     >
       {last > limit && (
         <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(0)}>
-          {t("presidio.firstPage")}
+          {t("oversight.firstPage")}
         </button>
       )}
       <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(offset - limit)}>
-        {t("scala.prev")}
+        {t("scale.prev")}
       </button>
       <span role="status" className="tabular text-muted">
         {range}
@@ -104,11 +104,11 @@ function HistoryNav({
         disabled={offset >= last || busy}
         onClick={() => change(offset + limit)}
       >
-        {t("scala.next")}
+        {t("scale.next")}
       </button>
       {last > limit && (
         <button className="btn touch-44" type="button" disabled={offset >= last || busy} onClick={() => change(last)}>
-          {t("presidio.lastPage")}
+          {t("oversight.lastPage")}
         </button>
       )}
     </div>

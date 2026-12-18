@@ -19,142 +19,142 @@ type Profile = { name: Key; next: Key; link: Key; to: string; module?: ModuleKey
 
 const PROFILES: Record<string, Profile> = {
   admin: {
-    name: "dafare.ruolo.admin.name",
-    next: "dafare.ruolo.admin.next",
-    link: "dafare.ruolo.admin.link",
+    name: "todo.ruolo.admin.name",
+    next: "todo.ruolo.admin.next",
+    link: "todo.ruolo.admin.link",
     to: "/configurazione",
   },
   demand_manager: {
-    name: "dafare.ruolo.demand.name",
-    next: "dafare.ruolo.demand.next",
-    link: "dafare.ruolo.demand.link",
+    name: "todo.ruolo.demand.name",
+    next: "todo.ruolo.demand.next",
+    link: "todo.ruolo.demand.link",
     to: "/richieste",
     module: "demand",
   },
   decider: {
-    name: "dafare.ruolo.decider.name",
-    next: "dafare.ruolo.decider.next",
-    link: "dafare.ruolo.decider.link",
+    name: "todo.ruolo.decider.name",
+    next: "todo.ruolo.decider.next",
+    link: "todo.ruolo.decider.link",
     to: "/approvazioni",
     module: "demand",
   },
   project_manager: {
-    name: "dafare.ruolo.pm.name",
-    next: "dafare.ruolo.pm.next",
-    link: "dafare.ruolo.pm.link",
+    name: "todo.ruolo.pm.name",
+    next: "todo.ruolo.pm.next",
+    link: "todo.ruolo.pm.link",
     to: "/progetti",
     module: "projects",
   },
   team: {
-    name: "dafare.ruolo.team.name",
-    next: "dafare.ruolo.team.next",
-    link: "dafare.ruolo.team.link",
+    name: "todo.ruolo.team.name",
+    next: "todo.ruolo.team.next",
+    link: "todo.ruolo.team.link",
     to: "/delivery/board",
     module: "work",
   },
   finance: {
-    name: "dafare.ruolo.finance.name",
-    next: "dafare.ruolo.finance.next",
-    link: "dafare.ruolo.finance.link",
+    name: "todo.ruolo.finance.name",
+    next: "todo.ruolo.finance.next",
+    link: "todo.ruolo.finance.link",
     to: "/finanza",
     module: "demand",
   },
   // Il nome e il passo dipendono dal posto nell'organo (bodyName, committeeNext).
   committee: {
-    name: "ondata.compiti.ruolo.committee.member",
-    next: "ondata.compiti.ruolo.committee.next.member",
-    link: "ondata.compiti.ruolo.committee.link",
+    name: "todo.tasks.ruolo.committee.member",
+    next: "todo.tasks.ruolo.committee.next.member",
+    link: "todo.tasks.ruolo.committee.link",
     to: "/governance",
     module: "demand",
   },
   risk: {
-    name: "ondata.compiti.ruolo.risk.name",
-    next: "ondata.compiti.ruolo.risk.next",
-    link: "ondata.compiti.ruolo.risk.link",
+    name: "todo.tasks.ruolo.risk.name",
+    next: "todo.tasks.ruolo.risk.next",
+    link: "todo.tasks.ruolo.risk.link",
     to: "/rischi",
     module: "grc",
   },
   compliance: {
-    name: "ondata.compiti.ruolo.compliance.name",
-    next: "ondata.compiti.ruolo.compliance.next",
-    link: "ondata.compiti.ruolo.compliance.link",
+    name: "todo.tasks.ruolo.compliance.name",
+    next: "todo.tasks.ruolo.compliance.next",
+    link: "todo.tasks.ruolo.compliance.link",
     to: "/conformita",
     module: "grc",
   },
   dpo: {
-    name: "ondata.compiti.ruolo.dpo.name",
-    next: "ondata.compiti.ruolo.dpo.next",
-    link: "ondata.compiti.ruolo.dpo.link",
+    name: "todo.tasks.ruolo.dpo.name",
+    next: "todo.tasks.ruolo.dpo.next",
+    link: "todo.tasks.ruolo.dpo.link",
     to: "/privacy",
     module: "grc",
   },
   auditor: {
-    name: "ondata.compiti.ruolo.auditor.name",
-    next: "ondata.compiti.ruolo.auditor.next",
-    link: "ondata.compiti.ruolo.auditor.link",
+    name: "todo.tasks.ruolo.auditor.name",
+    next: "todo.tasks.ruolo.auditor.next",
+    link: "todo.tasks.ruolo.auditor.link",
     to: "/audit-spazio",
     module: "grc",
   },
   architect: {
-    name: "ondata.compiti.ruolo.architect.name",
-    next: "ondata.compiti.ruolo.architect.next",
-    link: "ondata.compiti.ruolo.architect.link",
+    name: "todo.tasks.ruolo.architect.name",
+    next: "todo.tasks.ruolo.architect.next",
+    link: "todo.tasks.ruolo.architect.link",
     to: "/architettura",
     module: "architecture",
   },
   tester: {
-    name: "ondata.compiti.ruolo.tester.name",
-    next: "ondata.compiti.ruolo.tester.next",
-    link: "ondata.compiti.ruolo.tester.link",
+    name: "todo.tasks.ruolo.tester.name",
+    next: "todo.tasks.ruolo.tester.next",
+    link: "todo.tasks.ruolo.tester.link",
     to: "/test",
     module: "testing",
   },
   continuity: {
-    name: "ondata.compiti.ruolo.continuity.name",
-    next: "ondata.compiti.ruolo.continuity.next",
-    link: "ondata.compiti.ruolo.continuity.link",
+    name: "todo.tasks.ruolo.continuity.name",
+    next: "todo.tasks.ruolo.continuity.next",
+    link: "todo.tasks.ruolo.continuity.link",
     to: "/architettura/continuita",
     module: "continuity",
   },
   release: {
-    name: "dafare.ruolo.release.name",
-    next: "dafare.ruolo.release.next",
-    link: "dafare.ruolo.release.link",
+    name: "todo.ruolo.release.name",
+    next: "todo.ruolo.release.next",
+    link: "todo.ruolo.release.link",
     to: "/rilasci",
     module: "devsecops",
   },
   security: {
-    name: "ondata.compiti.ruolo.security.name",
-    next: "ondata.compiti.ruolo.security.next",
-    link: "ondata.compiti.ruolo.security.link",
+    name: "todo.tasks.ruolo.security.name",
+    next: "todo.tasks.ruolo.security.next",
+    link: "todo.tasks.ruolo.security.link",
     to: "/devsecops/vulnerabilita",
     module: "devsecops",
   },
   incident: {
-    name: "ondata.compiti.ruolo.incident.name",
-    next: "ondata.compiti.ruolo.incident.next",
-    link: "ondata.compiti.ruolo.incident.link",
+    name: "todo.tasks.ruolo.incident.name",
+    next: "todo.tasks.ruolo.incident.next",
+    link: "todo.tasks.ruolo.incident.link",
     to: "/elenco/incidenti",
     module: "grc",
   },
   knowledge: {
-    name: "ondata.compiti.ruolo.knowledge.name",
-    next: "ondata.compiti.ruolo.knowledge.next",
-    link: "ondata.compiti.ruolo.knowledge.link",
+    name: "todo.tasks.ruolo.knowledge.name",
+    next: "todo.tasks.ruolo.knowledge.next",
+    link: "todo.tasks.ruolo.knowledge.link",
     to: "/documenti",
     module: "knowledge",
   },
   assurance: {
-    name: "dafare.ruolo.assurance.name",
-    next: "dafare.ruolo.assurance.next",
-    link: "dafare.ruolo.assurance.link",
+    name: "todo.ruolo.assurance.name",
+    next: "todo.ruolo.assurance.next",
+    link: "todo.ruolo.assurance.link",
     to: "/valutazioni",
     module: "demand",
   },
   requester: {
-    name: "dafare.ruolo.requester.name",
-    next: "dafare.ruolo.requester.next",
-    link: "dafare.ruolo.requester.link",
+    name: "todo.ruolo.requester.name",
+    next: "todo.ruolo.requester.next",
+    link: "todo.ruolo.requester.link",
     to: "/richieste/nuova",
     module: "demand",
   },
@@ -162,10 +162,10 @@ const PROFILES: Record<string, Profile> = {
 
 /** Le sezioni di «Da fare» che il testo del profilo può citare («le trovi qui sotto»): solo se hanno voci. */
 const WHERE: Record<string, { count: "decisions" | "risks" | "tests" | "checks" | "meetings"; title: Key }> = {
-  decider: { count: "decisions", title: "dafare.sec.decisions" },
-  risk: { count: "risks", title: "ondata.compiti.sec.risks" },
-  tester: { count: "tests", title: "dafare.s.sec.tests" },
-  knowledge: { count: "checks", title: "dafare.s.sec.checks" },
+  decider: { count: "decisions", title: "todo.sec.decisions" },
+  risk: { count: "risks", title: "todo.tasks.sec.risks" },
+  tester: { count: "tests", title: "todo.s.sec.tests" },
+  knowledge: { count: "checks", title: "todo.s.sec.checks" },
 };
 
 /** Il nome di un profilo («Project manager»), per chi lo mostra altrove (la scelta di «Simula un utente»). */
@@ -174,9 +174,9 @@ export function profileNameKey(profile: string): Key | null {
 }
 
 const BODY_NAME: Record<BodyRole["role"], Key> = {
-  chair: "ondata.compiti.ruolo.committee.chair",
-  secretary: "ondata.compiti.ruolo.committee.secretary",
-  member: "ondata.compiti.ruolo.committee.member",
+  chair: "todo.tasks.ruolo.committee.chair",
+  secretary: "todo.tasks.ruolo.committee.secretary",
+  member: "todo.tasks.ruolo.committee.member",
 };
 /** Il nome del profilo di chi siede in un organo («Presidente di «{body}»»), per chi lo mostra altrove. */
 export function bodyNameKey(role: BodyRole["role"]): Key {
@@ -184,9 +184,9 @@ export function bodyNameKey(role: BodyRole["role"]): Key {
 }
 
 const BODY_NEXT: Record<BodyRole["role"], Key> = {
-  chair: "ondata.compiti.ruolo.committee.next.chair",
-  secretary: "ondata.compiti.ruolo.committee.next.secretary",
-  member: "ondata.compiti.ruolo.committee.next.member",
+  chair: "todo.tasks.ruolo.committee.next.chair",
+  secretary: "todo.tasks.ruolo.committee.next.secretary",
+  member: "todo.tasks.ruolo.committee.next.member",
 };
 
 /** Scelta ricordata per persona; di partenza è chiuso, il primo schermo resta alle cose da fare. */
@@ -238,7 +238,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
   // «Segretario del Comitato investimenti», più organi separati.
   const nameOf = (p: string) =>
     p === "team" && data.teams.length > 0
-      ? t("dafare.ruolo.team.named", { teams: data.teams.join(", ") })
+      ? t("todo.ruolo.team.named", { teams: data.teams.join(", ") })
       : p === "committee"
         ? fmt.format(bodies.map((b) => t(BODY_NAME[b.role] ?? BODY_NAME.member, { body: b.name })))
         : t(PROFILES[p].name);
@@ -250,10 +250,10 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
     const w =
       p === "committee"
         ? bodies[0]?.role !== "member"
-          ? { count: "meetings" as const, title: "ondata.compiti.sec.meetings" as Key }
+          ? { count: "meetings" as const, title: "todo.tasks.sec.meetings" as Key }
           : undefined
         : WHERE[p];
-    return w && (todo?.counts[w.count] ?? 0) > 0 ? t("dafare.fermi.where", { section: t(w.title) }) : "";
+    return w && (todo?.counts[w.count] ?? 0) > 0 ? t("todo.fermi.where", { section: t(w.title) }) : "";
   };
   const names = fmt.format(list.map(nameOf));
   const box =
@@ -265,16 +265,14 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
         className="touch-44 flex max-w-full min-w-0 shrink-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
         onClick={() => setOpen(true)}
       >
-        <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
-          {t("accordatura.c.dafare.sei", { roles: names })}
-        </span>
-        <span className="shrink-0 text-[13px] text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
+        <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{t("todo.hints.sei", { roles: names })}</span>
+        <span className="shrink-0 text-[13px] text-accent underline">{t("todo.hints.mostra")}</span>
       </button>
     ) : (
       <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 bg-sel/60 px-3 py-2.5">
         <div className="flex items-start justify-between gap-3">
           <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
-            {list.length > 0 ? t("dafare.ruolo.title", { roles: names }) : t("dafare.ruolo.noneTitle")}
+            {list.length > 0 ? t("todo.ruolo.title", { roles: names }) : t("todo.ruolo.noneTitle")}
           </h2>
           {list.length > 0 && (
             <button
@@ -283,7 +281,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
               className="touch-44 shrink-0 text-[13px] text-accent underline md:min-h-0"
               onClick={() => setOpen(false)}
             >
-              {t("accordatura.c.dafare.nascondi")}
+              {t("todo.hints.nascondi")}
             </button>
           )}
         </div>
@@ -304,16 +302,16 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[13px]">{t("dafare.ruolo.none")}</p>
+          <p className="m-0 text-[13px]">{t("todo.ruolo.none")}</p>
         )}
         <p className="m-0 text-[12.5px] text-muted">
-          {t("dafare.ruolo.tour")}{" "}
+          {t("todo.ruolo.tour")}{" "}
           <button
             type="button"
             className="touch-44 inline-flex items-center text-accent underline md:min-h-0"
             onClick={() => startVisita()}
           >
-            {t("visita.start")}
+            {t("tour.start")}
           </button>
         </p>
       </section>

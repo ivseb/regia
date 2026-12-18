@@ -39,17 +39,17 @@ export function MeetingActions({
     <div className="flex flex-wrap gap-2">
       {m.status === "planned" && (
         <button className="btn btn-primary" disabled={pending} onClick={convene}>
-          {t("lavoro.governance.convene")}
+          {t("work.governance.convene")}
         </button>
       )}
       <button className={`btn ${m.status === "convened" ? "btn-primary" : ""}`} onClick={() => setMode("start")}>
-        {t("comitati.seduta.inizia")}
+        {t("committees.seduta.inizia")}
       </button>
       <button className="btn" onClick={() => setMode("edit")}>
-        {t("comitati.seduta.modifica")}
+        {t("committees.seduta.modifica")}
       </button>
       <button className="btn" onClick={() => setMode("cancel")}>
-        {t("comitati.seduta.annulla")}
+        {t("committees.seduta.annulla")}
       </button>
     </div>
   );
@@ -97,15 +97,15 @@ export function SedutaPannello({
     return (
       <form
         className="grid max-w-3xl grid-cols-1 gap-3 border-l-2 border-accent pl-3 md:grid-cols-2"
-        aria-label={t("comitati.seduta.modificaTitolo")}
+        aria-label={t("committees.seduta.modificaTitolo")}
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{t("comitati.seduta.modificaAiuto")}</p>
+        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{t("committees.seduta.modificaAiuto")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.form.when")}</span>
+          <span className="label">{t("work.governance.form.when")}</span>
           <input
             className="field"
             type="datetime-local"
@@ -115,15 +115,15 @@ export function SedutaPannello({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.form.title")}</span>
+          <span className="label">{t("work.governance.form.title")}</span>
           <input className="field" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.form.location")}</span>
+          <span className="label">{t("work.governance.form.location")}</span>
           <input className="field" value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.form.link")}</span>
+          <span className="label">{t("work.governance.form.link")}</span>
           <input
             className="field"
             type="url"
@@ -134,10 +134,10 @@ export function SedutaPannello({
         </label>
         <div className="flex flex-wrap gap-2 md:col-span-2">
           <button className="btn btn-primary" disabled={save.isPending || !when}>
-            {t("comitati.seduta.salva")}
+            {t("committees.seduta.salva")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
-            {t("comitati.seduta.lascia")}
+            {t("committees.seduta.lascia")}
           </button>
         </div>
         <div className="md:col-span-2">
@@ -153,23 +153,23 @@ export function SedutaPannello({
       <div
         className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-3 ${offDay ? "border-flag" : "border-accent"}`}
         role="group"
-        aria-label={t("comitati.seduta.inizia")}
+        aria-label={t("committees.seduta.inizia")}
       >
-        <p className="m-0">{t("comitati.seduta.iniziaDomanda")}</p>
+        <p className="m-0">{t("committees.seduta.iniziaDomanda")}</p>
         {offDay && (
           <p className="m-0 font-semibold" data-testid="seduta-fuori-data">
-            {t("ondata2.a.seduta.fuoriData", {
+            {t("committees.meetingActions.fuoriData", {
               date: fmtDate(m.scheduled_at, { weekday: "long", day: "numeric", month: "long" }),
             })}
           </p>
         )}
-        {sits && <p className="m-0 text-[12.5px] text-muted">{t("ondata2.a.seduta.presente")}</p>}
+        {sits && <p className="m-0 text-[12.5px] text-muted">{t("committees.meetingActions.presente")}</p>}
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={start.isPending} onClick={() => start.mutate()}>
-            {offDay ? t("ondata2.a.seduta.iniziaComunque") : t("comitati.seduta.iniziaConferma")}
+            {offDay ? t("committees.meetingActions.iniziaComunque") : t("committees.seduta.iniziaConferma")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
-            {t("comitati.seduta.nonOra")}
+            {t("committees.seduta.nonOra")}
           </button>
         </div>
         <ErrorNote error={start.error} />
@@ -180,15 +180,15 @@ export function SedutaPannello({
     return (
       <form
         className="flex max-w-2xl flex-col gap-2 border-l-2 border-danger pl-3"
-        aria-label={t("comitati.seduta.annullaConferma")}
+        aria-label={t("committees.seduta.annullaConferma")}
         onSubmit={(e) => {
           e.preventDefault();
           cancel.mutate();
         }}
       >
-        <p className="m-0">{t("comitati.seduta.annullaDomanda")}</p>
+        <p className="m-0">{t("committees.seduta.annullaDomanda")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("comitati.seduta.annullaPerche")}</span>
+          <span className="label">{t("committees.seduta.annullaPerche")}</span>
           <textarea
             className="field min-h-14"
             required
@@ -196,14 +196,14 @@ export function SedutaPannello({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <span className="text-[12px] text-muted">{t("comitati.seduta.annullaAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("committees.seduta.annullaAiuto")}</span>
         </label>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-danger" disabled={cancel.isPending || reason.trim() === ""}>
-            {t("comitati.seduta.annullaConferma")}
+            {t("committees.seduta.annullaConferma")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
-            {t("comitati.seduta.nonAnnullare")}
+            {t("committees.seduta.nonAnnullare")}
           </button>
         </div>
         <ErrorNote error={cancel.error} />
@@ -218,7 +218,7 @@ export function SedutaAnnullata({ m }: { m: MeetingMore }) {
   if (!m.cancel_reason) return null;
   return (
     <p className="m-0 max-w-2xl text-[13px] break-words">
-      {t("comitati.seduta.annullata", {
+      {t("committees.seduta.annullata", {
         when: m.cancelled_at ? fmtDate(m.cancelled_at) : "—",
         by: m.cancelled_by ?? "—",
         reason: m.cancel_reason,

@@ -44,7 +44,7 @@ export const actionFits = (kind: string, typeKey: string | undefined): boolean =
 };
 /** Il nome dell'azione nel menu. */
 export const actionTypeKey = (kind: string): Key =>
-  isNewKind(kind) ? (`regole.tipo.${kind}` as Key) : (`configurazione.regole.tipo.${kind}` as Key);
+  isNewKind(kind) ? (`rules.tipo.${kind}` as Key) : (`settings.regole.tipo.${kind}` as Key);
 const isNewKind = (kind: string) =>
   kind === "create_project" || kind === "set_linked_phase" || kind === "register_in_portfolio";
 
@@ -163,19 +163,19 @@ export const isTimed = (on: string) => {
 };
 
 export const WEEKDAYS = [
-  "configurazione.regole.giorno.1",
-  "configurazione.regole.giorno.2",
-  "configurazione.regole.giorno.3",
-  "configurazione.regole.giorno.4",
-  "configurazione.regole.giorno.5",
-  "configurazione.regole.giorno.6",
-  "configurazione.regole.giorno.7",
+  "settings.regole.giorno.1",
+  "settings.regole.giorno.2",
+  "settings.regole.giorno.3",
+  "settings.regole.giorno.4",
+  "settings.regole.giorno.5",
+  "settings.regole.giorno.6",
+  "settings.regole.giorno.7",
 ] as const;
 
 /** Nome di un campo del tipo («titolo» è il titolo dell'elemento). */
 export function fieldName(t: T, key: string | undefined, names: Names = {}): string {
-  if (!key) return t("configurazione.regole.chi.nessuno");
-  if (key === "titolo") return t("configurazione.regole.campoTitolo");
+  if (!key) return t("settings.regole.chi.nessuno");
+  if (key === "titolo") return t("settings.regole.campoTitolo");
   return names.fields?.find((f) => f.key === key)?.name ?? key;
 }
 
@@ -208,33 +208,33 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
   const ev = parseEvent(on);
   switch (ev.kind) {
     case "create":
-      return t("configurazione.regole.evento.create");
+      return t("settings.regole.evento.create");
     case "enter":
-      return t("configurazione.regole.evento.enter", { phase: ev.phase });
+      return t("settings.regole.evento.enter", { phase: ev.phase });
     case "exit":
-      return t("configurazione.regole.evento.exit", { phase: ev.phase });
+      return t("settings.regole.evento.exit", { phase: ev.phase });
     case "change":
-      return t("configurazione.regole.evento.change", { field: fieldName(t, ev.field, names) });
+      return t("settings.regole.evento.change", { field: fieldName(t, ev.field, names) });
     case "review":
       return ev.review === "*"
-        ? t("configurazione.regole.evento.valutazioneQualsiasi")
-        : t("configurazione.regole.evento.valutazione", {
+        ? t("settings.regole.evento.valutazioneQualsiasi")
+        : t("settings.regole.evento.valutazione", {
             review: names.reviewTypes?.find((x) => x.key === ev.review)?.name ?? ev.review,
           });
     case "at": {
       const date = dateName(t, ev.date, names);
-      if (ev.offset < 0) return t("configurazione.regole.evento.atPrima", { count: -ev.offset, date });
-      if (ev.offset > 0) return t("configurazione.regole.evento.atDopo", { count: ev.offset, date });
-      return t("configurazione.regole.evento.atGiorno", { date });
+      if (ev.offset < 0) return t("settings.regole.evento.atPrima", { count: -ev.offset, date });
+      if (ev.offset > 0) return t("settings.regole.evento.atDopo", { count: ev.offset, date });
+      return t("settings.regole.evento.atGiorno", { date });
     }
     case "every":
       return ev.weekday
-        ? t("configurazione.regole.evento.everyWeek", { day: t(WEEKDAYS[ev.weekday - 1]) })
-        : t("configurazione.regole.evento.everyDay");
+        ? t("settings.regole.evento.everyWeek", { day: t(WEEKDAYS[ev.weekday - 1]) })
+        : t("settings.regole.evento.everyDay");
     case "linked":
-      return t(`regole.evento.collegato.${ev.mode}`, { value: linkedValueName(t, ev) });
+      return t(`rules.evento.collegato.${ev.mode}`, { value: linkedValueName(t, ev) });
   }
-  return ev.raw.trim() || t("configurazione.regole.chi.nessuno");
+  return ev.raw.trim() || t("settings.regole.chi.nessuno");
 }
 
 /**
@@ -250,7 +250,7 @@ export function changeFacts(t: T, on: string, facts: FactInfo[], names: Names = 
   if (!base) out.push({ key: ev.field, name, kind: "text", source: ev.field === "titolo" ? "base" : "campo" });
   out.push({
     key: `prima.${ev.field}`,
-    name: t("configurazione.regole.evento.prima", { name }),
+    name: t("settings.regole.evento.prima", { name }),
     kind: base?.kind ?? "text",
     values: base?.values,
     source: base?.source ?? "campo",
@@ -271,97 +271,95 @@ function excerpt(s: string | undefined, n = 60): string {
 /** I destinatari di una notifica in parole: «il gruppo «X» e chi segue l'elemento». */
 function recipients(t: T, a: RuleAction, names: Names): string {
   const parts: string[] = [];
-  if (a.member) parts.push(t("configurazione.regole.chi.membro"));
-  if (a.group) parts.push(t("configurazione.regole.chi.gruppo", { name: a.group }));
-  if (a.role) parts.push(t("configurazione.regole.chi.ruolo", { role: nameOf(names.roles, a.role, "") }));
-  if (a.params?.followers === "true") parts.push(t("configurazione.regole.chi.seguaci"));
-  if (!parts.length) return t("configurazione.regole.chi.nessuno");
+  if (a.member) parts.push(t("settings.regole.chi.membro"));
+  if (a.group) parts.push(t("settings.regole.chi.gruppo", { name: a.group }));
+  if (a.role) parts.push(t("settings.regole.chi.ruolo", { role: nameOf(names.roles, a.role, "") }));
+  if (a.params?.followers === "true") parts.push(t("settings.regole.chi.seguaci"));
+  if (!parts.length) return t("settings.regole.chi.nessuno");
   if (parts.length === 1) return parts[0];
-  return t("configurazione.regole.chi.elenco", { first: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
+  return t("settings.regole.chi.elenco", { first: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
 }
 
 /** Un'azione in parole: «apri la valutazione «Sicurezza»», «imposta «Priorità» a «alta»». */
 export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names = {}): string {
   const when = a.when ? describeCondition(a.when) : "";
-  const none = t("configurazione.regole.chi.nessuno");
+  const none = t("settings.regole.chi.nessuno");
   const p = a.params ?? {};
   switch (a.kind) {
     case "open_review": {
       const rt = refs.reviewTypes.find((x) => x.key === a.ref);
       const name = rt?.name ?? (a.ref || none);
       if (when && rt?.scope === "work_package")
-        return t("valutazioni.progetto.regole.open_reviewWp", { name, condition: when });
+        return t("assessments.progetto.regole.open_reviewWp", { name, condition: when });
       return when
-        ? t("configurazione.regole.azione.open_reviewImpatti", { name, condition: when })
-        : t("configurazione.regole.azione.open_review", { name });
+        ? t("settings.regole.azione.open_reviewImpatti", { name, condition: when })
+        : t("settings.regole.azione.open_review", { name });
     }
     case "apply_baseline": {
       const name = refs.catalogs.find((x) => x.key === a.ref)?.name ?? (a.ref || none);
       return when
-        ? t("configurazione.regole.azione.apply_baselineImpatti", { name, condition: when })
-        : t("configurazione.regole.azione.apply_baseline", { name });
+        ? t("settings.regole.azione.apply_baselineImpatti", { name, condition: when })
+        : t("settings.regole.azione.apply_baseline", { name });
     }
     case "assign_role": {
       const role = names.roles?.find((r) => r.key === a.role)?.name ?? (a.role || none);
       const who = a.group
-        ? t("configurazione.regole.chi.gruppo", { name: a.group })
+        ? t("settings.regole.chi.gruppo", { name: a.group })
         : a.member
-          ? t("configurazione.regole.chi.membro")
+          ? t("settings.regole.chi.membro")
           : none;
-      return t("configurazione.regole.azione.assign_role", { role, who });
+      return t("settings.regole.azione.assign_role", { role, who });
     }
     case "set_field": {
       const field = fieldName(t, p.field, names);
-      if (p.mode === "clear") return t("configurazione.regole.azione.set_fieldSvuota", { field });
+      if (p.mode === "clear") return t("settings.regole.azione.set_fieldSvuota", { field });
       if (p.mode === "today") {
         const days = Number.parseInt(p.days ?? "", 10) || 0;
-        if (days > 0) return t("configurazione.regole.azione.set_fieldOggiPiu", { field, count: days });
-        if (days < 0) return t("configurazione.regole.azione.set_fieldOggiMeno", { field, count: -days });
-        return t("configurazione.regole.azione.set_fieldOggi", { field });
+        if (days > 0) return t("settings.regole.azione.set_fieldOggiPiu", { field, count: days });
+        if (days < 0) return t("settings.regole.azione.set_fieldOggiMeno", { field, count: -days });
+        return t("settings.regole.azione.set_fieldOggi", { field });
       }
-      return t("configurazione.regole.azione.set_field", { field, value: excerpt(p.value) });
+      return t("settings.regole.azione.set_field", { field, value: excerpt(p.value) });
     }
     case "notify":
-      return t("configurazione.regole.azione.notify", { who: recipients(t, a, names), message: excerpt(p.message) });
+      return t("settings.regole.azione.notify", { who: recipients(t, a, names), message: excerpt(p.message) });
     case "add_comment":
-      return t("configurazione.regole.azione.add_comment", { text: excerpt(p.text) });
+      return t("settings.regole.azione.add_comment", { text: excerpt(p.text) });
     case "create_linked": {
       const args = {
         type: nameOf(names.types, p.type, none),
         title: excerpt(p.title),
         relation: nameOf(names.relations, p.relation, none),
         where: p.space
-          ? " " + t("configurazione.regole.azione.nelloSpazio", { space: nameOf(names.spaces, p.space, none) })
+          ? " " + t("settings.regole.azione.nelloSpazio", { space: nameOf(names.spaces, p.space, none) })
           : "",
       };
       return t(
-        p.direction === "in"
-          ? "configurazione.regole.azione.create_linkedIn"
-          : "configurazione.regole.azione.create_linked",
+        p.direction === "in" ? "settings.regole.azione.create_linkedIn" : "settings.regole.azione.create_linked",
         args,
       );
     }
     case "webhook":
-      return t("configurazione.regole.azione.webhook", { name: p.webhook || none });
+      return t("settings.regole.azione.webhook", { name: p.webhook || none });
     case "create_project":
-      return t("regole.azione.create_project");
+      return t("rules.azione.create_project");
     case "register_in_portfolio":
-      return t("regole.azione.register_in_portfolio");
+      return t("rules.azione.register_in_portfolio");
     case "set_linked_phase":
       return t(
         p.phase?.startsWith("significato:")
-          ? "regole.azione.set_linked_phaseSignificato"
-          : "regole.azione.set_linked_phase",
+          ? "rules.azione.set_linked_phaseSignificato"
+          : "rules.azione.set_linked_phase",
         { phase: p.phase ? phaseRefName(t, p.phase) : none },
       );
     case "set_phase": {
       const phase = p.phase || none;
       return p.comment?.trim()
-        ? t("configurazione.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) })
-        : t("configurazione.regole.azione.set_phase", { phase });
+        ? t("settings.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) })
+        : t("settings.regole.azione.set_phase", { phase });
     }
   }
-  return t("configurazione.regole.azione.altra", {
+  return t("settings.regole.azione.altra", {
     name: (names.schemas?.find((s) => s.kind === a.kind)?.name ?? a.kind).toLowerCase(),
   });
 }
@@ -377,12 +375,12 @@ export function ruleSentence(
   const event = eventPhrase(t, r.on, names);
   const actions = r.actions.length
     ? r.actions.map((a) => actionPhrase(t, a, refs, names)).join(", ")
-    : t("configurazione.regole.nessunaAzione");
+    : t("settings.regole.nessunaAzione");
   let facts = names.facts;
   if (ev.kind === "change")
     facts = {
       ...facts,
-      [`prima.${ev.field}`]: t("configurazione.regole.evento.prima", {
+      [`prima.${ev.field}`]: t("settings.regole.evento.prima", {
         name: facts?.[ev.field] ?? fieldName(t, ev.field, names),
       }),
     };
@@ -390,10 +388,10 @@ export function ruleSentence(
   if (ev.kind === "every") {
     const Event = event.charAt(0).toUpperCase() + event.slice(1);
     return when
-      ? t("configurazione.regole.frasePeriodicaSe", { event: Event, condition: when, actions })
-      : t("configurazione.regole.frasePeriodica", { event: Event, actions });
+      ? t("settings.regole.frasePeriodicaSe", { event: Event, condition: when, actions })
+      : t("settings.regole.frasePeriodica", { event: Event, actions });
   }
   return when
-    ? t("configurazione.regole.fraseSe", { event, condition: when, actions })
-    : t("configurazione.regole.frase", { event, actions });
+    ? t("settings.regole.fraseSe", { event, condition: when, actions })
+    : t("settings.regole.frase", { event, actions });
 }

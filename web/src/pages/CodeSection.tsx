@@ -29,24 +29,24 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
             ›
           </span>
           <ModuleChip module="devsecops" size="sm" className="mr-1.5 align-middle" />
-          {t("lavoro.codice.titolo")}
+          {t("work.codice.titolo")}
         </span>
         <span className="font-mono text-[11.5px] text-muted tabular">
-          {t("lavoro.codice.commit", { n: data.commits.length })}
+          {t("work.codice.commit", { n: data.commits.length })}
         </span>
       </summary>
       <div className="flex flex-col gap-2 pt-2">
         <p className="m-0 text-[13px] text-muted">
           {rel
             ? rel.lead_days < 1
-              ? t("lavoro.codice.rilasciatoOggi", { versione: rel.version, data: date(rel.at) })
-              : t("lavoro.codice.rilasciato", { versione: rel.version, data: date(rel.at), giorni: days })
-            : t("lavoro.codice.nonRilasciato")}
+              ? t("work.codice.rilasciatoOggi", { versione: rel.version, data: date(rel.at) })
+              : t("work.codice.rilasciato", { versione: rel.version, data: date(rel.at), giorni: days })
+            : t("work.codice.nonRilasciato")}
           {rel?.release_id && (
             <>
               {" "}
               <Link to="/rilasci/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
-                {t("rilasci.apri_rilascio")}
+                {t("releases.apri_rilascio")}
               </Link>
             </>
           )}
@@ -61,7 +61,7 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-mono text-[12px]"
-                    aria-label={t("lavoro.codice.apri", { sha: c.sha.slice(0, 7) })}
+                    aria-label={t("work.codice.apri", { sha: c.sha.slice(0, 7) })}
                   >
                     {c.sha.slice(0, 7)}
                   </a>
@@ -70,7 +70,7 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
                 )}
                 {c.source === "pull_request" && c.pr_number != null && (
                   <span className="font-mono text-[11.5px] text-muted">
-                    {t("lavoro.codice.pullRequest", { n: c.pr_number })}
+                    {t("work.codice.pullRequest", { n: c.pr_number })}
                   </span>
                 )}
               </div>

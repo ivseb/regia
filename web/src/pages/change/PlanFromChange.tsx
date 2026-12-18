@@ -15,11 +15,11 @@ import type { Key } from "../../i18n/core";
 import { ManualNote } from "../PlannedRelease";
 
 const STATUS_TEXT: Record<ReleaseStatus, Key> = {
-  planned: "ondata.rilasci.stato.planned",
-  published: "ambienti.pubblicata.stato",
-  released: "ondata.rilasci.stato.released",
-  production: "ondata.rilasci.stato.production",
-  cancelled: "ondata.rilasci.stato.cancelled",
+  planned: "releases.manage.stato.planned",
+  published: "environments.pubblicata.stato",
+  released: "releases.manage.stato.released",
+  production: "releases.manage.stato.production",
+  cancelled: "releases.manage.stato.cancelled",
 };
 
 /** I rilasci del change (pianificati o arrivati) e «Pianifica il rilascio». */
@@ -78,7 +78,7 @@ function PlanRow({ r }: { r: ReleaseRow }) {
       </span>
       <span className={r.status === "planned" ? "text-accent" : "text-muted"}>{t(STATUS_TEXT[r.status])}</span>
       <span className="tabular text-muted">
-        {r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : ""}
+        {r.at ? date(r.at) : r.planned_for ? t("releases.manage.previsto", { data: date(r.planned_for) }) : ""}
       </span>
       {r.manual && (
         <ManualNote m={r.manual} className="basis-full text-[12px] text-flag" testId="change-rilascio-a-mano" />
@@ -127,11 +127,11 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
       }}
     >
       {c.scope?.revision && !c.scope.review && (c.authorization || c.state === "In autorizzazione") ? (
-        <p className="m-0 text-flag text-sm sm:col-span-2">{t("scala.scope.warn")}</p>
+        <p className="m-0 text-flag text-sm sm:col-span-2">{t("scale.scope.warn")}</p>
       ) : null}
       <p className="m-0 text-[12.5px] text-muted sm:col-span-2">{t("change.pianifica.aiuto", { numero: c.number })}</p>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("ondata.rilasci.piano.applicazione")}</span>
+        <span className="label">{t("releases.manage.piano.applicazione")}</span>
         <Select
           className="field"
           value={choice}
@@ -154,26 +154,26 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
             kind="application"
             value={other}
             onChange={setOther}
-            placeholder={t("ondata.rilasci.piano.cerca_applicazione")}
+            placeholder={t("releases.manage.piano.cerca_applicazione")}
           />
         </label>
       ) : (
         <span className="hidden sm:block" />
       )}
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("ondata.rilasci.piano.versione")}</span>
+        <span className="label">{t("releases.manage.piano.versione")}</span>
         <input
           className="field"
           required
           maxLength={200}
           value={version}
           onChange={(e) => setVersion(e.target.value)}
-          placeholder={t("ondata.rilasci.piano.versione_esempio")}
+          placeholder={t("releases.manage.piano.versione_esempio")}
           data-testid="pianifica-versione"
         />
       </label>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("ondata.rilasci.piano.data")}</span>
+        <span className="label">{t("releases.manage.piano.data")}</span>
         <input
           className="field"
           type="date"
@@ -183,9 +183,9 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
         />
       </label>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
+        <span className="label">{t("releases.manage.piano.ambiente")}</span>
         <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
-          <option value="">{t("ondata.rilasci.piano.ambiente_produzione")}</option>
+          <option value="">{t("releases.manage.piano.ambiente_produzione")}</option>
           {environments.map((e) => (
             <option key={e} value={e}>
               {nomeAmbiente(e)}
@@ -199,10 +199,10 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
           disabled={plan.isPending || !version.trim() || !app}
           data-testid="conferma-pianifica-dal-change"
         >
-          {plan.isPending ? t("ondata.rilasci.piano.in_corso") : t("ondata.rilasci.piano.conferma")}
+          {plan.isPending ? t("releases.manage.piano.in_corso") : t("releases.manage.piano.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("selettori.annulla")}
+          {t("selectors.annulla")}
         </button>
       </div>
       <div className="sm:col-span-2">

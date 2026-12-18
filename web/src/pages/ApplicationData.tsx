@@ -48,13 +48,13 @@ export function toggleKind(kinds: readonly string[], k: DataKind, on: boolean): 
   return [...cur.filter((x) => x !== "nessuno"), k];
 }
 
-export const kindLabel = (k: string) => tr(`applicazione.data.${k}` as Key);
+export const kindLabel = (k: string) => tr(`application.data.${k}` as Key);
 
 /** Il valore da mostrare: i nomi dei tipi; un testo libero di prima con l'invito a rivederlo. */
 export function dataText(app: Pick<Application, "data_classification" | "data_kinds" | "data_guided">): string {
   const raw = app.data_classification?.trim() ?? "";
-  if (!raw) return tr("applicazione.dataNone");
-  if (app.data_guided === false) return tr("applicazione.dataToReview", { value: raw });
+  if (!raw) return tr("application.dataNone");
+  if (app.data_guided === false) return tr("application.dataToReview", { value: raw });
   const kinds = app.data_kinds ?? parseKinds(raw);
   return kinds.map(kindLabel).join(", ") || raw;
 }
@@ -79,8 +79,8 @@ export function DataKindsPicker({
       disabled={disabled}
       data-testid="dati-applicazione"
     >
-      <legend className="label mb-1 p-0">{t("applicazione.data.legend")}</legend>
-      {!compact && <p className="m-0 mb-1 text-[12.5px] text-muted">{t("applicazione.data.hint")}</p>}
+      <legend className="label mb-1 p-0">{t("application.data.legend")}</legend>
+      {!compact && <p className="m-0 mb-1 text-[12.5px] text-muted">{t("application.data.hint")}</p>}
       <div className={compact ? "flex flex-wrap gap-x-4 gap-y-1" : "grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2"}>
         {KIND_BOXES.map((k) => (
           <label key={k} className="flex items-baseline gap-2 text-[13px]">
@@ -91,7 +91,7 @@ export function DataKindsPicker({
             />
             <span>
               <span className="font-medium">{kindLabel(k)}</span>
-              {!compact && <span className="text-muted"> · {t(`applicazione.data.${k}.hint` as Key)}</span>}
+              {!compact && <span className="text-muted"> · {t(`application.data.${k}.hint` as Key)}</span>}
             </span>
           </label>
         ))}
@@ -104,8 +104,8 @@ export function DataKindsPicker({
             onChange={(e) => onChange(joinKinds(toggleKind(kinds, "aziendali", e.target.checked)))}
           />
           <span>
-            <span className="font-medium">{t("applicazione.data.aziendali.box")}</span>
-            {!compact && <span className="text-muted"> · {t("applicazione.data.aziendali.hint")}</span>}
+            <span className="font-medium">{t("application.data.aziendali.box")}</span>
+            {!compact && <span className="text-muted"> · {t("application.data.aziendali.hint")}</span>}
           </span>
         </label>
       )}

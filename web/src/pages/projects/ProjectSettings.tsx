@@ -24,7 +24,7 @@ export function ProjectSettingsPage() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("progetti.voci.settings.path")} title={t("progetti.voci.settings.title")} />
+      <PageHeader path={t("projects.voci.settings.path")} title={t("projects.voci.settings.title")} />
       <div className="flex max-w-4xl flex-col gap-8 px-4 pb-12 md:px-7">
         <SettingsForm />
       </div>
@@ -69,10 +69,10 @@ export function SettingsForm() {
   };
   const free = s.available_roles.filter((a) => !s.roles.some((r) => r.key === a.key));
   return (
-    <section className="flex flex-col gap-6" aria-label={t("progetti.voci.settings.title")}>
+    <section className="flex flex-col gap-6" aria-label={t("projects.voci.settings.title")}>
       <div className="flex flex-wrap gap-6">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.voci.settings.templateLabel")}</span>
+          <span className="label">{t("projects.voci.settings.templateLabel")}</span>
           <Select
             className="field"
             disabled={ro}
@@ -86,13 +86,13 @@ export function SettingsForm() {
             ))}
             {TEMPLATES.map((m) => (
               <option key={m} value={m}>
-                {t(`progetti.voci.settings.template.${m}`)}
+                {t(`projects.voci.settings.template.${m}`)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.voci.settings.methodLabel")}</span>
+          <span className="label">{t("projects.voci.settings.methodLabel")}</span>
           <Select
             className="field"
             disabled={ro}
@@ -101,27 +101,27 @@ export function SettingsForm() {
           >
             {METHODS.map((m) => (
               <option key={m} value={m}>
-                {t(`progetti.voci.settings.method.${m}`)}
+                {t(`projects.voci.settings.method.${m}`)}
               </option>
             ))}
           </Select>
         </label>
       </div>
       <Switch
-        label={t("progetti.voci.settings.autoFromRequest")}
-        help={t("progetti.voci.settings.autoFromRequestHelp")}
+        label={t("projects.voci.settings.autoFromRequest")}
+        help={t("projects.voci.settings.autoFromRequestHelp")}
         disabled={ro}
         on={s.auto_from_request}
         onChange={(v) => setS({ ...s, auto_from_request: v })}
       />
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="p-0">
-          <SectionTitle>{t("progetti.baseline.settings.title")}</SectionTitle>
+          <SectionTitle>{t("projects.baseline.settings.title")}</SectionTitle>
         </legend>
-        <p className="m-0 text-[12px] text-muted">{t("progetti.baseline.settings.help")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("projects.baseline.settings.help")}</p>
         <div className="flex flex-wrap gap-6">
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.baseline.settings.days")}</span>
+            <span className="label">{t("projects.baseline.settings.days")}</span>
             <input
               type="number"
               min={0}
@@ -134,7 +134,7 @@ export function SettingsForm() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.baseline.settings.budget")}</span>
+            <span className="label">{t("projects.baseline.settings.budget")}</span>
             <input
               type="number"
               min={0}
@@ -149,24 +149,24 @@ export function SettingsForm() {
         </div>
       </fieldset>
       <Switch
-        label={t("progetti.tranche.setting.label")}
-        help={t("progetti.tranche.setting.help")}
+        label={t("projects.tranche.setting.label")}
+        help={t("projects.tranche.setting.help")}
         disabled={ro}
         on={s.budget_tranches}
         onChange={(v) => setS({ ...s, budget_tranches: v })}
       />
       <Switch
-        label={t("progetti.voci.settings.programs")}
-        help={t("progetti.voci.settings.programsHelp")}
+        label={t("projects.voci.settings.programs")}
+        help={t("projects.voci.settings.programsHelp")}
         disabled={ro}
         on={s.programs_enabled}
         onChange={(v) => setS({ ...s, programs_enabled: v })}
       />
 
       <div className="flex flex-col gap-2">
-        <SectionTitle>{t("progetti.voci.settings.roles")}</SectionTitle>
-        <p className="m-0 text-[12px] text-muted">{t("progetti.voci.settings.rolesHelp")}</p>
-        {s.roles.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.settings.noRoles")}</p>}
+        <SectionTitle>{t("projects.voci.settings.roles")}</SectionTitle>
+        <p className="m-0 text-[12px] text-muted">{t("projects.voci.settings.rolesHelp")}</p>
+        {s.roles.length === 0 && <p className="m-0 text-muted">{t("projects.voci.settings.noRoles")}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {s.roles.map((r, i) => (
             <li key={r.key} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-hair py-2">
@@ -179,7 +179,7 @@ export function SettingsForm() {
                   checked={r.required}
                   onChange={(e) => setRole(i, { required: e.target.checked })}
                 />
-                {t("progetti.voci.settings.required")}
+                {t("projects.voci.settings.required")}
               </label>
               <label className="flex items-center gap-1.5">
                 <input
@@ -189,7 +189,7 @@ export function SettingsForm() {
                   checked={r.inherit_from_request}
                   onChange={(e) => setRole(i, { inherit_from_request: e.target.checked })}
                 />
-                {t("progetti.voci.settings.inherit")}
+                {t("projects.voci.settings.inherit")}
               </label>
               {!ro && (
                 <span className="flex gap-1">
@@ -197,7 +197,7 @@ export function SettingsForm() {
                     type="button"
                     className="btn btn-quiet touch-44"
                     disabled={i === 0}
-                    aria-label={t("progetti.voci.settings.up", { name: r.name })}
+                    aria-label={t("projects.voci.settings.up", { name: r.name })}
                     onClick={() => move(i, -1)}
                   >
                     ↑
@@ -206,7 +206,7 @@ export function SettingsForm() {
                     type="button"
                     className="btn btn-quiet touch-44"
                     disabled={i === s.roles.length - 1}
-                    aria-label={t("progetti.voci.settings.down", { name: r.name })}
+                    aria-label={t("projects.voci.settings.down", { name: r.name })}
                     onClick={() => move(i, 1)}
                   >
                     ↓
@@ -214,7 +214,7 @@ export function SettingsForm() {
                   <button
                     type="button"
                     className="btn btn-quiet touch-44"
-                    aria-label={t("progetti.voci.settings.remove", { name: r.name })}
+                    aria-label={t("projects.voci.settings.remove", { name: r.name })}
                     onClick={() => setS({ ...s, roles: s.roles.filter((_, j) => j !== i) })}
                   >
                     ×
@@ -227,9 +227,9 @@ export function SettingsForm() {
         {!ro && free.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1">
-              <span className="label">{t("progetti.voci.settings.addRolePick")}</span>
+              <span className="label">{t("projects.voci.settings.addRolePick")}</span>
               <Select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">{t("progetti.voci.deps.pickNone")}</option>
+                <option value="">{t("projects.voci.deps.pickNone")}</option>
                 {free.map((a) => (
                   <option key={a.key} value={a.key}>
                     {a.name}
@@ -251,7 +251,7 @@ export function SettingsForm() {
                 setPick("");
               }}
             >
-              {t("progetti.voci.settings.addRole")}
+              {t("projects.voci.settings.addRole")}
             </button>
           </div>
         )}
@@ -260,16 +260,16 @@ export function SettingsForm() {
       {!ro && (
         <div className="flex items-center gap-2">
           <button className="btn btn-primary touch-44" disabled={save.isPending} onClick={() => save.mutate()}>
-            {t("progetti.voci.settings.save")}
+            {t("projects.voci.settings.save")}
           </button>
           {save.isSuccess && (
             <span className="text-[12px] text-muted" role="status">
-              {t("progetti.voci.settings.saved")}
+              {t("projects.voci.settings.saved")}
             </span>
           )}
         </div>
       )}
-      {ro && <p className="m-0 text-[12px] text-muted">{t("progetti.voci.settings.readOnly")}</p>}
+      {ro && <p className="m-0 text-[12px] text-muted">{t("projects.voci.settings.readOnly")}</p>}
       <ErrorNote error={save.error} />
     </section>
   );

@@ -28,7 +28,7 @@ export function ProjectStage({
     <div className="flex flex-col gap-1.5" data-testid="fase-progetto">
       <span
         role="group"
-        aria-label={t("progetti.head.barAria", { n: idx + 1, total: phases.length })}
+        aria-label={t("projects.head.barAria", { n: idx + 1, total: phases.length })}
         className="flex gap-0.5"
         aria-hidden="true"
       >
@@ -41,16 +41,16 @@ export function ProjectStage({
         ))}
       </span>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px]">
-        <span className="text-muted">{cur ? t("progetti.head.phase") : t("progetti.head.phaseDone")}</span>
+        <span className="text-muted">{cur ? t("projects.head.phase") : t("projects.head.phaseDone")}</span>
         <span className="font-semibold">{shown.name}</span>
         <span className="font-mono text-[12px] text-muted tabular">
-          {t("progetti.head.of", { n: idx + 1, total: phases.length })}
+          {t("projects.head.of", { n: idx + 1, total: phases.length })}
         </span>
         {(highlighted !== shown.name || shown.gate_meeting_at) && (
           <span className="text-[12.5px] text-muted">{gateText(t, shown)}</span>
         )}
         <button type="button" className="ml-auto min-h-6 font-semibold text-accent hover:underline" onClick={onPlan}>
-          {t("progetti.head.toPlan")}
+          {t("projects.head.toPlan")}
         </button>
       </p>
       {/* Il cancello aspetta un organo: la sua prossima finestra si prenota qui. */}
@@ -62,27 +62,27 @@ export function ProjectStage({
 }
 
 function gateText(t: ReturnType<typeof useT>, p: Phase): string {
-  if (!p.gate_enabled) return t("progetti.head.gate.none");
+  if (!p.gate_enabled) return t("projects.head.gate.none");
   switch (p.gate_status) {
     case "approved":
-      return t("progetti.head.gate.approved");
+      return t("projects.head.gate.approved");
     case "rejected":
-      return t("progetti.head.gate.rejected");
+      return t("projects.head.gate.rejected");
     case "pending": {
       const who = (p.gate_deciders ?? []).join(", ");
       const since = p.gate_since ? daysSince(p.gate_since) : 0;
-      const when = p.gate_meeting_at ? ` · ${t("progetti.head.gate.meeting", { date: date(p.gate_meeting_at) })}` : "";
-      const head = since > 0 ? t("progetti.head.gate.pendingSince", { count: since }) : t("progetti.head.gate.pending");
-      return `${head}${who ? ` ${t("progetti.head.gate.decides", { names: who })}` : ""}${when}`;
+      const when = p.gate_meeting_at ? ` · ${t("projects.head.gate.meeting", { date: date(p.gate_meeting_at) })}` : "";
+      const head = since > 0 ? t("projects.head.gate.pendingSince", { count: since }) : t("projects.head.gate.pending");
+      return `${head}${who ? ` ${t("projects.head.gate.decides", { names: who })}` : ""}${when}`;
     }
     default: {
       // se la politica fa decidere un organo, il suo nome e la prossima seduta, anche prima di chiedere il cancello.
       const sp = p.gate_body || (p.gate_sponsors ?? []).join(", ");
       const next =
         p.gate_body && p.gate_meeting_at
-          ? ` · ${t("progetti.head.gate.nextMeeting", { date: date(p.gate_meeting_at) })}`
+          ? ` · ${t("projects.head.gate.nextMeeting", { date: date(p.gate_meeting_at) })}`
           : "";
-      return `${sp ? t("progetti.head.gate.openBy", { names: sp }) : t("progetti.head.gate.open")}${next}`;
+      return `${sp ? t("projects.head.gate.openBy", { names: sp }) : t("projects.head.gate.open")}${next}`;
     }
   }
 }

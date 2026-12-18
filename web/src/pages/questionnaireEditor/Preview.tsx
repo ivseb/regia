@@ -68,7 +68,7 @@ export function Preview({
   try {
     evaluation = evaluate(def, facts, values);
   } catch {
-    return <p className="m-0 text-danger">{t("configurazione.qPreview.ilQuestionarioNonSi")}</p>;
+    return <p className="m-0 text-danger">{t("settings.qPreview.ilQuestionarioNonSi")}</p>;
   }
   const hidden = allQuestions(def).filter((q) => evaluation.visible[q.key] === false).length;
   const pct = evaluation.total ? Math.round((evaluation.answered / evaluation.total) * 100) : 0;
@@ -76,9 +76,9 @@ export function Preview({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.qPreview.datiDellElementoSimulati")}</SectionTitle>
+        <SectionTitle>{t("settings.qPreview.datiDellElementoSimulati")}</SectionTitle>
         {used.length === 0 ? (
-          <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qPreview.leCondizioniNonUsano")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("settings.qPreview.leCondizioniNonUsano")}</p>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {used.map((k) => (
@@ -87,7 +87,7 @@ export function Preview({
                 <input
                   className="field py-1.5"
                   list={`pf-${k}`}
-                  placeholder={known.find((f) => f.key === k)?.example ?? t("configurazione.common.valore")}
+                  placeholder={known.find((f) => f.key === k)?.example ?? t("settings.common.valore")}
                   value={factText[k] ?? ""}
                   onChange={(e) => setFactText({ ...factText, [k]: e.target.value })}
                 />
@@ -105,12 +105,12 @@ export function Preview({
       <div className="flex flex-col gap-2 border-t border-hair pt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px]">
           <span className="tabular">
-            {t("configurazione.qEditor.preview.summary", {
+            {t("settings.qEditor.preview.summary", {
               answered: evaluation.answered,
               total: evaluation.total,
               missing: evaluation.missing.length,
             })}
-            {hidden > 0 ? t("configurazione.qEditor.preview.hidden", { count: hidden }) : ""}
+            {hidden > 0 ? t("settings.qEditor.preview.hidden", { count: hidden }) : ""}
           </span>
           <span className="flex flex-wrap gap-x-3">
             <button
@@ -118,17 +118,17 @@ export function Preview({
               className="text-accent hover:underline"
               onClick={() => setAnswers(extremeAnswers(def))}
             >
-              {t("configurazione.qPreview.risposteMigliori")}
+              {t("settings.qPreview.risposteMigliori")}
             </button>
             <button
               type="button"
               className="text-accent hover:underline"
               onClick={() => setAnswers(extremeAnswers(def, true))}
             >
-              {t("configurazione.qPreview.rispostePeggiori")}
+              {t("settings.qPreview.rispostePeggiori")}
             </button>
             <button type="button" className="text-muted underline" onClick={() => setAnswers({})}>
-              {t("configurazione.common.azzera")}
+              {t("settings.common.azzera")}
             </button>
           </span>
         </div>
@@ -138,10 +138,10 @@ export function Preview({
       </div>
 
       {evaluation.scored && <ScoreBox ev={evaluation} def={def} outcomes={outcomes} />}
-      <DerivedList derived={evaluation.derived} title={t("configurazione.qPreview.prescrizioniERequisitiGenerati")} />
+      <DerivedList derived={evaluation.derived} title={t("settings.qPreview.prescrizioniERequisitiGenerati")} />
 
       <div className="flex flex-col gap-4 border-t-2 border-rule pt-3">
-        <h3 className="m-0 text-[20px] font-bold">{def.name || t("configurazione.qPreview.questionario")}</h3>
+        <h3 className="m-0 text-[20px] font-bold">{def.name || t("settings.qPreview.questionario")}</h3>
         {def.description && <p className="m-0 text-muted">{def.description}</p>}
         <Questionnaire
           def={def}
@@ -159,7 +159,7 @@ export function Preview({
           canAnswer={() => true}
           sectionAside={(s) =>
             s.filled_by === "team" ? (
-              <span className="text-[12.5px] text-muted">{t("configurazione.qPreview.laCompilaSoloIl")}</span>
+              <span className="text-[12.5px] text-muted">{t("settings.qPreview.laCompilaSoloIl")}</span>
             ) : null
           }
           onChange={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))}

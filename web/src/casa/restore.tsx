@@ -26,7 +26,7 @@ export type Esito = { kind: "salvato"; testo: string } | { kind: "proposta"; tes
 export function esitoRipristino(risposta: unknown, testo: string): Esito {
   if (isProposed(risposta)) {
     const id = String((risposta as { proposal_id?: unknown }).proposal_id ?? "");
-    return { kind: "proposta", testo: tr("configurazione.ripristino.proposta"), id };
+    return { kind: "proposta", testo: tr("settings.ripristino.proposta"), id };
   }
   return { kind: "salvato", testo };
 }
@@ -44,19 +44,19 @@ export function haDaSaltareSalvataggio(chiave: string): boolean {
 /** Nome leggibile di un campo: l'impostazione (primo pezzo) e, sotto, le parti del percorso. */
 export function nomeCampo(field: string): string {
   const [first, ...rest] = field.split(".");
-  const base = lookup(`configurazione.ripristino.campo.${first}`) ?? first;
+  const base = lookup(`settings.ripristino.campo.${first}`) ?? first;
   if (rest.length === 0) return base;
   const parti = rest.map((p) =>
-    /^\d+$/.test(p) ? `#${Number(p) + 1}` : (lookup(`configurazione.ripristino.parte.${p}`) ?? p),
+    /^\d+$/.test(p) ? `#${Number(p) + 1}` : (lookup(`settings.ripristino.parte.${p}`) ?? p),
   );
   return `${base} · ${parti.join(" · ")}`;
 }
 
 /** Un valore in parole: sì/no per i booleani, «(vuoto)» per niente. */
 export function valoreLeggibile(v: string, t: ReturnType<typeof useT>): string {
-  if (v === "") return t("configurazione.ripristino.vuoto");
-  if (v === "true") return t("configurazione.ripristino.si");
-  if (v === "false") return t("configurazione.ripristino.no");
+  if (v === "") return t("settings.ripristino.vuoto");
+  if (v === "true") return t("settings.ripristino.si");
+  if (v === "false") return t("settings.ripristino.no");
   return v;
 }
 
@@ -68,7 +68,7 @@ export function EsitoRipristino({ esito }: { esito: Esito }) {
         {esito.testo}{" "}
         {esito.id && (
           <Link to="/configurazione/modifiche/$id" params={{ id: esito.id }} className="underline">
-            {t("configurazione.ripristino.propostaLink")}
+            {t("settings.ripristino.propostaLink")}
           </Link>
         )}
       </p>
@@ -90,13 +90,13 @@ export function TabellaCambi({ changes }: { changes: RestoreChange[] }) {
         <thead>
           <tr className="text-left text-[12px] text-muted">
             <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">
-              {t("configurazione.ripristino.col.campo")}
+              {t("settings.ripristino.col.campo")}
             </th>
             <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">
-              {t("configurazione.ripristino.col.ora")}
+              {t("settings.ripristino.col.ora")}
             </th>
             <th scope="col" className="border-b border-rule py-1 font-semibold">
-              {t("configurazione.ripristino.col.dopo")}
+              {t("settings.ripristino.col.dopo")}
             </th>
           </tr>
         </thead>
@@ -133,7 +133,7 @@ export function RipristinaValori({ seq }: { seq: number }) {
   const run = useMutation({
     mutationFn: () => adminApi.restore(seq),
     onSuccess: (r) => {
-      setEsito(esitoRipristino(r, t("configurazione.ripristino.fatto")));
+      setEsito(esitoRipristino(r, t("settings.ripristino.fatto")));
       setOpen(false);
       void qc.invalidateQueries();
     },
@@ -147,7 +147,7 @@ export function RipristinaValori({ seq }: { seq: number }) {
         onClick={() => setOpen(true)}
         data-testid="ripristina-valori"
       >
-        {t("configurazione.ripristino.button")}
+        {t("settings.ripristino.button")}
       </button>
     );
   }
@@ -156,26 +156,24 @@ export function RipristinaValori({ seq }: { seq: number }) {
     <div
       className="mt-1 flex min-w-0 flex-col gap-2 border-l-2 border-accent pl-3"
       role="group"
-      aria-label={t("configurazione.ripristino.title")}
+      aria-label={t("settings.ripristino.title")}
       data-testid="ripristino-pannello"
     >
-      <p className="m-0 text-[13px] font-semibold">{t("configurazione.ripristino.title")}</p>
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.ripristino.intro")}</p>
-      {preview.isPending && (
-        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.ripristino.caricamento")}</p>
-      )}
+      <p className="m-0 text-[13px] font-semibold">{t("settings.ripristino.title")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.ripristino.intro")}</p>
+      {preview.isPending && <p className="m-0 text-[12.5px] text-muted">{t("settings.ripristino.caricamento")}</p>}
       <ErrorNote error={preview.error} />
       {d && (
         <>
-          <span className="label">{t("configurazione.ripristino.cosaCambia")}</span>
+          <span className="label">{t("settings.ripristino.cosaCambia")}</span>
           {d.changes.length > 0 ? (
             <TabellaCambi changes={d.changes} />
           ) : (
-            <p className="m-0 text-[13px] text-muted">{t("configurazione.ripristino.nulla")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("settings.ripristino.nulla")}</p>
           )}
           {d.newer > 0 && (
             <p className="m-0 text-[12.5px] text-flag" data-testid="ripristino-altre">
-              {t("configurazione.ripristino.newer", { count: d.newer })}
+              {t("settings.ripristino.newer", { count: d.newer })}
             </p>
           )}
         </>
@@ -189,10 +187,10 @@ export function RipristinaValori({ seq }: { seq: number }) {
           onClick={() => run.mutate()}
           data-testid="ripristina-conferma"
         >
-          {t("configurazione.ripristino.conferma")}
+          {t("settings.ripristino.conferma")}
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>
-          {t("configurazione.ripristino.annulla")}
+          {t("settings.ripristino.annulla")}
         </button>
       </div>
     </div>

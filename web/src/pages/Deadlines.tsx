@@ -54,68 +54,68 @@ export function ScadenzePage() {
   return (
     <>
       <PageHeader
-        path={t("deroghe.scadenze.path")}
-        title={t("deroghe.scadenze.title")}
-        aiuto={t("deroghe.scadenze.intro")}
+        path={t("waivers.scadenze.path")}
+        title={t("waivers.scadenze.title")}
+        aiuto={t("waivers.scadenze.intro")}
       />
       <GrcTabs />
       <div className="flex min-w-0 flex-col gap-5 px-4 pt-5 pb-10 md:px-7" data-testid="scadenze">
-        <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("deroghe.scadenze.filters")}>
+        <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("waivers.scadenze.filters")}>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("deroghe.scadenze.f.kind")}</span>
+            <span className="label">{t("waivers.scadenze.f.kind")}</span>
             <Select
               className="field"
               value={kind}
               onChange={(e) => setKind(e.target.value)}
               data-testid="scadenze-tipo"
             >
-              <option value="">{t("deroghe.scadenze.f.all")}</option>
+              <option value="">{t("waivers.scadenze.f.all")}</option>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {t(`deroghe.kind.${k}`)}
+                  {t(`waivers.kind.${k}`)}
                   {q.data?.counts[k] != null ? ` (${q.data.counts[k]})` : ""}
                 </option>
               ))}
             </Select>
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("deroghe.scadenze.f.status")}</span>
+            <span className="label">{t("waivers.scadenze.f.status")}</span>
             <Select
               className="field"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
               data-testid="scadenze-stato"
             >
-              <option value="">{t("deroghe.scadenze.f.all")}</option>
+              <option value="">{t("waivers.scadenze.f.all")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {t(`deroghe.status.${s}`)}
+                  {t(`waivers.status.${s}`)}
                 </option>
               ))}
             </Select>
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("deroghe.scadenze.f.within")}</span>
+            <span className="label">{t("waivers.scadenze.f.within")}</span>
             <Select
               className="field"
               value={String(within)}
               onChange={(e) => setWithin(Number(e.target.value))}
               data-testid="scadenze-entro"
             >
-              <option value="0">{t("deroghe.scadenze.f.anyTime")}</option>
+              <option value="0">{t("waivers.scadenze.f.anyTime")}</option>
               {WINDOWS.map((d) => (
                 <option key={d} value={d}>
-                  {t("deroghe.scadenze.f.days", { count: d })}
+                  {t("waivers.scadenze.f.days", { count: d })}
                 </option>
               ))}
             </Select>
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("deroghe.scadenze.f.body")}</span>
+            <span className="label">{t("waivers.scadenze.f.body")}</span>
             <input
               className="field"
               value={body}
-              placeholder={t("deroghe.scadenze.f.bodyHint")}
+              placeholder={t("waivers.scadenze.f.bodyHint")}
               onChange={(e) => setBody(e.target.value)}
               data-testid="scadenze-organo"
             />
@@ -124,7 +124,7 @@ export function ScadenzePage() {
         <ErrorNote error={q.error} />
         {q.isPending && <Loading className="m-0 text-muted" />}
         {q.data && items.length === 0 && (
-          <EmptyState title={t("deroghe.scadenze.emptyTitle")} text={t("deroghe.scadenze.emptyText")} />
+          <EmptyState title={t("waivers.scadenze.emptyTitle")} text={t("waivers.scadenze.emptyText")} />
         )}
         {groups.map(([ym, list]) => (
           <section key={ym} className="flex min-w-0 flex-col gap-2" aria-label={monthName(ym)}>
@@ -149,7 +149,7 @@ function Row({ it }: { it: DeadlineItem }) {
   return (
     <li className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid={`scadenza-${it.kind}`}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-[12px] font-semibold text-muted">{t(`deroghe.kind.${it.kind}`)}</span>
+        <span className="text-[12px] font-semibold text-muted">{t(`waivers.kind.${it.kind}`)}</span>
         {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
         {it.kind === "eccezione" || it.kind === "piano_rimedio" || it.kind === "tappa" ? (
           <Link
@@ -174,19 +174,19 @@ function Row({ it }: { it: DeadlineItem }) {
         <span className={`ml-auto tabular text-[13px] ${late ? "font-semibold text-flag" : ""}`}>
           {fmtDate(it.due_on)} ·{" "}
           {late
-            ? t("deroghe.scadenze.late", { count: Math.abs(it.days_left) })
-            : t("deroghe.scadenze.left", { count: it.days_left })}
+            ? t("waivers.scadenze.late", { count: Math.abs(it.days_left) })
+            : t("waivers.scadenze.left", { count: it.days_left })}
         </span>
       </div>
       <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] text-muted">
-        <span>{t(`deroghe.status.${it.status}`)}</span>
-        {it.class && <span>{t("deroghe.scadenze.class", { name: it.class })}</span>}
+        <span>{t(`waivers.status.${it.status}`)}</span>
+        {it.class && <span>{t("waivers.scadenze.class", { name: it.class })}</span>}
         {it.max_renewals != null && (
-          <span>{t("deroghe.scadenze.renewals", { used: it.renewals, max: it.max_renewals })}</span>
+          <span>{t("waivers.scadenze.renewals", { used: it.renewals, max: it.max_renewals })}</span>
         )}
-        {it.body && <span>{t("deroghe.scadenze.bodyIs", { name: it.body })}</span>}
-        {it.owner && <span>{t("deroghe.scadenze.owner", { name: it.owner })}</span>}
-        {it.parent && <span>{t("deroghe.scadenze.plan", { key: it.parent })}</span>}
+        {it.body && <span>{t("waivers.scadenze.bodyIs", { name: it.body })}</span>}
+        {it.owner && <span>{t("waivers.scadenze.owner", { name: it.owner })}</span>}
+        {it.parent && <span>{t("waivers.scadenze.plan", { key: it.parent })}</span>}
       </div>
       {(can("renew") || can("revoke") || can("step_done")) && (
         <div className="flex flex-wrap gap-2">
@@ -197,7 +197,7 @@ function Row({ it }: { it: DeadlineItem }) {
               onClick={() => setOpen(open === "renew" ? null : "renew")}
               aria-expanded={open === "renew"}
             >
-              {t("deroghe.scadenze.renew")}
+              {t("waivers.scadenze.renew")}
             </button>
           )}
           {can("step_done") && (
@@ -207,7 +207,7 @@ function Row({ it }: { it: DeadlineItem }) {
               onClick={() => setOpen(open === "step" ? null : "step")}
               aria-expanded={open === "step"}
             >
-              {t("deroghe.scadenze.stepDone")}
+              {t("waivers.scadenze.stepDone")}
             </button>
           )}
           {can("revoke") && it.kind !== "deroga" && (
@@ -217,7 +217,7 @@ function Row({ it }: { it: DeadlineItem }) {
               onClick={() => setOpen(open === "revoke" ? null : "revoke")}
               aria-expanded={open === "revoke"}
             >
-              {t("deroghe.scadenze.revoke")}
+              {t("waivers.scadenze.revoke")}
             </button>
           )}
         </div>
@@ -260,7 +260,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
       data-testid="scadenza-pannello"
     >
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t(`deroghe.scadenze.p.${mode}`)}</span>
+        <span className="label">{t(`waivers.scadenze.p.${mode}`)}</span>
         <textarea
           className="field min-h-20"
           value={text}
@@ -270,17 +270,17 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
       </label>
       {needsDate && (
         <label className="flex min-w-0 flex-col gap-1 sm:max-w-xs">
-          <span className="label">{t("deroghe.scadenze.p.until")}</span>
+          <span className="label">{t("waivers.scadenze.p.until")}</span>
           <input className="field" type="date" value={until} onChange={(e) => setUntil(e.target.value)} required />
         </label>
       )}
       <ErrorNote error={run.error} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary touch-44" disabled={!ok || run.isPending}>
-          {t(`deroghe.scadenze.p.go.${mode}`)}
+          {t(`waivers.scadenze.p.go.${mode}`)}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>
-          {t("deroghe.scadenze.p.cancel")}
+          {t("waivers.scadenze.p.cancel")}
         </button>
       </div>
     </form>

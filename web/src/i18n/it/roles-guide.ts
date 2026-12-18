@@ -1,0 +1,53 @@
+// Testi dei gruppi di chiavi «roles.guide.», «roles.peopleChange.».
+import type { Source } from "../types";
+
+export default {
+  // 1. Ruoli: a cosa serve ciascuno, e quelli per le macchine a parte
+  "roles.guide.persone": "Ruoli per le persone",
+  "roles.guide.macchine": "Ruoli per le macchine (token API)",
+  "roles.guide.macchineAiuto":
+    "Servono ai token API delle pipeline e della raccolta delle evidenze: a una persona non servono.",
+  "roles.guide.pm":
+    "Il project manager non è un ruolo qui: si sceglie in ogni progetto (scheda del progetto, «Persone»). Per lavorarci serve il ruolo «Editor», che dà la possibilità di creare e modificare elementi.",
+  "roles.guide.segretario":
+    "Presidente, segretario e membri di un comitato non sono ruoli: si scelgono nel comitato (Governance → Organi e sedute).",
+  "roles.guide.desc.tenant_admin": "Gestisce persone, ruoli, gruppi, sicurezza e integrazioni; vede e fa tutto.",
+  "roles.guide.desc.editor":
+    "Crea e modifica richieste, elementi di lavoro e documenti, e commenta: il ruolo di base di chi lavora.",
+  "roles.guide.desc.viewer": "Legge gli elementi dell'organizzazione senza modificarli.",
+  "roles.guide.desc.auditor": "Legge gli elementi e il registro di audit, per i controlli.",
+  "roles.guide.desc.finance": "Prepara e rivede i budget, registra i costi e vede le tariffe.",
+  "roles.guide.desc.requester": "Apre richieste dal portale e segue le proprie.",
+  "roles.guide.desc.process_admin": "Configura processi, fasi, gate e regole, e le valutazioni con i questionari.",
+  "roles.guide.desc.architect": "Gestisce il catalogo di applicazioni, asset logici e team, e lavora sugli elementi.",
+  "roles.guide.desc.portfolio_manager": "Configura scorecard, graduatoria e organi di governance.",
+  "roles.guide.desc.assessor":
+    "Membro di un team valutatore: legge, chiede chiarimenti e decide le valutazioni del suo team.",
+  "roles.guide.desc.fields_admin": "Crea e modifica i campi personalizzati.",
+  "roles.guide.desc.release_gate": "Per i token API delle pipeline: legge l'esito del gate di rilascio.",
+  "roles.guide.desc.pipeline":
+    "Per i token API delle pipeline: invia esiti, rilasci, deploy, SBOM e vulnerabilità e chiede il gate.",
+  "roles.guide.desc.evidence_collector":
+    "Per i token API dei collettori: registra in automatico le evidenze dei controlli.",
+  "roles.guide.desc.access_manager": "Lancia e chiude le campagne di revisione degli accessi e applica le revoche.",
+  "roles.guide.desc.compliance_officer": "Gestisce cataloghi normativi, controlli ed evidenze della conformità.",
+  "roles.guide.desc.devsecops_admin":
+    "Decide le regole del gate di rilascio e i tempi di correzione delle vulnerabilità, e approva le eccezioni.",
+  "roles.guide.desc.security_ops": "Prende in carico le vulnerabilità e segnala rischi e incidenti.",
+  "roles.guide.desc.continuity_manager":
+    "Avvia e approva le BIA, pianifica i test di resilienza e configura la continuità.",
+  "roles.guide.desc.requirements_admin": "Gestisce cataloghi dei requisiti, baseline e regole delle deroghe.",
+  "roles.guide.desc.risk_manager": "Valuta e tratta i rischi, gestisce fornitori ICT e contratti.",
+  "roles.guide.desc.incident_manager":
+    "Classifica gli incidenti, ne cura la timeline, le notifiche normative e il postmortem.",
+  "roles.guide.desc.dpo": "Tiene il registro dei trattamenti e le DPIA, e registra le notifiche al Garante.",
+  "roles.guide.desc.test_manager":
+    "Scrive i casi di test, organizza il piano in cartelle, pianifica i cicli e configura i test.",
+  "roles.guide.desc.tester": "Esegue i test dei cicli passo per passo e apre i bug dai passi falliti.",
+  "roles.guide.desc.release_manager":
+    "Pianifica i rilasci, collega gli elementi e genera la certificazione del change.",
+  // Ruoli con motivazione (PeopleRoles.tsx, stakeholders.go).
+  "roles.peopleChange.changeTitle": "Perché cambi {role}?",
+  "roles.peopleChange.removeTitle": "Perché togli {name} dal ruolo {role}?",
+  "roles.peopleChange.reasonHelp": "La motivazione resta nella storia della scheda.",
+} satisfies Source;

@@ -106,10 +106,10 @@ function Numero({
           className={`text-[13px] ${delta ? (delta > 0 ? "font-semibold text-danger" : "font-semibold text-ok") : "text-muted"}`}
         >
           {delta === null
-            ? tr("pannelli.cru.settimana_ignota")
+            ? tr("panels.cru.settimana_ignota")
             : delta === 0
-              ? tr("pannelli.cru.settimana_uguale")
-              : tr(delta > 0 ? "pannelli.cru.settimana_piu" : "pannelli.cru.settimana_meno", {
+              ? tr("panels.cru.settimana_uguale")
+              : tr(delta > 0 ? "panels.cru.settimana_piu" : "panels.cru.settimana_meno", {
                   count: Math.abs(delta),
                 })}
         </span>
@@ -140,13 +140,13 @@ function Numeri({
   const mai = items.filter((x) => !x.today).length;
   const vecchie = items.filter(daAnalizzare).length;
   const su = (c: typeof crit) =>
-    c && c.su < s.analizzate ? tr("pannelli.cru.confrontabili", { n: c.su, totale: s.analizzate }) : undefined;
+    c && c.su < s.analizzate ? tr("panels.cru.confrontabili", { n: c.su, totale: s.analizzate }) : undefined;
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-5" data-testid="numeri">
       <Numero
         partial={vecchie > 0}
         n={s.critical}
-        label={tr("pannelli.cru.n.critiche")}
+        label={tr("panels.cru.n.critiche")}
         delta={crit ? crit.diff : null}
         sotto={su(crit)}
         solo="critiche"
@@ -156,7 +156,7 @@ function Numeri({
       <Numero
         partial={vecchie > 0}
         n={s.high}
-        label={tr("pannelli.cru.n.alte")}
+        label={tr("panels.cru.n.alte")}
         delta={alte ? alte.diff : null}
         sotto={su(alte)}
         solo="alte"
@@ -165,16 +165,16 @@ function Numeri({
       />
       <Numero
         n={blocco}
-        label={tr("pannelli.cru.n.controlli", { count: blocco })}
+        label={tr("panels.cru.n.controlli", { count: blocco })}
         delta={prod.length === items.length ? blocco - servizi(prod, (x) => x.week.blocking) : undefined}
-        sotto={senzaEsito > 0 ? tr("pannelli.cru.senza_esito", { count: senzaEsito }) : undefined}
+        sotto={senzaEsito > 0 ? tr("panels.cru.senza_esito", { count: senzaEsito }) : undefined}
         solo="controlli"
         search={search}
         cambia={cambia}
       />
       <Numero
         n={fermi}
-        label={tr("pannelli.cru.n.fermi", { count: fermi, giorni: d.stale_days })}
+        label={tr("panels.cru.n.fermi", { count: fermi, giorni: d.stale_days })}
         delta={prod.length > 0 ? fermi - servizi(prod, (x) => x.week.stale) : undefined}
         solo="fermi"
         search={search}
@@ -182,11 +182,11 @@ function Numeri({
       />
       <Numero
         n={vecchie}
-        label={tr("pannelli.cru.n.analisi")}
+        label={tr("panels.cru.n.analisi")}
         sotto={
           mai > 0
-            ? tr("pannelli.cru.mai", { count: mai })
-            : tr(vecchie > 0 ? "pannelli.cru.entro" : "pannelli.cru.tutte_analizzate", { count: d.scan_days })
+            ? tr("panels.cru.mai", { count: mai })
+            : tr(vecchie > 0 ? "panels.cru.entro" : "panels.cru.tutte_analizzate", { count: d.scan_days })
         }
         solo="analisi"
         search={search}
@@ -211,7 +211,7 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
         values={serie.map((v) => (v ? v[che] : null))}
         color={color}
         testid={`andamento-${che}`}
-        label={tr("pannelli.cru.andamento_di", {
+        label={tr("panels.cru.andamento_di", {
           che: titolo,
           da: fmtNumber(serie[primo]?.[che] ?? 0),
           a: fmtNumber(serie[serie.length - 1]?.[che] ?? 0),
@@ -220,10 +220,10 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
           serie[i] ? (
             <>
               {titolo}: {fmtNumber(serie[i][che])}
-              <span className="block text-muted">{tr("pannelli.cru.analizzate", { count: serie[i].analizzate })}</span>
+              <span className="block text-muted">{tr("panels.cru.analizzate", { count: serie[i].analizzate })}</span>
             </>
           ) : (
-            <span className="text-muted">{tr("pannelli.cru.senza_dati")}</span>
+            <span className="text-muted">{tr("panels.cru.senza_dati")}</span>
           )
         }
       />
@@ -231,36 +231,36 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
   );
   return (
     <Sezione
-      title={tr("pannelli.cru.andamento")}
+      title={tr("panels.cru.andamento")}
       note={
         meno
-          ? tr("pannelli.cru.andamento_parziale", {
+          ? tr("panels.cru.andamento_parziale", {
               day: giorno(d.points[primo]),
               count: serie[primo]?.analizzate ?? 0,
               totale: serie[serie.length - 1]?.analizzate ?? 0,
             })
-          : tr("pannelli.cru.andamento_nota")
+          : tr("panels.cru.andamento_nota")
       }
       testid="andamento"
     >
       {primo < 0 ? (
-        <p className="mt-3 mb-0 text-muted">{tr("pannelli.cru.senza_storia")}</p>
+        <p className="mt-3 mb-0 text-muted">{tr("panels.cru.senza_storia")}</p>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
-            {una("critical", tr("pannelli.cru.critiche"), CRITICA)}
-            {una("high", tr("pannelli.cru.alte"), ALTA)}
+            {una("critical", tr("panels.cru.critiche"), CRITICA)}
+            {una("high", tr("panels.cru.alte"), ALTA)}
           </div>
           <details className="mt-3">
-            <summary className="cursor-pointer text-[13.5px] text-accent">{tr("pannelli.cru.vedi_numeri")}</summary>
+            <summary className="cursor-pointer text-[13.5px] text-accent">{tr("panels.cru.vedi_numeri")}</summary>
             <div className="mt-2 max-h-72 overflow-auto">
               <table className="tab-schede max-w-xl">
                 <thead>
                   <tr>
-                    <th scope="col">{tr("pannelli.cru.col.giorno")}</th>
-                    <th scope="col">{tr("pannelli.cru.critiche")}</th>
-                    <th scope="col">{tr("pannelli.cru.alte")}</th>
-                    <th scope="col">{tr("pannelli.cru.col.analizzate")}</th>
+                    <th scope="col">{tr("panels.cru.col.giorno")}</th>
+                    <th scope="col">{tr("panels.cru.critiche")}</th>
+                    <th scope="col">{tr("panels.cru.alte")}</th>
+                    <th scope="col">{tr("panels.cru.col.analizzate")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -269,14 +269,14 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
                       (p, i) =>
                         serie[i] && (
                           <tr key={p}>
-                            <td data-l={tr("pannelli.cru.col.giorno")}>{fmtDate(p)}</td>
-                            <td data-l={tr("pannelli.cru.critiche")} className="tabular">
+                            <td data-l={tr("panels.cru.col.giorno")}>{fmtDate(p)}</td>
+                            <td data-l={tr("panels.cru.critiche")} className="tabular">
                               {fmtNumber(serie[i].critical)}
                             </td>
-                            <td data-l={tr("pannelli.cru.alte")} className="tabular">
+                            <td data-l={tr("panels.cru.alte")} className="tabular">
                               {fmtNumber(serie[i].high)}
                             </td>
-                            <td data-l={tr("pannelli.cru.col.analizzate")} className="tabular">
+                            <td data-l={tr("panels.cru.col.analizzate")} className="tabular">
                               {serie[i].analizzate}
                             </td>
                           </tr>
@@ -317,7 +317,7 @@ function Griglia({
         filtra(items, search, ["env", "solo", CAMPO[per]]),
         per,
         d.assets,
-        tr(per === "asset" ? "pannelli.cru.senza_asset" : "pannelli.cru.senza_area"),
+        tr(per === "asset" ? "panels.cru.senza_asset" : "panels.cru.senza_area"),
       ),
     [items, search, per, d.assets],
   );
@@ -332,15 +332,15 @@ function Griglia({
   const max = Math.max(1, ...caselle.flat().map((c) => (c ? c.critical + c.high : 0)));
   const mostra = tutte ? righe : righe.slice(0, PRIMA);
   const opzioni: { key: Gruppo; label: string }[] = [
-    { key: "area", label: tr("pannelli.cru.per.area") },
-    ...(d.assets.length > 0 ? [{ key: "asset" as const, label: tr("pannelli.cru.per.asset") }] : []),
-    { key: "app", label: tr("pannelli.cru.per.app") },
+    { key: "area", label: tr("panels.cru.per.area") },
+    ...(d.assets.length > 0 ? [{ key: "asset" as const, label: tr("panels.cru.per.asset") }] : []),
+    { key: "app", label: tr("panels.cru.per.app") },
   ];
   return (
-    <Sezione title={tr("pannelli.cru.griglia")} note={tr("pannelli.cru.griglia_nota")} testid="griglia">
+    <Sezione title={tr("panels.cru.griglia")} note={tr("panels.cru.griglia_nota")} testid="griglia">
       <div className="mt-3 mb-2">
         <Scelta
-          label={tr("pannelli.cru.per")}
+          label={tr("panels.cru.per")}
           value={per}
           options={opzioni}
           onChange={(v) => cambia({ per: v })}
@@ -362,7 +362,7 @@ function Griglia({
                 >
                   {nomeAmbiente(e.name)}
                   {serveEtichettaProduzione(e.name, e.production) && (
-                    <span className="block font-normal">{tr("pannelli.amb.produzione")}</span>
+                    <span className="block font-normal">{tr("panels.amb.produzione")}</span>
                   )}
                 </th>
               ))}
@@ -383,7 +383,7 @@ function Griglia({
                     return (
                       <td key={e.name} className="px-2.5 text-muted">
                         <span aria-hidden="true">–</span>
-                        <span className="sr-only">{tr("pannelli.amb.non_gira")}</span>
+                        <span className="sr-only">{tr("panels.amb.non_gira")}</span>
                       </td>
                     );
                   const acceso = search[CAMPO[per]] === r.key && search.env === e.name;
@@ -407,17 +407,17 @@ function Griglia({
                         }
                       >
                         {c.analizzate === 0 ? (
-                          <span className="font-semibold">{tr("pannelli.mai_analizzata")}</span>
+                          <span className="font-semibold">{tr("panels.mai_analizzata")}</span>
                         ) : (
                           <span className="block tabular">
-                            <b>{fmtNumber(c.critical)}</b> {tr("pannelli.cru.casella.critiche", { count: c.critical })}
+                            <b>{fmtNumber(c.critical)}</b> {tr("panels.cru.casella.critiche", { count: c.critical })}
                             <span className="block">
-                              <b>{fmtNumber(c.high)}</b> {tr("pannelli.cru.casella.alte", { count: c.high })}
+                              <b>{fmtNumber(c.high)}</b> {tr("panels.cru.casella.alte", { count: c.high })}
                             </span>
                           </span>
                         )}
                         {c.analizzate > 0 && mai > 0 && (
-                          <span className="block text-[12.5px]">{tr("pannelli.cru.mai", { count: mai })}</span>
+                          <span className="block text-[12.5px]">{tr("panels.cru.mai", { count: mai })}</span>
                         )}
                       </button>
                     </td>
@@ -430,7 +430,7 @@ function Griglia({
       </div>
       {righe.length > PRIMA && (
         <button type="button" className="btn mt-2 self-start" onClick={() => setTutte((v) => !v)}>
-          {tutte ? tr("pannelli.cru.mostra_meno") : tr("pannelli.cru.mostra_tutte", { count: righe.length })}
+          {tutte ? tr("panels.cru.mostra_meno") : tr("panels.cru.mostra_tutte", { count: righe.length })}
         </button>
       )}
     </Sezione>
@@ -446,10 +446,10 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
   const passo = Math.round((new Date(d.points[1]).getTime() - new Date(d.points[0]).getTime()) / 86_400_000);
   return (
     <Sezione
-      title={tr("pannelli.cru.rilasci")}
+      title={tr("panels.cru.rilasci")}
       note={
         arrivi.length > 0
-          ? tr(passo > 1 ? "pannelli.cru.rilasci_nota_giorni" : "pannelli.cru.rilasci_nota", {
+          ? tr(passo > 1 ? "panels.cru.rilasci_nota_giorni" : "panels.cru.rilasci_nota", {
               count: arrivi.length,
               giorni: passo,
             })
@@ -458,14 +458,14 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
       testid="rilasci"
     >
       {arrivi.length === 0 ? (
-        <p className="mt-3 mb-0 text-muted">{tr("pannelli.cru.rilasci_vuoto")}</p>
+        <p className="mt-3 mb-0 text-muted">{tr("panels.cru.rilasci_vuoto")}</p>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
           <Colonne
             points={d.points}
             values={colonne}
-            label={tr("pannelli.cru.rilasci_nota", { count: arrivi.length })}
-            dettaglio={(i) => tr("pannelli.cru.arrivi", { count: colonne[i] })}
+            label={tr("panels.cru.rilasci_nota", { count: arrivi.length })}
+            dettaglio={(i) => tr("panels.cru.arrivi", { count: colonne[i] })}
             testid="colonne-rilasci"
           />
           <ul className="m-0 list-none p-0">
@@ -499,7 +499,7 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
                   ))}
                   {u.items.length > 6 && (
                     <span className="text-[13.5px] text-muted">
-                      {tr("pannelli.e_altri", { count: u.items.length - 6 })}
+                      {tr("panels.e_altri", { count: u.items.length - 6 })}
                     </span>
                   )}
                 </span>
@@ -508,7 +508,7 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
             ))}
             {uscite.length > USCITE && (
               <li className="pt-2">
-                <Link to="/rilasci">{tr("pannelli.cru.tutti_i_rilasci")}</Link>
+                <Link to="/rilasci">{tr("panels.cru.tutti_i_rilasci")}</Link>
               </li>
             )}
           </ul>
@@ -544,7 +544,7 @@ export function CruscottoPage({
   );
   const aree = useMemo(
     () =>
-      [...new Map(tutte.map((x) => [x.team_id ?? "nessuna", x.team ?? tr("pannelli.cru.senza_area")])).entries()].sort(
+      [...new Map(tutte.map((x) => [x.team_id ?? "nessuna", x.team ?? tr("panels.cru.senza_area")])).entries()].sort(
         (a, b) => a[1].localeCompare(b[1]),
       ),
     [tutte],
@@ -554,7 +554,7 @@ export function CruscottoPage({
   const attivi = !!(search.asset || search.area || search.env || search.app || search.solo);
   const app = search.app ? tutte.find((x) => (x.application_ref ?? x.service_id) === search.app) : undefined;
   return (
-    <Pannello title={tr("pannelli.cruscotto")} testid="pannello-cruscotto">
+    <Pannello title={tr("panels.cruscotto")} testid="pannello-cruscotto">
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={6} />}
       {d && (
@@ -562,13 +562,13 @@ export function CruscottoPage({
           <div className="flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="filtri">
             {d.assets.length > 0 && (
               <label className="flex min-w-[170px] flex-col gap-1 max-md:w-full">
-                <span className="label text-muted">{tr("pannelli.cru.filtro.asset")}</span>
+                <span className="label text-muted">{tr("panels.cru.filtro.asset")}</span>
                 <Select
                   className="field py-1.5"
                   value={search.asset ?? ""}
                   onChange={(e) => cambia({ asset: e.target.value || undefined })}
                 >
-                  <option value="">{tr("pannelli.cru.filtro.tutti")}</option>
+                  <option value="">{tr("panels.cru.filtro.tutti")}</option>
                   {d.assets.map((a) => (
                     <option key={a.ref} value={a.ref}>
                       {a.title}
@@ -579,13 +579,13 @@ export function CruscottoPage({
             )}
             {aree.length > 1 && (
               <label className="flex min-w-[170px] flex-col gap-1 max-md:w-full">
-                <span className="label text-muted">{tr("pannelli.cru.filtro.area")}</span>
+                <span className="label text-muted">{tr("panels.cru.filtro.area")}</span>
                 <Select
                   className="field py-1.5"
                   value={search.area ?? ""}
                   onChange={(e) => cambia({ area: e.target.value || undefined })}
                 >
-                  <option value="">{tr("pannelli.cru.filtro.tutte")}</option>
+                  <option value="">{tr("panels.cru.filtro.tutte")}</option>
                   {aree.map(([id, nome]) => (
                     <option key={id} value={id}>
                       {nome}
@@ -595,14 +595,14 @@ export function CruscottoPage({
               </label>
             )}
             <label className="flex min-w-[170px] flex-col gap-1 max-md:w-full">
-              <span className="label text-muted">{tr("pannelli.cru.filtro.ambiente")}</span>
+              <span className="label text-muted">{tr("panels.cru.filtro.ambiente")}</span>
               <Select
                 className="field py-1.5"
                 value={search.env ?? ""}
                 onChange={(e) => cambia({ env: e.target.value || undefined })}
               >
-                <option value="">{tr("pannelli.cru.filtro.produzione")}</option>
-                <option value="tutti">{tr("pannelli.cru.filtro.tutti")}</option>
+                <option value="">{tr("panels.cru.filtro.produzione")}</option>
+                <option value="tutti">{tr("panels.cru.filtro.tutti")}</option>
                 {d.environments.map((e) => (
                   <option key={e.name} value={e.name}>
                     {e.name}
@@ -612,9 +612,9 @@ export function CruscottoPage({
             </label>
             <FiltroOrigine origine={origine} setOrigine={setOrigine} className="min-w-[170px] max-md:w-full" />
             <Scelta
-              label={tr("pannelli.cru.periodo")}
+              label={tr("panels.cru.periodo")}
               value={String(giorni)}
-              options={PERIODI.map((g) => ({ key: String(g), label: tr(`pannelli.cru.periodo.${g}`) }))}
+              options={PERIODI.map((g) => ({ key: String(g), label: tr(`panels.cru.periodo.${g}`) }))}
               onChange={(v) => cambia({ giorni: PERIODI.find((g) => String(g) === v) })}
               testid="periodo"
             />
@@ -626,7 +626,7 @@ export function CruscottoPage({
                 data-testid="togli-app"
               >
                 {app.application ?? app.service} <span aria-hidden="true">×</span>
-                <span className="sr-only">{tr("pannelli.cru.togli")}</span>
+                <span className="sr-only">{tr("panels.cru.togli")}</span>
               </button>
             )}
             {attivi && (
@@ -636,20 +636,20 @@ export function CruscottoPage({
                 onClick={() => onSearch({ per: search.per, giorni: search.giorni })}
                 data-testid="togli-filtri"
               >
-                {tr("pannelli.cru.togli_tutti")}
+                {tr("panels.cru.togli_tutti")}
               </button>
             )}
           </div>
-          {d.truncated && <p className="m-0 text-muted">{tr("pannelli.troncato")}</p>}
+          {d.truncated && <p className="m-0 text-muted">{tr("panels.troncato")}</p>}
           {tutte.length === 0 ? (
             <p className="m-0 max-w-[70ch] text-muted">
-              {tr("pannelli.cru.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+              {tr("panels.cru.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
             </p>
           ) : (
             <>
               {vista.length === 0 ? (
                 <p className="m-0 text-muted" data-testid="nessuna">
-                  {tr("pannelli.cru.nessuna")}
+                  {tr("panels.cru.nessuna")}
                 </p>
               ) : (
                 <>
@@ -662,20 +662,18 @@ export function CruscottoPage({
               {vista.length > 0 && (
                 <>
                   <Sezione
-                    title={search.solo ? tr(`pannelli.cru.solo.${search.solo}`) : tr("pannelli.cru.uno_per_uno")}
+                    title={search.solo ? tr(`panels.cru.solo.${search.solo}`) : tr("panels.cru.uno_per_uno")}
                     note={<Legenda rilascio />}
                     testid="uno-per-uno"
                   >
                     {righe.length === 0 ? (
-                      <p className="mt-3 mb-0 text-muted">{tr("pannelli.cru.nessuna")}</p>
+                      <p className="mt-3 mb-0 text-muted">{tr("panels.cru.nessuna")}</p>
                     ) : (
                       <TabellaInstallazioni items={tutti ? righe : righe.slice(0, PRIMA)} testid="tabella-servizi" />
                     )}
                     {righe.length > PRIMA && (
                       <button type="button" className="btn mt-3 self-start" onClick={() => setTutti((v) => !v)}>
-                        {tutti
-                          ? tr("pannelli.cru.mostra_meno")
-                          : tr("pannelli.cru.mostra_tutte", { count: righe.length })}
+                        {tutti ? tr("panels.cru.mostra_meno") : tr("panels.cru.mostra_tutte", { count: righe.length })}
                       </button>
                     )}
                   </Sezione>

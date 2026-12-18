@@ -21,11 +21,11 @@ test("il login non dipende dai testi delle route e il cambio lingua conserva le 
   await initLanguage();
   await setLang("it", false);
   assert.equal(lookup("auth.login.title"), it["auth.login.title"]);
-  assert.equal(lookup("altro.gitea.path"), undefined);
+  assert.equal(lookup("gitea.path"), undefined);
   await loadApplicationLanguage("en");
-  assert.equal(lookup("altro.gitea.path"), undefined);
+  assert.equal(lookup("gitea.path"), undefined);
   await withTexts("integrations", Promise.resolve());
-  assert.equal(lookup("altro.gitea.path"), en["altro.gitea.path"]);
+  assert.equal(lookup("gitea.path"), en["gitea.path"]);
   await setLang("it", false);
-  assert.equal(lookup("altro.gitea.path"), it["altro.gitea.path"]);
+  assert.equal(lookup("gitea.path"), it["gitea.path"]);
 });

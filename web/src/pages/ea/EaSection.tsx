@@ -62,7 +62,7 @@ function ProfileView({ profile }: { profile: Profile }) {
             className="ml-auto text-[12px] text-muted underline hover:text-danger"
             onClick={() => remove.mutate(r.id)}
           >
-            {t("altro.ea.section.delete")}
+            {t("ea.sections.delete")}
           </button>
         )}
       </li>
@@ -74,30 +74,30 @@ function ProfileView({ profile }: { profile: Profile }) {
         aside={
           <span className="flex gap-3 text-[12px]">
             <Link to="/architettura/mappa" search={{ nodo: n.key }} className="text-accent underline">
-              {t("altro.ea.section.onMap")}
+              {t("ea.sections.onMap")}
             </Link>
             <a className="text-accent underline" href={eaApi.impactCsvUrl(n.key, "dependents")} download>
-              {t("altro.ea.section.impactCsv")}
+              {t("ea.sections.impactCsv")}
             </a>
           </span>
         }
       >
-        {t("altro.ea.section.title")}
+        {t("ea.sections.title")}
       </SectionTitle>
       <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
         <span>
           <Trans
-            k="altro.ea.section.dependents"
+            k="ea.sections.dependents"
             params={{ count: profile.dependents }}
             slots={{ num: <span className="font-mono font-semibold">{profile.dependents}</span> }}
           />
           {profile.direct_dependents !== profile.dependents && (
-            <span className="text-muted"> {t("altro.ea.section.direct", { count: profile.direct_dependents })}</span>
+            <span className="text-muted"> {t("ea.sections.direct", { count: profile.direct_dependents })}</span>
           )}
         </span>
         <span>
           <Trans
-            k="altro.ea.section.dependsOn"
+            k="ea.sections.dependsOn"
             params={{ count: profile.dependencies }}
             slots={{ num: <span className="font-mono font-semibold">{profile.dependencies}</span> }}
           />
@@ -108,27 +108,27 @@ function ProfileView({ profile }: { profile: Profile }) {
           className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px] text-muted"
           data-testid="senza-dipendenze"
         >
-          <span>{t("altro.eaordine.sezione.senzaDipendenze")}</span>
+          <span>{t("ea.order.sezione.senzaDipendenze")}</span>
           {canWrite && !adding && (
             <button className="text-accent underline" onClick={() => setAdding(true)}>
-              {t("altro.ea.section.addDependency")}
+              {t("ea.sections.addDependency")}
             </button>
           )}
         </p>
       )}
       {canWrite && (isApp || n.type === "logical_asset") && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="label">{t("altro.ea.section.c4")}</span>
+          <span className="label">{t("ea.sections.c4")}</span>
           <button className="btn" disabled={c4.isPending} onClick={() => c4.mutate("context")}>
-            {t("altro.ea.section.genContext")}
+            {t("ea.sections.genContext")}
           </button>
           {isApp ? (
             <button className="btn" disabled={c4.isPending} onClick={() => c4.mutate("container")}>
-              {t("altro.ea.section.genContainer")}
+              {t("ea.sections.genContainer")}
             </button>
           ) : (
             <button className="btn" disabled={c4.isPending} onClick={() => c4.mutate("component")}>
-              {t("altro.ea.section.genComponent")}
+              {t("ea.sections.genComponent")}
             </button>
           )}
           <ErrorNote error={c4.error} />
@@ -136,7 +136,7 @@ function ProfileView({ profile }: { profile: Profile }) {
       )}
       {profile.capabilities.length > 0 && (
         <p className="m-0 text-[12.5px]">
-          <span className="text-muted">{t("altro.ea.section.capabilities")}</span>
+          <span className="text-muted">{t("ea.sections.capabilities")}</span>
           {profile.capabilities.map((c, i) => (
             <span key={c.id}>
               {i > 0 && ", "}
@@ -158,7 +158,7 @@ function ProfileView({ profile }: { profile: Profile }) {
       <ErrorNote error={remove.error} />
       {canWrite && isApp && !adding && (
         <button className="btn self-start" onClick={() => setAdding(true)}>
-          {t("altro.ea.section.addDependency")}
+          {t("ea.sections.addDependency")}
         </button>
       )}
       {canWrite && isApp && adding && (
@@ -214,11 +214,11 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
               ))}
             </Select>
           ) : (
-            <span>{n.time ? TIME[n.time] : t("altro.ea.section.notRated")}</span>
+            <span>{n.time ? TIME[n.time] : t("ea.sections.notRated")}</span>
           )}
         </label>
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-          <span className="label">{t("altro.ea.section.rationale")}</span>
+          <span className="label">{t("ea.sections.rationale")}</span>
           {canWrite ? (
             <input
               className="field py-1"
@@ -234,7 +234,7 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
       <ErrorNote error={setTime.error} />
       <div className="flex flex-col gap-1 text-[12.5px]">
         <span className="flex items-baseline gap-2">
-          <span className="label">{t("altro.ea.section.technologies")}</span>
+          <span className="label">{t("ea.sections.technologies")}</span>
           {profile.end_of_support_days !== null && (
             <span
               className={
@@ -246,19 +246,19 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
               }
             >
               {profile.end_of_support_days < 0
-                ? t("altro.ea.section.supportEnded", { count: -profile.end_of_support_days })
-                : t("altro.ea.section.supportEnds", { count: profile.end_of_support_days })}
+                ? t("ea.sections.supportEnded", { count: -profile.end_of_support_days })
+                : t("ea.sections.supportEnds", { count: profile.end_of_support_days })}
             </span>
           )}
           {canWrite && !editTech && (
             <button className="ml-auto text-[12px] text-accent underline" onClick={() => setEditTech(true)}>
-              {t("altro.ea.section.edit")}
+              {t("ea.sections.edit")}
             </button>
           )}
         </span>
         {!editTech &&
           (profile.technologies.length === 0 ? (
-            <span className="text-muted">{t("altro.ea.section.noTech")}</span>
+            <span className="text-muted">{t("ea.sections.noTech")}</span>
           ) : (
             <span className="flex flex-wrap gap-x-4 gap-y-1">
               {profile.technologies.map((tech) => (
@@ -267,7 +267,7 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
                   {(tech.end_of_support || tech.end_of_life) && (
                     <span className="text-muted">
                       {" "}
-                      · {t("altro.ea.section.until", { date: date(tech.end_of_support ?? tech.end_of_life) })}
+                      · {t("ea.sections.until", { date: date(tech.end_of_support ?? tech.end_of_life) })}
                     </span>
                   )}
                 </span>
@@ -292,11 +292,11 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
               {techs.data?.items.length === 0 && (
                 <span className="text-muted">
                   <Trans
-                    k="altro.eaordine.sezione.noCatalogo"
+                    k="ea.order.sezione.noCatalogo"
                     slots={{
                       link: (
                         <Link to="/architettura/impostazioni" className="text-accent underline">
-                          {t("altro.eaordine.impostazioni")}
+                          {t("ea.order.impostazioni")}
                         </Link>
                       ),
                     }}
@@ -306,10 +306,10 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
             </div>
             <span className="flex gap-2">
               <button className="btn btn-primary py-1" disabled={saveTech.isPending} onClick={() => saveTech.mutate()}>
-                {t("altro.ea.section.save")}
+                {t("ea.sections.save")}
               </button>
               <button className="btn py-1" onClick={() => setEditTech(false)}>
-                {t("altro.ea.section.cancel")}
+                {t("ea.sections.cancel")}
               </button>
             </span>
             <ErrorNote error={saveTech.error} />

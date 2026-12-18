@@ -20,82 +20,82 @@ export const TYPES: { type: QType; name: string; hint: string }[] = [
   {
     type: "yes_no",
     get name() {
-      return tr("configurazione.qEditor.model.type.yes_no");
+      return tr("settings.qEditor.model.type.yes_no");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.yes_noHint");
+      return tr("settings.qEditor.model.type.yes_noHint");
     },
   },
   {
     type: "single",
     get name() {
-      return tr("configurazione.qEditor.model.type.single");
+      return tr("settings.qEditor.model.type.single");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.singleHint");
+      return tr("settings.qEditor.model.type.singleHint");
     },
   },
   {
     type: "multi",
     get name() {
-      return tr("configurazione.qEditor.model.type.multi");
+      return tr("settings.qEditor.model.type.multi");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.multiHint");
+      return tr("settings.qEditor.model.type.multiHint");
     },
   },
   {
     type: "text",
     get name() {
-      return tr("configurazione.qEditor.model.type.text");
+      return tr("settings.qEditor.model.type.text");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.textHint");
+      return tr("settings.qEditor.model.type.textHint");
     },
   },
   {
     type: "number",
     get name() {
-      return tr("configurazione.qEditor.model.type.number");
+      return tr("settings.qEditor.model.type.number");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.numberHint");
+      return tr("settings.qEditor.model.type.numberHint");
     },
   },
   {
     type: "date",
     get name() {
-      return tr("configurazione.qEditor.model.type.date");
+      return tr("settings.qEditor.model.type.date");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.dateHint");
+      return tr("settings.qEditor.model.type.dateHint");
     },
   },
   {
     type: "attachment",
     get name() {
-      return tr("configurazione.qEditor.model.type.attachment");
+      return tr("settings.qEditor.model.type.attachment");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.attachmentHint");
+      return tr("settings.qEditor.model.type.attachmentHint");
     },
   },
   {
     type: "scale",
     get name() {
-      return tr("configurazione.qEditor.model.type.scale");
+      return tr("settings.qEditor.model.type.scale");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.scaleHint");
+      return tr("settings.qEditor.model.type.scaleHint");
     },
   },
   {
     type: "matrix",
     get name() {
-      return tr("configurazione.qEditor.model.type.matrix");
+      return tr("settings.qEditor.model.type.matrix");
     },
     get hint() {
-      return tr("configurazione.qEditor.model.type.matrixHint");
+      return tr("settings.qEditor.model.type.matrixHint");
     },
   },
 ];
@@ -104,29 +104,29 @@ export const typeName = (t: string) => TYPES.find((x) => x.type === t)?.name ?? 
 export const SCORABLE: QType[] = ["yes_no", "single", "multi", "scale", "matrix"];
 
 export const skeleton = (): QDefinition => ({
-  name: tr("configurazione.qEditor.model.skeleton.name"),
+  name: tr("settings.qEditor.model.skeleton.name"),
   description: "",
   sections: [
     {
       key: "generale",
-      title: tr("configurazione.qEditor.model.skeleton.general"),
+      title: tr("settings.qEditor.model.skeleton.general"),
       questions: [
         {
           key: "descrizione",
-          label: tr("configurazione.qEditor.model.skeleton.describe"),
+          label: tr("settings.qEditor.model.skeleton.describe"),
           type: "text",
           multiline: true,
           required: true,
         },
         {
           key: "dati_personali",
-          label: tr("configurazione.qEditor.model.skeleton.personal"),
+          label: tr("settings.qEditor.model.skeleton.personal"),
           type: "yes_no",
           required: true,
         },
         {
           key: "quali_dati",
-          label: tr("configurazione.qEditor.model.skeleton.which"),
+          label: tr("settings.qEditor.model.skeleton.which"),
           type: "text",
           visible_when: "dati_personali: sì",
           required: true,
@@ -138,8 +138,8 @@ export const skeleton = (): QDefinition => ({
     {
       key: "registro",
       when: "dati_personali: sì", // i18n-ok: sintassi delle condizioni
-      text: tr("configurazione.qEditor.model.skeleton.register"),
-      category: tr("configurazione.qEditor.model.skeleton.privacy"),
+      text: tr("settings.qEditor.model.skeleton.register"),
+      category: tr("settings.qEditor.model.skeleton.privacy"),
     },
   ],
 });
@@ -178,24 +178,24 @@ export function newQuestion(type: QType, taken: string[], label = ""): Question 
     case "single":
     case "multi":
       q.options = [
-        { value: "prima_scelta", label: tr("configurazione.qEditor.model.choice.first") },
-        { value: "seconda_scelta", label: tr("configurazione.qEditor.model.choice.second") },
+        { value: "prima_scelta", label: tr("settings.qEditor.model.choice.first") },
+        { value: "seconda_scelta", label: tr("settings.qEditor.model.choice.second") },
       ];
       break;
     case "scale":
       q.min = 1;
       q.max = 5;
-      q.min_label = tr("configurazione.qEditor.model.scale.min");
-      q.max_label = tr("configurazione.qEditor.model.scale.max");
+      q.min_label = tr("settings.qEditor.model.scale.min");
+      q.max_label = tr("settings.qEditor.model.scale.max");
       break;
     case "matrix":
       q.rows = [
-        { value: "prima_riga", label: tr("configurazione.qEditor.model.row.first") },
-        { value: "seconda_riga", label: tr("configurazione.qEditor.model.row.second") },
+        { value: "prima_riga", label: tr("settings.qEditor.model.row.first") },
+        { value: "seconda_riga", label: tr("settings.qEditor.model.row.second") },
       ];
       q.options = [
-        { value: "no", label: tr("configurazione.qEditor.model.answer.no") },
-        { value: "si", label: tr("configurazione.qEditor.model.answer.yes") },
+        { value: "no", label: tr("settings.qEditor.model.answer.no") },
+        { value: "si", label: tr("settings.qEditor.model.answer.yes") },
       ];
       break;
     case "text":
@@ -206,7 +206,7 @@ export function newQuestion(type: QType, taken: string[], label = ""): Question 
 }
 
 export function newSection(d: QDefinition): QSection {
-  const key = keyFrom(tr("configurazione.qEditor.model.newSectionKey"), allKeys(d), "sezione");
+  const key = keyFrom(tr("settings.qEditor.model.newSectionKey"), allKeys(d), "sezione");
   return { key, title: "", questions: [] };
 }
 
@@ -371,17 +371,16 @@ function possibleValues(q: Question): Set<string> | null {
 /** La clausola non può mai essere vera? Solo per i casi certi. */
 function impossible(cl: Clause, q: Question | undefined, hidden: Set<string>): string | null {
   if (!q) return null;
-  if (!cl.negate && hidden.has(cl.key))
-    return tr("configurazione.qEditor.model.neverShown", { label: q.label || q.key });
+  if (!cl.negate && hidden.has(cl.key)) return tr("settings.qEditor.model.neverShown", { label: q.label || q.key });
   if (cl.negate) return null;
   const pv = possibleValues(q);
   if (pv && cl.values.length && cl.values.every((m) => m.op === "eq" && !pv.has(m.raw.toLowerCase())))
-    return tr("configurazione.qEditor.model.notPossible", {
+    return tr("settings.qEditor.model.notPossible", {
       values: cl.values.map((m) => m.raw).join(", "),
       label: q.label || q.key,
     });
   if (q.type === "yes_no" && cl.values.length && cl.values.every((m) => m.op === "eq"))
-    return tr("configurazione.qEditor.model.yesNoAnswer", { label: q.label || q.key });
+    return tr("settings.qEditor.model.yesNoAnswer", { label: q.label || q.key });
   return null;
 }
 
@@ -410,9 +409,9 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
     for (const k of conditionKeys(c)) {
       const p = pos.get(k);
       if (p !== undefined && p >= at)
-        add("error", path, tr("configurazione.qEditor.model.forward", { label: byKey.get(k)?.label || k }), "forward");
+        add("error", path, tr("settings.qEditor.model.forward", { label: byKey.get(k)?.label || k }), "forward");
       else if (p === undefined && !facts.has(k) && facts.size > 0)
-        add("warning", path, tr("configurazione.qEditor.model.unknownFact", { key: k }), "unknown");
+        add("warning", path, tr("settings.qEditor.model.unknownFact", { key: k }), "unknown");
     }
     if (!c.alts.length) return null;
     const why = c.alts.map((alt) => {
@@ -427,23 +426,18 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
     return why.every(Boolean) ? why[0] : null;
   };
 
-  if (!d.sections.length) add("error", "sections", tr("configurazione.qEditor.model.needSection"), "empty");
+  if (!d.sections.length) add("error", "sections", tr("settings.qEditor.model.needSection"), "empty");
   let at = 0;
   d.sections.forEach((s, i) => {
     const sp = `sections[${i}]`;
     if (!s.questions.length)
-      add(
-        "error",
-        `${sp}.questions`,
-        tr("configurazione.qEditor.model.sectionEmpty", { title: s.title || s.key }),
-        "empty",
-      );
+      add("error", `${sp}.questions`, tr("settings.qEditor.model.sectionEmpty", { title: s.title || s.key }), "empty");
     const sWhy = check(`${sp}.visible_when`, s.visible_when, at);
     if (sWhy)
       add(
         "warning",
         `${sp}.visible_when`,
-        tr("configurazione.qEditor.model.sectionNever", { title: s.title || s.key, why: sWhy }),
+        tr("settings.qEditor.model.sectionNever", { title: s.title || s.key, why: sWhy }),
         "unreachable",
       );
     s.questions.forEach((q, j) => {
@@ -455,29 +449,24 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
           add(
             "warning",
             `${qp}.visible_when`,
-            tr("configurazione.qEditor.model.questionNever", { label: q.label || q.key, why }),
+            tr("settings.qEditor.model.questionNever", { label: q.label || q.key, why }),
             "unreachable",
           );
         else
-          add(
-            "warning",
-            qp,
-            tr("configurazione.qEditor.model.inHiddenSection", { label: q.label || q.key }),
-            "unreachable",
-          );
+          add("warning", qp, tr("settings.qEditor.model.inHiddenSection", { label: q.label || q.key }), "unreachable");
       }
-      if (!q.label.trim()) add("error", `${qp}.label`, tr("configurazione.qEditor.model.labelRequired"), "label");
+      if (!q.label.trim()) add("error", `${qp}.label`, tr("settings.qEditor.model.labelRequired"), "label");
       if (q.required && hidden.has(q.key))
         add(
           "warning",
           `${qp}.required`,
-          tr("configurazione.qEditor.model.requiredNeverShown", { label: q.label || q.key }),
+          tr("settings.qEditor.model.requiredNeverShown", { label: q.label || q.key }),
           "required",
         );
       if ((q.type === "single" || q.type === "multi" || q.type === "matrix") && (q.options?.length ?? 0) < 2)
-        add("error", `${qp}.options`, tr("configurazione.qEditor.model.needTwoChoices"), "options");
+        add("error", `${qp}.options`, tr("settings.qEditor.model.needTwoChoices"), "options");
       if (q.type === "matrix" && !q.rows?.length)
-        add("error", `${qp}.rows`, tr("configurazione.qEditor.model.needRows"), "options");
+        add("error", `${qp}.rows`, tr("settings.qEditor.model.needRows"), "options");
       at++;
     });
   });
@@ -487,15 +476,15 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
       add(
         "warning",
         `derivations[${i}].when`,
-        tr("configurazione.qEditor.model.ruleNever", { key: r.key, why }),
+        tr("settings.qEditor.model.ruleNever", { key: r.key, why }),
         "unreachable",
       );
   });
   const scored = allQuestions(d).filter((q) => points(q, null)[1] > 0 && (q.weight ?? 1) > 0);
   if (d.scoring?.thresholds?.length && !scored.length)
-    add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoScored"), "scoring");
+    add("warning", "scoring", tr("settings.qEditor.model.scoringNoScored"), "scoring");
   if (scored.length && !d.scoring?.thresholds?.length)
-    add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoThresholds"), "scoring");
+    add("warning", "scoring", tr("settings.qEditor.model.scoringNoThresholds"), "scoring");
   return out;
 }
 
@@ -575,9 +564,9 @@ export function extremeAnswers(d: QDefinition, worst = false): Record<string, un
 // ---------------------------------------------------------------------------
 // Differenze tra versioni, in italiano
 
-const qn = (q: Question) => tr("configurazione.processEditor.quoted", { text: q.label || q.key });
+const qn = (q: Question) => tr("settings.processEditor.quoted", { text: q.label || q.key });
 const optLabel = (o: QOption) => o.label || o.value;
-const quote = (s: string) => tr("configurazione.processEditor.quoted", { text: s });
+const quote = (s: string) => tr("settings.processEditor.quoted", { text: s });
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function diffOptions(what: string, a: QOption[] = [], b: QOption[] = []): string[] {
@@ -586,14 +575,14 @@ function diffOptions(what: string, a: QOption[] = [], b: QOption[] = []): string
   const del = a.filter((o) => !b.some((x) => x.value === o.value));
   if (add.length)
     out.push(
-      tr("configurazione.qEditor.model.diff.optionsAdded", {
+      tr("settings.qEditor.model.diff.optionsAdded", {
         what,
         list: add.map((o) => quote(optLabel(o))).join(", "),
       }),
     );
   if (del.length)
     out.push(
-      tr("configurazione.qEditor.model.diff.optionsRemoved", {
+      tr("settings.qEditor.model.diff.optionsRemoved", {
         what,
         list: del.map((o) => quote(optLabel(o))).join(", "),
       }),
@@ -602,14 +591,14 @@ function diffOptions(what: string, a: QOption[] = [], b: QOption[] = []): string
     const p = a.find((x) => x.value === o.value);
     if (!p) continue;
     if (p.label !== o.label)
-      out.push(tr("configurazione.qEditor.model.diff.optionRenamed", { what, old: p.label, new: o.label }));
+      out.push(tr("settings.qEditor.model.diff.optionRenamed", { what, old: p.label, new: o.label }));
     if ((p.score ?? null) !== (o.score ?? null))
       out.push(
-        tr("configurazione.qEditor.model.diff.optionScore", {
+        tr("settings.qEditor.model.diff.optionScore", {
           what,
           label: optLabel(o),
-          score: o.score ?? tr("configurazione.qEditor.model.diff.noScoreWord"),
-          before: p.score ?? tr("configurazione.qEditor.model.diff.noScoreBefore"),
+          score: o.score ?? tr("settings.qEditor.model.diff.noScoreWord"),
+          before: p.score ?? tr("settings.qEditor.model.diff.noScoreBefore"),
         }),
       );
   }
@@ -622,20 +611,19 @@ export function describeDiff(
   after: QDefinition,
   outcome: (k: string) => string = (k) => k,
 ): string[] {
-  if (!before) return [tr("configurazione.qEditor.model.diff.first")];
+  if (!before) return [tr("settings.qEditor.model.diff.first")];
   const out: string[] = [];
   if (before.name !== after.name)
-    out.push(tr("configurazione.qEditor.model.diff.renamed", { after: after.name, before: before.name }));
-  if ((before.description ?? "") !== (after.description ?? ""))
-    out.push(tr("configurazione.qEditor.model.diff.description"));
+    out.push(tr("settings.qEditor.model.diff.renamed", { after: after.name, before: before.name }));
+  if ((before.description ?? "") !== (after.description ?? "")) out.push(tr("settings.qEditor.model.diff.description"));
   const bs = before.sections ?? [];
   const as = after.sections ?? [];
   for (const s of as)
     if (!bs.some((x) => x.key === s.key))
-      out.push(tr("configurazione.qEditor.model.diff.newSection", { title: s.title, count: s.questions.length }));
+      out.push(tr("settings.qEditor.model.diff.newSection", { title: s.title, count: s.questions.length }));
   for (const s of bs)
     if (!as.some((x) => x.key === s.key))
-      out.push(tr("configurazione.qEditor.model.diff.removedSection", { title: s.title, count: s.questions.length }));
+      out.push(tr("settings.qEditor.model.diff.removedSection", { title: s.title, count: s.questions.length }));
   const common = as.filter((s) => bs.some((x) => x.key === s.key));
   if (
     !same(
@@ -643,27 +631,27 @@ export function describeDiff(
       bs.filter((s) => as.some((x) => x.key === s.key)).map((s) => s.key),
     )
   )
-    out.push(tr("configurazione.qEditor.model.diff.sectionOrder"));
+    out.push(tr("settings.qEditor.model.diff.sectionOrder"));
   for (const s of common) {
     const o = bs.find((x) => x.key === s.key)!;
     if (o.title !== s.title)
-      out.push(tr("configurazione.qEditor.model.diff.sectionRenamed", { title: s.title, new: s.title, old: o.title }));
+      out.push(tr("settings.qEditor.model.diff.sectionRenamed", { title: s.title, new: s.title, old: o.title }));
     if ((o.description ?? "") !== (s.description ?? ""))
-      out.push(tr("configurazione.qEditor.model.diff.sectionDescription", { title: s.title }));
+      out.push(tr("settings.qEditor.model.diff.sectionDescription", { title: s.title }));
     if ((o.visible_when ?? "") !== (s.visible_when ?? ""))
       out.push(
         s.visible_when
-          ? tr("configurazione.qEditor.model.diff.sectionVisible", { title: s.title, when: s.visible_when })
-          : tr("configurazione.qEditor.model.diff.sectionAlways", { title: s.title }),
+          ? tr("settings.qEditor.model.diff.sectionVisible", { title: s.title, when: s.visible_when })
+          : tr("settings.qEditor.model.diff.sectionAlways", { title: s.title }),
       );
     if ((o.filled_by ?? "") !== (s.filled_by ?? ""))
       out.push(
-        tr("configurazione.qEditor.model.diff.sectionFilledBy", {
+        tr("settings.qEditor.model.diff.sectionFilledBy", {
           title: s.title,
           who:
             s.filled_by === "team"
-              ? tr("configurazione.qEditor.model.diff.filledTeam")
-              : tr("configurazione.qEditor.model.diff.filledStarterTeam"),
+              ? tr("settings.qEditor.model.diff.filledTeam")
+              : tr("settings.qEditor.model.diff.filledStarterTeam"),
         }),
       );
   }
@@ -672,26 +660,24 @@ export function describeDiff(
   for (const [k, { q, s }] of aq)
     if (!bq.has(k))
       out.push(
-        tr("configurazione.qEditor.model.diff.newQuestion", {
+        tr("settings.qEditor.model.diff.newQuestion", {
           label: qn(q),
           section: s.title,
           type: typeName(q.type).toLowerCase(),
         }),
       );
   for (const [k, { q, s }] of bq)
-    if (!aq.has(k))
-      out.push(tr("configurazione.qEditor.model.diff.removedQuestion", { label: qn(q), section: s.title }));
+    if (!aq.has(k)) out.push(tr("settings.qEditor.model.diff.removedQuestion", { label: qn(q), section: s.title }));
   for (const [k, { q, s }] of aq) {
     const p = bq.get(k);
     if (!p) continue;
     const o = p.q;
     if (p.s.key !== s.key)
-      out.push(tr("configurazione.qEditor.model.diff.movedQuestion", { label: qn(q), from: p.s.title, to: s.title }));
-    if (o.label !== q.label)
-      out.push(tr("configurazione.qEditor.model.diff.questionSays", { old: o.label, new: q.label }));
+      out.push(tr("settings.qEditor.model.diff.movedQuestion", { label: qn(q), from: p.s.title, to: s.title }));
+    if (o.label !== q.label) out.push(tr("settings.qEditor.model.diff.questionSays", { old: o.label, new: q.label }));
     if (o.type !== q.type)
       out.push(
-        tr("configurazione.qEditor.model.diff.typeChanged", {
+        tr("settings.qEditor.model.diff.typeChanged", {
           label: qn(q),
           from: typeName(o.type).toLowerCase(),
           to: typeName(q.type).toLowerCase(),
@@ -700,46 +686,41 @@ export function describeDiff(
     if (!!o.required !== !!q.required)
       out.push(
         q.required
-          ? tr("configurazione.qEditor.model.diff.nowRequired", { label: qn(q) })
-          : tr("configurazione.qEditor.model.diff.noLongerRequired", { label: qn(q) }),
+          ? tr("settings.qEditor.model.diff.nowRequired", { label: qn(q) })
+          : tr("settings.qEditor.model.diff.noLongerRequired", { label: qn(q) }),
       );
-    if ((o.help ?? "") !== (q.help ?? "")) out.push(tr("configurazione.qEditor.model.diff.help", { label: qn(q) }));
+    if ((o.help ?? "") !== (q.help ?? "")) out.push(tr("settings.qEditor.model.diff.help", { label: qn(q) }));
     if ((o.visible_when ?? "") !== (q.visible_when ?? ""))
       out.push(
         q.visible_when
-          ? tr("configurazione.qEditor.model.diff.questionVisible", { label: qn(q), when: q.visible_when })
-          : tr("configurazione.qEditor.model.diff.questionAlways", { label: qn(q) }),
+          ? tr("settings.qEditor.model.diff.questionVisible", { label: qn(q), when: q.visible_when })
+          : tr("settings.qEditor.model.diff.questionAlways", { label: qn(q) }),
       );
     if ((o.weight ?? 1) !== (q.weight ?? 1))
-      out.push(
-        tr("configurazione.qEditor.model.diff.weight", { label: qn(q), from: o.weight ?? 1, to: q.weight ?? 1 }),
-      );
+      out.push(tr("settings.qEditor.model.diff.weight", { label: qn(q), from: o.weight ?? 1, to: q.weight ?? 1 }));
     if ((o.yes_score ?? null) !== (q.yes_score ?? null) || (o.no_score ?? null) !== (q.no_score ?? null))
-      out.push(tr("configurazione.qEditor.model.diff.yesNoPoints", { label: qn(q) }));
-    if ((o.prefill ?? "") !== (q.prefill ?? ""))
-      out.push(tr("configurazione.qEditor.model.diff.prefill", { label: qn(q) }));
+      out.push(tr("settings.qEditor.model.diff.yesNoPoints", { label: qn(q) }));
+    if ((o.prefill ?? "") !== (q.prefill ?? "")) out.push(tr("settings.qEditor.model.diff.prefill", { label: qn(q) }));
     if (o.min !== q.min || o.max !== q.max || !!o.reverse !== !!q.reverse)
-      out.push(tr("configurazione.qEditor.model.diff.ends", { label: qn(q) }));
+      out.push(tr("settings.qEditor.model.diff.ends", { label: qn(q) }));
     out.push(
-      ...diffOptions(tr("configurazione.qEditor.model.diff.whatChoices", { label: qn(q) }), o.options, q.options).map(
+      ...diffOptions(tr("settings.qEditor.model.diff.whatChoices", { label: qn(q) }), o.options, q.options).map(
         (x) => x + ".",
       ),
     );
     out.push(
-      ...diffOptions(tr("configurazione.qEditor.model.diff.whatRows", { label: qn(q) }), o.rows, q.rows).map(
-        (x) => x + ".",
-      ),
+      ...diffOptions(tr("settings.qEditor.model.diff.whatRows", { label: qn(q) }), o.rows, q.rows).map((x) => x + "."),
     );
   }
   const bd = before.derivations ?? [];
   const ad = after.derivations ?? [];
   const kind = (r: Derivation) =>
     r.kind === "requirement"
-      ? tr("configurazione.qEditor.model.diff.kindRequirement")
-      : tr("configurazione.qEditor.model.diff.kindPrescription");
+      ? tr("settings.qEditor.model.diff.kindRequirement")
+      : tr("settings.qEditor.model.diff.kindPrescription");
   for (const r of ad) {
     const o = bd.find((x) => x.key === r.key);
-    if (!o) out.push(tr("configurazione.qEditor.model.diff.newRule", { kind: kind(r), text: r.text, when: r.when }));
+    if (!o) out.push(tr("settings.qEditor.model.diff.newRule", { kind: kind(r), text: r.text, when: r.when }));
     else if (
       o.when !== r.when ||
       o.text !== r.text ||
@@ -748,12 +729,12 @@ export function describeDiff(
     )
       out.push(
         o.when !== r.when
-          ? tr("configurazione.qEditor.model.diff.changedRuleNow", { key: r.key, when: r.when })
-          : tr("configurazione.qEditor.model.diff.changedRule", { key: r.key }),
+          ? tr("settings.qEditor.model.diff.changedRuleNow", { key: r.key, when: r.when })
+          : tr("settings.qEditor.model.diff.changedRule", { key: r.key }),
       );
   }
   for (const r of bd)
-    if (!ad.some((x) => x.key === r.key)) out.push(tr("configurazione.qEditor.model.diff.removedRule", { key: r.key }));
+    if (!ad.some((x) => x.key === r.key)) out.push(tr("settings.qEditor.model.diff.removedRule", { key: r.key }));
   const bt = before.scoring?.thresholds ?? [];
   const at = after.scoring?.thresholds ?? [];
   if (
@@ -764,15 +745,13 @@ export function describeDiff(
   ) {
     out.push(
       at.length
-        ? tr("configurazione.qEditor.model.diff.thresholds", {
+        ? tr("settings.qEditor.model.diff.thresholds", {
             list: [...at]
               .sort((x, y) => x.min - y.min)
-              .map((t) =>
-                tr("configurazione.qEditor.model.diff.threshold", { min: t.min, outcome: outcome(t.outcome) }),
-              )
+              .map((t) => tr("settings.qEditor.model.diff.threshold", { min: t.min, outcome: outcome(t.outcome) }))
               .join(", "),
           })
-        : tr("configurazione.qEditor.model.diff.noThresholds"),
+        : tr("settings.qEditor.model.diff.noThresholds"),
     );
   }
   return out;

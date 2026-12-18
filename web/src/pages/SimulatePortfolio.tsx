@@ -52,14 +52,14 @@ export function SimulatePortfolio({
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
       <summary className="cursor-pointer font-bold text-accent">
-        {t("dafare.focus.sim")} · {cab.teams.length} {t("dafare.focus.teams")}
+        {t("todo.focus.sim")} · {cab.teams.length} {t("todo.focus.teams")}
       </summary>
       {sim && (
         <>
-          <p className="text-sm text-muted">{t("dafare.focus.limits")}</p>
+          <p className="text-sm text-muted">{t("todo.focus.limits")}</p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-0 max-w-lg flex-auto flex-col gap-1">
-              <span className="label">{t("dafare.focus.choose")}</span>
+              <span className="label">{t("todo.focus.choose")}</span>
               <Select className="field" value={item.id} onChange={(e) => pick(e.target.value)}>
                 {items.map((i) => (
                   <option key={i.id} value={i.id}>
@@ -69,7 +69,7 @@ export function SimulatePortfolio({
               </Select>
             </label>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("dafare.focus.offset")}</span>
+              <span className="label">{t("todo.focus.offset")}</span>
               <input
                 type="number"
                 min={-52}
@@ -80,14 +80,14 @@ export function SimulatePortfolio({
               />
             </label>
             <button className="btn" onClick={() => shift(0)}>
-              {t("dafare.focus.reset")}
+              {t("todo.focus.reset")}
             </button>
           </div>
           <div className="my-3 grid gap-2 sm:grid-cols-3" aria-live="polite">
             {[
-              [t("dafare.focus.days"), sim.summary.before.toFixed(1) + " → " + sim.summary.overload.toFixed(1)],
-              [t("dafare.focus.linked"), sim.summary.affected - 1],
-              [t("dafare.focus.risk"), sim.summary.conflicts],
+              [t("todo.focus.days"), sim.summary.before.toFixed(1) + " → " + sim.summary.overload.toFixed(1)],
+              [t("todo.focus.linked"), sim.summary.affected - 1],
+              [t("todo.focus.risk"), sim.summary.conflicts],
             ].map(([k, v]) => (
               <div key={k} className="rounded border border-hair bg-bg p-3 text-sm">
                 {k}
@@ -97,14 +97,13 @@ export function SimulatePortfolio({
           </div>
           {sim.teams.map((x) => (
             <p key={x.name} className="my-1 text-[13px]">
-              <b>{x.name}</b> · {x.before.toFixed(1)} → {x.after.toFixed(1)} · {t("dafare.focus.calendar")}{" "}
+              <b>{x.name}</b> · {x.before.toFixed(1)} → {x.after.toFixed(1)} · {t("todo.focus.calendar")}{" "}
               {x.weeks.join(", ") || "—"}
             </p>
           ))}
           {sim.uncertain.size > 0 && (
             <p className="text-flag">
-              {t("dafare.focus.missing")} · {sim.uncertain.size} · {sim.summary.outside.toFixed(1)}{" "}
-              {t("dafare.focus.unit")}
+              {t("todo.focus.missing")} · {sim.uncertain.size} · {sim.summary.outside.toFixed(1)} {t("todo.focus.unit")}
             </p>
           )}
           {sim.changes.map((i) => (
@@ -115,27 +114,27 @@ export function SimulatePortfolio({
               </span>
               {cab.release_dates?.[i.id] && (
                 <span>
-                  {t("dafare.focus.release")} {cab.release_dates[i.id]}
+                  {t("todo.focus.release")} {cab.release_dates[i.id]}
                 </span>
               )}
               {(i.regulatory_deadline || i.desired_date) && (
                 <span>
-                  {t("dafare.focus.due")} {i.regulatory_deadline || i.desired_date}
+                  {t("todo.focus.due")} {i.regulatory_deadline || i.desired_date}
                 </span>
               )}
-              {sim.conflicts.has(i.id) && <strong className="text-danger">{t("dafare.focus.risk")}</strong>}
-              {sim.uncertain.has(i.id) && <span className="text-flag">{t("dafare.focus.missing")}</span>}
+              {sim.conflicts.has(i.id) && <strong className="text-danger">{t("todo.focus.risk")}</strong>}
+              {sim.uncertain.has(i.id) && <span className="text-flag">{t("todo.focus.missing")}</span>}
             </div>
           ))}
           {cab.ranking.can_admin && (
             <div className="mt-4 flex flex-wrap gap-2">
               <input
                 maxLength={80}
-                aria-label={t("dafare.focus.lock")}
+                aria-label={t("todo.focus.lock")}
                 className="field max-w-sm"
                 value={name}
                 onChange={(e) => change(e.target.value)}
-                placeholder={t("lavoro.cabina.sc.name")}
+                placeholder={t("work.cabina.sc.name")}
               />
               <button
                 className="btn btn-primary"
@@ -146,7 +145,7 @@ export function SimulatePortfolio({
                 }
                 onClick={() => save.mutate()}
               >
-                {t("dafare.focus.lock")}
+                {t("todo.focus.lock")}
               </button>
             </div>
           )}
@@ -156,20 +155,20 @@ export function SimulatePortfolio({
               x.simulation && (
                 <details className="mt-3 border-t border-hair pt-2 text-sm" key={x.id}>
                   <summary className="cursor-pointer font-semibold">
-                    {t("dafare.focus.snapshot")} · {x.name} · {x.created_at.slice(0, 10)}
+                    {t("todo.focus.snapshot")} · {x.name} · {x.created_at.slice(0, 10)}
                   </summary>
                   <p>
-                    {x.simulation.request} · {t("dafare.focus.offset")} {x.simulation.offset} · {t("dafare.focus.days")}{" "}
-                    {x.simulation.before.toFixed(1)} → {x.simulation.overload.toFixed(1)} · {t("dafare.focus.risk")}{" "}
+                    {x.simulation.request} · {t("todo.focus.offset")} {x.simulation.offset} · {t("todo.focus.days")}{" "}
+                    {x.simulation.before.toFixed(1)} → {x.simulation.overload.toFixed(1)} · {t("todo.focus.risk")}{" "}
                     {x.simulation.conflicts}
                   </p>
-                  <b>{t("dafare.focus.delta")}</b>
+                  <b>{t("todo.focus.delta")}</b>
                   {items
                     .filter((i) => x.simulation!.dates[i.key])
                     .map((i) => (
                       <p key={i.id}>
                         {i.key} · {x.simulation!.dates[i.key]} → {cab.windows[i.id]?.end || "—"} ·{" "}
-                        {t("dafare.value.first")} {cab.actual?.[i.id] || "—"}
+                        {t("todo.value.first")} {cab.actual?.[i.id] || "—"}
                       </p>
                     ))}
                 </details>

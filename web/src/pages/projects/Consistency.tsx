@@ -38,11 +38,11 @@ export function ProjectFrame({
     <div className="flex flex-col gap-5">
       {coherence.length > 0 && (
         <section
-          aria-label={t("progetti.coerenza.title")}
+          aria-label={t("projects.coerenza.title")}
           className="flex flex-col gap-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2"
           data-testid="panoramica-coerenza"
         >
-          <span className="font-semibold">{t("progetti.coerenza.title")}</span>
+          <span className="font-semibold">{t("projects.coerenza.title")}</span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {coherence.map((c) => (
               <CoherenceRow key={c.code + (c.ref?.id ?? "")} c={c} />
@@ -66,7 +66,7 @@ function CoherenceRow({ c }: { c: Coherence }) {
   const p = { count: c.count, key: c.ref?.key ?? "", state: c.state ?? "", date: c.date ? date(c.date) : "" };
   return (
     <li className="flex flex-wrap items-center gap-x-2">
-      <span>{t(`progetti.coerenza.${c.code}`, p)}</span>
+      <span>{t(`projects.coerenza.${c.code}`, p)}</span>
       {c.ref && <ItemLink itemKey={c.ref.key} title={c.ref.title} />}
     </li>
   );
@@ -120,19 +120,19 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
   };
   const source =
     h.target_kind === "project"
-      ? t("progetti.scadenza.ofProject")
+      ? t("projects.scadenza.ofProject")
       : h.target_kind
-        ? t(`progetti.scadenza.from.${h.target_kind}`)
+        ? t(`projects.scadenza.from.${h.target_kind}`)
         : "";
   return (
-    <Block title={t("progetti.scadenza.title")} testId="panoramica-scadenza">
+    <Block title={t("projects.scadenza.title")} testId="panoramica-scadenza">
       {h.target ? (
         <span className="flex flex-wrap items-baseline gap-x-2">
           <span className="tabular font-semibold">{date(h.target)}</span>
           <span className="text-[12.5px] text-muted">{source}</span>
         </span>
       ) : (
-        <span className="font-semibold text-flag">{t("progetti.scadenza.none")}</span>
+        <span className="font-semibold text-flag">{t("projects.scadenza.none")}</span>
       )}
       {data.can_edit && (
         <form
@@ -143,22 +143,22 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.scadenza.label")}</span>
+            <span className="label">{t("projects.scadenza.label")}</span>
             <input type="date" className="field" value={value} onChange={(e) => setValue(e.target.value)} />
           </label>
           <button type="submit" className="btn touch-44" disabled={busy || !value || value === h.deadline}>
-            {t("progetti.scadenza.save")}
+            {t("projects.scadenza.save")}
           </button>
           {h.deadline && (
             <button type="button" className="btn btn-quiet touch-44" disabled={busy} onClick={() => void save("")}>
-              {h.request_target ? t("progetti.scadenza.useRequest") : t("progetti.scadenza.clear")}
+              {h.request_target ? t("projects.scadenza.useRequest") : t("projects.scadenza.clear")}
             </button>
           )}
         </form>
       )}
       {data.can_edit && !h.deadline && (
         <span className="text-[12px] text-muted">
-          {h.request_target ? t("progetti.scadenza.helpRequest") : t("progetti.scadenza.help")}
+          {h.request_target ? t("projects.scadenza.helpRequest") : t("projects.scadenza.help")}
         </span>
       )}
       <ErrorNote error={err} />
@@ -207,15 +207,15 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
     }
   };
   return (
-    <Block title={t("progetti.richieste.title")} testId="panoramica-richieste">
+    <Block title={t("projects.richieste.title")} testId="panoramica-richieste">
       {list.length === 0 ? (
-        <p className="m-0 text-[13px] text-muted">{t("progetti.richieste.none")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("projects.richieste.none")}</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {list.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hair py-1">
               {r.restricted ? (
-                <span className="text-muted">{t("progetti.restricted")}</span>
+                <span className="text-muted">{t("projects.restricted")}</span>
               ) : (
                 <Link
                   to="/e/$key"
@@ -230,9 +230,9 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
               {!r.restricted && data.can_edit && (
                 <ConfirmStep
                   primary={false}
-                  label={t("progetti.gestibili.request.detach")}
-                  question={t("progetti.gestibili.request.detachAsk", { key: r.key })}
-                  confirmLabel={t("progetti.gestibili.request.detachYes")}
+                  label={t("projects.gestibili.request.detach")}
+                  question={t("projects.gestibili.request.detachAsk", { key: r.key })}
+                  confirmLabel={t("projects.gestibili.request.detachYes")}
                   onConfirm={() => void detach(r.key)}
                   disabled={busy}
                   testId={`richiesta-togli-${r.key}`}
@@ -245,26 +245,26 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
       {data.can_edit && (
         <div className="flex flex-col gap-1.5">
           {candidates.data && items.length === 0 ? (
-            <span className="text-[12.5px] text-muted">{t("progetti.richieste.noCandidates")}</span>
+            <span className="text-[12.5px] text-muted">{t("projects.richieste.noCandidates")}</span>
           ) : (
             <div className="flex flex-wrap items-end gap-2">
               <Select
                 className="field w-full sm:w-80"
-                aria-label={t("progetti.richieste.attach")}
+                aria-label={t("projects.richieste.attach")}
                 value={pick}
                 onChange={(e) => setPick(e.target.value)}
               >
-                <option value="">{t("progetti.richieste.choose")}</option>
+                <option value="">{t("projects.richieste.choose")}</option>
                 {items.map((c) => (
                   <option key={c.id} value={c.id}>{`${c.key} · ${c.title} · ${c.state}`}</option>
                 ))}
               </Select>
               <button type="button" className="btn touch-44" disabled={busy || !pick} onClick={() => void attach()}>
-                {t("progetti.richieste.attach")}
+                {t("projects.richieste.attach")}
               </button>
             </div>
           )}
-          <span className="text-[12px] text-muted">{t("progetti.richieste.help")}</span>
+          <span className="text-[12px] text-muted">{t("projects.richieste.help")}</span>
         </div>
       )}
       <ErrorNote error={err} />

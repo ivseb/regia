@@ -81,10 +81,10 @@ export function SupplierPanel({
     <div className="flex flex-col gap-8">
       <section
         className="flex flex-col gap-3"
-        aria-label={t("progetti.fornitori.title")}
+        aria-label={t("projects.fornitori.title")}
         data-testid="fornitore-contratto"
       >
-        <SectionTitle>{t("progetti.fornitori.title")}</SectionTitle>
+        <SectionTitle>{t("projects.fornitori.title")}</SectionTitle>
         {/* Senza fornitore il work package non ha chi lo accetta: la riga dice cosa fare e porta alla scelta. */}
         {!v.supplier_id && (
           <div
@@ -92,8 +92,8 @@ export function SupplierPanel({
             className="flex max-w-3xl flex-col items-start gap-1.5 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
             data-testid="scegli-fornitore"
           >
-            <span className="font-semibold">{t("ondata2.c.supplier.choose")}</span>
-            <span className="text-[12.5px] text-muted">{t("ondata2.c.supplier.chooseHint")}</span>
+            <span className="font-semibold">{t("suppliers.panel.choose")}</span>
+            <span className="text-[12.5px] text-muted">{t("suppliers.panel.chooseHint")}</span>
             {v.can_edit && (
               <button
                 type="button"
@@ -104,7 +104,7 @@ export function SupplierPanel({
                   row?.querySelector<HTMLElement>("button, input, [role=combobox]")?.focus({ preventScroll: true });
                 }}
               >
-                {t("ondata2.c.supplier.chooseGo")}
+                {t("suppliers.panel.chooseGo")}
               </button>
             )}
           </div>
@@ -164,7 +164,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.fornitori.contractRef")}</span>
+            <span className="label">{t("projects.fornitori.contractRef")}</span>
             <input
               className="field"
               maxLength={120}
@@ -176,7 +176,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
           {v.amounts_visible && (
             <>
               <label className="flex flex-col gap-1">
-                <span className="label">{t("progetti.fornitori.contractAmount")}</span>
+                <span className="label">{t("projects.fornitori.contractAmount")}</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -189,59 +189,59 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label">{t("progetti.fornitori.currency")}</span>
+                <span className="label">{t("projects.fornitori.currency")}</span>
                 <input className="field" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} />
               </label>
             </>
           )}
           <button type="submit" className="btn touch-44 sm:col-start-4" disabled={busy || !amountOk}>
-            {t("progetti.fornitori.saveContract")}
+            {t("projects.fornitori.saveContract")}
           </button>
         </form>
       ) : (
         <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-3">
-          <Fact label={t("progetti.fornitori.contractRef")}>{v.contract.ref || t("progetti.fornitori.none")}</Fact>
-          <Fact label={t("progetti.fornitori.contractAmount")}>
+          <Fact label={t("projects.fornitori.contractRef")}>{v.contract.ref || t("projects.fornitori.none")}</Fact>
+          <Fact label={t("projects.fornitori.contractAmount")}>
             {v.amounts_visible
               ? money(v.contract.amount_cents, v.contract.currency || "EUR")
-              : t("progetti.fornitori.amountsHidden")}
+              : t("projects.fornitori.amountsHidden")}
           </Fact>
         </dl>
       )}
-      {edit && linked && <p className="m-0 text-[12px] text-muted">{t("progetti.passo6.contract.ownHelp")}</p>}
+      {edit && linked && <p className="m-0 text-[12px] text-muted">{t("projects.passo6.contract.ownHelp")}</p>}
       {v.amounts_visible && v.accepted_cents != null && (
         <p className="tabular m-0 text-[13px] text-muted">
-          {t("progetti.fornitori.acceptedTotal", { amount: money(v.accepted_cents, v.contract.currency || "EUR") })}
+          {t("projects.fornitori.acceptedTotal", { amount: money(v.accepted_cents, v.contract.currency || "EUR") })}
         </p>
       )}
       {!v.amounts_visible && edit && (
-        <p className="m-0 text-[12px] text-muted">{t("progetti.fornitori.amountsHidden")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("projects.fornitori.amountsHidden")}</p>
       )}
 
       <div className="flex flex-col gap-1" data-testid="fornitore-contatto">
-        <span className="label">{t("progetti.fornitori.contact")}</span>
+        <span className="label">{t("projects.fornitori.contact")}</span>
         {edit ? (
           <>
             <EntitySelect
               kind="member"
               className="field w-full sm:w-72"
-              aria-label={t("progetti.fornitori.contact")}
-              noneLabel={t("progetti.fornitori.contactNone")}
+              aria-label={t("projects.fornitori.contact")}
+              noneLabel={t("projects.fornitori.contactNone")}
               disabled={busy}
               hints={contact ? { [contact.id]: contact.name } : undefined}
               value={contact?.id ?? ""}
               onChange={(id) => run(() => projectsApi.updateSupplier(v.item_id, { contact_id: id }))}
             />
             {!v.supplier_id && !contact && (
-              <span className="text-[12px] text-muted">{t("progetti.rettifiche.contact.noSupplier")}</span>
+              <span className="text-[12px] text-muted">{t("projects.rettifiche.contact.noSupplier")}</span>
             )}
           </>
         ) : (
-          <span>{contact ? contact.name : t("progetti.fornitori.contactNone")}</span>
+          <span>{contact ? contact.name : t("projects.fornitori.contactNone")}</span>
         )}
         {contact?.invited && (
           <span className="text-[12px] text-muted" data-testid="contatto-invitato">
-            {t("progetti.rettifiche.contact.invitedNote", { name: contact.name })}
+            {t("projects.rettifiche.contact.invitedNote", { name: contact.name })}
           </span>
         )}
         {v.can_decide && <InviteContact itemId={v.item_id} busy={busy} run={run} />}
@@ -256,8 +256,8 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
           onChange={(e) => run(() => projectsApi.updateSupplier(v.item_id, { supplier_updates: e.target.checked }))}
         />
         <span className="flex flex-col">
-          <span className="label">{t("progetti.fornitori.updates")}</span>
-          <span className="text-[12px] text-muted">{t("progetti.fornitori.updatesHelp")}</span>
+          <span className="label">{t("projects.fornitori.updates")}</span>
+          <span className="text-[12px] text-muted">{t("projects.fornitori.updatesHelp")}</span>
         </span>
       </label>
     </div>
@@ -275,12 +275,12 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
     enabled: v.can_edit && !linked,
   });
   const period = (a: string | null, b: string | null) =>
-    a || b ? `${a ? date(a) : "…"} – ${b ? date(b) : "…"}` : t("progetti.passo6.contract.noDates");
+    a || b ? `${a ? date(a) : "…"} – ${b ? date(b) : "…"}` : t("projects.passo6.contract.noDates");
   if (linked) {
     return (
       <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="contratto-collegato">
-        <span className="label text-muted">{t("ondata2.c.supplier.contractLinked")}</span>
-        <span className="text-[12px] text-muted">{t("ondata2.c.supplier.contractNote")}</span>
+        <span className="label text-muted">{t("suppliers.panel.contractLinked")}</span>
+        <span className="text-[12px] text-muted">{t("suppliers.panel.contractNote")}</span>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-mono text-[12.5px] font-semibold">{linked.reference}</span>
           <span>{linked.provider}</span>
@@ -289,12 +289,12 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
         <span className="tabular text-[12.5px]">
           {period(linked.start_date, linked.end_date)}
           {linked.expired && (
-            <span className="ml-2 font-semibold text-danger">{t("progetti.passo6.contract.expired")}</span>
+            <span className="ml-2 font-semibold text-danger">{t("projects.passo6.contract.expired")}</span>
           )}
         </span>
         {v.amounts_visible && linked.annual_cost_cents != null && (
           <span className="tabular text-[12.5px]">
-            {t("progetti.passo6.contract.annual", {
+            {t("projects.passo6.contract.annual", {
               amount: money(linked.annual_cost_cents, linked.currency || "EUR"),
             })}
           </span>
@@ -306,7 +306,7 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
             disabled={busy}
             onClick={() => run(() => projectsApi.updateSupplier(v.item_id, { contract_id: "" }))}
           >
-            {t("progetti.passo6.contract.unlink")}
+            {t("projects.passo6.contract.unlink")}
           </button>
         )}
       </div>
@@ -316,22 +316,22 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
   const items = opts.data?.items ?? [];
   return (
     <div className="flex flex-col gap-1.5" data-testid="contratto-registro">
-      <span className="label">{t("ondata2.c.supplier.contract")}</span>
-      <span className="text-[12px] text-muted">{t("ondata2.c.supplier.contractNote")}</span>
+      <span className="label">{t("suppliers.panel.contract")}</span>
+      <span className="text-[12px] text-muted">{t("suppliers.panel.contractNote")}</span>
       {opts.data && items.length === 0 ? (
-        <span className="text-[12.5px] text-muted">{t("progetti.passo6.contract.noneInRegister")}</span>
+        <span className="text-[12.5px] text-muted">{t("projects.passo6.contract.noneInRegister")}</span>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
           <Select
             className="field w-full sm:w-80"
-            aria-label={t("ondata2.c.supplier.contract")}
+            aria-label={t("suppliers.panel.contract")}
             value={pick}
             onChange={(e) => setPick(e.target.value)}
           >
-            <option value="">{t("progetti.passo6.contract.choose")}</option>
+            <option value="">{t("projects.passo6.contract.choose")}</option>
             {items.map((c) => (
               <option key={c.id} value={c.id}>
-                {`${c.reference} · ${c.provider}${c.expired ? ` · ${t("progetti.passo6.contract.expired")}` : ""}`}
+                {`${c.reference} · ${c.provider}${c.expired ? ` · ${t("projects.passo6.contract.expired")}` : ""}`}
               </option>
             ))}
           </Select>
@@ -341,11 +341,11 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
             disabled={busy || !pick}
             onClick={() => run(() => projectsApi.updateSupplier(v.item_id, { contract_id: pick }))}
           >
-            {t("progetti.passo6.contract.link")}
+            {t("projects.passo6.contract.link")}
           </button>
         </div>
       )}
-      <span className="text-[12px] text-muted">{t("progetti.passo6.contract.help")}</span>
+      <span className="text-[12px] text-muted">{t("projects.passo6.contract.help")}</span>
     </div>
   );
 }
@@ -390,7 +390,7 @@ function DecisionButtons({
         }}
       >
         <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.reasonLabel")}</span>
+          <span className="label">{t("projects.fornitori.reasonLabel")}</span>
           <input
             className="field"
             maxLength={500}
@@ -401,10 +401,10 @@ function DecisionButtons({
           />
         </label>
         <button type="submit" className="btn btn-danger touch-44" disabled={busy || !note.trim()}>
-          {t("progetti.fornitori.confirmReject")}
+          {t("projects.fornitori.confirmReject")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
-          {t("progetti.fornitori.cancel")}
+          {t("projects.fornitori.cancel")}
         </button>
       </form>
     );
@@ -430,7 +430,7 @@ function Claims({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; run:
     <section className="flex flex-col gap-3" aria-label={name.many} data-testid="fornitore-sal">
       <SectionTitle>{name.many}</SectionTitle>
       {v.claims.length === 0 ? (
-        <p className="m-0 text-muted">{t("progetti.fornitori.claims.empty")}</p>
+        <p className="m-0 text-muted">{t("projects.fornitori.claims.empty")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={name.many}>
           {v.claims.map((c) => (
@@ -463,29 +463,29 @@ function ClaimRow({ c, cur, v, busy, run }: { c: Claim; cur: string; v: Supplier
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[70px_110px_80px_130px_90px_minmax(0,1fr)]">
         <span className="font-mono text-[11.5px] font-medium">
-          {name.one} {t("progetti.fornitori.claims.number", { number: c.number })}
+          {name.one} {t("projects.fornitori.claims.number", { number: c.number })}
         </span>
-        <span className="tabular text-muted" title={t("progetti.fornitori.claims.period")}>
+        <span className="tabular text-muted" title={t("projects.fornitori.claims.period")}>
           {c.period_end ? date(c.period_end) : "—"}
         </span>
-        <span className="tabular font-semibold" title={t("progetti.fornitori.claims.percent")}>
+        <span className="tabular font-semibold" title={t("projects.fornitori.claims.percent")}>
           {c.percent == null ? "—" : `${c.percent}%`}
         </span>
-        <span className="tabular" title={t("progetti.fornitori.claims.amount")}>
+        <span className="tabular" title={t("projects.fornitori.claims.amount")}>
           {v.amounts_visible ? money(c.amount_cents, cur) : "—"}
         </span>
-        <span className="tabular text-muted" title={t("progetti.fornitori.claims.value")}>
+        <span className="tabular text-muted" title={t("projects.fornitori.claims.value")}>
           {c.value == null ? "—" : `${Math.round(c.value)}%`}
         </span>
-        <span className={`font-semibold ${tone}`}>{t(`progetti.fornitori.claims.status.${c.status}`)}</span>
+        <span className={`font-semibold ${tone}`}>{t(`projects.fornitori.claims.status.${c.status}`)}</span>
       </div>
       <span className="text-[12px] text-muted">
-        {t("progetti.fornitori.claims.by", { who: c.submitted_by ?? "—", when: date(c.submitted_at) })}
+        {t("projects.fornitori.claims.by", { who: c.submitted_by ?? "—", when: date(c.submitted_at) })}
       </span>
       {c.note && <span className="break-words">{c.note}</span>}
       {c.decided_at && (
         <span className="text-[12px] text-muted">
-          {t("progetti.fornitori.claims.decidedBy", { who: c.decided_by ?? "—", when: date(c.decided_at) })}
+          {t("projects.fornitori.claims.decidedBy", { who: c.decided_by ?? "—", when: date(c.decided_at) })}
           {c.decision_note ? ` · ${c.decision_note}` : ""}
         </span>
       )}
@@ -493,19 +493,19 @@ function ClaimRow({ c, cur, v, busy, run }: { c: Claim; cur: string; v: Supplier
       {pending && v.can_decide && (
         <DecisionButtons
           busy={busy}
-          acceptLabel={t("progetti.fornitori.accept")}
-          rejectLabel={t("progetti.fornitori.reject")}
+          acceptLabel={t("projects.fornitori.accept")}
+          rejectLabel={t("projects.fornitori.reject")}
           onAccept={() => run(() => projectsApi.decideClaim(c.id, { outcome: "accepted" }))}
           onReject={(note) => run(() => projectsApi.decideClaim(c.id, { outcome: "rejected", note }))}
         />
       )}
       {pending && !v.can_decide && v.can_edit && (
-        <span className="text-[12px] text-muted">{t("progetti.rettifiche.decideWho")}</span>
+        <span className="text-[12px] text-muted">{t("projects.rettifiche.decideWho")}</span>
       )}
       {c.status === "accepted" && v.can_revoke && (
         <RevokeAcceptance
           busy={busy}
-          help={t("progetti.rettifiche.revoke.claimHelp")}
+          help={t("projects.rettifiche.revoke.claimHelp")}
           onRevoke={(note) => run(() => projectsApi.revokeClaim(c.id, note))}
         />
       )}
@@ -549,18 +549,18 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
   return (
     <form
       className="flex flex-col gap-2 border-t border-rule pt-3"
-      aria-label={t("progetti.fornitori.claims.declare", { name: name.one })}
+      aria-label={t("projects.fornitori.claims.declare", { name: name.one })}
       data-testid="sal-form"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <h4 className="label m-0">{t("progetti.fornitori.claims.declare", { name: name.one })}</h4>
-      <p className="m-0 text-[12px] text-muted">{t("progetti.fornitori.claims.declareHelp")}</p>
+      <h4 className="label m-0">{t("projects.fornitori.claims.declare", { name: name.one })}</h4>
+      <p className="m-0 text-[12px] text-muted">{t("projects.fornitori.claims.declareHelp")}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_150px_150px_minmax(0,1fr)]">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.claims.percentLabel")}</span>
+          <span className="label">{t("projects.fornitori.claims.percentLabel")}</span>
           <input
             type="number"
             inputMode="decimal"
@@ -575,7 +575,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
         </label>
         {v.amounts_visible && (
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.fornitori.claims.amountLabel")}</span>
+            <span className="label">{t("projects.fornitori.claims.amountLabel")}</span>
             <input
               type="number"
               inputMode="decimal"
@@ -589,11 +589,11 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
           </label>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.claims.periodLabel")}</span>
+          <span className="label">{t("projects.fornitori.claims.periodLabel")}</span>
           <input type="date" className="field" value={period} onChange={(e) => setPeriod(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.claims.noteLabel")}</span>
+          <span className="label">{t("projects.fornitori.claims.noteLabel")}</span>
           <input className="field" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
@@ -606,14 +606,14 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
               checked={accept}
               onChange={(e) => setAccept(e.target.checked)}
             />
-            <span>{t("progetti.fornitori.claims.acceptNow")}</span>
+            <span>{t("projects.fornitori.claims.acceptNow")}</span>
           </label>
         )}
         <button type="submit" className="btn btn-primary touch-44" disabled={busy || !valid} data-testid="sal-submit">
-          {t("progetti.fornitori.claims.submit")}
+          {t("projects.fornitori.claims.submit")}
         </button>
         {!valid && (percent !== "" || amount !== "") && (
-          <span className="text-[12px] text-muted">{t("progetti.fornitori.claims.needValue")}</span>
+          <span className="text-[12px] text-muted">{t("projects.fornitori.claims.needValue")}</span>
         )}
       </div>
     </form>
@@ -635,13 +635,13 @@ function Deliverables({
 }) {
   const t = useT();
   const tn = useTypeNames();
-  const one = tn.name("deliverable", t("progetti.fornitori.name.deliverable"));
-  const many = tn.plural("deliverable", t("progetti.fornitori.name.deliverables"));
+  const one = tn.name("deliverable", t("projects.fornitori.name.deliverable"));
+  const many = tn.plural("deliverable", t("projects.fornitori.name.deliverables"));
   return (
     <section className="flex flex-col gap-3" aria-label={many} data-testid="fornitore-deliverable">
       <SectionTitle>{many}</SectionTitle>
       {v.deliverables.length === 0 ? (
-        <p className="m-0 text-muted">{t("progetti.fornitori.deliverables.empty")}</p>
+        <p className="m-0 text-muted">{t("projects.fornitori.deliverables.empty")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={many}>
           {v.deliverables.map((d) => (
@@ -703,21 +703,21 @@ function DeliverableRow({
             {d.title}
           </Link>
         )}
-        <span className={`font-semibold ${tone}`}>{t(`progetti.fornitori.deliverables.status.${d.status}`)}</span>
+        <span className={`font-semibold ${tone}`}>{t(`projects.fornitori.deliverables.status.${d.status}`)}</span>
       </div>
       <span className="flex flex-wrap gap-x-4 text-[12px] text-muted">
-        {d.due && <span className="tabular">{t("progetti.fornitori.deliverables.due", { date: date(d.due) })}</span>}
-        {d.milestone && <span>{t("progetti.fornitori.deliverables.milestone", { title: d.milestone })}</span>}
+        {d.due && <span className="tabular">{t("projects.fornitori.deliverables.due", { date: date(d.due) })}</span>}
+        {d.milestone && <span>{t("projects.fornitori.deliverables.milestone", { title: d.milestone })}</span>}
       </span>
       {d.delivered_at && (
         <span className="text-[12px] text-muted">
-          {t("progetti.fornitori.deliverables.deliveredBy", { who: d.delivered_by ?? "—", when: date(d.delivered_at) })}
+          {t("projects.fornitori.deliverables.deliveredBy", { who: d.delivered_by ?? "—", when: date(d.delivered_at) })}
           {d.delivery_note ? ` · ${d.delivery_note}` : ""}
         </span>
       )}
       {d.decided_at && (
         <span className="text-[12px] text-muted">
-          {t("progetti.fornitori.deliverables.decidedBy", { who: d.decided_by ?? "—", when: date(d.decided_at) })}
+          {t("projects.fornitori.deliverables.decidedBy", { who: d.decided_by ?? "—", when: date(d.decided_at) })}
           {d.decision_note ? ` · ${d.decision_note}` : ""}
         </span>
       )}
@@ -733,7 +733,7 @@ function DeliverableRow({
             }}
           >
             <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="label">{t("progetti.fornitori.deliverables.noteLabel")}</span>
+              <span className="label">{t("projects.fornitori.deliverables.noteLabel")}</span>
               <input
                 className="field"
                 maxLength={500}
@@ -743,15 +743,15 @@ function DeliverableRow({
               />
             </label>
             <button type="submit" className="btn btn-primary touch-44" disabled={busy}>
-              {t("progetti.fornitori.deliverables.deliver")}
+              {t("projects.fornitori.deliverables.deliver")}
             </button>
             <button type="button" className="btn btn-quiet touch-44" onClick={() => setDelivering(false)}>
-              {t("progetti.fornitori.cancel")}
+              {t("projects.fornitori.cancel")}
             </button>
           </form>
         ) : (
           <button type="button" className="btn touch-44 self-start" disabled={busy} onClick={() => setDelivering(true)}>
-            {t("progetti.fornitori.deliverables.deliver")}
+            {t("projects.fornitori.deliverables.deliver")}
           </button>
         ))}
       {editing && canEdit && (
@@ -767,15 +767,15 @@ function DeliverableRow({
               onClick={() => setEditing(true)}
               data-testid="deliverable-modifica"
             >
-              {t("progetti.gestibili.deliverable.edit")}
+              {t("projects.gestibili.deliverable.edit")}
             </button>
           )}
           {canCancel && (
             <ConfirmStep
               primary={false}
-              label={t("progetti.gestibili.deliverable.cancel")}
-              question={t("progetti.gestibili.deliverable.cancelAsk", { title: d.title })}
-              confirmLabel={t("progetti.gestibili.deliverable.cancelYes")}
+              label={t("projects.gestibili.deliverable.cancel")}
+              question={t("projects.gestibili.deliverable.cancelAsk", { title: d.title })}
+              confirmLabel={t("projects.gestibili.deliverable.cancelYes")}
               disabled={busy}
               testId={`deliverable-annulla-${d.key}`}
               onConfirm={() =>
@@ -785,7 +785,7 @@ function DeliverableRow({
                   const tr =
                     el.transitions.find((x) => x.to === "Annullato") ??
                     el.transitions.find((x) => x.label === "Annulla");
-                  if (!tr) throw new Error(t("progetti.gestibili.deliverable.cancelNo"));
+                  if (!tr) throw new Error(t("projects.gestibili.deliverable.cancelNo"));
                   await api.transition(el.element.id, tr.to);
                   return projectsApi.supplier(itemId);
                 })
@@ -798,19 +798,19 @@ function DeliverableRow({
       {d.status === "delivered" && v.can_decide && (
         <DecisionButtons
           busy={busy}
-          acceptLabel={t("progetti.fornitori.accept")}
-          rejectLabel={t("progetti.fornitori.reject")}
+          acceptLabel={t("projects.fornitori.accept")}
+          rejectLabel={t("projects.fornitori.reject")}
           onAccept={() => run(() => projectsApi.decideDeliverable(d.id, { outcome: "accepted" }))}
           onReject={(n) => run(() => projectsApi.decideDeliverable(d.id, { outcome: "rejected", note: n }))}
         />
       )}
       {d.status === "delivered" && !v.can_decide && v.can_edit && (
-        <span className="text-[12px] text-muted">{t("progetti.rettifiche.decideWho")}</span>
+        <span className="text-[12px] text-muted">{t("projects.rettifiche.decideWho")}</span>
       )}
       {d.status === "accepted" && v.can_revoke && !d.restricted && (
         <RevokeAcceptance
           busy={busy}
-          help={t("progetti.rettifiche.revoke.deliverableHelp")}
+          help={t("projects.rettifiche.revoke.deliverableHelp")}
           onRevoke={(note) => run(() => projectsApi.revokeDeliverable(d.id, note))}
         />
       )}
@@ -842,7 +842,7 @@ function EditDeliverable({
   return (
     <form
       className="flex flex-col gap-2 border-l-2 border-accent pl-3"
-      aria-label={t("progetti.gestibili.deliverable.edit")}
+      aria-label={t("projects.gestibili.deliverable.edit")}
       data-testid="deliverable-modifica-form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -854,17 +854,17 @@ function EditDeliverable({
     >
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px_220px] sm:items-end">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.titleLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.titleLabel")}</span>
           <input className="field" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.dueLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.dueLabel")}</span>
           <input type="date" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.milestoneLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.milestoneLabel")}</span>
           <Select className="field" value={ms} onChange={(e) => setMs(e.target.value)}>
-            <option value="">{t("progetti.fornitori.deliverables.milestoneNone")}</option>
+            <option value="">{t("projects.fornitori.deliverables.milestoneNone")}</option>
             {milestones.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.key} · {m.title}
@@ -875,10 +875,10 @@ function EditDeliverable({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary touch-44" disabled={busy || !title.trim() || unchanged}>
-          {t("progetti.gestibili.deliverable.save")}
+          {t("projects.gestibili.deliverable.save")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={onClose}>
-          {t("progetti.fornitori.cancel")}
+          {t("projects.fornitori.cancel")}
         </button>
       </div>
     </form>
@@ -904,7 +904,7 @@ function NewDeliverable({
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [ms, setMs] = useState("");
-  const label = t("progetti.fornitori.deliverables.new", { name: one });
+  const label = t("projects.fornitori.deliverables.new", { name: one });
   return (
     <form
       className="flex flex-col gap-2 border-t border-rule pt-3"
@@ -929,17 +929,17 @@ function NewDeliverable({
       <h4 className="label m-0">{label}</h4>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px_220px_auto] sm:items-end">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.titleLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.titleLabel")}</span>
           <input className="field" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.dueLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.dueLabel")}</span>
           <input type="date" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.fornitori.deliverables.milestoneLabel")}</span>
+          <span className="label">{t("projects.fornitori.deliverables.milestoneLabel")}</span>
           <Select className="field" value={ms} onChange={(e) => setMs(e.target.value)}>
-            <option value="">{t("progetti.fornitori.deliverables.milestoneNone")}</option>
+            <option value="">{t("projects.fornitori.deliverables.milestoneNone")}</option>
             {milestones.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.key} · {m.title}
@@ -948,7 +948,7 @@ function NewDeliverable({
           </Select>
         </label>
         <button type="submit" className="btn touch-44" disabled={busy || !title.trim()}>
-          {t("progetti.fornitori.deliverables.add")}
+          {t("projects.fornitori.deliverables.add")}
         </button>
       </div>
     </form>

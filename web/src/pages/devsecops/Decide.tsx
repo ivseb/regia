@@ -17,107 +17,107 @@ type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 
 /** Che cosa succede e perché conta, a parole. */
 export function racconta(d: Decisione): { che: string; perche: string } {
-  const terze = tr("pannelli.dec.terze");
+  const terze = tr("panels.dec.terze");
   switch (d.code) {
     case "kev":
       return {
-        che: tr("pannelli.dec.kev"),
-        perche: [tr("pannelli.dec.kev.p", { count: d.n }), d.origin === "third_party" ? terze : ""]
+        che: tr("panels.dec.kev"),
+        perche: [tr("panels.dec.kev.p", { count: d.n }), d.origin === "third_party" ? terze : ""]
           .filter(Boolean)
           .join(" "),
       };
     case "late_release":
       return {
-        che: tr("pannelli.dec.late_release", { due: giorno(d.due_at), planned: giorno(d.planned_for) }),
-        perche: tr("pannelli.dec.late_release.p", { count: d.n, version: d.version }),
+        che: tr("panels.dec.late_release", { due: giorno(d.due_at), planned: giorno(d.planned_for) }),
+        perche: tr("panels.dec.late_release.p", { count: d.n, version: d.version }),
       };
     case "waiting":
       return {
         che: d.current
-          ? tr("pannelli.dec.waiting", { version: d.version, env: nomeAmbiente(d.environment), current: d.current })
-          : tr("pannelli.dec.waiting.vuoto", { version: d.version, env: nomeAmbiente(d.environment) }),
+          ? tr("panels.dec.waiting", { version: d.version, env: nomeAmbiente(d.environment), current: d.current })
+          : tr("panels.dec.waiting.vuoto", { version: d.version, env: nomeAmbiente(d.environment) }),
         perche: [
           d.name && `${d.name}.`,
-          gravi(d.critical, d.high) && tr("pannelli.dec.waiting.p", { gravi: gravi(d.critical, d.high) }),
+          gravi(d.critical, d.high) && tr("panels.dec.waiting.p", { gravi: gravi(d.critical, d.high) }),
         ]
           .filter(Boolean)
           .join(" "),
       };
     case "hotfix":
-      return { che: tr("pannelli.dec.hotfix"), perche: tr("pannelli.dec.hotfix.p", { branch: d.name }) };
+      return { che: tr("panels.dec.hotfix"), perche: tr("panels.dec.hotfix.p", { branch: d.name }) };
     case "secret":
-      return { che: tr("pannelli.dec.secret"), perche: tr("pannelli.dec.secret.p", { name: d.name }) };
+      return { che: tr("panels.dec.secret"), perche: tr("panels.dec.secret.p", { name: d.name }) };
     case "vendor":
       return {
         che: d.version
-          ? tr("pannelli.dec.vendor", { version: d.version, count: d.n })
-          : tr("pannelli.dec.vendor.senza", { count: d.n }),
+          ? tr("panels.dec.vendor", { version: d.version, count: d.n })
+          : tr("panels.dec.vendor.senza", { count: d.n }),
         perche: terze,
       };
     case "due":
       return {
-        che: d.n === 1 && d.name ? d.name : tr("pannelli.dec.due", { count: d.n }),
-        perche: tr(d.n === 1 ? "pannelli.dec.due.p1" : "pannelli.dec.due.p"),
+        che: d.n === 1 && d.name ? d.name : tr("panels.dec.due", { count: d.n }),
+        perche: tr(d.n === 1 ? "panels.dec.due.p1" : "panels.dec.due.p"),
       };
     case "rebuild":
-      return { che: tr("pannelli.dec.rebuild", { count: d.n }), perche: tr("pannelli.dec.rebuild.p") };
+      return { che: tr("panels.dec.rebuild", { count: d.n }), perche: tr("panels.dec.rebuild.p") };
     case "updates":
       return d.n === 1
         ? {
-            che: tr("pannelli.dec.updates.uno", { name: d.name, from: d.current, to: d.version, count: d.count }),
-            perche: d.action ? tr("pannelli.dec.updates.coda") : tr("pannelli.dec.updates.chiedere"),
+            che: tr("panels.dec.updates.uno", { name: d.name, from: d.current, to: d.version, count: d.count }),
+            perche: d.action ? tr("panels.dec.updates.coda") : tr("panels.dec.updates.chiedere"),
           }
-        : { che: tr("pannelli.dec.updates", { n: d.n, count: d.count }), perche: gravi(d.critical, d.high) };
+        : { che: tr("panels.dec.updates", { n: d.n, count: d.count }), perche: gravi(d.critical, d.high) };
     case "release":
       return {
-        che: tr("pannelli.dec.release", { name: d.name, count: d.n }),
-        perche: d.count > 0 ? tr("pannelli.dec.release.p", { count: d.count }) : "",
+        che: tr("panels.dec.release", { name: d.name, count: d.n }),
+        perche: d.count > 0 ? tr("panels.dec.release.p", { count: d.count }) : "",
       };
     case "failed":
       return {
         che: d.name
-          ? tr("pannelli.dec.failed", { branch: d.branch ?? "", stage: d.name })
-          : tr("pannelli.dec.failed.senza", { branch: d.branch ?? "" }),
-        perche: tr("pannelli.dec.failed.p"),
+          ? tr("panels.dec.failed", { branch: d.branch ?? "", stage: d.name })
+          : tr("panels.dec.failed.senza", { branch: d.branch ?? "" }),
+        perche: tr("panels.dec.failed.p"),
       };
     case "blocked":
       return {
-        che: tr("pannelli.dec.blocked", { count: d.n }),
-        perche: d.count > 0 ? tr("pannelli.dec.blocked.p", { count: d.count }) : "",
+        che: tr("panels.dec.blocked", { count: d.n }),
+        perche: d.count > 0 ? tr("panels.dec.blocked.p", { count: d.count }) : "",
       };
     case "never_ran":
-      return { che: tr("pannelli.dec.never_ran", { count: d.n }), perche: tr("pannelli.dec.never_ran.p") };
+      return { che: tr("panels.dec.never_ran", { count: d.n }), perche: tr("panels.dec.never_ran.p") };
     case "ready":
-      return { che: tr("pannelli.dec.ready", { count: d.n }), perche: "" };
+      return { che: tr("panels.dec.ready", { count: d.n }), perche: "" };
     case "new_vulns":
       return {
-        che: tr("pannelli.dec.new_vulns", { branch: d.name, count: d.n }),
-        perche: tr("pannelli.dec.new_vulns.p"),
+        che: tr("panels.dec.new_vulns", { branch: d.name, count: d.n }),
+        perche: tr("panels.dec.new_vulns.p"),
       };
     case "unmerged":
       return {
-        che: tr("pannelli.dec.unmerged", { version: d.version, branch: d.name }),
-        perche: d.n > 0 ? tr("pannelli.dec.unmerged.p", { count: d.n }) : "",
+        che: tr("panels.dec.unmerged", { version: d.version, branch: d.name }),
+        perche: d.n > 0 ? tr("panels.dec.unmerged.p", { count: d.n }) : "",
       };
     case "temporary":
       return {
-        che: tr("pannelli.dec.temporary", { name: d.name }),
-        perche: d.days > 0 ? tr("pannelli.dec.temporary.p", { count: d.days }) : "",
+        che: tr("panels.dec.temporary", { name: d.name }),
+        perche: d.days > 0 ? tr("panels.dec.temporary.p", { count: d.days }) : "",
       };
     case "never_scanned":
       return d.environment
         ? {
-            che: tr("pannelli.dec.never_scanned", { env: nomeAmbiente(d.environment), version: d.version }),
-            perche: tr("pannelli.dec.never_scanned.p"),
+            che: tr("panels.dec.never_scanned", { env: nomeAmbiente(d.environment), version: d.version }),
+            perche: tr("panels.dec.never_scanned.p"),
           }
         : {
-            che: tr("pannelli.dec.never_scanned.ramo", { branch: d.branch ?? "" }),
-            perche: tr("pannelli.dec.never_scanned.p"),
+            che: tr("panels.dec.never_scanned.ramo", { branch: d.branch ?? "" }),
+            perche: tr("panels.dec.never_scanned.p"),
           };
     case "degraded":
       return {
-        che: tr("pannelli.dec.degraded", { env: nomeAmbiente(d.environment) }),
-        perche: tr("pannelli.dec.degraded.p", { version: d.version }),
+        che: tr("panels.dec.degraded", { env: nomeAmbiente(d.environment) }),
+        perche: tr("panels.dec.degraded.p", { version: d.version }),
       };
   }
 }
@@ -126,13 +126,13 @@ export function racconta(d: Decisione): { che: string; perche: string } {
 function scadenza(d: Decisione): string {
   if (d.due_at)
     return new Date(d.due_at).getTime() < Date.now()
-      ? tr("pannelli.scaduta", { day: giorno(d.due_at) })
-      : tr("pannelli.entro", { day: giorno(d.due_at) });
-  if (d.planned_for) return tr("pannelli.previsto", { day: giorno(d.planned_for) });
+      ? tr("panels.scaduta", { day: giorno(d.due_at) })
+      : tr("panels.entro", { day: giorno(d.due_at) });
+  if (d.planned_for) return tr("panels.previsto", { day: giorno(d.planned_for) });
   return d.since
-    ? tr("pannelli.dal", { day: giorno(d.since) })
+    ? tr("panels.dal", { day: giorno(d.since) })
     : d.days > 0
-      ? tr("pannelli.da_giorni", { count: d.days })
+      ? tr("panels.da_giorni", { count: d.days })
       : "";
 }
 
@@ -150,25 +150,25 @@ export function VaiAlPannello({
     case "sviluppo":
       return (
         <Link to="/devsecops/sviluppo" search={{ app }} className={cls}>
-          {tr("pannelli.vai.sviluppo")}
+          {tr("panels.vai.sviluppo")}
         </Link>
       );
     case "rilasci":
       return (
         <Link to="/rilasci" search={{ rilascio: d.release || undefined }} className={cls}>
-          {tr("pannelli.vai.rilasci")}
+          {tr("panels.vai.rilasci")}
         </Link>
       );
     case "ambienti":
       return (
         <Link to="/devsecops/ambienti" search={{ app }} className={cls}>
-          {tr("pannelli.vai.ambienti")}
+          {tr("panels.vai.ambienti")}
         </Link>
       );
     default:
       return (
         <Link to="/devsecops/vulnerabilita" search={{ app }} className={cls}>
-          {tr("pannelli.vai.vulnerabilita")}
+          {tr("panels.vai.vulnerabilita")}
         </Link>
       );
   }
@@ -214,17 +214,17 @@ export function DeciderePage() {
     const items = page.items;
     if (per === "urgenza") {
       return [
-        { key: "vicine", title: tr("pannelli.dec.vicine"), items: items.filter((x) => x.urgent) },
-        { key: "altre", title: tr("pannelli.dec.altre"), items: items.filter((x) => !x.urgent) },
+        { key: "vicine", title: tr("panels.dec.vicine"), items: items.filter((x) => x.urgent) },
+        { key: "altre", title: tr("panels.dec.altre"), items: items.filter((x) => !x.urgent) },
       ].filter((g) => g.items.length > 0);
     }
     const nome = (x: Decisione) =>
       per === "prodotto"
         ? (x.application ?? x.service)
         : per === "responsabile"
-          ? (x.team ?? tr("pannelli.dec.senza_team"))
+          ? (x.team ?? tr("panels.dec.senza_team"))
           : (x.supplier ??
-            (x.origin === "third_party" ? tr("ambienti.origine.third_party") : tr("pannelli.dec.interno")));
+            (x.origin === "third_party" ? tr("environments.origine.third_party") : tr("panels.dec.interno")));
     const by = new Map<string, Decisione[]>();
     for (const x of items) by.set(nome(x), [...(by.get(nome(x)) ?? []), x]);
     return [...by]
@@ -232,7 +232,7 @@ export function DeciderePage() {
       .map(([title, list]) => ({ key: title, title, items: list }));
   }, [page.items, per]);
   return (
-    <Pannello title={tr("pannelli.decidere")} testid="pannello-decidere">
+    <Pannello title={tr("panels.decidere")} testid="pannello-decidere">
       <Priorita mine={mine} />
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
@@ -241,44 +241,44 @@ export function DeciderePage() {
           <div className="flex flex-col gap-4">
             <p className="ux-panel m-0 text-[16px] text-muted" data-testid="decidere-riepilogo">
               {d.total === 0 ? (
-                tr(mine ? "pannelli.dec.vuoto_miei" : "pannelli.dec.vuoto")
+                tr(mine ? "panels.dec.vuoto_miei" : "panels.dec.vuoto")
               ) : d.items.length === 0 ? (
-                <b className="text-fg">{tr("pannelli.dec.niente", { count: d.total })}</b>
+                <b className="text-fg">{tr("panels.dec.niente", { count: d.total })}</b>
               ) : (
                 <>
                   <b className="text-fg">
-                    {tr("pannelli.dec.cose", { count: d.items.length })}{" "}
+                    {tr("panels.dec.cose", { count: d.items.length })}{" "}
                     {d.total === 1
-                      ? tr("pannelli.dec.in_unico")
-                      : tr("pannelli.dec.in_prodotti", { count: d.products, total: d.total })}
+                      ? tr("panels.dec.in_unico")
+                      : tr("panels.dec.in_prodotti", { count: d.products, total: d.total })}
                   </b>
-                  {d.total > d.products && <> {tr("pannelli.dec.gli_altri", { count: d.total - d.products })}</>}
+                  {d.total > d.products && <> {tr("panels.dec.gli_altri", { count: d.total - d.products })}</>}
                 </>
               )}
               {d.total === 0 && !mine && (
                 <>
                   {" "}
-                  <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+                  <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
                 </>
               )}
             </p>
             {(d.total > 0 || mine) && (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Scelta
-                  label={tr("pannelli.dec.raggruppa")}
+                  label={tr("panels.dec.raggruppa")}
                   value={per}
                   onChange={setPer}
                   testid="decidere-gruppi"
                   options={[
-                    { key: "urgenza", label: tr("pannelli.dec.per_urgenza") },
-                    { key: "prodotto", label: tr("pannelli.dec.per_prodotto") },
-                    { key: "responsabile", label: tr("pannelli.dec.per_responsabile") },
-                    { key: "fornitore", label: tr("pannelli.dec.per_fornitore") },
+                    { key: "urgenza", label: tr("panels.dec.per_urgenza") },
+                    { key: "prodotto", label: tr("panels.dec.per_prodotto") },
+                    { key: "responsabile", label: tr("panels.dec.per_responsabile") },
+                    { key: "fornitore", label: tr("panels.dec.per_fornitore") },
                   ]}
                 />
                 <label className="flex items-center gap-2 text-[13.5px]">
                   <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-                  {tr("ambienti.matrice.solo_miei")}
+                  {tr("environments.matrice.solo_miei")}
                 </label>
               </div>
             )}
@@ -323,7 +323,7 @@ export function DeciderePage() {
                         <b className="block">{r.che}</b>
                         {r.perche && <span className="block text-muted">{r.perche}</span>}
                         <span className="block text-[13px] text-muted">
-                          {x.team ? tr("pannelli.qa.team", { team: x.team }) : tr("pannelli.qa.noTeam")}
+                          {x.team ? tr("panels.qa.team", { team: x.team }) : tr("panels.qa.noTeam")}
                           {x.supplier && x.supplier !== x.team ? " · " + x.supplier : ""}
                         </span>
                         {quandoTesto && (

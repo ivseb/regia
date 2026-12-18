@@ -29,12 +29,12 @@ export function FornitoriPage({ selected }: { selected?: string }) {
   const select = (sel?: string) => navigate({ to: "/configurazione/fornitori", search: { sel }, replace: true });
   const list = useQuery({ queryKey: ["suppliers"], queryFn: fornitoriApi.list });
   const [archived, setArchived] = useState(false);
-  const header = <PageHeader path={t("fornitori.gestione.path")} title={t("fornitori.gestione.title")} />;
+  const header = <PageHeader path={t("suppliers.gestione.path")} title={t("suppliers.gestione.title")} />;
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
         {header}
-        <p className="px-4 text-muted md:px-7">{t("fornitori.gestione.forbidden")}</p>
+        <p className="px-4 text-muted md:px-7">{t("suppliers.gestione.forbidden")}</p>
       </>
     );
   }
@@ -44,15 +44,15 @@ export function FornitoriPage({ selected }: { selected?: string }) {
   return (
     <>
       {header}
-      <p className="m-0 max-w-3xl px-4 pb-4 text-muted md:px-7">{t("fornitori.gestione.intro")}</p>
+      <p className="m-0 max-w-3xl px-4 pb-4 text-muted md:px-7">{t("suppliers.gestione.intro")}</p>
       <div className="flex flex-wrap items-center gap-3 border-y border-hair px-4 py-3 md:px-7">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-          <span>{t("fornitori.gestione.showArchived")}</span>
+          <span>{t("suppliers.gestione.showArchived")}</span>
           {hidden > 0 && <span className="font-mono text-[11.5px] text-muted tabular">({hidden})</span>}
         </label>
         <button className="btn btn-primary ml-auto" onClick={() => select(NEW)}>
-          {t("fornitori.gestione.add")}
+          {t("suppliers.gestione.add")}
         </button>
       </div>
       <div className="flex flex-wrap">
@@ -62,16 +62,16 @@ export function FornitoriPage({ selected }: { selected?: string }) {
             <thead>
               <tr className="label h-9 text-left">
                 <th scope="col" className="border-b-2 border-rule pr-3">
-                  {t("fornitori.gestione.col.supplier")}
+                  {t("suppliers.gestione.col.supplier")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
-                  {t("fornitori.gestione.col.people")}
+                  {t("suppliers.gestione.col.people")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("fornitori.gestione.col.apps")}
+                  {t("suppliers.gestione.col.apps")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule pl-3 md:table-cell">
-                  {t("fornitori.gestione.col.nextEnd")}
+                  {t("suppliers.gestione.col.nextEnd")}
                 </th>
               </tr>
             </thead>
@@ -82,7 +82,7 @@ export function FornitoriPage({ selected }: { selected?: string }) {
               {!list.isPending && items.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-8 text-muted">
-                    {t("fornitori.gestione.empty")}
+                    {t("suppliers.gestione.empty")}
                   </td>
                 </tr>
               )}
@@ -94,7 +94,7 @@ export function FornitoriPage({ selected }: { selected?: string }) {
             className="flex min-w-0 flex-[1_1_420px] md:sticky md:top-0 md:max-h-screen md:self-start md:overflow-y-auto"
             data-testid="pannello-fornitore"
           >
-            <SidePanel label={t("fornitori.gestione.panel")} onClose={() => select(undefined)}>
+            <SidePanel label={t("suppliers.gestione.panel")} onClose={() => select(undefined)}>
               {selected === NEW ? (
                 <NewSupplier onDone={(id) => select(id)} />
               ) : (
@@ -122,7 +122,7 @@ function SupplierRow({ s, on, onSelect }: { s: Supplier; on: boolean; onSelect: 
         </button>
         {s.archived_at && (
           <span className="ml-2">
-            <Tag>{t("fornitori.gestione.archived")}</Tag>
+            <Tag>{t("suppliers.gestione.archived")}</Tag>
           </span>
         )}
         {s.note && <span className="block text-[12px] break-words text-muted">{s.note}</span>}
@@ -154,20 +154,20 @@ function NewSupplier({ onDone }: { onDone: (id?: string) => void }) {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <SectionTitle>{t("fornitori.gestione.new.title")}</SectionTitle>
+      <SectionTitle>{t("suppliers.gestione.new.title")}</SectionTitle>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.name")}</span>
+        <span className="label">{t("suppliers.gestione.name")}</span>
         <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.note")}</span>
+        <span className="label">{t("suppliers.gestione.note")}</span>
         <textarea className="field min-h-20" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-        <span className="text-[12px] text-muted">{t("fornitori.gestione.noteHelp")}</span>
+        <span className="text-[12px] text-muted">{t("suppliers.gestione.noteHelp")}</span>
       </label>
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>
-          {t("fornitori.gestione.new.save")}
+          {t("suppliers.gestione.new.save")}
         </button>
         <button type="button" className="btn" onClick={() => onDone(undefined)}>
           {t("common.cancel")}
@@ -202,13 +202,13 @@ function SupplierPanel({ id }: { id: string }) {
               className="text-[12px] font-normal text-muted underline"
               onClick={() => setEditing(true)}
             >
-              {t("fornitori.gestione.edit")}
+              {t("suppliers.gestione.edit")}
             </button>
           </h2>
           {s.note && <p className="m-0 break-words text-muted">{s.note}</p>}
           {s.archived_at && (
             <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">
-              {t("fornitori.gestione.archivedNote", { date: dateTime(s.archived_at) })}
+              {t("suppliers.gestione.archivedNote", { date: dateTime(s.archived_at) })}
             </p>
           )}
         </div>
@@ -217,21 +217,21 @@ function SupplierPanel({ id }: { id: string }) {
       <People detail={d.data} />
       <section className="flex flex-col gap-2">
         <SectionTitle>
-          {s.archived_at ? t("fornitori.gestione.reactivate.title") : t("fornitori.gestione.archive.title")}
+          {s.archived_at ? t("suppliers.gestione.reactivate.title") : t("suppliers.gestione.archive.title")}
         </SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">
-          {s.archived_at ? t("fornitori.gestione.reactivate.help") : t("fornitori.gestione.archive.help")}
+          {s.archived_at ? t("suppliers.gestione.reactivate.help") : t("suppliers.gestione.archive.help")}
         </p>
         <div>
           {s.archived_at ? (
             <button className="btn py-1.5" disabled={archive.isPending} onClick={() => archive.mutate(false)}>
-              {t("fornitori.gestione.reactivate.button")}
+              {t("suppliers.gestione.reactivate.button")}
             </button>
           ) : (
             <ConfirmButton
               danger
-              label={t("fornitori.gestione.archive.button")}
-              confirm={t("fornitori.gestione.archive.confirm")}
+              label={t("suppliers.gestione.archive.button")}
+              confirm={t("suppliers.gestione.archive.confirm")}
               pending={archive.isPending}
               onConfirm={() => archive.mutate(true)}
             />
@@ -264,17 +264,17 @@ function EditSupplier({ s, onDone }: { s: Supplier; onDone: () => void }) {
       }}
     >
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.name")}</span>
+        <span className="label">{t("suppliers.gestione.name")}</span>
         <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.note")}</span>
+        <span className="label">{t("suppliers.gestione.note")}</span>
         <textarea className="field min-h-20" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={save.isPending || !name.trim()}>
-          {t("fornitori.gestione.save")}
+          {t("suppliers.gestione.save")}
         </button>
         <button type="button" className="btn py-1.5" onClick={onDone}>
           {t("common.cancel")}
@@ -300,15 +300,15 @@ function Assignments({ detail }: { detail: SupplierDetail }) {
           !archived &&
           !adding && (
             <button type="button" className="text-[12px] text-accent underline" onClick={() => setAdding(true)}>
-              {t("fornitori.gestione.assign.open")}
+              {t("suppliers.gestione.assign.open")}
             </button>
           )
         }
       >
-        <span id="affidamenti">{t("fornitori.gestione.assignments")}</span>
+        <span id="affidamenti">{t("suppliers.gestione.assignments")}</span>
       </SectionTitle>
       {adding && <AssignForm supplierId={detail.supplier.id} onDone={() => setAdding(false)} />}
-      {open.length === 0 && !adding && <p className="m-0 text-muted">{t("fornitori.gestione.assignments.none")}</p>}
+      {open.length === 0 && !adding && <p className="m-0 text-muted">{t("suppliers.gestione.assignments.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {open.map((a) => (
           <AssignmentRow key={a.id} a={a} />
@@ -317,7 +317,7 @@ function Assignments({ detail }: { detail: SupplierDetail }) {
       {past.length > 0 && (
         <details>
           <summary className="cursor-pointer text-[12.5px] text-muted">
-            {t("fornitori.gestione.assignments.past", { count: past.length })}
+            {t("suppliers.gestione.assignments.past", { count: past.length })}
           </summary>
           <ul className="m-0 flex list-none flex-col p-0">
             {past.map((a) => (
@@ -355,7 +355,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
       {a.note && <span className="text-[12.5px] break-words text-muted">{a.note}</span>}
       {a.state === "revoked" && a.revoke_note && (
         <span className="text-[12.5px] break-words text-muted">
-          {t("fornitori.gestione.revokeNoteShown", { note: a.revoke_note })}
+          {t("suppliers.gestione.revokeNoteShown", { note: a.revoke_note })}
         </span>
       )}
       {live && !revoking && (
@@ -365,7 +365,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
             className="text-[12px] text-muted underline hover:text-fg"
             onClick={() => setRevoking(true)}
           >
-            {t("fornitori.gestione.revoke.open")}
+            {t("suppliers.gestione.revoke.open")}
           </button>
         </div>
       )}
@@ -378,16 +378,16 @@ function AssignmentRow({ a }: { a: Assignment }) {
           }}
         >
           <p className="m-0 text-[12.5px]">
-            {t("fornitori.gestione.revoke.help", { supplier: a.supplier, application: a.application })}
+            {t("suppliers.gestione.revoke.help", { supplier: a.supplier, application: a.application })}
           </p>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("fornitori.gestione.revoke.note")}</span>
+            <span className="label">{t("suppliers.gestione.revoke.note")}</span>
             <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <ErrorNote error={revoke.error} />
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-danger py-1.5" disabled={revoke.isPending}>
-              {t("fornitori.gestione.revoke.confirm")}
+              {t("suppliers.gestione.revoke.confirm")}
             </button>
             <button type="button" className="btn py-1.5" onClick={() => setRevoking(false)}>
               {t("common.cancel")}
@@ -426,18 +426,18 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       }}
     >
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.assign.application")}</span>
+        <span className="label">{t("suppliers.gestione.assign.application")}</span>
         <EntitySelect
           kind="application"
           className="field min-w-0"
           required
           value={app}
           onChange={setApp}
-          aria-label={t("fornitori.gestione.assign.application")}
+          aria-label={t("suppliers.gestione.assign.application")}
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.assign.endsOn")}</span>
+        <span className="label">{t("suppliers.gestione.assign.endsOn")}</span>
         <input
           className="field max-w-xs"
           type="date"
@@ -447,16 +447,16 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
           value={ends}
           onChange={(e) => setEnds(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("fornitori.gestione.assign.endsHelp")}</span>
+        <span className="text-[12px] text-muted">{t("suppliers.gestione.assign.endsHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.assign.note")}</span>
+        <span className="label">{t("suppliers.gestione.assign.note")}</span>
         <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <ErrorNote error={assign.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={assign.isPending || !app || !ends}>
-          {t("fornitori.gestione.assign.save")}
+          {t("suppliers.gestione.assign.save")}
         </button>
         <button type="button" className="btn py-1.5" onClick={onDone}>
           {t("common.cancel")}
@@ -481,11 +481,11 @@ function People({ detail }: { detail: SupplierDetail }) {
   const archived = !!detail.supplier.archived_at;
   const status = (s: string) =>
     s === "active"
-      ? t("fornitori.gestione.person.active")
+      ? t("suppliers.gestione.person.active")
       : s === "invited"
-        ? t("fornitori.gestione.person.invited")
+        ? t("suppliers.gestione.person.invited")
         : s === "suspended"
-          ? t("fornitori.gestione.person.suspended")
+          ? t("suppliers.gestione.person.suspended")
           : s;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="persone-fornitore">
@@ -494,16 +494,16 @@ function People({ detail }: { detail: SupplierDetail }) {
           !archived &&
           !adding && (
             <button type="button" className="text-[12px] text-accent underline" onClick={() => setAdding(true)}>
-              {t("fornitori.gestione.invite.open")}
+              {t("suppliers.gestione.invite.open")}
             </button>
           )
         }
       >
-        <span id="persone-fornitore">{t("fornitori.gestione.people")}</span>
+        <span id="persone-fornitore">{t("suppliers.gestione.people")}</span>
       </SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("fornitori.gestione.people.help")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("suppliers.gestione.people.help")}</p>
       {adding && <InviteForm supplierId={detail.supplier.id} onDone={() => setAdding(false)} />}
-      {detail.people.length === 0 && !adding && <p className="m-0 text-muted">{t("fornitori.gestione.people.none")}</p>}
+      {detail.people.length === 0 && !adding && <p className="m-0 text-muted">{t("suppliers.gestione.people.none")}</p>}
       <dl className="m-0">
         {detail.people.map((p) => (
           <KV key={p.id} label={p.display_name}>
@@ -533,8 +533,8 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       <div role="status" className="flex flex-col gap-2 border-l-2 border-accent bg-sel px-4 py-3">
         <span>
           {add.data.new_account
-            ? t("fornitori.gestione.invite.createdNoLink")
-            : t("fornitori.gestione.invite.existingAccount")}
+            ? t("suppliers.gestione.invite.createdNoLink")
+            : t("suppliers.gestione.invite.existingAccount")}
         </span>
         <div>
           <button type="button" className="btn py-1.5" onClick={onDone}>
@@ -553,7 +553,7 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       }}
     >
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.invite.email")}</span>
+        <span className="label">{t("suppliers.gestione.invite.email")}</span>
         <input
           className="field"
           type="email"
@@ -564,11 +564,11 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("fornitori.gestione.invite.name")}</span>
+        <span className="label">{t("suppliers.gestione.invite.name")}</span>
         <input className="field" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("fornitori.gestione.invite.how")}</legend>
+        <legend className="label mb-1.5 p-0">{t("suppliers.gestione.invite.how")}</legend>
         <label className="flex items-start gap-2">
           <input
             type="radio"
@@ -577,7 +577,7 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
             checked={mode === "invite"}
             onChange={() => setMode("invite")}
           />
-          <span>{t("fornitori.gestione.invite.modeInvite")}</span>
+          <span>{t("suppliers.gestione.invite.modeInvite")}</span>
         </label>
         <label className="flex items-start gap-2">
           <input
@@ -587,14 +587,14 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
             checked={mode === "create"}
             onChange={() => setMode("create")}
           />
-          <span>{t("fornitori.gestione.invite.modeCreate")}</span>
+          <span>{t("suppliers.gestione.invite.modeCreate")}</span>
         </label>
       </fieldset>
-      <p className="m-0 text-[12.5px] text-muted">{t("fornitori.gestione.invite.mfa")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("suppliers.gestione.invite.mfa")}</p>
       <ErrorNote error={add.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={add.isPending || !email.trim()}>
-          {mode === "invite" ? t("fornitori.gestione.invite.send") : t("fornitori.gestione.invite.create")}
+          {mode === "invite" ? t("suppliers.gestione.invite.send") : t("suppliers.gestione.invite.create")}
         </button>
         <button type="button" className="btn py-1.5" onClick={onDone}>
           {t("common.cancel")}
@@ -607,14 +607,14 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
 /** Link monouso da consegnare alla persona, come in Persone e accessi (Admin.tsx). */
 function LinkResult({ link, emailed, onDone }: { link: OneTimeLink; emailed: boolean; onDone: () => void }) {
   const t = useT();
-  const what = link.kind === "invite" ? t("configurazione.admin.inviteLink") : t("configurazione.admin.passwordLink");
+  const what = link.kind === "invite" ? t("settings.admin.inviteLink") : t("settings.admin.passwordLink");
   return (
     <CopyBox
-      title={t("configurazione.admin.linkTitle", { what })}
+      title={t("settings.admin.linkTitle", { what })}
       value={absoluteLink(link)}
-      note={t("configurazione.admin.linkNote", {
+      note={t("settings.admin.linkNote", {
         date: dateTime(link.expires_at),
-        sent: emailed ? t("configurazione.admin.ePartitoAnchePer") : t("configurazione.admin.nonEPartitoPer"),
+        sent: emailed ? t("settings.admin.ePartitoAnchePer") : t("settings.admin.nonEPartitoPer"),
       })}
       onDone={onDone}
     />

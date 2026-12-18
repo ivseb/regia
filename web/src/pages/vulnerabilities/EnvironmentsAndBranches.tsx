@@ -47,12 +47,12 @@ export function statoAmbienti(envs: EnvConfig[]): { riconosciuti: number; daRive
 }
 
 function nomeTipo(k: EnvKind): string {
-  return k ? tr(`ambienti.rami.tipo.${k}`) : tr("ambienti.rami.tipo.non_detto");
+  return k ? tr(`environments.rami.tipo.${k}`) : tr("environments.rami.tipo.non_detto");
 }
 
 /** L'ultimo deploy: relativo se recente, altrimenti giorno e mese. */
 function quando(iso: string | null): string {
-  if (!iso) return tr("ambienti.rami.mai");
+  if (!iso) return tr("environments.rami.mai");
   const giorni = (Date.now() - new Date(iso).getTime()) / 86_400_000;
   return giorni < 30 ? ago(iso) : fmtDate(iso, { day: "2-digit", month: "2-digit" });
 }
@@ -74,7 +74,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
   const tipo = (
     <Select
       className="field py-1"
-      aria-label={tr("ambienti.rami.tipo_di", { name: e.name })}
+      aria-label={tr("environments.rami.tipo_di", { name: e.name })}
       disabled={ro || busy || e.ignored}
       value={e.kind}
       onChange={(ev) => {
@@ -94,7 +94,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
     <input
       type="checkbox"
       className="size-4"
-      aria-label={tr("ambienti.rami.ignora_di", { name: e.name })}
+      aria-label={tr("environments.rami.ignora_di", { name: e.name })}
       disabled={ro || busy}
       checked={e.ignored}
       onChange={(ev) => aggiorna(e, { ignored: ev.target.checked })}
@@ -107,7 +107,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
       className="field w-20 py-1 font-mono"
       min={0}
       max={1000}
-      aria-label={tr("ambienti.rami.ordine_di", { name: e.name })}
+      aria-label={tr("environments.rami.ordine_di", { name: e.name })}
       disabled={ro}
       defaultValue={e.ordinal}
       onBlur={(ev) => {
@@ -125,8 +125,8 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
     <input
       key={`a-${e.aliases.join(",")}`}
       className="field w-full py-1 font-mono"
-      aria-label={tr("ambienti.rami.alias_di", { name: e.name })}
-      placeholder={ro ? "" : tr("ambienti.rami.alias_esempio")}
+      aria-label={tr("environments.rami.alias_di", { name: e.name })}
+      placeholder={ro ? "" : tr("environments.rami.alias_esempio")}
       disabled={ro}
       defaultValue={e.aliases.join(", ")}
       onBlur={(ev) => salvaAlias(ev.target.value)}
@@ -146,7 +146,7 @@ function Nome({ e }: { e: EnvConfig }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
       <span className="font-mono font-semibold">{e.name}</span>
-      {e.ignored && <span className="text-[11.5px] text-muted">{tr("ambienti.rami.ignorato")}</span>}
+      {e.ignored && <span className="text-[11.5px] text-muted">{tr("environments.rami.ignorato")}</span>}
     </span>
   );
 }
@@ -159,25 +159,25 @@ function Tabella({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean;
         <thead>
           <tr className="label h-9 text-left text-muted">
             <th scope="col" className={`${th} pl-0`}>
-              {tr("ambienti.rami.col.ambiente")}
+              {tr("environments.rami.col.ambiente")}
             </th>
             <th scope="col" className={th}>
-              {tr("ambienti.rami.col.tipo")}
+              {tr("environments.rami.col.tipo")}
             </th>
             <th scope="col" className={th}>
-              {tr("ambienti.rami.col.ignora")}
+              {tr("environments.rami.col.ignora")}
             </th>
             <th scope="col" className={th}>
-              {tr("ambienti.rami.col.ordine")}
+              {tr("environments.rami.col.ordine")}
             </th>
             <th scope="col" className={th}>
-              {tr("ambienti.rami.col.alias")}
+              {tr("environments.rami.col.alias")}
             </th>
             <th scope="col" className={`${th} text-right`}>
-              {tr("ambienti.rami.col.servizi")}
+              {tr("environments.rami.col.servizi")}
             </th>
             <th scope="col" className={`${th} pr-0 text-right`}>
-              {tr("ambienti.rami.col.ultimo_deploy")}
+              {tr("environments.rami.col.ultimo_deploy")}
             </th>
           </tr>
         </thead>
@@ -225,27 +225,27 @@ function Schede({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; 
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <Nome e={e} />
               <span className="text-[12px] text-muted">
-                {tr("ambienti.rami.servizi", { count: e.services })} ·{" "}
-                {tr("ambienti.rami.ultimo_deploy", { quando: quando(e.last_deploy) })}
+                {tr("environments.rami.servizi", { count: e.services })} ·{" "}
+                {tr("environments.rami.ultimo_deploy", { quando: quando(e.last_deploy) })}
               </span>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               <label className="flex flex-col gap-1">
-                <span className="label text-muted">{tr("ambienti.rami.col.tipo")}</span>
+                <span className="label text-muted">{tr("environments.rami.col.tipo")}</span>
                 {c.tipo}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label text-muted">{tr("ambienti.rami.col.ordine")}</span>
+                <span className="label text-muted">{tr("environments.rami.col.ordine")}</span>
                 {c.ordine}
               </label>
             </div>
             <label className="flex flex-col gap-1">
-              <span className="label text-muted">{tr("ambienti.rami.col.alias")}</span>
+              <span className="label text-muted">{tr("environments.rami.col.alias")}</span>
               {c.alias}
             </label>
             <label className="flex items-center gap-2 text-[13px]">
               {c.ignora}
-              {tr("ambienti.rami.col.ignora")}
+              {tr("environments.rami.col.ignora")}
             </label>
           </li>
         );
@@ -266,9 +266,9 @@ function Proposte({ envs, busy, aggiorna }: { envs: EnvConfig[]; busy: boolean; 
           className="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-flag pl-3 text-[13px]"
           data-testid="ambiente-proposta"
         >
-          {tr("ambienti.rami.proposta", { name: e.name })}
+          {tr("environments.rami.proposta", { name: e.name })}
           <button type="button" className="btn py-0.5" disabled={busy} onClick={() => aggiorna(e, { ignored: true })}>
-            {tr("ambienti.rami.proposta_ignora")}
+            {tr("environments.rami.proposta_ignora")}
           </button>
         </li>
       ))}
@@ -300,8 +300,8 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
   const predefiniti = list.length === RAMI_PREDEFINITI.length && list.every((x, i) => x === RAMI_PREDEFINITI[i]);
   return (
     <div className="flex flex-col gap-2" data-testid="rami-duraturi">
-      <span className="label">{tr("ambienti.rami.rami")}</span>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("ambienti.rami.rami_spiega")}</p>
+      <span className="label">{tr("environments.rami.rami")}</span>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.rami_spiega")}</p>
       <ErrorNote error={q.error} />
       {b && (
         <>
@@ -316,7 +316,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                   <button
                     type="button"
                     className="text-muted hover:text-danger"
-                    aria-label={tr("ambienti.rami.togli", { name: r })}
+                    aria-label={tr("environments.rami.togli", { name: r })}
                     disabled={save.isPending}
                     onClick={() => save.mutate({ durable_branches: list.filter((x) => x !== r) })}
                   >
@@ -325,11 +325,11 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                 )}
               </li>
             ))}
-            {list.length === 0 && <li className="text-[12.5px] text-muted">{tr("ambienti.rami.rami_nessuno")}</li>}
+            {list.length === 0 && <li className="text-[12.5px] text-muted">{tr("environments.rami.rami_nessuno")}</li>}
           </ul>
           <p className="m-0 text-[12px] text-muted">
-            {b.default && <>{tr("ambienti.rami.rami_predefiniti")} </>}
-            {!ro && tr("ambienti.rami.rami_jolly")}
+            {b.default && <>{tr("environments.rami.rami_predefiniti")} </>}
+            {!ro && tr("environments.rami.rami_jolly")}
           </p>
           {!ro && (
             <form
@@ -341,13 +341,13 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
             >
               <input
                 className="field min-w-0 flex-1 py-1 font-mono"
-                aria-label={tr("ambienti.rami.ramo_nuovo")}
-                placeholder={tr("ambienti.rami.ramo_esempio")}
+                aria-label={tr("environments.rami.ramo_nuovo")}
+                placeholder={tr("environments.rami.ramo_esempio")}
                 value={nuovo}
                 onChange={(e) => setNuovo(e.target.value)}
               />
               <button className="btn" disabled={!nuovo.trim() || save.isPending}>
-                {tr("ambienti.rami.aggiungi")}
+                {tr("environments.rami.aggiungi")}
               </button>
               {!b.default && !predefiniti && (
                 <button
@@ -356,13 +356,13 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                   disabled={save.isPending}
                   onClick={() => save.mutate({ durable_branches: RAMI_PREDEFINITI })}
                 >
-                  {tr("ambienti.rami.ripristina")}
+                  {tr("environments.rami.ripristina")}
                 </button>
               )}
             </form>
           )}
           <label className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]" data-testid="giorni-rami">
-            {tr("pannelli.svi.giorni")}
+            {tr("panels.svi.giorni")}
             <input
               key={b.branch_days}
               type="number"
@@ -411,15 +411,15 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
   return (
     <section
       className="flex flex-col gap-3"
-      aria-label={titolo ? tr("ambienti.rami.titolo") : undefined}
+      aria-label={titolo ? tr("environments.rami.titolo") : undefined}
       data-testid="ambienti-e-rami"
     >
-      {titolo && <SectionTitle>{tr("ambienti.rami.titolo")}</SectionTitle>}
+      {titolo && <SectionTitle>{tr("environments.rami.titolo")}</SectionTitle>}
       <div className="flex flex-col gap-2">
-        <span className="label">{tr("ambienti.rami.ambienti")}</span>
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("ambienti.rami.intro")}</p>
-        {ro && <p className="m-0 text-[12.5px] text-muted">{tr("ambienti.rami.sola_lettura")}</p>}
-        {envs.length === 0 && <p className="m-0 text-muted">{tr("ambienti.rami.nessun_ambiente")}</p>}
+        <span className="label">{tr("environments.rami.ambienti")}</span>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.intro")}</p>
+        {ro && <p className="m-0 text-[12.5px] text-muted">{tr("environments.rami.sola_lettura")}</p>}
+        {envs.length === 0 && <p className="m-0 text-muted">{tr("environments.rami.nessun_ambiente")}</p>}
         {!ro && <Proposte envs={envs} busy={busy} aggiorna={aggiorna} />}
         {envs.length > 0 &&
           (narrow ? (
@@ -430,13 +430,16 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
         <ErrorNote error={upd.error} />
         {envs.length > 0 && (
           <p className="m-0 max-w-3xl text-[12px] text-muted">
-            {tr("ambienti.rami.alias_spiega")} {tr("ambienti.rami.ignorati_spiega")}
+            {tr("environments.rami.alias_spiega")} {tr("environments.rami.ignorati_spiega")}
           </p>
         )}
       </div>
       <RamiDuraturi ro={ro} />
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        <Trans k="ambienti.rami.pipeline" slots={{ environment: codice("environment"), branch: codice("branch") }} />
+        <Trans
+          k="environments.rami.pipeline"
+          slots={{ environment: codice("environment"), branch: codice("branch") }}
+        />
       </p>
     </section>
   );

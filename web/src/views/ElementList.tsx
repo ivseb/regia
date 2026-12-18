@@ -214,7 +214,7 @@ export function ElementList({
       await navigator.clipboard.writeText(u.toString());
       return true;
     } catch {
-      window.prompt(t("altro.views.promptCopy"), u.toString());
+      window.prompt(t("views.promptCopy"), u.toString());
       return false;
     }
   };
@@ -256,7 +256,7 @@ export function ElementList({
         <span aria-hidden="true">{viewTools ? "−" : "+"}</span>
         <span className="font-semibold">{t("ux.views")}</span>
         {active && <span className="min-w-0 flex-1 truncate text-muted">{active.name}</span>}
-        {modified && <span className="text-flag">{t("altro.views.modified")}</span>}
+        {modified && <span className="text-flag">{t("views.modified")}</span>}
       </button>
       <div className={viewTools ? "" : "max-md:hidden"}>
         <ViewsBar
@@ -286,7 +286,7 @@ export function ElementList({
             aside={
               <span
                 className="flex items-center border-l border-hair px-3.5 font-mono text-[11.5px] text-muted tabular"
-                aria-label={t("altro.views.resultsLabel")}
+                aria-label={t("views.resultsLabel")}
               >
                 {count}
               </span>
@@ -300,21 +300,21 @@ export function ElementList({
                 aria-expanded="true"
                 onClick={() => setQueryOpen(false)}
               >
-                {t("altro.views.queryHide")}
+                {t("views.queryHide")}
               </button>
             </p>
           )}
         </>
       ) : (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 px-4 text-[12.5px] md:px-7">
-          <span className="text-muted tabular">{t("altro.views.resultsText", { count })}</span>
+          <span className="text-muted tabular">{t("views.resultsText", { count })}</span>
           <button
             type="button"
             className="touch-44 text-accent underline"
             aria-expanded="false"
             onClick={() => setQueryOpen(true)}
           >
-            {t("altro.views.queryShow")}
+            {t("views.queryShow")}
           </button>
         </p>
       )}
@@ -326,7 +326,7 @@ export function ElementList({
       />
       <div
         role="tablist"
-        aria-label={t("altro.views.viewTabs")}
+        aria-label={t("views.viewTabs")}
         className="ux-list-tabs mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7"
       >
         {modes.length > 1 &&
@@ -340,13 +340,13 @@ export function ElementList({
                 className={on ? "border-b-2 border-fg pb-2.5 font-semibold" : "pb-2.5 text-muted hover:text-fg"}
                 onClick={() => update({ vista: m, ...(m === "lista" ? { g: NO_GROUP } : {}) })}
               >
-                {m === "lista" ? t("altro.views.modeList") : t("altro.views.modeTable")}
+                {m === "lista" ? t("views.modeList") : t("views.modeTable")}
               </button>
             );
           })}
         {modes.length === 1 && (
           <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
-            {t("altro.views.modeTable")}
+            {t("views.modeTable")}
           </span>
         )}
         {extraTabs}
@@ -357,7 +357,7 @@ export function ElementList({
           {list.error ? (
             // Gli errori della query con la posizione sono già sottolineati nella barra.
             <div className="py-6">
-              {apiErr ? <p className="text-muted">{t("altro.views.fixQuery")}</p> : <ErrorNote error={list.error} />}
+              {apiErr ? <p className="text-muted">{t("views.fixQuery")}</p> : <ErrorNote error={list.error} />}
             </div>
           ) : mode === "lista" && renderList ? (
             renderList({
@@ -392,7 +392,7 @@ export function ElementList({
           )}
           {list.hasNextPage && (!group || items.length >= MAX_GROUPED) && (
             <button className="btn my-4" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-              {list.isFetchingNextPage ? t("altro.views.loading") : t("altro.views.loadMore")}
+              {list.isFetchingNextPage ? t("views.loading") : t("views.loadMore")}
             </button>
           )}
         </div>

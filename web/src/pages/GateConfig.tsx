@@ -106,11 +106,9 @@ export function GateConfigPageForm({ embedded = false }: { embedded?: boolean })
   registraNomiDati(c?.facts);
   return (
     <>
-      {!embedded && (
-        <PageHeader path={t("configurazione.path.devsecops")} title={t("configurazione.gate.gateDiRilascio")} />
-      )}
+      {!embedded && <PageHeader path={t("settings.path.devsecops")} title={t("settings.gate.gateDiRilascio")} />}
       <div className="flex flex-col gap-9 px-4 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("configurazione.gate.primaDelDeployLa")}</p>
+        <p className="m-0 max-w-3xl text-muted">{t("settings.gate.primaDelDeployLa")}</p>
         <WaitingProposals kinds={["gate_policy", "gate_policy_delete", "gate_evidence_map", "gate_approvers"]} />
         <ErrorNote error={cfg.error} />
         {cfg.isPending && <Loading className="m-0 text-muted" />}
@@ -155,10 +153,10 @@ function Environments({ cfg }: { cfg: GateConfig }) {
     <section
       id="gate-regole"
       className="flex min-w-0 scroll-mt-4 flex-col gap-4"
-      aria-label={t("configurazione.gate.regolePerAmbiente")}
+      aria-label={t("settings.gate.regolePerAmbiente")}
     >
-      <SectionTitle>{t("configurazione.gate.regolePerAmbiente")}</SectionTitle>
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("configurazione.gate.ambienti")}>
+      <SectionTitle>{t("settings.gate.regolePerAmbiente")}</SectionTitle>
+      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("settings.gate.ambienti")}>
         {all.map((n) => {
           const p = cfg.policies.find((x) => x.environment === n);
           return (
@@ -172,9 +170,9 @@ function Environments({ cfg }: { cfg: GateConfig }) {
               {envLabel(n)}
               <span className="ml-1.5 text-[11px] text-muted">
                 {isProductionEnv(cfg, n) && n !== "*" && serveEtichettaProduzione(n, true)
-                  ? `${t("configurazione.gatevers.produzione")} · `
+                  ? `${t("settings.gatevers.produzione")} · `
                   : ""}
-                {p ? modeName(p.mode).toLowerCase() : t("configurazione.gate.newLower")}
+                {p ? modeName(p.mode).toLowerCase() : t("settings.gate.newLower")}
               </span>
             </button>
           );
@@ -194,19 +192,19 @@ function Environments({ cfg }: { cfg: GateConfig }) {
             <input
               className="field w-40 py-1 text-[13px]"
               list="gate-envs"
-              aria-label={t("configurazione.gate.nuovoAmbiente")}
-              placeholder={t("configurazione.gate.aggiungiAmbiente")}
+              aria-label={t("settings.gate.nuovoAmbiente")}
+              placeholder={t("settings.gate.aggiungiAmbiente")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <datalist id="gate-envs">
-              {!all.includes("*") && <option value="*">{t("configurazione.gate.tuttiGliAltriAmbienti")}</option>}
+              {!all.includes("*") && <option value="*">{t("settings.gate.tuttiGliAltriAmbienti")}</option>}
               {free.map((n) => (
                 <option key={n} value={n} />
               ))}
             </datalist>
             <button className="btn py-1" disabled={name.trim() === ""}>
-              {t("configurazione.common.aggiungi")}
+              {t("settings.common.aggiungi")}
             </button>
           </form>
         )}
@@ -214,8 +212,8 @@ function Environments({ cfg }: { cfg: GateConfig }) {
       {current === null && (
         <p className="m-0 text-muted">
           <Trans
-            k="configurazione.gate.noEnvironment"
-            slots={{ example: <span className="font-mono">{t("configurazione.gate.prod")}</span> }}
+            k="settings.gate.noEnvironment"
+            slots={{ example: <span className="font-mono">{t("settings.gate.prod")}</span> }}
           />
         </p>
       )}
@@ -306,8 +304,8 @@ function PolicyEditor({
       <div className="flex min-w-0 flex-col gap-5">
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={!edit}>
           <legend className="label mb-1 p-0">
-            {t("configurazione.gate.whatGateDoes", {
-              env: env === "*" ? t("configurazione.gate.tuttiGliAltri2") : nomeAmbiente(env),
+            {t("settings.gate.whatGateDoes", {
+              env: env === "*" ? t("settings.gate.tuttiGliAltri2") : nomeAmbiente(env),
             })}
           </legend>
           {MODES.map((m) => (
@@ -329,7 +327,7 @@ function PolicyEditor({
 
         {draft.mode !== "off" && (
           <div className="flex min-w-0 flex-col">
-            <h3 className="label m-0 border-b-2 border-rule pb-1.5">{t("configurazione.common.regole")}</h3>
+            <h3 className="label m-0 border-b-2 border-rule pb-1.5">{t("settings.common.regole")}</h3>
             {draft.rules.map((r, i) => (
               <RuleEditor
                 key={r.id || i}
@@ -346,7 +344,7 @@ function PolicyEditor({
             ))}
             {edit && unused.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-3">
-                <span className="text-[12.5px] text-muted">{t("configurazione.gate.aggiungiUnaRegola")}</span>
+                <span className="text-[12.5px] text-muted">{t("settings.gate.aggiungiUnaRegola")}</span>
                 {unused.map((k) => (
                   <button
                     key={k}
@@ -384,7 +382,7 @@ function PolicyEditor({
         )}
 
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={!edit}>
-          <legend className="label mb-1 p-0">{t("configurazione.gate.override")}</legend>
+          <legend className="label mb-1 p-0">{t("settings.gate.override")}</legend>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -393,21 +391,21 @@ function PolicyEditor({
               onChange={(e) => setDraft({ ...draft, override_enabled: e.target.checked })}
             />
             <span>
-              {t("configurazione.gate.chiHaIlPermesso")}
-              <span className="block text-[12.5px] text-muted">{t("configurazione.gate.loApprovaChiIndichi")}</span>
+              {t("settings.gate.chiHaIlPermesso")}
+              <span className="block text-[12.5px] text-muted">{t("settings.gate.loApprovaChiIndichi")}</span>
             </span>
           </label>
           {draft.override_enabled && (
             <label className="flex items-center gap-2 pl-6">
-              <span className="text-[13px]">{t("configurazione.gate.duraAlMassimo")}</span>
+              <span className="text-[13px]">{t("settings.gate.duraAlMassimo")}</span>
               <input
                 className="field w-20 py-1 font-mono"
                 inputMode="numeric"
-                aria-label={t("configurazione.gate.oreDiValiditaDell")}
+                aria-label={t("settings.gate.oreDiValiditaDell")}
                 value={draft.override_hours}
                 onChange={(e) => setDraft({ ...draft, override_hours: Number(e.target.value.replace(/\D/g, "")) || 0 })}
               />
-              <span className="text-[13px]">{t("configurazione.gate.ore")}</span>
+              <span className="text-[13px]">{t("settings.gate.ore")}</span>
             </label>
           )}
         </fieldset>
@@ -419,7 +417,7 @@ function PolicyEditor({
               pending={save.isPending}
               error={save.error}
               published={save.isSuccess && !dirty}
-              publishLabel={saved ? t("casa.bozza.publish") : t("configurazione.gate.creaLeRegole")}
+              publishLabel={saved ? t("casa.bozza.publish") : t("settings.gate.creaLeRegole")}
               impact={
                 <>
                   {initial.mode !== draft.mode
@@ -429,7 +427,7 @@ function PolicyEditor({
                       })
                     : t("casa.gate.impact")}{" "}
                   <span data-testid="gate-impatto-app">
-                    {t(env === "*" ? "configurazione.gatevers.toccaJolly" : "configurazione.gatevers.tocca", {
+                    {t(env === "*" ? "settings.gatevers.toccaJolly" : "settings.gatevers.tocca", {
                       count: appsTouched(cfg, env),
                     })}
                   </span>
@@ -443,7 +441,7 @@ function PolicyEditor({
             />
             {restoredFrom !== null && dirty && (
               <p className="m-0 border-l-2 border-accent pl-3 text-[13px]" data-testid="gate-caricata">
-                {t("configurazione.torna.politica.caricata", { n: restoredFrom })}
+                {t("settings.torna.politica.caricata", { n: restoredFrom })}
               </p>
             )}
             {saved && (
@@ -452,11 +450,10 @@ function PolicyEditor({
                   className="btn btn-danger"
                   disabled={del.isPending}
                   onClick={() => {
-                    if (window.confirm(t("configurazione.gate.confirmRemoveRules", { env: nomeAmbiente(env) })))
-                      del.mutate();
+                    if (window.confirm(t("settings.gate.confirmRemoveRules", { env: nomeAmbiente(env) }))) del.mutate();
                   }}
                 >
-                  {t("configurazione.gate.togliLeRegole")}
+                  {t("settings.gate.togliLeRegole")}
                 </button>
               </div>
             )}
@@ -484,7 +481,7 @@ function PolicyEditor({
             />,
             slot,
           )}
-        {!edit && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.gate.leRegoleLeModifica")}</p>}
+        {!edit && <p className="m-0 text-[12.5px] text-muted">{t("settings.gate.leRegoleLeModifica")}</p>}
       </div>
       <Preview env={env} draft={draft} />
     </div>
@@ -502,18 +499,18 @@ function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Cha
   out.push(
     ...diffFields([
       {
-        label: tr("configurazione.gate.whatGateDoes", {
-          env: after.environment === "*" ? tr("configurazione.gate.tuttiGliAltri2") : nomeAmbiente(after.environment),
+        label: tr("settings.gate.whatGateDoes", {
+          env: after.environment === "*" ? tr("settings.gate.tuttiGliAltri2") : nomeAmbiente(after.environment),
         }),
         before: before.mode,
         after: after.mode,
         format: (v) => mode(v as GatePolicy["mode"]),
       },
-      { label: tr("configurazione.gate.override"), before: before.override_enabled, after: after.override_enabled },
-      { label: tr("configurazione.gate.duraAlMassimo"), before: before.override_hours, after: after.override_hours },
+      { label: tr("settings.gate.override"), before: before.override_enabled, after: after.override_enabled },
+      { label: tr("settings.gate.duraAlMassimo"), before: before.override_hours, after: after.override_hours },
     ]),
     ...diffList(
-      tr("configurazione.common.regole"),
+      tr("settings.common.regole"),
       before.rules,
       after.rules,
       (r, i) => r.id || `${r.kind}#${i}`,
@@ -561,13 +558,13 @@ function RuleEditor({
         </label>
         <Select
           className="field w-auto py-1 text-[12.5px]"
-          aria-label={t("configurazione.gate.ruleNotMet", { rule: RULE_NAMES[rule.kind] })}
+          aria-label={t("settings.gate.ruleNotMet", { rule: RULE_NAMES[rule.kind] })}
           disabled={disabled || !rule.enabled}
           value={rule.level}
           onChange={(e) => onChange({ ...rule, level: e.target.value as GateRule["level"] })}
         >
-          <option value="block">{t("configurazione.gate.blocca")}</option>
-          <option value="warn">{t("configurazione.gate.avvisaSoltanto")}</option>
+          <option value="block">{t("settings.gate.blocca")}</option>
+          <option value="warn">{t("settings.gate.avvisaSoltanto")}</option>
         </Select>
         <span className="ml-auto flex items-center gap-3">
           <button
@@ -577,11 +574,11 @@ function RuleEditor({
             data-testid={`gate-regola-apri-${rule.kind}`}
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? t("configurazione.gate.chiudiParametri") : t("configurazione.gate.apriParametri")}
+            {open ? t("settings.gate.chiudiParametri") : t("settings.gate.apriParametri")}
           </button>
           {!disabled && (
             <button className="text-[12px] text-muted underline" onClick={onRemove}>
-              {t("configurazione.common.togli")}
+              {t("settings.common.togli")}
             </button>
           )}
         </span>
@@ -600,23 +597,23 @@ function RuleEditor({
           {rule.kind === "vulnerabilities" && (
             <>
               <label className="flex flex-wrap items-center gap-2 text-[13px]">
-                {t("configurazione.gate.nonAmmettere")}
+                {t("settings.gate.nonAmmettere")}
                 <Select
                   className="field w-auto py-1"
                   disabled={disabled}
                   value={asStr(p.severity, "high")}
                   onChange={(e) => set({ severity: e.target.value })}
                 >
-                  <option value="critical">{t("configurazione.gate.cveCritiche")}</option>
-                  <option value="high">{t("configurazione.gate.cveCriticheEAlte")}</option>
-                  <option value="medium">{t("configurazione.gate.cveCriticheAlteEMedie")}</option>
+                  <option value="critical">{t("settings.gate.cveCritiche")}</option>
+                  <option value="high">{t("settings.gate.cveCriticheEAlte")}</option>
+                  <option value="medium">{t("settings.gate.cveCriticheAlteEMedie")}</option>
                 </Select>
-                {t("configurazione.common.oltre")}
+                {t("settings.common.oltre")}
                 <input
                   className="field w-16 py-1 font-mono"
                   inputMode="numeric"
                   disabled={disabled}
-                  aria-label={t("configurazione.gate.quanteSeNeTollerano")}
+                  aria-label={t("settings.gate.quanteSeNeTollerano")}
                   value={asNum(p.max, 0)}
                   onChange={(e) => set({ max: Number(e.target.value.replace(/\D/g, "")) || 0 })}
                 />
@@ -628,7 +625,7 @@ function RuleEditor({
                   checked={p.only_fixable === true}
                   onChange={(e) => set({ only_fixable: e.target.checked })}
                 />
-                {t("configurazione.gate.contaSoloQuelleCon")}
+                {t("settings.gate.contaSoloQuelleCon")}
               </label>
               <label className="flex items-center gap-2 text-[13px]">
                 <input
@@ -647,10 +644,10 @@ function RuleEditor({
                   }
                   onChange={(e) => set({ require_report: e.target.checked })}
                 />
-                {t("configurazione.gate.senzaUnaScansioneDella")}
+                {t("settings.gate.senzaUnaScansioneDella")}
               </label>
               <label className="flex flex-col gap-1">
-                {t("presidio.age")}
+                {t("oversight.age")}
                 <input
                   className="field max-w-36"
                   type="number"
@@ -662,7 +659,7 @@ function RuleEditor({
                 />
               </label>
               <label className="flex min-w-0 flex-col gap-1">
-                {t("presidio.sources")}
+                {t("oversight.sources")}
                 <input
                   className="field"
                   disabled={disabled}
@@ -684,16 +681,14 @@ function RuleEditor({
                   checked={p.require_digest === true}
                   onChange={(e) => set({ require_digest: e.target.checked })}
                 />
-                {t("presidio.digest")}
+                {t("oversight.digest")}
               </label>
             </>
           )}
           {rule.kind === "change_approved" && (
             <>
               <fieldset className="m-0 flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 border-0 p-0" disabled={disabled}>
-                <legend className="mb-1 p-0 text-[12.5px] text-muted">
-                  {t("configurazione.gate.ilChangeEApprovato")}
-                </legend>
+                <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("settings.gate.ilChangeEApprovato")}</legend>
                 {PhaseChoices(cfg, asList<string>(p.phases)).map((ph) => (
                   <label key={ph} className="flex items-center gap-1.5 text-[13px]">
                     <input
@@ -723,7 +718,7 @@ function RuleEditor({
                   checked={p.require_change === true}
                   onChange={(e) => set({ require_change: e.target.checked })}
                 />
-                {t("configurazione.gate.senzaUnaRichiestaCollegata")}
+                {t("settings.gate.senzaUnaRichiestaCollegata")}
               </label>
               <ServiceNowApproval
                 value={asStr(p.servicenow, "") as ChangeServiceNow}
@@ -742,10 +737,10 @@ function RuleEditor({
                   checked={p.require_commit === true}
                   onChange={(e) => set({ require_commit: e.target.checked })}
                 />
-                {t("presidio.commit")}
+                {t("oversight.commit")}
               </label>
               <label className="flex flex-col gap-1">
-                {t("presidio.checkAge")}
+                {t("oversight.checkAge")}
                 <input
                   className="field max-w-36"
                   type="number"
@@ -777,10 +772,10 @@ function RuleEditor({
           {rule.kind === "window" && <WindowFields p={p} disabled={disabled} set={set} />}
           {(rule.kind === "acceptance" || rule.kind === "security_test") && (
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("configurazione.gate.soloQuando")}</span>
+              <span className="label">{t("settings.gate.soloQuando")}</span>
               <input
                 className="field font-mono text-[13px]"
-                aria-label={t("configurazione.gate.soloQuandoDi", { rule: RULE_NAMES[rule.kind] })}
+                aria-label={t("settings.gate.soloQuandoDi", { rule: RULE_NAMES[rule.kind] })}
                 disabled={disabled}
                 value={asStr(p.when)}
                 maxLength={500}
@@ -789,8 +784,8 @@ function RuleEditor({
               <span className="text-[12px] text-muted">
                 {t(
                   rule.kind === "security_test"
-                    ? "configurazione.gate.soloQuandoAiutoSicurezza"
-                    : "configurazione.gate.soloQuandoAiuto",
+                    ? "settings.gate.soloQuandoAiutoSicurezza"
+                    : "settings.gate.soloQuandoAiuto",
                 )}
               </span>
             </label>
@@ -798,35 +793,35 @@ function RuleEditor({
           {rule.kind === "condition" && (
             <div className="flex min-w-0 flex-col gap-2">
               <label className="flex flex-wrap items-center gap-2 text-[13px]">
-                {t("configurazione.gate.valeSuiDati")}
+                {t("settings.gate.valeSuiDati")}
                 <Select
                   className="field w-auto py-1"
                   disabled={disabled}
                   value={asStr(p.on, "application")}
                   onChange={(e) => set({ on: e.target.value })}
                 >
-                  <option value="application">{t("configurazione.gate.dellApplicazione")}</option>
-                  <option value="request">{t("configurazione.gate.dellaRichiesta")}</option>
+                  <option value="application">{t("settings.gate.dellApplicazione")}</option>
+                  <option value="request">{t("settings.gate.dellaRichiesta")}</option>
                 </Select>
               </label>
               <ConditionBuilder
-                label={t("configurazione.gate.deveEssereVeraQuesta")}
+                label={t("settings.gate.deveEssereVeraQuesta")}
                 value={asStr(p.when)}
                 onChange={(v) => set({ when: v })}
                 facts={cfg.facts[asStr(p.on, "application") === "request" ? "business_request" : "application"] ?? []}
                 sample={cfg.samples[asStr(p.on, "application") === "request" ? "business_request" : "application"]}
                 type={asStr(p.on, "application") === "request" ? "business_request" : "application"}
-                empty={t("configurazione.gate.scegliAlmenoUnDato")}
+                empty={t("settings.gate.scegliAlmenoUnDato")}
               />
               <label className="flex flex-col gap-1">
-                <span className="label">{t("configurazione.gate.comeLaChiamiFacoltativo")}</span>
+                <span className="label">{t("settings.gate.comeLaChiamiFacoltativo")}</span>
                 <input
                   className="field"
                   disabled={disabled}
                   value={rule.label ?? ""}
                   maxLength={200}
                   onChange={(e) => onChange({ ...rule, label: e.target.value })}
-                  placeholder={t("configurazione.gate.esNessunaCveCritica")}
+                  placeholder={t("settings.gate.esNessunaCveCritica")}
                 />
               </label>
             </div>
@@ -842,9 +837,7 @@ function regolaSintesi(rule: GateRule): string {
   const p = rule.params ?? {};
   if (rule.kind === "acceptance" || rule.kind === "security_test" || rule.kind === "condition") {
     const when = asStr(p.when).trim();
-    return when
-      ? tr("configurazione.gate.valeSoloQuandoRiga", { when: ruleWhen(when) })
-      : tr("configurazione.gate.valeSempre");
+    return when ? tr("settings.gate.valeSoloQuandoRiga", { when: ruleWhen(when) }) : tr("settings.gate.valeSempre");
   }
   return paramsText(p) || RULE_HELP[rule.kind];
 }
@@ -864,23 +857,23 @@ function ServiceNowApproval({
   const t = useT();
   const help =
     value === "accept"
-      ? t("altro.servicenow.gate.helpAccept")
+      ? t("servicenow.gate.helpAccept")
       : value === "require"
-        ? t("altro.servicenow.gate.helpRequire")
-        : t("altro.servicenow.gate.helpNone");
+        ? t("servicenow.gate.helpRequire")
+        : t("servicenow.gate.helpNone");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label className="flex flex-wrap items-center gap-2 text-[13px]">
-        {t("altro.servicenow.gate.label")}
+        {t("servicenow.gate.label")}
         <Select
           className="field w-auto max-w-full py-1"
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value as ChangeServiceNow)}
         >
-          <option value="">{t("altro.servicenow.gate.none")}</option>
-          <option value="accept">{t("altro.servicenow.gate.accept")}</option>
-          <option value="require">{t("altro.servicenow.gate.require")}</option>
+          <option value="">{t("servicenow.gate.none")}</option>
+          <option value="accept">{t("servicenow.gate.accept")}</option>
+          <option value="require">{t("servicenow.gate.require")}</option>
         </Select>
       </label>
       <p className={`m-0 text-[12.5px] ${value === "" && phases === 0 ? "text-flag" : "text-muted"}`}>{help}</p>
@@ -903,8 +896,8 @@ function PhaseAdder({
     <span className="flex items-center gap-2">
       <input
         className="field w-44 py-1"
-        aria-label={t("configurazione.gate.unAltraFase")}
-        placeholder={t("configurazione.gate.unAltraFase2")}
+        aria-label={t("settings.gate.unAltraFase")}
+        placeholder={t("settings.gate.unAltraFase2")}
         disabled={disabled}
         value={v}
         onChange={(e) => setV(e.target.value)}
@@ -918,7 +911,7 @@ function PhaseAdder({
           setV("");
         }}
       >
-        {t("configurazione.common.aggiungi")}
+        {t("settings.common.aggiungi")}
       </button>
     </span>
   );
@@ -945,10 +938,10 @@ function ChecksField({
   const options = [...known, ...names.filter((n) => !known.includes(n))];
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={disabled}>
-      <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("configurazione.gate.devonoEssereSuperatiNell")}</legend>
+      <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("settings.gate.devonoEssereSuperatiNell")}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
         {options.length === 0 && (
-          <span className="text-[12.5px] text-muted">{t("configurazione.gate.nessunControlloRicevutoFinora")}</span>
+          <span className="text-[12.5px] text-muted">{t("settings.gate.nessunControlloRicevutoFinora")}</span>
         )}
         {options.map((n) => (
           <label key={n} className="flex items-center gap-1.5 text-[13px]">
@@ -967,8 +960,8 @@ function ChecksField({
       <span className="flex items-center gap-2">
         <input
           className="field w-44 py-1 font-mono"
-          aria-label={t("configurazione.gate.altroControllo")}
-          placeholder={t("configurazione.gate.altroControllo2")}
+          aria-label={t("settings.gate.altroControllo")}
+          placeholder={t("settings.gate.altroControllo2")}
           value={extra}
           onChange={(e) => setExtra(e.target.value)}
         />
@@ -982,7 +975,7 @@ function ChecksField({
             setExtra("");
           }}
         >
-          {t("configurazione.common.aggiungi")}
+          {t("settings.common.aggiungi")}
         </button>
       </span>
     </fieldset>
@@ -990,11 +983,11 @@ function ChecksField({
 }
 
 const SEVERITY_OPTIONS: { key: DefectsSeverity; label: () => string }[] = [
-  { key: "critical", label: () => tr("altro.alm.gate.defects.critical") },
-  { key: "high", label: () => tr("altro.alm.gate.defects.high") },
-  { key: "medium", label: () => tr("altro.alm.gate.defects.medium") },
-  { key: "low", label: () => tr("altro.alm.gate.defects.low") },
-  { key: "", label: () => tr("altro.alm.gate.defects.none") },
+  { key: "critical", label: () => tr("alm.gate.defects.critical") },
+  { key: "high", label: () => tr("alm.gate.defects.high") },
+  { key: "medium", label: () => tr("alm.gate.defects.medium") },
+  { key: "low", label: () => tr("alm.gate.defects.low") },
+  { key: "", label: () => tr("alm.gate.defects.none") },
 ];
 
 /** Soglie della regola sui test del change: si mandano sempre tutte (una chiave mancante vale zero sul server). */
@@ -1014,7 +1007,7 @@ function TestsFields({
     <div className="flex min-w-0 flex-col gap-2.5">
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <label className="flex items-center gap-2 text-[13px]">
-          {t("altro.alm.gate.maxFailed")}
+          {t("alm.gate.maxFailed")}
           <input
             className="field w-16 py-1 font-mono"
             inputMode="numeric"
@@ -1024,7 +1017,7 @@ function TestsFields({
           />
         </label>
         <label className="flex items-center gap-2 text-[13px]">
-          {t("altro.alm.gate.minExecuted")}
+          {t("alm.gate.minExecuted")}
           <input
             className="field w-16 py-1 font-mono"
             inputMode="numeric"
@@ -1042,11 +1035,11 @@ function TestsFields({
             checked={p.max_blocked !== null}
             onChange={(e) => set({ max_blocked: e.target.checked ? 0 : null })}
           />
-          {t("altro.alm.gate.countBlocked")}
+          {t("alm.gate.countBlocked")}
         </label>
         {p.max_blocked !== null && (
           <label className="flex items-center gap-2 text-[13px]">
-            {t("altro.alm.gate.maxBlocked")}
+            {t("alm.gate.maxBlocked")}
             <input
               className="field w-16 py-1 font-mono"
               inputMode="numeric"
@@ -1059,7 +1052,7 @@ function TestsFields({
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <label className="flex flex-wrap items-center gap-2 text-[13px]">
-          {t("altro.alm.gate.defects")}
+          {t("alm.gate.defects")}
           <Select
             className="field w-auto max-w-full py-1"
             disabled={disabled}
@@ -1075,7 +1068,7 @@ function TestsFields({
         </label>
         {p.defects_severity !== "" && (
           <label className="flex items-center gap-2 text-[13px]">
-            {t("altro.alm.gate.maxDefects")}
+            {t("alm.gate.maxDefects")}
             <input
               className="field w-16 py-1 font-mono"
               inputMode="numeric"
@@ -1093,7 +1086,7 @@ function TestsFields({
           checked={p.require_results}
           onChange={(e) => set({ require_results: e.target.checked })}
         />
-        {t("altro.alm.gate.requireResults")}
+        {t("alm.gate.requireResults")}
       </label>
     </div>
   );
@@ -1114,7 +1107,7 @@ function QualityFields({
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <label className="flex flex-wrap items-center gap-2 text-[13px]">
-        {t("altro.sonar.gate.maxAge")}
+        {t("sonar.gate.maxAge")}
         <input
           className="field w-20 py-1 font-mono"
           inputMode="numeric"
@@ -1123,7 +1116,7 @@ function QualityFields({
           onChange={(e) => set({ max_age_days: Math.min(3650, Number(e.target.value.replace(/\D/g, "")) || 0) })}
         />
       </label>
-      <span className="text-[12px] text-muted">{t("altro.sonar.gate.maxAgeHelp")}</span>
+      <span className="text-[12px] text-muted">{t("sonar.gate.maxAgeHelp")}</span>
       <label className="flex items-center gap-2 text-[13px]">
         <input
           type="checkbox"
@@ -1131,7 +1124,7 @@ function QualityFields({
           checked={p.require_analysis}
           onChange={(e) => set({ require_analysis: e.target.checked })}
         />
-        {t("altro.sonar.gate.requireAnalysis")}
+        {t("sonar.gate.requireAnalysis")}
       </label>
     </div>
   );
@@ -1154,7 +1147,7 @@ function WindowFields({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0" disabled={disabled}>
-        <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("configurazione.gate.giorniInCuiSi")}</legend>
+        <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("settings.gate.giorniInCuiSi")}</legend>
         {dayNames().map((d, i) => {
           const on = days.includes(i + 1);
           return (
@@ -1171,27 +1164,27 @@ function WindowFields({
         })}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        {t("configurazione.gate.dalle")}
+        {t("settings.gate.dalle")}
         <input
           type="time"
           className="field w-28 py-1 font-mono"
-          aria-label={t("configurazione.gate.dalle2")}
+          aria-label={t("settings.gate.dalle2")}
           disabled={disabled}
           value={asStr(p.from, "08:00")}
           onChange={(e) => set({ from: e.target.value })}
         />
-        {t("configurazione.gate.alle")}
+        {t("settings.gate.alle")}
         <input
           type="time"
           className="field w-28 py-1 font-mono"
-          aria-label={t("configurazione.gate.alle2")}
+          aria-label={t("settings.gate.alle2")}
           disabled={disabled}
           value={asStr(p.to, "18:00")}
           onChange={(e) => set({ to: e.target.value })}
         />
         <Select
           className="field w-auto py-1"
-          aria-label={t("configurazione.gate.fusoOrario")}
+          aria-label={t("settings.gate.fusoOrario")}
           disabled={disabled}
           value={asStr(p.timezone, "Europe/Rome")}
           onChange={(e) => set({ timezone: e.target.value })}
@@ -1202,31 +1195,31 @@ function WindowFields({
         </Select>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-[12.5px] text-muted">{t("configurazione.gate.blocchiDelCalendarioChiusure")}</span>
+        <span className="text-[12.5px] text-muted">{t("settings.gate.blocchiDelCalendarioChiusure")}</span>
         {black.map((b, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 text-[13px]">
-            {t("configurazione.gate.dal")}
+            {t("settings.gate.dal")}
             <input
               type="date"
               className="field w-auto py-1 font-mono"
-              aria-label={t("configurazione.common.dal")}
+              aria-label={t("settings.common.dal")}
               disabled={disabled}
               value={b.from}
               onChange={(e) => setBlack(i, { from: e.target.value })}
             />
-            {t("configurazione.gate.al")}
+            {t("settings.gate.al")}
             <input
               type="date"
               className="field w-auto py-1 font-mono"
-              aria-label={t("configurazione.gate.toCap")}
+              aria-label={t("settings.gate.toCap")}
               disabled={disabled}
               value={b.to}
               onChange={(e) => setBlack(i, { to: e.target.value })}
             />
             <input
               className="field min-w-0 flex-1 basis-40 py-1"
-              aria-label={t("configurazione.gate.motivoDelBlocco")}
-              placeholder={t("configurazione.gate.motivo")}
+              aria-label={t("settings.gate.motivoDelBlocco")}
+              placeholder={t("settings.gate.motivo")}
               disabled={disabled}
               value={b.label ?? ""}
               onChange={(e) => setBlack(i, { label: e.target.value })}
@@ -1237,7 +1230,7 @@ function WindowFields({
                 className="text-[12px] text-muted underline"
                 onClick={() => set({ blackouts: black.filter((_, j) => j !== i) })}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             )}
           </div>
@@ -1248,7 +1241,7 @@ function WindowFields({
             className="btn self-start py-1 text-[12.5px]"
             onClick={() => set({ blackouts: [...black, { from: "", to: "", label: "" }] })}
           >
-            {t("configurazione.gate.aggiungiUnBlocco")}
+            {t("settings.gate.aggiungiUnBlocco")}
           </button>
         )}
         <span className="text-[12px] text-muted">
@@ -1319,13 +1312,13 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
   return (
     <aside
       className="flex min-w-0 flex-col gap-3 border-t-2 border-rule pt-3 lg:border-t-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:border-l lg:border-hair lg:pl-6 lg:pt-0"
-      aria-label={t("configurazione.common.anteprima")}
+      aria-label={t("settings.common.anteprima")}
     >
-      <h3 className="label m-0">{t("configurazione.gate.cosaSuccederebbeOra")}</h3>
+      <h3 className="label m-0">{t("settings.gate.cosaSuccederebbeOra")}</h3>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("configurazione.gate.applicazione")}</span>
+        <span className="label">{t("settings.gate.applicazione")}</span>
         <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-          <option value="">{t("configurazione.gate.scegliUnApplicazione")}</option>
+          <option value="">{t("settings.gate.scegliUnApplicazione")}</option>
           {(apps.data?.applications ?? []).map((a) => (
             <option key={a.id} value={a.key}>
               {a.code ? `${a.code} · ` : ""}
@@ -1336,7 +1329,7 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-[1_1_120px] flex-col gap-1">
-          <span className="label">{t("configurazione.gate.richiestaFacoltativa")}</span>
+          <span className="label">{t("settings.gate.richiestaFacoltativa")}</span>
           <input
             className="field font-mono"
             value={request}
@@ -1345,7 +1338,7 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
           />
         </label>
         <label className="flex min-w-0 flex-[1_1_120px] flex-col gap-1">
-          <span className="label">{t("configurazione.gate.versioneFacoltativa")}</span>
+          <span className="label">{t("settings.gate.versioneFacoltativa")}</span>
           <input
             className="field font-mono"
             value={version}
@@ -1354,8 +1347,8 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
           />
         </label>
       </div>
-      {app === "" && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.gate.scegliUnApplicazioneL")}</p>}
-      {app !== "" && run.isFetching && !o && <p className="m-0 text-muted">{t("configurazione.gate.calcolo")}</p>}
+      {app === "" && <p className="m-0 text-[12.5px] text-muted">{t("settings.gate.scegliUnApplicazioneL")}</p>}
+      {app !== "" && run.isFetching && !o && <p className="m-0 text-muted">{t("settings.gate.calcolo")}</p>}
       <ErrorNote error={run.error} />
       {o && (
         <div className={`flex flex-col gap-3 ${run.isFetching ? "opacity-60" : ""}`} aria-live="polite">
@@ -1364,8 +1357,8 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
             {o.raw_result !== o.result && !o.overridden && (
               <span className="text-[12px] text-muted">
                 {o.raw_result === "fail"
-                  ? t("configurazione.gate.wouldBeBlocked")
-                  : t("configurazione.gate.wouldBe", { result: o.raw_result })}
+                  ? t("settings.gate.wouldBeBlocked")
+                  : t("settings.gate.wouldBe", { result: o.raw_result })}
               </span>
             )}
           </div>
@@ -1389,10 +1382,10 @@ function Approvers({ cfg }: { cfg: GateConfig }) {
     <section
       id="gate-approvatori"
       className="flex min-w-0 scroll-mt-4 flex-col gap-3"
-      aria-label={t("configurazione.gate.chiApprovaGliOverride")}
+      aria-label={t("settings.gate.chiApprovaGliOverride")}
     >
-      <SectionTitle>{t("configurazione.gate.chiApprovaGliOverride")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.gate")}</p>
+      <SectionTitle>{t("settings.gate.chiApprovaGliOverride")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("whoApproves.approva.nota.gate")}</p>
       <WhoApproves
         stage="@gate_override"
         canCreate={cfg.can_edit}
@@ -1421,12 +1414,12 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
   });
   const edit = cfg.can_edit;
   const sources = [
-    { key: "gate", name: t("configurazione.gate.decisioneDelGateSuperata") },
-    { key: "certification", name: t("rilasci.certificazione.sorgente") },
-    { key: "tests", name: t("altro.alm.gate.source") },
+    { key: "gate", name: t("settings.gate.decisioneDelGateSuperata") },
+    { key: "certification", name: t("releases.certificazione.sorgente") },
+    { key: "tests", name: t("alm.gate.source") },
     ...ev.check_names.map((n) => ({
       key: `check:${n}`,
-      name: t("configurazione.gate.checkPassedInBlock", { name: checkLabel(n) }),
+      name: t("settings.gate.checkPassedInBlock", { name: checkLabel(n) }),
     })),
   ];
   for (const r of rows)
@@ -1434,21 +1427,21 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
       sources.push({
         key: r.source,
         name: r.source.startsWith("check:")
-          ? t("configurazione.gate.checkPassedInBlock", { name: r.source.slice(6) })
+          ? t("settings.gate.checkPassedInBlock", { name: r.source.slice(6) })
           : r.source,
       });
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={t("configurazione.gate.evidenzePerLaConformita")}>
-      <SectionTitle>{t("configurazione.gate.evidenzePerLaConformita")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-3" aria-label={t("settings.gate.evidenzePerLaConformita")}>
+      <SectionTitle>{t("settings.gate.evidenzePerLaConformita")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        <Trans k="configurazione.gate.evidenceHelp" slots={{ block: <span>{t("configurazione.gate.block")}</span> }} />
+        <Trans k="settings.gate.evidenceHelp" slots={{ block: <span>{t("settings.gate.block")}</span> }} />
       </p>
-      {!ev.enabled && <p className="m-0 text-muted">{t("configurazione.gate.ilModuloDellaConformita")}</p>}
+      {!ev.enabled && <p className="m-0 text-muted">{t("settings.gate.ilModuloDellaConformita")}</p>}
       {ev.enabled && ev.controls.length === 0 && (
         <p className="m-0 border-l-2 border-rule pl-3">
           <Trans
-            k="configurazione.gate.noControlsYet"
-            slots={{ link: <Link to="/conformita">{t("configurazione.gate.crealiInConformita")}</Link> }}
+            k="settings.gate.noControlsYet"
+            slots={{ link: <Link to="/conformita">{t("settings.gate.crealiInConformita")}</Link> }}
           />
         </p>
       )}
@@ -1461,7 +1454,7 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
               return (
                 <li key={i} className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-hair pb-3">
                   <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-                    <span className="label">{t("configurazione.gate.quandoSuccede")}</span>
+                    <span className="label">{t("settings.gate.quandoSuccede")}</span>
                     <Select
                       className="field"
                       disabled={!edit}
@@ -1476,14 +1469,14 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
                     </Select>
                   </label>
                   <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-                    <span className="label">{t("configurazione.gate.evidenzaPerIlControllo")}</span>
+                    <span className="label">{t("settings.gate.evidenzaPerIlControllo")}</span>
                     <Select
                       className="field"
                       disabled={!edit}
                       value={r.control}
                       onChange={(e) => set({ control: e.target.value })}
                     >
-                      <option value="">{t("configurazione.common.scegli")}</option>
+                      <option value="">{t("settings.common.scegli")}</option>
                       {ev.controls.map((c) => (
                         <option key={c.key} value={c.key}>
                           {c.key} · {c.title}
@@ -1492,12 +1485,12 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
                     </Select>
                   </label>
                   <label className="flex w-28 flex-col gap-1">
-                    <span className="label">{t("configurazione.gate.validitaGiorni")}</span>
+                    <span className="label">{t("settings.gate.validitaGiorni")}</span>
                     <input
                       className="field font-mono"
                       inputMode="numeric"
                       disabled={!edit}
-                      placeholder={t("configurazione.gate.standard")}
+                      placeholder={t("settings.gate.standard")}
                       value={r.valid_days ?? ""}
                       onChange={(e) =>
                         set({
@@ -1513,20 +1506,20 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
                       checked={r.production_only}
                       onChange={(e) => set({ production_only: e.target.checked })}
                     />
-                    {t("configurazione.gate.soloInProduzione")}
+                    {t("settings.gate.soloInProduzione")}
                   </label>
                   {edit && (
                     <button
                       className="pb-2 text-[12px] text-muted underline"
                       onClick={() => setRows(rows.filter((_, j) => j !== i))}
                     >
-                      {t("configurazione.common.togli2")}
+                      {t("settings.common.togli2")}
                     </button>
                   )}
                 </li>
               );
             })}
-            {rows.length === 0 && <li className="text-muted">{t("configurazione.gate.nessunaMappaturaIRilasci")}</li>}
+            {rows.length === 0 && <li className="text-muted">{t("settings.gate.nessunaMappaturaIRilasci")}</li>}
           </ul>
           {edit && (
             <span className="flex flex-wrap items-center gap-2">
@@ -1544,13 +1537,13 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
                   ])
                 }
               >
-                {t("configurazione.gate.aggiungiUnaMappatura")}
+                {t("settings.gate.aggiungiUnaMappatura")}
               </button>
               <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-                {t("configurazione.gate.salvaLaMappatura")}
+                {t("settings.gate.salvaLaMappatura")}
               </button>
               {save.isSuccess && !dirty && (
-                <span className="text-[12.5px] text-ok">{t("configurazione.common.salvata")}</span>
+                <span className="text-[12.5px] text-ok">{t("settings.common.salvata")}</span>
               )}
             </span>
           )}

@@ -74,16 +74,16 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
     },
   });
   useEffect(() => {
-    document.title = `${t("fornitori.portal.title")} · Regia`;
+    document.title = `${t("suppliers.portal.title")} · Regia`;
   }, [t, path]);
   const tenantName = me.tenants.find((x) => x.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";
   const supplier = portal.data?.supplier;
   const n = unread.data?.unread ?? 0;
   const voce = "nav-voce flex min-h-11 items-center gap-2 px-3 py-1.5 text-fg no-underline md:min-h-0 md:pl-[30px]";
   const links: { to: string; label: string; count?: number }[] = [
-    { to: BASE, label: t("fornitori.portal.nav.todo") },
-    { to: `${BASE}/avvisi`, label: t("fornitori.portal.nav.notices"), count: n },
-    { to: `${BASE}/profilo`, label: t("fornitori.portal.nav.profile") },
+    { to: BASE, label: t("suppliers.portal.nav.todo") },
+    { to: `${BASE}/avvisi`, label: t("suppliers.portal.nav.notices"), count: n },
+    { to: `${BASE}/profilo`, label: t("suppliers.portal.nav.profile") },
   ];
   const account = (
     <>
@@ -111,7 +111,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
         {t("shell.skip")}
       </a>
       <nav
-        aria-label={t("fornitori.portal.nav.label")}
+        aria-label={t("suppliers.portal.nav.label")}
         className="flex flex-col gap-4 border-b border-hair bg-side px-4 py-4 md:sticky md:top-0 md:h-screen md:w-[248px] md:shrink-0 md:border-r md:border-b-0 md:px-3"
       >
         <div className="flex items-center gap-2.5">
@@ -121,7 +121,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
           </span>
         </div>
         <span className="label text-muted">
-          {supplier ? t("fornitori.portal.supplierNamed", { name: supplier }) : t("fornitori.portal.supplier")}
+          {supplier ? t("suppliers.portal.supplierNamed", { name: supplier }) : t("suppliers.portal.supplier")}
         </span>
         <ul className="m-0 flex list-none flex-wrap gap-1 p-0 md:flex-col md:gap-0.5">
           {links.map((l) => (
@@ -135,7 +135,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
                 {!!l.count && (
                   <span className="nav-conta urgente tabular">
                     {l.count}
-                    <span className="sr-only"> {t("fornitori.portal.unreadSr")}</span>
+                    <span className="sr-only"> {t("suppliers.portal.unreadSr")}</span>
                   </span>
                 )}
               </Link>
@@ -157,10 +157,10 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
 // Parole: tempo rimasto, gravità, chi ci lavora
 
 const SEV_KEY: Record<string, Key> = {
-  critical: "fornitori.sev.critical",
-  high: "fornitori.sev.high",
-  medium: "fornitori.sev.medium",
-  low: "fornitori.sev.low",
+  critical: "suppliers.sev.critical",
+  high: "suppliers.sev.high",
+  medium: "suppliers.sev.medium",
+  low: "suppliers.sev.low",
 };
 const SEV_TONE: Record<string, string> = {
   critical: "text-danger",
@@ -170,30 +170,30 @@ const SEV_TONE: Record<string, string> = {
 };
 
 function sevText(t: T, severity: string): string {
-  return SEV_KEY[severity] ? t(SEV_KEY[severity]) : t("fornitori.sev.other");
+  return SEV_KEY[severity] ? t(SEV_KEY[severity]) : t("suppliers.sev.other");
 }
 
 /** «Falla critica in lodash» oppure «Falla critica». */
 function problemTitle(t: T, v: Pick<Item, "severity" | "package">): string {
   return v.package
-    ? t("fornitori.problem.inPackage", { severity: sevText(t, v.severity), package: v.package })
+    ? t("suppliers.problem.inPackage", { severity: sevText(t, v.severity), package: v.package })
     : sevText(t, v.severity);
 }
 
 function dueText(t: T, due: string | null): string {
   const r = tempoRimasto(due);
-  if (r.kind === "none") return t("fornitori.due.none");
+  if (r.kind === "none") return t("suppliers.due.none");
   if (r.kind === "overdue")
     return r.unit === "now"
-      ? t("fornitori.due.overdueNow")
+      ? t("suppliers.due.overdueNow")
       : r.unit === "hours"
-        ? t("fornitori.due.overdueHours", { count: r.n })
-        : t("fornitori.due.overdueDays", { count: r.n });
+        ? t("suppliers.due.overdueHours", { count: r.n })
+        : t("suppliers.due.overdueDays", { count: r.n });
   return r.unit === "now"
-    ? t("fornitori.due.leftNow")
+    ? t("suppliers.due.leftNow")
     : r.unit === "hours"
-      ? t("fornitori.due.leftHours", { count: r.n })
-      : t("fornitori.due.leftDays", { count: r.n });
+      ? t("suppliers.due.leftHours", { count: r.n })
+      : t("suppliers.due.leftDays", { count: r.n });
 }
 
 /** Il tempo rimasto con il suo segno: quadrato rosso se scaduto, cerchio arancio entro due giorni, verde oltre. */
@@ -212,7 +212,7 @@ function Due({ due, className = "" }: { due: string | null; className?: string }
   return (
     <span
       className={`inline-flex items-baseline gap-1.5 font-semibold whitespace-nowrap ${tone} ${className}`}
-      title={due ? t("fornitori.due.at", { when: fmtDateTime(due) }) : undefined}
+      title={due ? t("suppliers.due.at", { when: fmtDateTime(due) }) : undefined}
     >
       <span aria-hidden="true">{mark}</span>
       {dueText(t, due)}
@@ -222,30 +222,30 @@ function Due({ due, className = "" }: { due: string | null; className?: string }
 
 function whoText(t: T, v: Pick<Item, "stage" | "assignee">): string {
   if (v.stage === "in_progress")
-    return v.assignee ? t("fornitori.who.working", { name: v.assignee }) : t("fornitori.who.workingAnon");
+    return v.assignee ? t("suppliers.who.working", { name: v.assignee }) : t("suppliers.who.workingAnon");
   if (v.stage === "taken")
-    return v.assignee ? t("fornitori.who.taken", { name: v.assignee }) : t("fornitori.who.takenAnon");
-  return v.assignee ? t("fornitori.who.assigned", { name: v.assignee }) : t("fornitori.who.nobody");
+    return v.assignee ? t("suppliers.who.taken", { name: v.assignee }) : t("suppliers.who.takenAnon");
+  return v.assignee ? t("suppliers.who.assigned", { name: v.assignee }) : t("suppliers.who.nobody");
 }
 
 const ACTION_KEY: Record<PortalAction, Key> = {
-  take: "fornitori.action.take",
-  start: "fornitori.action.start",
-  resolve: "fornitori.action.resolve",
+  take: "suppliers.action.take",
+  start: "suppliers.action.start",
+  resolve: "suppliers.action.resolve",
 };
 
 /** Esito di un'azione in una frase: cambiata, riservata (critica) o già spostata da altri. */
 function resultText(t: T, action: PortalAction, r: BulkResult): string {
-  if (r.reserved) return t("fornitori.result.reserved");
+  if (r.reserved) return t("suppliers.result.reserved");
   if (r.changed > 0)
     return t(
       action === "take"
-        ? "fornitori.result.take"
+        ? "suppliers.result.take"
         : action === "start"
-          ? "fornitori.result.start"
-          : "fornitori.result.resolve",
+          ? "suppliers.result.start"
+          : "suppliers.result.resolve",
     );
-  return t("fornitori.result.none");
+  return t("suppliers.result.none");
 }
 
 /** Le azioni su una vulnerabilità; per le critiche, la frase su chi le chiude. */
@@ -281,7 +281,7 @@ function Actions({
         </div>
       )}
       {v.severity === "critical" && (
-        <span className="max-w-[34ch] text-[12.5px] text-muted">{t("fornitori.criticalNote")}</span>
+        <span className="max-w-[34ch] text-[12.5px] text-muted">{t("suppliers.criticalNote")}</span>
       )}
     </div>
   );
@@ -317,23 +317,23 @@ export function FornitoreHome({ app }: { app?: string }) {
   return (
     <div className="flex flex-col gap-8 pb-12">
       <header className="flex flex-col gap-1 px-4 pt-6 md:px-7">
-        <span className="label text-muted">{me ? t("fornitori.portal.who", { name: me.display_name }) : ""}</span>
+        <span className="label text-muted">{me ? t("suppliers.portal.who", { name: me.display_name }) : ""}</span>
         <h1 className="m-0 text-[34px] leading-[1.05] font-bold tracking-[-0.025em]">
-          {portal.data?.supplier ?? t("fornitori.portal.title")}
+          {portal.data?.supplier ?? t("suppliers.portal.title")}
         </h1>
         <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
         <p className="mt-3 mb-0 max-w-[70ch]">
-          {t("fornitori.portal.scope")}{" "}
-          {portal.data && <span className="text-muted">{t("fornitori.portal.count", { count: apps.length })}</span>}
+          {t("suppliers.portal.scope")}{" "}
+          {portal.data && <span className="text-muted">{t("suppliers.portal.count", { count: apps.length })}</span>}
         </p>
-        <p className="m-0 max-w-[70ch] text-muted">{t("fornitori.portal.responsibility")}</p>
+        <p className="m-0 max-w-[70ch] text-muted">{t("suppliers.portal.responsibility")}</p>
       </header>
       {me?.active_tenant && <SupplierWork member={me.active_tenant.member_id} />}
       <ErrorNote error={portal.error} />
       {portal.isPending ? (
         <Loading className="px-4 md:px-7" />
       ) : apps.length === 0 ? (
-        <p className="m-0 px-4 text-muted md:px-7">{t("fornitori.portal.noApps")}</p>
+        <p className="m-0 px-4 text-muted md:px-7">{t("suppliers.portal.noApps")}</p>
       ) : (
         <>
           <Problems app={chosen?.key} appTitle={chosen?.title} />
@@ -362,29 +362,29 @@ function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
     <section className="flex flex-col px-4 md:px-7" aria-labelledby="problemi">
       <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
         <h2 id="problemi" className="m-0 text-[20px] font-bold">
-          {t("fornitori.problems.title")}
+          {t("suppliers.problems.title")}
         </h2>
         {list.data && (
           <span className="font-mono text-[11.5px] text-muted tabular">
-            {t("fornitori.problems.count", { count: total })}
+            {t("suppliers.problems.count", { count: total })}
           </span>
         )}
         {appTitle && (
           <span className="flex flex-wrap items-baseline gap-2 text-[13px]">
-            <span>{t("fornitori.problems.onlyApp", { app: appTitle })}</span>
+            <span>{t("suppliers.problems.onlyApp", { app: appTitle })}</span>
             <Link to="/fornitore" search={{}} className="text-accent underline">
-              {t("fornitori.problems.all")}
+              {t("suppliers.problems.all")}
             </Link>
           </span>
         )}
       </div>
-      <p className="m-0 mt-2 text-[12.5px] text-muted">{t("fornitori.problems.order")}</p>
+      <p className="m-0 mt-2 text-[12.5px] text-muted">{t("suppliers.problems.order")}</p>
       <div role="status" aria-live="polite" className="min-h-0">
         {said && <p className="m-0 mt-3 border-l-2 border-accent bg-sel px-3 py-2 font-semibold">{said}</p>}
       </div>
       <ErrorNote error={list.error ?? act.error} />
       {list.isPending && <Loading className="py-4" />}
-      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{t("fornitori.problems.none")}</p>}
+      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{t("suppliers.problems.none")}</p>}
       <ul className="m-0 list-none p-0">
         {items.map((v) => (
           <ProblemRow key={v.id} v={v} pending={act.isPending} onAct={(action) => act.mutate({ id: v.id, action })} />
@@ -393,7 +393,7 @@ function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
       {items.length < total && limit < 200 && (
         <div className="pt-3">
           <button type="button" className="btn" onClick={() => setLimit((l) => Math.min(200, l + STEP))}>
-            {t("fornitori.problems.more", { count: total - items.length })}
+            {t("suppliers.problems.more", { count: total - items.length })}
           </button>
         </div>
       )}
@@ -413,7 +413,7 @@ function ProblemRow({ v, pending, onAct }: { v: Item; pending: boolean; onAct: (
         </Link>
         <span className="text-[13px] text-muted">
           {whoText(t, v)}
-          {v.fixed_in ? ` · ${t("fornitori.problem.fixedIn", { version: v.fixed_in })}` : ""}
+          {v.fixed_in ? ` · ${t("suppliers.problem.fixedIn", { version: v.fixed_in })}` : ""}
         </span>
         <span className="font-mono text-[12px] text-muted">{v.cve}</span>
       </div>
@@ -431,10 +431,10 @@ function Applications({ apps, chosen }: { apps: PortalApp[]; chosen?: string }) 
     <section className="flex flex-col px-4 md:px-7" aria-labelledby="applicazioni-affidate">
       <div className="border-b-2 border-rule pb-1.5">
         <h2 id="applicazioni-affidate" className="m-0 text-[20px] font-bold">
-          {t("fornitori.apps.title")}
+          {t("suppliers.apps.title")}
         </h2>
       </div>
-      <p className="m-0 mt-2 text-[12.5px] text-muted">{t("fornitori.apps.help")}</p>
+      <p className="m-0 mt-2 text-[12.5px] text-muted">{t("suppliers.apps.help")}</p>
       <div className="overflow-x-auto">
         <table
           className="w-full min-w-[760px] border-collapse text-[13.5px] tabular"
@@ -443,31 +443,31 @@ function Applications({ apps, chosen }: { apps: PortalApp[]; chosen?: string }) 
           <thead>
             <tr className="label">
               <th scope="col" className={`${th} pl-0`}>
-                {t("fornitori.apps.col.app")}
+                {t("suppliers.apps.col.app")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.critical")}
+                {t("suppliers.apps.col.critical")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.high")}
+                {t("suppliers.apps.col.high")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.medium")}
+                {t("suppliers.apps.col.medium")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.low")}
+                {t("suppliers.apps.col.low")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.overdue")}
+                {t("suppliers.apps.col.overdue")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.nextDue")}
+                {t("suppliers.apps.col.nextDue")}
               </th>
               <th scope="col" className={th}>
-                {t("fornitori.apps.col.team")}
+                {t("suppliers.apps.col.team")}
               </th>
               <th scope="col" className={`${th} pr-0`}>
-                {t("fornitori.apps.col.until")}
+                {t("suppliers.apps.col.until")}
               </th>
             </tr>
           </thead>
@@ -491,7 +491,7 @@ function Applications({ apps, chosen }: { apps: PortalApp[]; chosen?: string }) 
                 <td className={td}>{num(a.low, "text-fg")}</td>
                 <td className={td}>{num(a.overdue, "text-danger")}</td>
                 <td className={td}>{a.next_due ? <Due due={a.next_due} /> : <span className="text-muted">—</span>}</td>
-                <td className={td}>{a.team ?? <span className="text-muted">{t("fornitori.apps.noTeam")}</span>}</td>
+                <td className={td}>{a.team ?? <span className="text-muted">{t("suppliers.apps.noTeam")}</span>}</td>
                 <td className={`${td} pr-0`}>{giornoTesto(a.ends_on)}</td>
               </tr>
             ))}
@@ -518,7 +518,7 @@ export function FornitoreProblema({ id }: { id: string }) {
   return (
     <div className="flex max-w-[900px] flex-col gap-6 px-4 pt-6 pb-12 md:px-7">
       <Link to="/fornitore" className="self-start text-[13px] text-accent underline">
-        {t("fornitori.detail.back")}
+        {t("suppliers.detail.back")}
       </Link>
       <ErrorNote error={d.error} />
       {d.isPending && <Loading />}
@@ -532,20 +532,20 @@ export function FornitoreProblema({ id }: { id: string }) {
             <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
           </header>
           <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
-            <Fact label={t("fornitori.detail.time")}>
+            <Fact label={t("suppliers.detail.time")}>
               <Due due={v.due_at} />
             </Fact>
-            <Fact label={t("fornitori.detail.who")}>{whoText(t, v)}</Fact>
-            <Fact label={t("fornitori.detail.severity")}>
+            <Fact label={t("suppliers.detail.who")}>{whoText(t, v)}</Fact>
+            <Fact label={t("suppliers.detail.severity")}>
               <span className={`font-semibold ${SEV_TONE[v.severity] ?? ""}`}>{sevText(t, v.severity)}</span>
             </Fact>
           </dl>
           <section className="flex flex-col gap-2">
-            <SectionTitle>{t("fornitori.detail.what")}</SectionTitle>
+            <SectionTitle>{t("suppliers.detail.what")}</SectionTitle>
             <p className="m-0 max-w-[70ch]">
               {v.fixed_in && v.package
-                ? t("fornitori.detail.whatUpdate", { package: v.package, version: v.fixed_in })
-                : t("fornitori.detail.whatManual")}
+                ? t("suppliers.detail.whatUpdate", { package: v.package, version: v.fixed_in })
+                : t("suppliers.detail.whatManual")}
             </p>
             <div role="status" aria-live="polite">
               {said && <p className="m-0 border-l-2 border-accent bg-sel px-3 py-2 font-semibold">{said}</p>}
@@ -558,37 +558,37 @@ export function FornitoreProblema({ id }: { id: string }) {
               onAct={(action) => act.mutate({ id: v.id, action })}
             />
             {azioniPer(v.stage, v.severity).length === 0 && v.severity !== "critical" && (
-              <p className="m-0 text-muted">{t("fornitori.detail.nothingToDo")}</p>
+              <p className="m-0 text-muted">{t("suppliers.detail.nothingToDo")}</p>
             )}
           </section>
           <section className="flex flex-col">
-            <SectionTitle>{t("fornitori.detail.tech")}</SectionTitle>
+            <SectionTitle>{t("suppliers.detail.tech")}</SectionTitle>
             <dl className="m-0 grid grid-cols-[minmax(120px,200px)_minmax(0,1fr)] text-[13.5px]">
-              <Row label={t("fornitori.detail.id")}>
+              <Row label={t("suppliers.detail.id")}>
                 <span className="font-mono">{[v.cve, ...v.aliases.filter((a) => a !== v.cve)].join(" · ")}</span>
               </Row>
-              <Row label={t("fornitori.detail.package")}>
+              <Row label={t("suppliers.detail.package")}>
                 {v.package ? <span className="font-mono">{v.package}</span> : "—"}
               </Row>
-              <Row label={t("fornitori.detail.version")}>
+              <Row label={t("suppliers.detail.version")}>
                 {v.version ? <span className="font-mono">{v.version}</span> : "—"}
               </Row>
-              <Row label={t("fornitori.detail.fixedIn")}>
-                {v.fixed_in ? <span className="font-mono">{v.fixed_in}</span> : t("fornitori.detail.noFix")}
+              <Row label={t("suppliers.detail.fixedIn")}>
+                {v.fixed_in ? <span className="font-mono">{v.fixed_in}</span> : t("suppliers.detail.noFix")}
               </Row>
               {v.layer && (
-                <Row label={t("fornitori.detail.layer")}>
+                <Row label={t("suppliers.detail.layer")}>
                   <span className="font-mono [overflow-wrap:anywhere]">{v.layer}</span>
                 </Row>
               )}
-              <Row label={t("fornitori.detail.service")}>{v.service ?? "—"}</Row>
-              <Row label={t("fornitori.detail.firstSeen")}>{fmtDate(v.first_seen)}</Row>
-              <Row label={t("fornitori.detail.dueAt")}>
-                {v.due_at ? fmtDateTime(v.due_at) : t("fornitori.due.none")}
+              <Row label={t("suppliers.detail.service")}>{v.service ?? "—"}</Row>
+              <Row label={t("suppliers.detail.firstSeen")}>{fmtDate(v.first_seen)}</Row>
+              <Row label={t("suppliers.detail.dueAt")}>
+                {v.due_at ? fmtDateTime(v.due_at) : t("suppliers.due.none")}
               </Row>
-              <Row label={t("fornitori.detail.team")}>{v.team ?? "—"}</Row>
+              <Row label={t("suppliers.detail.team")}>{v.team ?? "—"}</Row>
               {v.url && (
-                <Row label={t("fornitori.detail.link")}>
+                <Row label={t("suppliers.detail.link")}>
                   <a href={v.url} target="_blank" rel="noopener noreferrer" className="[overflow-wrap:anywhere]">
                     {v.url}
                   </a>
@@ -598,7 +598,7 @@ export function FornitoreProblema({ id }: { id: string }) {
           </section>
           {v.events.length > 0 && (
             <section className="flex flex-col">
-              <SectionTitle>{t("fornitori.detail.history")}</SectionTitle>
+              <SectionTitle>{t("suppliers.detail.history")}</SectionTitle>
               <ol className="m-0 list-none p-0">
                 {v.events.map((e, i) => (
                   <li key={i} className="flex flex-wrap gap-x-3 border-b border-hair py-2 text-[13px]">
@@ -607,8 +607,8 @@ export function FornitoreProblema({ id }: { id: string }) {
                     </time>
                     <span className="min-w-0 flex-1">
                       {e.to
-                        ? t("fornitori.detail.event", { stage: stageText(t, e.to) })
-                        : t("fornitori.detail.eventPlain")}
+                        ? t("suppliers.detail.event", { stage: stageText(t, e.to) })
+                        : t("suppliers.detail.eventPlain")}
                       {e.actor && <span className="text-muted"> · {e.actor}</span>}
                       {e.note && <span className="block text-muted [overflow-wrap:anywhere]">{e.note}</span>}
                     </span>
@@ -619,7 +619,7 @@ export function FornitoreProblema({ id }: { id: string }) {
           )}
           {v.others.length > 0 && (
             <section className="flex flex-col">
-              <SectionTitle>{t("fornitori.detail.others")}</SectionTitle>
+              <SectionTitle>{t("suppliers.detail.others")}</SectionTitle>
               <ul className="m-0 list-none p-0">
                 {v.others.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-2">
@@ -639,13 +639,13 @@ export function FornitoreProblema({ id }: { id: string }) {
 }
 
 const STAGE_KEY: Record<string, Key> = {
-  open: "fornitori.stage.open",
-  taken: "fornitori.stage.taken",
-  in_progress: "fornitori.stage.in_progress",
-  resolved: "fornitori.stage.resolved",
-  closed: "fornitori.stage.closed",
-  false_positive: "fornitori.stage.false_positive",
-  exception: "fornitori.stage.exception",
+  open: "suppliers.stage.open",
+  taken: "suppliers.stage.taken",
+  in_progress: "suppliers.stage.in_progress",
+  resolved: "suppliers.stage.resolved",
+  closed: "suppliers.stage.closed",
+  false_positive: "suppliers.stage.false_positive",
+  exception: "suppliers.stage.exception",
 };
 const stageText = (t: T, s: string) => (STAGE_KEY[s] ? t(STAGE_KEY[s]) : s);
 
@@ -696,20 +696,20 @@ export function FornitoreAvvisi() {
       <header className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 text-[34px] leading-[1.05] font-bold tracking-[-0.025em]">
-            {t("fornitori.notices.title")}
+            {t("suppliers.notices.title")}
           </h1>
           <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
         </div>
         {items.some((n) => !n.read_at) && (
           <button type="button" className="btn ml-auto" disabled={readAll.isPending} onClick={() => readAll.mutate()}>
-            {t("fornitori.notices.readAll")}
+            {t("suppliers.notices.readAll")}
           </button>
         )}
       </header>
-      <p className="m-0 text-muted">{t("fornitori.notices.help")}</p>
+      <p className="m-0 text-muted">{t("suppliers.notices.help")}</p>
       <ErrorNote error={list.error ?? readAll.error} />
       {list.isPending && <Loading />}
-      {list.data && items.length === 0 && <p className="m-0 text-muted">{t("fornitori.notices.none")}</p>}
+      {list.data && items.length === 0 && <p className="m-0 text-muted">{t("suppliers.notices.none")}</p>}
       <ul className="m-0 list-none border-t border-hair p-0">
         {items.map((n) => (
           <li key={n.id} className="border-b border-hair">
@@ -719,7 +719,7 @@ export function FornitoreAvvisi() {
               onClick={() => open(n)}
             >
               <span className={`mt-1.5 size-2 shrink-0 ${n.read_at ? "" : "bg-accent"}`} aria-hidden="true" />
-              {!n.read_at && <span className="sr-only">{t("fornitori.notices.unreadSr")}</span>}
+              {!n.read_at && <span className="sr-only">{t("suppliers.notices.unreadSr")}</span>}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={n.read_at ? "text-muted" : ""}>
                   <Describe n={n} />
@@ -741,7 +741,7 @@ export function FornitoreAvvisi() {
             disabled={list.isFetchingNextPage}
             onClick={() => void list.fetchNextPage()}
           >
-            {t("fornitori.notices.more")}
+            {t("suppliers.notices.more")}
           </button>
         </div>
       )}
@@ -760,12 +760,12 @@ export function FornitoreProfilo() {
     <div className="flex max-w-[880px] flex-col gap-10 px-4 pt-6 pb-12 md:px-7">
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-[34px] leading-[1.05] font-bold tracking-[-0.025em]">
-          {me?.display_name ?? t("fornitori.profile.title")}
+          {me?.display_name ?? t("suppliers.profile.title")}
         </h1>
         <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
         <span className="mt-2 break-all text-muted">{me?.email}</span>
       </header>
-      <p className="m-0 max-w-[70ch] text-muted">{t("fornitori.profile.mfa")}</p>
+      <p className="m-0 max-w-[70ch] text-muted">{t("suppliers.profile.mfa")}</p>
       <Suspense fallback={null}>
         <MfaSection />
         <LanguageSection tenantName={tenantName} />

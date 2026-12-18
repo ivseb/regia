@@ -115,36 +115,36 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
 
 const STEP_KEYS: Record<VisitaStep, { title: Key; body: Key; who: Key }> = {
   richiesta: {
-    title: "visita.step.richiesta.title",
-    body: "visita.step.richiesta.body",
-    who: "visita.step.richiesta.who",
+    title: "tour.step.richiesta.title",
+    body: "tour.step.richiesta.body",
+    who: "tour.step.richiesta.who",
   },
   valutazioni: {
-    title: "visita.step.valutazioni.title",
-    body: "visita.step.valutazioni.body",
-    who: "visita.step.valutazioni.who",
+    title: "tour.step.valutazioni.title",
+    body: "tour.step.valutazioni.body",
+    who: "tour.step.valutazioni.who",
   },
-  impatti: { title: "visita.step.impatti.title", body: "visita.step.impatti.body", who: "visita.step.impatti.who" },
+  impatti: { title: "tour.step.impatti.title", body: "tour.step.impatti.body", who: "tour.step.impatti.who" },
   approvazione: {
-    title: "visita.step.approvazione.title",
-    body: "visita.step.approvazione.body",
-    who: "visita.step.approvazione.who",
+    title: "tour.step.approvazione.title",
+    body: "tour.step.approvazione.body",
+    who: "tour.step.approvazione.who",
   },
-  progetto: { title: "visita.step.progetto.title", body: "visita.step.progetto.body", who: "visita.step.progetto.who" },
-  lavoro: { title: "visita.step.lavoro.title", body: "visita.step.lavoro.body", who: "visita.step.lavoro.who" },
-  codice: { title: "visita.step.codice.title", body: "visita.step.codice.body", who: "visita.step.codice.who" },
-  rilascio: { title: "visita.step.rilascio.title", body: "visita.step.rilascio.body", who: "visita.step.rilascio.who" },
+  progetto: { title: "tour.step.progetto.title", body: "tour.step.progetto.body", who: "tour.step.progetto.who" },
+  lavoro: { title: "tour.step.lavoro.title", body: "tour.step.lavoro.body", who: "tour.step.lavoro.who" },
+  codice: { title: "tour.step.codice.title", body: "tour.step.codice.body", who: "tour.step.codice.who" },
+  rilascio: { title: "tour.step.rilascio.title", body: "tour.step.rilascio.body", who: "tour.step.rilascio.who" },
   vulnerabilita: {
-    title: "visita.step.vulnerabilita.title",
-    body: "visita.step.vulnerabilita.body",
-    who: "visita.step.vulnerabilita.who",
+    title: "tour.step.vulnerabilita.title",
+    body: "tour.step.vulnerabilita.body",
+    who: "tour.step.vulnerabilita.who",
   },
   certificazione: {
-    title: "visita.step.certificazione.title",
-    body: "visita.step.certificazione.body",
-    who: "visita.step.certificazione.who",
+    title: "tour.step.certificazione.title",
+    body: "tour.step.certificazione.body",
+    who: "tour.step.certificazione.who",
   },
-  fine: { title: "visita.step.fine.title", body: "visita.step.fine.body", who: "visita.step.fine.who" },
+  fine: { title: "tour.step.fine.title", body: "tour.step.fine.body", who: "tour.step.fine.who" },
 };
 
 /**
@@ -229,13 +229,13 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
   const back = () => index > 0 && goVisita(index - 1);
 
   const note: string | null = example.isPending
-    ? t("visita.loading")
+    ? t("tour.loading")
     : !ex?.request
-      ? t("visita.noExample")
+      ? t("tour.noExample")
       : step === "progetto" && !ex.project
-        ? t("visita.step.progetto.notYet")
+        ? t("tour.step.progetto.notYet")
         : !target && step !== "fine"
-          ? t("visita.noData")
+          ? t("tour.noData")
           : null;
 
   return (
@@ -265,13 +265,13 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
       className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[70] flex max-h-[48dvh] flex-col border-2 border-fg bg-bg text-fg shadow-[5px_5px_0_var(--m-demand)] md:inset-x-auto md:right-6 md:bottom-6 md:max-h-[70dvh] md:w-[25rem]"
     >
       <div className="flex items-baseline justify-between gap-3 border-b border-hair px-4 pt-3 pb-2">
-        <p className="label m-0">{t("visita.title")}</p>
-        <p className="m-0 font-mono text-[11.5px] text-muted tabular">{t("visita.counter", { n: index + 1, total })}</p>
+        <p className="label m-0">{t("tour.title")}</p>
+        <p className="m-0 font-mono text-[11.5px] text-muted tabular">{t("tour.counter", { n: index + 1, total })}</p>
       </div>
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-3">
         {index === 0 && ex?.request && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("visita.example", { key: ex.request.key, title: ex.request.title })}
+            {t("tour.example", { key: ex.request.key, title: ex.request.title })}
           </p>
         )}
         <h2
@@ -289,11 +289,11 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
         {/* Dove stanno le valutazioni dipende dal modello scelto (docs/sviluppo/valutazioni-progetto.md). */}
         {(step === "valutazioni" || step === "progetto") && (
           <p className="m-0 text-[13px] leading-snug" data-testid="visita-dove-valutazioni">
-            {t(step === "valutazioni" ? "visita.step.valutazioni.dove" : "visita.step.progetto.valutazioni")}
+            {t(step === "valutazioni" ? "tour.step.valutazioni.dove" : "tour.step.progetto.valutazioni")}
           </p>
         )}
         <p className="m-0 text-[13px] leading-snug">
-          <span className="font-semibold">{t("visita.who")}</span> {t(keys.who)}
+          <span className="font-semibold">{t("tour.who")}</span> {t(keys.who)}
         </p>
         {note && (
           <p className="m-0 border-l-2 border-rule pl-2 text-[12.5px] text-muted" role="status">
@@ -308,7 +308,7 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
                 className="touch-44 inline-flex items-center text-accent underline"
                 onClick={() => stopVisita()}
               >
-                {t("visita.step.fine.todo")}
+                {t("tour.step.fine.todo")}
               </Link>
             </li>
             <li>
@@ -318,8 +318,8 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
                 rel="noreferrer noopener"
                 className="touch-44 inline-flex items-center text-accent underline"
               >
-                {t("visita.docs")}
-                <span className="sr-only"> {t("visita.newTab")}</span>
+                {t("tour.docs")}
+                <span className="sr-only"> {t("tour.newTab")}</span>
               </a>
             </li>
           </ul>
@@ -330,17 +330,17 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
           <div className="h-1 bg-fg" style={{ width: `${((index + 1) / total) * 100}%` }} />
         </div>
         <button type="button" className="btn touch-44" onClick={back} disabled={index === 0}>
-          {t("visita.back")}
+          {t("tour.back")}
         </button>
         <button type="button" className="btn btn-primary touch-44" onClick={next}>
-          {last ? t("visita.finish") : t("visita.next")}
+          {last ? t("tour.finish") : t("tour.next")}
         </button>
         <button
           type="button"
           className="touch-44 px-1 text-[12.5px] text-muted underline hover:text-fg"
           onClick={() => stopVisita()}
         >
-          {t("visita.exit")}
+          {t("tour.exit")}
         </button>
       </div>
     </section>

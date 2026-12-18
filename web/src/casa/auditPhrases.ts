@@ -14,7 +14,7 @@ const maybe = (k: string): string | null => lookup(k) ?? null;
 
 /** Il nome del tipo di oggetto («Passo di approvazione»), o il codice leggibile se non è noto. */
 export function entityTypeLabel(type: string): string {
-  return maybe(`usabilita.c5.audit.tipo.${type}`) ?? type.replace(/[_.]/g, " ");
+  return maybe(`auditPhrases.phrases.tipo.${type}`) ?? type.replace(/[_.]/g, " ");
 }
 
 /** Chiave e nome di un oggetto noto; null se il server non l'ha ritrovato. */
@@ -32,7 +32,7 @@ export function entityText(type: string, id: string, entities: AuditEntities | u
 
 /** Il nome leggibile di un campo dei dettagli. */
 export function fieldLabel(field: string): string {
-  const v = maybe(`usabilita.c5.audit.campo.${field}`);
+  const v = maybe(`auditPhrases.phrases.campo.${field}`);
   if (v) return v;
   const s = field.replace(/[_.]/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -40,7 +40,7 @@ export function fieldLabel(field: string): string {
 
 function valueText(v: unknown, entities: AuditEntities | undefined): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? tr("usabilita.c5.audit.si") : tr("usabilita.c5.audit.no");
+  if (typeof v === "boolean") return v ? tr("auditPhrases.phrases.si") : tr("auditPhrases.phrases.no");
   if (typeof v === "number") return v.toLocaleString();
   if (typeof v === "string") return UUID.test(v) ? (entityName(v, entities) ?? v) : v;
   if (Array.isArray(v)) return v.length === 0 ? "—" : v.map((x) => valueText(x, entities)).join(", ");

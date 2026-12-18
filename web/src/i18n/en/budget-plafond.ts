@@ -1,4 +1,4 @@
-// Fiscal-year ceiling totals, budgets without an area, consistent request/area sentences, confirmations: keys «budget.plafond.».
+// Traduzione inglese di it/budget-plafond.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/budget-plafond";
 

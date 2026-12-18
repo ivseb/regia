@@ -1,0 +1,43 @@
+// Campi di uscita delle valutazioni e evento «si conclude la valutazione».
+import type { Source } from "../types";
+
+export default {
+  "settings.reviewUscite.riepilogo": "Alla conclusione scrive nei campi: {fields}.",
+  "settings.reviewUscite.titolo": "Cosa scrive sull'elemento",
+  "settings.reviewUscite.aiuto":
+    "Quando la valutazione si conclude può scrivere da sola un campo della richiesta, del progetto o del work package. Così nessuno copia l'esito a mano e le regole dei processi possono reagire alla conclusione.",
+  "settings.reviewUscite.nulla": "Per ora la valutazione non scrive niente.",
+  "settings.reviewUscite.aggiungi": "Aggiungi un campo da scrivere",
+  "settings.reviewUscite.nessunCampo":
+    "Non ci sono campi adatti: aggiungili in Configurazione, Campi, al tipo di elemento della valutazione.",
+  "settings.reviewUscite.quandoConclude": "Quando la valutazione si conclude, scrivi nel campo",
+  "settings.reviewUscite.valore": "il valore:",
+  "settings.reviewUscite.campo": "Campo da scrivere (voce {n})",
+  "settings.reviewUscite.origine": "Che cosa scrivere (voce {n})",
+  "settings.reviewUscite.src.outcome": "l'esito",
+  "settings.reviewUscite.src.percent": "la percentuale del punteggio",
+  "settings.reviewUscite.src.score": "il punteggio",
+  "settings.reviewUscite.src.answer": "la risposta a «{q}»",
+  "settings.reviewUscite.nonScrivere": "non scrivere niente",
+  "settings.reviewUscite.seEsito": "Se l'esito è «{outcome}», scrivi",
+  "settings.reviewUscite.opzioneEsito": "Opzione da scrivere se l'esito è {outcome}",
+  "settings.reviewUscite.scriveNomeEsito": "Nel campo si scrive il nome dell'esito, così com'è.",
+  "settings.reviewUscite.scriveNumero": "Nel campo si scrive il numero, così com'è.",
+  "settings.reviewUscite.scriveRisposta": "Nel campo si scrive la risposta, così com'è.",
+  "settings.reviewUscite.daNumero": "Da",
+  "settings.reviewUscite.minimoFascia": "Valore minimo della fascia ({unit})",
+  "settings.reviewUscite.inSu": "{unit} in su, scrivi",
+  "settings.reviewUscite.unitaPercento": "percento",
+  "settings.reviewUscite.unitaPunti": "punti",
+  "settings.reviewUscite.opzioneFascia": "Opzione da scrivere dalla fascia {from}",
+  "settings.reviewUscite.aggiungiFascia": "Aggiungi una fascia",
+  "settings.reviewUscite.seRisposta": "Se la risposta è",
+  "settings.reviewUscite.rispostaN": "Risposta {n}",
+  "settings.reviewUscite.opzioneRisposta": "Opzione da scrivere se la risposta è {from}",
+  "settings.reviewUscite.aggiungiRisposta": "Aggiungi una risposta",
+  "settings.regole.evento.sceltaValutazione": "si conclude una valutazione…",
+  "settings.regole.evento.tipoValutazione": "Tipo di valutazione",
+  "settings.regole.evento.valutazioneOgni": "qualunque valutazione",
+  "settings.regole.evento.valutazione": "si conclude la valutazione «{review}»",
+  "settings.regole.evento.valutazioneQualsiasi": "si conclude una valutazione qualunque",
+} satisfies Source;

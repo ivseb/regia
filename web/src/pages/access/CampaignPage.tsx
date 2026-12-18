@@ -19,7 +19,7 @@ export function CampaignPage({ number }: { number: string }) {
   const c = useQuery({ queryKey: ["access", "campaign", number], queryFn: () => accessApi.campaign(number) });
   return (
     <>
-      <PageHeader path={t("accessi.path")} title={c.data ? c.data.title : t("accessi.title")} />
+      <PageHeader path={t("access.path")} title={c.data ? c.data.title : t("access.title")} />
       <ReviewsNav active="campagna" />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 py-4 md:px-7">
         {c.isPending && <Loading />}
@@ -50,9 +50,9 @@ function CampaignBody({ c }: { c: Campaign }) {
     <>
       <div className="flex flex-col gap-2">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[12px] text-muted">{t("accessi.number", { n: c.number })}</span>
+          <span className="font-mono text-[12px] text-muted">{t("access.number", { n: c.number })}</span>
           <StatusChip c={c} />
-          <span className="text-[12.5px] text-muted">{t(`accessi.kind.${c.kind}`)}</span>
+          <span className="text-[12.5px] text-muted">{t(`access.kind.${c.kind}`)}</span>
         </span>
         {c.description && (
           <div className="max-w-3xl">
@@ -62,33 +62,33 @@ function CampaignBody({ c }: { c: Campaign }) {
       </div>
       <section className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="m-0">
-          <KV label={t("accessi.field.due")}>
+          <KV label={t("access.field.due")}>
             <DueText due={c.due_on} status={c.status} />
           </KV>
-          <KV label={t("accessi.field.reminder")}>{t("accessi.field.reminderValue", { count: c.reminder_days })}</KV>
-          <KV label={t("accessi.field.undecided")}>{t(`accessi.undecided.${c.undecided}`)}</KV>
-          <KV label={t("accessi.field.reviewer")}>{c.default_reviewer?.name ?? t("accessi.form.reviewerNone")}</KV>
+          <KV label={t("access.field.reminder")}>{t("access.field.reminderValue", { count: c.reminder_days })}</KV>
+          <KV label={t("access.field.undecided")}>{t(`access.undecided.${c.undecided}`)}</KV>
+          <KV label={t("access.field.reviewer")}>{c.default_reviewer?.name ?? t("access.form.reviewerNone")}</KV>
         </dl>
         <dl className="m-0">
           {c.launched_at && (
-            <KV label={t("accessi.field.launched")}>
-              {t("accessi.field.byOn", { name: c.launched_by?.name ?? "", date: fmtDateTime(c.launched_at) })}
+            <KV label={t("access.field.launched")}>
+              {t("access.field.byOn", { name: c.launched_by?.name ?? "", date: fmtDateTime(c.launched_at) })}
             </KV>
           )}
           {c.closed_at && (
-            <KV label={t("accessi.field.closed")}>
-              {t("accessi.field.byOn", { name: c.closed_by?.name ?? "", date: fmtDateTime(c.closed_at) })}
+            <KV label={t("access.field.closed")}>
+              {t("access.field.byOn", { name: c.closed_by?.name ?? "", date: fmtDateTime(c.closed_at) })}
             </KV>
           )}
           {c.status !== "draft" && (
-            <KV label={t("accessi.field.progress")}>
+            <KV label={t("access.field.progress")}>
               {autoN > 0
-                ? t("lavoro.minori.accessi.progressChiusa", {
+                ? t("work.minori.accessi.progressChiusa", {
                     done: c.counts.total - autoN,
                     auto: autoN,
                     total: c.counts.total,
                   })
-                : t("accessi.progress", {
+                : t("access.progress", {
                     pct: progress(c.counts),
                     done: c.counts.total - c.counts.pending,
                     total: c.counts.total,
@@ -96,20 +96,20 @@ function CampaignBody({ c }: { c: Campaign }) {
             </KV>
           )}
           {c.status !== "draft" && (
-            <KV label={t("accessi.field.outcomes")}>
+            <KV label={t("access.field.outcomes")}>
               {autoN > 0
-                ? t("lavoro.minori.accessi.esitiChiusa", {
+                ? t("work.minori.accessi.esitiChiusa", {
                     keep: c.counts.keep - c.counts.auto_keep,
                     revoke: c.counts.revoke - c.counts.auto_revoke,
                     autoKeep: c.counts.auto_keep,
                     autoRevoke: c.counts.auto_revoke,
                     open,
                   })
-                : t("accessi.field.outcomesValue", { keep: c.counts.keep, revoke: c.counts.revoke, open })}
+                : t("access.field.outcomesValue", { keep: c.counts.keep, revoke: c.counts.revoke, open })}
             </KV>
           )}
           {c.status === "closed" && (
-            <KV label={t("accessi.field.evidence")}>
+            <KV label={t("access.field.evidence")}>
               {c.evidence.length > 0 ? (
                 <span className="flex flex-wrap gap-2">
                   {c.evidence.map((e) => (
@@ -119,7 +119,7 @@ function CampaignBody({ c }: { c: Campaign }) {
                   ))}
                 </span>
               ) : (
-                <span className="text-muted">{c.evidence_note || t("accessi.field.noEvidence")}</span>
+                <span className="text-muted">{c.evidence_note || t("access.field.noEvidence")}</span>
               )}
             </KV>
           )}
@@ -132,14 +132,14 @@ function CampaignBody({ c }: { c: Campaign }) {
           {c.status === "draft" && (
             <>
               <ConfirmButton
-                label={t("accessi.action.launch")}
-                confirm={t("accessi.action.launchConfirm")}
+                label={t("access.action.launch")}
+                confirm={t("access.action.launchConfirm")}
                 pending={launch.isPending}
                 onConfirm={() => launch.mutate()}
               />
               <ConfirmButton
-                label={t("accessi.action.delete")}
-                confirm={t("accessi.action.deleteConfirm")}
+                label={t("access.action.delete")}
+                confirm={t("access.action.deleteConfirm")}
                 danger
                 pending={remove.isPending}
                 onConfirm={() => remove.mutate()}
@@ -148,11 +148,11 @@ function CampaignBody({ c }: { c: Campaign }) {
           )}
           {c.status === "open" && (
             <ConfirmButton
-              label={t("accessi.action.close")}
+              label={t("access.action.close")}
               confirm={
                 c.counts.pending > 0
-                  ? t(`accessi.action.closeConfirm.${c.undecided}`, { count: c.counts.pending })
-                  : t("accessi.action.closeConfirmNone")
+                  ? t(`access.action.closeConfirm.${c.undecided}`, { count: c.counts.pending })
+                  : t("access.action.closeConfirmNone")
               }
               danger={c.undecided === "revoke" && c.counts.pending > 0}
               pending={close.isPending}
@@ -161,7 +161,7 @@ function CampaignBody({ c }: { c: Campaign }) {
           )}
           {c.status !== "draft" && (
             <a className="btn" href={accessApi.exportURL(c.number)} download>
-              {t("accessi.action.export")}
+              {t("access.action.export")}
             </a>
           )}
         </div>
@@ -189,49 +189,47 @@ function DraftSummary({ c }: { c: Campaign }) {
     return a ? a.title : ref;
   };
   const groupName = (id: string) => (groups.data?.items ?? []).find((g) => g.id === id)?.name ?? id;
-  const reviewer = c.default_reviewer?.name ?? t("accessi.form.reviewerNone");
+  const reviewer = c.default_reviewer?.name ?? t("access.form.reviewerNone");
   return (
     <div
       className="flex flex-col gap-1.5 border-l-2 border-rule pl-3"
-      aria-label={t("lavoro.minori.accessi.bozzaTitolo")}
+      aria-label={t("work.minori.accessi.bozzaTitolo")}
     >
-      <SectionTitle>{t("lavoro.minori.accessi.bozzaTitolo")}</SectionTitle>
+      <SectionTitle>{t("work.minori.accessi.bozzaTitolo")}</SectionTitle>
       {c.kind === "regia" ? (
         <>
-          <p className="m-0">{t("lavoro.minori.accessi.bozzaVoci")}</p>
+          <p className="m-0">{t("work.minori.accessi.bozzaVoci")}</p>
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {c.scope.parts.map((p) => (
-              <li key={p}>{t(`accessi.part.${p}`)}</li>
+              <li key={p}>{t(`access.part.${p}`)}</li>
             ))}
           </ul>
-          {c.scope.parts.length === 0 && (
-            <p className="m-0 text-danger">{t("lavoro.minori.accessi.bozzaNessunaVoce")}</p>
-          )}
+          {c.scope.parts.length === 0 && <p className="m-0 text-danger">{t("work.minori.accessi.bozzaNessunaVoce")}</p>}
           <p className="m-0 text-[12.5px] text-muted">
             {c.scope.roles.length > 0
-              ? t("lavoro.minori.accessi.bozzaSoloRuoli", { roles: c.scope.roles.join(", ") })
-              : t("lavoro.minori.accessi.bozzaTuttiRuoli")}{" "}
+              ? t("work.minori.accessi.bozzaSoloRuoli", { roles: c.scope.roles.join(", ") })
+              : t("work.minori.accessi.bozzaTuttiRuoli")}{" "}
             {c.scope.groups.length > 0
-              ? t("lavoro.minori.accessi.bozzaSoloGruppi", { groups: c.scope.groups.map(groupName).join(", ") })
-              : t("lavoro.minori.accessi.bozzaTuttiGruppi")}
+              ? t("work.minori.accessi.bozzaSoloGruppi", { groups: c.scope.groups.map(groupName).join(", ") })
+              : t("work.minori.accessi.bozzaTuttiGruppi")}
           </p>
         </>
       ) : (
         <>
-          <p className="m-0">{t("lavoro.minori.accessi.bozzaApplicazioni", { count: c.scope.applications.length })}</p>
+          <p className="m-0">{t("work.minori.accessi.bozzaApplicazioni", { count: c.scope.applications.length })}</p>
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {c.scope.applications.map((a) => (
               <li key={a}>{appName(a)}</li>
             ))}
           </ul>
           {c.scope.applications.length === 0 && (
-            <p className="m-0 text-danger">{t("lavoro.minori.accessi.bozzaNessunaApp")}</p>
+            <p className="m-0 text-danger">{t("work.minori.accessi.bozzaNessunaApp")}</p>
           )}
         </>
       )}
       <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.minori.accessi.bozzaRevisori", { name: reviewer })}{" "}
-        {t("lavoro.minori.accessi.bozzaRegola", { rule: t(`accessi.undecided.${c.undecided}`).toLowerCase() })}
+        {t("work.minori.accessi.bozzaRevisori", { name: reviewer })}{" "}
+        {t("work.minori.accessi.bozzaRegola", { rule: t(`access.undecided.${c.undecided}`).toLowerCase() })}
       </p>
     </div>
   );
@@ -257,9 +255,9 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
   return (
     <section className="flex max-w-[720px] flex-col gap-3">
       <DraftSummary c={c} />
-      <SectionTitle>{t("accessi.draft.reviewers")}</SectionTitle>
+      <SectionTitle>{t("access.draft.reviewers")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {c.kind === "regia" ? t("accessi.form.reviewerHelpRegia") : t("accessi.form.reviewerHelpApps")}
+        {c.kind === "regia" ? t("access.form.reviewerHelpRegia") : t("access.form.reviewerHelpApps")}
       </p>
       {c.kind === "regia" && (
         <>
@@ -267,7 +265,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
             {entries.map(([k, v]) => (
               <li key={k} className="flex items-center gap-2 border-b border-hair py-1.5">
                 <span className="flex-1">
-                  {t("accessi.draft.groupReviewer", {
+                  {t("access.draft.groupReviewer", {
                     group: groupNames.get(k.slice(6)) ?? k,
                     name: c.reviewer_names[k] ?? names.get(v) ?? v,
                   })}
@@ -281,7 +279,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
                     save.mutate(next);
                   }}
                 >
-                  {t("configurazione.common.togli2")}
+                  {t("settings.common.togli2")}
                 </button>
               </li>
             ))}
@@ -295,11 +293,11 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
           >
             <Select
               className="field min-w-0 flex-1"
-              aria-label={t("configurazione.common.gruppo")}
+              aria-label={t("settings.common.gruppo")}
               value={group}
               onChange={(e) => setGroup(e.target.value)}
             >
-              <option value="">{t("accessi.draft.pickGroup")}</option>
+              <option value="">{t("access.draft.pickGroup")}</option>
               {(groups.data?.items ?? []).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -308,11 +306,11 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
             </Select>
             <Select
               className="field min-w-0 flex-1"
-              aria-label={t("accessi.field.reviewer")}
+              aria-label={t("access.field.reviewer")}
               value={who}
               onChange={(e) => setWho(e.target.value)}
             >
-              <option value="">{t("accessi.draft.pickPerson")}</option>
+              <option value="">{t("access.draft.pickPerson")}</option>
               {(members.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.display_name}
@@ -320,11 +318,11 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
               ))}
             </Select>
             <button className="btn py-1.5" disabled={!group || !who || save.isPending}>
-              {t("configurazione.common.aggiungi")}
+              {t("settings.common.aggiungi")}
             </button>
           </form>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("accessi.draft.externals")}</span>
+            <span className="label">{t("access.draft.externals")}</span>
             <Select
               className="field max-w-sm"
               value={externals}
@@ -336,7 +334,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
                 save.mutate(next);
               }}
             >
-              <option value="">{t("accessi.draft.sameAsDefault")}</option>
+              <option value="">{t("access.draft.sameAsDefault")}</option>
               {(members.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.display_name}
@@ -380,41 +378,41 @@ function Items({ c }: { c: Campaign }) {
   const outside = chosen.filter((i) => i.outcome === "idp_todo" || i.outcome === "app_requested");
   const toggle = (id: string, on: boolean) => setSel(on ? [...sel, id] : sel.filter((x) => x !== id));
   return (
-    <section className="flex flex-col gap-3" aria-label={t("accessi.items.title")}>
+    <section className="flex flex-col gap-3" aria-label={t("access.items.title")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{list.length}</span>}>
-        {t("accessi.items.title")}
+        {t("access.items.title")}
       </SectionTitle>
       <div className="flex flex-wrap gap-2">
         <input
           className="field min-w-0 flex-1"
           type="search"
-          aria-label={t("accessi.items.search")}
-          placeholder={t("accessi.items.search")}
+          aria-label={t("access.items.search")}
+          placeholder={t("access.items.search")}
           value={f.q ?? ""}
           onChange={(e) => setF({ ...f, q: e.target.value })}
         />
         <Select
           className="field w-44"
-          aria-label={t("accessi.items.decision")}
+          aria-label={t("access.items.decision")}
           value={f.decision ?? ""}
           onChange={(e) => setF({ ...f, decision: e.target.value })}
         >
-          <option value="">{t("accessi.items.allDecisions")}</option>
-          <option value="pending">{t("accessi.decision.pending")}</option>
-          <option value="keep">{t("accessi.decision.keep")}</option>
-          <option value="revoke">{t("accessi.decision.revoke")}</option>
+          <option value="">{t("access.items.allDecisions")}</option>
+          <option value="pending">{t("access.decision.pending")}</option>
+          <option value="keep">{t("access.decision.keep")}</option>
+          <option value="revoke">{t("access.decision.revoke")}</option>
         </Select>
         <Select
           className="field w-48"
-          aria-label={t("accessi.items.outcome")}
+          aria-label={t("access.items.outcome")}
           value={f.outcome ?? ""}
           onChange={(e) => setF({ ...f, outcome: e.target.value })}
         >
-          <option value="">{t("accessi.items.allOutcomes")}</option>
-          <option value="open">{t("accessi.items.openOutcomes")}</option>
+          <option value="">{t("access.items.allOutcomes")}</option>
+          <option value="open">{t("access.items.openOutcomes")}</option>
           {OPEN_OUTCOMES.map((o) => (
             <option key={o} value={o}>
-              {t(`accessi.outcome.${o}`)}
+              {t(`access.outcome.${o}`)}
             </option>
           ))}
         </Select>
@@ -424,7 +422,7 @@ function Items({ c }: { c: Campaign }) {
             className="btn py-1"
             onClick={() => setF({ ...f, reviewer: f.reviewer === "none" ? "" : "none" })}
           >
-            {t("accessi.items.unassigned", { count: c.counts.unassigned })}
+            {t("access.items.unassigned", { count: c.counts.unassigned })}
           </button>
         )}
       </div>
@@ -432,9 +430,9 @@ function Items({ c }: { c: Campaign }) {
         <div
           className="flex flex-col gap-2 border border-hair bg-sel/40 p-3"
           role="region"
-          aria-label={t("accessi.items.bulk")}
+          aria-label={t("access.items.bulk")}
         >
-          <span className="text-[12.5px]">{t("accessi.items.selected", { count: chosen.length })}</span>
+          <span className="text-[12.5px]">{t("access.items.selected", { count: chosen.length })}</span>
           <div className="flex flex-wrap items-center gap-2">
             {canKeepAll && (
               <button
@@ -443,23 +441,23 @@ function Items({ c }: { c: Campaign }) {
                 disabled={decide.isPending}
                 onClick={() => decide.mutate({ ids: sel, d: "keep", note: "" })}
               >
-                {t("accessi.decide.keepAll")}
+                {t("access.decide.keepAll")}
               </button>
             )}
             {c.can_manage && toApply.length > 0 && (
               <button type="button" className="btn py-1" disabled={apply.isPending} onClick={() => apply.mutate()}>
-                {t("accessi.items.apply", { count: toApply.length })}
+                {t("access.items.apply", { count: toApply.length })}
               </button>
             )}
             {c.can_manage && c.status === "open" && (
               <>
                 <Select
                   className="field w-52"
-                  aria-label={t("accessi.items.reassignTo")}
+                  aria-label={t("access.items.reassignTo")}
                   value={reviewer}
                   onChange={(e) => setReviewer(e.target.value)}
                 >
-                  <option value="">{t("accessi.items.reassignTo")}</option>
+                  <option value="">{t("access.items.reassignTo")}</option>
                   {(members.data?.items ?? []).map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.display_name}
@@ -472,7 +470,7 @@ function Items({ c }: { c: Campaign }) {
                   disabled={!reviewer || reassign.isPending}
                   onClick={() => reassign.mutate()}
                 >
-                  {t("accessi.items.reassign")}
+                  {t("access.items.reassign")}
                 </button>
               </>
             )}
@@ -487,13 +485,13 @@ function Items({ c }: { c: Campaign }) {
             >
               <input
                 className="field min-w-0 flex-1"
-                aria-label={t("accessi.items.doneNote")}
-                placeholder={t("accessi.items.doneNote")}
+                aria-label={t("access.items.doneNote")}
+                placeholder={t("access.items.doneNote")}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
               <button className="btn py-1" disabled={!note.trim() || resolve.isPending}>
-                {t("accessi.items.markDone", { count: outside.length })}
+                {t("access.items.markDone", { count: outside.length })}
               </button>
             </form>
           )}
@@ -502,7 +500,7 @@ function Items({ c }: { c: Campaign }) {
       )}
       {items.isPending && <Loading />}
       <ErrorNote error={items.error} />
-      {items.data && list.length === 0 && <p className="m-0 text-muted">{t("accessi.items.empty")}</p>}
+      {items.data && list.length === 0 && <p className="m-0 text-muted">{t("access.items.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {list.map((it) => (
           <ItemRow
@@ -543,7 +541,7 @@ export function ItemRow({
           className="mt-1"
           checked={checked}
           onChange={(e) => onCheck(e.target.checked)}
-          aria-label={t("accessi.items.select", { subject: it.subject })}
+          aria-label={t("access.items.select", { subject: it.subject })}
         />
       )}
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_14rem]">
@@ -554,7 +552,7 @@ export function ItemRow({
               params={{ number: String(it.campaign_number) }}
               className="text-[12px] text-muted no-underline hover:underline"
             >
-              {t("accessi.number", { n: it.campaign_number })} {it.campaign_title}
+              {t("access.number", { n: it.campaign_number })} {it.campaign_title}
             </Link>
           )}
           <span className="min-w-0 break-words">
@@ -563,13 +561,11 @@ export function ItemRow({
           <ItemHints it={it} />
           {it.note && <span className="text-[12.5px]">«{it.note}»</span>}
           {it.outcome_note && (
-            <span className="text-[12.5px] text-muted">
-              {t("accessi.items.outcomeNote", { note: it.outcome_note })}
-            </span>
+            <span className="text-[12.5px] text-muted">{t("access.items.outcomeNote", { note: it.outcome_note })}</span>
           )}
           {it.decided_by && it.decided_at && (
             <span className="text-[11.5px] text-muted">
-              {t("accessi.items.decidedBy", { name: it.decided_by.name, date: fmtDate(it.decided_at) })}
+              {t("access.items.decidedBy", { name: it.decided_by.name, date: fmtDate(it.decided_at) })}
             </span>
           )}
         </div>
@@ -579,9 +575,9 @@ export function ItemRow({
             <OutcomeChip it={it} />
           </span>
           {it.reviewer && !showCampaign && (
-            <span className="text-[11.5px] text-muted">{t("accessi.items.reviewer", { name: it.reviewer.name })}</span>
+            <span className="text-[11.5px] text-muted">{t("access.items.reviewer", { name: it.reviewer.name })}</span>
           )}
-          {!it.reviewer && <span className="text-[11.5px] text-flag">{t("accessi.items.noReviewer")}</span>}
+          {!it.reviewer && <span className="text-[11.5px] text-flag">{t("access.items.noReviewer")}</span>}
           {it.can_decide && <DecideButtons pending={pending} onDecide={onDecide} />}
         </div>
       </div>

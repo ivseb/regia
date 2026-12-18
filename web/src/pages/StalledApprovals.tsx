@@ -21,7 +21,7 @@ function Row({ it }: { it: OpenApproval }) {
   return (
     <tr className="border-b border-hair align-top hover:bg-sel/50" data-testid={`ferma-${it.why}`}>
       <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
-        {timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key || t("separazione.trasferimento.riga")}
+        {timesheet ? t("work.inbox.timesheetStage") : it.element_key || t("separation.trasferimento.riga")}
       </td>
       <td className="px-3 py-2.5">
         {timesheet ? (
@@ -30,10 +30,10 @@ function Row({ it }: { it: OpenApproval }) {
             search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
             className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
           >
-            {t("lavoro.inbox.timesheetOpen", { name: it.title })}
+            {t("work.inbox.timesheetOpen", { name: it.title })}
             {it.timesheet_week && (
               <span className="font-normal text-muted">
-                · {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}
+                · {t("work.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}
               </span>
             )}
           </Link>
@@ -49,27 +49,27 @@ function Row({ it }: { it: OpenApproval }) {
         )}
         <span className="block text-[12.5px] text-muted">
           {it.stage}
-          {it.requested_by ? ` · ${t("ferme.requestedBy", { name: it.requested_by })}` : ""}
+          {it.requested_by ? ` · ${t("stalled.requestedBy", { name: it.requested_by })}` : ""}
           {it.amount_cents != null ? ` · ${moneyExact(it.amount_cents)}` : ""}
         </span>
       </td>
       <td className="px-3 py-2.5">
-        <span className="approval-caption">{t("ferme.col.waiting")}</span>
-        {it.waiting || t("ferme.noOne")}
+        <span className="approval-caption">{t("stalled.col.waiting")}</span>
+        {it.waiting || t("stalled.noOne")}
         {it.why === "nobody" && (
-          <span className="block max-w-sm text-[12.5px] text-muted">{t("ferme.nobody.hint")}</span>
+          <span className="block max-w-sm text-[12.5px] text-muted">{t("stalled.nobody.hint")}</span>
         )}
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap">
-        <Chip tone={TONE[it.why]}>{t(`ferme.why.${it.why}`)}</Chip>
+        <Chip tone={TONE[it.why]}>{t(`stalled.why.${it.why}`)}</Chip>
         {it.due_at && (
           <span className="block text-[12.5px] text-muted">
-            {t("ferme.due", { date: new Date(it.due_at).toLocaleDateString() })}
+            {t("stalled.due", { date: new Date(it.due_at).toLocaleDateString() })}
           </span>
         )}
       </td>
       <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted">
-        <span className="approval-caption">{t("ferme.col.since")}</span>
+        <span className="approval-caption">{t("stalled.col.since")}</span>
         {ago(it.requested_at)}
       </td>
     </tr>
@@ -92,9 +92,9 @@ export function ApprovazioniFermeNote() {
   return (
     <p className="m-0 text-[13px]" data-testid="ferme-richiamo">
       <Link to="/approvazioni/ferme" className="font-semibold text-fg">
-        {t("ferme.note", { count: stuck })}
+        {t("stalled.note", { count: stuck })}
       </Link>
-      <span className="text-muted"> · {t("ferme.note.hint", { count: stuck })}</span>
+      <span className="text-muted"> · {t("stalled.note.hint", { count: stuck })}</span>
     </p>
   );
 }
@@ -114,26 +114,26 @@ export function StalledApprovals() {
   const stuck = items.filter((x) => x.why !== "waiting").length;
   return (
     <>
-      <PageHeader path={t("ferme.path")} title={t("ferme.title")} aiuto={t("ferme.intro")} />
+      <PageHeader path={t("stalled.path")} title={t("stalled.title")} aiuto={t("stalled.intro")} />
       <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
         <ErrorNote error={open.error} />
         {items.length > 0 && (
           <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">
-            {t("ferme.count", { count: stuck, all: items.length })}
+            {t("stalled.count", { count: stuck, all: items.length })}
           </p>
         )}
         {items.length > 0 && (
           <div
             className="approval-filter flex flex-wrap items-center gap-2"
             role="group"
-            aria-label={t("ferme.filters")}
+            aria-label={t("stalled.filters")}
           >
             <input
               type="search"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              placeholder={t("ferme.search")}
-              aria-label={t("ferme.search")}
+              placeholder={t("stalled.search")}
+              aria-label={t("stalled.search")}
               className="field min-w-0 w-full sm:w-80"
             />
             {(["all", "nobody", "overdue", "waiting"] as const).map((code) => (
@@ -144,7 +144,7 @@ export function StalledApprovals() {
                 aria-pressed={why === code}
                 onClick={() => setWhy(code)}
               >
-                {code === "all" ? t("ferme.all") : t(`ferme.why.${code}`)} ·{" "}
+                {code === "all" ? t("stalled.all") : t(`stalled.why.${code}`)} ·{" "}
                 {code === "all" ? matches.length : matches.filter((it) => it.why === code).length}
               </button>
             ))}
@@ -156,7 +156,7 @@ export function StalledApprovals() {
                   setWhy("all");
                 }}
               >
-                {t("ferme.clear")}
+                {t("stalled.clear")}
               </button>
             )}
           </div>
@@ -174,16 +174,16 @@ export function StalledApprovals() {
                   ID
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("ferme.col.request")}
+                  {t("stalled.col.request")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("ferme.col.waiting")}
+                  {t("stalled.col.waiting")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("ferme.col.why")}
+                  {t("stalled.col.why")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule pl-3 text-right">
-                  {t("ferme.col.since")}
+                  {t("stalled.col.since")}
                 </th>
               </tr>
             </thead>
@@ -194,7 +194,7 @@ export function StalledApprovals() {
               {!open.isPending && !open.error && shown.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-8 text-muted">
-                    {t(items.length ? "ferme.noMatch" : "ferme.empty")}
+                    {t(items.length ? "stalled.noMatch" : "stalled.empty")}
                   </td>
                 </tr>
               )}

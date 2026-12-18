@@ -46,8 +46,8 @@ Un solo kind, `timesheet` (`internal/engine/notify/timesheet.go`), senza element
 `event` nel payload: `submitted` (a chi approva), `approved`, `rejected` (con `comment`) e `reopened` (alla persona).
 Più settimane inviate dalla stessa persona restano **una** notifica non letta per approvatore (`weeks`, `count`).
 Preferenze, silenziamento per tipo ed email (outbox, con il link `/tempo?persona=&settimana=`) come per gli altri
-tipi. Testi: lato server in `notify.timesheet.*`, lato client `lavoro.notifications.timesheet.*`
-(`web/src/i18n/{it,en}/lavoro-timesheet.ts`).
+tipi. Testi: lato server in `notify.timesheet.*`, lato client `work.notifications.timesheet.*`
+(`web/src/i18n/{it,en}/work-timesheet.ts`).
 
 ## Test
 

@@ -24,24 +24,24 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
   const cell = "border-b border-hair px-2 py-2 align-top";
   const head = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
   return (
-    <section className="flex flex-col gap-2" aria-label={t("progetti.tranche.title")} data-testid="budget-sbloccato">
-      <SectionTitle>{t("progetti.tranche.title")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("projects.tranche.title")} data-testid="budget-sbloccato">
+      <SectionTitle>{t("projects.tranche.title")}</SectionTitle>
       <p className="m-0 max-w-3xl" data-testid="budget-sbloccato-somma">
         <span className="tabular font-semibold">
-          {t("progetti.tranche.summary", { unlocked: m(d.unlocked_cents), approved: m(d.approved_cents) })}
+          {t("projects.tranche.summary", { unlocked: m(d.unlocked_cents), approved: m(d.approved_cents) })}
         </span>{" "}
-        {toUnlock <= 0 && <span className="text-muted">{t("progetti.tranche.allUnlocked")}</span>}
+        {toUnlock <= 0 && <span className="text-muted">{t("projects.tranche.allUnlocked")}</span>}
       </p>
       {d.assigned_cents > 0 && (
         <p className={`m-0 max-w-3xl text-[12.5px] ${toAssign < 0 ? "text-flag" : "text-muted"}`}>
           {toAssign < 0
-            ? t("progetti.tranche.assignedOver", { assigned: m(d.assigned_cents) })
-            : t("progetti.tranche.assigned", { assigned: m(d.assigned_cents), room: m(toAssign) })}
+            ? t("projects.tranche.assignedOver", { assigned: m(d.assigned_cents) })
+            : t("projects.tranche.assigned", { assigned: m(d.assigned_cents), room: m(toAssign) })}
         </p>
       )}
       {d.tranches.length === 0 && (
         <p className="m-0 max-w-3xl text-muted" data-testid="tranche-nessuna">
-          {t("progetti.tranche.none")}
+          {t("projects.tranche.none")}
         </p>
       )}
       {d.tranches.length > 0 && (
@@ -49,15 +49,15 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
           <div className="hidden min-w-0 md:block">
             <table
               className="w-full border-collapse text-[13px]"
-              aria-label={t("progetti.tranche.list")}
+              aria-label={t("projects.tranche.list")}
               data-testid="tranche-elenco"
             >
               <thead>
                 <tr>
-                  <th className={`${head} w-28`}>{t("progetti.tranche.col.date")}</th>
-                  <th className={`${head} w-36 text-right`}>{t("progetti.tranche.col.amount")}</th>
-                  <th className={`${head} w-48`}>{t("progetti.tranche.col.by")}</th>
-                  <th className={head}>{t("progetti.tranche.col.note")}</th>
+                  <th className={`${head} w-28`}>{t("projects.tranche.col.date")}</th>
+                  <th className={`${head} w-36 text-right`}>{t("projects.tranche.col.amount")}</th>
+                  <th className={`${head} w-48`}>{t("projects.tranche.col.by")}</th>
+                  <th className={head}>{t("projects.tranche.col.note")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -72,7 +72,7 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
               </tbody>
             </table>
           </div>
-          <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.tranche.list")}>
+          <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.tranche.list")}>
             {d.tranches.map((x) => (
               <li key={x.id} className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-2.5">
                 <span className="tabular font-semibold">{m(x.amount_cents)}</span>
@@ -88,7 +88,7 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
       )}
       {d.can_unlock && toUnlock > 0 && <UnlockForm refKey={refKey} room={m(toUnlock)} />}
       {!d.can_unlock && toUnlock > 0 && (
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("progetti.tranche.who")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("projects.tranche.who")}</p>
       )}
     </section>
   );
@@ -122,14 +122,14 @@ function UnlockForm({ refKey, room }: { refKey: string; room: string }) {
     <form
       onSubmit={submit}
       className="mt-1 flex max-w-3xl flex-col gap-2"
-      aria-label={t("progetti.tranche.form.title")}
+      aria-label={t("projects.tranche.form.title")}
       data-testid="tranche-modulo"
     >
-      <span className="font-semibold">{t("progetti.tranche.form.title")}</span>
+      <span className="font-semibold">{t("projects.tranche.form.title")}</span>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-[12.5px] text-muted">
-            {t("progetti.tranche.form.amount")} ({t("progetti.parte.money.unit")})
+            {t("projects.tranche.form.amount")} ({t("projects.parte.money.unit")})
           </span>
           <input
             type="number"
@@ -146,7 +146,7 @@ function UnlockForm({ refKey, room }: { refKey: string; room: string }) {
           />
         </label>
         <label className="flex min-w-0 flex-1 basis-full flex-col gap-1 sm:basis-64">
-          <span className="text-[12.5px] text-muted">{t("progetti.tranche.form.note")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.tranche.form.note")}</span>
           <input
             className="field w-full"
             value={note}
@@ -156,15 +156,15 @@ function UnlockForm({ refKey, room }: { refKey: string; room: string }) {
           />
         </label>
         <button className="btn btn-primary touch-44" disabled={!valid || unlock.isPending}>
-          {t("progetti.tranche.form.submit")}
+          {t("projects.tranche.form.submit")}
         </button>
       </div>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("progetti.tranche.form.room", { room })} {t("progetti.tranche.form.noteHelp")}
+        {t("projects.tranche.form.room", { room })} {t("projects.tranche.form.noteHelp")}
       </p>
       {unlock.isSuccess && (
         <p role="status" className="m-0 text-[12.5px] font-semibold text-ok">
-          {t("progetti.tranche.form.done")}
+          {t("projects.tranche.form.done")}
         </p>
       )}
       <ErrorNote error={unlock.error} />

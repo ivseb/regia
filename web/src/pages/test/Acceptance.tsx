@@ -370,16 +370,16 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
               <span className="text-[12px] text-muted">
                 {r.type_name}
                 {r.source_key && ` · ${r.source_key}`}
-                {r.verification_method && ` · ${t(`tracciabilita.metodo.${r.verification_method}`)}`}
+                {r.verification_method && ` · ${t(`traceability.metodo.${r.verification_method}`)}`}
                 {r.business && r.business.key !== r.element.key && ` · ${r.business.key} ${r.business.title}`}
               </span>
             </span>
             <span className="flex min-w-0 flex-col text-[12.5px]">
               {(r.cases ?? []).length === 0 ? (
                 r.verification_method ? (
-                  <span className="text-muted">{t("tracciabilita.senza")}</span>
+                  <span className="text-muted">{t("traceability.senza")}</span>
                 ) : (
-                  <span className="font-semibold text-flag">{t("tracciabilita.nonCoperto")}</span>
+                  <span className="font-semibold text-flag">{t("traceability.nonCoperto")}</span>
                 )
               ) : (
                 (r.cases ?? []).map((c) => (
@@ -390,7 +390,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
               )}
               {(r.open_defects ?? []).length > 0 && (
                 <span className="text-danger">
-                  {t("tracciabilita.difetti", { list: r.open_defects.map((x) => x.key).join(", ") })}
+                  {t("traceability.difetti", { list: r.open_defects.map((x) => x.key).join(", ") })}
                 </span>
               )}
             </span>
@@ -413,7 +413,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
       </ul>
       {shown.length < rows.length && (
         <button type="button" className="btn self-start" onClick={() => setAll(true)} data-testid="matrice-tutte">
-          {t("tracciabilita.mostraTutte", { count: rows.length })}
+          {t("traceability.mostraTutte", { count: rows.length })}
         </button>
       )}
     </>
@@ -442,8 +442,8 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
   );
   const req = shown.filter((r) => r.type === "requirement").length;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("tracciabilita.title")} data-testid="tracciabilita">
-      <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("tracciabilita.intro")}</p>
+    <section className="flex flex-col gap-3" aria-label={t("traceability.title")} data-testid="tracciabilita">
+      <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("traceability.intro")}</p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <label className="flex items-center gap-2 text-[13px]">
           <input
@@ -451,20 +451,20 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
             type="search"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            aria-label={t("tracciabilita.cerca")}
-            placeholder={t("tracciabilita.cerca")}
+            aria-label={t("traceability.cerca")}
+            placeholder={t("traceability.cerca")}
           />
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={uncovered} onChange={(e) => setUncovered(e.target.checked)} />
-          {t("tracciabilita.soloNonCoperti")}
+          {t("traceability.soloNonCoperti")}
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={defects} onChange={(e) => setDefects(e.target.checked)} />
-          {t("tracciabilita.soloDifetti")}
+          {t("traceability.soloDifetti")}
         </label>
         <a className="btn no-underline" href={testingApi.traceabilityCsv(refKey)} download data-testid="matrice-csv">
-          {t("tracciabilita.intero")}
+          {t("traceability.intero")}
         </a>
       </div>
       {q.isPending && <Loading />}
@@ -473,21 +473,21 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
         <>
           {m.truncated && (
             <p className="m-0 text-flag" role="status">
-              {t("tracciabilita.parziale")}
+              {t("traceability.parziale")}
             </p>
           )}
           <p className="m-0 text-[13px] tabular" data-testid="matrice-totali">
-            {t("tracciabilita.totali", {
+            {t("traceability.totali", {
               total: m.summary.total,
               uncovered: m.summary.uncovered,
               defects: m.summary.with_defects,
             })}
           </p>
           <strong aria-live="polite" className="text-[13px] tabular">
-            {t("tracciabilita.tipi", { req, work: shown.length - req })}
+            {t("traceability.tipi", { req, work: shown.length - req })}
           </strong>
           {m.rows.length === 0 ? (
-            <p className="m-0 text-muted">{t("tracciabilita.vuota")}</p>
+            <p className="m-0 text-muted">{t("traceability.vuota")}</p>
           ) : (
             <TraceTable key={refKey} rows={shown} kinds={m.kinds} />
           )}

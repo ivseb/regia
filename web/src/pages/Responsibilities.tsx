@@ -52,9 +52,9 @@ export function DerivedAccess({ permissions: p }: { permissions: string[] }) {
   const t = useT(),
     { state } = useStateOfDuties();
   const additional = [
-    p.includes("architecture.write") && !p.includes("devsecops.admin") && t("progetti.mandati.dev"),
-    p.includes("portfolio.admin") && !p.includes("projects.plan") && t("progetti.mandati.plan"),
-    p.includes("process.admin") && !p.includes("requirements.admin") && t("progetti.mandati.req"),
+    p.includes("architecture.write") && !p.includes("devsecops.admin") && t("projects.mandati.dev"),
+    p.includes("portfolio.admin") && !p.includes("projects.plan") && t("projects.mandati.plan"),
+    p.includes("process.admin") && !p.includes("requirements.admin") && t("projects.mandati.req"),
   ].filter(Boolean);
   const overlap = p.includes("continuity.write") && p.includes("continuity.approve");
   if (!state.data || (!additional.length && !overlap)) return null;
@@ -62,11 +62,11 @@ export function DerivedAccess({ permissions: p }: { permissions: string[] }) {
     <span className="block text-xs text-flag">
       {additional.length > 0 && (
         <span>
-          {t(state.data.rules.mandates ? "progetti.mandati.separate" : "progetti.mandati.implicit")} ·{" "}
+          {t(state.data.rules.mandates ? "projects.mandati.separate" : "projects.mandati.implicit")} ·{" "}
           {additional.join(", ")}
         </span>
       )}
-      {overlap && <span>{t("progetti.mandati.biaCombined")}</span>}
+      {overlap && <span>{t("projects.mandati.biaCombined")}</span>}
     </span>
   );
 }
@@ -121,15 +121,15 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
       onClick={() => action.mutate({ action: kind, id })}
     >
       {kind === "tom"
-        ? t("progetti.mandati.install")
+        ? t("projects.mandati.install")
         : kind === "rules"
-          ? t("progetti.mandati.save")
-          : t("progetti.mandati.review")}
+          ? t("projects.mandati.save")
+          : t("projects.mandati.review")}
     </button>
   );
   const reason = (
     <label className="grid gap-1">
-      {t("progetti.mandati.note")}
+      {t("projects.mandati.note")}
       <textarea
         className="field w-full"
         rows={2}
@@ -139,18 +139,18 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
       />
     </label>
   );
-  const blank = <p>{t("progetti.mandati.none")}</p>;
+  const blank = <p>{t("projects.mandati.none")}</p>;
   return (
     <section
       className="mx-4 mt-4 grid min-w-0 gap-3 rounded-lg border border-hair p-4 text-sm md:mx-7"
       data-testid="responsibilities"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-semibold">{t("progetti.mandati.title")}</h2>
+        <h2 className="m-0 text-base font-semibold">{t("projects.mandati.title")}</h2>
         <div className="flex flex-wrap gap-2">
           {(["rules", "tom"] as const).map((k) => (
             <button type="button" key={k} className="btn" aria-expanded={chosen === k} onClick={() => toggle(k)}>
-              {t(`progetti.mandati.${k}`)}
+              {t(`projects.mandati.${k}`)}
             </button>
           ))}
         </div>
@@ -165,7 +165,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
             onClick={() => toggle(k)}
           >
             <span className={`text-xl font-semibold tabular-nums ${n ? "text-flag" : "text-fg"}`}>{n}</span>
-            <span className="text-[13px]">{t(`progetti.mandati.${k}`)}</span>
+            <span className="text-[13px]">{t(`projects.mandati.${k}`)}</span>
           </button>
         ))}
       </div>
@@ -173,7 +173,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
         <div className="grid min-w-0 gap-2 border-t border-hair pt-3 [overflow-wrap:anywhere]">
           {chosen === "teams" && (
             <>
-              <p className="m-0 text-muted">{t("progetti.mandati.teamHelp")}</p>
+              <p className="m-0 text-muted">{t("projects.mandati.teamHelp")}</p>
               {!empty.length && blank}
               {empty.map((g) => (
                 <div key={g.id} className="flex flex-wrap justify-between gap-1">
@@ -185,7 +185,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                     {g.name}
                   </Link>
                   <span>
-                    {t("progetti.mandati.uses")} · {g.uses}
+                    {t("projects.mandati.uses")} · {g.uses}
                   </span>
                 </div>
               ))}
@@ -193,16 +193,16 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
           )}
           {chosen === "bodies" && (
             <>
-              <p className="m-0 text-muted">{t("progetti.mandati.bodyHelp")}</p>
+              <p className="m-0 text-muted">{t("projects.mandati.bodyHelp")}</p>
               {!d.bodies.length && blank}
               {d.bodies.map((b, i) => (
                 <div key={i} className="grid gap-x-2 gap-y-1 border-b border-hair py-2 md:grid-cols-3">
                   <strong>{b.name}</strong>
                   <span className={b.size <= b.quorum ? "text-flag" : ""}>
-                    {t("progetti.mandati.voters")} {b.size} · {t("progetti.governance.quorum", { n: b.quorum })}
+                    {t("projects.mandati.voters")} {b.size} · {t("projects.governance.quorum", { n: b.quorum })}
                   </span>
                   <span className="text-muted">
-                    {b.shared.length > 0 && t("progetti.mandati.other") + " " + b.shared.join(", ")}
+                    {b.shared.length > 0 && t("projects.mandati.other") + " " + b.shared.join(", ")}
                   </span>
                 </div>
               ))}
@@ -210,7 +210,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
           )}
           {chosen === "signers" && (
             <>
-              <p className="m-0 text-muted">{t("progetti.mandati.namedHelp")}</p>
+              <p className="m-0 text-muted">{t("projects.mandati.namedHelp")}</p>
               {!d.named.length && blank}
               {d.named.map((x, i) => (
                 <div key={i} className="grid gap-1 md:grid-cols-3">
@@ -218,18 +218,18 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                   <span>{x.person}</span>
                   <span className={x.active && x.backups.length ? "" : "text-flag"}>
                     {!x.active
-                      ? t("progetti.governance.unset")
-                      : x.backups.join(", ") || t("progetti.governance.noBackup")}
+                      ? t("projects.governance.unset")
+                      : x.backups.join(", ") || t("projects.governance.noBackup")}
                   </span>
                 </div>
               ))}
               <details>
                 <summary className="cursor-pointer font-semibold">
-                  {t("progetti.mandati.oversight")} · {d.offices.length}
+                  {t("projects.mandati.oversight")} · {d.offices.length}
                 </summary>
                 {d.offices.map((o, i) => (
                   <p key={i}>
-                    {[o.area, o.kind, o.key].filter(Boolean).join(" · ")} · {t("progetti.mandati.active")} {o.size}
+                    {[o.area, o.kind, o.key].filter(Boolean).join(" · ")} · {t("projects.mandati.active")} {o.size}
                   </p>
                 ))}
               </details>
@@ -245,7 +245,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                   </summary>
                   <p>{x.reason || "—"}</p>
                   {x.mine ? (
-                    <p>{t("progetti.mandati.mine")}</p>
+                    <p>{t("projects.mandati.mine")}</p>
                   ) : (
                     <ReviewNote
                       id={x.id}
@@ -261,7 +261,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
           )}
           {chosen === "rules" && (
             <>
-              <p className="m-0 text-muted">{t("progetti.mandati.guidance")}</p>
+              <p className="m-0 text-muted">{t("projects.mandati.guidance")}</p>
               {switches.map((k) => (
                 <label key={k} className="flex items-start gap-2 py-1">
                   <input
@@ -275,7 +275,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                       })
                     }
                   />
-                  {t(`progetti.mandati.${k}`)}
+                  {t(`projects.mandati.${k}`)}
                 </label>
               ))}
               {reason}
@@ -284,16 +284,16 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
           )}
           {chosen === "tom" && (
             <>
-              <p>{t("progetti.mandati.matrix")}</p>
+              <p>{t("projects.mandati.matrix")}</p>
               <div className="grid gap-3 md:grid-cols-3">
                 {(["program", "stream", "service"] as const).map((k) => (
                   <div key={k} className="rounded-md bg-sel p-3">
-                    {t(`progetti.mandati.${k}`)}
+                    {t(`projects.mandati.${k}`)}
                   </div>
                 ))}
               </div>
               {d.tom ? (
-                <strong>{t("progetti.mandati.prepared")}</strong>
+                <strong>{t("projects.mandati.prepared")}</strong>
               ) : (
                 <>
                   {reason}
@@ -303,13 +303,13 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
             </>
           )}
           <ErrorNote error={action.error} />
-          {action.isSuccess && <span role="status">{t("progetti.mandati.done")}</span>}
+          {action.isSuccess && <span role="status">{t("projects.mandati.done")}</span>}
           <button type="button" className="justify-self-start text-accent underline" onClick={() => toggle(chosen)}>
-            {t("progetti.mandati.close")}
+            {t("projects.mandati.close")}
           </button>
         </div>
       )}
-      <p className="m-0 text-xs text-muted">{t("progetti.mandati.description")}</p>
+      <p className="m-0 text-xs text-muted">{t("projects.mandati.description")}</p>
     </section>
   );
 }
@@ -319,7 +319,7 @@ function ReviewNote({ submit, pending }: { id: string; pending: boolean; submit:
   return (
     <div className="grid gap-2">
       <label>
-        {t("progetti.mandati.note")}
+        {t("projects.mandati.note")}
         <textarea maxLength={1000} className="field w-full" value={v} onChange={(e) => set(e.target.value)} />
       </label>
       <button
@@ -328,7 +328,7 @@ function ReviewNote({ submit, pending }: { id: string; pending: boolean; submit:
         disabled={pending || !v.trim()}
         onClick={() => submit(v)}
       >
-        {t("progetti.mandati.review")}
+        {t("projects.mandati.review")}
       </button>
     </div>
   );

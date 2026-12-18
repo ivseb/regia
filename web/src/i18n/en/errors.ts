@@ -1,4 +1,4 @@
-// Errori dell'API in inglese: stesse chiavi di it/errors.ts.
+// Traduzione inglese di it/errors.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/errors";
 

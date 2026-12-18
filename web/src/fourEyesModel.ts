@@ -61,7 +61,7 @@ export const SENSITIVE_KINDS = [
 
 /** Il nome della voce nella lingua corrente (la chiave se è una voce nuova senza testo). */
 export function kindName(kind: string): string {
-  return tr(`configurazione.quattroOcchi.kind.${kind}` as never) as string;
+  return tr(`settings.quattroOcchi.kind.${kind}` as never) as string;
 }
 
 const RISK_KINDS = new Set(["risk_acceptance_policy", "requirement_exception_policy", "vuln_exception_policy"]);
@@ -80,7 +80,7 @@ function sentence(text: string): Change {
  */
 export function scopeText(p: Record<string, unknown>): string {
   const s = (v: unknown) => (typeof v === "string" ? v : "");
-  if (s(p.scope) === "tenant" || (!s(p.scope) && !s(p.target))) return tr("configurazione.quattroOcchi.change.whole");
+  if (s(p.scope) === "tenant" || (!s(p.scope) && !s(p.target))) return tr("settings.quattroOcchi.change.whole");
   const name = s(p.name);
   const ref = s(p.ref);
   if (name) return ref ? `${ref} · ${name}` : name;
@@ -89,7 +89,7 @@ export function scopeText(p: Record<string, unknown>): string {
 
 /** Il nome leggibile di un campo: la traduzione se c'è, altrimenti il nome stesso. */
 export function fieldName(field: string): string {
-  const k = `configurazione.quattroOcchi.field.${field}`;
+  const k = `settings.quattroOcchi.field.${field}`;
   const v = tr(k as never) as string;
   return v === k ? field.replace(/_/g, " ") : v;
 }
@@ -125,7 +125,7 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
       case "item_changed":
         out.push(
           sentence(
-            tr("configurazione.quattroOcchi.change.item_changed", {
+            tr("settings.quattroOcchi.change.item_changed", {
               field: fieldName(str(p.field)),
               name: str(p.name),
               detail: str(p.detail),
@@ -134,20 +134,18 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
         );
         break;
       case "policy_created":
-        out.push(sentence(tr("configurazione.quattroOcchi.change.policy_created")));
+        out.push(sentence(tr("settings.quattroOcchi.change.policy_created")));
         break;
       case "matrix_created":
-        out.push(sentence(tr("configurazione.quattroOcchi.change.matrix_created", { name: str(p.name) })));
+        out.push(sentence(tr("settings.quattroOcchi.change.matrix_created", { name: str(p.name) })));
         break;
       case "gate_policy_deleted":
-        out.push(
-          sentence(tr("configurazione.quattroOcchi.change.gate_policy_deleted", { environment: str(p.environment) })),
-        );
+        out.push(sentence(tr("settings.quattroOcchi.change.gate_policy_deleted", { environment: str(p.environment) })));
         break;
       case "decisions_replaced":
         out.push(
           sentence(
-            tr("configurazione.quattroOcchi.change.decisions_replaced", {
+            tr("settings.quattroOcchi.change.decisions_replaced", {
               before: Number(p.before ?? 0),
               after: Number(p.after ?? 0),
             }),
@@ -156,22 +154,20 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
         break;
       case "decision": {
         const text = tr(
-          `configurazione.quattroOcchi.change.decision.${str(p.status)}` as never,
+          `settings.quattroOcchi.change.decision.${str(p.status)}` as never,
           { target: scopeText(p) } as never,
         ) as string;
         const why = str(p.justification).trim();
-        out.push(
-          sentence(why ? `${text} ${tr("configurazione.quattroOcchi.change.justification", { text: why })}` : text),
-        );
+        out.push(sentence(why ? `${text} ${tr("settings.quattroOcchi.change.justification", { text: why })}` : text));
         break;
       }
       case "decision_removed":
-        out.push(sentence(tr("configurazione.quattroOcchi.change.decision_removed", { target: scopeText(p) })));
+        out.push(sentence(tr("settings.quattroOcchi.change.decision_removed", { target: scopeText(p) })));
         break;
       case "process_publish":
         out.push(
           sentence(
-            tr("configurazione.quattroOcchi.change.process_publish", {
+            tr("settings.quattroOcchi.change.process_publish", {
               version: Number(p.version ?? 0),
               in_force: Number(p.in_force ?? 0),
             }),
@@ -180,9 +176,7 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
         break;
       case "process_approval":
         out.push(
-          sentence(
-            tr("configurazione.quattroOcchi.change.process_approval", { to: str(p.to), approval: str(p.approval) }),
-          ),
+          sentence(tr("settings.quattroOcchi.change.process_approval", { to: str(p.to), approval: str(p.approval) })),
         );
         break;
       default:
@@ -194,7 +188,7 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
 
 /** Il testo dell'esito di una proposta decisa, per la riga di stato. */
 export function statusKey(s: ProposalStatus) {
-  return `configurazione.quattroOcchi.status.${s}` as const;
+  return `settings.quattroOcchi.status.${s}` as const;
 }
 
 /** Il titolo di una proposta: il tipo di modifica e l'oggetto («Chi approva (un iter): Budget»). */

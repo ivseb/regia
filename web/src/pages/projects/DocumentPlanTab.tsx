@@ -46,19 +46,19 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
   if (!v || (!v.has_rows && !v.variant_notice)) return null;
   const label = (x: PlanItem) =>
     x.status === "cancelled"
-      ? t("pianodoc.status.cancelled")
+      ? t("docplan.status.cancelled")
       : x.status === "accepted"
         ? x.has_approver
-          ? t("pianodoc.status.approved")
-          : t("pianodoc.status.completed")
+          ? t("docplan.status.approved")
+          : t("docplan.status.completed")
         : x.status === "delivered"
-          ? t("pianodoc.status.review")
-          : t("pianodoc.status.pending");
+          ? t("docplan.status.review")
+          : t("docplan.status.pending");
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
       data-testid="piano-documentale"
-      aria-label={t("pianodoc.scheda.title")}
+      aria-label={t("docplan.scheda.title")}
     >
       <SectionTitle
         aside={
@@ -67,20 +67,20 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
           </span>
         }
       >
-        {t("pianodoc.scheda.title")}
+        {t("docplan.scheda.title")}
       </SectionTitle>
       {v.variant_notice && (
         <p className="m-0 max-w-2xl text-[13px]" role="status" data-testid="piano-variante-avviso">
-          {t(v.variant_notice.reason === "finished" ? "pianodoc.variant.finished" : "pianodoc.variant.noPhase", {
+          {t(v.variant_notice.reason === "finished" ? "docplan.variant.finished" : "docplan.variant.noPhase", {
             process: v.variant_notice.wanted,
             phase: v.variant_notice.phase,
           })}
         </p>
       )}
-      {v.no_space && <p className="m-0 max-w-2xl text-[13px] text-muted">{t("pianodoc.scheda.noSpace")}</p>}
+      {v.no_space && <p className="m-0 max-w-2xl text-[13px] text-muted">{t("docplan.scheda.noSpace")}</p>}
       {v.has_rows && (
         <p className="m-0 max-w-2xl text-[13px] text-muted">
-          {t(v.missing > 0 ? "pianodoc.scheda.missing" : "pianodoc.scheda.allDone", { count: v.missing })}
+          {t(v.missing > 0 ? "docplan.scheda.missing" : "docplan.scheda.allDone", { count: v.missing })}
         </p>
       )}
       <ErrorNote error={complete.error ?? recalc.error ?? remind.error} />
@@ -104,17 +104,17 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
               <span className="text-[12px] text-muted">
                 {[
                   x.phase,
-                  x.author && t("pianodoc.scheda.author", { name: x.author }),
+                  x.author && t("docplan.scheda.author", { name: x.author }),
                   x.has_approver
-                    ? t("pianodoc.scheda.approvers", { names: x.approvers.join(", ") || "—" })
-                    : t("pianodoc.scheda.noApprover"),
+                    ? t("docplan.scheda.approvers", { names: x.approvers.join(", ") || "—" })
+                    : t("docplan.scheda.noApprover"),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
               <Due x={x} end={x.phase_id ? (phaseEnd.get(x.phase_id) ?? null) : null} />
               {x.no_longer_required && (
-                <span className="text-[12px] text-muted">{t("pianodoc.scheda.notRequired")}</span>
+                <span className="text-[12px] text-muted">{t("docplan.scheda.notRequired")}</span>
               )}
               {/* Il documento lo scrive o lo approva un organo: la sua prossima finestra si prenota qui. */}
               {x.status !== "accepted" &&
@@ -130,14 +130,14 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
                   type="button"
                   className="btn touch-44"
                   disabled={remind.isPending || x.reminded}
-                  aria-label={t("pianodoc.scheda.remindAria", { name: x.name })}
+                  aria-label={t("docplan.scheda.remindAria", { name: x.name })}
                   onClick={() => remind.mutate(x)}
                 >
-                  {t("pianodoc.scheda.remind")}
+                  {t("docplan.scheda.remind")}
                 </button>
                 {(x.reminded || nudged[x.id]) && (
                   <span className="text-[12px] text-muted" role="status">
-                    {t(nudged[x.id] === "none" ? "pianodoc.scheda.remindedNone" : "pianodoc.scheda.reminded", {
+                    {t(nudged[x.id] === "none" ? "docplan.scheda.remindedNone" : "docplan.scheda.reminded", {
                       who: x.author || "—",
                     })}
                   </span>
@@ -152,7 +152,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
                 disabled={complete.isPending}
                 onClick={() => complete.mutate(x.id)}
               >
-                {t("pianodoc.scheda.complete")}
+                {t("docplan.scheda.complete")}
               </button>
             )}
             {x.page_key && (x.page_version >= 2 || x.approved_version != null) && (
@@ -161,7 +161,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
                 params={{ key: x.page_key }}
                 className="text-[12.5px] text-accent underline"
               >
-                {t("pianodoc.scheda.print")}
+                {t("docplan.scheda.print")}
               </Link>
             )}
           </li>
@@ -170,12 +170,12 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
       <div className="flex flex-wrap gap-3">
         {v.has_rows && (
           <Link to="/progetti/$key/fascicolo" params={{ key: refKey }} className="btn touch-44 no-underline">
-            {t("pianodoc.scheda.dossier")}
+            {t("docplan.scheda.dossier")}
           </Link>
         )}
         {v.can_recalc && (
           <button type="button" className="btn touch-44" disabled={recalc.isPending} onClick={() => recalc.mutate()}>
-            {t("pianodoc.scheda.recalc")}
+            {t("docplan.scheda.recalc")}
           </button>
         )}
       </div>
@@ -202,24 +202,24 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
       <button
         type="button"
         className="btn touch-44"
-        aria-label={t("pianodoc.autore.openAria", { name: x.name })}
+        aria-label={t("docplan.autore.openAria", { name: x.name })}
         onClick={() => setOpen(true)}
         data-testid="documento-cambia-autore"
       >
-        {t("pianodoc.autore.open")}
+        {t("docplan.autore.open")}
       </button>
     );
   return (
     <form
       className="flex basis-full flex-col gap-2 border-l-2 border-accent pl-2.5"
-      aria-label={t("pianodoc.autore.title", { name: x.name })}
+      aria-label={t("docplan.autore.title", { name: x.name })}
       onSubmit={(e) => {
         e.preventDefault();
         if (value) save.mutate();
       }}
     >
-      <span className="text-[12.5px] font-semibold">{t("pianodoc.autore.title", { name: x.name })}</span>
-      <div role="radiogroup" aria-label={t("ruoli.kind")} className="flex gap-3 text-[12.5px]">
+      <span className="text-[12.5px] font-semibold">{t("docplan.autore.title", { name: x.name })}</span>
+      <div role="radiogroup" aria-label={t("roles.kind")} className="flex gap-3 text-[12.5px]">
         {(["member", "group"] as const).map((k) => (
           <label key={k} className="flex min-h-[44px] items-center gap-1.5 md:min-h-0">
             <input
@@ -231,7 +231,7 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
                 setValue("");
               }}
             />
-            {k === "member" ? t("ruoli.person") : t("ruoli.group")}
+            {k === "member" ? t("roles.person") : t("roles.group")}
           </label>
         ))}
       </div>
@@ -240,16 +240,16 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
         value={value}
         autoFocus
         className="field w-full sm:w-72"
-        aria-label={t(kind === "group" ? "pianodoc.autore.pickGroup" : "pianodoc.autore.pickPerson")}
+        aria-label={t(kind === "group" ? "docplan.autore.pickGroup" : "docplan.autore.pickPerson")}
         onChange={setValue}
       />
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={!value || save.isPending}>
-          {t("pianodoc.autore.save")}
+          {t("docplan.autore.save")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("progetti.governo.confirm.cancel")}
+          {t("projects.governo.confirm.cancel")}
         </button>
       </div>
     </form>
@@ -260,11 +260,11 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
 function Due({ x, end }: { x: PlanItem; end: string | null }) {
   const t = useT();
   if (x.status === "cancelled" || x.status === "accepted" || !x.phase_id) return null;
-  if (!end) return <span className="text-[12px] text-muted">{t("pianodoc.scheda.dueNone")}</span>;
+  if (!end) return <span className="text-[12px] text-muted">{t("docplan.scheda.dueNone")}</span>;
   const late = end < new Date().toISOString().slice(0, 10);
   return (
     <span className={`text-[12px] ${late ? "font-semibold text-flag" : "text-muted"}`} data-testid="documento-scadenza">
-      {t(late ? "pianodoc.scheda.dueLate" : "pianodoc.scheda.due", { date: date(end) })}
+      {t(late ? "docplan.scheda.dueLate" : "docplan.scheda.due", { date: date(end) })}
     </span>
   );
 }

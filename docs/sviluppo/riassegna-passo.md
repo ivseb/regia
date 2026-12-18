@@ -57,9 +57,9 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
   di persona `EntitySelect kind="member"` senza i richiedenti, motivazione e frasi su cosa succede) e
   `ReassignedNote` (riga «Riassegnato da … a … il … (chi): «motivo»»). Li usa `StepRow` in `ElementSections.tsx`.
 - Chiamata in `web/src/reassignApi.ts`; campi del passo nel tipo `Step` di `web/src/api.ts`.
-- Testi: area `riassegna` (`web/src/i18n/{it,en}/riassegna.ts`), voce della storia
-  `lavoro.elementsections.h.approvalReassigned` (`i18n/{it,en}/lavoro/riassegna.ts`), etichetta dell'audit
-  `configurazione.audit.action.approval.step.reassign` (`configurazione-riassegna.ts`, `AuditLog.tsx`).
+- Testi: area `riassegna` (`web/src/i18n/{it,en}/reassign.ts`), voce della storia
+  `work.elementsections.h.approvalReassigned` (`i18n/{it,en}/work/reassign.ts`), etichetta dell'audit
+  `settings.audit.action.approval.step.reassign` (`settings-reassign-audit.ts`, `AuditLog.tsx`).
 
 ## Test
 

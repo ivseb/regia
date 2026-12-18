@@ -49,15 +49,15 @@ export function InstallationsList() {
           <input
             className="field py-1.5"
             type="search"
-            placeholder={tr("ambienti.elenco.cerca")}
+            placeholder={tr("environments.elenco.cerca")}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
         </label>
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
-          <span className="label text-muted">{tr("ambienti.installazioni.ambiente")}</span>
+          <span className="label text-muted">{tr("environments.installazioni.ambiente")}</span>
           <Select className="field py-1.5" value={environment} onChange={(e) => setEnvironment(e.target.value)}>
-            <option value="">{tr("ambienti.elenco.tutti_ambienti")}</option>
+            <option value="">{tr("environments.elenco.tutti_ambienti")}</option>
             {(d?.envs ?? []).map((e) => (
               <option key={e} value={e}>
                 {e}
@@ -66,9 +66,9 @@ export function InstallationsList() {
           </Select>
         </label>
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
-          <span className="label text-muted">{tr("ambienti.installazioni.esposizione")}</span>
+          <span className="label text-muted">{tr("environments.installazioni.esposizione")}</span>
           <Select className="field py-1.5" value={exposure} onChange={(e) => setExposure(e.target.value)}>
-            <option value="">{tr("ambienti.elenco.tutte_esposizioni")}</option>
+            <option value="">{tr("environments.elenco.tutte_esposizioni")}</option>
             {ESPOSIZIONI.map((e) => (
               <option key={e} value={e || "none"}>
                 {esposizioneText(e)}
@@ -91,7 +91,7 @@ export function InstallationsList() {
         <FiltroOrigine origine={origine} setOrigine={setOrigine} className="flex-[1_1_170px]" />
         <label className="flex min-h-[36px] items-center gap-2 text-[13px]">
           <input type="checkbox" className="size-4" checked={retired} onChange={(e) => setRetired(e.target.checked)} />
-          {tr("ambienti.elenco.anche_dismesse")}
+          {tr("environments.elenco.anche_dismesse")}
         </label>
       </section>
 
@@ -99,38 +99,38 @@ export function InstallationsList() {
       {list.isPending && <Loading className="m-0 text-muted" rows={4} />}
       {d && d.items.length === 0 && (
         <p className="m-0 max-w-2xl text-muted">
-          {filtered ? tr("ambienti.elenco.vuoto_filtri") : tr("ambienti.elenco.vuoto")}
+          {filtered ? tr("environments.elenco.vuoto_filtri") : tr("environments.elenco.vuoto")}
         </p>
       )}
       {d && d.items.length > 0 && (
         <div className={`flex min-w-0 flex-col gap-2 ${list.isPlaceholderData ? "opacity-60" : ""}`}>
           <p className="m-0 text-[12.5px] text-muted" role="status">
             {d.truncated
-              ? tr("ambienti.elenco.troncato", { n: d.items.length })
-              : tr("ambienti.elenco.conteggio", { count: d.items.length })}
+              ? tr("environments.elenco.troncato", { n: d.items.length })
+              : tr("environments.elenco.conteggio", { count: d.items.length })}
           </p>
           {/* Stretta: ogni riga diventa un blocco, senza scorrere di lato. */}
           <table className="w-full border-collapse text-[13.5px] max-md:block">
             <thead className="max-md:hidden">
               <tr className="label h-9 text-left">
                 <th scope="col" className="border-b-2 border-rule pr-3">
-                  {tr("ambienti.elenco.applicazione")}
+                  {tr("environments.elenco.applicazione")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("ambienti.installazioni.ambiente")}
+                  {tr("environments.installazioni.ambiente")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("ambienti.elenco.versione")}
+                  {tr("environments.elenco.versione")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("ambienti.installazioni.indirizzo")}
+                  {tr("environments.installazioni.indirizzo")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("ambienti.installazioni.esposizione")}
+                  {tr("environments.installazioni.esposizione")}
                 </th>
                 {d.can_manage && (
                   <th scope="col" className="border-b-2 border-rule pl-3">
-                    <span className="sr-only">{tr("ambienti.elenco.azioni")}</span>
+                    <span className="sr-only">{tr("environments.elenco.azioni")}</span>
                   </th>
                 )}
               </tr>
@@ -184,7 +184,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
             <EtichettaTerzeParti origin={i.application_origin} />
           </span>
           {!i.application_ref ? (
-            <span className="block text-[12px] text-muted">{tr("ambienti.elenco.senza_applicazione")}</span>
+            <span className="block text-[12px] text-muted">{tr("environments.elenco.senza_applicazione")}</span>
           ) : (
             i.service !== name && <span className="block text-[12px] break-all text-muted">{i.service}</span>
           )}
@@ -194,9 +194,9 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
           {i.ignored && (
             <span
               className="ml-2 border border-hair px-1 text-[11px] whitespace-nowrap text-muted"
-              title={tr("ambienti.installazioni.ignorato_title")}
+              title={tr("environments.installazioni.ignorato_title")}
             >
-              {tr("ambienti.installazioni.ignorato")}
+              {tr("environments.installazioni.ignorato")}
             </span>
           )}
         </td>
@@ -204,8 +204,8 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
           <span className="font-mono break-all tabular">{i.version}</span>
           <span className="block text-[12px] text-muted tabular max-md:ml-2 max-md:inline">
             {retired
-              ? tr("ambienti.elenco.fino_al", { day: day(i.retired_at!) })
-              : tr("ambienti.elenco.dal", { day: day(i.since) })}
+              ? tr("environments.elenco.fino_al", { day: day(i.retired_at!) })
+              : tr("environments.elenco.dal", { day: day(i.since) })}
           </span>
         </td>
         <td className={CELLA}>
@@ -214,11 +214,11 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
               {i.url}
             </a>
           ) : (
-            <span className="text-muted">{tr("ambienti.installazioni.senza_indirizzo")}</span>
+            <span className="text-muted">{tr("environments.installazioni.senza_indirizzo")}</span>
           )}
         </td>
         <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>
-          <span className="md:hidden">{tr("ambienti.installazioni.esposizione")}: </span>
+          <span className="md:hidden">{tr("environments.installazioni.esposizione")}: </span>
           {esposizioneText(i.exposure)}
         </td>
         {canManage && (
@@ -227,10 +227,10 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
               <button
                 type="button"
                 className="btn py-1 text-[12.5px]"
-                aria-label={tr("ambienti.elenco.modifica_nome", { service: i.service, environment: i.environment })}
+                aria-label={tr("environments.elenco.modifica_nome", { service: i.service, environment: i.environment })}
                 onClick={() => setEditing(true)}
               >
-                {tr("ambienti.installazioni.modifica")}
+                {tr("environments.installazioni.modifica")}
               </button>
             )}
           </td>

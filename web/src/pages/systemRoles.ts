@@ -13,5 +13,5 @@ export function isMachineRole(r: { key: string | null }): boolean {
 
 /** La riga che dice a cosa serve il ruolo: quella di sistema tradotta, altrimenti la descrizione del ruolo. */
 export function roleDescription(r: { key: string | null; description: string }): string {
-  return (r.key ? lookup(`ondata2.b.ruoli.desc.${r.key}`) : undefined) ?? r.description ?? "";
+  return (r.key ? lookup(`roles.guide.desc.${r.key}`) : undefined) ?? r.description ?? "";
 }

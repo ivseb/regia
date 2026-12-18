@@ -37,22 +37,22 @@ export function FlowHealth() {
   if (!admin || !q.data || !selected) return <ErrorNote error={q.error} />;
   return (
     <section className="flex flex-col gap-3 border border-hair p-4" data-testid="cve-profile">
-      <SectionTitle>{t("adozione.reception")}</SectionTitle>
-      <div>{t("adozione.impact", { services: q.data.services, open: q.data.open, unowned: q.data.unowned })}</div>
+      <SectionTitle>{t("adoption.reception")}</SectionTitle>
+      <div>{t("adoption.impact", { services: q.data.services, open: q.data.open, unowned: q.data.unowned })}</div>
       {q.data.gaps.map((gap) => (
         <Recovery key={gap.id} gap={gap} />
       ))}
       <RecoveryHistory />
       <details>
         <summary className="cursor-pointer font-semibold">
-          {t("adozione.pilot")} ·{" "}
-          {t(selected.scope === "off" ? "adozione.off" : selected.scope === "all" ? "adozione.all" : "adozione.group")}
+          {t("adoption.pilot")} ·{" "}
+          {t(selected.scope === "off" ? "adoption.off" : selected.scope === "all" ? "adoption.all" : "adoption.group")}
         </summary>
         <div className="mt-3 grid gap-3">
-          <p className="m-0">{t("adozione.intro")}</p>
+          <p className="m-0">{t("adoption.intro")}</p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-0 flex-col gap-1">
-              {t("adozione.scope")}
+              {t("adoption.scope")}
               <Select
                 className="field"
                 disabled={save.isPending}
@@ -62,21 +62,21 @@ export function FlowHealth() {
                   save.reset();
                 }}
               >
-                <option value="off">{t("adozione.off")}</option>
-                <option value="group">{t("adozione.group")}</option>
-                <option value="all">{t("adozione.all")}</option>
+                <option value="off">{t("adoption.off")}</option>
+                <option value="group">{t("adoption.group")}</option>
+                <option value="all">{t("adoption.all")}</option>
               </Select>
             </label>
             {selected.scope === "group" && (
               <label className="flex min-w-0 flex-col gap-1">
-                {t("adozione.group")}
+                {t("adoption.group")}
                 <Select
                   className="field"
                   disabled={save.isPending}
                   value={selected.group_id}
                   onChange={(e) => setDraft({ ...selected, group_id: e.target.value })}
                 >
-                  <option value="">{t("adozione.choose")}</option>
+                  <option value="">{t("adoption.choose")}</option>
                   {(groups.data?.items ?? [])
                     .filter((g) => !g.system)
                     .map((g) => (
@@ -90,8 +90,8 @@ export function FlowHealth() {
           </div>
           {selected.scope !== "off" && (
             <fieldset className="m-0 min-w-0 border-0 p-0" data-testid="profile-features">
-              <legend className="font-semibold">{t("adozione.chooseFeatures")}</legend>
-              <p className="my-1 text-[13px] text-muted">{t("adozione.featureExplanation")}</p>
+              <legend className="font-semibold">{t("adoption.chooseFeatures")}</legend>
+              <p className="my-1 text-[13px] text-muted">{t("adoption.featureExplanation")}</p>
               <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
                 {cveChoices.map((key) => {
                   const chosen = selected.features ?? ["inventory"];
@@ -115,7 +115,7 @@ export function FlowHealth() {
                           save.reset();
                         }}
                       />
-                      {t(`adozione.feature.${key}`)}
+                      {t(`adoption.feature.${key}`)}
                     </label>
                   );
                 })}
@@ -127,11 +127,11 @@ export function FlowHealth() {
             disabled={!draft || save.isPending || (selected.scope === "group" && !selected.group_id)}
             onClick={() => save.mutate(selected)}
           >
-            {t("adozione.apply")}
+            {t("adoption.apply")}
           </button>
           {!draft && save.isSuccess && (
             <span role="status" className="text-ok">
-              {t("adozione.saved")}
+              {t("adoption.saved")}
             </span>
           )}
           <ErrorNote error={save.error ?? groups.error} />

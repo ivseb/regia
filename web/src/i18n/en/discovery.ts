@@ -1,4 +1,6 @@
+// Traduzione inglese di it/discovery.ts: le note sui testi stanno lì.
 import type { Source } from "../types";
+
 export default {
   "discovery.partialWork": "Showing a selection of matches. You can narrow the search.",
   "discovery.repoAuto": "Automatic · related repositories",

@@ -11,10 +11,10 @@ export function OrganizationSuspended({ names }: { names: string[] }) {
       aria-labelledby="org-sospesa-titolo"
     >
       <h1 id="org-sospesa-titolo" className="m-0 text-[22px] font-bold">
-        {t("organizzazioni.sospesa.title")}
+        {t("organizations.sospesa.title")}
       </h1>
       <p className="m-0 [overflow-wrap:anywhere]">
-        {t("organizzazioni.sospesa.testo", {
+        {t("organizations.sospesa.testo", {
           count: names.length,
           name: names.length === 1 ? names[0] : names.map((n) => `«${n}»`).join(", "),
         })}

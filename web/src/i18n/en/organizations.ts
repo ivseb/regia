@@ -1,0 +1,84 @@
+// Traduzione inglese di it/organizations.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/organizations";
+
+export default {
+  "organizations.path": "platform / organizations",
+  "organizations.title": "Organizations",
+  "organizations.gestisci": "Manage organizations",
+  "organizations.riservato": "This page is only for the instance's super administrator.",
+  "organizations.intro":
+    "An organization is a separate space with its own people, data and settings: nothing in one is visible in the others. When you create one you become its administrator with your own account.",
+  "organizations.entra": "Enter",
+
+  "organizations.nuova.title": "New organization",
+  "organizations.nuova.nome": "Name",
+  "organizations.nuova.slug": "Identifier",
+  "organizations.nuova.slugHelp":
+    "Lowercase letters, digits and hyphens (2 to 63 characters). It cannot be changed later.",
+  "organizations.nuova.lingua": "Language",
+  "organizations.nuova.linguaHelp": "The language of the starting names of types, phases, roles and processes.",
+  "organizations.nuova.valuta": "Base currency",
+  "organizations.nuova.altroAdmin": "Another administrator (optional)",
+  "organizations.nuova.altroAdminHelp": "If you write an address, that person is invited as an administrator.",
+  "organizations.nuova.crea": "Create organization",
+  "organizations.nuova.creando": "Creating…",
+
+  "organizations.fatto.title": "“{name}” is ready",
+  "organizations.fatto.testo":
+    "You are already an administrator: enter to get started. We take you to “Start here”, where you can also pick a starting template for your type of company.",
+  "organizations.fatto.altra": "Create another organization",
+
+  "organizations.persone.title": "How to bring people in",
+  "organizations.persone.passo1": "Enter the organization with “Enter”.",
+  "organizations.persone.passo2": "Open Configuration → People and access.",
+  "organizations.persone.passo3":
+    "Press “Add person”, choose “Invite”, write the email and the role: the person receives a link to sign in.",
+  "organizations.persone.nota":
+    "Anyone who already has an account on this instance keeps it: with the same email they also join the new organization and switch between them from the menu at the top.",
+  "organizations.persone.vai": "Enter and open People and access",
+
+  "organizations.invito.inviato": "Invitation emailed to {email}.",
+  "organizations.invito.copia":
+    "Invitation ready for {email}: this instance does not send email, so copy the link and hand it over yourself.",
+  "organizations.invito.link": "Invitation link",
+  "organizations.invito.errore":
+    "The organization was created, but inviting the other administrator failed: you can retry from People and access.",
+
+  "organizations.elenco.title": "Organizations on this instance",
+  "organizations.elenco.persone": { one: "{count} person", other: "{count} people" },
+  "organizations.elenco.attiva": "You are here",
+  "organizations.stato.attiva": "Active",
+  "organizations.stato.sospesa": "Suspended",
+  "organizations.stato.etichetta": "Status",
+  "organizations.rinomina": "Rename",
+  "organizations.rinomina.nome": "Name of the organization {name}",
+  "organizations.rinomina.salva": "Save",
+  "organizations.rinomina.annulla": "Cancel",
+  "organizations.sospendi": "Suspend",
+  "organizations.sospendi.sicuro": "Yes, suspend",
+  "organizations.sospendi.effetto":
+    "Members will not be able to enter until you reactivate it. The data stays: nothing is deleted.",
+  "organizations.sospendi.stessa": "You can't suspend the organization you are working in: enter another one.",
+  "organizations.riattiva": "Reactivate",
+  "organizations.altrove": '{key} is in your other organization "{name}", not in this one.',
+  "organizations.vaiA": 'Go to "{name}"',
+  "organizations.conDaFare": {
+    zero: "{name} · nothing to do",
+    one: "{name} · {count} to do",
+    other: "{name} · {count} to do",
+  },
+  "organizations.sospesaTra": "{name} (suspended)",
+
+  "organizations.sospesa.title": "Organization suspended",
+  "organizations.sospesa.testo": {
+    one: "The organization “{name}” is suspended. Contact the instance administrator.",
+    other: "The organizations {name} are suspended. Contact the instance administrator.",
+  },
+
+  "organizations.elenco.nonMembro": "You are not a member",
+  "organizations.entraDUfficio": "Enter as administrator",
+  "organizations.dUfficio.effetto":
+    "Entering makes you a member with the administrator role: you will appear in People and access and in the organization's audit log.",
+  "organizations.altre": "Others (you join as administrator)",
+} satisfies Translation<typeof it>;

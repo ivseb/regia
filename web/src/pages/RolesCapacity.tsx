@@ -64,7 +64,7 @@ export function RuoloCapacita({
   return (
     <form
       className="flex flex-col gap-4 border-l border-hair py-1 pl-4"
-      aria-label={t("ruoli.titolo")}
+      aria-label={t("roles.titolo")}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -72,8 +72,8 @@ export function RuoloCapacita({
     >
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
-          {t("ruoli.titolo")}
-          <Aiuto label={t("ruoli.aiuto.apri")}>{t("ruoli.aiuto.testo")}</Aiuto>
+          {t("roles.titolo")}
+          <Aiuto label={t("roles.aiuto.apri")}>{t("roles.aiuto.testo")}</Aiuto>
         </legend>
         {CAPS.map((c) => (
           <label key={c} className="flex items-start gap-2">
@@ -87,35 +87,35 @@ export function RuoloCapacita({
               }}
             />
             <span>
-              {t(`ruoli.cap.${c}`)}
-              <span className="block text-[12px] text-muted">{t(`ruoli.cap.${c}.aiuto`)}</span>
+              {t(`roles.cap.${c}`)}
+              <span className="block text-[12px] text-muted">{t(`roles.cap.${c}.aiuto`)}</span>
             </span>
           </label>
         ))}
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
-          {t("ruoli.nomina.titolo")}
-          <Aiuto label={t("ruoli.aiuto.apri")}>{t("ruoli.nomina.aiuto")}</Aiuto>
+          {t("roles.nomina.titolo")}
+          <Aiuto label={t("roles.aiuto.apri")}>{t("roles.nomina.aiuto")}</Aiuto>
         </legend>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={by.includes("team_lead")} onChange={() => toggleBy("team_lead")} />
-          {t("ruoli.nomina.team")}
+          {t("roles.nomina.team")}
         </label>
         {kinds.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[12px] text-muted">{t("ruoli.nomina.organi")}</span>
+            <span className="text-[12px] text-muted">{t("roles.nomina.organi")}</span>
             {kinds.map((k) => (
               <label key={k} className="flex items-center gap-2">
                 <input type="checkbox" checked={by.includes(`body:${k}`)} onChange={() => toggleBy(`body:${k}`)} />
-                {t("ruoli.nomina.organo", { kind: k })}
+                {t("roles.nomina.organo", { kind: k })}
               </label>
             ))}
           </div>
         )}
         {others.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[12px] text-muted">{t("ruoli.nomina.ruoli")}</span>
+            <span className="text-[12px] text-muted">{t("roles.nomina.ruoli")}</span>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
               {others.map((r) => (
                 <label key={r.key} className="flex items-center gap-2">
@@ -128,12 +128,12 @@ export function RuoloCapacita({
         )}
         <label className="flex max-w-[360px] flex-col gap-1.5">
           <span className="text-[12px] text-muted">
-            {t("ruoli.nomina.fase")} · {t("ruoli.nomina.fase.aiuto")}
+            {t("roles.nomina.fase")} · {t("roles.nomina.fase.aiuto")}
           </span>
           <input
             className="field"
             maxLength={80}
-            placeholder={t("ruoli.nomina.fase.segnaposto")}
+            placeholder={t("roles.nomina.fase.segnaposto")}
             value={caps.appoint_by ?? ""}
             onChange={(e) => {
               setDone(false);
@@ -144,11 +144,11 @@ export function RuoloCapacita({
       </fieldset>
       <div className="flex items-center gap-3">
         <button className="btn btn-primary py-1.5" disabled={save.isPending}>
-          {t("ruoli.salva")}
+          {t("roles.salva")}
         </button>
         {done && !save.isPending && (
           <span role="status" className="text-[12.5px] text-muted">
-            {t("ruoli.salvato")}
+            {t("roles.salvato")}
           </span>
         )}
       </div>

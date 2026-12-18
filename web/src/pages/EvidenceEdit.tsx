@@ -57,7 +57,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       }}
     >
       {expired && (
-        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("gestibile.evidenza.scaduta_testo")}</p>
+        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("manageable.evidenza.scaduta_testo")}</p>
       )}
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.titolo")}</span>
@@ -90,7 +90,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       )}
       {e.kind === "knowledge_page" && (
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("selettori.evidenza.pagina")}</span>
+          <span className="label text-muted">{tr("selectors.evidenza.pagina")}</span>
           <EntitySelect
             kind="element"
             types={["page"]}
@@ -99,7 +99,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
             value={page}
             onChange={setPage}
             hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined}
-            placeholder={e.page_restricted ? tr("progetti.restricted") : tr("selettori.evidenza.cercaPagina")}
+            placeholder={e.page_restricted ? tr("projects.restricted") : tr("selectors.evidenza.cercaPagina")}
           />
         </label>
       )}
@@ -130,14 +130,14 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       </label>
       {scope !== "tenant" ? (
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{tr(`selettori.evidenza.perimetro.${scope}` as Key)}</span>
+          <span className="label text-muted">{tr(`selectors.evidenza.perimetro.${scope}` as Key)}</span>
           <ScopeTargetSelect scope={scope} value={target} onChange={setTarget} />
         </label>
       ) : (
         <span />
       )}
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("gestibile.evidenza.valida_dal")}</span>
+        <span className="label text-muted">{tr("manageable.evidenza.valida_dal")}</span>
         <input className="field" type="date" value={from} onChange={(ev) => setFrom(ev.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
@@ -147,7 +147,7 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       <ErrorNote error={m.error} />
       <div className="flex flex-wrap gap-2 md:col-span-2">
         <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>
-          {expired ? tr("gestibile.evidenza.salva_bozza") : tr("gestibile.salva")}
+          {expired ? tr("manageable.evidenza.salva_bozza") : tr("manageable.salva")}
         </button>
         <button type="button" className="btn touch-44" onClick={onClose}>
           {tr("governance.compliance.annulla")}

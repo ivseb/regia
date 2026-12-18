@@ -1,0 +1,13 @@
+// Testi dei gruppi di chiavi «sandbox.block.».
+import type { Source } from "../types";
+
+export default {
+  // Ambiente di prova: blocchi per fase nel confronto (Sandbox.tsx, sandbox_diff.go).
+  "sandbox.block.blocco": "Blocco per fase: {name}",
+  "sandbox.block.finoA": "modificabile fino a {phase}",
+  "sandbox.block.maiBloccato": "sempre modificabile",
+  "sandbox.block.modo.configured": "configurati da chi amministra il processo",
+  "sandbox.block.modo.proposed": "proposti, da accettare",
+  "sandbox.block.modo.dismissed": "proposta scartata",
+  "sandbox.block.modo.default": "quelli del processo di partenza",
+} satisfies Source;

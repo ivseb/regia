@@ -84,16 +84,16 @@ export function quando(iso: string | null | undefined): string {
   const mezzanotte = new Date();
   mezzanotte.setHours(0, 0, 0, 0);
   const t = new Date(iso).getTime();
-  if (t >= mezzanotte.getTime() && t < mezzanotte.getTime() + 86_400_000) return tr("pannelli.oggi");
-  if (t >= mezzanotte.getTime() - 86_400_000 && t < mezzanotte.getTime()) return tr("pannelli.ieri");
+  if (t >= mezzanotte.getTime() && t < mezzanotte.getTime() + 86_400_000) return tr("panels.oggi");
+  if (t >= mezzanotte.getTime() - 86_400_000 && t < mezzanotte.getTime()) return tr("panels.ieri");
   return giorno(iso);
 }
 
 /** «1 critica, 4 alte» a parole; vuoto se non ce ne sono. */
 export function gravi(critical: number, high: number): string {
   return [
-    critical > 0 ? tr("ambienti.matrice.critiche", { count: critical }) : "",
-    high > 0 ? tr("ambienti.matrice.alte", { count: high }) : "",
+    critical > 0 ? tr("environments.matrice.critiche", { count: critical }) : "",
+    high > 0 ? tr("environments.matrice.alte", { count: high }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -105,13 +105,13 @@ export function Gravi({ analyzed, critical, high }: { analyzed: boolean; critica
     return (
       <span
         className="font-semibold text-flag"
-        title={tr("ambienti.matrice.mai_analizzata_title")}
+        title={tr("environments.matrice.mai_analizzata_title")}
         data-testid="mai-analizzata"
       >
-        {tr("pannelli.mai_analizzata")}
+        {tr("panels.mai_analizzata")}
       </span>
     );
-  if (critical + high === 0) return <span className="text-ok">{tr("pannelli.nessuna_grave")}</span>;
+  if (critical + high === 0) return <span className="text-ok">{tr("panels.nessuna_grave")}</span>;
   return <span className={`font-semibold ${critical > 0 ? "text-danger" : "text-flag"}`}>{gravi(critical, high)}</span>;
 }
 
@@ -190,15 +190,15 @@ export function Scelta<T extends string>({
 // Azioni
 
 const CHE_COSA: Record<OpKind, Key[]> = {
-  rescan: ["pannelli.az.rescan.1", "pannelli.az.rescan.2"],
-  prepare_fix: ["pannelli.az.prepare_fix.1", "pannelli.az.prepare_fix.2"],
-  renovate: ["pannelli.az.renovate.1", "pannelli.az.renovate.2"],
-  rerun: ["pannelli.az.rerun.1", "pannelli.az.rerun.2"],
-  rebuild_image: ["pannelli.az.rebuild_image.1", "pannelli.az.rebuild_image.2", "pannelli.az.rebuild_image.3"],
-  close_update: ["pannelli.az.close_update.1"],
-  merge_update: ["pannelli.az.merge_update.1", "pannelli.az.merge_update.2"],
-  prepare_release: ["pannelli.az.prepare_release.1", "pannelli.az.prepare_release.2"],
-  remove_environment: ["pannelli.az.remove_environment.1", "pannelli.az.remove_environment.2"],
+  rescan: ["panels.az.rescan.1", "panels.az.rescan.2"],
+  prepare_fix: ["panels.az.prepare_fix.1", "panels.az.prepare_fix.2"],
+  renovate: ["panels.az.renovate.1", "panels.az.renovate.2"],
+  rerun: ["panels.az.rerun.1", "panels.az.rerun.2"],
+  rebuild_image: ["panels.az.rebuild_image.1", "panels.az.rebuild_image.2", "panels.az.rebuild_image.3"],
+  close_update: ["panels.az.close_update.1"],
+  merge_update: ["panels.az.merge_update.1", "panels.az.merge_update.2"],
+  prepare_release: ["panels.az.prepare_release.1", "panels.az.prepare_release.2"],
+  remove_environment: ["panels.az.remove_environment.1", "panels.az.remove_environment.2"],
 };
 
 /** Le azioni che chi guarda può avviare adesso, per servizio. Una sola chiamata per pagina. */
@@ -245,10 +245,10 @@ export function Azione({
       <span role="status" className="text-[13.5px]">
         {tr(
           m.data.status === "rejected" || m.data.status === "blocked"
-            ? "pannelli.az.fermata"
+            ? "panels.az.fermata"
             : m.data.deduplicated
-              ? "pannelli.az.gia"
-              : "pannelli.az.avviata",
+              ? "panels.az.gia"
+              : "panels.az.avviata",
         )}{" "}
         <Link
           to="/devsecops/vulnerabilita"
@@ -261,7 +261,7 @@ export function Azione({
     );
   }
   if (!pronta(r.service, r.kind)) return url ? <Apri url={url} label={urlLabel} /> : <>{altrimenti}</>;
-  const nome = label ?? tr(`pannelli.az.${r.kind}`);
+  const nome = label ?? tr(`panels.az.${r.kind}`);
   return (
     <>
       <button
@@ -288,10 +288,10 @@ export function Azione({
             </ul>
             {r.branch && (
               <p className="m-0 text-muted">
-                {tr("pannelli.az.ramo")} <Mono>{r.branch}</Mono>
+                {tr("panels.az.ramo")} <Mono>{r.branch}</Mono>
               </p>
             )}
-            <p className="m-0 text-muted">{tr("pannelli.az.registrata")}</p>
+            <p className="m-0 text-muted">{tr("panels.az.registrata")}</p>
             <ErrorNote error={m.error} />
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" disabled={m.isPending} data-testid="azione-conferma">
@@ -312,7 +312,7 @@ export function Azione({
 export function Apri({ url, label }: { url: string; label?: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer" className="btn py-1.5 no-underline">
-      {label ?? tr("pannelli.apri_repository")}
+      {label ?? tr("panels.apri_repository")}
     </a>
   );
 }

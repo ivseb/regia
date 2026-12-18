@@ -121,7 +121,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? t("budgetDecisione.hide") : t("budgetDecisione.show")}
+        {open ? t("budgetDecision.hide") : t("budgetDecision.show")}
       </button>
       {open && q.isPending && <Loading className="text-muted" />}
       {open && q.error && <ErrorNote error={q.error} />}
@@ -129,15 +129,15 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
         <div className="flex flex-col gap-2 text-[13px]">
           <table className="w-full border-collapse">
             <caption className="sr-only">
-              {t("budgetDecisione.caption", { version: versionLabel(q.data.budget.version, q.data.budget.kind) })}
+              {t("budgetDecision.caption", { version: versionLabel(q.data.budget.version, q.data.budget.kind) })}
             </caption>
             <thead>
               <tr className="text-left text-[12px] text-muted">
-                <th className="border-b border-hair py-1 font-normal">{t("budgetDecisione.category")}</th>
+                <th className="border-b border-hair py-1 font-normal">{t("budgetDecision.category")}</th>
                 <th className="hidden border-b border-hair py-1 font-normal sm:table-cell">
-                  {t("budgetDecisione.period")}
+                  {t("budgetDecision.period")}
                 </th>
-                <th className="border-b border-hair py-1 text-right font-normal">{t("budgetDecisione.amount")}</th>
+                <th className="border-b border-hair py-1 text-right font-normal">{t("budgetDecision.amount")}</th>
               </tr>
             </thead>
             <tbody>
@@ -154,7 +154,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
                 </tr>
               ))}
               <tr>
-                <td className="py-1 font-semibold">{t("budgetDecisione.total")}</td>
+                <td className="py-1 font-semibold">{t("budgetDecision.total")}</td>
                 <td className="hidden sm:table-cell" />
                 <td className="py-1 text-right font-semibold tabular">{moneyExact(q.data.budget.total_cents)}</td>
               </tr>
@@ -163,19 +163,19 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">
-                {t("budgetDecisione.vsPrevious", {
+                {t("budgetDecision.vsPrevious", {
                   version: versionLabel(q.data.previous.version, q.data.previous.kind),
                   before: moneyExact(q.data.previous.total_cents),
                   after: moneyExact(q.data.budget.total_cents),
                 })}
               </span>
               {q.data.changes.length === 0 ? (
-                <span className="text-muted">{t("budgetDecisione.noChanges")}</span>
+                <span className="text-muted">{t("budgetDecision.noChanges")}</span>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {q.data.changes.map((c) => (
                     <li key={c.category}>
-                      {t("budgetDecisione.change", {
+                      {t("budgetDecision.change", {
                         category: c.category,
                         before: moneyExact(c.before_cents),
                         after: moneyExact(c.after_cents),
@@ -186,10 +186,10 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
               )}
             </div>
           ) : (
-            <span className="text-muted">{t("budgetDecisione.first")}</span>
+            <span className="text-muted">{t("budgetDecision.first")}</span>
           )}
           {q.data.budget.note && (
-            <p className="m-0 text-muted">{t("budgetDecisione.note", { note: q.data.budget.note })}</p>
+            <p className="m-0 text-muted">{t("budgetDecision.note", { note: q.data.budget.note })}</p>
           )}
           {q.data.can_set_amount && (
             <ImportoApprovato

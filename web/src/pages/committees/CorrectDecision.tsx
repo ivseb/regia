@@ -20,11 +20,11 @@ import {
 import { ConditionsInput, emptyCondition } from "./ConditionsInput";
 
 export const OUTCOME_KEYS: Record<string, Key> = {
-  approved: "lavoro.governance.outcome.approved",
-  approved_with_conditions: "lavoro.governance.outcome.approved_with_conditions",
-  rejected: "lavoro.governance.outcome.rejected",
-  deferred: "lavoro.governance.outcome.deferred",
-  informational: "lavoro.governance.outcome.informational",
+  approved: "work.governance.outcome.approved",
+  approved_with_conditions: "work.governance.outcome.approved_with_conditions",
+  rejected: "work.governance.outcome.rejected",
+  deferred: "work.governance.outcome.deferred",
+  informational: "work.governance.outcome.informational",
 };
 
 /** L'ultima rettifica dopo il verbale, se c'è: è la decisione in vigore. */
@@ -41,24 +41,24 @@ export function CorrezioniStoria({ it }: { it: AgendaItemMore }) {
   return (
     <ul
       className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag py-0.5 pl-2.5 text-[12.5px]"
-      aria-label={t("comitati.correggi.storiaTitolo")}
+      aria-label={t("committees.correggi.storiaTitolo")}
     >
       {list.map((c, i) => (
         <li key={i} className="break-words">
           {t(
             c.kind === "rectification"
-              ? "comitati.correggi.storia.rectification"
-              : "comitati.correggi.storia.correction",
+              ? "committees.correggi.storia.rectification"
+              : "committees.correggi.storia.correction",
             {
               by: c.by ?? "—",
               when: fmtDate(c.at),
-              from: t(OUTCOME_KEYS[c.from_outcome] ?? "lavoro.governance.outcome.approved"),
-              to: t(OUTCOME_KEYS[c.outcome] ?? "lavoro.governance.outcome.approved"),
+              from: t(OUTCOME_KEYS[c.from_outcome] ?? "work.governance.outcome.approved"),
+              to: t(OUTCOME_KEYS[c.outcome] ?? "work.governance.outcome.approved"),
               reason: c.reason,
             },
           )}
           {c.conditions && (
-            <span className="text-muted"> {t("lavoro.governance.conditionsIs", { conditions: c.conditions })}</span>
+            <span className="text-muted"> {t("work.governance.conditionsIs", { conditions: c.conditions })}</span>
           )}
         </li>
       ))}
@@ -110,7 +110,7 @@ export function CorrectDecision({
         className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline"
         onClick={() => setOpen(true)}
       >
-        {rect ? t("comitati.correggi.apriRettifica") : t("comitati.correggi.apri")}
+        {rect ? t("committees.correggi.apriRettifica") : t("committees.correggi.apri")}
       </button>
     );
   }
@@ -123,27 +123,27 @@ export function CorrectDecision({
   return (
     <form
       className="flex flex-col gap-2.5 border-l-2 border-accent pl-3"
-      aria-label={rect ? t("comitati.correggi.apriRettifica") : t("comitati.correggi.apri")}
+      aria-label={rect ? t("committees.correggi.apriRettifica") : t("committees.correggi.apri")}
       onSubmit={(e) => {
         e.preventDefault();
         correct.mutate();
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">
-        {rect ? t("comitati.correggi.aiutoRettifica") : t("comitati.correggi.aiuto")}
+        {rect ? t("committees.correggi.aiutoRettifica") : t("committees.correggi.aiuto")}
       </p>
       <p className="m-0 text-[13px]">
-        {t("comitati.correggi.ora", { outcome: t(OUTCOME_KEYS[current] ?? "lavoro.governance.outcome.approved") })}
+        {t("committees.correggi.ora", { outcome: t(OUTCOME_KEYS[current] ?? "work.governance.outcome.approved") })}
       </p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("comitati.correggi.esito")}</span>
+        <span className="label">{t("committees.correggi.esito")}</span>
         <Select
           className="field w-auto max-w-full"
           value={decision}
           onChange={(e) => setDecision(e.target.value)}
           required
         >
-          <option value="">{t("comitati.correggi.scegli")}</option>
+          <option value="">{t("committees.correggi.scegli")}</option>
           {Object.keys(OUTCOME_KEYS).map((k) => (
             <option key={k} value={k}>
               {t(OUTCOME_KEYS[k])}
@@ -154,7 +154,7 @@ export function CorrectDecision({
       {decision === "approved_with_conditions" && <ConditionsInput value={conditions} onChange={setConditions} />}
       {decision !== "" && (
         <label className="flex flex-col gap-1">
-          <span className="label">{needsNote ? t("lavoro.governance.reason") : t("lavoro.governance.notes")}</span>
+          <span className="label">{needsNote ? t("work.governance.reason") : t("work.governance.notes")}</span>
           <textarea
             className="field min-h-14"
             required={needsNote}
@@ -164,22 +164,22 @@ export function CorrectDecision({
         </label>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("comitati.correggi.perche")}</span>
+        <span className="label">{t("committees.correggi.perche")}</span>
         <textarea
           className="field min-h-14"
           required
           maxLength={2000}
-          placeholder={t("comitati.correggi.perchePh")}
+          placeholder={t("committees.correggi.perchePh")}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={correct.isPending || !ready}>
-          {rect ? t("comitati.correggi.confermaRettifica") : t("comitati.correggi.conferma")}
+          {rect ? t("committees.correggi.confermaRettifica") : t("committees.correggi.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("comitati.correggi.lascia")}
+          {t("committees.correggi.lascia")}
         </button>
       </div>
       <ErrorNote error={correct.error} />

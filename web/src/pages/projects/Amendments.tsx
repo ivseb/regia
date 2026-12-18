@@ -29,14 +29,14 @@ export function RevokeAcceptance({
         disabled={busy}
         onClick={() => setOpen(true)}
       >
-        {t("progetti.rettifiche.revoke.open")}
+        {t("projects.rettifiche.revoke.open")}
       </button>
     );
   }
   return (
     <form
       className="flex w-full flex-col gap-2 border-l-2 border-flag pl-3"
-      aria-label={t("progetti.rettifiche.revoke.open")}
+      aria-label={t("projects.rettifiche.revoke.open")}
       data-testid="annulla-accettazione"
       onSubmit={(e) => {
         e.preventDefault();
@@ -49,7 +49,7 @@ export function RevokeAcceptance({
     >
       <p className="m-0 text-[12.5px]">{help}</p>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("progetti.rettifiche.revoke.reason")}</span>
+        <span className="label">{t("projects.rettifiche.revoke.reason")}</span>
         <input
           className="field"
           maxLength={500}
@@ -61,10 +61,10 @@ export function RevokeAcceptance({
       </label>
       <span className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-danger touch-44" disabled={busy || !note.trim()}>
-          {t("progetti.rettifiche.revoke.confirm")}
+          {t("projects.rettifiche.revoke.confirm")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
-          {t("progetti.rettifiche.revoke.keep")}
+          {t("projects.rettifiche.revoke.keep")}
         </button>
       </span>
     </form>
@@ -76,7 +76,7 @@ export function RevokedLine({ who, when, note }: { who: string | null; when: str
   const t = useT();
   return (
     <span className="text-[12px] font-semibold text-flag" data-testid="accettazione-annullata">
-      {t("progetti.rettifiche.revoke.done", { who: who ?? "—", when: date(when) })}
+      {t("projects.rettifiche.revoke.done", { who: who ?? "—", when: date(when) })}
       {note ? ` · ${note}` : ""}
     </span>
   );
@@ -96,10 +96,10 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
         {done && (
           <span role="status" className="text-[12.5px]" data-testid="invito-esito">
             {!done.invited
-              ? t("progetti.rettifiche.contact.existing")
+              ? t("projects.rettifiche.contact.existing")
               : done.emailed
-                ? t("progetti.rettifiche.contact.emailed")
-                : t("progetti.rettifiche.contact.notEmailed")}
+                ? t("projects.rettifiche.contact.emailed")
+                : t("projects.rettifiche.contact.notEmailed")}
           </span>
         )}
         <button
@@ -111,7 +111,7 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
             setDone(null);
           }}
         >
-          {t("progetti.rettifiche.contact.invite")}
+          {t("projects.rettifiche.contact.invite")}
         </button>
       </span>
     );
@@ -119,7 +119,7 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
   return (
     <form
       className="flex flex-col gap-2 border-l-2 border-rule pl-3"
-      aria-label={t("progetti.rettifiche.contact.invite")}
+      aria-label={t("projects.rettifiche.contact.invite")}
       data-testid="invita-contatto"
       onSubmit={(e) => {
         e.preventDefault();
@@ -134,14 +134,14 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
         });
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{t("progetti.rettifiche.contact.inviteHelp")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("projects.rettifiche.contact.inviteHelp")}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.rettifiche.contact.name")}</span>
+          <span className="label">{t("projects.rettifiche.contact.name")}</span>
           <input className="field" maxLength={120} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.rettifiche.contact.email")}</span>
+          <span className="label">{t("projects.rettifiche.contact.email")}</span>
           <input
             type="email"
             className="field"
@@ -154,10 +154,10 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
       </div>
       <span className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary touch-44" disabled={busy || !emailOk}>
-          {t("progetti.rettifiche.contact.send")}
+          {t("projects.rettifiche.contact.send")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
-          {t("progetti.fornitori.cancel")}
+          {t("projects.fornitori.cancel")}
         </button>
       </span>
     </form>

@@ -36,24 +36,24 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
   const t = useT();
   const cfg = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config });
   const tabs: [RequirementsConfigTab, string][] = [
-    ["cataloghi", t("configurazione.requirements.tabCatalogs")],
-    ["deroghe", t("configurazione.requirements.tabWaivers")],
+    ["cataloghi", t("settings.requirements.tabCatalogs")],
+    ["deroghe", t("settings.requirements.tabWaivers")],
   ];
   return (
     <>
       <PageHeader
-        path={t("configurazione.path.requirements")}
-        title={t("configurazione.requirements.requisiti")}
+        path={t("settings.path.requirements")}
+        title={t("settings.requirements.requisiti")}
         actions={
           <a className="btn no-underline" href={requirementsApi.exportUrl()} download="requirements.json">
-            {t("configurazione.common.esportaJson")}
+            {t("settings.common.esportaJson")}
           </a>
         }
       />
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("configurazione.common.sezioni")}
+          aria-label={t("settings.common.sezioni")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {tabs.map(([k, l]) => (
@@ -118,9 +118,9 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
     <div className="flex flex-col gap-5">
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         <Trans
-          k="configurazione.requirements.catalogIntro"
+          k="settings.requirements.catalogIntro"
           slots={{
-            example: <span className="font-mono">{t("configurazione.requirements.criticitaAltaCritica")}</span>,
+            example: <span className="font-mono">{t("settings.requirements.criticitaAltaCritica")}</span>,
           }}
         />
       </p>
@@ -134,11 +134,11 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
           >
             <span className="font-semibold">{c.name}</span>
             <span className="text-[12px] text-muted tabular">
-              {t("configurazione.requirements.catalogMeta", {
-                version: c.version ? `v${c.version}` : t("configurazione.requirements.maiPubblicato"),
+              {t("settings.requirements.catalogMeta", {
+                version: c.version ? `v${c.version}` : t("settings.requirements.maiPubblicato"),
                 items: c.items,
                 baselines: c.baselines.length,
-                draft: c.has_draft ? t("configurazione.requirements.bozza") : "",
+                draft: c.has_draft ? t("settings.requirements.bozza") : "",
               })}
             </span>
           </Link>
@@ -152,7 +152,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             }}
           >
             <label className="flex flex-col gap-1">
-              <span className="label">{t("configurazione.requirements.nuovoCatalogoChiave")}</span>
+              <span className="label">{t("settings.requirements.nuovoCatalogoChiave")}</span>
               <input
                 className="field font-mono"
                 pattern="[a-z][a-z0-9_]{0,62}"
@@ -162,7 +162,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
               />
             </label>
             <button className="btn" disabled={!newKey}>
-              {t("configurazione.common.crea")}
+              {t("settings.common.crea")}
             </button>
           </form>
         )}
@@ -173,12 +173,12 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
 }
 
 const emptyCatalog = (): CatalogDefinition => ({
-  name: tr("configurazione.requirements.newCatalog"),
+  name: tr("settings.requirements.newCatalog"),
   description: "",
   items: [
     {
       key: "REQ-01",
-      title: tr("configurazione.requirements.requirementTitle"),
+      title: tr("settings.requirements.requirementTitle"),
       category: "",
       verification: { method: "manual", team: "sicurezza", criterion: "" },
     },
@@ -186,7 +186,7 @@ const emptyCatalog = (): CatalogDefinition => ({
   baselines: [
     {
       key: "base",
-      name: tr("configurazione.requirements.baseBaseline"),
+      name: tr("settings.requirements.baseBaseline"),
       scope: "application",
       when: "",
       items: ["REQ-01"],
@@ -221,12 +221,12 @@ function CatalogDetail({ catalogKey, cfg }: { catalogKey: string; cfg: Requireme
         {c?.current && (
           <p className="m-0 text-[12.5px] text-muted">
             <Trans
-              k="configurazione.requirements.currentVersion"
+              k="settings.requirements.currentVersion"
               slots={{
                 version: <span className="font-mono tabular">v{c.current.version}</span>,
                 date: date(c.current.published_at),
                 by: c.current.published_by
-                  ? t("configurazione.requirements.publishedBy", { name: c.current.published_by })
+                  ? t("settings.requirements.publishedBy", { name: c.current.published_by })
                   : "",
                 count: c.requirements,
               }}
@@ -237,7 +237,7 @@ function CatalogDetail({ catalogKey, cfg }: { catalogKey: string; cfg: Requireme
         {shown && <Items def={shown} cfg={cfg} />}
         {c && c.versions.length > 0 && (
           <section className="flex flex-col gap-2">
-            <SectionTitle>{t("configurazione.common.versioni")}</SectionTitle>
+            <SectionTitle>{t("settings.common.versioni")}</SectionTitle>
             <ul className="m-0 list-none p-0 text-[13px]">
               {c.versions.map((v) => (
                 <li key={v.id} className="flex justify-between gap-3 border-b border-hair py-1.5">
@@ -247,8 +247,8 @@ function CatalogDetail({ catalogKey, cfg }: { catalogKey: string; cfg: Requireme
                   </span>
                   <span className="text-muted">
                     {v.status === "published"
-                      ? t("configurazione.processes.status.current")
-                      : t("configurazione.processes.status.previous")}{" "}
+                      ? t("settings.processes.status.current")
+                      : t("settings.processes.status.previous")}{" "}
                     · {date(v.published_at)}
                   </span>
                 </li>
@@ -276,7 +276,7 @@ function Baselines({ def }: { def: CatalogDefinition }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("configurazione.requirements.baseline")}</SectionTitle>
+      <SectionTitle>{t("settings.requirements.baseline")}</SectionTitle>
       <ul className="m-0 list-none p-0">
         {def.baselines.map((b) => (
           <li key={b.key} className="flex flex-col gap-1 border-b border-hair py-2">
@@ -286,8 +286,8 @@ function Baselines({ def }: { def: CatalogDefinition }) {
                 <span className="text-[12.5px] text-muted">
                   ·{" "}
                   {b.scope === "project"
-                    ? t("configurazione.requirements.project")
-                    : t("configurazione.requirements.perApplicazione")}
+                    ? t("settings.requirements.project")
+                    : t("settings.requirements.perApplicazione")}
                 </span>
               </span>
               <button
@@ -295,18 +295,18 @@ function Baselines({ def }: { def: CatalogDefinition }) {
                 onClick={() => setOpen(open === b.key ? null : b.key)}
               >
                 {open === b.key
-                  ? t("configurazione.requirements.chiudiLAnteprima")
-                  : t("configurazione.requirements.anteprimaDellaCondizione")}
+                  ? t("settings.requirements.chiudiLAnteprima")
+                  : t("settings.requirements.anteprimaDellaCondizione")}
               </button>
             </span>
             <span className="text-[12.5px]">
               <Trans
-                k="configurazione.requirements.whenLabel"
-                slots={{ when: <span className="font-mono">{b.when || t("configurazione.processes.sempre")}</span> }}
+                k="settings.requirements.whenLabel"
+                slots={{ when: <span className="font-mono">{b.when || t("settings.processes.sempre")}</span> }}
               />
             </span>
             <span className="text-[12.5px] text-muted">
-              {t("configurazione.requirements.itemsList", { list: b.items.join(", ") })}
+              {t("settings.requirements.itemsList", { list: b.items.join(", ") })}
             </span>
             {open === b.key && <ConditionPreview baseline={b} />}
           </li>
@@ -324,8 +324,8 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
   const type = baseline.scope === "project" ? "business_request" : "application";
   const noun =
     baseline.scope === "project"
-      ? t("configurazione.requirements.richiesteAperte")
-      : t("configurazione.requirements.applicazioniAttive");
+      ? t("settings.requirements.richiesteAperte")
+      : t("settings.requirements.applicazioniAttive");
   // Stessa anteprima del server per il conteggio del costruttore e per l'elenco sotto.
   const prev = useQuery({
     queryKey: ["requirement-config", "preview", applied, baseline.scope],
@@ -353,7 +353,7 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
   return (
     <div className="flex flex-col gap-2 border-l-2 border-accent py-1 pl-3">
       <ConditionBuilder
-        label={t("configurazione.common.condizione")}
+        label={t("settings.common.condizione")}
         value={cond}
         onChange={setCond}
         type={type}
@@ -392,7 +392,7 @@ function Items({ def, cfg }: { def: CatalogDefinition; cfg: RequirementConfig })
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{def.items.length}</span>}>
-        {t("configurazione.requirements.voci")}
+        {t("settings.requirements.voci")}
       </SectionTitle>
       <ul className="m-0 list-none p-0">
         {def.items.map((it) => (
@@ -404,12 +404,12 @@ function Items({ def, cfg }: { def: CatalogDefinition; cfg: RequirementConfig })
             <span className="text-[12.5px] text-muted">
               {it.category || "—"} ·{" "}
               {it.verification.method === "evidence"
-                ? t("configurazione.requirements.fromEvidence", { check: it.verification.check ?? "" })
-                : t("configurazione.requirements.manualVerification")}{" "}
+                ? t("settings.requirements.fromEvidence", { check: it.verification.check ?? "" })
+                : t("settings.requirements.manualVerification")}{" "}
               ·{" "}
               {it.verification.team
-                ? t("configurazione.requirements.verifiedByTeam", { name: team(it.verification.team) ?? "" })
-                : t("configurazione.requirements.verifiedByRole", { name: role(it.verification.role) ?? "" })}
+                ? t("settings.requirements.verifiedByTeam", { name: team(it.verification.team) ?? "" })
+                : t("settings.requirements.verifiedByRole", { name: role(it.verification.role) ?? "" })}
             </span>
           </li>
         ))}
@@ -443,14 +443,14 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
     setS({ ...s, risk_levels: s.risk_levels.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("configurazione.requirements.rischioResiduoEDurata")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.requirements.iLivelliInOrdine")}</p>
+      <SectionTitle>{t("settings.requirements.rischioResiduoEDurata")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.requirements.iLivelliInOrdine")}</p>
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="label text-left">
-            <th className="border-b-2 border-rule py-1.5 pr-2">{t("configurazione.common.chiave")}</th>
-            <th className="border-b-2 border-rule py-1.5 pr-2">{t("configurazione.common.nome")}</th>
-            <th className="w-20 border-b-2 border-rule py-1.5 pr-2">{t("configurazione.common.punteggio")}</th>
+            <th className="border-b-2 border-rule py-1.5 pr-2">{t("settings.common.chiave")}</th>
+            <th className="border-b-2 border-rule py-1.5 pr-2">{t("settings.common.nome")}</th>
+            <th className="w-20 border-b-2 border-rule py-1.5 pr-2">{t("settings.common.punteggio")}</th>
             <th className="w-8 border-b-2 border-rule" />
           </tr>
         </thead>
@@ -460,7 +460,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
               <td className="py-1 pr-2">
                 <input
                   className="field w-full font-mono text-[12.5px]"
-                  aria-label={t("configurazione.common.chiave")}
+                  aria-label={t("settings.common.chiave")}
                   disabled={!cfg.can_edit}
                   value={l.key}
                   onChange={(e) => setLevel(i, { key: e.target.value })}
@@ -469,7 +469,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
               <td className="py-1 pr-2">
                 <input
                   className="field w-full"
-                  aria-label={t("configurazione.common.nome")}
+                  aria-label={t("settings.common.nome")}
                   disabled={!cfg.can_edit}
                   value={l.name}
                   onChange={(e) => setLevel(i, { name: e.target.value })}
@@ -478,7 +478,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
               <td className="py-1 pr-2">
                 <input
                   className="field w-full tabular"
-                  aria-label={t("configurazione.common.punteggio")}
+                  aria-label={t("settings.common.punteggio")}
                   type="number"
                   min={0}
                   max={100}
@@ -491,7 +491,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
                 {cfg.can_edit && (
                   <button
                     className="text-[12px] text-muted underline"
-                    aria-label={t("configurazione.common.removeNamed", { name: l.name })}
+                    aria-label={t("settings.common.removeNamed", { name: l.name })}
                     onClick={() => setS({ ...s, risk_levels: s.risk_levels.filter((_, j) => j !== i) })}
                   >
                     ×
@@ -512,12 +512,12 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
             })
           }
         >
-          {t("configurazione.requirements.aggiungiUnLivello")}
+          {t("settings.requirements.aggiungiUnLivello")}
         </button>
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.requirements.durataMassimaGiorni")}</span>
+          <span className="label">{t("settings.requirements.durataMassimaGiorni")}</span>
           <input
             className="field tabular"
             type="number"
@@ -529,7 +529,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.requirements.preavvisoDellaScadenzaGiorni")}</span>
+          <span className="label">{t("settings.requirements.preavvisoDellaScadenzaGiorni")}</span>
           <input
             className="field tabular"
             type="number"
@@ -543,10 +543,10 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
       </div>
       {cfg.can_edit && (
         <button className="btn btn-primary self-start" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("configurazione.common.salva")}
+          {t("settings.common.salva")}
         </button>
       )}
-      {save.isSuccess && <p className="m-0 text-[12.5px] text-ok">{t("configurazione.common.salvato")}</p>}
+      {save.isSuccess && <p className="m-0 text-[12.5px] text-ok">{t("settings.common.salvato")}</p>}
       <ErrorNote error={save.error} />
     </section>
   );
@@ -558,8 +558,8 @@ function PolicyEditor({ cfg }: { cfg: RequirementConfig }) {
   const levels = cfg.settings.risk_levels.map((l) => ({ score: l.score, name: l.name }));
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t("configurazione.requirements.politicaDiApprovazione")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.nota.deroghe")}</p>
+      <SectionTitle>{t("settings.requirements.politicaDiApprovazione")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.nota.deroghe")}</p>
       <WhoApproves
         stage="@exception"
         levels={levels}

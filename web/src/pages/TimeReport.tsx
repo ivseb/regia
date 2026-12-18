@@ -38,11 +38,11 @@ function presets(): [Key, string, string][] {
   const lastFirst = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const lastEnd = new Date(today.getFullYear(), today.getMonth(), 0);
   return [
-    ["lavoro.timereport.preset.thisWeek", mondayOf(), isoDay(today)],
-    ["lavoro.timereport.preset.lastWeek", addDays(mondayOf(), -7), addDays(mondayOf(), -1)],
-    ["lavoro.timereport.preset.thisMonth", isoDay(first), isoDay(today)],
-    ["lavoro.timereport.preset.lastMonth", isoDay(lastFirst), isoDay(lastEnd)],
-    ["lavoro.timereport.preset.last90", addDays(isoDay(today), -90), isoDay(today)],
+    ["work.timereport.preset.thisWeek", mondayOf(), isoDay(today)],
+    ["work.timereport.preset.lastWeek", addDays(mondayOf(), -7), addDays(mondayOf(), -1)],
+    ["work.timereport.preset.thisMonth", isoDay(first), isoDay(today)],
+    ["work.timereport.preset.lastMonth", isoDay(lastFirst), isoDay(lastEnd)],
+    ["work.timereport.preset.last90", addDays(isoDay(today), -90), isoDay(today)],
   ];
 }
 
@@ -91,11 +91,11 @@ export function TimeReport() {
     <>
       <PageHeader
         path={crumbs("time", "report")}
-        title={t("lavoro.timereport.title")}
+        title={t("work.timereport.title")}
         actions={
           r && (
             <a className="btn no-underline" href={tempoApi.reportCsvUrl(filter, group)} download>
-              {t("lavoro.timereport.exportCsv")}
+              {t("work.timereport.exportCsv")}
             </a>
           )
         }
@@ -104,7 +104,7 @@ export function TimeReport() {
       <div className="flex max-w-[1180px] flex-col gap-4 px-4 pt-4 pb-12 md:px-7">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.timereport.from")}</span>
+            <span className="label text-muted">{t("work.timereport.from")}</span>
             <input
               type="date"
               className="field w-[150px] py-1.5"
@@ -113,7 +113,7 @@ export function TimeReport() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.timereport.to")}</span>
+            <span className="label text-muted">{t("work.timereport.to")}</span>
             <input
               type="date"
               className="field w-[150px] py-1.5"
@@ -122,7 +122,7 @@ export function TimeReport() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.timereport.groupBy")}</span>
+            <span className="label text-muted">{t("work.timereport.groupBy")}</span>
             <Select className="field w-auto py-1.5" value={dim1} onChange={(e) => setDim1(e.target.value as Dim)}>
               {dimList()
                 .filter(([k]) => k !== dim2)
@@ -134,9 +134,9 @@ export function TimeReport() {
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.timereport.thenBy")}</span>
+            <span className="label text-muted">{t("work.timereport.thenBy")}</span>
             <Select className="field w-auto py-1.5" value={dim2} onChange={(e) => setDim2(e.target.value as "" | Dim)}>
-              <option value="">{t("lavoro.timereport.none")}</option>
+              <option value="">{t("work.timereport.none")}</option>
               {dimList()
                 .filter(([k]) => k !== dim1)
                 .map(([k, l]) => (
@@ -150,7 +150,7 @@ export function TimeReport() {
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="group"
-          aria-label={t("lavoro.timereport.quickPeriods")}
+          aria-label={t("work.timereport.quickPeriods")}
         >
           {pre.map(([l, a, b]) => (
             <button
@@ -165,15 +165,15 @@ export function TimeReport() {
         {Object.keys(extra).length > 0 && (
           <div
             className="flex flex-wrap items-center gap-2 text-[12.5px]"
-            aria-label={t("lavoro.timereport.activeFilters")}
+            aria-label={t("work.timereport.activeFilters")}
           >
-            <span className="label text-muted">{t("lavoro.timereport.only")}</span>
+            <span className="label text-muted">{t("work.timereport.only")}</span>
             {(Object.entries(extra) as [Dim, { key: string; label: string }][]).map(([d, v]) => (
               <button
                 key={d}
                 className="inline-flex items-center gap-1.5 border border-rule px-2 py-0.5 hover:bg-sel"
                 onClick={() => setExtra((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== d)))}
-                title={t("lavoro.timereport.removeFilter")}
+                title={t("work.timereport.removeFilter")}
               >
                 <span className="text-muted">{dimName(d)}:</span> {v.label}
                 <span aria-hidden="true">×</span>
@@ -183,11 +183,11 @@ export function TimeReport() {
         )}
         {r && r.scope !== "all" && (
           <p className="m-0 text-[12.5px] text-muted">
-            {r.scope === "team" ? t("lavoro.timereport.scopeTeam") : t("lavoro.timereport.scopeSelf")}
+            {r.scope === "team" ? t("work.timereport.scopeTeam") : t("work.timereport.scopeSelf")}
           </p>
         )}
         <ErrorNote error={rep.error} />
-        {from > to && <p className="m-0 text-danger">{t("lavoro.timereport.reversed")}</p>}
+        {from > to && <p className="m-0 text-danger">{t("work.timereport.reversed")}</p>}
         {rep.isPending && <Loading className="m-0 text-muted" />}
         {r && (
           <div className="overflow-x-auto">
@@ -199,35 +199,35 @@ export function TimeReport() {
                     {r.dim2 ? ` › ${dimName(r.dim2)}` : ""}
                   </th>
                   <th scope="col" className="label px-2 py-1.5">
-                    {t("lavoro.timereport.recorded")}
+                    {t("work.timereport.recorded")}
                   </th>
                   <th
                     scope="col"
                     className="label hidden px-2 py-1.5 md:table-cell"
-                    title={t("lavoro.timereport.estimateTip")}
+                    title={t("work.timereport.estimateTip")}
                   >
-                    {t("lavoro.timereport.estimate")}
+                    {t("work.timereport.estimate")}
                   </th>
                   <th scope="col" className="label hidden px-2 py-1.5 md:table-cell">
-                    {t("lavoro.timereport.variance")}
+                    {t("work.timereport.variance")}
                   </th>
                   {hasCap && (
                     <th
                       scope="col"
                       className="label hidden px-2 py-1.5 md:table-cell"
-                      title={t("lavoro.timereport.capacityTip")}
+                      title={t("work.timereport.capacityTip")}
                     >
-                      {t("lavoro.timereport.capacity")}
+                      {t("work.timereport.capacity")}
                     </th>
                   )}
                   {hasCap && (
                     <th scope="col" className="label hidden w-[140px] px-2 py-1.5 text-left md:table-cell">
-                      {t("lavoro.timereport.usage")}
+                      {t("work.timereport.usage")}
                     </th>
                   )}
                   {r.can_cost && (
                     <th scope="col" className="label hidden px-2 py-1.5 md:table-cell">
-                      {t("lavoro.timereport.cost")}
+                      {t("work.timereport.cost")}
                     </th>
                   )}
                 </tr>
@@ -237,11 +237,11 @@ export function TimeReport() {
                   <tr>
                     <td colSpan={7} className="py-6 text-left text-muted">
                       <Trans
-                        k="lavoro.timereport.noHours"
+                        k="work.timereport.noHours"
                         slots={{
                           link: (
                             <Link to="/tempo" className="text-accent underline">
-                              {t("lavoro.timereport.timesheetLink")}
+                              {t("work.timereport.timesheetLink")}
                             </Link>
                           ),
                         }}
@@ -260,7 +260,7 @@ export function TimeReport() {
                             {kids.length > 0 && (
                               <button
                                 aria-expanded={expanded}
-                                aria-label={t(expanded ? "lavoro.timereport.collapse" : "lavoro.timereport.expand", {
+                                aria-label={t(expanded ? "work.timereport.collapse" : "work.timereport.expand", {
                                   label: g.label,
                                 })}
                                 className="w-4 text-muted"
@@ -273,7 +273,7 @@ export function TimeReport() {
                             )}
                             <button
                               className="min-w-0 text-left break-words hover:underline"
-                              title={t("lavoro.timereport.filterOnThis")}
+                              title={t("work.timereport.filterOnThis")}
                               onClick={() => g.key && addFilter(r.dim1 as Dim, g)}
                             >
                               {g.label}
@@ -316,14 +316,14 @@ export function TimeReport() {
                 <tfoot>
                   <tr className="border-t-2 border-rule text-right">
                     <th scope="row" className="label py-2 pr-3 text-left">
-                      {t("lavoro.timereport.total")}
+                      {t("work.timereport.total")}
                     </th>
                     <Numbers
                       g={r.total}
                       r={r}
                       hasCap={false}
                       bold
-                      onOpen={() => drill(t("lavoro.timereport.allRecords"), [])}
+                      onOpen={() => drill(t("work.timereport.allRecords"), [])}
                     />
                     {hasCap && <td className="hidden md:table-cell" colSpan={2} />}
                   </tr>
@@ -332,7 +332,7 @@ export function TimeReport() {
             </table>
           </div>
         )}
-        {r && r.groups.length > 0 && <p className="m-0 text-[12px] text-muted">{t("lavoro.timereport.footnote")}</p>}
+        {r && r.groups.length > 0 && <p className="m-0 text-[12px] text-muted">{t("work.timereport.footnote")}</p>}
       </div>
       {records && (
         <Dialog title={records.title} onClose={() => setRecords(null)} wide>
@@ -364,7 +364,7 @@ function Numbers({
         <button
           className={`font-mono tabular underline decoration-hair underline-offset-2 hover:decoration-fg ${bold ? "font-semibold" : ""}`}
           onClick={onOpen}
-          title={t("lavoro.timereport.openRecords", { hours: hoursText(g.minutes) })}
+          title={t("work.timereport.openRecords", { hours: hoursText(g.minutes) })}
         >
           {totalText(g.minutes)}
         </button>
@@ -388,7 +388,7 @@ function Numbers({
             <LoadBar
               minutes={g.minutes}
               capacity={g.capacity}
-              label={t("lavoro.timereport.usageLabel", {
+              label={t("work.timereport.usageLabel", {
                 label: g.label,
                 minutes: totalText(g.minutes),
                 capacity: totalText(g.capacity),
@@ -405,11 +405,11 @@ function Numbers({
               to="/finanza"
               search={{ tab: "tariffe" } as never}
               className="block whitespace-nowrap font-sans text-[11.5px] text-muted underline"
-              title={t("lavoro.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}
+              title={t("work.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}
             >
               {g.cost_cents
-                ? t("lavoro.minori.tempo.parteSenzaTariffa", { hours: hoursText(g.cost_missing_minutes) })
-                : t("lavoro.minori.tempo.senzaTariffa")}
+                ? t("work.minori.tempo.parteSenzaTariffa", { hours: hoursText(g.cost_missing_minutes) })
+                : t("work.minori.tempo.senzaTariffa")}
             </Link>
           ) : null}
         </td>
@@ -430,11 +430,11 @@ function RecordsList({ filter }: { filter: TimeFilter }) {
         <>
           <p className="m-0 flex flex-wrap items-baseline gap-3 text-[12.5px] text-muted">
             <span className="font-mono tabular">
-              {t("lavoro.timereport.records", { count: d.count })} · {totalText(d.total_minutes)}
+              {t("work.timereport.records", { count: d.count })} · {totalText(d.total_minutes)}
             </span>
-            {d.truncated && <span>{t("lavoro.timereport.mostRecent")}</span>}
+            {d.truncated && <span>{t("work.timereport.mostRecent")}</span>}
             <a className="ml-auto text-accent underline" href={tempoApi.recordsCsvUrl(filter)} download>
-              {t("lavoro.timereport.exportCsv")}
+              {t("work.timereport.exportCsv")}
             </a>
           </p>
           <ul className="m-0 flex max-h-[55dvh] list-none flex-col overflow-y-auto p-0">

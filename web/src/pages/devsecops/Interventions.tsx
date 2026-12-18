@@ -21,16 +21,16 @@ import { Apri, Azione, NomeServizio, Pannello, Sezione, giorno, gravi } from "./
 
 export const STATI: StatoIntervento[] = ["todo", "ready", "nofix", "decided"];
 const TITOLO: Record<StatoIntervento, () => string> = {
-  todo: () => tr("pannelli.vul.todo"),
+  todo: () => tr("panels.vul.todo"),
   ready: () => tr("cveOps.ready"),
-  nofix: () => tr("pannelli.vul.nofix"),
-  decided: () => tr("pannelli.vul.decided"),
+  nofix: () => tr("panels.vul.nofix"),
+  decided: () => tr("panels.vul.decided"),
 };
 const NOTA: Record<StatoIntervento, () => string> = {
-  todo: () => tr("pannelli.vul.todo.nota"),
+  todo: () => tr("panels.vul.todo.nota"),
   ready: () => tr("cveOps.readyNote"),
-  nofix: () => tr("pannelli.vul.nofix.nota"),
-  decided: () => tr("pannelli.vul.decided.nota"),
+  nofix: () => tr("panels.vul.nofix.nota"),
+  decided: () => tr("panels.vul.decided.nota"),
 };
 const COLORE: Record<StatoIntervento, string> = {
   todo: "bg-danger",
@@ -39,16 +39,16 @@ const COLORE: Record<StatoIntervento, string> = {
   decided: "bg-muted",
 };
 const TIPO: Record<Intervento["kind"], () => string> = {
-  library: () => tr("pannelli.vul.tipo.library"),
-  image: () => tr("pannelli.vul.tipo.image"),
-  vendor: () => tr("pannelli.vul.tipo.vendor"),
-  version: () => tr("pannelli.vul.tipo.version"),
-  secret: () => tr("pannelli.vul.tipo.secret"),
-  code: () => tr("pannelli.vul.tipo.code"),
-  config: () => tr("pannelli.vul.tipo.config"),
-  license: () => tr("pannelli.vul.tipo.license"),
-  manual: () => tr("pannelli.vul.tipo.manual"),
-  decision: () => tr("pannelli.vul.tipo.library"),
+  library: () => tr("panels.vul.tipo.library"),
+  image: () => tr("panels.vul.tipo.image"),
+  vendor: () => tr("panels.vul.tipo.vendor"),
+  version: () => tr("panels.vul.tipo.version"),
+  secret: () => tr("panels.vul.tipo.secret"),
+  code: () => tr("panels.vul.tipo.code"),
+  config: () => tr("panels.vul.tipo.config"),
+  license: () => tr("panels.vul.tipo.license"),
+  manual: () => tr("panels.vul.tipo.manual"),
+  decision: () => tr("panels.vul.tipo.library"),
 };
 // i18n-ok: nomi di prodotti.
 const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Dependabot" };
@@ -57,13 +57,13 @@ const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Depe
 export function titoloIntervento(i: Intervento): string {
   switch (i.kind) {
     case "image":
-      return tr(i.state === "nofix" ? "pannelli.vul.immagine_senza" : "pannelli.vul.ricostruire");
+      return tr(i.state === "nofix" ? "panels.vul.immagine_senza" : "panels.vul.ricostruire");
     case "vendor":
       return i.target
-        ? tr("pannelli.vul.installare", { version: i.target })
-        : tr("pannelli.vul.prodotto", { version: i.current });
+        ? tr("panels.vul.installare", { version: i.target })
+        : tr("panels.vul.prodotto", { version: i.current });
     case "version":
-      return tr("pannelli.vul.versione", { version: i.target });
+      return tr("panels.vul.versione", { version: i.target });
     case "library":
       return i.target
         ? `${i.package}, ${i.current ? `${i.current} → ` : ""}${i.target}`
@@ -79,44 +79,44 @@ export function titoloIntervento(i: Intervento): string {
 export function dettaglioIntervento(i: Intervento): string {
   if (i.state === "ready") {
     return [
-      i.where.length > 0 ? tr("pannelli.vul.gira_in", { envs: i.where.join(", ") }) : "",
+      i.where.length > 0 ? tr("panels.vul.gira_in", { envs: i.where.join(", ") }) : "",
       i.release_title && i.release_title !== `${i.service} ${i.target}`
-        ? tr("pannelli.vul.con_rilascio", { title: i.release_title })
+        ? tr("panels.vul.con_rilascio", { title: i.release_title })
         : "",
-      i.planned_for ? tr("pannelli.previsto", { day: giorno(i.planned_for) }) : "",
+      i.planned_for ? tr("panels.previsto", { day: giorno(i.planned_for) }) : "",
     ]
       .filter(Boolean)
       .join(". ");
   }
   if (i.state === "decided")
-    return [i.decision, i.until ? tr("pannelli.vul.fino_al", { day: giorno(i.until) }) : ""].filter(Boolean).join(". ");
-  if (i.file) return tr("pannelli.vul.file", { file: i.line > 0 ? `${i.file}:${i.line}` : i.file });
+    return [i.decision, i.until ? tr("panels.vul.fino_al", { day: giorno(i.until) }) : ""].filter(Boolean).join(". ");
+  if (i.file) return tr("panels.vul.file", { file: i.line > 0 ? `${i.file}:${i.line}` : i.file });
   const out: string[] = [];
   const u = i.update;
   if (u) {
-    const chi = MOTORE[u.engine] ?? tr("pannelli.svi.altro_strumento");
+    const chi = MOTORE[u.engine] ?? tr("panels.svi.altro_strumento");
     if (u.state === "open")
       out.push(
         u.failed
-          ? tr("pannelli.vul.proposta_ferma", { chi, ref: u.ref, count: u.days })
-          : tr("pannelli.vul.proposta_aperta", { chi, ref: u.ref }),
+          ? tr("panels.vul.proposta_ferma", { chi, ref: u.ref, count: u.days })
+          : tr("panels.vul.proposta_aperta", { chi, ref: u.ref }),
       );
     else
       out.push(
         u.packages > 1
-          ? tr("pannelli.vul.in_coda_gruppo", { chi, count: u.packages })
-          : tr("pannelli.vul.in_coda", { chi }),
+          ? tr("panels.vul.in_coda_gruppo", { chi, count: u.packages })
+          : tr("panels.vul.in_coda", { chi }),
       );
   } else if (i.kind === "library" && i.target) {
     out.push(
       i.path?.kind === "transitive" && i.path.via?.length
-        ? tr("pannelli.vul.portata_da", { via: i.path.via[0] })
-        : tr("pannelli.vul.nessuno_propone"),
+        ? tr("panels.vul.portata_da", { via: i.path.via[0] })
+        : tr("panels.vul.nessuno_propone"),
     );
   } else if (i.kind === "image")
-    out.push(tr(i.state === "nofix" ? "pannelli.vul.immagine_senza.p" : "pannelli.dec.rebuild.p"));
-  else if (i.kind === "vendor") out.push(i.target ? tr("pannelli.dec.terze") : tr("pannelli.vul.nessuna_versione"));
-  if (i.in_progress) out.push(tr("pannelli.vul.in_lavorazione"));
+    out.push(tr(i.state === "nofix" ? "panels.vul.immagine_senza.p" : "panels.dec.rebuild.p"));
+  else if (i.kind === "vendor") out.push(i.target ? tr("panels.dec.terze") : tr("panels.vul.nessuna_versione"));
+  if (i.in_progress) out.push(tr("panels.vul.in_lavorazione"));
   return out.join(". ");
 }
 
@@ -129,7 +129,7 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
   if (i.state === "ready")
     return i.release ? (
       <Link to="/rilasci" search={{ rilascio: i.release }} className="btn py-1.5 no-underline">
-        {tr("pannelli.vai.rilasci")}
+        {tr("panels.vai.rilasci")}
       </Link>
     ) : (
       assegna
@@ -141,10 +141,10 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
       <Azione
         r={{ kind: "renovate", service: i.service_id, update: i.update.id }}
         altrimenti={assegna}
-        label={tr("pannelli.vul.chiedi")}
+        label={tr("panels.vul.chiedi")}
       />
     );
-  if (i.update?.url) return <Apri url={i.update.url} label={tr("pannelli.vul.apri_proposta")} />;
+  if (i.update?.url) return <Apri url={i.update.url} label={tr("panels.vul.apri_proposta")} />;
   if (i.kind === "image") return <Azione r={{ kind: "rebuild_image", service: i.service_id }} altrimenti={assegna} />;
   if (i.kind === "library" && i.target && i.finding_ids[0])
     return (
@@ -155,8 +155,7 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
 
 function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }) {
   const only = !featureOn(useMe().data, "releases");
-  const quante =
-    stato === "nofix" || stato === "decided" ? tr("pannelli.vul.col.quante") : tr("pannelli.vul.col.chiude");
+  const quante = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.quante") : tr("panels.vul.col.chiude");
   return (
     <table className="tab-schede" data-testid={`interventi-${stato}`}>
       <thead>
@@ -164,18 +163,18 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
           <th scope="col" className="w-[38%]">
             {tr(
               stato === "ready"
-                ? "pannelli.vul.col.dove"
+                ? "panels.vul.col.dove"
                 : stato === "todo"
-                  ? "pannelli.vul.col.intervento"
-                  : "pannelli.vul.col.che",
+                  ? "panels.vul.col.intervento"
+                  : "panels.vul.col.che",
             )}
           </th>
-          <th scope="col">{tr("pannelli.col.applicazione")}</th>
-          <th scope="col">{tr("pannelli.vul.col.tipo")}</th>
+          <th scope="col">{tr("panels.col.applicazione")}</th>
+          <th scope="col">{tr("panels.vul.col.tipo")}</th>
           <th scope="col">{quante}</th>
-          <th scope="col">{tr("pannelli.col.scadenza")}</th>
+          <th scope="col">{tr("panels.col.scadenza")}</th>
           <th scope="col">
-            <span className="sr-only">{tr("pannelli.col.azione")}</span>
+            <span className="sr-only">{tr("panels.col.azione")}</span>
           </th>
         </tr>
       </thead>
@@ -189,8 +188,8 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
               <td className="intera">
                 <b className="[overflow-wrap:anywhere]">{titoloIntervento(i)}</b>
                 {i.kev && (
-                  <span className="ml-2 text-[13px] font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>
-                    {tr("vulnerabilita.kev.label")}
+                  <span className="ml-2 text-[13px] font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
+                    {tr("vulnerabilities.kev.label")}
                   </span>
                 )}
                 {det && <span className="block text-[13.5px] text-muted [overflow-wrap:anywhere]">{det}</span>}
@@ -211,10 +210,10 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                 )}
                 {i.state === "todo" && i.kind === "library" && (i.jump === "major" || i.notes) && (
                   <span className="block text-[13.5px]">
-                    {i.jump === "major" && <span className="text-flag">{tr("pannelli.vul.importante")} </span>}
+                    {i.jump === "major" && <span className="text-flag">{tr("panels.vul.importante")} </span>}
                     {i.notes && (
                       <a href={i.notes.url} target="_blank" rel="noreferrer">
-                        {tr("pannelli.vul.note_rilascio")}
+                        {tr("panels.vul.note_rilascio")}
                       </a>
                     )}
                   </span>
@@ -222,7 +221,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                 {cve.length > 0 && (
                   <details className="text-[13.5px]">
                     <summary className="cursor-pointer text-muted">
-                      {tr("pannelli.vul.quali", { count: i.cve_count })}
+                      {tr("panels.vul.quali", { count: i.cve_count })}
                     </summary>
                     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12.5px]">
                       {cve.map((c) => (
@@ -232,14 +231,14 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                       ))}
                       {i.cve_count > cve.length && (
                         <span className="font-sans text-muted">
-                          {tr("pannelli.e_altri", { count: i.cve_count - cve.length })}
+                          {tr("panels.e_altri", { count: i.cve_count - cve.length })}
                         </span>
                       )}
                     </span>
                   </details>
                 )}
               </td>
-              <td data-l={tr("pannelli.col.applicazione")}>
+              <td data-l={tr("panels.col.applicazione")}>
                 <div>
                   <NomeServizio name={i.service} app={i.application_ref} title={i.application} origin={i.origin} />
                   {(i.assignees?.length || i.team) && (
@@ -248,7 +247,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                   {i.supplier && <span className="block text-[13px] text-muted">{i.supplier}</span>}
                 </div>
               </td>
-              <td className="corta" data-l={tr("pannelli.vul.col.tipo")}>
+              <td className="corta" data-l={tr("panels.vul.col.tipo")}>
                 {TIPO[i.kind]()}
               </td>
               <td data-l={quante}>
@@ -264,13 +263,13 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                   )}
                 </div>
               </td>
-              <td data-l={tr("pannelli.col.scadenza")}>
+              <td data-l={tr("panels.col.scadenza")}>
                 {i.due_at && i.state !== "decided" ? (
                   <span className={i.overdue ? "font-semibold text-danger" : ""}>
-                    {i.overdue ? tr("pannelli.scaduta", { day: dataOra(i.due_at) }) : dataOra(i.due_at)}
+                    {i.overdue ? tr("panels.scaduta", { day: dataOra(i.due_at) }) : dataOra(i.due_at)}
                   </span>
                 ) : (
-                  <span className="text-muted">{i.until ? giorno(i.until) : tr("pannelli.nessuna")}</span>
+                  <span className="text-muted">{i.until ? giorno(i.until) : tr("panels.nessuna")}</span>
                 )}
                 {i.critical_since && (
                   <span className="block text-[12.5px] text-muted">
@@ -336,11 +335,11 @@ export function InterventiPage({
   const minori = delleApp.length - importanti.length;
   return (
     <Pannello
-      title={tr("pannelli.vulnerabilita")}
+      title={tr("panels.vulnerabilita")}
       testid="pannello-vulnerabilita"
       actions={
         <Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">
-          {tr("prepara.link")}
+          {tr("prepare.link")}
         </Link>
       }
     >
@@ -349,24 +348,24 @@ export function InterventiPage({
           <p className="m-0 max-w-[72ch] text-[16px] text-muted" data-testid="interventi-riepilogo">
             {items.length === 0 ? (
               <>
-                {minori > 0 ? tr("pannelli.vul.nessuna_grave") : tr("pannelli.vul.vuoto")}
+                {minori > 0 ? tr("panels.vul.nessuna_grave") : tr("panels.vul.vuoto")}
                 {delleApp.length === 0 && !d.operations?.installs.length && !search.app && (
                   <>
                     {" "}
-                    <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+                    <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
                   </>
                 )}
               </>
             ) : (
               <>
                 <b className="text-fg">
-                  {tr("pannelli.vul.segnalazioni", { count: totale })}, {tr("pannelli.vul.da_fare", { count: daFare })}.
+                  {tr("panels.vul.segnalazioni", { count: totale })}, {tr("panels.vul.da_fare", { count: daFare })}.
                 </b>
                 {n("ready") > 0 && <> {tr("cveOps.waiting", { n: n("ready") })}</>}
                 {!search.tutte && !search.app && (d.unowned?.open ?? 0) > 0 && (
-                  <> {tr("pannelli.vul.senza_responsabile", { count: d.unowned!.open })}</>
+                  <> {tr("panels.vul.senza_responsabile", { count: d.unowned!.open })}</>
                 )}
-                {minori > 0 && !search.tutte && <> {tr("pannelli.vul.nascoste", { count: minori })}</>}
+                {minori > 0 && !search.tutte && <> {tr("panels.vul.nascoste", { count: minori })}</>}
               </>
             )}
           </p>
@@ -374,7 +373,7 @@ export function InterventiPage({
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           {(apps.length > 1 || search.app) && (
             <label className="flex min-w-0 flex-col gap-1 text-[13px] text-muted">
-              {tr("pannelli.col.applicazione")}
+              {tr("panels.col.applicazione")}
               <Select
                 className="field py-1.5 text-fg"
                 value={search.app ?? ""}
@@ -399,7 +398,7 @@ export function InterventiPage({
               checked={!!search.tutte}
               onChange={(e) => onSearch({ ...search, tutte: e.target.checked || undefined })}
             />
-            {tr("pannelli.vul.anche_minori")}
+            {tr("panels.vul.anche_minori")}
           </label>
         </div>
         {!!items.length && (
@@ -408,7 +407,7 @@ export function InterventiPage({
           </span>
         )}
       </div>
-      {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}
+      {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
       {d && <ExposureBlock key={JSON.stringify([search.app, origine])} application={search.app} origin={origine} />}
       {d?.operations && (
         <OperationalCycle key={JSON.stringify([search.app, origine])} data={d.operations} app={search.app} />
@@ -417,28 +416,28 @@ export function InterventiPage({
       {q.isPending && <Loading rows={6} />}
       <div className="flex flex-col gap-2 text-[13.5px] text-muted">
         <nav
-          aria-label={tr("pannelli.vul.altro")}
+          aria-label={tr("panels.vul.altro")}
           className="flex flex-wrap gap-x-5 gap-y-1.5"
           data-testid="vulnerabilita-altro"
         >
           <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco" }}>
-            {tr("pannelli.vul.vai.elenco")}
+            {tr("panels.vul.vai.elenco")}
           </Link>
           <Link to="/devsecops/vulnerabilita" search={{ vista: "cve" }}>
-            {tr("pannelli.vul.vai.cve")}
+            {tr("panels.vul.vai.cve")}
           </Link>
           <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni" }}>
-            {tr("pannelli.vul.vai.correzioni")}
+            {tr("panels.vul.vai.correzioni")}
           </Link>
           <Link to="/devsecops/vulnerabilita" search={{ vista: "eccezioni" }}>
-            {tr("pannelli.vul.vai.eccezioni")}
+            {tr("panels.vul.vai.eccezioni")}
           </Link>
           <Link to="/devsecops/vulnerabilita" search={{ vista: "campagne" }}>
-            {tr("pannelli.vul.vai.campagne")}
+            {tr("panels.vul.vai.campagne")}
           </Link>
           {!only && (
             <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni" }}>
-              {tr("pannelli.vul.vai.operazioni")}
+              {tr("panels.vul.vai.operazioni")}
             </Link>
           )}
         </nav>
@@ -456,10 +455,10 @@ export function InterventiPage({
                 onClick={() => setView(v)}
               >
                 {v === "work"
-                  ? tr("pannelli.qa.allWork")
+                  ? tr("panels.qa.allWork")
                   : v === "release"
-                    ? tr("pannelli.qa.waitRelease")
-                    : tr("pannelli.qa.decisions")}
+                    ? tr("panels.qa.waitRelease")
+                    : tr("panels.qa.decisions")}
               </button>
             ))}
             <Link
@@ -467,18 +466,18 @@ export function InterventiPage({
               to="/devsecops/ambienti"
               search={{ app: search.app, tipo: "tutti" }}
             >
-              {tr("pannelli.qa.compareEnv")}
+              {tr("panels.qa.compareEnv")}
             </Link>
           </div>
           <p className="m-0 max-w-[86ch] text-[13.5px] text-muted">
             {tr("cveOps.groups", { n: items.filter((i) => stati.includes(i.state)).length, total: items.length })}{" "}
             {view === "decisions"
-              ? tr("pannelli.qa.decisionScope")
+              ? tr("panels.qa.decisionScope")
               : view === "release"
-                ? tr("pannelli.qa.readyScope")
-                : tr("pannelli.qa.workScope")}
+                ? tr("panels.qa.readyScope")
+                : tr("panels.qa.workScope")}
           </p>
-          {stati.length === 0 && <span role="status">{tr("pannelli.qa.noneInView")}</span>}
+          {stati.length === 0 && <span role="status">{tr("panels.qa.noneInView")}</span>}
         </div>
       )}
       {stati.length > 0 && view === "work" && (
@@ -498,7 +497,7 @@ export function InterventiPage({
                 <a href={"#stato-" + s} className="inline-flex min-h-11 items-center gap-1.5 underline">
                   <span aria-hidden="true" className={`inline-block size-2.5 ${COLORE[s]}`} />
                   <b className="tabular">{n(s)}</b>{" "}
-                  {s === "ready" ? tr("cveOps.readyShort") : tr(`pannelli.vul.legenda.${s}`, { count: n(s) })}
+                  {s === "ready" ? tr("cveOps.readyShort") : tr(`panels.vul.legenda.${s}`, { count: n(s) })}
                 </a>
               </li>
             ))}
@@ -513,7 +512,7 @@ export function InterventiPage({
             <Sezione title={TITOLO[s]()} note={NOTA[s]()}>
               {tutti.length > 0 && (
                 <span className="text-[12.5px] text-muted">
-                  {tr("pannelli.vul.perimetro", {
+                  {tr("panels.vul.perimetro", {
                     shown: vista.length,
                     groups: tutti.length,
                     n: tutti.reduce((sum, i) => sum + i.distinct, 0),
@@ -527,7 +526,7 @@ export function InterventiPage({
                   className="btn mt-3 self-start py-1.5"
                   onClick={() => setIntere((l) => [...l, s])}
                 >
-                  {tr("pannelli.vul.mostra_altri", { count: tutti.length - vista.length })}
+                  {tr("panels.vul.mostra_altri", { count: tutti.length - vista.length })}
                 </button>
               )}
             </Sezione>

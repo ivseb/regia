@@ -47,28 +47,28 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
         }}
       >
         <label className="flex min-w-[260px] flex-1 flex-col gap-1">
-          <span className="label text-muted">{t("selettori.change.richiesta")}</span>
+          <span className="label text-muted">{t("selectors.change.richiesta")}</span>
           <EntitySelect
             kind="element"
             types={["business_request"]}
             memory="change-richiesta"
             value={pick}
             onChange={setPick}
-            placeholder={t("selettori.change.cerca")}
+            placeholder={t("selectors.change.cerca")}
           />
         </label>
         <button className="btn btn-primary" disabled={!pick || save.isPending}>
-          {t("selettori.change.collega")}
+          {t("selectors.change.collega")}
         </button>
         {request && (
           <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate("")}>
-            {t("selettori.change.stacca")}
+            {t("selectors.change.stacca")}
           </button>
         )}
         <button type="button" className="btn" onClick={() => setEditing(false)}>
-          {t("selettori.annulla")}
+          {t("selectors.annulla")}
         </button>
-        <span className="w-full text-[12px] text-muted">{t("selettori.change.aiuto")}</span>
+        <span className="w-full text-[12px] text-muted">{t("selectors.change.aiuto")}</span>
         <ErrorNote error={save.error} />
       </form>
     );
@@ -82,7 +82,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
           {request.title}
         </>
       ) : (
-        <span className="text-muted">{emptyText ?? t("selettori.change.nessuna")}</span>
+        <span className="text-muted">{emptyText ?? t("selectors.change.nessuna")}</span>
       )}
       {canLink && (
         <>
@@ -93,7 +93,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
             onClick={() => setEditing(true)}
             data-testid="apri-collega-change"
           >
-            {request ? t("selettori.change.cambia") : t("selettori.change.apri")}
+            {request ? t("selectors.change.cambia") : t("selectors.change.apri")}
           </button>
         </>
       )}

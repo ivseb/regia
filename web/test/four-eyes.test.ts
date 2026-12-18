@@ -74,5 +74,5 @@ test("le decisioni di applicabilità dicono il nome del perimetro, la motivazion
 
 test("ogni voce sensibile ha un nome", () => {
   for (const k of ["approval_policy", "gate_policy", "process_publish", "risk_matrix"])
-    assert.notEqual(kindName(k), `configurazione.quattroOcchi.kind.${k}`);
+    assert.notEqual(kindName(k), `settings.quattroOcchi.kind.${k}`);
 });

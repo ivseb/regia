@@ -10,20 +10,20 @@ import { tr } from "../i18n/core";
 
 const SOURCE: Record<AccessGrant["source"], string> = {
   get direct() {
-    return tr("configurazione.adminAccess.source.direct");
+    return tr("settings.adminAccess.source.direct");
   },
   get group() {
-    return tr("configurazione.adminAccess.source.group");
+    return tr("settings.adminAccess.source.group");
   },
   get inherited() {
-    return tr("configurazione.adminAccess.source.inherited");
+    return tr("settings.adminAccess.source.inherited");
   },
 };
 
 /** Catena "Squadra → Dipartimento → ruolo", leggibile anche a 375 px (va a capo). */
 function Chain({ g }: { g: AccessGrant }) {
   const t = useT();
-  const steps = g.source === "direct" ? [tr("configurazione.adminAccess.personCap")] : g.chain;
+  const steps = g.source === "direct" ? [tr("settings.adminAccess.personCap")] : g.chain;
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px]">
       {steps.map((s, i) => (
@@ -40,7 +40,7 @@ function Chain({ g }: { g: AccessGrant }) {
         →
       </span>
       <span className="font-medium">{g.role}</span>
-      {g.space && <Tag tone="muted">{t("configurazione.adminAccess.space", { space: g.space })}</Tag>}
+      {g.space && <Tag tone="muted">{t("settings.adminAccess.space", { space: g.space })}</Tag>}
     </span>
   );
 }
@@ -55,9 +55,9 @@ export function AccessExplainSection({ id }: { id: string }) {
   const x = q.data;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("configurazione.adminAccess.daDoveArrivanoI")}</SectionTitle>
+      <SectionTitle>{t("settings.adminAccess.daDoveArrivanoI")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {x.inheritance ? t("configurazione.adminAccess.iRuoliDiUn") : t("configurazione.adminAccess.iRuoliDiUn2")}
+        {x.inheritance ? t("settings.adminAccess.iRuoliDiUn") : t("settings.adminAccess.iRuoliDiUn2")}
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {x.grants.map((g, i) => (
@@ -69,26 +69,22 @@ export function AccessExplainSection({ id }: { id: string }) {
             </span>
           </li>
         ))}
-        {x.grants.length === 0 && <li className="py-1.5 text-muted">{t("configurazione.adminAccess.nessunRuolo")}</li>}
+        {x.grants.length === 0 && <li className="py-1.5 text-muted">{t("settings.adminAccess.nessunRuolo")}</li>}
       </ul>
       {x.permissions.length > 0 && (
         <details className="text-[12.5px]">
           <summary className="cursor-pointer text-accent">
-            {t("configurazione.adminAccess.effectivePermissions", { count: x.permissions.length })}
+            {t("settings.adminAccess.effectivePermissions", { count: x.permissions.length })}
           </summary>
           <ul className="m-0 mt-1 flex list-none flex-col p-0">
             {x.permissions.map((p) => (
               <li key={p.permission + (p.space ?? "")} className="flex flex-col border-b border-hair py-1">
                 <span>
                   <span className="font-medium">
-                    {p.permission === "*"
-                      ? t("configurazione.adminAccess.tutto")
-                      : (names.get(p.permission) ?? p.permission)}
+                    {p.permission === "*" ? t("settings.adminAccess.tutto") : (names.get(p.permission) ?? p.permission)}
                   </span>
                   {p.space && (
-                    <span className="text-muted">
-                      {t("configurazione.adminAccess.onlyInSpace", { space: p.space })}
-                    </span>
+                    <span className="text-muted">{t("settings.adminAccess.onlyInSpace", { space: p.space })}</span>
                   )}
                 </span>
                 <span className="text-[12px] text-muted">
@@ -96,7 +92,7 @@ export function AccessExplainSection({ id }: { id: string }) {
                     .map((i) => x.grants[i])
                     .map(
                       (g) =>
-                        `${g.source === "direct" ? t("configurazione.adminAccess.person") : g.chain.join(" → ")} → ${g.role}`,
+                        `${g.source === "direct" ? t("settings.adminAccess.person") : g.chain.join(" → ")} → ${g.role}`,
                     )
                     .join(" · ")}
                 </span>
@@ -123,7 +119,7 @@ export function GroupInheritanceSection() {
   const on = sec.data?.group_inheritance ?? true;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("configurazione.adminAccess.permessiLungoIGruppi")}</SectionTitle>
+      <SectionTitle>{t("settings.adminAccess.permessiLungoIGruppi")}</SectionTitle>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -133,8 +129,8 @@ export function GroupInheritanceSection() {
           onChange={(e) => set.mutate(e.target.checked)}
         />
         <span>
-          <span className="font-medium">{t("configurazione.adminAccess.iRuoliDiUn3")}</span>
-          <span className="block text-[12.5px] text-muted">{t("configurazione.adminAccess.unRuoloDatoAl")}</span>
+          <span className="font-medium">{t("settings.adminAccess.iRuoliDiUn3")}</span>
+          <span className="block text-[12.5px] text-muted">{t("settings.adminAccess.unRuoloDatoAl")}</span>
         </span>
       </label>
       <ErrorNote error={sec.error ?? set.error} />

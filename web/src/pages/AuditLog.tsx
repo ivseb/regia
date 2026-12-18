@@ -22,73 +22,73 @@ const ACTION_GROUPS: { v: string; label: string }[] = [
   {
     v: "",
     get label() {
-      return tr("configurazione.audit.group.all");
+      return tr("settings.audit.group.all");
     },
   },
   {
     v: "member",
     get label() {
-      return tr("configurazione.audit.group.member");
+      return tr("settings.audit.group.member");
     },
   },
   {
     v: "role",
     get label() {
-      return tr("configurazione.audit.group.role");
+      return tr("settings.audit.group.role");
     },
   },
   {
     v: "group",
     get label() {
-      return tr("configurazione.audit.group.group");
+      return tr("settings.audit.group.group");
     },
   },
   {
     v: "tenant",
     get label() {
-      return tr("configurazione.audit.group.tenant");
+      return tr("settings.audit.group.tenant");
     },
   },
   {
     v: "webhook",
     get label() {
-      return tr("configurazione.audit.group.webhook");
+      return tr("settings.audit.group.webhook");
     },
   },
   {
     v: "api_token",
     get label() {
-      return tr("configurazione.audit.group.api_token");
+      return tr("settings.audit.group.api_token");
     },
   },
   {
     v: "element",
     get label() {
-      return tr("configurazione.audit.group.element");
+      return tr("settings.audit.group.element");
     },
   },
   {
     v: "approval",
     get label() {
-      return tr("configurazione.audit.group.approval");
+      return tr("settings.audit.group.approval");
     },
   },
   {
     v: "delegation",
     get label() {
-      return tr("configurazione.audit.group.delegation");
+      return tr("settings.audit.group.delegation");
     },
   },
   {
     v: "process",
     get label() {
-      return tr("configurazione.audit.group.process");
+      return tr("settings.audit.group.process");
     },
   },
   {
     v: "finance",
     get label() {
-      return tr("configurazione.audit.group.finance");
+      return tr("settings.audit.group.finance");
     },
   },
 ];
@@ -121,36 +121,34 @@ export function AuditLog() {
   if (page.error instanceof ApiError && page.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("configurazione.path.audit")} title={t("configurazione.audit.registroDiAudit")} />
-        <p className="px-4 text-muted md:px-7">{t("configurazione.audit.serveIlPermessoLeggere")}</p>
+        <PageHeader path={t("settings.path.audit")} title={t("settings.audit.registroDiAudit")} />
+        <p className="px-4 text-muted md:px-7">{t("settings.audit.serveIlPermessoLeggere")}</p>
       </>
     );
   }
   const v = verify.data;
   return (
     <>
-      <PageHeader path={t("configurazione.path.audit")} title={t("configurazione.audit.registroDiAudit")} />
+      <PageHeader path={t("settings.path.audit")} title={t("settings.audit.registroDiAudit")} />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 pb-10 md:px-7">
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t("configurazione.audit.integrita")}</SectionTitle>
-          <p className="m-0 max-w-[680px] text-muted">{t("configurazione.audit.ogniEventoContieneL")}</p>
+          <SectionTitle>{t("settings.audit.integrita")}</SectionTitle>
+          <p className="m-0 max-w-[680px] text-muted">{t("settings.audit.ogniEventoContieneL")}</p>
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn" disabled={verify.isPending} onClick={() => verify.mutate()}>
-              {verify.isPending
-                ? t("configurazione.audit.verificaInCorso")
-                : t("configurazione.audit.verificaLaCatena")}
+              {verify.isPending ? t("settings.audit.verificaInCorso") : t("settings.audit.verificaLaCatena")}
             </button>
             {v && (
               <span role="status" className={v.intact ? "font-semibold text-ok" : "font-semibold text-danger"}>
                 {v.intact
-                  ? t("configurazione.audit.chainOk", { count: v.entries })
-                  : t("configurazione.audit.chainBroken", { seq: v.broken_seq ?? "" })}
+                  ? t("settings.audit.chainOk", { count: v.entries })
+                  : t("settings.audit.chainBroken", { seq: v.broken_seq ?? "" })}
               </span>
             )}
           </div>
           {v?.last_hash && (
             <span className="break-all font-mono text-[11.5px] text-muted">
-              {t("configurazione.audit.lastEvent", { seq: v.last_seq ?? "", hash: v.last_hash })}
+              {t("settings.audit.lastEvent", { seq: v.last_seq ?? "", hash: v.last_hash })}
             </span>
           )}
           <ErrorNote error={verify.error} />
@@ -161,7 +159,7 @@ export function AuditLog() {
           className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end 2xl:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto]"
         >
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("configurazione.audit.azione")}</span>
+            <span className="label">{t("settings.audit.azione")}</span>
             <Select
               className="field"
               value={draft.action ?? ""}
@@ -175,28 +173,28 @@ export function AuditLog() {
             </Select>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("configurazione.audit.areaLabel")}</span>
+            <span className="label">{t("settings.audit.areaLabel")}</span>
             <OptionSelect
-              aria-label={t("configurazione.audit.areaLabel")}
+              aria-label={t("settings.audit.areaLabel")}
               className="field"
               value={draft.area ?? ""}
               onChange={(v) => setDraft({ ...draft, area: v || undefined })}
               options={AUDIT_AREAS.map((a) => ({ value: a, label: areaLabel(a) }))}
-              noneLabel={t("configurazione.audit.areaAll")}
+              noneLabel={t("settings.audit.areaAll")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("configurazione.audit.autore")}</span>
+            <span className="label">{t("settings.audit.autore")}</span>
             <EntitySelect
               kind="member"
-              noneLabel={t("configurazione.audit.chiunque")}
+              noneLabel={t("settings.audit.chiunque")}
               className="field"
               value={draft.actor ?? ""}
               onChange={(v) => setDraft({ ...draft, actor: v || undefined })}
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("configurazione.common.dal")}</span>
+            <span className="label">{t("settings.common.dal")}</span>
             <input
               className="field"
               type="date"
@@ -214,7 +212,7 @@ export function AuditLog() {
             />
           </label>
           <div className="flex gap-2">
-            <button className="btn btn-primary">{t("configurazione.audit.filtra")}</button>
+            <button className="btn btn-primary">{t("settings.audit.filtra")}</button>
             <button
               type="button"
               className="btn"
@@ -223,13 +221,13 @@ export function AuditLog() {
                 setFilter({});
               }}
             >
-              {t("configurazione.common.azzera")}
+              {t("settings.common.azzera")}
             </button>
           </div>
           {filter.entity_id && (
             <p className="m-0 text-[12.5px] col-span-full">
               <Trans
-                k="configurazione.audit.onlyEntity"
+                k="settings.audit.onlyEntity"
                 slots={{ id: <span className="font-mono">{filter.entity_id}</span> }}
               />{" "}
               <button
@@ -241,7 +239,7 @@ export function AuditLog() {
                   setDraft(f);
                 }}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             </p>
           )}
@@ -249,9 +247,9 @@ export function AuditLog() {
 
         <div className="flex flex-wrap items-center gap-3">
           <a className="btn no-underline" href={adminApi.auditExportUrl(filter)} download data-testid="esporta-audit">
-            {t("configurazione.audit.esporta")}
+            {t("settings.audit.esporta")}
           </a>
-          <span className="text-[12.5px] text-muted">{t("configurazione.audit.esportaAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{t("settings.audit.esportaAiuto")}</span>
         </div>
         <ErrorNote error={page.error} />
         <ol className="m-0 flex list-none flex-col p-0">
@@ -270,15 +268,13 @@ export function AuditLog() {
             />
           ))}
           {!page.isPending && items.length === 0 && (
-            <li className="py-8 text-muted">{t("configurazione.audit.nessunEventoConQuesti")}</li>
+            <li className="py-8 text-muted">{t("settings.audit.nessunEventoConQuesti")}</li>
           )}
         </ol>
         {page.hasNextPage && (
           <div>
             <button className="btn" disabled={page.isFetchingNextPage} onClick={() => page.fetchNextPage()}>
-              {page.isFetchingNextPage
-                ? t("configurazione.audit.caricamento")
-                : t("configurazione.audit.eventiPrecedenti")}
+              {page.isFetchingNextPage ? t("settings.audit.caricamento") : t("settings.audit.eventiPrecedenti")}
             </button>
           </div>
         )}
@@ -319,7 +315,7 @@ function AuditRow({
           <button
             type="button"
             className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent"
-            title={t("configurazione.audit.mostraSoloQuestaEntita")}
+            title={t("settings.audit.mostraSoloQuestaEntita")}
             onClick={onEntity}
           >
             {entityText(it.entity_type, it.entity_id, entities)}
@@ -334,7 +330,7 @@ function AuditRow({
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
-              {open ? t("configurazione.audit.nascondiIDettagli") : t("configurazione.audit.details")}
+              {open ? t("settings.audit.nascondiIDettagli") : t("settings.audit.details")}
             </button>
             {open && (
               <dl
@@ -358,13 +354,12 @@ function AuditRow({
         )}
       </span>
       <span className="text-[12.5px] sm:text-right">
-        {actor ??
-          (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}
-        {/* Azione fatta da chi amministra mentre simulava la persona (simula.ts): si legge subito chi c'era davvero. */}
+        {actor ?? (it.actor_member_id ? t("settings.audit.membroNonPiuPresente") : t("settings.audit.system"))}
+        {/* Azione fatta da chi amministra mentre simulava la persona (impersonate.ts): si legge subito chi c'era davvero. */}
         {typeof it.payload?.impersonated_by === "string" && (
           <span className="block text-muted" data-testid="audit-simulata-da">
-            {t("simula.audit.by", {
-              name: entities[it.payload.impersonated_by]?.name ?? t("configurazione.audit.membroNonPiuPresente"),
+            {t("impersonate.audit.by", {
+              name: entities[it.payload.impersonated_by]?.name ?? t("settings.audit.membroNonPiuPresente"),
             })}
           </span>
         )}

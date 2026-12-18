@@ -1,0 +1,47 @@
+// Progetti, scheda «Piano»: Gantt con fasi, work package, attività e milestone; elenco sul telefono.
+import type { Source } from "../types";
+
+export default {
+  "projects.piano.path": "progetti / {key} / piano",
+  "projects.piano.openProject": "Apri il progetto",
+  "projects.piano.autoPlan": { one: "Pianifica la voce senza date", other: "Pianifica le voci senza date ({count})" },
+  "projects.piano.empty": "Il piano è vuoto: aggiungi un work package in una fase.",
+  "projects.piano.noPhase": "Senza fase",
+  "projects.piano.phaseEmpty": "Nessuna voce in questa fase.",
+  "projects.piano.noDates": "senza date",
+  "projects.piano.range": "dal {from} al {to}",
+  "projects.piano.gate": "cancello: {status}",
+  // gate_status «open»: il cancello è chiuso e l'approvazione non è ancora stata chiesta.
+  "projects.piano.gateStatus.open": "da chiedere",
+  "projects.piano.gateStatus.pending": "in approvazione",
+  "projects.piano.gateStatus.approved": "approvato",
+  "projects.piano.gateStatus.rejected": "respinto",
+  "projects.piano.mode.agile": "Agile",
+  "projects.piano.mode.waterfall": "A cascata",
+  "projects.piano.mode.supplier": "Fornitore",
+  "projects.piano.modeLabel": "Modo di consegna",
+  "projects.piano.markerRegulatory": "scadenza normativa",
+  "projects.piano.markerDesired": "data desiderata",
+  "projects.piano.helpEdit":
+    "Trascina una barra per spostarla, tira i bordi per allungarla: chi dipende da lei slitta a cascata. Il rombo è una milestone.",
+  "projects.piano.helpReadOnly": "Puoi guardare il piano, non modificarlo. Il rombo è una milestone.",
+  "projects.piano.helpCritical":
+    "Il percorso critico è in nero; le frecce rosse tratteggiate sono dipendenze non rispettate.",
+  "projects.piano.addWp": "Aggiungi work package",
+  "projects.piano.addMilestone": "Aggiungi milestone",
+  "projects.piano.addActivity": "Aggiungi attività",
+  "projects.piano.titleLabel": "Titolo",
+  "projects.piano.dateLabel": "Data",
+  "projects.piano.add": "Aggiungi",
+  "projects.piano.cancel": "Annulla",
+  "projects.piano.involve": "Coinvolgi il team",
+  "projects.piano.involveGo": "Coinvolgi",
+  "projects.piano.teamLabel": "Team responsabile",
+  "projects.piano.epic": "Epic {key}",
+  "projects.piano.toPlan": "da pianificare",
+  "projects.piano.daysShort": { one: "{count} g", other: "{count} g" },
+  "projects.piano.phaseTitle": "{name}: dal {from} al {to}",
+  "projects.piano.barAria": "{title}: dal {from} al {to}, {what}",
+  "projects.piano.barTitle": "{key} · {title} · {state}\ndal {from} al {to} · avanzamento {pct}%",
+  "projects.piano.dragLabel": "{from} – {to} · {days} g",
+} satisfies Source;

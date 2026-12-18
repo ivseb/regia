@@ -36,37 +36,37 @@ const ROW_PLAIN = 4;
 
 const LEVELS = {
   get context() {
-    return tr("altro.ea.c4.levelContext");
+    return tr("ea.c4.levelContext");
   },
   get container() {
-    return tr("altro.ea.c4.levelContainer");
+    return tr("ea.c4.levelContainer");
   },
   get component() {
-    return tr("altro.ea.c4.levelComponent");
+    return tr("ea.c4.levelComponent");
   },
 } as Record<string, string>;
 
 const KIND_LABEL = {
   get person() {
-    return tr("altro.ea.c4.kindPerson");
+    return tr("ea.c4.kindPerson");
   },
   get system() {
-    return tr("altro.ea.c4.kindSystem");
+    return tr("ea.c4.kindSystem");
   },
   get external() {
-    return tr("altro.ea.c4.kindExternal");
+    return tr("ea.c4.kindExternal");
   },
   get container() {
-    return tr("altro.ea.c4.kindContainer");
+    return tr("ea.c4.kindContainer");
   },
   get database() {
-    return tr("altro.ea.c4.kindDatabase");
+    return tr("ea.c4.kindDatabase");
   },
   get component() {
-    return tr("altro.ea.c4.kindComponent");
+    return tr("ea.c4.kindComponent");
   },
   get asset() {
-    return tr("altro.ea.c4.kindAsset");
+    return tr("ea.c4.kindAsset");
   },
 } as Record<C4Node["kind"], string>;
 
@@ -231,7 +231,7 @@ export function C4Editor({
   const fork = useMutation({
     mutationFn: () =>
       eaApi.createDiagram({
-        name: t("altro.regia.variant") + " · " + diagram.name,
+        name: t("analysis.variant") + " · " + diagram.name,
         kind: "free",
         layout: {
           notes: [],
@@ -355,7 +355,7 @@ export function C4Editor({
       ref={vp.svgRef}
       className="block h-full w-full touch-none select-none bg-bg font-sans"
       role="img"
-      aria-label={t("altro.ea.c4.ariaDiagram", {
+      aria-label={t("ea.c4.ariaDiagram", {
         level: LEVELS[spec.level],
         boxes: model.nodes.length,
         arrows: model.edges.length,
@@ -392,8 +392,8 @@ export function C4Editor({
               {short(model.boundary ?? model.root_name, 60)}
             </text>
             <text x={box.x + 14} y={box.y + 37} className="fill-muted text-[10.5px]">
-              {t("altro.ea.c4.boundary", {
-                kind: spec.level === "component" ? t("altro.ea.c4.kindAsset") : t("altro.ea.c4.application"),
+              {t("ea.c4.boundary", {
+                kind: spec.level === "component" ? t("ea.c4.kindAsset") : t("ea.c4.application"),
               })}
             </text>
           </g>
@@ -413,7 +413,7 @@ export function C4Editor({
           <Box key={n.id} n={n} p={posOf(n.id)} selected={selected === n.id} canWrite={canWrite} />
         ))}
         <g transform={`translate(${legendX} ${legendY})`}>
-          <text className="fill-fg text-[11px] font-bold">{t("altro.ea.c4.legend")}</text>
+          <text className="fill-fg text-[11px] font-bold">{t("ea.c4.legend")}</text>
           {present.map((k, i) => {
             const st = KIND_STYLE[k];
             return (
@@ -428,7 +428,7 @@ export function C4Editor({
           <g transform={`translate(0 ${14 + Math.ceil(present.length / 4) * 20})`}>
             <line x1={0} y1={6} x2={20} y2={6} className="stroke-muted" strokeWidth={1.4} markerEnd="url(#c4-arrow)" />
             <text x={28} y={10} className="fill-fg text-[10.5px]">
-              {t("altro.ea.c4.arrowLegend")}
+              {t("ea.c4.arrowLegend")}
             </text>
           </g>
         </g>
@@ -441,22 +441,18 @@ export function C4Editor({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
           <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
-            {t("altro.ea.c4.all")}
+            {t("ea.c4.all")}
           </Link>
-          <span className="text-[12.5px] text-muted">{t("altro.ea.c4.header", { level: LEVELS[spec.level] })}</span>
+          <span className="text-[12.5px] text-muted">{t("ea.c4.header", { level: LEVELS[spec.level] })}</span>
           <span className="ml-auto flex flex-wrap gap-1.5">
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
+            <button className="btn px-2.5 py-1" aria-label={t("ea.c4.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
-            <button
-              className="btn px-2.5 py-1"
-              aria-label={t("altro.ea.c4.zoomOut")}
-              onClick={() => vp.zoomAt(1 / 1.3)}
-            >
+            <button className="btn px-2.5 py-1" aria-label={t("ea.c4.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(points(), 1.5)}>
-              {t("altro.ea.c4.fit")}
+              {t("ea.c4.fit")}
             </button>
             <button
               className="btn px-2.5 py-1"
@@ -480,7 +476,7 @@ export function C4Editor({
                 disabled={!dirty || save.isPending}
                 onClick={() => save.mutate(undefined)}
               >
-                {dirty ? t("altro.ea.c4.save") : t("altro.ea.c4.saved")}
+                {dirty ? t("ea.c4.save") : t("ea.c4.saved")}
               </button>
             )}
           </span>
@@ -488,11 +484,11 @@ export function C4Editor({
         {conflict && (
           <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
             <Trans
-              k="altro.ea.c4.conflict"
+              k="ea.c4.conflict"
               slots={{
                 reload: (
                   <button className="underline" onClick={onReload}>
-                    {t("altro.ea.c4.reload")}
+                    {t("ea.c4.reload")}
                   </button>
                 ),
               }}
@@ -501,15 +497,15 @@ export function C4Editor({
         )}
         {!conflict && <ErrorNote error={save.error} />}
         <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7">
-          <span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
+          <span className="min-w-0 flex-1 text-muted">{t("ea.c4Fork.c4Explain")}</span>
           {canWrite && (
             <button
               className="btn"
-              title={t("altro.regia.forkHelp")}
+              title={t("ea.c4Fork.forkHelp")}
               disabled={dirty || save.isPending || fork.isPending}
               onClick={() => fork.mutate()}
             >
-              {t("altro.regia.clone")}
+              {t("ea.c4Fork.clone")}
             </button>
           )}
           <ErrorNote error={fork.error} />
@@ -518,20 +514,18 @@ export function C4Editor({
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
           {surface}
         </div>
-        {model.missing && (
-          <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("altro.ea.c4.rootMissing")}</p>
-        )}
+        {model.missing && <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("ea.c4.rootMissing")}</p>}
       </div>
       <aside
         className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5"
-        aria-label={t("altro.ea.c4.panel")}
+        aria-label={t("ea.c4.panel")}
       >
         <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty || save.isPending} />
-        <SectionTitle>{t("altro.ea.c4.title")}</SectionTitle>
+        <SectionTitle>{t("ea.c4.title")}</SectionTitle>
         {canWrite ? (
           <>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.c4.name")}</span>
+              <span className="label">{t("ea.c4.name")}</span>
               <input
                 className="field"
                 value={name}
@@ -542,7 +536,7 @@ export function C4Editor({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.c4.description")}</span>
+              <span className="label">{t("ea.c4.description")}</span>
               <textarea
                 className="field min-h-16"
                 value={description}
@@ -555,10 +549,10 @@ export function C4Editor({
           </>
         ) : (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("altro.ea.c4.levelUpdated", { level: LEVELS[spec.level], when: ago(diagram.updated_at) })}
+            {t("ea.c4.levelUpdated", { level: LEVELS[spec.level], when: ago(diagram.updated_at) })}
           </p>
         )}
-        <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.c4.help")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("ea.c4.help")}</p>
         {canWrite && (
           <button
             className="btn self-start"
@@ -568,7 +562,7 @@ export function C4Editor({
               requestAnimationFrame(() => vp.fit(points(), 1.5));
             }}
           >
-            {t("altro.ea.c4.autoLayout")}
+            {t("ea.c4.autoLayout")}
           </button>
         )}
         {canWrite && <C4Aggiungi model={model} open={addOpen} onOpen={openAdd} onChanged={refreshModel} />}
@@ -599,49 +593,49 @@ export function C4Editor({
                   className="btn self-start"
                   onClick={() => commitSpec({ hidden: [...(spec.hidden ?? []), sel.id] })}
                 >
-                  {t("altro.ea.c4.hide")}
+                  {t("ea.c4.hide")}
                 </button>
               )}
           </section>
         )}
         {(spec.hidden ?? []).length > 0 && canWrite && (
           <section className="flex flex-col gap-1 border-t border-hair pt-3">
-            <span className="label">{t("altro.ea.c4.hidden")}</span>
+            <span className="label">{t("ea.c4.hidden")}</span>
             <button className="btn self-start" onClick={() => commitSpec({ hidden: [] })}>
-              {t("altro.ea.c4.showHidden", { count: (spec.hidden ?? []).length })}
+              {t("ea.c4.showHidden", { count: (spec.hidden ?? []).length })}
             </button>
           </section>
         )}
         <section className="flex flex-col gap-2 border-t border-hair pt-3">
-          <span className="label">{t("altro.ea.c4.actors")}</span>
-          <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.c4.actorsHelp")}</p>
+          <span className="label">{t("ea.c4.actors")}</span>
+          <p className="m-0 text-[12.5px] text-muted">{t("ea.c4.actorsHelp")}</p>
           {actors.map((a, i) => (
             <div key={a.id} className="flex flex-col gap-1 border border-hair p-2">
               <div className="flex gap-1.5">
                 <input
                   className="field min-w-0 flex-1"
-                  aria-label={t("altro.ea.c4.actorName")}
+                  aria-label={t("ea.c4.actorName")}
                   value={a.name}
                   disabled={!canWrite}
                   onChange={(e) => setActors(actors.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                 />
                 <Select
                   className="field w-auto"
-                  aria-label={t("altro.ea.c4.actorKind")}
+                  aria-label={t("ea.c4.actorKind")}
                   value={a.kind}
                   disabled={!canWrite}
                   onChange={(e) =>
                     setActors(actors.map((x, j) => (j === i ? { ...x, kind: e.target.value as C4Actor["kind"] } : x)))
                   }
                 >
-                  <option value="person">{t("altro.ea.c4.person")}</option>
-                  <option value="role">{t("altro.ea.c4.role")}</option>
+                  <option value="person">{t("ea.c4.person")}</option>
+                  <option value="role">{t("ea.c4.role")}</option>
                 </Select>
               </div>
               <input
                 className="field"
-                aria-label={t("altro.ea.c4.actorDoes")}
-                placeholder={t("altro.ea.c4.actorDoesPlaceholder")}
+                aria-label={t("ea.c4.actorDoes")}
+                placeholder={t("ea.c4.actorDoesPlaceholder")}
                 value={a.label ?? ""}
                 disabled={!canWrite}
                 onChange={(e) => setActors(actors.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
@@ -651,7 +645,7 @@ export function C4Editor({
                   className="self-start text-[12px] text-muted underline hover:text-danger"
                   onClick={() => setActors(actors.filter((_, j) => j !== i))}
                 >
-                  {t("altro.ea.c4.remove")}
+                  {t("ea.c4.remove")}
                 </button>
               )}
             </div>
@@ -665,21 +659,21 @@ export function C4Editor({
                     ...actors,
                     {
                       id: `n${Date.now().toString(36)}`,
-                      name: t("altro.ea.c4.newActor"),
+                      name: t("ea.c4.newActor"),
                       kind: "role",
-                      label: t("altro.ea.c4.newActorLabel"),
+                      label: t("ea.c4.newActorLabel"),
                     },
                   ])
                 }
               >
-                {t("altro.ea.c4.addActor")}
+                {t("ea.c4.addActor")}
               </button>
               <button
                 className="btn btn-primary"
                 disabled={save.isPending || JSON.stringify(actors) === JSON.stringify(spec.actors)}
                 onClick={() => commitSpec({ actors })}
               >
-                {t("altro.ea.c4.apply")}
+                {t("ea.c4.apply")}
               </button>
             </div>
           )}
@@ -689,9 +683,9 @@ export function C4Editor({
             <button
               className="btn btn-danger self-start"
               disabled={remove.isPending}
-              onClick={() => confirm(t("altro.ea.c4.confirmDelete", { name: diagram.name })) && remove.mutate()}
+              onClick={() => confirm(t("ea.c4.confirmDelete", { name: diagram.name })) && remove.mutate()}
             >
-              {t("altro.ea.c4.delete")}
+              {t("ea.c4.delete")}
             </button>
             <ErrorNote error={remove.error} />
           </div>

@@ -35,7 +35,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
       .filter((g) => !g.system && !g.idp_managed)
       .map((g) => ({
         id: `local:${g.id}`,
-        label: `${t("identita.sim.hypothesis")} → ${g.name}`,
+        label: `${t("identity.sim.hypothesis")} → ${g.name}`,
       })),
   ];
   const current = check.data?.before.memberships ?? [];
@@ -50,11 +50,11 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
     a = check.data?.after;
   return (
     <section className="flex flex-col gap-2 border-b border-hair pb-4" data-testid="idp-preview">
-      <SectionTitle>{t("identita.sim.title")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("identita.sim.intro")}</p>
+      <SectionTitle>{t("identity.sim.title")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("identity.sim.intro")}</p>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("identita.sim.filter")}</span>
+          <span className="label">{t("identity.sim.filter")}</span>
           <input
             type="search"
             className="field"
@@ -68,7 +68,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("identita.sim.member")}</span>
+          <span className="label">{t("identity.sim.member")}</span>
           <Select
             className="field min-w-0"
             value={person}
@@ -77,7 +77,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
               reset();
             }}
           >
-            <option value="">{t("identita.sim.choose")}</option>
+            <option value="">{t("identity.sim.choose")}</option>
             {people.data?.items
               .filter((m) => m.member_type !== "supplier" && m.status === "active" && m.has_account)
               .map((m) => (
@@ -90,7 +90,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
         {person &&
           (["from", "to"] as const).map((side) => (
             <label key={side} className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t(`identita.sim.${side}`)}</span>
+              <span className="label">{t(`identity.sim.${side}`)}</span>
               <Select
                 className="field min-w-0"
                 disabled={check.isFetching}
@@ -100,7 +100,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
                   setApplied(false);
                 }}
               >
-                <option value="">{t("identita.sim.skip")}</option>
+                <option value="">{t("identity.sim.skip")}</option>
                 {options
                   .filter((opt) => current.includes(opt.id) === (side === "from"))
                   .map((opt) => (
@@ -122,7 +122,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
             else setApplied(true);
           }}
         >
-          {t("identita.sim.check")}
+          {t("identity.sim.check")}
         </button>
       )}
       <ErrorNote error={people.error ?? roles.error ?? groups.error ?? check.error} />
@@ -132,8 +132,8 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
           className="border-l-2 border-accent pl-3 text-[13px] [overflow-wrap:anywhere]"
           data-testid="idp-preview-results"
         >
-          <strong>{t("identita.sim.unchanged")}</strong>
-          {check.data?.no_admin && <p className="font-semibold text-danger">{t("identita.sim.noAdmin")}</p>}
+          <strong>{t("identity.sim.unchanged")}</strong>
+          {check.data?.no_admin && <p className="font-semibold text-danger">{t("identity.sim.noAdmin")}</p>}
           <dl className="mb-1 grid gap-2">
             {(
               [
@@ -147,7 +147,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
               ] as const
             ).map(([label, values]) => (
               <div key={label}>
-                <dt className="font-semibold">{t(`identita.sim.${label}`)}</dt>
+                <dt className="font-semibold">{t(`identity.sim.${label}`)}</dt>
                 <dd className="m-0">{show(values)}</dd>
               </div>
             ))}

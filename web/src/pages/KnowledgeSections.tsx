@@ -71,12 +71,12 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
             }}
           >
             <div className="flex flex-col gap-1 text-[12.5px] text-muted">
-              <span>{t("collegamenti.docs.page")}</span>
+              <span>{t("links.docs.page")}</span>
               <EntitySelect
                 kind="element"
                 types={["page"]}
-                aria-label={t("collegamenti.docs.page")}
-                placeholder={t("collegamenti.docs.placeholder")}
+                aria-label={t("links.docs.page")}
+                placeholder={t("links.docs.placeholder")}
                 filter={(o) => !items.some((d) => o.label.startsWith(`${d.key} `))}
                 value={page}
                 onChange={setPage}
@@ -89,7 +89,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                 className="btn btn-primary min-h-[44px] sm:min-h-0"
                 disabled={!page || add.isPending}
               >
-                {t("collegamenti.submit")}
+                {t("links.submit")}
               </button>
               <button
                 type="button"
@@ -99,7 +99,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                   setPage("");
                 }}
               >
-                {t("collegamenti.cancel")}
+                {t("links.cancel")}
               </button>
             </div>
           </form>
@@ -119,7 +119,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                   {d.via === "link"
                     ? t("knowledge.sections.documents")
                     : d.via === "snapshot"
-                      ? t("prova.history")
+                      ? t("sandbox.history")
                       : t("knowledge.sections.cited")}
                   {d.controlled && d.state
                     ? ` · ${d.state}${d.approved_version ? ` (${t("knowledge.sections.inForce", { version: d.approved_version })})` : ""}`
@@ -128,7 +128,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
               </Link>
               {d.points?.length ? (
                 <div data-testid="document-points" className="flex flex-col items-start gap-1">
-                  {d.points[0]?.changed && <strong className="text-[13px] text-flag">{t("prova.changed")}</strong>}
+                  {d.points[0]?.changed && <strong className="text-[13px] text-flag">{t("sandbox.changed")}</strong>}
                   {d.points.slice(0, 1).map((p) => (
                     <Link
                       className="text-[13px]"
@@ -137,7 +137,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                       params={{ key: d.key }}
                       search={{ vista: "storia", v: p.revision }}
                     >
-                      {t(p.decision ? "prova.decision" : "prova.link", {
+                      {t(p.decision ? "sandbox.decision" : "sandbox.link", {
                         n: p.revision,
                         at: new Date(p.at).toLocaleString(),
                       })}
@@ -146,7 +146,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                   {d.points.length > 1 && (
                     <details>
                       <summary className="cursor-pointer text-[13px]">
-                        {t("prova.previous", { n: d.points.length - 1 })}
+                        {t("sandbox.previous", { n: d.points.length - 1 })}
                       </summary>
                       {d.points.slice(1).map((p, i) => (
                         <Link
@@ -156,7 +156,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                           params={{ key: d.key }}
                           search={{ vista: "storia", v: p.revision }}
                         >
-                          {t(p.decision ? "prova.decision" : "prova.link", {
+                          {t(p.decision ? "sandbox.decision" : "sandbox.link", {
                             n: p.revision,
                             at: new Date(p.at).toLocaleString(),
                           })}
@@ -175,11 +175,11 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
               <button
                 type="button"
                 className="flex min-h-[44px] shrink-0 items-center text-[12px] text-accent underline sm:min-h-0 sm:py-0.5"
-                aria-label={t("collegamenti.docs.removeAria", { key: d.key })}
+                aria-label={t("links.docs.removeAria", { key: d.key })}
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(rel)}
               >
-                {t("collegamenti.remove")}
+                {t("links.remove")}
               </button>
             </div>
           );
@@ -195,7 +195,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
               setTouched(true);
             }}
           >
-            {t("collegamenti.add")}
+            {t("links.add")}
           </button>
         )}
       </div>

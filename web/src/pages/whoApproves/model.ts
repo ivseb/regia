@@ -24,7 +24,10 @@ export type Fmt = {
 /** il nome della cosa su cui si decide, con l'accordo («3 documenti», «aperti»). */
 export function cosaDi(f: Pick<Fmt, "say" | "area">, count: number): { cosa: string; aperti: string } {
   const a = f.area ?? "other";
-  return { cosa: f.say(`chi.approva.cosa.${a}`, { count }), aperti: f.say(`chi.approva.cosa.${a}.aperti`, { count }) };
+  return {
+    cosa: f.say(`whoApproves.approva.cosa.${a}`, { count }),
+    aperti: f.say(`whoApproves.approva.cosa.${a}.aperti`, { count }),
+  };
 }
 
 /** I confini della soglia sulla dimensione della politica (importo o rischio). */
@@ -51,7 +54,7 @@ export function isCatchAll(w: When): boolean {
 export function boundText(v: number, f: Fmt): string {
   if (f.kind === "risk") {
     const l = f.levels?.find((x) => x.score === v);
-    return l ? l.name : f.say("chi.approva.rischio", { n: v });
+    return l ? l.name : f.say("whoApproves.approva.rischio", { n: v });
   }
   return f.money(v);
 }
@@ -61,9 +64,10 @@ export function whenText(w: When, f: Fmt): string {
   const { lte, gt } = boundsOf(w, f.kind);
   const cond = w.if?.trim() ? (f.ifText ? f.ifText(w.if) : w.if) : "";
   let s: string;
-  if (lte != null && gt != null) s = f.say("chi.approva.soglia.tra", { da: boundText(gt, f), a: boundText(lte, f) });
-  else if (lte != null) s = f.say("chi.approva.soglia.fino", { v: boundText(lte, f) });
-  else if (gt != null) s = f.say("chi.approva.soglia.oltre", { v: boundText(gt, f) });
+  if (lte != null && gt != null)
+    s = f.say("whoApproves.approva.soglia.tra", { da: boundText(gt, f), a: boundText(lte, f) });
+  else if (lte != null) s = f.say("whoApproves.approva.soglia.fino", { v: boundText(lte, f) });
+  else if (gt != null) s = f.say("whoApproves.approva.soglia.oltre", { v: boundText(gt, f) });
   else if (hasIf(w) && !w.driver) s = "";
   else {
     const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
@@ -71,15 +75,16 @@ export function whenText(w: When, f: Fmt): string {
     const others = (f.context?.length ?? 0) > 1;
     s =
       tops.length > 0 && !w.driver
-        ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) })
+        ? f.say("whoApproves.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) })
         : others || w.driver
-          ? f.say("chi.approva.soglia.altrimenti")
-          : f.say("chi.approva.soglia.sempre");
+          ? f.say("whoApproves.approva.soglia.altrimenti")
+          : f.say("whoApproves.approva.soglia.sempre");
   }
   // una regola appena creata non ha ancora né limiti né condizione: «Nuovo caso», non un titolo vuoto.
   return (
-    [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ") ||
-    f.say("chi.approva.nuovoCaso")
+    [s, w.driver ? f.say("whoApproves.approva.soglia.driver", { driver: w.driver }) : "", cond]
+      .filter(Boolean)
+      .join(" · ") || f.say("whoApproves.approva.nuovoCaso")
   );
 }
 
@@ -90,12 +95,12 @@ export function whenText(w: When, f: Fmt): string {
 export function thresholdLabel(rules: Rule[], i: number, f: Fmt): string {
   const w = rules[i].when;
   if (isCatchAll(w)) {
-    if (rules.length === 1) return f.say("chi.approva.soglia.sempre");
+    if (rules.length === 1) return f.say("whoApproves.approva.soglia.sempre");
     const before = rules
       .slice(0, i)
       .map((r) => boundsOf(r.when, f.kind).lte)
       .filter((x): x is number => x != null);
-    if (before.length > 0) return f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...before), f) });
+    if (before.length > 0) return f.say("whoApproves.approva.soglia.oltre", { v: boundText(Math.max(...before), f) });
   }
   return whenText(w, { ...f, context: f.context ?? rules });
 }
@@ -115,17 +120,19 @@ export function modeText(s: Step, names: string[], say: Say): string {
   // Un ruolo solo ripeterebbe il nome scritto subito sopra («Sponsor» e «Devono firmare tutti: Sponsor»), ma può
   // essere coperto da più persone e «tutti / ne basta uno» conta ancora: la regola si scrive senza il nome.
   if (names.length === 1)
-    return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUnoRuolo") : say("chi.approva.modo.fraTuttiRuolo");
-  const list = names.join(say("chi.approva.e"));
+    return (s.mode ?? "all") === "any"
+      ? say("whoApproves.approva.modo.fraUnoRuolo")
+      : say("whoApproves.approva.modo.fraTuttiRuolo");
+  const list = names.join(say("whoApproves.approva.e"));
   return (s.mode ?? "all") === "any"
-    ? say("chi.approva.modo.fraUno", { names: list })
-    : say("chi.approva.modo.fraTutti", { names: list });
+    ? say("whoApproves.approva.modo.fraUno", { names: list })
+    : say("whoApproves.approva.modo.fraTutti", { names: list });
 }
 
 /** I passi in una riga: «Sponsor → PMO e Finanza → Comitato investimenti». */
 export function stepsLine(steps: string[][], say: Say): string {
-  if (steps.length === 0) return say("chi.approva.nessunaApprovazione");
-  return steps.map((s) => s.join(say("chi.approva.e"))).join(" → ");
+  if (steps.length === 0) return say("whoApproves.approva.nessunaApprovazione");
+  return steps.map((s) => s.join(say("whoApproves.approva.e"))).join(" → ");
 }
 
 export function stepNames(steps: Step[], nameOf: (a: Approver) => string): string[][] {
@@ -140,7 +147,7 @@ const asStrings = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) 
 /** «Il passo 2 (PMO) non ha nessuno su 12 documenti: …»; il rimedio dipende da cosa c'è nel passo. */
 export function stepWithoutPeopleText(p: Record<string, unknown>, say: Say): string {
   const kind = p.kind === "group" || p.kind === "body" ? p.kind : "member";
-  return say(`chi.approva.cambia.passoVuoto.${kind}`, {
+  return say(`whoApproves.approva.cambia.passoVuoto.${kind}`, {
     n: Number(p.step ?? 1),
     name: String(p.name ?? ""),
     count: Number(p.count ?? 0),
@@ -160,60 +167,66 @@ export function stepWithoutPeopleLink(p: Record<string, unknown>): { to: string;
 export function changeText(c: PolicyChange, f: Fmt): string {
   const p = c.params ?? {};
   const line = (v: unknown) => stepsLine(asSteps(v), f.say);
-  const phase = (v: unknown) => (typeof v === "string" && v ? v : f.say("chi.approva.esito.nessuna"));
+  const phase = (v: unknown) => (typeof v === "string" && v ? v : f.say("whoApproves.approva.esito.nessuna"));
   switch (c.code) {
     case "rule_added":
-      return f.say("chi.approva.cambia.aggiunta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
+      return f.say("whoApproves.approva.cambia.aggiunta", {
+        soglia: whenText(asWhen(p.when), f),
+        passi: line(p.steps),
+      });
     case "rule_removed":
-      return f.say("chi.approva.cambia.tolta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
+      return f.say("whoApproves.approva.cambia.tolta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
     case "threshold_changed":
       return p.steps_after !== undefined
-        ? f.say("chi.approva.cambia.sogliaPassi", {
+        ? f.say("whoApproves.approva.cambia.sogliaPassi", {
             prima: whenText(asWhen(p.before), f),
             dopo: whenText(asWhen(p.after), f),
             passiPrima: line(p.steps_before),
             passiDopo: line(p.steps_after),
           })
-        : f.say("chi.approva.cambia.soglia", {
+        : f.say("whoApproves.approva.cambia.soglia", {
             prima: whenText(asWhen(p.before), f),
             dopo: whenText(asWhen(p.after), f),
           });
     case "steps_changed":
-      return f.say("chi.approva.cambia.passi", {
+      return f.say("whoApproves.approva.cambia.passi", {
         soglia: whenText(asWhen(p.when), f),
         prima: line(p.steps_before),
         dopo: line(p.steps_after),
       });
     case "outcome_changed": {
       const o = p.outcome === "reject" ? "reject" : p.outcome === "defer" ? "defer" : "approve";
-      return f.say(`chi.approva.cambia.esito.${o}`, { prima: phase(p.before), dopo: phase(p.after) });
+      return f.say(`whoApproves.approva.cambia.esito.${o}`, { prima: phase(p.before), dopo: phase(p.after) });
     }
     case "open_requests":
-      return f.say("chi.approva.cambia.aperte", { count: Number(p.count ?? 0), ...cosaDi(f, Number(p.count ?? 0)) });
+      return f.say("whoApproves.approva.cambia.aperte", {
+        count: Number(p.count ?? 0),
+        ...cosaDi(f, Number(p.count ?? 0)),
+      });
     case "due_days_changed":
       return Number(p.after ?? 0) > 0
-        ? f.say("chi.approva.cambia.scadenza", { prima: Number(p.before ?? 0), dopo: Number(p.after ?? 0) })
-        : f.say("chi.approva.cambia.scadenzaTolta");
+        ? f.say("whoApproves.approva.cambia.scadenza", { prima: Number(p.before ?? 0), dopo: Number(p.after ?? 0) })
+        : f.say("whoApproves.approva.cambia.scadenzaTolta");
     case "role_missing_open":
-      return f.say("chi.approva.cambia.ruoloMancante", {
+      return f.say("whoApproves.approva.cambia.ruoloMancante", {
         role: String(p.role ?? ""),
         count: Number(p.count ?? 0),
         ...cosaDi(f, Number(p.count ?? 0)),
       });
     case "step_independence_changed":
-      return f.say(p.after ? "progetti.governance.reviewAdded" : "progetti.governance.reviewRemoved", {
+      return f.say(p.after ? "projects.governance.reviewAdded" : "projects.governance.reviewRemoved", {
         n: Number(p.step ?? 1),
         rule: whenText(asWhen(p.when), f),
       });
     case "step_mode_changed":
-      return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", {
+      return f.say(p.after === "any" ? "whoApproves.approva.cambia.modoUno" : "whoApproves.approva.cambia.modoTutti", {
         n: Number(p.step ?? 1),
-        names: asStrings(p.names).join(f.say("chi.approva.e")),
+        names: asStrings(p.names).join(f.say("whoApproves.approva.e")),
       });
     case "step_without_people":
       return stepWithoutPeopleText(p, f.say);
     default:
-      return f.say("chi.approva.cambia.nessuno");
+      return f.say("whoApproves.approva.cambia.nessuno");
   }
 }
 

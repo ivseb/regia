@@ -32,7 +32,7 @@ export function SupplierDecide({
     onSuccess: (_r, d) => {
       setRejecting(false);
       setNote("");
-      onDone?.(t(d.outcome === "accepted" ? "dafare.s.accepted" : "dafare.s.rejected", { key: itemKey }));
+      onDone?.(t(d.outcome === "accepted" ? "todo.s.accepted" : "todo.s.rejected", { key: itemKey }));
       for (const k of [["todo"], ["projects"], ["project-waiting"], ["notifications"]])
         void qc.invalidateQueries({ queryKey: k });
     },
@@ -43,14 +43,14 @@ export function SupplierDecide({
   };
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label={t("dafare.s.group", { key: itemKey })} className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t("todo.s.group", { key: itemKey })} className="flex flex-wrap gap-2">
         <button
           type="button"
           className="btn btn-primary touch-44"
           disabled={decide.isPending}
           onClick={() => decide.mutate({ outcome: "accepted" })}
         >
-          {t("dafare.s.accept")}
+          {t("todo.s.accept")}
         </button>
         <button
           type="button"
@@ -58,13 +58,13 @@ export function SupplierDecide({
           aria-pressed={rejecting}
           onClick={() => setRejecting(!rejecting)}
         >
-          {t("dafare.s.reject")}
+          {t("todo.s.reject")}
         </button>
       </div>
       {rejecting && (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-            <span className="label text-muted">{t("dafare.s.rejectReason")}</span>
+            <span className="label text-muted">{t("todo.s.rejectReason")}</span>
             <input
               autoFocus
               className="field"
@@ -76,10 +76,10 @@ export function SupplierDecide({
             />
           </label>
           <button className="btn btn-primary" disabled={!note.trim() || decide.isPending}>
-            {t("dafare.s.send")}
+            {t("todo.s.send")}
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => setRejecting(false)}>
-            {t("dafare.s.cancel")}
+            {t("todo.s.cancel")}
           </button>
         </form>
       )}
@@ -111,7 +111,7 @@ export function WaitingList({ refKey, fallback }: { refKey: string; fallback: Re
   const decides = items.some((x) => x.can_decide);
   return (
     <div className="flex flex-col gap-1">
-      <p className="m-0 text-[12.5px] text-muted">{decides ? t("dafare.s.ov.hint") : t("dafare.s.ov.readOnly")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{decides ? t("todo.s.ov.hint") : t("todo.s.ov.readOnly")}</p>
       <p className="m-0 text-[12.5px] text-ok" role="status">
         {msg}
       </p>
@@ -120,7 +120,7 @@ export function WaitingList({ refKey, fallback }: { refKey: string; fallback: Re
           <li key={x.id} className="flex flex-col gap-1.5 border-b border-hair py-2">
             <span className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-[12px] font-semibold text-flag">
-                {t(x.kind === "claim" ? "dafare.s.kind.claim" : "dafare.s.kind.deliverable")}
+                {t(x.kind === "claim" ? "todo.s.kind.claim" : "todo.s.kind.deliverable")}
               </span>
               <Link
                 to="/e/$key"
@@ -132,12 +132,12 @@ export function WaitingList({ refKey, fallback }: { refKey: string; fallback: Re
             </span>
             <span className="text-[12.5px] text-muted">
               <Link to="/e/$key" params={{ key: x.work_package.key }} className="text-accent">
-                {t("dafare.s.wp", { key: x.work_package.key, title: x.work_package.title })}
+                {t("todo.s.wp", { key: x.work_package.key, title: x.work_package.title })}
               </Link>
               {x.percent != null &&
-                ` · ${t("dafare.s.percent", { percent: fmtNumber(x.percent, { maximumFractionDigits: 1 }) })}`}
+                ` · ${t("todo.s.percent", { percent: fmtNumber(x.percent, { maximumFractionDigits: 1 }) })}`}
               {x.amount_cents != null && ` · ${euro(x.amount_cents)}`}
-              {x.by && ` · ${t("dafare.s.by", { name: x.by })}`} · {ago(x.since)}
+              {x.by && ` · ${t("todo.s.by", { name: x.by })}`} · {ago(x.since)}
             </span>
             {x.note && <span className="text-[12.5px] break-words text-muted">«{x.note}»</span>}
             {x.can_decide && (

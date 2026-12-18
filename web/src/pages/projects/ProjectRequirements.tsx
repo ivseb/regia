@@ -27,13 +27,13 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="requisiti-progetto">
       {sources.length > 1 && (
-        <section className="flex flex-col gap-2" aria-label={t("tracciabilita.origine")}>
+        <section className="flex flex-col gap-2" aria-label={t("traceability.origine")}>
           {counts.some((q) => q.isError) ? (
-            <span className="text-flag">{t("tracciabilita.nonDisponibile")}</span>
+            <span className="text-flag">{t("traceability.nonDisponibile")}</span>
           ) : (
             counts.every((q) => q.data) && (
               <strong className="tabular">
-                {t("tracciabilita.totale", { n: counts.reduce((sum, q) => sum + (q.data?.total_rows ?? 0), 0) })}
+                {t("traceability.totale", { n: counts.reduce((sum, q) => sum + (q.data?.total_rows ?? 0), 0) })}
               </strong>
             )
           )}
@@ -46,7 +46,7 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
                 aria-pressed={s === current}
                 onClick={() => setPicked(s.key)}
               >
-                {t(i ? "tracciabilita.richiesta" : "tracciabilita.progetto")} {s.key} ·{" "}
+                {t(i ? "traceability.richiesta" : "traceability.progetto")} {s.key} ·{" "}
                 {counts[i].data?.total_rows ?? "…"}
               </button>
             ))}
@@ -54,7 +54,7 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
           <Link to="/e/$key" params={{ key: current.key }} className="break-words text-accent">
             {current.title}
           </Link>
-          <p className="m-0 text-[12.5px] text-muted">{t("tracciabilita.ambito")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("traceability.ambito")}</p>
         </section>
       )}
       <section key={current.key} data-request={current.key} className="min-w-0">

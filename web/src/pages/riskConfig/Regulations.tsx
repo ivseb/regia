@@ -18,23 +18,23 @@ export function NormeEditor() {
   const canEdit = q.data.can_edit;
   const changed = dora !== q.data.dora;
   return (
-    <section className="flex max-w-3xl flex-col gap-2" aria-label={t("rischi.norme.titolo")}>
-      <SectionTitle>{t("rischi.norme.titolo")}</SectionTitle>
-      <p className="m-0 text-muted">{t("rischi.norme.intro")}</p>
+    <section className="flex max-w-3xl flex-col gap-2" aria-label={t("risks.norme.titolo")}>
+      <SectionTitle>{t("risks.norme.titolo")}</SectionTitle>
+      <p className="m-0 text-muted">{t("risks.norme.intro")}</p>
       <label className="flex items-baseline gap-2">
         <input type="checkbox" checked={dora} disabled={!canEdit} onChange={(e) => setDora(e.target.checked)} />
-        <span className="font-semibold">{t("rischi.norme.dora.label")}</span>
+        <span className="font-semibold">{t("risks.norme.dora.label")}</span>
       </label>
-      <p className="m-0 text-[13px] text-muted">{t("rischi.norme.dora.aiuto")}</p>
-      {!canEdit && <p className="m-0 text-[13px] text-muted">{t("rischi.norme.soloAdmin")}</p>}
+      <p className="m-0 text-[13px] text-muted">{t("risks.norme.dora.aiuto")}</p>
+      {!canEdit && <p className="m-0 text-[13px] text-muted">{t("risks.norme.soloAdmin")}</p>}
       {canEdit && (
         <div className="flex items-center gap-3">
           <button className="btn btn-primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>
-            {t("rischi.norme.salva")}
+            {t("risks.norme.salva")}
           </button>
           {save.isSuccess && !changed && (
             <span role="status" className="text-[13px] text-muted">
-              {t("rischi.norme.salvata")}
+              {t("risks.norme.salvata")}
             </span>
           )}
         </div>

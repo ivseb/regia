@@ -136,7 +136,7 @@ export function PortfolioTabs() {
     <PageTabs
       paths={["/cabina", "/campagne", "/governance"]}
       label={t("shell.menu.portfolio")}
-      labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }}
+      labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("portfolio.tab.committees") }}
     />
   );
 }
@@ -155,7 +155,7 @@ export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
       sub={sub}
       paths={["/finanza", "/budget"]}
       label={t("shell.nav.finance")}
-      labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }}
+      labels={{ "/finanza": t("portfolio.tab.requests"), "/budget": t("portfolio.tab.areas") }}
     />
   );
 }
@@ -164,20 +164,14 @@ export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
 export function DevsecopsTabs() {
   const t = useT();
   return (
-    <PageTabs
-      paths={DEVSECOPS_TABS}
-      label={t("shell.nav.devsecops")}
-      labels={{ "/devsecops": t("pannelli.decidere") }}
-    />
+    <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("panels.decidere") }} />
   );
 }
 
 /** Schede dei rilasci: l'elenco con i pannelli e il calendario. */
 export function RilasciTabs() {
   const t = useT();
-  return (
-    <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("pannelli.rilasci") }} />
-  );
+  return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("panels.rilasci") }} />;
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

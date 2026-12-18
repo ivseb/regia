@@ -1,3 +1,4 @@
+// Traduzione inglese di it/errors-demand.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/errors-demand";
 
@@ -11,7 +12,6 @@ export default {
     "Creating a new team requires permission to edit the architecture: choose a team that already exists.",
   "errors.validation.coinvolgi.phase_unknown": 'The phase "{phase}" does not exist in the process.',
 
-  // Errors of the reads per module (see it/errors-letture.ts).
   "errors.element.read_denied.risk":
     "You only see this risk in brief: opening it takes the “View risks” permission. Ask your organization's administrator.",
   "errors.element.read_denied.incident":
@@ -22,7 +22,6 @@ export default {
     "You only see this item in brief: opening it takes the {perm} permission. Ask your organization's administrator.",
   "errors.auth.portal_only": "This page is not part of the portal.",
 
-  // Errors of the clarifications.
   "errors.validation.report.clarify_closed": "The request is closed: there is nothing left to clarify.",
   "errors.validation.report.clarify_answered": "You have already answered this question.",
   "errors.validation.report.return_none": "The request was not sent back: there is no question to answer.",
@@ -62,11 +61,9 @@ export default {
   "errors.validation.approval.reassign_excluded":
     "This person asked for the approval or already decided another step of it: choose someone else.",
 
-  // The request frozen after it enters the portfolio (internal/modules/demand/frozen.go).
   "errors.validation.demand.frozen":
     "The request is in the portfolio: only the budget can change. To change the scope, raise a change request on the project.",
 
-  // Errors of "I no longer need it" and "Propose to the committee".
   "errors.validation.report.close_already_closed": "The request is already closed.",
   "errors.validation.report.close_withdraw_direct":
     "From this phase you can withdraw the request yourself: no need to ask.",
@@ -85,7 +82,6 @@ export default {
     "{body}: the request has already been proposed and waits for the secretary.",
   "errors.validation.governance.proposal_closed": "The proposal has already been handled.",
 
-  // Validation messages for returning to the request and for the free condition without a single type in "Who approves".
   "errors.validation.ritorno.phase_unknown": 'The phase "{phase}" does not exist in the request\'s process.',
   "errors.validation.ritorno.project_closed": "The project is already closed or cancelled.",
   "errors.validation.ritorno.not_configured":
@@ -104,7 +100,6 @@ export default {
   "errors.validation.chi_approva.if_fact_not_common":
     'Rule {rule}: the data "{fact}" is not in every item being decided on. Choose among the common data.',
 
-  // Vulnerability triage errors and audit log (VEX statements, internal/modules/devsecops/vulnvex.go).
   "errors.validation.devsecops.vex_cve":
     "Invalid identifier: enter the CVE (e.g. CVE-2024-3094) or the advisory (GHSA-…).",
   "errors.validation.devsecops.vex_until_past": "The statement's expiry must be in the future.",
@@ -121,11 +116,9 @@ export default {
   "errors.validation.devsecops.join_third_party": "Only third-party applications can be joined.",
   "errors.validation.devsecops.join_confidential": "The applications to join must have the same confidentiality.",
 
-  // Errors of administrator actions on someone else's behalf (internal/engine/by_admin.go).
   "errors.validation.by_admin_reason":
     "You are acting as administrator: write why. It stays in the history and whoever had to act reads it.",
 
-  // Messaggi di validazione dei campi di uscita e della forzatura dell'esito.
   "errors.validation.reviews.outcome_override_reason":
     "The questionnaire suggested a different outcome: write in the reason why you change it.",
   "errors.validation.reviews.output_too_many": "Too many fields to write: 20 at most.",
@@ -144,7 +137,6 @@ export default {
   "errors.validation.reviews.output_band_invalid": "The band “{band}” must be a number: the lowest value of the band.",
   "errors.validation.rule.review_unknown": "The review type of the “a review is concluded” event does not exist.",
 
-  // Errors of the disagreement on a review outcome.
   "errors.validation.reviews.dispute_not_concluded":
     "A disagreement is opened on the outcome of a concluded review that is still in force.",
   "errors.validation.reviews.dispute_open": "The disagreement is already open: it waits for the level above to decide.",

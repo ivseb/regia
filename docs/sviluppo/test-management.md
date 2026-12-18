@@ -149,7 +149,7 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 - **API** (`testing_regression.go`, `testing.write`): il ciclo deve essere nativo (`validation.testing.imported`) e avere l'applicazione (`validation.testing.regression_application`). Il calcolo è in una transazione in sola lettura, la chiamata all'AI fuori, poi `SaveRegression` in un'altra transazione. La risposta ha anche `services` (finestra per servizio: `basis` `release|unreleased`, `commits`), `changed`, `files`, `dependents`, `ai`, `ai_ready`, `ai_error`.
 - **Proposte:** `test_regression_proposals` (ciclo, caso, posizione, punteggio, `reasons` jsonb, `ai`, `ai_reason`, stato `proposed|accepted|discarded|superseded|failed`, `error`, autore). Una nuova richiesta della persona per lo stesso ciclo supera le aperte; le legge solo chi le ha create.
 - **Decisione:** ogni caso accettato in una transazione sua con `AddItems` (un caso diventato obsoleto non ferma gli altri: `failed` con il motivo); poi `DecideRegression` e, per le proposte ordinate dall'AI, `ai.RegressionDecided`.
-- **Interfaccia:** `pages/test/RegressionProposals.tsx` nella pagina del ciclo (aperto, a chi scrive), testi in `i18n/{it,en}/ai-regressione.ts`.
+- **Interfaccia:** `pages/test/RegressionProposals.tsx` nella pagina del ciclo (aperto, a chi scrive), testi in `i18n/{it,en}/ai-regression.ts`.
 
 ## Interfaccia
 

@@ -88,7 +88,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
       <WaitingProposals kinds={["control_applicability"]} objKey={refKey} />
       {proposed && (
         <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="perimetro-in-attesa">
-          {tr("usabilita.b4.scopes.inAttesa")}
+          {tr("governance.controlScopes.inAttesa")}
         </p>
       )}
       {c.needs.length === 0 && (
@@ -112,7 +112,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                 </span>
                 {waiting.has(id) && (
                   <span className="text-[12.5px] text-flag" data-testid="perimetro-in-approvazione">
-                    {tr("usabilita.b4.scopes.inAttesaRiga")}
+                    {tr("governance.controlScopes.inAttesaRiga")}
                   </span>
                 )}
                 {c.can.edit && open !== id && !waiting.has(id) && (
@@ -123,7 +123,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                       setReason("");
                     }}
                   >
-                    {tr("usabilita.b4.scopes.nonSiApplica")}
+                    {tr("governance.controlScopes.nonSiApplica")}
                   </button>
                 )}
               </span>
@@ -138,7 +138,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                 >
                   <label className="flex flex-col gap-1">
                     <span className="label">
-                      {tr("usabilita.b4.scopes.motivazione", { scope: scopeLabel(n.scope) })}
+                      {tr("governance.controlScopes.motivazione", { scope: scopeLabel(n.scope) })}
                     </span>
                     <textarea
                       className="field min-h-16"
@@ -151,7 +151,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <button className="btn btn-primary" disabled={save.isPending || !reason.trim()}>
-                      {tr("usabilita.b4.scopes.conferma")}
+                      {tr("governance.controlScopes.conferma")}
                     </button>
                     <button type="button" className="btn" onClick={() => setOpen(null)}>
                       {tr("governance.compliance.annulla")}
@@ -165,7 +165,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
       </ul>
       {excluded.length > 0 && (
         <>
-          <span className="label mt-2 text-muted">{tr("usabilita.b4.scopes.esclusi")}</span>
+          <span className="label mt-2 text-muted">{tr("governance.controlScopes.esclusi")}</span>
           <ul className="m-0 flex list-none flex-col p-0" data-testid="perimetri-esclusi">
             {excluded.map((d) => (
               <li key={scopeId(d.scope)} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
@@ -173,8 +173,8 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                   <span className="font-medium">{scopeLabel(d.scope)}</span>
                   <span className="text-[12.5px] text-muted">
                     {d.rule
-                      ? tr("usabilita.b4.scopes.daRegola", { rule: d.rule })
-                      : tr("usabilita.b4.scopes.nonApplicabile")}
+                      ? tr("governance.controlScopes.daRegola", { rule: d.rule })
+                      : tr("governance.controlScopes.nonApplicabile")}
                   </span>
                   {c.can.edit && !d.rule && (
                     <button
@@ -182,14 +182,14 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                       disabled={save.isPending}
                       onClick={() => include(d)}
                     >
-                      {tr("usabilita.b4.scopes.riapplica")}
+                      {tr("governance.controlScopes.riapplica")}
                     </button>
                   )}
                 </span>
                 {d.justification && <span className="text-[12.5px]">«{d.justification}»</span>}
                 {d.decided_by && (
                   <span className="text-[11.5px] text-muted">
-                    {tr("usabilita.b4.scopes.decisoDa", { who: d.decided_by, date: date(d.decided_at) })}
+                    {tr("governance.controlScopes.decisoDa", { who: d.decided_by, date: date(d.decided_at) })}
                   </span>
                 )}
               </li>

@@ -48,7 +48,7 @@ Dove si vede `restorable`:
 - `GET /api/v1/config-audit`: ogni item ha `restorable: true` se l'azione è registrata, il payload ha il `before` e l'attore può modificare;
 - `GET /api/v1/audit`: la risposta ha `restorable: [seq…]` per la pagina.
 
-Interfaccia: `RipristinaValori` in `web/src/casa/restore.tsx`, montato in «Ultime modifiche qui» (`LatestChanges.tsx`) e nel registro (`AuditLog.tsx`). Mostra «Cosa cambia» (tabella impostazione / ora / dopo il ripristino, con i nomi in `configurazione.ripristino.campo.*` e `.parte.*`), l'avviso delle modifiche venute dopo, «Ripristina» e «Annulla».
+Interfaccia: `RipristinaValori` in `web/src/casa/restore.tsx`, montato in «Ultime modifiche qui» (`LatestChanges.tsx`) e nel registro (`AuditLog.tsx`). Mostra «Cosa cambia» (tabella impostazione / ora / dopo il ripristino, con i nomi in `settings.ripristino.campo.*` e `.parte.*`), l'avviso delle modifiche venute dopo, «Ripristina» e «Annulla».
 
 ### Inventario dei salvataggi non versionati
 
@@ -78,7 +78,7 @@ Fuori, e perché:
 
 1. Nel payload dell'audit di quel salvataggio metti `"before": <valori di prima>`, nella forma JSON dell'input del salvataggio (si legge prima di scrivere).
 2. Una riga in `restoreKinds()` (`kindOf`): permesso, lettura dei valori in vigore, funzione di salvataggio.
-3. I nomi leggibili dei campi in `configurazione-ripristino.ts` (it ed en): `configurazione.ripristino.campo.<primo pezzo del percorso>`.
+3. I nomi leggibili dei campi in `settings-restore.ts` (it ed en): `settings.ripristino.campo.<primo pezzo del percorso>`.
 
 ## Marcatori nell'audit
 

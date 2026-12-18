@@ -18,10 +18,10 @@ import { useStateName } from "../stateLabels";
 import { TagChips } from "../tags";
 
 const CATEGORY: Record<string, Key> = {
-  in_progress: "lavoro.mywork.cat.in_progress",
-  todo: "lavoro.mywork.cat.todo",
-  done: "lavoro.mywork.cat.done",
-  cancelled: "lavoro.mywork.cat.cancelled",
+  in_progress: "work.mywork.cat.in_progress",
+  todo: "work.mywork.cat.todo",
+  done: "work.mywork.cat.done",
+  cancelled: "work.mywork.cat.cancelled",
 };
 const ORDER = ["in_progress", "todo", "done", "cancelled", ""];
 // Voci di piano dei progetti: non sono lavoro dei team, ma le ore si registrano anche lì.
@@ -69,15 +69,15 @@ export function MyWork() {
   }, [mine.data, term]);
   return (
     <>
-      <PageHeader path={t("lavoro.mywork.path")} title={t("lavoro.mywork.title")} />
+      <PageHeader path={t("work.mywork.path")} title={t("work.mywork.title")} />
       <div className="flex max-w-5xl flex-col gap-6 px-4 pb-10 md:px-7">
         <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
-          <span>{mine.isPending ? t("lavoro.mywork.loading") : t("lavoro.mywork.openCount", { count: open })}</span>
+          <span>{mine.isPending ? t("work.mywork.loading") : t("work.mywork.openCount", { count: open })}</span>
           <label className="flex items-center gap-1.5 text-[12.5px]">
             <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-            {t("lavoro.mywork.showDone")}
+            {t("work.mywork.showDone")}
           </label>
-          {workIds.length > 0 && <span className="text-[12.5px] text-muted">{t("lavoro.mywork.selectHint")}</span>}
+          {workIds.length > 0 && <span className="text-[12.5px] text-muted">{t("work.mywork.selectHint")}</span>}
         </p>
         <ErrorNote error={mine.error} />
         {(filter || visible.length > 1 || plan.length > 1) && (
@@ -98,11 +98,11 @@ export function MyWork() {
         {groups.map((g) => (
           <section
             key={g.cat || "altro"}
-            aria-label={t(CATEGORY[g.cat] ?? "lavoro.mywork.cat.other")}
+            aria-label={t(CATEGORY[g.cat] ?? "work.mywork.cat.other")}
             className="flex flex-col gap-3"
           >
             <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">
-              {t(CATEGORY[g.cat] ?? "lavoro.mywork.cat.noStage")}
+              {t(CATEGORY[g.cat] ?? "work.mywork.cat.noStage")}
             </h2>
             {g.states.map(([state, items]) => (
               <div key={state} className="flex flex-col">
@@ -119,7 +119,7 @@ export function MyWork() {
                         <SelectBox
                           id={it.id}
                           checked={selection.sel.has(it.id)}
-                          label={t("lavoro.mywork.select", { key: it.key })}
+                          label={t("work.mywork.select", { key: it.key })}
                           onToggle={selection.toggle}
                         />
                       ) : (
@@ -154,7 +154,7 @@ export function MyWork() {
                         )}
                         {it.points != null && (
                           <span className="tinta m-work px-1 font-mono text-fg tabular">
-                            {t("lavoro.mywork.points", { points: fmtPoints(it.points) })}
+                            {t("work.mywork.points", { points: fmtPoints(it.points) })}
                           </span>
                         )}
                         {it.sprint && (
@@ -164,17 +164,17 @@ export function MyWork() {
                             className="font-mono text-muted no-underline hover:text-fg"
                             title="Sprint" /* i18n-ok: termine uguale in inglese */
                           >
-                            {t("lavoro.mywork.sprintLink", { key: it.sprint })}
+                            {t("work.mywork.sprintLink", { key: it.sprint })}
                           </Link>
                         )}
-                        {it.due && <span className="tabular">{t("lavoro.mywork.dueBy", { date: date(it.due) })}</span>}
+                        {it.due && <span className="tabular">{t("work.mywork.dueBy", { date: date(it.due) })}</span>}
                         <span>{tn.name(it.type, it.type_name)}</span>
                         {(workTypes.isWork(it.type) || PLAN.has(it.type)) && it.category !== "done" && (
                           <button
                             className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline"
                             onClick={() => setLogFor(it)}
                           >
-                            {t("lavoro.mywork.hours")}
+                            {t("work.mywork.hours")}
                           </button>
                         )}
                       </span>
@@ -186,12 +186,12 @@ export function MyWork() {
           </section>
         ))}
         {mine.data && !term && open === 0 && plan.length === 0 && (
-          <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>
+          <p className="m-0 text-muted">{t("work.mywork.noOpen")}</p>
         )}
         {/* la prima parte è vuota ma il lavoro c'è, nei progetti: lo dice e porta lì. */}
         {mine.data && open === 0 && plan.length > 0 && (
           <p className="m-0 text-muted" data-testid="mywork-solo-progetti">
-            {t("lavoro.mywork.noOpenPlan", { count: plan.length })}{" "}
+            {t("work.mywork.noOpenPlan", { count: plan.length })}{" "}
             <button
               type="button"
               className="text-accent underline"
@@ -199,20 +199,18 @@ export function MyWork() {
                 document.getElementById("mywork-dai-progetti")?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
             >
-              {t("lavoro.mywork.goToProjects")}
+              {t("work.mywork.goToProjects")}
             </button>
           </p>
         )}
         {plan.length > 0 && (
           <section
             id="mywork-dai-progetti"
-            aria-label={t("lavoro.mywork.fromProjects")}
+            aria-label={t("work.mywork.fromProjects")}
             className="flex scroll-mt-16 flex-col gap-2"
           >
-            <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">
-              {t("lavoro.mywork.fromProjects")}
-            </h2>
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.mywork.fromProjectsHint")}</p>
+            <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">{t("work.mywork.fromProjects")}</h2>
+            <p className="m-0 text-[12.5px] text-muted">{t("work.mywork.fromProjectsHint")}</p>
             <ul className="m-0 flex list-none flex-col p-0">
               {plan.map((it) => (
                 <li
@@ -237,7 +235,7 @@ export function MyWork() {
                       className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline"
                       onClick={() => setLogFor({ key: it.key })}
                     >
-                      {t("lavoro.mywork.hours")}
+                      {t("work.mywork.hours")}
                     </button>
                   </span>
                 </li>
@@ -248,7 +246,7 @@ export function MyWork() {
       </div>
       <BulkBar ids={[...selection.sel]} onClear={selection.clear} />
       {logFor && (
-        <Dialog title={t("lavoro.mywork.hoursOn", { key: logFor.key })} onClose={() => setLogFor(null)}>
+        <Dialog title={t("work.mywork.hoursOn", { key: logFor.key })} onClose={() => setLogFor(null)}>
           <TimeLogForm refKey={logFor.key} compact />
         </Dialog>
       )}

@@ -33,12 +33,12 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
       const moved = data.impacts.find((i) => i.id === v.moved);
       setSaid(
         moved?.priority != null
-          ? t("richieste.ordine.moved", {
+          ? t("requests.ordine.moved", {
               name: moved.application,
               n: moved.priority,
               total: data.impacts.filter((i) => i.priority != null).length,
             })
-          : t("richieste.ordine.saved"),
+          : t("requests.ordine.saved"),
       );
     },
   });
@@ -72,7 +72,7 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
         type="button"
         className="btn btn-quiet touch-44 px-2"
         data-sposta={`${i.id}:${dir}`}
-        aria-label={t(dir === "up" ? "richieste.ordine.up" : "richieste.ordine.down", { name: i.application })}
+        aria-label={t(dir === "up" ? "requests.ordine.up" : "requests.ordine.down", { name: i.application })}
         disabled={off}
         onClick={() => move(i.id, dir)}
       >
@@ -87,7 +87,7 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
               {i.priority ?? (
                 <>
                   <span aria-hidden="true">—</span>
-                  <span className="sr-only">{t("richieste.ordine.noPlace")}</span>
+                  <span className="sr-only">{t("requests.ordine.noPlace")}</span>
                 </>
               )}
             </span>
@@ -111,8 +111,8 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
         data-testid="aree-senza-ordine"
       >
         <span>
-          {t("richieste.ordine.none")}
-          {canMove && ` ${t("richieste.ordine.noneHow")}`}
+          {t("requests.ordine.none")}
+          {canMove && ` ${t("requests.ordine.noneHow")}`}
         </span>
         <button
           type="button"
@@ -124,7 +124,7 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
             save.mutate({ ids: movable.map((m) => m.id) });
           }}
         >
-          {t("richieste.ordine.confirm")}
+          {t("requests.ordine.confirm")}
         </button>
       </p>
     ) : null;

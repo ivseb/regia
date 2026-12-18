@@ -31,14 +31,14 @@ export function TeamContact({ team }: { team: TeamView }) {
   });
   if (!can)
     return team.lead ? (
-      <p className="m-0 text-[13px] text-muted">{t("lavoro.referente.di", { name: team.lead })}</p>
+      <p className="m-0 text-[13px] text-muted">{t("work.referente.di", { name: team.lead })}</p>
     ) : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-testid={`team-referente-${team.id}`}>
-      <span className="label text-muted">{t("lavoro.referente.label")}</span>
+      <span className="label text-muted">{t("work.referente.label")}</span>
       <EntitySelect
         kind="member"
-        noneLabel={t("lavoro.referente.nessuno")}
+        noneLabel={t("work.referente.nessuno")}
         className="field"
         value={lead}
         onChange={(v) => {
@@ -55,7 +55,7 @@ export function TeamContact({ team }: { team: TeamView }) {
         }}
       >
         <label className="flex items-center gap-2">
-          <span className="label text-muted">{t("lavoro.referente.nome")}</span>
+          <span className="label text-muted">{t("work.referente.nome")}</span>
           <input
             className="field"
             required
@@ -66,7 +66,7 @@ export function TeamContact({ team }: { team: TeamView }) {
           />
         </label>
         <button className="btn touch-44" disabled={rename.isPending || !name.trim() || name.trim() === team.name}>
-          {t("lavoro.referente.rinomina")}
+          {t("work.referente.rinomina")}
         </button>
         <ErrorNote error={rename.error} />
       </form>

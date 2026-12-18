@@ -227,133 +227,133 @@ export const fieldsApi = {
 
 export const DATA_TYPE_LABELS: Record<DataType, string> = {
   get string() {
-    return tr("configurazione.fields.dataType.string");
+    return tr("settings.fields.dataType.string");
   },
   get text() {
-    return tr("configurazione.fields.dataType.text");
+    return tr("settings.fields.dataType.text");
   },
   get integer() {
-    return tr("configurazione.fields.dataType.integer");
+    return tr("settings.fields.dataType.integer");
   },
   get decimal() {
-    return tr("configurazione.fields.dataType.decimal");
+    return tr("settings.fields.dataType.decimal");
   },
   get boolean() {
-    return tr("configurazione.fields.dataType.boolean");
+    return tr("settings.fields.dataType.boolean");
   },
   get date() {
-    return tr("configurazione.fields.dataType.date");
+    return tr("settings.fields.dataType.date");
   },
   get datetime() {
-    return tr("configurazione.fields.dataType.datetime");
+    return tr("settings.fields.dataType.datetime");
   },
   get duration() {
-    return tr("configurazione.fields.dataType.duration");
+    return tr("settings.fields.dataType.duration");
   },
   get money() {
-    return tr("configurazione.fields.dataType.money");
+    return tr("settings.fields.dataType.money");
   },
   get url() {
-    return tr("configurazione.fields.dataType.url");
+    return tr("settings.fields.dataType.url");
   },
   get enum() {
-    return tr("configurazione.fields.dataType.enum");
+    return tr("settings.fields.dataType.enum");
   },
   get version() {
-    return tr("configurazione.fields.dataType.version");
+    return tr("settings.fields.dataType.version");
   },
   get member() {
-    return tr("configurazione.fields.dataType.member");
+    return tr("settings.fields.dataType.member");
   },
   get group() {
-    return tr("configurazione.fields.dataType.group");
+    return tr("settings.fields.dataType.group");
   },
   get element() {
-    return tr("configurazione.fields.dataType.element");
+    return tr("settings.fields.dataType.element");
   },
   get state() {
-    return tr("configurazione.fields.dataType.state");
+    return tr("settings.fields.dataType.state");
   },
   get computed() {
-    return tr("configurazione.fields.dataType.computed");
+    return tr("settings.fields.dataType.computed");
   },
 };
 
 /** Un esempio per ogni tipo di dato, mostrato nel modulo di creazione di un campo. */
 export const DATA_TYPE_EXAMPLES: Record<DataType, string> = {
   get string() {
-    return tr("configurazione.fields.dataTypeExample.string");
+    return tr("settings.fields.dataTypeExample.string");
   },
   get text() {
-    return tr("configurazione.fields.dataTypeExample.text");
+    return tr("settings.fields.dataTypeExample.text");
   },
   get integer() {
-    return tr("configurazione.fields.dataTypeExample.integer");
+    return tr("settings.fields.dataTypeExample.integer");
   },
   get decimal() {
-    return tr("configurazione.fields.dataTypeExample.decimal");
+    return tr("settings.fields.dataTypeExample.decimal");
   },
   get boolean() {
-    return tr("configurazione.fields.dataTypeExample.boolean");
+    return tr("settings.fields.dataTypeExample.boolean");
   },
   get date() {
-    return tr("configurazione.fields.dataTypeExample.date");
+    return tr("settings.fields.dataTypeExample.date");
   },
   get datetime() {
-    return tr("configurazione.fields.dataTypeExample.datetime");
+    return tr("settings.fields.dataTypeExample.datetime");
   },
   get duration() {
-    return tr("configurazione.fields.dataTypeExample.duration");
+    return tr("settings.fields.dataTypeExample.duration");
   },
   get money() {
-    return tr("configurazione.fields.dataTypeExample.money");
+    return tr("settings.fields.dataTypeExample.money");
   },
   get url() {
-    return tr("configurazione.fields.dataTypeExample.url");
+    return tr("settings.fields.dataTypeExample.url");
   },
   get enum() {
-    return tr("configurazione.fields.dataTypeExample.enum");
+    return tr("settings.fields.dataTypeExample.enum");
   },
   get version() {
-    return tr("configurazione.fields.dataTypeExample.version");
+    return tr("settings.fields.dataTypeExample.version");
   },
   get member() {
-    return tr("configurazione.fields.dataTypeExample.member");
+    return tr("settings.fields.dataTypeExample.member");
   },
   get group() {
-    return tr("configurazione.fields.dataTypeExample.group");
+    return tr("settings.fields.dataTypeExample.group");
   },
   get element() {
-    return tr("configurazione.fields.dataTypeExample.element");
+    return tr("settings.fields.dataTypeExample.element");
   },
   get state() {
-    return tr("configurazione.fields.dataTypeExample.state");
+    return tr("settings.fields.dataTypeExample.state");
   },
   get computed() {
-    return tr("configurazione.fields.dataTypeExample.computed");
+    return tr("settings.fields.dataTypeExample.computed");
   },
 };
 
 export const COLOR_LABELS: Record<OptionColor, string> = {
   get ""() {
-    return tr("configurazione.fields.color.none");
+    return tr("settings.fields.color.none");
   },
   get accent() {
-    return tr("configurazione.fields.color.accent");
+    return tr("settings.fields.color.accent");
   },
   get ok() {
-    return tr("configurazione.fields.color.ok");
+    return tr("settings.fields.color.ok");
   },
   get flag() {
-    return tr("configurazione.fields.color.flag");
+    return tr("settings.fields.color.flag");
   },
   get danger() {
-    return tr("configurazione.fields.color.danger");
+    return tr("settings.fields.color.danger");
   },
   get muted() {
-    return tr("configurazione.fields.color.muted");
+    return tr("settings.fields.color.muted");
   },
   get fg() {
-    return tr("configurazione.fields.color.fg");
+    return tr("settings.fields.color.fg");
   },
 };

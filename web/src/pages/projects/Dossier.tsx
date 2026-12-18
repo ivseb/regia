@@ -27,7 +27,7 @@ function FileActions({ choose }: { choose: (kind: "print" | FileKind) => void })
         {t("knowledge.file.docx")}
       </button>
       <button className="btn touch-44" onClick={() => choose("print")}>
-        {t("pianodoc.dossier.print")}
+        {t("docplan.dossier.print")}
       </button>
     </>
   );
@@ -86,9 +86,9 @@ function PrintPortal({ title, onDone, children }: { title: string; onDone: () =>
 }
 
 function statusText(t: ReturnType<typeof useT>, d: PlanDoc): string {
-  if (d.status === "cancelled") return t("pianodoc.status.cancelled");
-  if (d.status === "accepted") return d.has_approver ? t("pianodoc.status.approved") : t("pianodoc.status.completed");
-  return d.status === "delivered" ? t("pianodoc.status.review") : t("pianodoc.status.pending");
+  if (d.status === "cancelled") return t("docplan.status.cancelled");
+  if (d.status === "accepted") return d.has_approver ? t("docplan.status.approved") : t("docplan.status.completed");
+  return d.status === "delivered" ? t("docplan.status.review") : t("docplan.status.pending");
 }
 
 /** Intestazione e testo di un documento: gli stessi dati a schermo e in stampa. */
@@ -109,19 +109,19 @@ function DocBlock({ d, first }: { d: PlanDoc; first?: boolean }) {
         <h2 className="m-0 text-[18pt] leading-tight">{d.name}</h2>
         <dl>
           <div>
-            <dt>{t("pianodoc.dossier.status")}</dt>
+            <dt>{t("docplan.dossier.status")}</dt>
             <dd>{statusText(t, d)}</dd>
           </div>
           <div>
-            <dt>{t("pianodoc.dossier.version")}</dt>
-            <dd>{d.version > 0 ? `v${d.version}` : t("pianodoc.dossier.noVersion")}</dd>
+            <dt>{t("docplan.dossier.version")}</dt>
+            <dd>{d.version > 0 ? `v${d.version}` : t("docplan.dossier.noVersion")}</dd>
           </div>
           <div>
-            <dt>{t("pianodoc.dossier.author")}</dt>
+            <dt>{t("docplan.dossier.author")}</dt>
             <dd>{d.author || "—"}</dd>
           </div>
           <div>
-            <dt>{d.has_approver ? t("pianodoc.dossier.approvedBy") : t("pianodoc.dossier.completedBy")}</dt>
+            <dt>{d.has_approver ? t("docplan.dossier.approvedBy") : t("docplan.dossier.completedBy")}</dt>
             <dd>
               {d.approved_by.length > 0 ? d.approved_by.join(", ") : "—"}
               {d.approved_at ? ` · ${fmtDate(d.approved_at)}` : ""}
@@ -129,22 +129,22 @@ function DocBlock({ d, first }: { d: PlanDoc; first?: boolean }) {
           </div>
           {d.phase && (
             <div>
-              <dt>{t("pianodoc.dossier.phase")}</dt>
+              <dt>{t("docplan.dossier.phase")}</dt>
               <dd>{d.phase}</dd>
             </div>
           )}
           {d.sha256 && (
             <div>
-              <dt>{t("pianodoc.dossier.fingerprint")}</dt>
+              <dt>{t("docplan.dossier.fingerprint")}</dt>
               <dd className="break-all font-mono text-[8pt]">{d.sha256}</dd>
             </div>
           )}
         </dl>
       </header>
       {d.restricted ? (
-        <p className="m-0 text-muted">{t("pianodoc.dossier.restricted")}</p>
+        <p className="m-0 text-muted">{t("docplan.dossier.restricted")}</p>
       ) : d.version === 0 ? (
-        <p className="m-0 text-muted">{t("pianodoc.dossier.notApproved")}</p>
+        <p className="m-0 text-muted">{t("docplan.dossier.notApproved")}</p>
       ) : (
         <PageMarkdown text={d.text} />
       )}
@@ -158,12 +158,12 @@ export function FascicoloPage() {
   const q = useQuery({ queryKey: ["pianodoc", "dossier", key], queryFn: () => pianodocApi.dossier(key) });
   const [printing, setPrinting] = useState<FileKind | "print" | null>(null);
   const d = q.data;
-  const title = d ? t("pianodoc.dossier.fileName", { key: d.project.key }) : "";
+  const title = d ? t("docplan.dossier.fileName", { key: d.project.key }) : "";
   return (
     <>
       <PageHeader
-        path={t("pianodoc.dossier.path")}
-        title={t("pianodoc.dossier.title")}
+        path={t("docplan.dossier.path")}
+        title={t("docplan.dossier.title")}
         actions={d && <FileActions choose={setPrinting} />}
       />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7" data-testid="fascicolo">
@@ -181,9 +181,9 @@ export function FascicoloPage() {
                 {d.project.key} · {d.project.title}
               </Link>
               {" · "}
-              {t("pianodoc.dossier.summary", { required: d.required, missing: d.missing })}
+              {t("docplan.dossier.summary", { required: d.required, missing: d.missing })}
             </p>
-            <ol className="m-0 flex list-none flex-col p-0" aria-label={t("pianodoc.dossier.index")}>
+            <ol className="m-0 flex list-none flex-col p-0" aria-label={t("docplan.dossier.index")}>
               {d.documents.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5">
                   <span className="min-w-48 flex-1 font-semibold">{x.name}</span>
@@ -202,18 +202,18 @@ export function FascicoloPage() {
               <Output kind={printing} stamp={d.project.key} title={title} onDone={() => setPrinting(null)}>
                 <header className="kb-print-head">
                   <span className="font-mono text-[10px]">{d.project.key}</span>
-                  <h1>{t("pianodoc.dossier.printTitle", { title: d.project.title })}</h1>
+                  <h1>{t("docplan.dossier.printTitle", { title: d.project.title })}</h1>
                   <dl>
                     <div>
-                      <dt>{t("pianodoc.dossier.printedAt")}</dt>
+                      <dt>{t("docplan.dossier.printedAt")}</dt>
                       <dd>{fmtDate(d.at)}</dd>
                     </div>
                     <div>
-                      <dt>{t("pianodoc.dossier.required")}</dt>
+                      <dt>{t("docplan.dossier.required")}</dt>
                       <dd>{d.required}</dd>
                     </div>
                     <div>
-                      <dt>{t("pianodoc.dossier.missing")}</dt>
+                      <dt>{t("docplan.dossier.missing")}</dt>
                       <dd>{d.missing}</dd>
                     </div>
                   </dl>
@@ -235,8 +235,7 @@ export function FascicoloPage() {
                         .filter((x) => x.restricted || !x.version)
                         .map((x) => (
                           <li key={x.id}>
-                            {x.name} ·{" "}
-                            {t(x.restricted ? "pianodoc.dossier.restricted" : "pianodoc.dossier.notApproved")}
+                            {x.name} · {t(x.restricted ? "docplan.dossier.restricted" : "docplan.dossier.notApproved")}
                           </li>
                         ))}
                     </ul>
@@ -248,7 +247,7 @@ export function FascicoloPage() {
                 <footer className="kb-print-foot">
                   {/* i18n-ok: nome del prodotto */}
                   <span>Regia · {d.project.key}</span>
-                  <span>{t("pianodoc.dossier.printed", { date: fmtDate(d.at) })}</span>
+                  <span>{t("docplan.dossier.printed", { date: fmtDate(d.at) })}</span>
                 </footer>
               </Output>
             )}
@@ -268,8 +267,8 @@ export function DocumentoStampaPage() {
   return (
     <>
       <PageHeader
-        path={t("pianodoc.dossier.path")}
-        title={d?.name ?? t("pianodoc.dossier.docTitle")}
+        path={t("docplan.dossier.path")}
+        title={d?.name ?? t("docplan.dossier.docTitle")}
         actions={d && <FileActions choose={setPrinting} />}
       />
       <div className="flex max-w-4xl flex-col gap-4 px-4 pb-12 md:px-7" data-testid="documento-stampa">
@@ -297,7 +296,7 @@ export function DocumentoStampaPage() {
                     Regia · {d.page_key}
                     {d.version > 0 ? ` · v${d.version}` : ""}
                   </span>
-                  <span>{t("pianodoc.dossier.printed", { date: fmtDate(new Date()) })}</span>
+                  <span>{t("docplan.dossier.printed", { date: fmtDate(new Date()) })}</span>
                 </footer>
               </Output>
             )}

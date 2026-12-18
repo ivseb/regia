@@ -31,107 +31,107 @@ const PAGE = 25;
 
 export const OP_KIND_NAME: Record<OpKind, string> = {
   get rescan() {
-    return tr("vulnerabilita.op.tipo.rescan");
+    return tr("vulnerabilities.op.tipo.rescan");
   },
   get prepare_fix() {
-    return tr("vulnerabilita.op.tipo.prepare_fix");
+    return tr("vulnerabilities.op.tipo.prepare_fix");
   },
   get renovate() {
-    return tr("vulnerabilita.op.tipo.renovate");
+    return tr("vulnerabilities.op.tipo.renovate");
   },
   get rerun() {
-    return tr("pannelli.az.rerun");
+    return tr("panels.az.rerun");
   },
   get rebuild_image() {
-    return tr("pannelli.az.rebuild_image");
+    return tr("panels.az.rebuild_image");
   },
   get close_update() {
-    return tr("pannelli.az.close_update");
+    return tr("panels.az.close_update");
   },
   get merge_update() {
-    return tr("pannelli.az.merge_update");
+    return tr("panels.az.merge_update");
   },
   get prepare_release() {
-    return tr("pannelli.az.prepare_release");
+    return tr("panels.az.prepare_release");
   },
   get remove_environment() {
-    return tr("pannelli.az.remove_environment");
+    return tr("panels.az.remove_environment");
   },
 };
 
 const STATUS_NAME: Record<string, string> = {
   get checking() {
-    return tr("vulnerabilita.op.stato.checking");
+    return tr("vulnerabilities.op.stato.checking");
   },
   get running() {
-    return tr("vulnerabilita.op.stato.running");
+    return tr("vulnerabilities.op.stato.running");
   },
   get succeeded() {
-    return tr("vulnerabilita.op.stato.succeeded");
+    return tr("vulnerabilities.op.stato.succeeded");
   },
   get failed() {
-    return tr("vulnerabilita.op.stato.failed");
+    return tr("vulnerabilities.op.stato.failed");
   },
   get blocked() {
-    return tr("vulnerabilita.op.stato.blocked");
+    return tr("vulnerabilities.op.stato.blocked");
   },
   get rejected() {
-    return tr("vulnerabilita.op.stato.rejected");
+    return tr("vulnerabilities.op.stato.rejected");
   },
 };
 
 const REASON_NAME: Record<string, string> = {
   get production() {
-    return tr("vulnerabilita.op.motivo.production");
+    return tr("vulnerabilities.op.motivo.production");
   },
   get rate_service() {
-    return tr("vulnerabilita.op.motivo.rate_service");
+    return tr("vulnerabilities.op.motivo.rate_service");
   },
   get rate_tenant() {
-    return tr("vulnerabilita.op.motivo.rate_tenant");
+    return tr("vulnerabilities.op.motivo.rate_tenant");
   },
   get sha_changed() {
-    return tr("vulnerabilita.op.motivo.sha_changed");
+    return tr("vulnerabilities.op.motivo.sha_changed");
   },
   get engine_error() {
-    return tr("vulnerabilita.op.motivo.engine_error");
+    return tr("vulnerabilities.op.motivo.engine_error");
   },
   get ci() {
-    return tr("vulnerabilita.op.motivo.ci");
+    return tr("vulnerabilities.op.motivo.ci");
   },
 };
 
 const VIA_NAME: Record<string, string> = {
   get team() {
-    return tr("vulnerabilita.op.via.team");
+    return tr("vulnerabilities.op.via.team");
   },
   get security() {
-    return tr("vulnerabilita.op.via.security");
+    return tr("vulnerabilities.op.via.security");
   },
   get supplier() {
-    return tr("vulnerabilita.op.via.supplier");
+    return tr("vulnerabilities.op.via.supplier");
   },
   get release() {
-    return tr("pannelli.az.via.release");
+    return tr("panels.az.via.release");
   },
 };
 
 /** Perché il pulsante è spento, a parole. */
 export const SPENTO: Partial<Record<OpAvailability, string>> = {
   get none() {
-    return tr("rimedi.op.spento.none");
+    return tr("remedies.op.spento.none");
   },
   get read_only() {
-    return tr("vulnerabilita.op.spento.read_only");
+    return tr("vulnerabilities.op.spento.read_only");
   },
   get unapproved() {
-    return tr("vulnerabilita.op.spento.unapproved");
+    return tr("vulnerabilities.op.spento.unapproved");
   },
   get blocked() {
-    return tr("vulnerabilita.op.spento.blocked");
+    return tr("vulnerabilities.op.spento.blocked");
   },
   get forbidden() {
-    return tr("vulnerabilita.op.spento.forbidden");
+    return tr("vulnerabilities.op.spento.forbidden");
   },
 };
 
@@ -145,7 +145,7 @@ export function SbloccaCon({ reason }: { reason: OpAvailability }) {
           className="text-[12px] text-accent underline"
           data-testid="sblocca-prepara"
         >
-          {tr("rimedi.op.sblocca.prepara")}
+          {tr("remedies.op.sblocca.prepara")}
         </Link>
       );
     case "azioni":
@@ -156,7 +156,7 @@ export function SbloccaCon({ reason }: { reason: OpAvailability }) {
           className="text-[12px] text-accent underline"
           data-testid="sblocca-azioni"
         >
-          {tr("rimedi.op.sblocca.azioni")}
+          {tr("remedies.op.sblocca.azioni")}
         </Link>
       );
     default:
@@ -176,31 +176,31 @@ const FILTRI: { key: Filtro; label: string }[] = [
   {
     key: "",
     get label() {
-      return tr("vulnerabilita.op.filtro.all");
+      return tr("vulnerabilities.op.filtro.all");
     },
   },
   {
     key: "active",
     get label() {
-      return tr("vulnerabilita.op.filtro.active");
+      return tr("vulnerabilities.op.filtro.active");
     },
   },
   {
     key: "succeeded",
     get label() {
-      return tr("vulnerabilita.op.filtro.succeeded");
+      return tr("vulnerabilities.op.filtro.succeeded");
     },
   },
   {
     key: "failed",
     get label() {
-      return tr("vulnerabilita.op.filtro.failed");
+      return tr("vulnerabilities.op.filtro.failed");
     },
   },
   {
     key: "stopped",
     get label() {
-      return tr("vulnerabilita.op.filtro.stopped");
+      return tr("vulnerabilities.op.filtro.stopped");
     },
   },
 ];
@@ -221,7 +221,7 @@ export function StatoOperazione({ op }: { op: OpItem }) {
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
         <span aria-hidden="true" className={`inline-block size-2.5 ${GROUP_MARK[g]}`} />
         {STATUS_NAME[op.status] ?? op.status}
-        {op.stale && <span className="font-normal text-muted">{tr("vulnerabilita.op.senza_notizie")}</span>}
+        {op.stale && <span className="font-normal text-muted">{tr("vulnerabilities.op.senza_notizie")}</span>}
       </span>
       {op.reason && <span className="text-[12px] text-muted">{REASON_NAME[op.reason] ?? op.reason}</span>}
     </span>
@@ -235,30 +235,30 @@ export function DettagliTecnici({ op }: { op: OpItem }) {
   const rows = dettagli(op, TECH_KEYS);
   const label: Record<string, string> = {
     get action() {
-      return tr("vulnerabilita.op.tech.action");
+      return tr("vulnerabilities.op.tech.action");
     },
     get engine() {
-      return tr("vulnerabilita.op.tech.engine");
+      return tr("vulnerabilities.op.tech.engine");
     },
     get environment() {
-      return tr("vulnerabilita.op.tech.environment");
+      return tr("vulnerabilities.op.tech.environment");
     },
     get sha() {
-      return tr("vulnerabilita.op.tech.sha");
+      return tr("vulnerabilities.op.tech.sha");
     },
     get run_id() {
-      return tr("vulnerabilita.op.tech.run_id");
+      return tr("vulnerabilities.op.tech.run_id");
     },
     get expected_ref() {
-      return tr("vulnerabilita.op.tech.expected_ref");
+      return tr("vulnerabilities.op.tech.expected_ref");
     },
     get detail() {
-      return tr("vulnerabilita.op.tech.detail");
+      return tr("vulnerabilities.op.tech.detail");
     },
   };
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted">{tr("vulnerabilita.op.tech.titolo")}</summary>
+      <summary className="cursor-pointer text-muted">{tr("vulnerabilities.op.tech.titolo")}</summary>
       <dl className="m-0 mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -280,7 +280,7 @@ function Collegamenti({ op }: { op: OpItem }) {
     <span className="flex flex-wrap gap-x-3 text-[12.5px]">
       {op.run_url && (
         <a href={op.run_url} target="_blank" rel="noreferrer">
-          {tr("vulnerabilita.op.apri_esecuzione")}
+          {tr("vulnerabilities.op.apri_esecuzione")}
         </a>
       )}
       {op.fix_code && (
@@ -315,7 +315,7 @@ export function PreparaCorrezione({
   if (origin === "third_party") {
     return (
       <span className={`text-[12.5px] text-muted ${compact ? "mt-1 block" : ""}`} data-testid="correzione-terze-parti">
-        {tr("vulnerabilita.op.terze_parti")}
+        {tr("vulnerabilities.op.terze_parti")}
       </span>
     );
   }
@@ -366,12 +366,12 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
           </button>
           {inCorso && (
             <span className="text-[12px] text-muted" data-testid="gia-chiesta">
-              {tr("vulnerabilita.op.gia_chiesta", { code: inCorso.code })}
+              {tr("vulnerabilities.op.gia_chiesta", { code: inCorso.code })}
             </span>
           )}
           {senzaNotizie && (
             <span className="text-[12px] text-muted" data-testid="ripetibile">
-              {tr("vulnerabilita.op.ripetibile", { code: senzaNotizie.code })}
+              {tr("vulnerabilities.op.ripetibile", { code: senzaNotizie.code })}
             </span>
           )}
           {!p.enabled && (
@@ -431,8 +431,8 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
       ricarica();
       onDone(
         r.deduplicated
-          ? tr("vulnerabilita.op.esito.gia", { code: r.code })
-          : tr("vulnerabilita.op.esito.avviata", { code: r.code }),
+          ? tr("vulnerabilities.op.esito.gia", { code: r.code })
+          : tr("vulnerabilities.op.esito.avviata", { code: r.code }),
       );
     },
     onError: () => ricarica(),
@@ -452,33 +452,35 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
         {a && (
           <p className="m-0 text-[13px]">
             {tr(
-              t.kind === "prepare_fix" ? "vulnerabilita.op.conferma.prepare_fix" : "vulnerabilita.op.conferma.rescan",
+              t.kind === "prepare_fix"
+                ? "vulnerabilities.op.conferma.prepare_fix"
+                : "vulnerabilities.op.conferma.rescan",
               { service: a.service, action: a.action },
             )}
           </p>
         )}
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.op.conferma.fuori_produzione")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.conferma.fuori_produzione")}</p>
         {a?.running && (
           <p className="m-0 text-[12.5px]" data-testid="conferma-in-corso">
-            {tr("vulnerabilita.op.conferma.in_corso", { code: a.running.code })}{" "}
+            {tr("vulnerabilities.op.conferma.in_corso", { code: a.running.code })}{" "}
             <Link
               to="/devsecops/vulnerabilita"
               search={{ vista: "operazioni", op: a.running.code }}
               className="text-accent underline"
             >
-              {tr("vulnerabilita.op.conferma.vedi")}
+              {tr("vulnerabilities.op.conferma.vedi")}
             </Link>
           </p>
         )}
         {a && !a.running && a.last?.stale && (
           <p className="m-0 text-[12.5px]" data-testid="conferma-ripetibile">
-            {tr("vulnerabilita.op.conferma.ripetibile", { code: a.last.code })}{" "}
+            {tr("vulnerabilities.op.conferma.ripetibile", { code: a.last.code })}{" "}
             <Link
               to="/devsecops/vulnerabilita"
               search={{ vista: "operazioni", op: a.last.code }}
               className="text-accent underline"
             >
-              {tr("vulnerabilita.op.conferma.vedi")}
+              {tr("vulnerabilities.op.conferma.vedi")}
             </Link>
           </p>
         )}
@@ -491,7 +493,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !p.show || !p.enabled || !!a?.running}>
-            {tr("vulnerabilita.op.conferma.avvia")}
+            {tr("vulnerabilities.op.conferma.avvia")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -554,11 +556,11 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
       {open && (
         <div className="flex flex-col gap-2 border-t border-hair bg-sel/40 px-3 py-3 md:px-4">
           <span className="text-[12.5px]">
-            {tr("vulnerabilita.op.richiesta_il", { day: day(op.created_at) })}
+            {tr("vulnerabilities.op.richiesta_il", { day: day(op.created_at) })}
             {op.finished_at && (
               <>
                 {" · "}
-                {tr("vulnerabilita.op.chiusa_il", { day: day(op.finished_at) })}
+                {tr("vulnerabilities.op.chiusa_il", { day: day(op.finished_at) })}
               </>
             )}
           </span>
@@ -599,12 +601,12 @@ export function Operations({
     enabled: outside,
     retry: false,
   });
-  const title = tr("vulnerabilita.op.elenco");
+  const title = tr("vulnerabilities.op.elenco");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title} data-testid="operazioni">
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.op.spiega")}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={tr("vulnerabilita.op.filtro.titolo")} className="flex flex-wrap gap-1">
+        <div role="group" aria-label={tr("vulnerabilities.op.filtro.titolo")} className="flex flex-wrap gap-1">
           {FILTRI.map((t) => (
             <button
               key={t.key || "all"}
@@ -619,7 +621,7 @@ export function Operations({
           ))}
         </div>
         <label className="flex items-center gap-2 text-[12.5px]">
-          <span className="label text-muted">{tr("vulnerabilita.op.filtro.tipo")}</span>
+          <span className="label text-muted">{tr("vulnerabilities.op.filtro.tipo")}</span>
           <Select className="field w-auto py-1" value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="">{tr("governance.risks.tutte")}</option>
             {OP_KINDS.map((k) => (
@@ -630,7 +632,7 @@ export function Operations({
           </Select>
         </label>
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
-          {list.data ? tr("vulnerabilita.op.n_operazioni", { count: list.data.total }) : ""}
+          {list.data ? tr("vulnerabilities.op.n_operazioni", { count: list.data.total }) : ""}
         </span>
       </div>
       <ErrorNote error={list.error} />
@@ -643,7 +645,7 @@ export function Operations({
       )}
       {list.data && items.length === 0 && (
         <p className="m-0 py-6 text-muted" data-testid="operazioni-vuote">
-          {tr(filtro || kind ? "vulnerabilita.op.nessuna" : "vulnerabilita.op.nessuna_mai")}
+          {tr(filtro || kind ? "vulnerabilities.op.nessuna" : "vulnerabilities.op.nessuna_mai")}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">

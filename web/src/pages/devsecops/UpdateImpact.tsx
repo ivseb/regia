@@ -10,8 +10,8 @@ const somma = (s: TPSplit) => s.critical + s.high + s.other;
 /** «8 critiche, 40 alte»: solo le gravità che pesano. */
 function perGravita(s: TPSplit): string {
   return [
-    s.critical > 0 ? tr("applicazione.terzeparti.impatto.critiche", { count: s.critical }) : "",
-    s.high > 0 ? tr("applicazione.terzeparti.impatto.alte", { count: s.high }) : "",
+    s.critical > 0 ? tr("application.terzeparti.impatto.critiche", { count: s.critical }) : "",
+    s.high > 0 ? tr("application.terzeparti.impatto.alte", { count: s.high }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -28,21 +28,21 @@ export function UpdateImpact({ impact }: { impact?: TPImpact | null }) {
     <p className="m-0 flex flex-col gap-0.5 text-[12.5px]" data-testid="impatto-aggiornamento">
       <span>
         {chiuse > 0
-          ? tr("applicazione.terzeparti.impatto.chiude", {
+          ? tr("application.terzeparti.impatto.chiude", {
               count: chiuse,
-              dettaglio: elenco ? tr("applicazione.terzeparti.impatto.dettaglio", { elenco }) : "",
+              dettaglio: elenco ? tr("application.terzeparti.impatto.dettaglio", { elenco }) : "",
             })
-          : tr("applicazione.terzeparti.impatto.non_chiude")}{" "}
+          : tr("application.terzeparti.impatto.non_chiude")}{" "}
         {nuove > 0
-          ? tr("applicazione.terzeparti.impatto.compaiono", { count: nuove })
-          : tr("applicazione.terzeparti.impatto.nessuna_nuova")}
+          ? tr("application.terzeparti.impatto.compaiono", { count: nuove })
+          : tr("application.terzeparti.impatto.nessuna_nuova")}
         {", "}
-        {tr("applicazione.terzeparti.impatto.restano", { count: restano })}.
+        {tr("application.terzeparti.impatto.restano", { count: restano })}.
       </span>
       <span className="text-muted">
         {impact.target
-          ? tr("applicazione.terzeparti.impatto.analizzata", { target: impact.target, quando })
-          : tr("applicazione.terzeparti.impatto.analizzata_senza_immagine", { quando })}
+          ? tr("application.terzeparti.impatto.analizzata", { target: impact.target, quando })
+          : tr("application.terzeparti.impatto.analizzata_senza_immagine", { quando })}
       </span>
     </p>
   );

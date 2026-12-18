@@ -1,3 +1,4 @@
+// Traduzione inglese di it/casa-gitea.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/casa-gitea";
 

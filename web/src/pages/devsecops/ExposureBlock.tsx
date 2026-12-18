@@ -66,30 +66,30 @@ function Suppliers({ rows }: { rows: Supplier[] }) {
   return (
     <details className="my-2 border-t border-hair pt-2">
       <summary className="cursor-pointer font-semibold">
-        {tr("presidio.suppliers")} · {rows.length}
+        {tr("oversight.suppliers")} · {rows.length}
       </summary>
-      <p className="max-w-3xl text-sm text-muted">{tr("presidio.supplierNote")}</p>
+      <p className="max-w-3xl text-sm text-muted">{tr("oversight.supplierNote")}</p>
       {pg.controls}
       {pg.items.map((s) => (
         <div key={s.id} className="flex flex-wrap gap-x-4 gap-y-1 border-b border-hair py-2 text-sm">
           <strong>{s.name}</strong>
           <span>
-            {tr("presidio.serviceCount")} · {s.services}
+            {tr("oversight.serviceCount")} · {s.services}
           </span>
           <span>
-            {tr("presidio.unknown")} · {s.unknown}
+            {tr("oversight.unknown")} · {s.unknown}
           </span>
           <span>
-            {tr("presidio.allRisk")} · {s.issues}
+            {tr("oversight.allRisk")} · {s.issues}
           </span>
           <span>
-            {tr("presidio.residual")} · {s.accepted}
+            {tr("oversight.residual")} · {s.accepted}
           </span>
           <span>
-            {tr("presidio.overdue")} · {s.overdue}
+            {tr("oversight.overdue")} · {s.overdue}
           </span>
           <span>
-            {tr("presidio.kev")} · {s.kev}
+            {tr("oversight.kev")} · {s.kev}
           </span>
         </div>
       ))}
@@ -103,20 +103,20 @@ export function ExposureBlock({ application = "", origin = "" }: { application?:
   const q = useExposure(status, page, application, origin);
   const d = q.data;
   const choices: [string, string, number | undefined][] = [
-    ["open", tr("presidio.open"), d?.open],
-    ["kev", tr("presidio.kev"), d?.kev],
-    ["overdue", tr("presidio.overdue"), d?.overdue],
-    ["internet", tr("presidio.internet"), d?.internet],
-    ["accepted", tr("presidio.residual"), d?.accepted],
-    ["", tr("presidio.allRisk"), d ? d.open + d.accepted : undefined],
+    ["open", tr("oversight.open"), d?.open],
+    ["kev", tr("oversight.kev"), d?.kev],
+    ["overdue", tr("oversight.overdue"), d?.overdue],
+    ["internet", tr("oversight.internet"), d?.internet],
+    ["accepted", tr("oversight.residual"), d?.accepted],
+    ["", tr("oversight.allRisk"), d ? d.open + d.accepted : undefined],
   ];
   return (
-    <Sezione testid="exposure" title={tr("presidio.exposure")} note={tr("presidio.units")}>
+    <Sezione testid="exposure" title={tr("oversight.exposure")} note={tr("oversight.units")}>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={2} />}
       {d &&
         (!d.installs ? (
-          <p>{tr("presidio.noInstall")}</p>
+          <p>{tr("oversight.noInstall")}</p>
         ) : (
           <>
             <div className="my-3 flex flex-wrap gap-2">
@@ -138,12 +138,12 @@ export function ExposureBlock({ application = "", origin = "" }: { application?:
               ))}
             </div>
             <span className={d.unverified ? "text-flag" : "text-muted"}>
-              {tr("presidio.rcount")} · {d.unverified} / {d.installs}
+              {tr("oversight.rcount")} · {d.unverified} / {d.installs}
             </span>
             {expanded && (
               <div data-testid="exposure-list">
-                <p className="text-sm text-muted">{tr("presidio.explain")}</p>
-                {!d.total && <p>{tr("presidio.riskNone")}</p>}
+                <p className="text-sm text-muted">{tr("oversight.explain")}</p>
+                {!d.total && <p>{tr("oversight.riskNone")}</p>}
                 {d.items.map((r) => (
                   <article
                     key={r.id + r.environment_id}
@@ -166,27 +166,27 @@ export function ExposureBlock({ application = "", origin = "" }: { application?:
                         {[
                           r.kev ? "KEV" : null,
                           r.severity,
-                          r.exposure === "internet" ? tr("presidio.internet") : null,
-                          r.critical_function ? tr("presidio.impact") : null,
+                          r.exposure === "internet" ? tr("oversight.internet") : null,
+                          r.critical_function ? tr("oversight.impact") : null,
                           r.epss == null ? null : "EPSS " + (100 * r.epss).toFixed(2) + "%",
                         ]
                           .filter(Boolean)
                           .join(" · ")}
                       </strong>
-                      {!r.exposure && <div className="text-muted">{tr("presidio.unstamped")}</div>}
+                      {!r.exposure && <div className="text-muted">{tr("oversight.unstamped")}</div>}
                       {["closed", "resolved"].includes(r.stage) && (
-                        <div className="text-flag">{tr("presidio.fixCheck")}</div>
+                        <div className="text-flag">{tr("oversight.fixCheck")}</div>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <b>{r.owner || r.team || tr("presidio.noOwner")}</b>
+                      <b>{r.owner || r.team || tr("oversight.noOwner")}</b>
                       {r.accepted ? (
                         <div>
-                          {tr("presidio.expiry")} · {r.until}
+                          {tr("oversight.expiry")} · {r.until}
                         </div>
                       ) : r.due_at ? (
                         <div className={r.overdue ? "text-danger" : ""}>
-                          {tr(r.overdue ? "presidio.overdue" : "presidio.due")} ·{" "}
+                          {tr(r.overdue ? "oversight.overdue" : "oversight.due")} ·{" "}
                           {new Date(r.due_at).toLocaleDateString()}
                         </div>
                       ) : null}

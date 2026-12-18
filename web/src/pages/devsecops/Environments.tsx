@@ -29,12 +29,12 @@ type Tipo = "produzione" | "altri" | "tutti";
 export type AmbientiSearch = { tipo?: Tipo; app?: string; vista?: "installazioni" };
 
 const FONTE: Record<string, () => string> = {
-  gitops: () => tr("pannelli.qa.gitops"),
-  inventory: () => tr("pannelli.qa.inventory"),
-  scan: () => tr("pannelli.qa.signalScan"),
-  pipeline: () => tr("pannelli.amb.fonte.pipeline"),
-  manual: () => tr("pannelli.amb.fonte.manual"),
-  release: () => tr("pannelli.qa.releaseReport"),
+  gitops: () => tr("panels.qa.gitops"),
+  inventory: () => tr("panels.qa.inventory"),
+  scan: () => tr("panels.qa.signalScan"),
+  pipeline: () => tr("panels.amb.fonte.pipeline"),
+  manual: () => tr("panels.amb.fonte.manual"),
+  release: () => tr("panels.qa.releaseReport"),
 };
 
 /** Una versione in un ambiente: prima le vulnerabilità, poi la versione e ciò che c'è da sapere. */
@@ -45,12 +45,12 @@ export function Cella({ c }: { c: MatrixCell }) {
     <span className="flex min-w-0 flex-col">
       <Gravi analyzed={c.analyzed} critical={c.critical} high={c.high} />
       {c.kev > 0 && (
-        <span className="text-[13px] font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>
-          {tr("ambienti.matrice.kev", { count: c.kev })}
+        <span className="text-[13px] font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
+          {tr("environments.matrice.kev", { count: c.kev })}
         </span>
       )}
       {releases && c.release_id ? (
-        <Link to="/rilasci/$id" params={{ id: c.release_id }} className="nome" title={tr("rilasci.apri_rilascio")}>
+        <Link to="/rilasci/$id" params={{ id: c.release_id }} className="nome" title={tr("releases.apri_rilascio")}>
           <Mono>{c.version}</Mono>
         </Link>
       ) : (
@@ -59,49 +59,49 @@ export function Cella({ c }: { c: MatrixCell }) {
       {w && (
         <span className="text-[13px] font-semibold text-flag" data-testid="in-attesa">
           {w.note
-            ? tr("pannelli.amb.attesa_nota", { version: w.version, note: w.note })
+            ? tr("panels.amb.attesa_nota", { version: w.version, note: w.note })
             : w.approved_at
-              ? tr("pannelli.amb.approvata", { version: w.version, day: giorno(w.approved_at) })
-              : tr("pannelli.amb.in_arrivo", { version: w.version })}
+              ? tr("panels.amb.approvata", { version: w.version, day: giorno(w.approved_at) })
+              : tr("panels.amb.in_arrivo", { version: w.version })}
         </span>
       )}
       {c.health === "degraded" && (
         <span className="text-[13px] font-semibold text-danger" data-testid="degradata">
-          {tr("pannelli.amb.degradata")}
+          {tr("panels.amb.degradata")}
         </span>
       )}
       {c.failed && (
         <span className="text-[13px] text-flag" data-testid="deploy-fallito">
-          {tr("ambienti.matrice.fallito", { version: c.failed.version, day: giorno(c.failed.at) })}
+          {tr("environments.matrice.fallito", { version: c.failed.version, day: giorno(c.failed.at) })}
         </span>
       )}
       {!c.analyzed && c.other_scan && (
         <span className="text-[13px] text-muted" data-testid="altra-analisi">
-          {tr("pannelli.amb.altra_analisi", { version: c.other_scan.version })}
+          {tr("panels.amb.altra_analisi", { version: c.other_scan.version })}
         </span>
       )}
       {c.hotfix ? (
-        <span className="text-[13px]">{tr("pannelli.amb.hotfix")}</span>
+        <span className="text-[13px]">{tr("panels.amb.hotfix")}</span>
       ) : (
-        c.behind && <span className="text-[13px]">{tr("pannelli.amb.indietro", { env: c.behind })}</span>
+        c.behind && <span className="text-[13px]">{tr("panels.amb.indietro", { env: c.behind })}</span>
       )}
-      <span className="text-[13px] text-muted" title={tr("ambienti.matrice.gira_dal", { day: giorno(c.since) })}>
-        {[FONTE[c.source ?? ""]?.() ?? tr("pannelli.qa.unknownSource"), quando(c.signal_at ?? c.since)]
+      <span className="text-[13px] text-muted" title={tr("environments.matrice.gira_dal", { day: giorno(c.since) })}>
+        {[FONTE[c.source ?? ""]?.() ?? tr("panels.qa.unknownSource"), quando(c.signal_at ?? c.since)]
           .filter(Boolean)
           .join(", ")}
       </span>
       {c.analyzed && c.scanned_at && (
-        <span className="text-[13px] text-muted">{tr("pannelli.qa.reported", { day: giorno(c.scanned_at) })}</span>
+        <span className="text-[13px] text-muted">{tr("panels.qa.reported", { day: giorno(c.scanned_at) })}</span>
       )}
-      {c.exposure === "internet" && <span className="text-[13px] text-muted">{tr("pannelli.amb.internet")}</span>}
+      {c.exposure === "internet" && <span className="text-[13px] text-muted">{tr("panels.amb.internet")}</span>}
     </span>
   );
 }
 
 const Vuota = () => (
-  <span className="text-muted" title={tr("pannelli.amb.non_gira")}>
+  <span className="text-muted" title={tr("panels.amb.non_gira")}>
     <span aria-hidden="true">–</span>
-    <span className="sr-only">{tr("pannelli.amb.non_gira")}</span>
+    <span className="sr-only">{tr("panels.amb.non_gira")}</span>
   </span>
 );
 
@@ -121,7 +121,7 @@ function SommaGravi({ s }: { s: Somma }) {
   return (
     <>
       {(s.critical + s.high > 0 || !s.mai) && <Gravi analyzed critical={s.critical} high={s.high} />}
-      {s.mai && <span className="block text-[13px] font-semibold text-flag">{tr("pannelli.amb.alcune_mai")}</span>}
+      {s.mai && <span className="block text-[13px] font-semibold text-flag">{tr("panels.amb.alcune_mai")}</span>}
     </>
   );
 }
@@ -182,7 +182,7 @@ function Prodotto({
   aperto: boolean;
   onApri: () => void;
 }) {
-  const titolo = a.id ? a.title || a.ref || "" : tr("ambienti.matrice.senza_applicazione");
+  const titolo = a.id ? a.title || a.ref || "" : tr("environments.matrice.senza_applicazione");
   if (a.services.length === 1) {
     const s = a.services[0];
     return (
@@ -214,14 +214,14 @@ function Prodotto({
             <EtichettaTerzeParti origin={a.origin} />
           </>
         }
-        sotto={[tr("pannelli.ril.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
+        sotto={[tr("panels.ril.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
         celle={(e) => {
           const k = somma(a.services.map((s) => s.cells[e]));
           return (
             k && (
               <>
                 <SommaGravi s={k} />
-                <span className="block text-[13px] text-muted">{tr("pannelli.amb.in_componenti", { count: k.n })}</span>
+                <span className="block text-[13px] text-muted">{tr("panels.amb.in_componenti", { count: k.n })}</span>
               </>
             )
           );
@@ -299,7 +299,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
               scope="col"
               className="sticky left-0 z-[1] border-b-2 border-rule bg-bg pr-4 pb-2 text-left text-[13px] font-semibold text-muted"
             >
-              {tr("pannelli.amb.prodotto")}
+              {tr("panels.amb.prodotto")}
             </th>
             {envs.map((e) => {
               const k = somma(apps.flatMap((a) => a.services.map((s) => s.cells[e.name])));
@@ -310,7 +310,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
                   className="border-b-2 border-rule pr-4 pb-2 text-left text-[13.5px] font-normal"
                 >
                   <span className="block text-[15.5px] font-bold">{e.name}</span>
-                  {k ? <SommaGravi s={k} /> : <span className="text-muted">{tr("pannelli.amb.vuoto_env")}</span>}
+                  {k ? <SommaGravi s={k} /> : <span className="text-muted">{tr("panels.amb.vuoto_env")}</span>}
                 </th>
               );
             })}
@@ -349,11 +349,11 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   const d = q.data;
   if (search.vista === "installazioni") {
     return (
-      <Pannello title={tr("pannelli.ambienti")} testid="pannello-ambienti">
+      <Pannello title={tr("panels.ambienti")} testid="pannello-ambienti">
         <p className="m-0">
-          <Link to="/devsecops/ambienti">{tr("pannelli.amb.torna")}</Link>
+          <Link to="/devsecops/ambienti">{tr("panels.amb.torna")}</Link>
         </p>
-        <Sezione title={tr("pannelli.amb.indirizzi")} note={tr("pannelli.amb.indirizzi.nota")}>
+        <Sezione title={tr("panels.amb.indirizzi")} note={tr("panels.amb.indirizzi.nota")}>
           <div className="pt-4">
             <InstallationsList />
           </div>
@@ -378,26 +378,26 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   );
   const temp = tipo === "produzione" ? [] : (d?.temporary ?? []);
   return (
-    <Pannello aiuto={tr("pannelli.amb.intro")} title={tr("pannelli.ambienti")} testid="pannello-ambienti">
+    <Pannello aiuto={tr("panels.amb.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           {conProd && conAltri && (
             <Scelta
-              label={tr("pannelli.amb.quali")}
+              label={tr("panels.amb.quali")}
               value={tipo}
               onChange={(t) => onSearch({ ...search, tipo: t })}
               testid="ambienti-tipo"
               options={[
-                { key: "produzione", label: tr("pannelli.amb.produzione") },
-                { key: "altri", label: tr("pannelli.amb.altri") },
-                { key: "tutti", label: tr("pannelli.amb.tutti") },
+                { key: "produzione", label: tr("panels.amb.produzione") },
+                { key: "altri", label: tr("panels.amb.altri") },
+                { key: "tutti", label: tr("panels.amb.tutti") },
               ]}
             />
           )}
           <FiltroOrigine origine={origine} setOrigine={setOrigine} />
           {search.app && (
             <button type="button" className="btn py-1.5" onClick={() => onSearch({ ...search, app: undefined })}>
-              {tr("pannelli.tutte_le_applicazioni")}
+              {tr("panels.tutte_le_applicazioni")}
             </button>
           )}
         </div>
@@ -408,11 +408,10 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
         {d && inVista.length === 0 && (
           <p className="m-0 max-w-[70ch] text-muted" data-testid="matrice-vuota">
             {search.app || origine || search.tipo ? (
-              tr("pannelli.amb.vuoto_filtri")
+              tr("panels.amb.vuoto_filtri")
             ) : (
               <>
-                {tr("pannelli.amb.vuoto")}{" "}
-                <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+                {tr("panels.amb.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
               </>
             )}
           </p>
@@ -426,44 +425,44 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               onClick={() => setMostra((v) => !v)}
               data-testid="mostra-quiete"
             >
-              {mostra ? tr("pannelli.amb.nascondi") : tr("pannelli.amb.mostra", { count: quiete.length })}
+              {mostra ? tr("panels.amb.nascondi") : tr("panels.amb.mostra", { count: quiete.length })}
             </button>
           </p>
         )}
-        {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}
+        {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
         {d && d.envs.length > 0 && (
           <p className="m-0 text-[13.5px] text-muted">
-            {tr("pannelli.amb.chi_lo_dice")}{" "}
+            {tr("panels.amb.chi_lo_dice")}{" "}
             <button
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-accent underline"
               onClick={() => setCome(true)}
             >
-              {tr("pannelli.amb.come")}
+              {tr("panels.amb.come")}
             </button>
             {". "}
             <Link to="/devsecops/ambienti" search={{ vista: "installazioni" }} data-testid="vai-installazioni">
-              {tr("pannelli.amb.indirizzi")}
+              {tr("panels.amb.indirizzi")}
             </Link>
           </p>
         )}
       </div>
       {temp.length > 0 && (
         <Sezione
-          title={tr("pannelli.amb.temporanei")}
-          note={tr("pannelli.amb.temporanei.nota")}
+          title={tr("panels.amb.temporanei")}
+          note={tr("panels.amb.temporanei.nota")}
           testid="ambienti-temporanei"
         >
           <table className="tab-schede">
             <thead>
               <tr>
-                <th scope="col">{tr("ambienti.installazioni.ambiente")}</th>
-                <th scope="col">{tr("pannelli.col.applicazione")}</th>
-                <th scope="col">{tr("pannelli.amb.ramo")}</th>
-                <th scope="col">{tr("pannelli.amb.ultimo_uso")}</th>
-                <th scope="col">{tr("pannelli.col.scadenza")}</th>
+                <th scope="col">{tr("environments.installazioni.ambiente")}</th>
+                <th scope="col">{tr("panels.col.applicazione")}</th>
+                <th scope="col">{tr("panels.amb.ramo")}</th>
+                <th scope="col">{tr("panels.amb.ultimo_uso")}</th>
+                <th scope="col">{tr("panels.col.scadenza")}</th>
                 <th scope="col">
-                  <span className="sr-only">{tr("pannelli.col.azione")}</span>
+                  <span className="sr-only">{tr("panels.col.azione")}</span>
                 </th>
               </tr>
             </thead>
@@ -475,26 +474,20 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
                     {t.forgotten && (
                       <span className="block text-[13.5px] font-semibold text-flag">
                         {tr(
-                          t.forgotten === "branch"
-                            ? "pannelli.amb.dimenticato.ramo"
-                            : "pannelli.amb.dimenticato.scaduto",
+                          t.forgotten === "branch" ? "panels.amb.dimenticato.ramo" : "panels.amb.dimenticato.scaduto",
                         )}
                       </span>
                     )}
                   </td>
-                  <td data-l={tr("pannelli.col.applicazione")}>
+                  <td data-l={tr("panels.col.applicazione")}>
                     <NomeServizio name={t.service} app={t.application_ref} />
                   </td>
-                  <td data-l={tr("pannelli.amb.ramo")}>
-                    {t.branch ? (
-                      <Mono>{t.branch}</Mono>
-                    ) : (
-                      <span className="text-muted">{tr("pannelli.non_si_sa")}</span>
-                    )}
+                  <td data-l={tr("panels.amb.ramo")}>
+                    {t.branch ? <Mono>{t.branch}</Mono> : <span className="text-muted">{tr("panels.non_si_sa")}</span>}
                   </td>
-                  <td data-l={tr("pannelli.amb.ultimo_uso")}>{quando(t.last_at)}</td>
-                  <td data-l={tr("pannelli.col.scadenza")}>
-                    {t.expires_at ? giorno(t.expires_at) : <span className="text-muted">{tr("pannelli.nessuna")}</span>}
+                  <td data-l={tr("panels.amb.ultimo_uso")}>{quando(t.last_at)}</td>
+                  <td data-l={tr("panels.col.scadenza")}>
+                    {t.expires_at ? giorno(t.expires_at) : <span className="text-muted">{tr("panels.nessuna")}</span>}
                   </td>
                   <td className="fai">
                     {t.forgotten ? (
@@ -509,7 +502,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
       )}
       {(senza.length > 0 || (d?.no_data?.length ?? 0) > 0) && !search.tipo && (
         <p className="m-0 max-w-[90ch] text-muted" data-testid="non-installate">
-          {tr("pannelli.amb.non_installate")}{" "}
+          {tr("panels.amb.non_installate")}{" "}
           {[
             ...senza.map(({ a, s }) => ({
               key: s.id,
@@ -540,14 +533,14 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
         </p>
       )}
       {come && (
-        <Dialog title={tr("pannelli.amb.come.titolo")} onClose={() => setCome(false)} wide>
-          <p className="m-0 text-[14px]">{tr("pannelli.amb.come.intro")}</p>
+        <Dialog title={tr("panels.amb.come.titolo")} onClose={() => setCome(false)} wide>
+          <p className="m-0 text-[14px]">{tr("panels.amb.come.intro")}</p>
           <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-[14px]">
-            <li>{tr("pannelli.amb.come.1")}</li>
-            <li>{tr("pannelli.amb.come.2")}</li>
-            <li>{tr("pannelli.amb.come.3")}</li>
+            <li>{tr("panels.amb.come.1")}</li>
+            <li>{tr("panels.amb.come.2")}</li>
+            <li>{tr("panels.amb.come.3")}</li>
           </ol>
-          <p className="m-0 text-[14px]">{tr("pannelli.amb.come.fine")}</p>
+          <p className="m-0 text-[14px]">{tr("panels.amb.come.fine")}</p>
         </Dialog>
       )}
     </Pannello>

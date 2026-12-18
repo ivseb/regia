@@ -17,25 +17,25 @@ export function MonitoraggioPage() {
   const nothing = !!d && d.indicators.length === 0 && d.projects.length === 0;
   return (
     <>
-      <PageHeader path={t("monitoraggio.path")} title={t("monitoraggio.title")} />
+      <PageHeader path={t("monitoring.path")} title={t("monitoring.title")} />
       <DashboardTabs />
       <div className="flex flex-col gap-6 px-4 pt-5 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("monitoraggio.intro")}</p>
+        <p className="m-0 max-w-3xl text-muted">{t("monitoring.intro")}</p>
         {q.isLoading && <Loading />}
         <ErrorNote error={q.error} />
         {nothing && (
           <p className="m-0 font-semibold" data-testid="tutto-bene">
-            {t("monitoraggio.tuttoBene")}
+            {t("monitoring.tuttoBene")}
           </p>
         )}
         {d && (
           <>
             <section className="flex flex-col gap-3" aria-labelledby="mon-ind">
               <SectionTitle>
-                <span id="mon-ind">{t("monitoraggio.indicatori")}</span>
+                <span id="mon-ind">{t("monitoring.indicatori")}</span>
               </SectionTitle>
               {d.indicators.length === 0 ? (
-                <p className="m-0 text-muted">{t("monitoraggio.indicatori.vuoto")}</p>
+                <p className="m-0 text-muted">{t("monitoring.indicatori.vuoto")}</p>
               ) : (
                 <ul
                   className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3"
@@ -66,13 +66,11 @@ export function MonitoraggioPage() {
             </section>
             <section className="flex flex-col gap-3" aria-labelledby="mon-prj">
               <SectionTitle>
-                <span id="mon-prj">{t("monitoraggio.progetti")}</span>
+                <span id="mon-prj">{t("monitoring.progetti")}</span>
               </SectionTitle>
-              <p className="m-0 text-[12.5px] text-muted">
-                {t("monitoraggio.progetti.di", { count: d.projects_total })}
-              </p>
+              <p className="m-0 text-[12.5px] text-muted">{t("monitoring.progetti.di", { count: d.projects_total })}</p>
               {d.projects.length === 0 ? (
-                <p className="m-0 text-muted">{t("monitoraggio.progetti.vuoto")}</p>
+                <p className="m-0 text-muted">{t("monitoring.progetti.vuoto")}</p>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="monitoraggio-progetti">
                   {d.projects.map((p) => (
@@ -105,15 +103,15 @@ function Progetto({ p }: { p: MonitoredProject }) {
           return (
             <li key={a} className="inline-flex items-center gap-1.5">
               <RagMark value={s === "red" ? "red" : s === "amber" ? "amber" : "green"} />
-              <span className="font-semibold">{t(`monitoraggio.ambito.${a}`)}</span>
-              <span className="text-muted">{lookup(`monitoraggio.segnale.${s}`) ?? s}</span>
+              <span className="font-semibold">{t(`monitoring.ambito.${a}`)}</span>
+              <span className="text-muted">{lookup(`monitoring.segnale.${s}`) ?? s}</span>
             </li>
           );
         })}
       </ul>
       {p.out.includes("quality") && p.quality_reasons.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {p.quality_reasons.map((r) => lookup(`monitoraggio.qualita.${r}`) ?? r).join(" · ")}
+          {p.quality_reasons.map((r) => lookup(`monitoring.qualita.${r}`) ?? r).join(" · ")}
         </p>
       )}
     </li>

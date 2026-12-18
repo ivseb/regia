@@ -130,7 +130,7 @@ export function RequirementRows({
               className="text-[12.5px] text-muted hover:text-danger"
               onClick={() => onChange(rows.filter((x) => x.ref !== r.ref))}
             >
-              {tr("selettori.togli")}
+              {tr("selectors.togli")}
             </button>
           </li>
         ))}
@@ -173,14 +173,14 @@ export function AddRequirements({
         />
       </label>
       <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-        <span className="label text-muted">{tr("selettori.req.requisiti")}</span>
+        <span className="label text-muted">{tr("selectors.req.requisiti")}</span>
         <RequirementSelect
           framework={fw}
           multiple
           value={refs}
           onChange={setRefs}
-          placeholder={fw ? tr("selettori.req.cerca") : tr("selettori.req.primaNormativa")}
-          aria-label={tr("selettori.req.requisiti")}
+          placeholder={fw ? tr("selectors.req.cerca") : tr("selectors.req.primaNormativa")}
+          aria-label={tr("selectors.req.requisiti")}
           data-testid="scegli-requisiti"
         />
       </label>
@@ -205,7 +205,7 @@ export function AddRequirements({
           setPartial(false);
         }}
       >
-        {tr("selettori.aggiungi")}
+        {tr("selectors.aggiungi")}
       </button>
     </div>
   );

@@ -56,48 +56,50 @@ export function CollegaChange({
         onClick={() => setOpen(true)}
         data-testid="collega-change-rilascio"
       >
-        {t(has ? "rilasci.correggi.cambia" : "rilasci.correggi.collega")}
+        {t(has ? "releases.correggi.cambia" : "releases.correggi.collega")}
       </button>
     );
   const ready = change.trim() !== "" || request !== "";
   return (
     <form
       className={`flex w-full max-w-2xl flex-col gap-3 border border-hair bg-bg p-3 ${className}`}
-      aria-label={t(has ? "rilasci.correggi.titoloCambia" : "rilasci.correggi.titoloCollega")}
+      aria-label={t(has ? "releases.correggi.titoloCambia" : "releases.correggi.titoloCollega")}
       data-testid="form-collega-change"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (ready) save.mutate();
       }}
     >
-      <p className="m-0 font-semibold">{t(has ? "rilasci.correggi.titoloCambia" : "rilasci.correggi.titoloCollega")}</p>
-      {current && <p className="m-0 text-[13px]">{t("rilasci.correggi.adesso", { change: current })}</p>}
+      <p className="m-0 font-semibold">
+        {t(has ? "releases.correggi.titoloCambia" : "releases.correggi.titoloCollega")}
+      </p>
+      {current && <p className="m-0 text-[13px]">{t("releases.correggi.adesso", { change: current })}</p>}
       <ChangeField value={change} onChange={setChange} />
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("rilasci.correggi.richiesta")}</span>
+        <span className="label">{t("releases.correggi.richiesta")}</span>
         <EntitySelect
           kind="element"
           types={["business_request"]}
           memory="change-richiesta"
           value={request}
           onChange={setRequest}
-          noneLabel={t("ondata.rilasci.piano.nessuna")}
-          placeholder={t("selettori.change.cerca")}
+          noneLabel={t("releases.manage.piano.nessuna")}
+          placeholder={t("selectors.change.cerca")}
         />
       </label>
-      <p className="m-0 text-[12.5px] text-muted">{t("rilasci.correggi.nota")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("releases.correggi.nota")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button
           className="btn btn-primary touch-44"
           disabled={!ready || save.isPending}
           data-testid="conferma-collega-change"
         >
-          {t("rilasci.correggi.conferma")}
+          {t("releases.correggi.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("rilasci.correggi.annulla")}
+          {t("releases.correggi.annulla")}
         </button>
-        {!ready && <span className="text-[12.5px] text-muted">{t("rilasci.correggi.serveChange")}</span>}
+        {!ready && <span className="text-[12.5px] text-muted">{t("releases.correggi.serveChange")}</span>}
       </div>
       <ErrorNote error={save.error} />
     </form>
@@ -127,7 +129,7 @@ export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }
         onClick={() => setOpen(true)}
         data-testid="annulla-registrazione"
       >
-        {t("rilasci.annullaReg.apri")}
+        {t("releases.annullaReg.apri")}
       </button>
     );
   return (
@@ -138,11 +140,11 @@ export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }
       data-testid="conferma-annulla-registrazione"
     >
       <p id="annulla-reg-titolo" className="m-0 font-semibold">
-        {t("rilasci.annullaReg.titolo")}
+        {t("releases.annullaReg.titolo")}
       </p>
-      <p className="m-0 text-[13px] text-muted">{t("rilasci.annullaReg.testo")}</p>
+      <p className="m-0 text-[13px] text-muted">{t("releases.annullaReg.testo")}</p>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("rilasci.annullaReg.motivo")}</span>
+        <span className="label">{t("releases.annullaReg.motivo")}</span>
         <input
           className="field"
           maxLength={1000}
@@ -160,10 +162,10 @@ export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }
           onClick={() => m.mutate()}
           data-testid="conferma-annulla-registrazione-si"
         >
-          {t("rilasci.annullaReg.conferma")}
+          {t("releases.annullaReg.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("rilasci.annullaReg.no")}
+          {t("releases.annullaReg.no")}
         </button>
       </div>
       <ErrorNote error={m.error} />
@@ -181,7 +183,7 @@ export function RegistrazioneAnnullata({ d }: { d: ReleaseDetail }) {
       className="m-0 max-w-3xl border-l-[3px] border-flag pl-3 text-[13.5px] font-semibold"
       data-testid="registrazione-annullata"
     >
-      {t("rilasci.annullaReg.fatta", { nome: v.by ?? "—", quando: fmtDateTime(v.at), motivo: v.reason })}
+      {t("releases.annullaReg.fatta", { nome: v.by ?? "—", quando: fmtDateTime(v.at), motivo: v.reason })}
     </p>
   );
 }

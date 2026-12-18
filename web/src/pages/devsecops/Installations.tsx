@@ -22,10 +22,10 @@ import { day } from "../vulnerabilities/parts";
 export const ESPOSIZIONI: ExposureBlock[] = ["", "internal", "internet"];
 export const esposizioneText = (e: ExposureBlock) =>
   e === "internet"
-    ? tr("ambienti.installazioni.esposizione.internet")
+    ? tr("environments.installazioni.esposizione.internet")
     : e === "internal"
-      ? tr("ambienti.installazioni.esposizione.internal")
-      : tr("ambienti.installazioni.esposizione.ignota");
+      ? tr("environments.installazioni.esposizione.internal")
+      : tr("environments.installazioni.esposizione.ignota");
 
 /** Dopo una modifica cambia ciò che gira: si ricarica tutto il DevSecOps. */
 export function useRicarica() {
@@ -54,13 +54,13 @@ export function InstallazioniApplicazione({
   return (
     <section
       className="flex min-w-0 flex-col gap-2"
-      aria-label={tr("ambienti.installazioni.titolo")}
+      aria-label={tr("environments.installazioni.titolo")}
       data-testid="installazioni"
     >
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.installazioni.aside")}</span>}>
-        {tr("ambienti.installazioni.titolo")}
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("environments.installazioni.aside")}</span>}>
+        {tr("environments.installazioni.titolo")}
       </SectionTitle>
-      {items.length === 0 && <p className="m-0 max-w-2xl text-muted">{tr("ambienti.installazioni.nessuna")}</p>}
+      {items.length === 0 && <p className="m-0 max-w-2xl text-muted">{tr("environments.installazioni.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((i) => (
           <Riga key={i.id} i={i} manyServices={services.length > 1} canManage={can_manage} />
@@ -68,14 +68,14 @@ export function InstallazioniApplicazione({
       </ul>
       {can_manage && services.length > 0 && !adding && (
         <button type="button" className="btn self-start py-1.5" onClick={() => setAdding(true)}>
-          {tr("ambienti.installazioni.aggiungi")}
+          {tr("environments.installazioni.aggiungi")}
         </button>
       )}
       {adding && <Nuova services={services} onClose={() => setAdding(false)} />}
       {!can_manage && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted">
-          {tr("ambienti.installazioni.senza_ruolo", {
-            nomi: grantorNames(q.data.grantors, tr("ambienti.installazioni.amministratore")),
+          {tr("environments.installazioni.senza_ruolo", {
+            nomi: grantorNames(q.data.grantors, tr("environments.installazioni.amministratore")),
           })}
         </p>
       )}
@@ -104,26 +104,26 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px]">
             <span className={retired ? "text-muted" : "font-semibold"}>{nomeAmbiente(i.environment)}</span>
             {serveEtichettaProduzione(i.environment, i.production) && (
-              <span className="text-[12px] text-muted">{tr("ambienti.installazioni.produzione")}</span>
+              <span className="text-[12px] text-muted">{tr("environments.installazioni.produzione")}</span>
             )}
             {manyServices && <span className="break-all text-muted">{i.service}</span>}
             <span className={`tabular ${retired ? "text-muted" : ""}`}>
               {retired
-                ? tr("ambienti.installazioni.girava", { version: i.version, day: day(i.retired_at!) })
-                : tr("ambienti.installazioni.gira", { version: i.version, day: day(i.since) })}
+                ? tr("environments.installazioni.girava", { version: i.version, day: day(i.retired_at!) })
+                : tr("environments.installazioni.gira", { version: i.version, day: day(i.since) })}
             </span>
             {i.ignored && (
               <span
                 className="border border-hair px-1 text-[11px] text-muted"
-                title={tr("ambienti.installazioni.ignorato_title")}
+                title={tr("environments.installazioni.ignorato_title")}
               >
-                {tr("ambienti.installazioni.ignorato")}
+                {tr("environments.installazioni.ignorato")}
               </span>
             )}
           </span>
           {retired ? (
             <span className="text-[12.5px] text-muted">
-              {tr("ambienti.installazioni.dismessa_da", {
+              {tr("environments.installazioni.dismessa_da", {
                 day: day(i.retired_at!),
                 nome: i.retired_by || "—",
                 motivo: i.retired_note,
@@ -136,7 +136,7 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
                   {i.url}
                 </a>
               ) : (
-                <span className="text-muted">{tr("ambienti.installazioni.senza_indirizzo")}</span>
+                <span className="text-muted">{tr("environments.installazioni.senza_indirizzo")}</span>
               )}
               {i.exposure && (
                 <span className={i.exposure === "internet" ? "font-semibold" : "text-muted"}>
@@ -145,14 +145,14 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
               )}
               {i.change && (
                 <Link to="/change/$numero/certificazione" params={{ numero: i.change }}>
-                  {tr("ambienti.installazioni.change", { number: i.change })}
+                  {tr("environments.installazioni.change", { number: i.change })}
                 </Link>
               )}
               {i.requested_by && (
-                <span className="text-muted">{tr("ambienti.installazioni.chiesta", { nome: i.requested_by })}</span>
+                <span className="text-muted">{tr("environments.installazioni.chiesta", { nome: i.requested_by })}</span>
               )}
-              {i.approved_by && <span>{tr("ambienti.installazioni.approvata", { nome: i.approved_by })}</span>}
-              {i.source === "manual" && <span className="text-muted">{tr("ambienti.installazioni.a_mano")}</span>}
+              {i.approved_by && <span>{tr("environments.installazioni.approvata", { nome: i.approved_by })}</span>}
+              {i.source === "manual" && <span className="text-muted">{tr("environments.installazioni.a_mano")}</span>}
             </span>
           )}
           {i.note && <span className="max-w-2xl text-[12.5px] text-muted">{i.note}</span>}
@@ -166,15 +166,15 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
                 disabled={save.isPending}
                 onClick={() => save.mutate({ retired: false })}
               >
-                {tr("ambienti.installazioni.riattiva")}
+                {tr("environments.installazioni.riattiva")}
               </button>
             ) : (
               <>
                 <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setMode("edit")}>
-                  {tr("ambienti.installazioni.modifica")}
+                  {tr("environments.installazioni.modifica")}
                 </button>
                 <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setMode("retire")}>
-                  {tr("ambienti.installazioni.dismetti")}
+                  {tr("environments.installazioni.dismetti")}
                 </button>
               </>
             )}
@@ -214,7 +214,7 @@ function Campi({
   return (
     <>
       <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.indirizzo")}</span>
+        <span className="label">{tr("environments.installazioni.indirizzo")}</span>
         <input
           className="field"
           type="url"
@@ -225,7 +225,7 @@ function Campi({
         />
       </label>
       <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.esposizione")}</span>
+        <span className="label">{tr("environments.installazioni.esposizione")}</span>
         <Select className="field" value={exposure} onChange={(e) => setExposure(e.target.value as ExposureBlock)}>
           {ESPOSIZIONI.map((e) => (
             <option key={e} value={e}>
@@ -235,10 +235,10 @@ function Campi({
         </Select>
       </label>
       <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.nota")}</span>
+        <span className="label">{tr("environments.installazioni.nota")}</span>
         <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <p className="m-0 basis-full text-[12px] text-muted">{tr("ambienti.installazioni.esposizione_aiuto")}</p>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.esposizione_aiuto")}</p>
     </>
   );
 }
@@ -267,10 +267,10 @@ export function Dettagli({
     >
       <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
       <button className="btn btn-primary" disabled={pending}>
-        {tr("ambienti.installazioni.salva")}
+        {tr("environments.installazioni.salva")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
-        {tr("ambienti.installazioni.annulla")}
+        {tr("environments.installazioni.annulla")}
       </button>
     </form>
   );
@@ -295,7 +295,7 @@ function Dismetti({
       }}
     >
       <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.motivo")}</span>
+        <span className="label">{tr("environments.installazioni.motivo")}</span>
         <input
           className="field"
           required
@@ -306,12 +306,12 @@ function Dismetti({
         />
       </label>
       <button className="btn btn-danger" disabled={pending || !reason.trim()}>
-        {tr("ambienti.installazioni.conferma_dismetti")}
+        {tr("environments.installazioni.conferma_dismetti")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
-        {tr("ambienti.installazioni.annulla")}
+        {tr("environments.installazioni.annulla")}
       </button>
-      <p className="m-0 basis-full text-[12px] text-muted">{tr("ambienti.installazioni.motivo_aiuto")}</p>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.motivo_aiuto")}</p>
     </form>
   );
 }
@@ -352,7 +352,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
     >
       {services.length > 1 && (
         <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-          <span className="label">{tr("ambienti.installazioni.servizio")}</span>
+          <span className="label">{tr("environments.installazioni.servizio")}</span>
           <Select className="field" value={service} onChange={(e) => setService(e.target.value)}>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
@@ -363,7 +363,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
         </label>
       )}
       <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.ambiente")}</span>
+        <span className="label">{tr("environments.installazioni.ambiente")}</span>
         <input
           className="field"
           required
@@ -371,7 +371,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
           list={listId}
           value={environment}
           onChange={(e) => setEnvironment(e.target.value)}
-          title={tr("ambienti.installazioni.ambiente_aiuto")}
+          title={tr("environments.installazioni.ambiente_aiuto")}
         />
         <datalist id={listId}>
           {(envs.data?.items ?? []).map((e) => (
@@ -380,7 +380,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
         </datalist>
       </label>
       <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
-        <span className="label">{tr("ambienti.installazioni.versione")}</span>
+        <span className="label">{tr("environments.installazioni.versione")}</span>
         <input
           className="field"
           required
@@ -391,10 +391,10 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
       </label>
       <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
       <button className="btn btn-primary" disabled={create.isPending}>
-        {tr("ambienti.installazioni.salva")}
+        {tr("environments.installazioni.salva")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
-        {tr("ambienti.installazioni.annulla")}
+        {tr("environments.installazioni.annulla")}
       </button>
       <div className="basis-full">
         <ErrorNote error={create.error} />
@@ -430,11 +430,15 @@ export function VersioniApplicazione({ application, manyServices }: { applicatio
   if (!q.data) return <ErrorNote error={q.error} />;
   const list = versioni(q.data.items);
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("ambienti.versioni.titolo")} data-testid="versioni">
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.versioni.aside")}</span>}>
-        {tr("ambienti.versioni.titolo")}
+    <section
+      className="flex min-w-0 flex-col gap-2"
+      aria-label={tr("environments.versioni.titolo")}
+      data-testid="versioni"
+    >
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("environments.versioni.aside")}</span>}>
+        {tr("environments.versioni.titolo")}
       </SectionTitle>
-      {list.length === 0 && <p className="m-0 text-muted">{tr("ambienti.versioni.nessuna")}</p>}
+      {list.length === 0 && <p className="m-0 text-muted">{tr("environments.versioni.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {list.slice(0, MAX_VERSIONI).map((v) => (
           <li
@@ -448,15 +452,15 @@ export function VersioniApplicazione({ application, manyServices }: { applicatio
             {v.at && <span className="tabular text-muted">{day(v.at)}</span>}
             <span className={v.envs.length ? "" : "text-muted"}>
               {v.envs.length
-                ? tr("ambienti.versioni.gira_in", { ambienti: v.envs.join(", ") })
-                : tr("ambienti.versioni.non_gira")}
+                ? tr("environments.versioni.gira_in", { ambienti: v.envs.join(", ") })
+                : tr("environments.versioni.non_gira")}
             </span>
           </li>
         ))}
       </ul>
       {list.length > 0 && (
         <Link to="/rilasci" search={{ app: application }} className="self-start text-[12.5px]">
-          {tr("ambienti.versioni.tutte")}
+          {tr("environments.versioni.tutte")}
         </Link>
       )}
     </section>

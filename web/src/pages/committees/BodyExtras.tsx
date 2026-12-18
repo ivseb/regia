@@ -13,10 +13,10 @@ import type { Key } from "../../i18n/core";
 
 /** dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */
 function doveSiApplica(t: ReturnType<typeof useT>, p: { area: string; stage: string }): string {
-  if (p.area === "process") return t("chi.approva.area.processNone", { phase: p.stage });
-  if (p.area === "kb_document") return t("chi.approva.area.kb_document", { phase: p.stage });
+  if (p.area === "process") return t("whoApproves.approva.area.processNone", { phase: p.stage });
+  if (p.area === "kb_document") return t("whoApproves.approva.area.kb_document", { phase: p.stage });
   if (p.area === "other") return p.stage.replace(/^@/, "");
-  return t(`chi.approva.area.${p.area}` as Key);
+  return t(`whoApproves.approva.area.${p.area}` as Key);
 }
 
 /** «assente fino al 20 dic»: chi ha un ruolo nell'organo e adesso è assente. Il sostituto decide le approvazioni, non presiede e non vota. */
@@ -27,10 +27,10 @@ export function Assenza({ away, role }: { away?: BodyAway; role: "chair" | "secr
     <span className="ml-1 text-[12px] font-semibold text-flag" data-testid={`assente-${role}`}>
       {t(
         role === "chair"
-          ? "organi.assente.presidente"
+          ? "bodies.assente.presidente"
           : role === "secretary"
-            ? "organi.assente.segretario"
-            : "organi.assente.membro",
+            ? "bodies.assente.segretario"
+            : "bodies.assente.membro",
         {
           date: dayOf(away.until, { day: "numeric", month: "short" }),
           name: away.substitute,
@@ -47,7 +47,7 @@ export function MembriAssenti({ body }: { body: GovBody }) {
   if (assenti.length === 0) return null;
   return (
     <span className="text-flag" data-testid="membri-assenti">
-      {t("organi.assente.elenco", {
+      {t("bodies.assente.elenco", {
         names: assenti.map((m) => `${m.name} (${dayOf(m.away!.until, { day: "numeric", month: "short" })})`).join(", "),
       })}
     </span>
@@ -62,13 +62,13 @@ export function DoveInterviene({ body }: { body: GovBody }) {
   return (
     <section
       className="flex flex-col gap-1.5 border-l-2 border-accent pl-3"
-      aria-label={t("organi.dove.titolo")}
+      aria-label={t("bodies.dove.titolo")}
       data-testid="organo-dove"
     >
-      <h4 className="label m-0">{t("organi.dove.titolo")}</h4>
+      <h4 className="label m-0">{t("bodies.dove.titolo")}</h4>
       <ErrorNote error={usage.error} />
       {u && u.policies.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("organi.dove.nessuna", { name: body.name })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("bodies.dove.nessuna", { name: body.name })}</p>
       )}
       {u && u.policies.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
@@ -78,18 +78,18 @@ export function DoveInterviene({ body }: { body: GovBody }) {
               <span className="text-muted">
                 {[p.area === "process" ? p.type : "", doveSiApplica(t, p)].filter(Boolean).join(" · ")}
               </span>
-              {p.by_kind && <Chip>{t("organi.dove.perTipo")}</Chip>}
-              {p.ambiguous && <Chip tone="flag">{t("organi.dove.ambiguo")}</Chip>}
+              {p.by_kind && <Chip>{t("bodies.dove.perTipo")}</Chip>}
+              {p.ambiguous && <Chip tone="flag">{t("bodies.dove.ambiguo")}</Chip>}
             </li>
           ))}
         </ul>
       )}
       {u && u.open_steps > 0 && (
-        <p className="m-0 text-[12.5px]">{t("organi.dove.inAttesa", { count: u.open_steps })}</p>
+        <p className="m-0 text-[12.5px]">{t("bodies.dove.inAttesa", { count: u.open_steps })}</p>
       )}
       <p className="m-0 text-[12.5px]">
         <Link to="/configurazione/chi-approva" className="text-accent underline" data-testid="organo-aggiungi-cancello">
-          {t("organi.dove.aggiungi")}
+          {t("bodies.dove.aggiungi")}
         </Link>
       </p>
     </section>
@@ -138,7 +138,7 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
   const run = useMutation({
     mutationFn: () => portfolioApi.mergeBodies(source.id, into, false),
     onSuccess: (r) => {
-      onDone(t("organi.riunisci.fatto", { from: r.from, into: r.into }));
+      onDone(t("bodies.riunisci.fatto", { from: r.from, into: r.into }));
       setOpen(false);
       for (const k of [["bodies"], ["meetings"], ["agenda"]]) qc.invalidateQueries({ queryKey: k });
     },
@@ -147,7 +147,7 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
   return (
     <div className="flex flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]">
       <p className="m-0">
-        {t("organi.riunisci.doppi", { names: group.map((b) => `«${b.name}»`).join(", "), kind: group[0].kind_name })}{" "}
+        {t("bodies.riunisci.doppi", { names: group.map((b) => `«${b.name}»`).join(", "), kind: group[0].kind_name })}{" "}
         <button
           type="button"
           className="text-accent underline"
@@ -155,14 +155,14 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
           onClick={() => setOpen(!open)}
           data-testid="organi-riunisci"
         >
-          {t("organi.riunisci.apri")}
+          {t("bodies.riunisci.apri")}
         </button>
       </p>
       {open && (
         <div className="flex flex-col gap-2">
           {group.length > 2 && (
             <label className="flex max-w-sm flex-col gap-1">
-              <span className="label">{t("organi.riunisci.sposta")}</span>
+              <span className="label">{t("bodies.riunisci.sposta")}</span>
               <Select className="field" value={source.id} onChange={(e) => setOther(e.target.value)}>
                 {group
                   .filter((b) => b.id !== into)
@@ -175,7 +175,7 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
             </label>
           )}
           <label className="flex max-w-sm flex-col gap-1">
-            <span className="label">{t("organi.riunisci.tieni")}</span>
+            <span className="label">{t("bodies.riunisci.tieni")}</span>
             <Select
               className="field"
               value={into}
@@ -195,7 +195,7 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
           {p && (
             <div className="flex flex-col gap-1 text-[12.5px]" data-testid="riunisci-anteprima">
               <p className="m-0">
-                {t("organi.riunisci.anteprima", {
+                {t("bodies.riunisci.anteprima", {
                   from: source.name,
                   into: target.name,
                   members: p.members,
@@ -208,12 +208,12 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
                 })}
               </p>
               {p.secretary && (
-                <p className="m-0 text-muted">{t("organi.riunisci.segretario", { into: target.name })}</p>
+                <p className="m-0 text-muted">{t("bodies.riunisci.segretario", { into: target.name })}</p>
               )}
               {p.chair_instead && (
-                <p className="m-0 text-muted">{t("organi.riunisci.presidente", { name: p.chair_instead })}</p>
+                <p className="m-0 text-muted">{t("bodies.riunisci.presidente", { name: p.chair_instead })}</p>
               )}
-              <p className="m-0 text-muted">{t("organi.riunisci.archivia", { from: source.name })}</p>
+              <p className="m-0 text-muted">{t("bodies.riunisci.archivia", { from: source.name })}</p>
             </div>
           )}
           <div className="flex gap-2">
@@ -223,10 +223,10 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
               onClick={() => run.mutate()}
               data-testid="riunisci-conferma"
             >
-              {t("organi.riunisci.conferma")}
+              {t("bodies.riunisci.conferma")}
             </button>
             <button className="btn touch-44" onClick={() => setOpen(false)}>
-              {t("lavoro.governance.cancel")}
+              {t("work.governance.cancel")}
             </button>
           </div>
           <ErrorNote error={run.error} />
@@ -264,7 +264,7 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
           onClick={() => setAsk(true)}
           data-testid="organo-archivia-apri"
         >
-          {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
+          {body.archived ? t("bodies.archivia.ripristina") : t("bodies.archivia.archivia")}
         </button>
       )}
       {ask && (
@@ -275,23 +275,23 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
           data-testid="organo-archivia-conferma"
         >
           <p id={`archivia-${body.id}`} className="m-0 font-semibold">
-            {t(body.archived ? "organi.archivia.ripristinaTitolo" : "organi.archivia.archiviaTitolo", {
+            {t(body.archived ? "bodies.archivia.ripristinaTitolo" : "bodies.archivia.archiviaTitolo", {
               name: body.name,
             })}
           </p>
           <p className="m-0 text-[13px]">
-            {t(body.archived ? "organi.archivia.ripristinaEffetto" : "organi.archivia.archiviaEffetto")}
+            {t(body.archived ? "bodies.archivia.ripristinaEffetto" : "bodies.archivia.archiviaEffetto")}
           </p>
           {!body.archived && rules.length > 0 && (
             <div className="text-[13px]" data-testid="organo-archivia-regole">
-              <p className="m-0 font-semibold text-danger">{t("organi.archivia.regole", { count: rules.length })}</p>
+              <p className="m-0 font-semibold text-danger">{t("bodies.archivia.regole", { count: rules.length })}</p>
               <ul className="m-0 pl-5">
                 {rules.map((p) => (
                   <li key={p.policy_id}>{p.name}</li>
                 ))}
               </ul>
               <Link to="/configurazione/chi-approva" className="text-accent underline">
-                {t("organi.archivia.vaiRegole")}
+                {t("bodies.archivia.vaiRegole")}
               </Link>
             </div>
           )}
@@ -304,10 +304,10 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
               onClick={() => run.mutate()}
               data-testid="organo-archivia-conferma-si"
             >
-              {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
+              {body.archived ? t("bodies.archivia.ripristina") : t("bodies.archivia.archivia")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setAsk(false)}>
-              {t("organi.archivia.annulla")}
+              {t("bodies.archivia.annulla")}
             </button>
           </div>
         </div>

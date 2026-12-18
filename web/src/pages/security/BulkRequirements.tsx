@@ -44,21 +44,19 @@ export function BulkRequirements({ refKey, columns }: { refKey: string; columns:
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-2">
         <button className="btn py-1 text-[12.5px]" onClick={() => start("accept")}>
-          {t("sicurezza.bulk.accept")}
+          {t("security.bulk.accept")}
         </button>
         <button className="btn py-1 text-[12.5px]" onClick={() => start("ready")}>
-          {t("sicurezza.bulk.ready")}
+          {t("security.bulk.ready")}
         </button>
       </div>
       {action && (
         <div className="flex flex-col gap-2 border border-hair p-3">
-          <p className="m-0 font-semibold">
-            {t(action === "accept" ? "sicurezza.bulk.accept" : "sicurezza.bulk.ready")}
-          </p>
+          <p className="m-0 font-semibold">{t(action === "accept" ? "security.bulk.accept" : "security.bulk.ready")}</p>
           <div className="flex flex-wrap items-end gap-3">
             {columns.length > 1 && (
               <label className="flex flex-col gap-1">
-                <span className="label">{t("sicurezza.f.applications")}</span>
+                <span className="label">{t("security.f.applications")}</span>
                 <Select
                   className="field"
                   value={impact}
@@ -67,7 +65,7 @@ export function BulkRequirements({ refKey, columns }: { refKey: string; columns:
                     setPreview(null);
                   }}
                 >
-                  <option value="">{t("sicurezza.all")}</option>
+                  <option value="">{t("security.all")}</option>
                   {columns.map((c) => (
                     <option key={c.impact_key} value={c.impact_key}>
                       {c.application}
@@ -77,23 +75,23 @@ export function BulkRequirements({ refKey, columns }: { refKey: string; columns:
               </label>
             )}
             <label className="flex min-w-[14rem] flex-1 flex-col gap-1">
-              <span className="label">{t("sicurezza.bulk.note")}</span>
+              <span className="label">{t("security.bulk.note")}</span>
               <input className="field" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             <button className="btn" disabled={prev.isPending} onClick={() => prev.mutate()}>
-              {t("sicurezza.verify.preview")}
+              {t("security.verify.preview")}
             </button>
             <button className="btn" onClick={() => setAction(null)}>
-              {t("sicurezza.bulk.cancel")}
+              {t("security.bulk.cancel")}
             </button>
           </div>
           <ErrorNote error={prev.error ?? run.error} />
           {preview && (
             <div role="status" className="flex flex-col gap-2">
-              <p className="m-0">{t("sicurezza.bulk.preview", { message: preview.message })}</p>
+              <p className="m-0">{t("security.bulk.preview", { message: preview.message })}</p>
               {preview.skipped.length > 0 && (
                 <details>
-                  <summary>{t("sicurezza.verify.skipped", { n: preview.skipped.length })}</summary>
+                  <summary>{t("security.verify.skipped", { n: preview.skipped.length })}</summary>
                   <ul className="m-0 mt-1 list-none p-0 text-[13px]">
                     {preview.skipped.map((l, i) => (
                       <li key={i}>
@@ -106,7 +104,7 @@ export function BulkRequirements({ refKey, columns }: { refKey: string; columns:
               {preview.done.length > 0 && (
                 <div>
                   <button className="btn btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>
-                    {t("sicurezza.bulk.confirm")}
+                    {t("security.bulk.confirm")}
                   </button>
                 </div>
               )}

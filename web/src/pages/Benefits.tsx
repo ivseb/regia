@@ -86,22 +86,22 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
       open={visible}
       onToggle={(e) => show(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer text-sm font-bold text-accent">{t("dafare.value.title")}</summary>
-      <p className="my-2 text-sm text-muted">{t("dafare.value.intro")}</p>
+      <summary className="cursor-pointer text-sm font-bold text-accent">{t("todo.value.title")}</summary>
+      <p className="my-2 text-sm text-muted">{t("todo.value.intro")}</p>
       {x && (
         <p className="text-sm">
-          {t("dafare.value.first")} · {x.production || t("dafare.value.wait")}{" "}
+          {t("todo.value.first")} · {x.production || t("todo.value.wait")}{" "}
           {lead !== null && lead >= 0 && (
             <>
               {" "}
-              · {lead} {t("dafare.value.lead")}
+              · {lead} {t("todo.value.lead")}
             </>
           )}
         </p>
       )}
       {q.isPending && <progress />}
       {q.error && <ErrorNote error={q.error} />}
-      {x && !v && !editing && <p className="my-2 text-sm">{t("dafare.value.empty")}</p>}
+      {x && !v && !editing && <p className="my-2 text-sm">{t("todo.value.empty")}</p>}
       {v && !editing && (
         <>
           <div className="my-2 rounded-md bg-sel/50 p-3 text-sm [overflow-wrap:anywhere]">
@@ -112,7 +112,7 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
               {v.owner_name} · {v.source}
             </div>
             <div className="text-muted">
-              {t(v.origin === "manual" ? "dafare.value.manual" : "dafare.value.auto")} · {v.start || "—"}
+              {t(v.origin === "manual" ? "todo.value.manual" : "todo.value.auto")} · {v.start || "—"}
             </div>
           </div>
           <div className="grid gap-2 xl:grid-cols-3">
@@ -127,12 +127,12 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
                   className="min-w-0 rounded-md border border-hair p-3 text-sm [overflow-wrap:anywhere]"
                 >
                   <strong>
-                    +{c.day} {t("dafare.value.days")} · {c.due || "—"}
+                    +{c.day} {t("todo.value.days")} · {c.due || "—"}
                   </strong>
                   {c.actual !== null ? (
                     <>
                       <div className="my-1 font-semibold">
-                        {c.actual} {v.unit} · {t(goal ? "dafare.value.hit" : "dafare.value.gap")}
+                        {c.actual} {v.unit} · {t(goal ? "todo.value.hit" : "todo.value.gap")}
                       </div>
                       <p>
                         {c.evidence} · {c.author}
@@ -145,18 +145,18 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
                         <p className="my-1 text-muted">
                           {c.approval_id ? (
                             <Link to="/approvazioni" className="text-accent underline">
-                              {t("progetti.governance.approval")}
+                              {t("projects.governance.approval")}
                             </Link>
                           ) : c.mine && !x?.office ? (
-                            t("progetti.governance.measured")
+                            t("projects.governance.measured")
                           ) : (
-                            t("dafare.value.awaitDecision")
+                            t("todo.value.awaitDecision")
                           )}
                         </p>
                       )}
                     </>
                   ) : (
-                    <p className="my-1 text-muted">{t(c.ready ? "dafare.value.due" : "dafare.value.later")}</p>
+                    <p className="my-1 text-muted">{t(c.ready ? "todo.value.due" : "todo.value.later")}</p>
                   )}
                   {(due || decide) && (
                     <form
@@ -179,16 +179,16 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
                     >
                       {due && (
                         <label className={field}>
-                          {t("dafare.value.actual")}
+                          {t("todo.value.actual")}
                           <input type="number" step="any" name="actual" className="field" required />
                         </label>
                       )}
                       <label className={field}>
-                        {t(due ? "dafare.value.proof" : "dafare.value.decision")}
+                        {t(due ? "todo.value.proof" : "todo.value.decision")}
                         <textarea className="field" required maxLength={500} name={due ? "evidence" : "decision"} />
                       </label>
                       <button className={button} disabled={save.isPending}>
-                        {t(due ? "dafare.value.measure" : "dafare.value.decide")}
+                        {t(due ? "todo.value.measure" : "todo.value.decide")}
                       </button>
                     </form>
                   )}
@@ -200,7 +200,7 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
       )}
       {x?.can_plan && !editing && !v?.steps.some((c) => c.actual !== null) && (
         <button className="btn mt-2" onClick={() => edit(true)}>
-          {t(v ? "dafare.value.edit" : "dafare.value.add")}
+          {t(v ? "todo.value.edit" : "todo.value.add")}
         </button>
       )}
       {editing && (
@@ -224,7 +224,7 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
         >
           {(["metric", "source", "unit", "baseline", "target"] as const).map((n) => (
             <label key={n} className={field}>
-              {t(`dafare.value.${n}`)}
+              {t(`todo.value.${n}`)}
               <input
                 name={n}
                 required
@@ -237,23 +237,23 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
             </label>
           ))}
           <label className={field}>
-            {t("dafare.value.owner")}
-            <span className="text-xs text-muted">{t("progetti.governance.author")}</span>
+            {t("todo.value.owner")}
+            <span className="text-xs text-muted">{t("projects.governance.author")}</span>
             <EntitySelect kind="member" value={responsible} onChange={pick} />
           </label>
           <label className={field}>
-            {t("dafare.value.manual")}
+            {t("todo.value.manual")}
             <input
               className="field"
               type="date"
               name="start"
               defaultValue={v?.origin === "manual" ? (v.start ?? "") : ""}
             />
-            <span className="text-muted">{t("dafare.value.hint")}</span>
+            <span className="text-muted">{t("todo.value.hint")}</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button className={button} disabled={save.isPending || !responsible}>
-              {t("dafare.value.save")}
+              {t("todo.value.save")}
             </button>
             <button
               type="button"
@@ -264,7 +264,7 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
                 save.reset();
               }}
             >
-              {t("dafare.value.cancel")}
+              {t("todo.value.cancel")}
             </button>
           </div>
         </form>
@@ -291,7 +291,7 @@ export function ScadenzeBenefici() {
   return (
     <details className="my-2 rounded-md border border-hair px-4 py-2 text-sm">
       <summary className="cursor-pointer font-bold">
-        {t("dafare.value.todo")} · {data.items.length}
+        {t("todo.value.todo")} · {data.items.length}
       </summary>
       {data.items.map((i) => (
         <Link
@@ -302,7 +302,7 @@ export function ScadenzeBenefici() {
           search={{ scheda: "sintesi" }}
           hash="benefici"
         >
-          {i.due} · {i.key} · {t(i.review ? "dafare.value.decision" : "dafare.value.due")} · {i.metric} (+{i.day})
+          {i.due} · {i.key} · {t(i.review ? "todo.value.decision" : "todo.value.due")} · {i.metric} (+{i.day})
         </Link>
       ))}
     </details>

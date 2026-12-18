@@ -30,7 +30,7 @@ export function ByAdminDialog() {
   };
   if (who === null) return null;
   return (
-    <Dialog title={t("ufficio.dialog.title")} onClose={() => close(null)}>
+    <Dialog title={t("byAdmin.dialog.title")} onClose={() => close(null)}>
       <form
         className="flex flex-col gap-3"
         data-testid="ufficio-dialogo"
@@ -40,10 +40,10 @@ export function ByAdminDialog() {
         }}
       >
         <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]">
-          {who ? t("ufficio.dialog.inPlaceOf", { who }) : t("ufficio.dialog.generic")}
+          {who ? t("byAdmin.dialog.inPlaceOf", { who }) : t("byAdmin.dialog.generic")}
         </p>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("ufficio.dialog.reason")}</span>
+          <span className="label">{t("byAdmin.dialog.reason")}</span>
           <textarea
             className="field min-h-20"
             required
@@ -54,10 +54,10 @@ export function ByAdminDialog() {
         </label>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary touch-44" disabled={!reason.trim()}>
-            {t("ufficio.dialog.go")}
+            {t("byAdmin.dialog.go")}
           </button>
           <button type="button" className="btn touch-44" onClick={() => close(null)}>
-            {t("ufficio.dialog.cancel")}
+            {t("byAdmin.dialog.cancel")}
           </button>
         </div>
       </form>

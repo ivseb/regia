@@ -65,7 +65,7 @@ export function CabInbox() {
   if (!q.data?.items.length) return null;
   return (
     <section className="flex flex-col gap-2 border-l-2 border-accent pl-3" data-testid="cab-inbox">
-      <strong>{t("rilasci.desk.inbox")}</strong>
+      <strong>{t("releases.desk.inbox")}</strong>
       {page.controls}
       {page.items.map((x) => (
         <div key={x.meeting + x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
@@ -94,10 +94,10 @@ export function CabFile() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("rilasci.desk.cab")} title={t("rilasci.desk.file") + " · " + ref} />
+      <PageHeader path={t("releases.desk.cab")} title={t("releases.desk.file") + " · " + ref} />
       <div className="flex max-w-5xl flex-col gap-4 px-4 py-4 md:px-7">
         <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab">
-          {t("rilasci.desk.cab")}
+          {t("releases.desk.cab")}
         </Link>
         <CabEvidence reference={ref} />
       </div>
@@ -154,15 +154,15 @@ export function CabEvidence({
           </Link>
         )}
         <span className="text-muted">
-          {t("rilasci.desk.version")} <code>{x.version.slice(0, 12)}</code>
+          {t("releases.desk.version")} <code>{x.version.slice(0, 12)}</code>
         </span>
       </div>
       {c.scope && <ScopePanel c={c} cab />}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <b>{t("rilasci.desk.change")}</b>
+          <b>{t("releases.desk.change")}</b>
           <div>
-            {[c.number, c.class, c.state, c.outcome, c.risk && t("rilasci.desk.risk", { risk: c.risk }), c.model]
+            {[c.number, c.class, c.state, c.outcome, c.risk && t("releases.desk.risk", { risk: c.risk }), c.model]
               .filter(Boolean)
               .join(" · ")}
           </div>
@@ -173,29 +173,29 @@ export function CabEvidence({
           )}
         </div>
         <div>
-          <b>{t("rilasci.desk.owners")}</b>
+          <b>{t("releases.desk.owners")}</b>
           <div>
-            {t("scala.who")} · {c.change_manager || t("scala.unspecified")}
+            {t("scale.who")} · {c.change_manager || t("scale.unspecified")}
           </div>
           <div>
-            {t("scala.appOwner")} · {c.application_owner || t("scala.unspecified")}
+            {t("scale.appOwner")} · {c.application_owner || t("scale.unspecified")}
           </div>
           <div>
-            {t("scala.opsOwner")} · {c.operations_owner || t("scala.unspecified")}
+            {t("scale.opsOwner")} · {c.operations_owner || t("scale.unspecified")}
           </div>
           <div>
-            {t("rilasci.desk.window")} · {c.window_start ? fmtDateTime(c.window_start) : t("rilasci.desk.unknown")}
+            {t("releases.desk.window")} · {c.window_start ? fmtDateTime(c.window_start) : t("releases.desk.unknown")}
             {c.window_end && " – " + fmtDateTime(c.window_end)}
           </div>
         </div>
       </div>
-      {!onVersion && <div className="font-semibold">{t("scala.exam")}</div>}
+      {!onVersion && <div className="font-semibold">{t("scale.exam")}</div>}
       <div>
-        <b>{t("change.rollbackPlan")}</b> · {c.rollback || t("rilasci.desk.unknown")}
+        <b>{t("change.rollbackPlan")}</b> · {c.rollback || t("releases.desk.unknown")}
       </div>
       {!!x.references?.length && (
         <div>
-          {t("rilasci.desk.references")} · {x.references.join(" · ")}
+          {t("releases.desk.references")} · {x.references.join(" · ")}
         </div>
       )}
       {x.conflicts.map((f, i) => (
@@ -210,7 +210,7 @@ export function CabEvidence({
       ))}
       <div>
         <b>
-          {t("rilasci.desk.checks")} · {x.releases.length}
+          {t("releases.desk.checks")} · {x.releases.length}
         </b>
         {!x.releases.length && <div className="text-muted">{t("change.noReleases")}</div>}
         {x.releases.map((r) => (
@@ -220,26 +220,26 @@ export function CabEvidence({
             </strong>
             {r.current && (
               <span className={r.replaced ? "text-flag" : ""}>
-                {t("rilasci.desk.now", { service: r.environment, version: r.current })}
+                {t("releases.desk.now", { service: r.environment, version: r.current })}
               </span>
             )}
-            {r.replaced && <span className="text-flag">{t("rilasci.desk.recheck")}</span>}
+            {r.replaced && <span className="text-flag">{t("releases.desk.recheck")}</span>}
             {r.tests !== undefined && (
               <div className={r.tests !== r.passed || r.signed !== r.acceptance ? "text-flag" : "text-muted"}>
-                {r.tests ? t("rilasci.desk.tests", { passed: r.passed, all: r.tests }) : t("rilasci.desk.noTests")} ·{" "}
+                {r.tests ? t("releases.desk.tests", { passed: r.passed, all: r.tests }) : t("releases.desk.noTests")} ·{" "}
                 {r.acceptance
-                  ? t("rilasci.desk.uat", { signed: r.signed, all: r.acceptance })
-                  : t("rilasci.desk.noUat")}
-                {!r.planned && " · " + t("rilasci.desk.attested", { count: r.attested })}
+                  ? t("releases.desk.uat", { signed: r.signed, all: r.acceptance })
+                  : t("releases.desk.noUat")}
+                {!r.planned && " · " + t("releases.desk.attested", { count: r.attested })}
               </div>
             )}
             {r.planned ? (
-              <span>{t("rilasci.desk.planned")}</span>
+              <span>{t("releases.desk.planned")}</span>
             ) : (
               <>
-                <span className="font-mono text-xs">{r.digest || r.commit || t("rilasci.desk.noArtifact")}</span>
+                <span className="font-mono text-xs">{r.digest || r.commit || t("releases.desk.noArtifact")}</span>
                 <span className={r.proofs.review || r.proofs.missing || r.proofs.blocked ? "text-flag" : "text-muted"}>
-                  {t("rilasci.desk.summary", {
+                  {t("releases.desk.summary", {
                     valid: r.proofs.valid,
                     review: r.proofs.review,
                     missing: r.proofs.missing,
@@ -256,7 +256,7 @@ export function CabEvidence({
                 params={{ id: r.id }}
                 hash={r.planned ? undefined : "artifact-evidence"}
               >
-                {t("rilasci.desk.original")}
+                {t("releases.desk.original")}
               </Link>
             )}
           </div>
@@ -274,7 +274,7 @@ export function CabEvidence({
           {m.version && (
             <span>
               {" "}
-              · {t("rilasci.desk.decided")} <code>{m.version.slice(0, 12)}</code>
+              · {t("releases.desk.decided")} <code>{m.version.slice(0, 12)}</code>
             </span>
           )}
         </div>
@@ -288,10 +288,10 @@ export function CabEvidence({
         ))}
       {x.reviewed_at && (
         <div role="status">
-          {t("rilasci.desk.reviewAt", { at: fmtDateTime(x.reviewed_at) })}
+          {t("releases.desk.reviewAt", { at: fmtDateTime(x.reviewed_at) })}
           {!!x.changed?.length && (
             <b className="block text-flag">
-              {t("rilasci.desk.changed")} · {x.changed.map((k) => t(`rilasci.desk.${k}`)).join(", ")}
+              {t("releases.desk.changed")} · {x.changed.map((k) => t(`releases.desk.${k}`)).join(", ")}
             </b>
           )}
         </div>
@@ -299,11 +299,11 @@ export function CabEvidence({
       <div className="flex flex-wrap items-center gap-2">
         {!decided && x.previous !== x.version && (
           <button className="btn" disabled={review.isPending} onClick={() => review.mutate(x.version)}>
-            {t("rilasci.desk.review")}
+            {t("releases.desk.review")}
           </button>
         )}
         <button className="btn" disabled={q.isFetching} onClick={() => q.refetch()}>
-          {t("rilasci.desk.refresh")}
+          {t("releases.desk.refresh")}
         </button>
         {onVersion && (
           <Link
@@ -311,7 +311,7 @@ export function CabEvidence({
             to="/change/cab/fascicolo/$ref"
             params={{ ref: c.key }}
           >
-            {t("rilasci.desk.file")}
+            {t("releases.desk.file")}
           </Link>
         )}
       </div>

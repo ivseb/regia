@@ -33,11 +33,15 @@ export function WithdrawApproval({
     },
   });
   const hint =
-    kind === "stage" ? t("ritiro.hintStage") : kind === "budget" ? t("ritiro.hintBudget") : t("ritiro.hintTransfer");
+    kind === "stage"
+      ? t("withdrawal.hintStage")
+      : kind === "budget"
+        ? t("withdrawal.hintBudget")
+        : t("withdrawal.hintTransfer");
   if (!open)
     return (
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>
-        {short ? t("ritiro.buttonShort") : t("ritiro.button")}
+        {short ? t("withdrawal.buttonShort") : t("withdrawal.button")}
       </button>
     );
   return (
@@ -50,15 +54,15 @@ export function WithdrawApproval({
     >
       <p className="m-0 text-[12.5px] text-muted">{hint}</p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("ritiro.reason")}</span>
+        <span className="label">{t("withdrawal.reason")}</span>
         <textarea className="field min-h-16" required value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-danger touch-44" disabled={run.isPending || !reason.trim()}>
-          {t("ritiro.confirm")}
+          {t("withdrawal.confirm")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("ritiro.cancel")}
+          {t("withdrawal.cancel")}
         </button>
       </div>
       <ErrorNote error={run.error} />
@@ -92,7 +96,7 @@ export function RemindApproval({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
       {due && (
         <span className={request.overdue ? "font-semibold text-danger" : "text-muted"}>
-          {request.overdue ? t("sollecito.overdue", { date: date(due) }) : t("sollecito.due", { date: date(due) })}
+          {request.overdue ? t("reminder.overdue", { date: date(due) }) : t("reminder.due", { date: date(due) })}
         </span>
       )}
       {!due && noDueText && (
@@ -101,20 +105,20 @@ export function RemindApproval({
         </span>
       )}
       {request.reminded_at && (
-        <span className="text-muted">{t("sollecito.last", { when: ago(request.reminded_at) })}</span>
+        <span className="text-muted">{t("reminder.last", { when: ago(request.reminded_at) })}</span>
       )}
       {request.can_remind && !sent && (
         <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate()}>
-          {t("sollecito.button")}
+          {t("reminder.button")}
         </button>
       )}
       {sent && (
         <span role="status" className="text-ok" data-testid="sollecito-mandato">
           {sent.length === 0
-            ? t("sollecito.done")
+            ? t("reminder.done")
             : sent.length === 1
-              ? t("sollecito.doneOne", { names: sent[0] })
-              : t("sollecito.doneMany", { count: sent.length, names: sent.join(", ") })}
+              ? t("reminder.doneOne", { names: sent[0] })
+              : t("reminder.doneMany", { count: sent.length, names: sent.join(", ") })}
         </span>
       )}
       <ErrorNote error={run.error} />

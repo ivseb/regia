@@ -112,7 +112,7 @@ function TestEditor({
     setD((x) => ({ ...x, findings: x.findings.map((f, j) => (j === i ? text : f)) }));
 
   return (
-    <section className="flex min-w-0 flex-col gap-5" aria-label={t("continuita.test.title")}>
+    <section className="flex min-w-0 flex-col gap-5" aria-label={t("continuity.test.title")}>
       <SectionTitle
         aside={
           <Link
@@ -120,17 +120,17 @@ function TestEditor({
             search={{ anno: Number((view.executed_on ?? view.planned_on ?? "").slice(0, 4)) || undefined }}
             className="text-[12px] text-accent underline"
           >
-            {t("continuita.test.plan")}
+            {t("continuity.test.plan")}
           </Link>
         }
       >
-        {t("continuita.test.title")}
+        {t("continuity.test.title")}
       </SectionTitle>
       <p className="m-0 text-[12.5px]">
         <span className="text-muted">
           {view.subject.kind === "application"
-            ? t("continuita.kind.application")
-            : t("continuita.kind.capability")}{" "}
+            ? t("continuity.kind.application")
+            : t("continuity.kind.capability")}{" "}
         </span>
         <Link to="/e/$key" params={{ key: view.subject.key }} className="font-medium">
           {view.subject.title}
@@ -139,7 +139,7 @@ function TestEditor({
 
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex w-full flex-col gap-1 sm:w-56">
-          <span className="label">{t("continuita.test.type")}</span>
+          <span className="label">{t("continuity.test.type")}</span>
           {edit ? (
             <Select className="field" value={d.type} onChange={(e) => setD((x) => ({ ...x, type: e.target.value }))}>
               {typeOptions.map((x) => (
@@ -153,7 +153,7 @@ function TestEditor({
           )}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("continuita.test.plannedOn")}</span>
+          <span className="label">{t("continuity.test.plannedOn")}</span>
           <input
             className="field"
             type="date"
@@ -163,7 +163,7 @@ function TestEditor({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("continuita.test.executedOn")}</span>
+          <span className="label">{t("continuity.test.executedOn")}</span>
           <input
             className="field"
             type="date"
@@ -178,28 +178,28 @@ function TestEditor({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {(
           [
-            ["rto", t("continuita.field.rto"), d.rto, view.required.rto, view.declared.rto, rtoOk],
-            ["rpo", t("continuita.field.rpo"), d.rpo, view.required.rpo, view.declared.rpo, rpoOk],
+            ["rto", t("continuity.field.rto"), d.rto, view.required.rto, view.declared.rto, rtoOk],
+            ["rpo", t("continuity.field.rpo"), d.rpo, view.required.rpo, view.declared.rpo, rpoOk],
           ] as const
         ).map(([k, label, measured, required, declared, ok]) => (
           <div key={k} className="flex flex-col gap-2 border-l-4 border-hair pl-3">
             <DurationInput
-              label={t("continuita.test.measured", { label })}
+              label={t("continuity.test.measured", { label })}
               value={measured}
               emptyUnit={splitMinutes(required ?? declared).unit}
               disabled={!edit}
               onChange={(m) => setD((x) => (k === "rto" ? { ...x, rto: m } : { ...x, rpo: m }))}
             />
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[12.5px]">
-              <dt className="text-muted">{t("continuita.test.required")}</dt>
+              <dt className="text-muted">{t("continuity.test.required")}</dt>
               <dd className="m-0">
                 <Minutes m={required} />
               </dd>
-              <dt className="text-muted">{t("continuita.test.declared")}</dt>
+              <dt className="text-muted">{t("continuity.test.declared")}</dt>
               <dd className="m-0">
                 <Minutes m={declared} />
               </dd>
-              <dt className="text-muted">{t("continuita.test.result")}</dt>
+              <dt className="text-muted">{t("continuity.test.result")}</dt>
               <dd className="m-0">
                 <OkMark ok={ok} />
               </dd>
@@ -209,7 +209,7 @@ function TestEditor({
       </div>
 
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label mb-1">{t("continuita.test.outcome")}</legend>
+        <legend className="label mb-1">{t("continuity.test.outcome")}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
           {OUTCOMES.map((o) => (
             <label key={o} className="flex min-h-[32px] items-center gap-1.5">
@@ -221,7 +221,7 @@ function TestEditor({
                 onChange={() => setD((x) => ({ ...x, outcome: o }))}
               />
               <span className={o === "failed" && d.outcome === o ? "font-semibold text-danger" : ""}>
-                {t(`continuita.outcome.${o}`)}
+                {t(`continuity.outcome.${o}`)}
               </span>
             </label>
           ))}
@@ -231,20 +231,20 @@ function TestEditor({
               className="bg-transparent p-0 text-[12.5px] text-muted underline"
               onClick={() => setD((x) => ({ ...x, outcome: "" }))}
             >
-              {t("continuita.test.clearOutcome")}
+              {t("continuity.test.clearOutcome")}
             </button>
           )}
         </div>
-        {!view.outcome && <span className="text-[12px] text-muted">{t("continuita.test.outcomeHint")}</span>}
+        {!view.outcome && <span className="text-[12px] text-muted">{t("continuity.test.outcomeHint")}</span>}
       </fieldset>
 
-      <section className="flex flex-col gap-2" aria-label={t("continuita.test.findings")}>
+      <section className="flex flex-col gap-2" aria-label={t("continuity.test.findings")}>
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{d.findings.length || ""}</span>}
         >
-          {t("continuita.test.findings")}
+          {t("continuity.test.findings")}
         </SectionTitle>
-        {d.findings.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuita.test.noFindings")}</p>}
+        {d.findings.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuity.test.noFindings")}</p>}
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {d.findings.map((f, i) => {
             // Il riferimento del rilievo vale solo per il testo salvato in quella posizione.
@@ -256,7 +256,7 @@ function TestEditor({
                   {edit ? (
                     <textarea
                       className="field min-h-12 min-w-0 flex-1"
-                      aria-label={t("continuita.test.findingLabel", { n: i + 1 })}
+                      aria-label={t("continuity.test.findingLabel", { n: i + 1 })}
                       value={f}
                       onChange={(e) => setFinding(i, e.target.value)}
                     />
@@ -271,13 +271,13 @@ function TestEditor({
                       className="bg-transparent p-0 pt-1.5 text-[12px] text-muted underline hover:text-danger"
                       onClick={() => setD((x) => ({ ...x, findings: x.findings.filter((_, j) => j !== i) }))}
                     >
-                      {t("continuita.test.removeFinding")}
+                      {t("continuity.test.removeFinding")}
                     </button>
                   )}
                 </div>
                 {saved?.work && (
                   <p className="m-0 pl-6 text-[12.5px]">
-                    <span className="text-muted">{t("continuita.test.work")} </span>
+                    <span className="text-muted">{t("continuity.test.work")} </span>
                     <Link to="/e/$key" params={{ key: saved.work.key }}>
                       <span className="font-mono">{saved.work.key}</span> {saved.work.title}
                     </Link>
@@ -299,13 +299,13 @@ function TestEditor({
             className="btn self-start"
             onClick={() => setD((x) => ({ ...x, findings: [...x.findings, ""] }))}
           >
-            {t("continuita.test.addFinding")}
+            {t("continuity.test.addFinding")}
           </button>
         )}
       </section>
 
       <label className="flex flex-col gap-1">
-        <span className="label">{t("continuita.test.notes")}</span>
+        <span className="label">{t("continuity.test.notes")}</span>
         <textarea
           className="field min-h-20"
           value={d.notes}
@@ -323,11 +323,11 @@ function TestEditor({
               disabled={!dirty || save.isPending}
               onClick={() => save.mutate()}
             >
-              {save.isPending ? t("continuita.common.saving") : t("continuita.common.save")}
+              {save.isPending ? t("continuity.common.saving") : t("continuity.common.save")}
             </button>
             {dirty && (
               <button type="button" className="btn min-h-[44px]" onClick={() => bozza.discard()}>
-                {t("continuita.common.discard")}
+                {t("continuity.common.discard")}
               </button>
             )}
           </div>
@@ -335,11 +335,11 @@ function TestEditor({
         </div>
       )}
 
-      <section className="flex flex-col gap-1" aria-label={t("continuita.test.evidence")}>
-        <SectionTitle>{t("continuita.test.evidence")}</SectionTitle>
+      <section className="flex flex-col gap-1" aria-label={t("continuity.test.evidence")}>
+        <SectionTitle>{t("continuity.test.evidence")}</SectionTitle>
         {view.evidence ? (
           <p className="m-0 text-[13px]">
-            {t("continuita.test.evidenceCreated")}{" "}
+            {t("continuity.test.evidenceCreated")}{" "}
             <Link to="/e/$key" params={{ key: view.evidence.key }} className="font-mono">
               {view.evidence.key}
             </Link>
@@ -347,7 +347,7 @@ function TestEditor({
         ) : view.evidence_note ? (
           <p className="m-0 text-[13px] text-muted">{view.evidence_note}</p>
         ) : (
-          <p className="m-0 text-[13px] text-muted">{t("continuita.test.evidenceLater")}</p>
+          <p className="m-0 text-[13px] text-muted">{t("continuity.test.evidenceLater")}</p>
         )}
       </section>
     </section>

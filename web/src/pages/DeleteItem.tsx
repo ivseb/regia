@@ -63,13 +63,13 @@ export default function DeleteItem({ refKey }: { refKey: string }) {
   if (!c?.can_delete) return null;
   return (
     <section className="flex flex-col gap-2" data-testid="elimina-elemento">
-      <span className="label border-b-2 border-rule pb-1.5">{tr("usabilita.b4.del.titolo")}</span>
+      <span className="label border-b-2 border-rule pb-1.5">{tr("summary.deleteItem.titolo")}</span>
       {confirm ? (
         <div className="flex flex-col gap-2 text-[12.5px]">
-          <span>{tr("usabilita.b4.del.conferma")}</span>
+          <span>{tr("summary.deleteItem.conferma")}</span>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>
-              {tr("usabilita.b4.del.elimina")}
+              {tr("summary.deleteItem.elimina")}
             </button>
             <button className="btn py-1" onClick={() => setConfirm(false)}>
               {tr("governance.compliance.annulla")}
@@ -78,10 +78,10 @@ export default function DeleteItem({ refKey }: { refKey: string }) {
         </div>
       ) : (
         <>
-          <span className="text-[12px] text-muted">{tr("usabilita.b4.del.aiuto")}</span>
+          <span className="text-[12px] text-muted">{tr("summary.deleteItem.aiuto")}</span>
           <div>
             <button className="btn py-1" onClick={() => setConfirm(true)}>
-              {tr("usabilita.b4.del.elimina")}
+              {tr("summary.deleteItem.elimina")}
             </button>
           </div>
         </>

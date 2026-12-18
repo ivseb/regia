@@ -6,9 +6,9 @@ import type { DepPath } from "../../vulnApi";
 import { ambitoDelPacchetto } from "../../vulnRemedies";
 
 const MOTIVO: Record<string, () => string> = {
-  no_sbom: () => tr("rimedi.percorso.no_sbom"),
-  no_graph: () => tr("rimedi.percorso.no_graph"),
-  not_reachable: () => tr("rimedi.percorso.not_reachable"),
+  no_sbom: () => tr("remedies.percorso.no_sbom"),
+  no_graph: () => tr("remedies.percorso.no_graph"),
+  not_reachable: () => tr("remedies.percorso.not_reachable"),
 };
 
 export function DependencyPath({ path }: { path: DepPath | null | undefined }) {
@@ -16,22 +16,22 @@ export function DependencyPath({ path }: { path: DepPath | null | undefined }) {
   const ambito = ambitoDelPacchetto(path.scope);
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-[12.5px]" data-testid="percorso" data-percorso={path.kind}>
-      <span className="label text-muted">{tr("rimedi.percorso.titolo")}</span>
-      {path.kind === "direct" && <span>{tr("rimedi.percorso.diretta")}</span>}
+      <span className="label text-muted">{tr("remedies.percorso.titolo")}</span>
+      {path.kind === "direct" && <span>{tr("remedies.percorso.diretta")}</span>}
       {path.kind === "transitive" && (
         <span className="break-words">
-          {tr("rimedi.percorso.transitiva")} <span className="font-mono">{path.via.join(" → ")}</span>
+          {tr("remedies.percorso.transitiva")} <span className="font-mono">{path.via.join(" → ")}</span>
         </span>
       )}
       {path.kind === "unknown" && (
         <>
           <span>{(MOTIVO[path.reason ?? ""] ?? MOTIVO.no_graph)()}</span>
-          {path.reason !== "not_reachable" && <span className="text-muted">{tr("rimedi.percorso.serve")}</span>}
+          {path.reason !== "not_reachable" && <span className="text-muted">{tr("remedies.percorso.serve")}</span>}
         </>
       )}
       {ambito && (
         <span className="text-muted" data-testid="ambito-sbom">
-          {tr(`rimedi.ambito.${ambito}`)}
+          {tr(`remedies.ambito.${ambito}`)}
         </span>
       )}
     </div>

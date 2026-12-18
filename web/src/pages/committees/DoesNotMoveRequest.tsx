@@ -12,16 +12,16 @@ export function DoesNotMoveRequest({ it, after }: { it: AgendaItemMore; after?: 
   const o = it.open_approval;
   const next = o
     ? o.approvers.length > 0
-      ? t("ondata2.a.seduta.serve", { stage: o.stage, who: o.approvers.join(", ") })
-      : t("ondata2.a.seduta.serveSenzaNomi", { stage: o.stage })
-    : t("ondata2.a.seduta.nessunaAperta");
+      ? t("committees.meetingActions.serve", { stage: o.stage, who: o.approvers.join(", ") })
+      : t("committees.meetingActions.serveSenzaNomi", { stage: o.stage })
+    : t("committees.meetingActions.nessunaAperta");
   return (
     <p
       className="m-0 flex flex-col gap-0.5 border-l-2 border-flag pl-2 text-[12.5px]"
       data-testid="decisione-non-sposta"
     >
       <span className="font-semibold">
-        {after ? t("ondata2.a.seduta.dopo", { state: it.state }) : t("ondata2.a.seduta.nonSposta")}
+        {after ? t("committees.meetingActions.dopo", { state: it.state }) : t("committees.meetingActions.nonSposta")}
       </span>
       <span>
         {next}{" "}
@@ -31,7 +31,7 @@ export function DoesNotMoveRequest({ it, after }: { it: AgendaItemMore; after?: 
           search={{ scheda: "approvazioni" }}
           className="text-accent underline"
         >
-          {t("ondata2.a.seduta.apriRichiesta", { key: it.key })}
+          {t("committees.meetingActions.apriRichiesta", { key: it.key })}
         </Link>
       </span>
     </p>

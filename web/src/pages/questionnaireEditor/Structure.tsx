@@ -56,8 +56,7 @@ export function Notes({ items }: { items: Finding[] }) {
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
       {items.map((p, i) => (
         <li key={i} className={p.level === "error" ? "text-danger" : "text-flag"}>
-          {p.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.attenzione")}: {p.message}
-          .
+          {p.level === "error" ? t("settings.common.errore") : t("settings.common.attenzione")}: {p.message}.
         </li>
       ))}
     </ul>
@@ -134,8 +133,8 @@ export function Structure({
               <span
                 draggable
                 role="img"
-                aria-label={t("configurazione.qStructure.trascinaPerSpostareLa")}
-                title={t("configurazione.qStructure.trascinaPerSpostareLa")}
+                aria-label={t("settings.qStructure.trascinaPerSpostareLa")}
+                title={t("settings.qStructure.trascinaPerSpostareLa")}
                 className="cursor-grab select-none px-1 text-[16px] leading-none text-muted"
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", s.key);
@@ -147,9 +146,9 @@ export function Structure({
               </span>
               <span className="font-mono text-[12px] text-muted tabular">{si + 1}</span>
               <input
-                aria-label={t("configurazione.qEditor.structure.sectionTitleOf", { n: si + 1 })}
+                aria-label={t("settings.qEditor.structure.sectionTitleOf", { n: si + 1 })}
                 className="field min-w-0 flex-1 border-0 border-b border-hair bg-transparent px-0 text-[17px] font-bold"
-                placeholder={t("configurazione.qStructure.titoloDellaSezione")}
+                placeholder={t("settings.qStructure.titoloDellaSezione")}
                 value={s.title}
                 onChange={(e) =>
                   change((d) => {
@@ -160,7 +159,7 @@ export function Structure({
               <button
                 type="button"
                 className={iconBtn}
-                aria-label={t("configurazione.qStructure.spostaLaSezioneIn")}
+                aria-label={t("settings.qStructure.spostaLaSezioneIn")}
                 disabled={si === 0}
                 onClick={() => change((d) => moveSection(d, si, si - 1))}
               >
@@ -169,7 +168,7 @@ export function Structure({
               <button
                 type="button"
                 className={iconBtn}
-                aria-label={t("configurazione.qStructure.spostaLaSezioneIn2")}
+                aria-label={t("settings.qStructure.spostaLaSezioneIn2")}
                 disabled={si === def.sections.length - 1}
                 onClick={() => change((d) => moveSection(d, si, si + 1))}
               >
@@ -181,17 +180,17 @@ export function Structure({
                 aria-expanded={!collapsed}
                 onClick={() => setSectionOpen({ ...sectionOpen, [s.key]: collapsed })}
               >
-                {collapsed ? t("configurazione.qStructure.apri") : t("configurazione.common.chiudi")}
+                {collapsed ? t("settings.qStructure.apri") : t("settings.common.chiudi")}
               </button>
               <button
                 type="button"
                 className={`${iconBtn} hover:text-danger`}
-                aria-label={t("configurazione.qStructure.togliLaSezione")}
+                aria-label={t("settings.qStructure.togliLaSezione")}
                 onClick={() => {
                   if (
                     s.questions.length &&
                     !confirm(
-                      t("configurazione.qEditor.structure.removeSection", {
+                      t("settings.qEditor.structure.removeSection", {
                         title: s.title || s.key,
                         count: s.questions.length,
                       }),
@@ -249,13 +248,13 @@ export function Structure({
                     <li
                       className={`border border-dashed py-6 text-center text-[13px] text-muted ${over?.section === si && drag?.kind === "q" ? "border-accent" : "border-hair"}`}
                     >
-                      {t("configurazione.qStructure.nessunaDomandaAggiungineUna")}
+                      {t("settings.qStructure.nessunaDomandaAggiungineUna")}
                     </li>
                   )}
                 </ol>
                 {adding === si ? (
                   <div className="flex flex-col gap-2 border border-hair p-3">
-                    <span className="label">{t("configurazione.qStructure.cheTipoDiDomanda")}</span>
+                    <span className="label">{t("settings.qStructure.cheTipoDiDomanda")}</span>
                     <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
                       {TYPES.map((t) => (
                         <button
@@ -279,13 +278,13 @@ export function Structure({
                       className="self-start text-[12.5px] text-muted underline"
                       onClick={() => setAdding(null)}
                     >
-                      {t("configurazione.common.annulla")}
+                      {t("settings.common.annulla")}
                     </button>
                   </div>
                 ) : (
                   <div>
                     <button type="button" className="btn" onClick={() => setAdding(si)}>
-                      {t("configurazione.qStructure.domanda")}
+                      {t("settings.qStructure.domanda")}
                     </button>
                   </div>
                 )}
@@ -305,7 +304,7 @@ export function Structure({
             change((d) => void d.sections.push(s));
           }}
         >
-          {t("configurazione.qStructure.sezione")}
+          {t("settings.qStructure.sezione")}
         </button>
       </div>
     </div>
@@ -332,21 +331,21 @@ function SectionSettings({
   return (
     <div className="flex flex-col gap-3 pl-0 sm:pl-6">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Field label={t("configurazione.qStructure.descrizioneFacoltativa")}>
+        <Field label={t("settings.qStructure.descrizioneFacoltativa")}>
           <input
             className="field"
             value={section.description ?? ""}
             onChange={(e) => set((s) => (s.description = e.target.value), "desc")}
           />
         </Field>
-        <Field label={t("configurazione.qStructure.chiLaCompila")} hint={t("configurazione.qStructure.conSoloIlTeam")}>
+        <Field label={t("settings.qStructure.chiLaCompila")} hint={t("settings.qStructure.conSoloIlTeam")}>
           <Select
             className="field"
             value={section.filled_by ?? ""}
             onChange={(e) => set((s) => (s.filled_by = e.target.value as "" | "team"))}
           >
-            <option value="">{t("configurazione.qStructure.chiAvviaIlQuestionario")}</option>
-            <option value="team">{t("configurazione.qStructure.soloIlTeamValutatore")}</option>
+            <option value="">{t("settings.qStructure.chiAvviaIlQuestionario")}</option>
+            <option value="team">{t("settings.qStructure.soloIlTeamValutatore")}</option>
           </Select>
         </Field>
       </div>
@@ -358,14 +357,14 @@ function SectionSettings({
           onClick={() => setCond(!cond)}
         >
           {section.visible_when
-            ? t("configurazione.qStructure.saltoDellaSezioneAttivo")
-            : t("configurazione.qStructure.saltoDellaSezione")}{" "}
+            ? t("settings.qStructure.saltoDellaSezioneAttivo")
+            : t("settings.qStructure.saltoDellaSezione")}{" "}
           {cond ? "▾" : "▸"}
         </button>
         {cond && (
           <ConditionBuilder
-            label={t("configurazione.qStructure.mostraLaSezioneSolo")}
-            empty={t("configurazione.qStructure.laSezioneSiMostra")}
+            label={t("settings.qStructure.mostraLaSezioneSolo")}
+            empty={t("settings.qStructure.laSezioneSiMostra")}
             value={section.visible_when ?? ""}
             facts={factsBefore(def, baseFacts, { section: index })}
             onChange={(v) => set((s) => (s.visible_when = v), "when")}
@@ -430,15 +429,13 @@ function QuestionRow({
         </span>
         <span className="w-6 shrink-0 font-mono text-[12px] text-muted tabular">{number}</span>
         <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${q.label ? "" : "text-muted"}`}>
-          {q.label || t("configurazione.qStructure.domandaSenzaTesto")}
+          {q.label || t("settings.qStructure.domandaSenzaTesto")}
         </span>
         <span className="hidden shrink-0 flex-wrap items-center justify-end gap-x-2 text-[12px] text-muted sm:flex">
-          {q.required && <span>{t("configurazione.qStructure.obbligatoria")}</span>}
-          {q.visible_when && <span title={q.visible_when}>{t("configurazione.qStructure.condizionata")}</span>}
+          {q.required && <span>{t("settings.qStructure.obbligatoria")}</span>}
+          {q.visible_when && <span title={q.visible_when}>{t("settings.qStructure.condizionata")}</span>}
           {scored && (q.weight ?? 1) !== 1 && (
-            <span className="tabular">
-              {t("configurazione.qEditor.structure.weightLabel", { weight: q.weight ?? 1 })}
-            </span>
+            <span className="tabular">{t("settings.qEditor.structure.weightLabel", { weight: q.weight ?? 1 })}</span>
           )}
         </span>
         <span className="shrink-0 border border-hair px-1.5 py-0.5 text-[11.5px] text-muted">{typeName(q.type)}</span>
@@ -491,13 +488,13 @@ function OptionList({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
         <span className="label">{title}</span>
-        {scored && <span className="label text-muted">{t("configurazione.qStructure.punti")}</span>}
+        {scored && <span className="label text-muted">{t("settings.qStructure.punti")}</span>}
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {list.map((o, i) => (
           <li key={o.value} className="flex items-center gap-1.5">
             <input
-              aria-label={t("configurazione.qEditor.structure.entry", { title, n: i + 1 })}
+              aria-label={t("settings.qEditor.structure.entry", { title, n: i + 1 })}
               className="field min-w-0 flex-1 py-1.5"
               value={o.label}
               onChange={(e) =>
@@ -512,7 +509,7 @@ function OptionList({
             />
             {scored && (
               <input
-                aria-label={t("configurazione.qEditor.structure.pointsOf", { label: o.label })}
+                aria-label={t("settings.qEditor.structure.pointsOf", { label: o.label })}
                 type="number"
                 inputMode="decimal"
                 className="field w-20 py-1.5 tabular"
@@ -529,7 +526,7 @@ function OptionList({
             <button
               type="button"
               className={iconBtn}
-              aria-label={t("configurazione.qStructure.spostaInSu")}
+              aria-label={t("settings.qStructure.spostaInSu")}
               disabled={i === 0}
               onClick={() => onChange((l) => move(l, i, i - 1))}
             >
@@ -538,7 +535,7 @@ function OptionList({
             <button
               type="button"
               className={iconBtn}
-              aria-label={t("configurazione.qStructure.spostaInGiu")}
+              aria-label={t("settings.qStructure.spostaInGiu")}
               disabled={i === list.length - 1}
               onClick={() => onChange((l) => move(l, i, i + 1))}
             >
@@ -547,9 +544,9 @@ function OptionList({
             <button
               type="button"
               className={`${iconBtn} hover:text-danger`}
-              aria-label={t("configurazione.qEditor.structure.removeOption", { label: o.label })}
+              aria-label={t("settings.qEditor.structure.removeOption", { label: o.label })}
               disabled={list.length <= min}
-              title={valueUsed(def, o.value) ? t("configurazione.qStructure.unaCondizioneUsaQuesta") : undefined}
+              title={valueUsed(def, o.value) ? t("settings.qStructure.unaCondizioneUsaQuesta") : undefined}
               onClick={() => onChange((l) => void l.splice(i, 1))}
             >
               ×
@@ -567,7 +564,7 @@ function OptionList({
             )
           }
         >
-          {t("configurazione.qStructure.aggiungi")}
+          {t("settings.qStructure.aggiungi")}
         </button>
       </div>
     </div>
@@ -618,14 +615,14 @@ function QuestionEditor({
     <>
       <Notes items={problems} />
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[12px] text-muted" title={t("configurazione.qStructure.chiaveDellaDomandaLa")}>
+        <span className="font-mono text-[12px] text-muted" title={t("settings.qStructure.chiaveDellaDomandaLa")}>
           {q.key}
         </span>
         <span className="ml-auto flex gap-1.5">
           <button
             type="button"
             className={iconBtn}
-            aria-label={t("configurazione.qStructure.spostaLaDomandaIn")}
+            aria-label={t("settings.qStructure.spostaLaDomandaIn")}
             disabled={index === 0 && sectionIndex === 0}
             onClick={() =>
               change((d) =>
@@ -643,7 +640,7 @@ function QuestionEditor({
           <button
             type="button"
             className={iconBtn}
-            aria-label={t("configurazione.qStructure.spostaLaDomandaIn2")}
+            aria-label={t("settings.qStructure.spostaLaDomandaIn2")}
             disabled={index === count - 1 && sectionIndex === def.sections.length - 1}
             onClick={() =>
               change((d) =>
@@ -668,30 +665,29 @@ function QuestionEditor({
                 const taken = d.sections.flatMap((s) => [s.key, ...s.questions.map((x) => x.key)]);
                 const copy = structuredClone(q);
                 copy.key = keyFrom(q.label || q.key, taken);
-                copy.label = q.label ? tr("configurazione.qEditor.structure.copySuffix", { label: q.label }) : "";
+                copy.label = q.label ? tr("settings.qEditor.structure.copySuffix", { label: q.label }) : "";
                 d.sections[at[0]].questions.splice(at[1] + 1, 0, copy);
               })
             }
           >
-            {t("configurazione.common.duplica")}
+            {t("settings.common.duplica")}
           </button>
           <button
             type="button"
             className={`${iconBtn} hover:text-danger`}
             onClick={() => {
-              if (valueUsed(def, q.key) && !confirm(t("configurazione.qEditor.structure.confirmRemoveQuestion")))
-                return;
+              if (valueUsed(def, q.key) && !confirm(t("settings.qEditor.structure.confirmRemoveQuestion"))) return;
               change((d) => {
                 const at = findQuestion(d, q.key);
                 if (at) d.sections[at[0]].questions.splice(at[1], 1);
               });
             }}
           >
-            {t("configurazione.common.togli")}
+            {t("settings.common.togli")}
           </button>
         </span>
       </div>
-      <Field label={t("configurazione.qStructure.testoDellaDomanda")}>
+      <Field label={t("settings.qStructure.testoDellaDomanda")}>
         <input
           className="field"
           value={q.label}
@@ -700,7 +696,7 @@ function QuestionEditor({
         />
       </Field>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Field label={t("configurazione.common.tipo")}>
+        <Field label={t("settings.common.tipo")}>
           <Select
             className="field"
             value={q.type}
@@ -729,20 +725,17 @@ function QuestionEditor({
               checked={!!q.required}
               onChange={(e) => upd((x) => (x.required = e.target.checked))}
             />
-            {t("configurazione.common.obbligatoria")}
+            {t("settings.common.obbligatoria")}
           </label>
           {scorable && (
-            <label
-              className="inline-flex items-center gap-2"
-              title={t("configurazione.qStructure.quantoContaLaDomanda")}
-            >
-              {t("configurazione.common.peso")}
+            <label className="inline-flex items-center gap-2" title={t("settings.qStructure.quantoContaLaDomanda")}>
+              {t("settings.common.peso")}
               <input
                 type="number"
                 min={0}
                 max={100}
                 step="any"
-                aria-label={t("configurazione.qStructure.pesoNelPunteggio")}
+                aria-label={t("settings.qStructure.pesoNelPunteggio")}
                 className="field w-20 py-1 tabular"
                 value={q.weight ?? 1}
                 onChange={(e) =>
@@ -759,7 +752,7 @@ function QuestionEditor({
           )}
         </div>
       </div>
-      <Field label={t("configurazione.qStructure.aiutoPerChiCompila")}>
+      <Field label={t("settings.qStructure.aiutoPerChiCompila")}>
         <input className="field" value={q.help ?? ""} onChange={(e) => upd((x) => (x.help = e.target.value), "help")} />
       </Field>
 
@@ -768,9 +761,7 @@ function QuestionEditor({
           {(["yes_score", "no_score"] as const).map((k) => (
             <Field
               key={k}
-              label={
-                k === "yes_score" ? t("configurazione.qStructure.puntiSeSi") : t("configurazione.qStructure.puntiSeNo")
-              }
+              label={k === "yes_score" ? t("settings.qStructure.puntiSeSi") : t("settings.qStructure.puntiSeNo")}
             >
               <input
                 type="number"
@@ -786,7 +777,7 @@ function QuestionEditor({
       )}
       {(q.type === "single" || q.type === "multi") && (
         <OptionList
-          title={t("configurazione.qStructure.scelte")}
+          title={t("settings.qStructure.scelte")}
           list={q.options ?? []}
           scored
           def={def}
@@ -798,7 +789,7 @@ function QuestionEditor({
       {q.type === "matrix" && (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <OptionList
-            title={t("configurazione.qStructure.righe")}
+            title={t("settings.qStructure.righe")}
             list={q.rows ?? []}
             scored={false}
             def={def}
@@ -807,7 +798,7 @@ function QuestionEditor({
             onChange={opts("rows")}
           />
           <OptionList
-            title={t("configurazione.qStructure.colonneLeRisposte")}
+            title={t("settings.qStructure.colonneLeRisposte")}
             list={q.options ?? []}
             scored
             def={def}
@@ -819,7 +810,7 @@ function QuestionEditor({
       )}
       {q.type === "scale" && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Field label={t("configurazione.processEditor.from")}>
+          <Field label={t("settings.processEditor.from")}>
             <input
               type="number"
               className="field tabular"
@@ -827,7 +818,7 @@ function QuestionEditor({
               onChange={(e) => upd((x) => (x.min = Number(e.target.value)), "min")}
             />
           </Field>
-          <Field label={t("configurazione.processEditor.to")}>
+          <Field label={t("settings.processEditor.to")}>
             <input
               type="number"
               className="field tabular"
@@ -835,14 +826,14 @@ function QuestionEditor({
               onChange={(e) => upd((x) => (x.max = Number(e.target.value)), "max")}
             />
           </Field>
-          <Field label={t("configurazione.qStructure.etichettaDelMinimo")}>
+          <Field label={t("settings.qStructure.etichettaDelMinimo")}>
             <input
               className="field"
               value={q.min_label ?? ""}
               onChange={(e) => upd((x) => (x.min_label = e.target.value), "ml")}
             />
           </Field>
-          <Field label={t("configurazione.qStructure.etichettaDelMassimo")}>
+          <Field label={t("settings.qStructure.etichettaDelMassimo")}>
             <input
               className="field"
               value={q.max_label ?? ""}
@@ -851,13 +842,13 @@ function QuestionEditor({
           </Field>
           <label className="col-span-full inline-flex items-center gap-2">
             <input type="checkbox" checked={!!q.reverse} onChange={(e) => upd((x) => (x.reverse = e.target.checked))} />
-            {t("configurazione.qStructure.piuAltoEPeggio")}
+            {t("settings.qStructure.piuAltoEPeggio")}
           </label>
         </div>
       )}
       {q.type === "number" && (
         <div className="grid grid-cols-3 gap-3 md:max-w-[460px]">
-          <Field label={t("configurazione.fields.minimo")}>
+          <Field label={t("settings.fields.minimo")}>
             <input
               type="number"
               className="field tabular"
@@ -867,7 +858,7 @@ function QuestionEditor({
               }
             />
           </Field>
-          <Field label={t("configurazione.fields.massimo")}>
+          <Field label={t("settings.fields.massimo")}>
             <input
               type="number"
               className="field tabular"
@@ -877,10 +868,10 @@ function QuestionEditor({
               }
             />
           </Field>
-          <Field label={t("configurazione.qStructure.unita")}>
+          <Field label={t("settings.qStructure.unita")}>
             <input
               className="field"
-              placeholder={t("configurazione.qStructure.esMesi")}
+              placeholder={t("settings.qStructure.esMesi")}
               value={q.unit ?? ""}
               onChange={(e) => upd((x) => (x.unit = e.target.value), "unit")}
             />
@@ -894,18 +885,18 @@ function QuestionEditor({
             checked={!!q.multiline}
             onChange={(e) => upd((x) => (x.multiline = e.target.checked))}
           />
-          {t("configurazione.qStructure.suPiuRighe")}
+          {t("settings.qStructure.suPiuRighe")}
         </label>
       )}
       {q.type !== "attachment" && (
         <Field
-          label={t("configurazione.qStructure.precompilaDalDatoFacoltativo")}
-          hint={t("configurazione.qStructure.unDatoDellaRichiesta")}
+          label={t("settings.qStructure.precompilaDalDatoFacoltativo")}
+          hint={t("settings.qStructure.unDatoDellaRichiesta")}
         >
           <input
             className="field font-mono text-[12.5px]"
             list="quest-facts"
-            placeholder={t("configurazione.qStructure.esClassificazioneDati")}
+            placeholder={t("settings.qStructure.esClassificazioneDati")}
             value={q.prefill ?? ""}
             onChange={(e) => upd((x) => (x.prefill = e.target.value), "pf")}
           />
@@ -913,14 +904,14 @@ function QuestionEditor({
       )}
 
       {q.type !== "attachment" && (
-        <Field label={t("valutazioni.dossier.campo")} hint={t("valutazioni.dossier.campoAiuto")}>
+        <Field label={t("assessments.dossier.campo")} hint={t("assessments.dossier.campoAiuto")}>
           <Select
             className="field md:max-w-[420px]"
             value={q.dossier ?? ""}
             data-testid="domanda-dossier"
             onChange={(e) => upd((x) => (e.target.value ? (x.dossier = e.target.value) : delete x.dossier), "ds")}
           >
-            <option value="">{t("valutazioni.dossier.nessuno")}</option>
+            <option value="">{t("assessments.dossier.nessuno")}</option>
             {(dossierFields.data?.fields ?? [])
               .filter((f) => f.question_types.includes(q.type) || f.key === q.dossier)
               .map((f) => (
@@ -939,13 +930,13 @@ function QuestionEditor({
           aria-expanded={cond}
           onClick={() => setCond(!cond)}
         >
-          {q.visible_when ? t("configurazione.qStructure.mostraSeAttivo") : t("configurazione.qStructure.mostraSe")}{" "}
+          {q.visible_when ? t("settings.qStructure.mostraSeAttivo") : t("settings.qStructure.mostraSe")}{" "}
           {cond ? "▾" : "▸"}
         </button>
         {cond && (
           <ConditionBuilder
-            label={t("configurazione.qStructure.mostraLaDomandaSolo")}
-            empty={t("configurazione.qStructure.laDomandaSiMostra")}
+            label={t("settings.qStructure.mostraLaDomandaSolo")}
+            empty={t("settings.qStructure.laDomandaSiMostra")}
             value={q.visible_when ?? ""}
             facts={factsBefore(def, baseFacts, { question: q.key })}
             onChange={(v) => upd((x) => (x.visible_when = v), "when")}

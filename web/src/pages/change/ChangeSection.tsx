@@ -34,7 +34,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           className="btn self-start no-underline"
           data-testid="change-cab-file"
         >
-          {t("rilasci.desk.file")}
+          {t("releases.desk.file")}
         </Link>
       )}
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>

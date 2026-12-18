@@ -30,27 +30,27 @@ export function ContinuityNav({ active }: { active: ContinuityView }) {
   const cls = (on: boolean) =>
     `touch-44 inline-flex items-center pb-1 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   return (
-    <nav aria-label={t("continuita.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+    <nav aria-label={t("continuity.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
       <Link
         to="/architettura/continuita"
         className={cls(active === "panoramica")}
         aria-current={active === "panoramica" ? "page" : undefined}
       >
-        {t("continuita.nav.overview")}
+        {t("continuity.nav.overview")}
       </Link>
       <Link
         to="/architettura/continuita/bia"
         className={cls(active === "bia")}
         aria-current={active === "bia" ? "page" : undefined}
       >
-        {t("continuita.nav.bia")}
+        {t("continuity.nav.bia")}
       </Link>
       <Link
         to="/architettura/continuita/test"
         className={cls(active === "test")}
         aria-current={active === "test" ? "page" : undefined}
       >
-        {t("continuita.nav.tests")}
+        {t("continuity.nav.tests")}
       </Link>
     </nav>
   );
@@ -93,21 +93,21 @@ export function DurationInput({
           id={id}
           className="field w-20 tabular"
           inputMode="decimal"
-          aria-label={t("continuita.duration.value", { label })}
+          aria-label={t("continuity.duration.value", { label })}
           value={draft.value}
           disabled={disabled}
           onChange={(e) => set(e.target.value, draft.unit)}
         />
         <Select
           className="field w-28"
-          aria-label={t("continuita.duration.unit", { label })}
+          aria-label={t("continuity.duration.unit", { label })}
           value={draft.unit}
           disabled={disabled}
           onChange={(e) => set(draft.value, e.target.value as DurationUnit)}
         >
-          <option value="min">{t("continuita.unit.min")}</option>
-          <option value="h">{t("continuita.unit.h")}</option>
-          <option value="d">{t("continuita.unit.d")}</option>
+          <option value="min">{t("continuity.unit.min")}</option>
+          <option value="h">{t("continuity.unit.h")}</option>
+          <option value="d">{t("continuity.unit.d")}</option>
         </Select>
       </div>
       {/* L'unità scelta accanto al numero: in minuti, per confrontarlo con i valori dichiarati. */}
@@ -121,11 +121,11 @@ export function DurationInput({
 /** Ok, non ok o non valutabile, sempre con il testo (mai solo il colore). */
 export function OkMark({ ok }: { ok: boolean | null | undefined }) {
   const t = useT();
-  if (ok == null) return <span className="text-[12px] text-muted">{t("continuita.ok.unknown")}</span>;
+  if (ok == null) return <span className="text-[12px] text-muted">{t("continuity.ok.unknown")}</span>;
   return ok ? (
-    <span className="text-[12px] font-semibold text-ok">{t("continuita.ok.yes")}</span>
+    <span className="text-[12px] font-semibold text-ok">{t("continuity.ok.yes")}</span>
   ) : (
-    <span className="text-[12px] font-semibold text-danger">{t("continuita.ok.no")}</span>
+    <span className="text-[12px] font-semibold text-danger">{t("continuity.ok.no")}</span>
   );
 }
 
@@ -138,7 +138,7 @@ export function Minutes({ m, className = "" }: { m: number | null | undefined; c
 export function IssueAction({ issue }: { issue: Issue }) {
   const t = useT();
   const l = actionLink(issue.action);
-  const label = t(`continuita.action.${issue.action.kind}`);
+  const label = t(`continuity.action.${issue.action.kind}`);
   const cls = "text-[12.5px] text-accent underline";
   switch (l.to) {
     case "/e/$key":
@@ -184,14 +184,14 @@ export function IssueRow({ issue, aside }: { issue: Issue; aside?: ReactNode }) 
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? t("continuita.issue.lessWork") : t("continuita.issue.moreWork")}
+          {open ? t("continuity.issue.lessWork") : t("continuity.issue.moreWork")}
         </button>
       </div>
       {(issue.team || issue.source) && (
         <span className="text-[12px] text-muted">
-          {issue.team && t("continuita.issue.team", { name: issue.team.name })}
+          {issue.team && t("continuity.issue.team", { name: issue.team.name })}
           {issue.team && issue.source && " · "}
-          {issue.source && t("continuita.issue.source", { key: issue.source.key })}
+          {issue.source && t("continuity.issue.source", { key: issue.source.key })}
         </span>
       )}
       {open && (
@@ -208,7 +208,7 @@ export function SeverityLabel({ severity }: { severity: "high" | "medium" }) {
   const t = useT();
   return (
     <span className={`text-[11.5px] font-semibold ${severity === "high" ? "text-danger" : "text-flag"}`}>
-      {severity === "high" ? t("continuita.severity.high") : t("continuita.severity.medium")}
+      {severity === "high" ? t("continuity.severity.high") : t("continuity.severity.medium")}
     </span>
   );
 }
@@ -224,14 +224,14 @@ export function NotReady({ can }: { can: Can }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-2 border-l-4 border-accent pl-4"
-      aria-label={t("continuita.setup.title")}
+      aria-label={t("continuity.setup.title")}
     >
-      <h3 className="m-0 text-[16px] font-bold">{t("continuita.setup.title")}</h3>
-      <p className="m-0">{t("continuita.setup.text")}</p>
+      <h3 className="m-0 text-[16px] font-bold">{t("continuity.setup.title")}</h3>
+      <p className="m-0">{t("continuity.setup.text")}</p>
       <ul className="m-0 flex flex-col gap-0.5 pl-5 text-[13px]">
-        <li>{t("continuita.setup.item1")}</li>
-        <li>{t("continuita.setup.item2")}</li>
-        <li>{t("continuita.setup.item3")}</li>
+        <li>{t("continuity.setup.item1")}</li>
+        <li>{t("continuity.setup.item2")}</li>
+        <li>{t("continuity.setup.item3")}</li>
       </ul>
       {can.admin ? (
         <button
@@ -240,10 +240,10 @@ export function NotReady({ can }: { can: Can }) {
           disabled={setup.isPending}
           onClick={() => setup.mutate()}
         >
-          {setup.isPending ? t("continuita.setup.running") : t("continuita.setup.button")}
+          {setup.isPending ? t("continuity.setup.running") : t("continuity.setup.button")}
         </button>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{t("continuita.setup.askAdmin")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("continuity.setup.askAdmin")}</p>
       )}
       <ErrorNote error={setup.error} />
     </section>

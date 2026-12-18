@@ -35,7 +35,7 @@ export function ScorecardConfig({ scorecardKey }: { scorecardKey: string }) {
           <SectionTitle
             aside={
               <span className="font-mono text-[12px] text-muted">
-                {t("configurazione.scorecard.published", { version: cur.version, date: date(cur.published_at) })}
+                {t("settings.scorecard.published", { version: cur.version, date: date(cur.published_at) })}
               </span>
             }
           >
@@ -43,7 +43,7 @@ export function ScorecardConfig({ scorecardKey }: { scorecardKey: string }) {
           </SectionTitle>
           {cur.definition.description && <p className="m-0 max-w-3xl text-muted">{cur.definition.description}</p>}
           <p className="m-0 text-[12.5px]">
-            {t("configurazione.scorecard.scorers", {
+            {t("settings.scorecard.scorers", {
               roles: cur.definition.scorer_roles.map((r) => ROLE_NAMES[r] ?? r).join(", "),
             })}
           </p>
@@ -52,7 +52,7 @@ export function ScorecardConfig({ scorecardKey }: { scorecardKey: string }) {
       )}
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.common.versioni")}</SectionTitle>
+        <SectionTitle>{t("settings.common.versioni")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {sc.data.versions.map((v) => (
             <li
@@ -61,11 +61,11 @@ export function ScorecardConfig({ scorecardKey }: { scorecardKey: string }) {
             >
               <span className="font-mono font-semibold">v{v.version}</span>
               <span className={v.status === "published" ? "font-semibold text-accent" : "text-muted"}>
-                {t(`configurazione.qEditor.status.${v.status}`)}
+                {t(`settings.qEditor.status.${v.status}`)}
               </span>
               <span className="min-w-0 [overflow-wrap:anywhere] text-muted">{v.notes || "—"}</span>
               <span className="font-mono text-muted tabular">
-                {t("configurazione.scorecard.scoreCount", { count: v.results })}
+                {t("settings.scorecard.scoreCount", { count: v.results })}
               </span>
             </li>
           ))}
@@ -86,10 +86,10 @@ function CriteriaTable({ def }: { def: ScorecardDefinition }) {
       <table className="w-full min-w-[560px] border-collapse text-[12.5px] tabular">
         <thead>
           <tr className="label h-8 text-left">
-            <th className="border-b-2 border-rule pr-2">{t("configurazione.scorecard.criterio")}</th>
-            <th className="border-b-2 border-rule px-2 text-right">{t("configurazione.common.peso")}</th>
-            <th className="border-b-2 border-rule px-2">{t("configurazione.scorecard.scala")}</th>
-            <th className="border-b-2 border-rule pl-2">{t("configurazione.scorecard.valoreProposto")}</th>
+            <th className="border-b-2 border-rule pr-2">{t("settings.scorecard.criterio")}</th>
+            <th className="border-b-2 border-rule px-2 text-right">{t("settings.common.peso")}</th>
+            <th className="border-b-2 border-rule px-2">{t("settings.scorecard.scala")}</th>
+            <th className="border-b-2 border-rule pl-2">{t("settings.scorecard.valoreProposto")}</th>
           </tr>
         </thead>
         <tbody>
@@ -98,7 +98,7 @@ function CriteriaTable({ def }: { def: ScorecardDefinition }) {
               <td className="py-1.5 pr-2">
                 <span className="font-semibold">{c.name}</span>
                 {c.direction === "lower_better" && (
-                  <span className="ml-1.5 text-muted">{t("configurazione.scorecard.piuBassoEMeglio")}</span>
+                  <span className="ml-1.5 text-muted">{t("settings.scorecard.piuBassoEMeglio")}</span>
                 )}
                 {c.description && <span className="block text-muted">{c.description}</span>}
               </td>
@@ -169,13 +169,11 @@ function SettingsForm() {
       <SectionTitle
         aside={
           st.updated_by && (
-            <span className="text-[12px] text-muted">
-              {t("configurazione.scorecard.updatedBy", { name: st.updated_by })}
-            </span>
+            <span className="text-[12px] text-muted">{t("settings.scorecard.updatedBy", { name: st.updated_by })}</span>
           )
         }
       >
-        {t("configurazione.scorecard.impostazioniDellaGraduatoria")}
+        {t("settings.scorecard.impostazioniDellaGraduatoria")}
       </SectionTitle>
       <form
         className="grid max-w-3xl grid-cols-1 gap-3 md:grid-cols-2"
@@ -186,33 +184,33 @@ function SettingsForm() {
       >
         <label className="flex items-center gap-2">
           <input type="checkbox" disabled={!can} checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />
-          {t("configurazione.scorecard.obblighiNormativiInTesta")}
+          {t("settings.scorecard.obblighiNormativiInTesta")}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecard.stimaCheSiSomma")}</span>
+          <span className="label">{t("settings.scorecard.stimaCheSiSomma")}</span>
           <Select
             className="field"
             disabled={!can}
             value={basis}
             onChange={(e) => setBasis(e.target.value as typeof basis)}
           >
-            <option value="high">{t("configurazione.scorecard.massimaPrudente")}</option>
-            <option value="mid">{t("configurazione.scorecard.media")}</option>
-            <option value="low">{t("configurazione.scorecard.minima")}</option>
+            <option value="high">{t("settings.scorecard.massimaPrudente")}</option>
+            <option value="mid">{t("settings.scorecard.media")}</option>
+            <option value="low">{t("settings.scorecard.minima")}</option>
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecard.fasiEscluse")}</span>
+          <span className="label">{t("settings.scorecard.fasiEscluse")}</span>
           <input className="field" disabled={!can} value={phases} onChange={(e) => setPhases(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecard.ruoliCheForzanoL")}</span>
+          <span className="label">{t("settings.scorecard.ruoliCheForzanoL")}</span>
           <input className="field font-mono" disabled={!can} value={roles} onChange={(e) => setRoles(e.target.value)} />
         </label>
         {can && (
           <div className="md:col-span-2">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {t("configurazione.common.salvaLeImpostazioni")}
+              {t("settings.common.salvaLeImpostazioni")}
             </button>
           </div>
         )}

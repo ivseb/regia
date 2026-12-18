@@ -21,10 +21,10 @@ export function StalledRequest({ settings }: { settings: DemandSettings }) {
   return (
     <section
       className="flex max-w-2xl flex-col gap-2"
-      aria-label={t("richieste.ferma.setting.title")}
+      aria-label={t("requests.ferma.setting.title")}
       data-testid="richiesta-ferma-impostazione"
     >
-      <SectionTitle>{t("richieste.ferma.setting.title")}</SectionTitle>
+      <SectionTitle>{t("requests.ferma.setting.title")}</SectionTitle>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -37,12 +37,12 @@ export function StalledRequest({ settings }: { settings: DemandSettings }) {
           }}
           data-testid="richiesta-ferma-scelta"
         />
-        <span>{t("richieste.ferma.setting.check")}</span>
+        <span>{t("requests.ferma.setting.check")}</span>
       </label>
-      <p className="m-0 text-[12.5px] text-muted">{t("richieste.ferma.setting.help")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("requests.ferma.setting.help")}</p>
       {saved && (
         <p role="status" className="m-0 text-[12.5px] font-semibold text-ok">
-          {t("richieste.ferma.setting.saved")}
+          {t("requests.ferma.setting.saved")}
         </p>
       )}
       <ErrorNote error={save.error} />

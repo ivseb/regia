@@ -76,25 +76,25 @@ export const typesApi = {
 /** Moduli come si chiamano per chi configura. */
 export const MODULE_LABELS: Record<string, string> = {
   get work() {
-    return tr("configurazione.types.module.work");
+    return tr("settings.types.module.work");
   },
   get knowledge() {
-    return tr("configurazione.types.module.knowledge");
+    return tr("settings.types.module.knowledge");
   },
   get strategy() {
-    return tr("configurazione.types.module.strategy");
+    return tr("settings.types.module.strategy");
   },
   get core() {
-    return tr("configurazione.types.module.core");
+    return tr("settings.types.module.core");
   },
   get devsecops() {
-    return tr("configurazione.types.module.devsecops");
+    return tr("settings.types.module.devsecops");
   },
   get grc() {
-    return tr("configurazione.types.module.grc");
+    return tr("settings.types.module.grc");
   },
   get architecture() {
-    return tr("configurazione.types.module.architecture");
+    return tr("settings.types.module.architecture");
   },
 };
 
@@ -103,7 +103,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "",
     get label() {
-      return tr("configurazione.types.color.none");
+      return tr("settings.types.color.none");
     },
     bg: "bg-hair",
     text: "text-fg",
@@ -111,7 +111,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "accent",
     get label() {
-      return tr("configurazione.types.color.accent");
+      return tr("settings.types.color.accent");
     },
     bg: "bg-accent",
     text: "text-accent",
@@ -119,7 +119,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "ok",
     get label() {
-      return tr("configurazione.types.color.ok");
+      return tr("settings.types.color.ok");
     },
     bg: "bg-ok",
     text: "text-ok",
@@ -127,7 +127,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "flag",
     get label() {
-      return tr("configurazione.types.color.flag");
+      return tr("settings.types.color.flag");
     },
     bg: "bg-flag",
     text: "text-flag",
@@ -135,7 +135,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "danger",
     get label() {
-      return tr("configurazione.types.color.danger");
+      return tr("settings.types.color.danger");
     },
     bg: "bg-danger",
     text: "text-danger",
@@ -143,7 +143,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "muted",
     get label() {
-      return tr("configurazione.types.color.muted");
+      return tr("settings.types.color.muted");
     },
     bg: "bg-muted",
     text: "text-muted",
@@ -151,7 +151,7 @@ export const TYPE_COLORS: { key: string; label: string; bg: string; text: string
   {
     key: "fg",
     get label() {
-      return tr("configurazione.types.color.fg");
+      return tr("settings.types.color.fg");
     },
     bg: "bg-fg",
     text: "text-fg",
@@ -163,97 +163,97 @@ const colorOf = (c: string) => TYPE_COLORS.find((x) => x.key === c) ?? TYPE_COLO
 export const TYPE_ICONS: Record<string, { label: string; d: string[] }> = {
   inbox: {
     get label() {
-      return tr("configurazione.types.icon.inbox");
+      return tr("settings.types.icon.inbox");
     },
     d: ["M3 13h5l1.5 3h5L16 13h5", "M5 5h14l2 8v6H3v-6Z"],
   },
   doc: {
     get label() {
-      return tr("configurazione.types.icon.doc");
+      return tr("settings.types.icon.doc");
     },
     d: ["M6 3h9l4 4v14H6Z", "M14 3v5h5", "M9 13h7M9 17h7"],
   },
   check: {
     get label() {
-      return tr("configurazione.types.icon.check");
+      return tr("settings.types.icon.check");
     },
     d: ["M4 12.5 9.5 18 20 6.5"],
   },
   bug: {
     get label() {
-      return tr("configurazione.types.icon.bug");
+      return tr("settings.types.icon.bug");
     },
     d: ["M9 8a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0Z", "M5 9l4 2M19 9l-4 2M5 17l4-2M19 17l-4-2M12 5V3"],
   },
   bolt: {
     get label() {
-      return tr("configurazione.types.icon.bolt");
+      return tr("settings.types.icon.bolt");
     },
     d: ["M13 3 5 14h6l-1 7 8-11h-6Z"],
   },
   flag: {
     get label() {
-      return tr("configurazione.types.icon.flag");
+      return tr("settings.types.icon.flag");
     },
     d: ["M6 21V4", "M6 5h12l-2 4 2 4H6"],
   },
   target: {
     get label() {
-      return tr("configurazione.types.icon.target");
+      return tr("settings.types.icon.target");
     },
     d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"],
   },
   wrench: {
     get label() {
-      return tr("configurazione.types.icon.wrench");
+      return tr("settings.types.icon.wrench");
     },
     d: ["M14 6a4 4 0 0 0 5 5l-9 9a2.5 2.5 0 0 1-4-4l9-9a4 4 0 0 0-1-1Z"],
   },
   box: {
     get label() {
-      return tr("configurazione.types.icon.box");
+      return tr("settings.types.icon.box");
     },
     d: ["M3 7l9-4 9 4v10l-9 4-9-4Z", "M3 7l9 4 9-4M12 11v10"],
   },
   shield: {
     get label() {
-      return tr("configurazione.types.icon.shield");
+      return tr("settings.types.icon.shield");
     },
     d: ["M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"],
   },
   user: {
     get label() {
-      return tr("configurazione.types.icon.user");
+      return tr("settings.types.icon.user");
     },
     d: ["M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M4 20c0-4 3.5-6 8-6s8 2 8 6"],
   },
   calendar: {
     get label() {
-      return tr("configurazione.types.icon.calendar");
+      return tr("settings.types.icon.calendar");
     },
     d: ["M4 6h16v14H4Z", "M4 10h16M8 3v5M16 3v5"],
   },
   link: {
     get label() {
-      return tr("configurazione.types.icon.link");
+      return tr("settings.types.icon.link");
     },
     d: ["M10 14a4 4 0 0 0 5.5 0l3-3a4 4 0 0 0-5.5-5.5l-1 1", "M14 10a4 4 0 0 0-5.5 0l-3 3A4 4 0 0 0 11 18.5l1-1"],
   },
   star: {
     get label() {
-      return tr("configurazione.types.icon.star");
+      return tr("settings.types.icon.star");
     },
     d: ["M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7Z"],
   },
   layers: {
     get label() {
-      return tr("configurazione.types.icon.layers");
+      return tr("settings.types.icon.layers");
     },
     d: ["M12 3l9 5-9 5-9-5Z", "M3 13l9 5 9-5"],
   },
   chat: {
     get label() {
-      return tr("configurazione.types.icon.chat");
+      return tr("settings.types.icon.chat");
     },
     d: ["M4 5h16v11H9l-5 4Z"],
   },

@@ -29,7 +29,7 @@ export function StatoIndicatore({ status, size = 10 }: { status: IndStatus; size
       data-status={status}
     >
       {mark}
-      <span className={status === "ok" ? "" : "font-semibold"}>{t(`indicatori.stato.${status}`)}</span>
+      <span className={status === "ok" ? "" : "font-semibold"}>{t(`indicators.stato.${status}`)}</span>
     </span>
   );
 }
@@ -38,7 +38,7 @@ export function fmtValue(v: number | null | undefined, unit: IndUnit, t: T): str
   if (v == null) return "—";
   const n = fmtNumber(v, { maximumFractionDigits: unit === "count" ? 0 : 1 });
   if (unit === "percent") return `${n}%`;
-  if (unit === "days") return t("indicatori.giorni", { count: Math.round(v), n });
+  if (unit === "days") return t("indicators.giorni", { count: Math.round(v), n });
   return n;
 }
 
@@ -51,7 +51,7 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
   const gravita = asList(p.gravita ?? p.criticita)
     .split(", ")
     .filter(Boolean)
-    .map((g) => dyn(`indicatori.gravita.${g}`) ?? g)
+    .map((g) => dyn(`indicators.gravita.${g}`) ?? g)
     .join(", ");
   const v = {
     query: asList(p.query),
@@ -85,39 +85,39 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
       break;
   }
   return (
-    dyn(`indicatori.misura.${ref.measure}.${suffix}`, v) ?? dyn(`indicatori.cfg.misura.${ref.measure}`) ?? ref.measure
+    dyn(`indicators.misura.${ref.measure}.${suffix}`, v) ?? dyn(`indicators.cfg.misura.${ref.measure}`) ?? ref.measure
   );
 }
 
 /** La formula in parole: «Verifiche respinte su verifiche dei requisiti, trimestre in corso». */
 export function formulaInParole(ind: Indicator, t: T): string {
-  const per = dyn(`indicatori.periodoFrase.${ind.period}`) ?? ind.period;
+  const per = dyn(`indicators.periodoFrase.${ind.period}`) ?? ind.period;
   const num = misuraInParole(ind.numerator, ind.aggregate);
   if (ind.aggregate === "ratio" && ind.denominator) {
     const den = misuraInParole(ind.denominator);
-    return t("indicatori.formula.ratio", { num, den: den.charAt(0).toLowerCase() + den.slice(1), per });
+    return t("indicators.formula.ratio", { num, den: den.charAt(0).toLowerCase() + den.slice(1), per });
   }
-  return dyn(`indicatori.formula.${ind.aggregate}`, { num, per }) ?? num;
+  return dyn(`indicators.formula.${ind.aggregate}`, { num, per }) ?? num;
 }
 
 /** L'obiettivo in parole, o «Solo andamento» se non ce n'è. */
 export function obiettivoInParole(ind: Indicator, t: T): string {
-  if (ind.target == null) return t("indicatori.soloAndamento");
-  return dyn(`indicatori.obiettivo.${ind.direction}`, { v: fmtValue(ind.target, ind.unit, t) }) ?? "";
+  if (ind.target == null) return t("indicators.soloAndamento");
+  return dyn(`indicators.obiettivo.${ind.direction}`, { v: fmtValue(ind.target, ind.unit, t) }) ?? "";
 }
 
 /** Perché manca il dato, in una frase (o null se il dato c'è). */
 export function motivoSenzaDato(ind: Indicator, t: T): string | null {
-  if (ind.unavailable.length > 0) return t("indicatori.misuraNonDisponibile");
+  if (ind.unavailable.length > 0) return t("indicators.misuraNonDisponibile");
   if (ind.missing.length > 0) {
     const cosa = Array.from(new Set(ind.missing.map((m) => m.param)))
-      .map((k) => dyn(`indicatori.completa.${k}`) ?? k)
+      .map((k) => dyn(`indicators.completa.${k}`) ?? k)
       .join(", ");
-    return t("indicatori.daCompletare", { cosa });
+    return t("indicators.daCompletare", { cosa });
   }
   const c = ind.current;
-  if (!c) return t("indicatori.nonCalcolato");
-  if (c.status === "nodata") return dyn(`indicatori.nota.${c.note}`) ?? t("indicatori.nota.no_data");
+  if (!c) return t("indicators.nonCalcolato");
+  if (c.status === "nodata") return dyn(`indicators.nota.${c.note}`) ?? t("indicators.nota.no_data");
   return null;
 }
 
@@ -128,7 +128,7 @@ export function Andamento({ values, unit, target }: { values: IndValue[]; unit: 
   const w = 160;
   const h = 44;
   if (values.length < 2 || pts.length < 2) {
-    return <p className="m-0 text-[12px] text-muted">{t("indicatori.andamentoVuoto")}</p>;
+    return <p className="m-0 text-[12px] text-muted">{t("indicators.andamentoVuoto")}</p>;
   }
   const nums = pts.map((v) => v.value as number);
   let lo = Math.min(...nums, target ?? Infinity);
@@ -153,7 +153,7 @@ export function Andamento({ values, unit, target }: { values: IndValue[]; unit: 
         width="100%"
         height={h}
         role="img"
-        aria-label={t("indicatori.andamentoAria", {
+        aria-label={t("indicators.andamentoAria", {
           n: values.length,
           da: fmtValue(first.value, unit, t),
           a: fmtValue(end.value, unit, t),
@@ -188,7 +188,7 @@ export function Andamento({ values, unit, target }: { values: IndValue[]; unit: 
         )}
       </svg>
       <figcaption className="text-[11px] text-muted">
-        {t("indicatori.andamento", { count: values.length })} · {fmtDate(values[0].period_start)} –{" "}
+        {t("indicators.andamento", { count: values.length })} · {fmtDate(values[0].period_start)} –{" "}
         {fmtDate(values[last].period_start)}
       </figcaption>
     </figure>

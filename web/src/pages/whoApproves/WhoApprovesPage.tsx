@@ -10,9 +10,9 @@ export function WhoApprovesPage() {
   return (
     <>
       <PageHeader
-        path={t("responsabili.chiApprova.path")}
-        title={t("responsabili.chiApprova.title")}
-        aiuto={t("responsabili.chiApprova.intro")}
+        path={t("owners.chiApprova.path")}
+        title={t("owners.chiApprova.title")}
+        aiuto={t("owners.chiApprova.intro")}
       />
       <div className="flex flex-col gap-4 px-4 pb-12 md:px-7">
         <WhoApproves />

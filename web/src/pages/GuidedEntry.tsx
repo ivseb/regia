@@ -38,15 +38,15 @@ export function GuidedConfig() {
   if (!index.data) return <ErrorNote error={index.error} />;
   return (
     <section data-testid="guided-config" className="flex flex-col items-start gap-2 border-l-2 border-accent pl-3">
-      <strong>{t("guidaidea.config")}</strong>
-      <p className="m-0 text-[13px] text-muted">{t("guidaidea.configHelp")}</p>
+      <strong>{t("ideaGuide.config")}</strong>
+      <p className="m-0 text-[13px] text-muted">{t("ideaGuide.configHelp")}</p>
       {index.data.enabled && (
         <span className="text-ok" role="status">
-          {t("guidaidea.enabled")}
+          {t("ideaGuide.enabled")}
         </span>
       )}
       <button className="btn" type="button" disabled={set.isPending} onClick={() => set.mutate(!index.data!.enabled)}>
-        {t(index.data.enabled ? "guidaidea.off" : "guidaidea.on")}
+        {t(index.data.enabled ? "ideaGuide.off" : "ideaGuide.on")}
       </button>
       <ErrorNote error={set.error} />
     </section>
@@ -71,7 +71,7 @@ export function GuidedEntry({
     <>
       {compact || source ? (
         <button type="button" className="btn" data-testid="guide-open" onClick={() => open(true)}>
-          {t(source ? "guidaidea.openDemand" : "guidaidea.name")}
+          {t(source ? "ideaGuide.openDemand" : "ideaGuide.name")}
           {!source && n > 0 && <span className="ml-1 font-mono">{n}</span>}
         </button>
       ) : (
@@ -81,15 +81,15 @@ export function GuidedEntry({
         >
           <div className="min-w-0 flex-1 basis-64">
             <h3 className="m-0 flex flex-wrap items-center gap-2 text-[17px] font-bold">
-              {t("guidaidea.name")}{" "}
+              {t("ideaGuide.name")}{" "}
               <span className="rounded border border-accent px-1.5 text-[11px] text-accent">
-                {t("guidaidea.pilot")}
+                {t("ideaGuide.pilot")}
               </span>
             </h3>
-            <p className="mt-1 mb-0 max-w-prose text-muted">{t("guidaidea.enter")}</p>
+            <p className="mt-1 mb-0 max-w-prose text-muted">{t("ideaGuide.enter")}</p>
           </div>
           <button type="button" className="btn btn-primary" data-testid="guide-open" onClick={() => open(true)}>
-            {t("guidaidea.entry")} <span aria-hidden="true">→</span>
+            {t("ideaGuide.entry")} <span aria-hidden="true">→</span>
           </button>
         </section>
       )}
@@ -98,7 +98,7 @@ export function GuidedEntry({
           <Suspense
             fallback={
               <div role="status" className="fixed bottom-6 left-6 z-50 bg-bg p-3">
-                {t("guidaidea.wait")}
+                {t("ideaGuide.wait")}
               </div>
             }
           >

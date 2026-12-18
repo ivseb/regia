@@ -188,13 +188,13 @@ function CaseFacts({ v }: { v: CaseView }) {
       )}
       {row(
         "who",
-        t("ruoli.assignee"),
-        v.assignee?.name ?? <span className="text-muted">{t("ruoli.nobody")}</span>,
+        t("roles.assignee"),
+        v.assignee?.name ?? <span className="text-muted">{t("roles.nobody")}</span>,
         <EntitySelect
           kind="member"
           className="field py-1"
-          aria-label={t("ruoli.assignee")}
-          noneLabel={t("ruoli.nobody")}
+          aria-label={t("roles.assignee")}
+          noneLabel={t("roles.nobody")}
           value={v.assignee?.id ?? ""}
           onChange={(x) => m.mutate({ assignee: x })}
         />,

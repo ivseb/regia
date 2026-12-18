@@ -141,7 +141,7 @@ export function Section({
             >
               {heading}
               <span className="ml-auto text-[12.5px] font-normal text-accent underline">
-                {open ? t("dafare.sec.hide") : t("dafare.sec.show")}
+                {open ? t("todo.sec.hide") : t("todo.sec.show")}
               </span>
             </button>
           ) : (
@@ -163,7 +163,7 @@ export function Section({
               className="touch-44 self-start text-[13px] text-accent underline md:min-h-0"
               onClick={() => setAll(!all)}
             >
-              {all ? t("dafare.sec.fewer") : t("dafare.sec.all", { count: items.length })}
+              {all ? t("todo.sec.fewer") : t("todo.sec.all", { count: items.length })}
             </button>
           )}
         </>

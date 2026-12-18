@@ -65,7 +65,7 @@ export function RegistraOre({ detail }: { detail: ElementDetail }) {
   const d = q.data;
   if (!LAVORO.includes(detail.element.type) || !d) return null;
   return (
-    <section aria-label={t("lavoro.vista.oreTitolo")} className="flex flex-col gap-2" data-testid="registra-ore">
+    <section aria-label={t("work.vista.oreTitolo")} className="flex flex-col gap-2" data-testid="registra-ore">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {d.can_log && !open && (
           <button
@@ -76,15 +76,15 @@ export function RegistraOre({ detail }: { detail: ElementDetail }) {
               setOpen(true);
             }}
           >
-            {t("lavoro.vista.registraOre")}
+            {t("work.vista.registraOre")}
           </button>
         )}
         <span className="text-[12.5px] text-muted" role="status">
           {saved
-            ? t("lavoro.vista.oreSalvate")
+            ? t("work.vista.oreSalvate")
             : d.total_minutes > 0
-              ? t("lavoro.vista.oreTotale", { time: fmtMinutes(d.total_minutes) })
-              : t("lavoro.vista.oreNessuna")}
+              ? t("work.vista.oreTotale", { time: fmtMinutes(d.total_minutes) })
+              : t("work.vista.oreNessuna")}
         </span>
       </div>
       {open && (
@@ -97,7 +97,7 @@ export function RegistraOre({ detail }: { detail: ElementDetail }) {
             }}
           />
           <button type="button" className="btn btn-quiet self-start" onClick={() => setOpen(false)}>
-            {t("lavoro.vista.oreAnnulla")}
+            {t("work.vista.oreAnnulla")}
           </button>
         </div>
       )}
@@ -116,7 +116,7 @@ export function CriteriInVista({ detail }: { detail: ElementDetail }) {
     <section aria-label={f.name} className="flex flex-col gap-2" data-testid="criteri-in-vista">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{f.name}</h2>
       {empty ? (
-        <p className="m-0 text-muted">{canEdit ? t("lavoro.vista.criteriInvito") : t("lavoro.vista.criteriVuoti")}</p>
+        <p className="m-0 text-muted">{canEdit ? t("work.vista.criteriInvito") : t("work.vista.criteriVuoti")}</p>
       ) : (
         !canEdit && (
           <div className="max-w-3xl leading-relaxed">

@@ -17,10 +17,10 @@ import { Differenza, EsitoPipeline, nomeProvider } from "./Development";
 import { nomeAmbiente, serveEtichettaProduzione } from "../../environments";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
-  branch: () => tr("pannelli.per.ramo"),
-  environment: () => tr("pannelli.per.ambiente"),
-  approval: () => tr("pannelli.per.approvazione"),
-  release: () => tr("pannelli.per.versione"),
+  branch: () => tr("panels.per.ramo"),
+  environment: () => tr("panels.per.ambiente"),
+  approval: () => tr("panels.per.approvazione"),
+  release: () => tr("panels.per.versione"),
 };
 
 function UnaTappa({ t }: { t: Tappa }) {
@@ -28,7 +28,7 @@ function UnaTappa({ t }: { t: Tappa }) {
     <li className="tappa" data-tono={t.tone} data-testid={`tappa-${t.name}`}>
       <span className="text-[13px] text-muted">
         {t.production && !(t.kind === "environment" && !serveEtichettaProduzione(t.name, true))
-          ? tr("pannelli.amb.produzione")
+          ? tr("panels.amb.produzione")
           : TIPO[t.kind]()}
       </span>
       <h3 className={t.kind === "branch" ? "font-mono" : ""}>
@@ -44,17 +44,17 @@ function UnaTappa({ t }: { t: Tappa }) {
               <Differenza v={t.branch.vulns} />
             </span>
             <span className="text-[13px] text-muted">
-              {tr("pannelli.per.ultimo_lavoro", { quando: quando(t.branch.last_at) })}
+              {tr("panels.per.ultimo_lavoro", { quando: quando(t.branch.last_at) })}
             </span>
           </>
         ) : (
-          <span className="text-muted">{tr("pannelli.per.nessun_segnale")}</span>
+          <span className="text-muted">{tr("panels.per.nessun_segnale")}</span>
         )
       ) : t.kind === "environment" ? (
         t.cell ? (
           <Cella c={t.cell} />
         ) : (
-          <span className="text-muted">{tr("pannelli.amb.non_gira")}</span>
+          <span className="text-muted">{tr("panels.amb.non_gira")}</span>
         )
       ) : (
         <>
@@ -62,11 +62,11 @@ function UnaTappa({ t }: { t: Tappa }) {
           <span className={t.waiting ? "font-semibold text-flag" : "text-muted"}>
             {t.waiting
               ? t.at
-                ? tr("pannelli.per.in_attesa_dal", { day: giorno(t.at) })
-                : tr("pannelli.per.in_attesa")
+                ? tr("panels.per.in_attesa_dal", { day: giorno(t.at) })
+                : tr("panels.per.in_attesa")
               : t.at
                 ? giorno(t.at)
-                : tr("pannelli.per.niente_in_attesa")}
+                : tr("panels.per.niente_in_attesa")}
           </span>
         </>
       )}
@@ -76,16 +76,16 @@ function UnaTappa({ t }: { t: Tappa }) {
 
 function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
   const chi = [
-    p.team ? tr("pannelli.per.responsabile", { name: p.team }) : "",
+    p.team ? tr("panels.per.responsabile", { name: p.team }) : "",
     p.supplier ?? "",
-    p.origin === "third_party" ? tr("ambienti.origine.third_party_etichetta") : "",
+    p.origin === "third_party" ? tr("environments.origine.third_party_etichetta") : "",
     p.provider ? nomeProvider(p.provider) : "",
   ]
     .filter(Boolean)
     .join(", ");
   return (
     <Sezione
-      title={solo ? tr("pannelli.per.il_suo") : p.service}
+      title={solo ? tr("panels.per.il_suo") : p.service}
       note={
         <>
           {chi}
@@ -101,7 +101,7 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
     >
       {p.stages.length === 0 ? (
         <p className="mt-4 mb-0 text-muted">
-          {tr("pannelli.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
         </p>
       ) : (
         <ol className="percorso m-0 mt-5 list-none p-0">
@@ -135,7 +135,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       testid="percorso-applicazione"
       actions={
         <Link to="/e/$key" params={{ key: application }} search={{ scheda: "produzione" }} className="btn no-underline">
-          {tr("pannelli.per.scheda")}
+          {tr("panels.per.scheda")}
         </Link>
       }
     >
@@ -143,13 +143,13 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {q.isPending && <Loading rows={6} />}
       {q.data && items.length === 0 && (
         <p className="m-0 max-w-[70ch] text-muted">
-          {tr("pannelli.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
         </p>
       )}
       {q.data && items.length > 0 && <StatoApplicazione application={application} />}
       {q.data && <PercorsoOperativo application={application} canVuln={canVuln} />}
       {interventi.length > 0 && (
-        <Sezione title={tr("pannelli.vulnerabilita")}>
+        <Sezione title={tr("panels.vulnerabilita")}>
           <ul className="m-0 list-none p-0">
             {interventi.map((i) => (
               <li
@@ -161,7 +161,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
                   {items.length > 1 && <span className="block text-[13px] text-muted">{i.service}</span>}
                 </span>
                 <span className="min-w-0">
-                  {tr(i.state === "decided" ? "pannelli.per.decise" : "pannelli.per.chiude", { count: i.count })}{" "}
+                  {tr(i.state === "decided" ? "panels.per.decise" : "panels.per.chiude", { count: i.count })}{" "}
                   <span className="text-muted">{dettaglioIntervento(i)}</span>
                 </span>
                 <span className="md:text-right">
@@ -174,7 +174,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       )}
       {items.length > 0 && (
         <details data-testid="tappe">
-          <summary className="cursor-pointer font-semibold text-accent">{tr("pannelli.per.tappe")}</summary>
+          <summary className="cursor-pointer font-semibold text-accent">{tr("panels.per.tappe")}</summary>
           <div className="mt-6 flex flex-col gap-10">
             {items.map((p) => (
               <Componente key={p.service_id} p={p} solo={items.length === 1} />

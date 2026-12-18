@@ -49,7 +49,7 @@ export function WikiAdd({ element, text, compact = false }: { element?: string; 
         className={`${compact ? "text-[12.5px] text-accent underline" : "btn"} touch-44 inline-flex items-center self-start`}
         aria-expanded={open}
         aria-controls={`${uid}-form`}
-        title={t("progetti.documenti.wikiHint")}
+        title={t("projects.documenti.wikiHint")}
         onClick={() => {
           setOpen((o) => !o);
           add.reset();

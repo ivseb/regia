@@ -1,0 +1,52 @@
+// Traduzione inglese di it/environments-installations.ts: le note sui testi stanno lì.
+import type { Source } from "../types";
+
+export default {
+  "environments.installazioni.titolo": "Installations",
+  "environments.installazioni.aside": "a service in an environment",
+  "environments.installazioni.nessuna":
+    "It is not known to be installed anywhere. Installations come from deployments; if no pipeline declares them, you can add them yourself.",
+  "environments.installazioni.aggiungi": "Add an installation",
+  "environments.installazioni.gira": "{version} since {day}",
+  "environments.installazioni.girava": "{version}, until {day}",
+  "environments.installazioni.a_mano": "declared by hand",
+  "environments.installazioni.ignorato": "ignored environment",
+  "environments.installazioni.ignorato_title":
+    "The environment is marked as ignored: this installation is left out of the matrix and the figures.",
+  "environments.installazioni.produzione": "production",
+  "environments.installazioni.dismessa": "Retired",
+  "environments.installazioni.dismessa_da": "Retired on {day} by {nome}: {motivo}",
+  "environments.installazioni.senza_indirizzo": "no address given",
+  "environments.installazioni.change": "change {number}",
+  "environments.installazioni.approvata": "approved by {nome}",
+  "environments.installazioni.chiesta": "requested by {nome}",
+  "environments.installazioni.modifica": "Edit",
+  "environments.installazioni.dismetti": "No longer runs here",
+  "environments.installazioni.riattiva": "Reactivate",
+  "environments.installazioni.motivo": "Why it no longer runs here",
+  "environments.installazioni.motivo_aiuto":
+    "The version leaves this environment's figures. If a new deployment arrives, the installation becomes active again by itself.",
+  "environments.installazioni.conferma_dismetti": "Confirm: no longer runs here",
+  "environments.installazioni.servizio": "Service",
+  "environments.installazioni.ambiente": "Environment",
+  "environments.installazioni.ambiente_aiuto": "A known one or a new name.",
+  "environments.installazioni.versione": "Version running there",
+  "environments.installazioni.indirizzo": "Address",
+  "environments.installazioni.esposizione": "Exposure",
+  "environments.installazioni.esposizione_aiuto":
+    "If it is on the Internet, the service's vulnerabilities have shorter deadlines.",
+  "environments.installazioni.esposizione.ignota": "Not given",
+  "environments.installazioni.esposizione.internal": "Internal network only",
+  "environments.installazioni.esposizione.internet": "On the Internet",
+  "environments.installazioni.nota": "Note",
+  "environments.installazioni.salva": "Save",
+  "environments.installazioni.annulla": "Cancel",
+  "environments.installazioni.senza_ruolo": 'People with the "Release manager" role manage these. {nomi} can grant it.',
+  "environments.installazioni.amministratore": "the administrator",
+  "environments.versioni.titolo": "Versions",
+  "environments.versioni.aside": "what was published, and where it runs",
+  "environments.versioni.nessuna": "No version published so far.",
+  "environments.versioni.gira_in": "runs in {ambienti}",
+  "environments.versioni.non_gira": "runs nowhere",
+  "environments.versioni.tutte": "All releases of the application",
+} satisfies Source;

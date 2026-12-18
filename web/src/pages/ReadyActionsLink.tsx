@@ -23,7 +23,7 @@ export function AzioneLink({
       data-testid={`azione-${nome}`}
       className={className ?? "inline-flex min-h-11 items-center text-accent underline md:min-h-0"}
     >
-      {t(`configurazione.azioniPronte.vai.${nome}`)}
+      {t(`settings.azioniPronte.vai.${nome}`)}
     </Link>
   );
 }
@@ -33,7 +33,7 @@ export function AzioniOggetto({ nomi, oggetto }: { nomi: AzioneNome[]; oggetto: 
   const t = useT();
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]" data-testid="azioni-oggetto">
-      <span className="text-muted">{t("configurazione.azioniPronte.pronte")}</span>
+      <span className="text-muted">{t("settings.azioniPronte.pronte")}</span>
       {nomi.map((n) => (
         <AzioneLink key={n} nome={n} oggetto={oggetto} />
       ))}

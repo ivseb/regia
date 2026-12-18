@@ -31,39 +31,39 @@ export function BiaListPage({ capability }: { capability?: string }) {
   );
   const criticalOnly = (ov.data?.summary.critical_functions ?? 0) > 0;
   return (
-    <EaPage active="continuita" title={t("continuita.bia.title")}>
+    <EaPage active="continuita" title={t("continuity.bia.title")}>
       <ContinuityNav active="bia" />
-      <p className="m-0 max-w-3xl text-muted">{t("continuita.bia.intro")}</p>
+      <p className="m-0 max-w-3xl text-muted">{t("continuity.bia.intro")}</p>
       {list.isPending && <Loading />}
       <ContinuityError error={list.error} />
       {list.data && (
-        <section className="@container/bia flex min-w-0 flex-col gap-2" aria-label={t("continuita.bia.title")}>
+        <section className="@container/bia flex min-w-0 flex-col gap-2" aria-label={t("continuity.bia.title")}>
           <SectionTitle
             aside={
               <span className="text-[12px] text-muted tabular">
-                {t("continuita.bia.count", { n: withBia, total: items.length })}
+                {t("continuity.bia.count", { n: withBia, total: items.length })}
               </span>
             }
           >
-            {t("continuita.bia.tree")}
+            {t("continuity.bia.tree")}
           </SectionTitle>
           {slice.controls}
-          {items.length === 0 && <p className="m-0 text-muted">{t("continuita.bia.empty")}</p>}
+          {items.length === 0 && <p className="m-0 text-muted">{t("continuity.bia.empty")}</p>}
           {items.length === 0 && criticalOnly && (
             <p role="status" className="m-0 max-w-3xl border-l-2 border-warn pl-3">
-              {t("lavoro.minori.bia.senzaCapability")}{" "}
-              <Link to="/architettura/capability">{t("lavoro.minori.bia.creaCapability")}</Link>
+              {t("work.minori.bia.senzaCapability")}{" "}
+              <Link to="/architettura/capability">{t("work.minori.bia.creaCapability")}</Link>
             </p>
           )}
           <div
             className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted @min-[56rem]/bia:grid"
             aria-hidden="true"
           >
-            <span>{t("continuita.bia.colCapability")}</span>
-            <span>{t("continuita.bia.colState")}</span>
-            <span>{t("continuita.bia.colRto")}</span>
-            <span>{t("continuita.bia.colMtpd")}</span>
-            <span>{t("continuita.bia.colApps")}</span>
+            <span>{t("continuity.bia.colCapability")}</span>
+            <span>{t("continuity.bia.colState")}</span>
+            <span>{t("continuity.bia.colRto")}</span>
+            <span>{t("continuity.bia.colMtpd")}</span>
+            <span>{t("continuity.bia.colApps")}</span>
             <span />
           </div>
           <ul className="m-0 flex list-none flex-col p-0">
@@ -116,7 +116,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
         {c.code && <span className="ml-1.5 font-mono text-[11.5px] text-muted">{c.code}</span>}
         {b?.critical && (
           <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">
-            {t("continuita.bia.critical")}
+            {t("continuity.bia.critical")}
           </span>
         )}
       </span>
@@ -129,24 +129,24 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
             <span className="font-mono text-[11.5px] text-muted">{b.key}</span> {stateName(b.state)}
           </Link>
         ) : (
-          <span className="text-muted">{t("continuita.bia.none")}</span>
+          <span className="text-muted">{t("continuity.bia.none")}</span>
         )}
         {b?.review_due && (
           <span className="block text-[11.5px] text-muted">
-            {t("continuita.bia.reviewDue", { date: date(b.review_due) })}
+            {t("continuity.bia.reviewDue", { date: date(b.review_due) })}
           </span>
         )}
       </span>
       <span className="text-[12.5px]">
-        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuita.bia.colRto")} </span>
+        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuity.bia.colRto")} </span>
         <Minutes m={b?.rto_minutes} />
       </span>
       <span className="text-[12.5px]">
-        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuita.bia.colMtpd")} </span>
+        <span className="text-muted @min-[56rem]/bia:hidden">{t("continuity.bia.colMtpd")} </span>
         <Minutes m={b?.mtpd_minutes} />
       </span>
       <span className="text-[12.5px] tabular">
-        {t("continuita.bia.apps", { critical: item.critical_applications, total: item.applications })}
+        {t("continuity.bia.apps", { critical: item.critical_applications, total: item.applications })}
       </span>
       <span className="flex flex-col gap-1">
         {!b && can.write && (
@@ -156,7 +156,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
             disabled={start.isPending}
             onClick={() => start.mutate()}
           >
-            {t("continuita.bia.start")}
+            {t("continuity.bia.start")}
           </button>
         )}
         <ErrorNote error={start.error} />

@@ -67,7 +67,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
     >
       <h2 className="m-0 text-[16px] font-bold">{t("change.nuovo.titolo")}</h2>
       <p className="m-0 text-[13px] text-muted">
-        {t("change.nuovo.aiuto")} {t("scala.create")}
+        {t("change.nuovo.aiuto")} {t("scale.create")}
       </p>
       <form
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"

@@ -36,7 +36,7 @@ export type Me = {
   other_tenants?: { tenant_id: string; slug: string; name: string }[];
   /** Lingua effettiva dell'interfaccia: la scelta del membro, il predefinito del tenant o il browser. */
   language?: LanguageInfo;
-  /** Chi amministra sta simulando questa persona (simula.ts): c'è la barra «Stai vedendo Regia come…». */
+  /** Chi amministra sta simulando questa persona (impersonate.ts): c'è la barra «Stai vedendo Regia come…». */
   impersonated_by?: { member_id: string; display_name: string; email: string; read_only?: boolean };
   active_tenant: {
     tenant_id: string;

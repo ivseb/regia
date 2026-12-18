@@ -44,23 +44,23 @@ export function Roadmap() {
   const merged = all.length - items.length;
   const roadmap = useFilteredPages(projects, (v) => [v.title, v.key], {
     size: 30,
-    searchLabel: t("scala.findProject"),
+    searchLabel: t("scale.findProject"),
   });
-  const slice = useFilteredPages(items, (r) => [r.title, r.key], { size: 35, searchLabel: t("scala.findRequest") });
+  const slice = useFilteredPages(items, (r) => [r.title, r.key], { size: 35, searchLabel: t("scale.findRequest") });
   return (
     <>
       <PageHeader
         path={crumbs("demand", "roadmap")}
-        title={t("lavoro.roadmap.title")}
+        title={t("work.roadmap.title")}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1.5 text-[12.5px]">
               <input type="checkbox" checked={onlyRegulatory} onChange={(e) => setOnlyRegulatory(e.target.checked)} />
-              {t("lavoro.roadmap.onlyRegulatory")}
+              {t("work.roadmap.onlyRegulatory")}
             </label>
             <label className="flex items-center gap-1.5 text-[12.5px]">
               <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
-              {t("lavoro.roadmap.includeClosed")}
+              {t("work.roadmap.includeClosed")}
             </label>
             <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />
           </div>
@@ -68,30 +68,30 @@ export function Roadmap() {
       />
       <div
         role="tablist"
-        aria-label={t("lavoro.roadmap.view")}
+        aria-label={t("work.roadmap.view")}
         className="flex gap-6 border-b border-hair px-4 md:px-7 pt-1"
       >
         <Link to="/richieste" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
-          {t("lavoro.roadmap.tabList")}
+          {t("work.roadmap.tabList")}
         </Link>
         <Link to="/cabina" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
           {t("shell.menu.portfolio")}
         </Link>
         <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
-          {t("lavoro.roadmap.tabRoadmap")}
+          {t("work.roadmap.tabRoadmap")}
         </span>
       </div>
       <div className="flex flex-col gap-3 px-4 md:px-7 py-5">
         {projectsOn && (
           <section
             className="flex flex-col gap-2"
-            aria-label={t("progetti.passo6.roadmap.projects")}
+            aria-label={t("projects.passo6.roadmap.projects")}
             data-testid="roadmap-progetti"
           >
-            <SectionTitle>{t("progetti.passo6.roadmap.projects")}</SectionTitle>
+            <SectionTitle>{t("projects.passo6.roadmap.projects")}</SectionTitle>
             <ErrorNote error={pf.error} />
             {pf.data && projects.length === 0 ? (
-              <p className="m-0 text-[13px] text-muted">{t("progetti.passo6.roadmap.noProjects")}</p>
+              <p className="m-0 text-[13px] text-muted">{t("projects.passo6.roadmap.noProjects")}</p>
             ) : (
               <Suspense fallback={null}>
                 {roadmap.controls}
@@ -100,14 +100,14 @@ export function Roadmap() {
             )}
           </section>
         )}
-        {projectsOn && <SectionTitle>{t("progetti.passo6.roadmap.requests")}</SectionTitle>}
+        {projectsOn && <SectionTitle>{t("projects.passo6.roadmap.requests")}</SectionTitle>}
         <p className="m-0 text-[12.5px] text-muted">
-          {t("lavoro.roadmap.help")}
-          {projectsOn && merged > 0 && ` ${t("progetti.passo6.roadmap.merged", { count: merged })}`}
+          {t("work.roadmap.help")}
+          {projectsOn && merged > 0 && ` ${t("projects.passo6.roadmap.merged", { count: merged })}`}
         </p>
         {slice.controls}
         <RoadmapChart items={slice.items} zoom={zoom} error={rm.error} />
-        {items.length === 0 && rm.data && <p className="text-muted">{t("lavoro.roadmap.empty")}</p>}
+        {items.length === 0 && rm.data && <p className="text-muted">{t("work.roadmap.empty")}</p>}
       </div>
     </>
   );
@@ -220,7 +220,7 @@ export function RoadmapChart({
                 >
                   {cutAfter != null && i === cutAfter && (
                     <span className="absolute -top-px left-0 z-30 bg-accent px-1 font-mono text-[10px] leading-[14px] font-semibold text-accent-fg">
-                      {t("lavoro.cabina.cutLabel")}
+                      {t("work.cabina.cutLabel")}
                     </span>
                   )}
                   <Link
@@ -262,7 +262,7 @@ export function RoadmapChart({
                   >
                     {deadline !== null && (
                       <div
-                        title={t("lavoro.roadmap.deadline", { date: cal.shortYear(deadline) })}
+                        title={t("work.roadmap.deadline", { date: cal.shortYear(deadline) })}
                         className="pointer-events-none absolute top-0.5 bottom-0.5 z-20 border-l-2 border-flag"
                         style={{ left: xOf(deadline) + px / 2 }}
                       >
@@ -273,7 +273,7 @@ export function RoadmapChart({
                     )}
                     {desired !== null && !sp && (
                       <div
-                        title={t("lavoro.roadmap.desired", { date: cal.shortYear(desired) })}
+                        title={t("work.roadmap.desired", { date: cal.shortYear(desired) })}
                         className="absolute top-1/2 size-2.5 -translate-y-1/2 rotate-45 border border-muted"
                         style={{ left: xOf(desired) }}
                       />
@@ -284,12 +284,12 @@ export function RoadmapChart({
                         tabIndex={0}
                         aria-label={`${r.title}: ${cal.short(sp.s)} – ${cal.short(sp.e)}`}
                         title={
-                          t("lavoro.roadmap.barTitle", {
+                          t("work.roadmap.barTitle", {
                             key: r.key,
                             title: r.title,
                             from: cal.shortYear(sp.s),
                             to: cal.shortYear(sp.e),
-                          }) + (r.scheduled ? t("lavoro.roadmap.barScheduled", { count: r.scheduled }) : "")
+                          }) + (r.scheduled ? t("work.roadmap.barScheduled", { count: r.scheduled }) : "")
                         }
                         onPointerDown={(e) => onDown(e, r, cal.parse(r.start!), cal.parse(r.end!))}
                         onPointerMove={onMove}
@@ -321,7 +321,7 @@ export function RoadmapChart({
                         className="absolute top-[14px] font-mono text-[10.5px] text-muted"
                         style={{ left: xOf(cal.today()) + 8 }}
                       >
-                        {r.impacts > 0 ? t("lavoro.roadmap.impactsToPlan") : t("lavoro.roadmap.toPlan")}
+                        {r.impacts > 0 ? t("work.roadmap.impactsToPlan") : t("work.roadmap.toPlan")}
                       </span>
                     )}
                   </div>
@@ -352,7 +352,7 @@ function RoadmapMonths({
     const k = iso ? iso.slice(0, 7) : "~";
     if (!groups.has(k))
       groups.set(k, {
-        label: iso ? fmtDate(`${k}-01`, { month: "long", year: "numeric" }) : t("lavoro.roadmap.noMonth"),
+        label: iso ? fmtDate(`${k}-01`, { month: "long", year: "numeric" }) : t("work.roadmap.noMonth"),
         rows: [],
       });
     groups.get(k)!.rows.push({ r, out: cutAfter != null && i >= cutAfter });
@@ -380,14 +380,14 @@ function RoadmapMonths({
                 <span className="flex shrink-0 flex-col items-end text-[11px]">
                   <span className="font-mono text-muted">{r.key}</span>
                   <span className="font-mono tabular">
-                    {r.start && r.end ? `${date(r.start)} – ${date(r.end)}` : t("lavoro.roadmap.toPlan")}
+                    {r.start && r.end ? `${date(r.start)} – ${date(r.end)}` : t("work.roadmap.toPlan")}
                   </span>
                   {r.regulatory_deadline && (
                     <span className="font-mono text-flag">
-                      {t("lavoro.roadmap.deadline", { date: date(r.regulatory_deadline) })}
+                      {t("work.roadmap.deadline", { date: date(r.regulatory_deadline) })}
                     </span>
                   )}
-                  {out && <span className="font-semibold">{t("lavoro.cabina.outBadge")}</span>}
+                  {out && <span className="font-semibold">{t("work.cabina.outBadge")}</span>}
                 </span>
               </li>
             ))}

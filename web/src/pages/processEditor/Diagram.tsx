@@ -127,7 +127,7 @@ export function Diagram({
       viewBox={`0 0 ${l.width} ${Math.max(l.height, drag?.mode === "move" ? l.offY + H + 12 : 0)}`}
       className="block touch-none select-none font-sans"
       role="group"
-      aria-label={t("configurazione.diagram.diagrammaDelleFasiE")}
+      aria-label={t("settings.diagram.diagrammaDelleFasiE")}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={() => setDrag(null)}
@@ -189,10 +189,10 @@ export function Diagram({
         const initial = n.name.toLowerCase() === def.initial.toLowerCase();
         const status = [
           n.pseudo
-            ? t("configurazione.diagram.nonConclusa")
+            ? t("settings.diagram.nonConclusa")
             : categoryName(def.phases.find((p) => p.name === n.name)?.category ?? ""),
-          initial && t("configurazione.diagram.start"),
-          lost && t("configurazione.diagram.unreachable"),
+          initial && t("settings.diagram.start"),
+          lost && t("settings.diagram.unreachable"),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -214,7 +214,7 @@ export function Diagram({
             style={{ cursor: n.pseudo ? "default" : drag ? "grabbing" : "grab", outline: "none" }}
             onPointerDown={(e) => start(e, n, "move")}
           >
-            <title>{n.pseudo ? t("configurazione.diagram.qualunqueFaseNonConclusa") : n.name}</title>
+            <title>{n.pseudo ? t("settings.diagram.qualunqueFaseNonConclusa") : n.name}</title>
             <rect
               width={n.w}
               height={n.h}
@@ -233,7 +233,7 @@ export function Diagram({
               fontWeight={600}
               fontStyle={n.pseudo ? "italic" : undefined}
             >
-              {n.pseudo ? t("configurazione.diagram.qualunqueFase") : short(n.name, 17)}
+              {n.pseudo ? t("settings.diagram.qualunqueFase") : short(n.name, 17)}
               {/* Spazio tra nome e stato nel testo letto dalle tecnologie assistive (etichetta nel nome). */}{" "}
             </text>
             <text x={12} y={38} className={lost || err ? "fill-danger" : "fill-muted"} fontSize={11}>
@@ -274,7 +274,7 @@ export function Diagram({
             tabIndex={0}
             role="button"
             // Il nome comincia con il testo visibile (anche se accorciato), poi il dettaglio completo.
-            aria-label={t("configurazione.diagram.transitionLabel", {
+            aria-label={t("settings.diagram.transitionLabel", {
               text: e.label.text,
               full: e.label.full,
               to: def.transitions[e.transition].to,
@@ -361,7 +361,7 @@ function MoveHint({
       <line x1={x} x2={x} y1={y - 6} y2={y + H + 6} className="stroke-accent" strokeWidth={2} />
       {off && !row.some((n) => n.name !== ANY) && (
         <text x={x + 8} y={y + H / 2 + 4} fontSize={11.5} className="fill-accent">
-          {t("configurazione.common.fuoriPercorso")}
+          {t("settings.common.fuoriPercorso")}
         </text>
       )}
     </g>

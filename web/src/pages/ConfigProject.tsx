@@ -23,7 +23,7 @@ const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? 
 /** Il nome di un modello d'avvio (stessi testi di «Inizia da qui»). */
 const modelName = (key: string) =>
   lookup(
-    key === "demand_progetto" ? "giro.modello.demand_progetto.nome" : `configurazione.avvio.modello.${key}.nome`,
+    key === "demand_progetto" ? "config.demandProjectModel.demand_progetto.nome" : `settings.avvio.modello.${key}.nome`,
   ) ?? key;
 
 export function ConfigProject() {
@@ -256,8 +256,8 @@ function Iter({ p }: { p: PolicyDetail }) {
   const { facts } = useTypeFacts(p.fact_type || undefined);
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
   if (p.area === "project_gate") {
-    names.fase_piano = t("progetti.governance.phase");
-    names.change_autorizzato = t("progetti.governance.authorized");
+    names.fase_piano = t("projects.governance.phase");
+    names.change_autorizzato = t("projects.governance.authorized");
   }
   const fmt: Fmt = {
     say,
@@ -266,16 +266,16 @@ function Iter({ p }: { p: PolicyDetail }) {
     context: p.rules.rules,
     ifText: (src) => phrase(src, names),
   };
-  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("chi.approva.nonTrovato");
+  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.nonTrovato");
   return (
     <div className="flex flex-col gap-1.5" data-testid={`progetto-iter-${p.area}`}>
       <h3 className="m-0 text-[15px] font-bold">
-        {t(`chi.approva.area.${p.area}` as Key, { phase: "", process: "" })}
+        {t(`whoApproves.approva.area.${p.area}` as Key, { phase: "", process: "" })}
       </h3>
       {p.area === "project_gate" && (
         <span className="text-[12.5px] text-muted">{t("config.progetto.approva.cancelloNota")}</span>
       )}
-      {p.rules.rules.length === 0 && <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>}
+      {p.rules.rules.length === 0 && <span className="text-muted">{t("whoApproves.approva.nessunaApprovazione")}</span>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {p.rules.rules.map((r, i) => {
           const names = stepNames(r.steps, nameOf);
@@ -285,16 +285,16 @@ function Iter({ p }: { p: PolicyDetail }) {
                 <span className="text-[12.5px] font-semibold">{thresholdLabel(p.rules.rules, i, fmt)}</span>
               )}
               {r.steps.length === 0 ? (
-                <span>{t("chi.approva.nessunaApprovazione")}</span>
+                <span>{t("whoApproves.approva.nessunaApprovazione")}</span>
               ) : (
                 <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {r.steps.map((s, j) => (
                     <li key={j} className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-muted">{t("config.progetto.approva.passo", { n: j + 1 })}</span>
-                      <span className="font-semibold">{names[j].join(t("chi.approva.e"))}</span>
+                      <span className="font-semibold">{names[j].join(t("whoApproves.approva.e"))}</span>
                       {s.independent && (
                         <span className="text-[12.5px] font-semibold text-accent">
-                          {t("progetti.governance.review")}
+                          {t("projects.governance.review")}
                         </span>
                       )}
                       {modeText(s, names[j], say) && (
@@ -530,7 +530,9 @@ function Organi({ v, entries }: { v: ProgettoView; entries: Entries }) {
               </span>
               <span className="text-[13px]">
                 {t("config.progetto.organi.decide", {
-                  where: b.where.map((w) => t(`config.progetto.organi.dove.${w}` as Key)).join(t("chi.approva.e")),
+                  where: b.where
+                    .map((w) => t(`config.progetto.organi.dove.${w}` as Key))
+                    .join(t("whoApproves.approva.e")),
                 })}
                 {b.by_kind && ` · ${t("config.progetto.organi.perTipo")}`}
                 {b.bookable && ` · ${t("config.progetto.organi.prenotabile")}`}

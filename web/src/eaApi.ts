@@ -13,16 +13,16 @@ export type TimeRating = "tolerate" | "invest" | "migrate" | "eliminate";
 // Le etichette si leggono al momento dell'uso, nella lingua corrente.
 export const TIME = {
   get tolerate() {
-    return tr("altro.ea.time.tolerate");
+    return tr("ea.time.tolerate");
   },
   get invest() {
-    return tr("altro.ea.time.invest");
+    return tr("ea.time.invest");
   },
   get migrate() {
-    return tr("altro.ea.time.migrate");
+    return tr("ea.time.migrate");
   },
   get eliminate() {
-    return tr("altro.ea.time.eliminate");
+    return tr("ea.time.eliminate");
   },
 } as Record<TimeRating, string>;
 

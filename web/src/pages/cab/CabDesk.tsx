@@ -35,29 +35,29 @@ export function CabDesk() {
   const held = usePages(toRecord, needle, 15);
   const past = usePages(history, needle, 15);
   const groups = [
-    { ...pending, title: t("scala.scope.due"), count: upcoming.length, hint: undefined },
-    { ...held, title: t("scala.scope.minutes"), count: toRecord.length, hint: t("scala.scope.held") },
-    { ...past, title: t("scala.scope.archive"), count: history.length, hint: undefined },
+    { ...pending, title: t("scale.scope.due"), count: upcoming.length, hint: undefined },
+    { ...held, title: t("scale.scope.minutes"), count: toRecord.length, hint: t("scale.scope.held") },
+    { ...past, title: t("scale.scope.archive"), count: history.length, hint: undefined },
   ];
   return (
     <CabContext.Provider value={true}>
-      <PageHeader path={t("rilasci.desk.change")} title={t("rilasci.desk.cab")} />
+      <PageHeader path={t("releases.desk.change")} title={t("releases.desk.cab")} />
       <main className="flex max-w-6xl flex-col gap-5 px-4 py-5 md:px-7" data-testid="cab-desk">
         <div className="flex flex-wrap items-center gap-2">
           {!!manageable.length && (
             <button className="btn btn-primary" onClick={() => show(!creating)}>
-              {t("rilasci.desk.createSession")}
+              {t("releases.desk.createSession")}
             </button>
           )}
           <Link className="btn no-underline" to="/change/calendario">
-            {t("rilasci.desk.calendar")}
+            {t("releases.desk.calendar")}
           </Link>
           <Link className="btn no-underline" to="/configurazione/change/modelli">
-            {t("rilasci.desk.models")}
+            {t("releases.desk.models")}
           </Link>
           {canCreate && (
             <button className="btn" onClick={() => setEdit("new")}>
-              {t("rilasci.desk.createBody")}
+              {t("releases.desk.createBody")}
             </button>
           )}
         </div>
@@ -70,13 +70,13 @@ export function CabDesk() {
             onDone={() => setEdit(undefined)}
           />
         )}
-        <p className="m-0 max-w-3xl text-muted">{t("scala.cabText")}</p>
+        <p className="m-0 max-w-3xl text-muted">{t("scale.cabText")}</p>
         <Link
           className="btn touch-44 self-start no-underline"
           to="/change/calendario"
           search={{ vista: "registro", filtro: "decisioni" }}
         >
-          {t("scala.inbox")}
+          {t("scale.inbox")}
         </Link>
         <CabInbox />
         {sessions.length > 15 && (
@@ -85,8 +85,8 @@ export function CabDesk() {
             type="search"
             value={needle}
             onChange={(e) => setNeedle(e.target.value)}
-            placeholder={t("scala.meet")}
-            aria-label={t("scala.meet")}
+            placeholder={t("scale.meet")}
+            aria-label={t("scale.meet")}
           />
         )}
         {(meetings.isPending || bodies.isPending) && <Loading />}
@@ -98,25 +98,25 @@ export function CabDesk() {
             >
               <strong>{b.name}</strong>
               <span>
-                {t("lavoro.governance.chair")} · {b.chair || t("scala.unspecified")}
+                {t("work.governance.chair")} · {b.chair || t("scale.unspecified")}
               </span>
               {b.secretary && (
                 <span>
-                  {t("lavoro.governance.secretary")} · {b.secretary}
+                  {t("work.governance.secretary")} · {b.secretary}
                 </span>
               )}
               <span>
-                {t("lavoro.governance.quorum")} · {b.quorum_required}
+                {t("work.governance.quorum")} · {b.quorum_required}
               </span>
               {b.ratify_offsession && (
                 <>
-                  <span>{t("rilasci.desk.ratify")}</span>
+                  <span>{t("releases.desk.ratify")}</span>
                   <DaRatificare bodyId={b.id} cab />
                 </>
               )}
               {b.can_edit && (
                 <button className="touch-44 self-start text-accent underline" onClick={() => setEdit(b)}>
-                  {t("rilasci.desk.configure")}
+                  {t("releases.desk.configure")}
                 </button>
               )}
             </div>
@@ -136,7 +136,7 @@ export function CabDesk() {
             </h2>
             {hint && count > 0 && <p className="m-0 text-sm text-muted">{hint}</p>}
             {controls}
-            {!group.length && <span className="text-muted">{t("rilasci.desk.noMeetings")}</span>}
+            {!group.length && <span className="text-muted">{t("releases.desk.noMeetings")}</span>}
             {group.map((m) => (
               <Link
                 className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-hair py-3 [overflow-wrap:anywhere]"
@@ -154,9 +154,9 @@ export function CabDesk() {
                 </span>
                 <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
                   <span>
-                    {dayTime(m.scheduled_at)} · {t(`lavoro.governance.status.${m.status}`)}
+                    {dayTime(m.scheduled_at)} · {t(`work.governance.status.${m.status}`)}
                   </span>
-                  <span>{t("scala.scope.decided", { done: m.decided, total: m.items })}</span>
+                  <span>{t("scale.scope.decided", { done: m.decided, total: m.items })}</span>
                 </span>
               </Link>
             ))}

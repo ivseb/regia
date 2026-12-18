@@ -82,7 +82,7 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 - Il menu (`nav.ts`) e l'indice (`casa/configIndex.ts`, `Def.areas`) mostrano le voci anche a chi ha solo una delega. La regola pura è in `ownersModel.ts` (`managesAny`, `managesAll`, `myAreas`), senza chiamate di rete, così i test dell'indice girano da soli.
 - «Chi approva» ha anche una pagina a sé, `/configurazione/chi-approva`, per chi gestisce un iter e non ha la pagina dei processi.
 - Gli elenchi disabilitano ciò che la persona non può cambiare: i processi non gestiti non hanno il link, i tipi e i modelli di altri team non hanno «Modifica», le voci del portale e gli organi usano il loro `can_edit`.
-- Testi in `responsabili.ts`, `casa-responsabili.ts` (indice) ed `errors-responsabili.ts`.
+- Testi in `owners.ts`, `casa-owners.ts` (indice) ed `errors-responsabili.ts`.
 
 ## Test
 

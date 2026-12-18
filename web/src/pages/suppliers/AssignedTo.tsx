@@ -28,7 +28,7 @@ export function AssignedTo({ appKey }: { appKey: string }) {
         <p key={a.id} className="m-0 flex flex-wrap items-baseline gap-x-2">
           <span>
             <Trans
-              k={a.state === "active" ? "fornitori.app.active" : "fornitori.app.scheduled"}
+              k={a.state === "active" ? "suppliers.app.active" : "suppliers.app.scheduled"}
               params={{ end: giornoTesto(a.ends_on), start: giornoTesto(a.starts_on) }}
               slots={{ supplier: <span className="font-semibold">{a.supplier}</span> }}
             />
@@ -39,16 +39,16 @@ export function AssignedTo({ appKey }: { appKey: string }) {
               search={{ sel: a.supplier_id }}
               className="text-[12px] text-accent underline"
             >
-              {t("fornitori.app.manage")}
+              {t("suppliers.app.manage")}
             </Link>
           )}
         </p>
       ))}
       {live.length === 0 && manage && (
         <p className="m-0 text-muted">
-          {t("fornitori.app.none")}{" "}
+          {t("suppliers.app.none")}{" "}
           <Link to="/configurazione/fornitori" className="text-[12px] text-accent underline">
-            {t("fornitori.app.assign")}
+            {t("suppliers.app.assign")}
           </Link>
         </p>
       )}

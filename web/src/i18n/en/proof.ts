@@ -1,3 +1,4 @@
+// Traduzione inglese di it/proof.ts: le note sui testi stanno lì.
 import type { Source } from "../types";
 
 export default {

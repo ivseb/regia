@@ -12,7 +12,7 @@ Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si tr
 **Interfaccia**
 - `web/src/pages/RequestPath.tsx` (`PercorsoPanel`), inserito in `ElementPage.tsx` sopra le schede. Una sola richiesta (`web/src/requestPathApi.ts`).
 - Sul telefono il pannello è una riga chiusa (fase e cosa tocca a te) che si apre al tocco, così la scheda sotto resta in vista; con spazio è sempre aperto. La linea delle fasi va a capo, nessuno scroll orizzontale.
-- Testi in `i18n/{it,en}/percorso.ts`, errore in `errors-percorso.ts`.
+- Testi in `i18n/{it,en}/path.ts`, errore in `errors-percorso.ts`.
 
 ## Spiegazione dei termini
 `web/src/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx`, le frasi e il nome (`help.name.<k>`) nel catalogo e la voce nel glossario di `docs/come-funziona.md`. Accanto alle intestazioni c'è anche il «?» (`TermHint`): vedi [Visita guidata](visita-guidata.md).

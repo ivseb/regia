@@ -28,21 +28,21 @@ const STATUS: Record<Coverage["status"], { border: string; text: string; label: 
     border: "border-danger",
     text: "text-danger",
     get label() {
-      return tr("altro.ea.cap.statusNone");
+      return tr("ea.capabilities.statusNone");
     },
   },
   coperta: {
     border: "border-ok",
     text: "text-ok",
     get label() {
-      return tr("altro.ea.cap.statusCovered");
+      return tr("ea.capabilities.statusCovered");
     },
   },
   duplicata: {
     border: "border-flag",
     text: "text-flag",
     get label() {
-      return tr("altro.ea.cap.statusMany");
+      return tr("ea.capabilities.statusMany");
     },
   },
 };
@@ -107,8 +107,8 @@ export function CapabilityPage() {
   }, [coverage]);
 
   return (
-    <EaPage active="capability" title={t("altro.ea.cap.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.capMsg")}</p>
+    <EaPage active="capability" title={t("ea.capabilities.title")}>
+      <p className="m-0 max-w-3xl text-muted">{t("ea.capNotice")}</p>
       {list.length > 0 && (
         <Matrix
           list={list}
@@ -120,9 +120,9 @@ export function CapabilityPage() {
       )}
       {empty && creating === null && (
         <Starter
-          title={t("altro.eaordine.cap.vuotaTitolo")}
-          what={t("altro.eaordine.cap.vuotaCosa")}
-          unlocks={t("altro.eaordine.cap.vuotaSblocca")}
+          title={t("ea.order.cap.vuotaTitolo")}
+          what={t("ea.order.cap.vuotaCosa")}
+          unlocks={t("ea.order.cap.vuotaSblocca")}
           canWrite={canWrite}
           onAdd={() => setCreating("")}
           importKind="capabilities"
@@ -131,10 +131,10 @@ export function CapabilityPage() {
       {!empty && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex w-48 flex-col gap-1">
-            <span className="label">{t("altro.ea.cap.color")}</span>
+            <span className="label">{t("ea.capabilities.color")}</span>
             <Select className="field" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              <option value="copertura">{t("altro.ea.cap.byCoverage")}</option>
-              <option value="criticita">{t("altro.ea.cap.byCriticality")}</option>
+              <option value="copertura">{t("ea.capabilities.byCoverage")}</option>
+              <option value="criticita">{t("ea.capabilities.byCriticality")}</option>
             </Select>
           </label>
           <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 pb-2 text-[12.5px]">
@@ -154,7 +154,7 @@ export function CapabilityPage() {
           </p>
           {canWrite && (
             <button className="btn ml-auto" onClick={() => setCreating("")}>
-              {t("altro.ea.cap.new")}
+              {t("ea.capabilities.new")}
             </button>
           )}
         </div>
@@ -175,11 +175,11 @@ export function CapabilityPage() {
             className="field max-w-md"
             value={query}
             onChange={(e) => filter(e.target.value)}
-            placeholder={t("scala.cap")}
-            aria-label={t("scala.cap")}
+            placeholder={t("scale.cap")}
+            aria-label={t("scale.cap")}
           />
           {slice.controls}
-          {term && !matches.length && <p role="status">{t("scala.empty")}</p>}
+          {term && !matches.length && <p role="status">{t("scale.empty")}</p>}
         </div>
       )}
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
@@ -257,7 +257,7 @@ function CapBox({
       </span>
       <span
         className="shrink-0 font-mono text-[11px] text-muted"
-        title={t("altro.ea.cap.counts", { count: cov.direct, total: cov.total })}
+        title={t("ea.capabilities.counts", { count: cov.direct, total: cov.total })}
       >
         {cov.total}
       </span>
@@ -368,26 +368,26 @@ function NewCapability({
       }}
     >
       <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-        <span className="label">{t("altro.ea.cap.name")}</span>
+        <span className="label">{t("ea.capabilities.name")}</span>
         <input
           className="field"
           required
           autoFocus
           value={f.name}
           onChange={(e) => setF({ ...f, name: e.target.value })}
-          placeholder={t("altro.ea.cap.namePlaceholder")}
+          placeholder={t("ea.capabilities.namePlaceholder")}
         />
       </label>
       <label className="flex w-32 flex-col gap-1">
-        <span className="label">{t("altro.ea.cap.code")}</span>
+        <span className="label">{t("ea.capabilities.code")}</span>
         <input className="field font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
       </label>
       <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-        <span className="label">{t("altro.ea.cap.parent")}</span>
+        <span className="label">{t("ea.capabilities.parent")}</span>
         <ParentSelect list={list} value={f.parent_id} onChange={(v) => setF({ ...f, parent_id: v })} />
       </label>
       <label className="flex w-32 flex-col gap-1">
-        <span className="label">{t("altro.ea.cap.criticality")}</span>
+        <span className="label">{t("ea.capabilities.criticality")}</span>
         <Select className="field" value={f.criticality} onChange={(e) => setF({ ...f, criticality: e.target.value })}>
           <option value="">—</option>
           {Object.entries(CRITICALITY).map(([k, v]) => (
@@ -398,10 +398,10 @@ function NewCapability({
         </Select>
       </label>
       <button className="btn btn-primary" disabled={create.isPending}>
-        {t("altro.ea.cap.create")}
+        {t("ea.capabilities.create")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
-        {t("altro.ea.cap.cancel")}
+        {t("ea.capabilities.cancel")}
       </button>
       <div className="basis-full">
         <ErrorNote error={create.error} />
@@ -438,7 +438,7 @@ function ParentSelect({
   }
   return (
     <Select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t("altro.ea.cap.topLevel")}</option>
+      <option value="">{t("ea.capabilities.topLevel")}</option>
       {list
         .filter((c) => !banned.has(c.id))
         .map((c) => (
@@ -511,12 +511,12 @@ function CapDetail({
     <aside
       ref={panel}
       className="flex w-full shrink-0 flex-col gap-3 border-t-2 border-rule pt-3 lg:sticky lg:top-4 lg:w-[380px]"
-      aria-label={t("altro.ea.cap.ariaCapability", { name: cap.name })}
+      aria-label={t("ea.capabilities.ariaCapability", { name: cap.name })}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <span className="font-mono text-[11.5px] text-muted">
-            {cap.path.slice(0, -1).join(" / ") || t("altro.ea.cap.topLevelShort")}
+            {cap.path.slice(0, -1).join(" / ") || t("ea.capabilities.topLevelShort")}
           </span>
           <h2 className="m-0 text-[20px] leading-tight font-bold [overflow-wrap:anywhere]">{cap.name}</h2>
           <span className="flex gap-3 text-[12px]">
@@ -524,25 +524,25 @@ function CapDetail({
               {cap.key}
             </Link>
             <Link to="/architettura/mappa" search={{ nodo: cap.key }} className="text-accent underline">
-              {t("altro.ea.cap.onMap")}
+              {t("ea.capabilities.onMap")}
             </Link>
           </span>
         </div>
-        <button className="btn px-2 py-0.5" aria-label={t("altro.ea.cap.close")} onClick={onClose}>
+        <button className="btn px-2 py-0.5" aria-label={t("ea.capabilities.close")} onClick={onClose}>
           ×
         </button>
       </div>
       {coverage && (
         <p className={`m-0 text-[12.5px] ${STATUS[coverage.status].text}`}>
-          {t("altro.ea.cap.coverageLine", {
+          {t("ea.capabilities.coverageLine", {
             label: STATUS[coverage.status].label,
             count: coverage.direct,
             total: coverage.total,
           })}
         </p>
       )}
-      <SectionTitle>{t("altro.ea.cap.supportedBy")}</SectionTitle>
-      {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.cap.noApps")}</p>}
+      <SectionTitle>{t("ea.capabilities.supportedBy")}</SectionTitle>
+      {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("ea.capabilities.noApps")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {systems.controls && <li>{systems.controls}</li>}
         {systems.items.map((a) => (
@@ -563,13 +563,15 @@ function CapDetail({
                   className="touch-44 text-[12px] text-muted underline hover:text-danger"
                   onClick={() => remove.mutate(a.id)}
                 >
-                  {t("altro.ea.cap.unlink")}
+                  {t("ea.capabilities.unlink")}
                 </button>
               )}
             </div>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <CatalogId code={a.code} itemKey={a.key} className="text-[11.5px] text-muted" />
-              <span className="text-muted">{a.time ? `TIME · ${TIME[a.time]}` : t("altro.ea.rat.timeToRate")}</span>
+              <span className="text-muted">
+                {a.time ? `TIME · ${TIME[a.time]}` : t("ea.rationalization.timeToRate")}
+              </span>
             </div>
             <Criticality value={a.criticality} critical={a.dora} wrap />
           </li>
@@ -578,14 +580,14 @@ function CapDetail({
         {assetsPage.items.map((a) => (
           <li key={a.id} className="flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-              {a.name} <span className="text-muted">· {t("altro.ea.cap.logicalAsset")}</span>
+              {a.name} <span className="text-muted">· {t("ea.capabilities.logicalAsset")}</span>
             </span>
             {canWrite && (
               <button
                 className="touch-44 text-[12px] text-muted underline hover:text-danger"
                 onClick={() => remove.mutate(a.id)}
               >
-                {t("altro.ea.cap.unlink")}
+                {t("ea.capabilities.unlink")}
               </button>
             )}
           </li>
@@ -600,13 +602,13 @@ function CapDetail({
           }}
         >
           <Select
-            aria-label={t("altro.ea.cap.linkLabel")}
+            aria-label={t("ea.capabilities.linkLabel")}
             className="field min-w-0 flex-1"
             value={link}
             onChange={(e) => setLink(e.target.value)}
           >
-            <option value="">{t("altro.ea.cap.linkPlaceholder")}</option>
-            <optgroup label={t("altro.ea.cap.applications")}>
+            <option value="">{t("ea.capabilities.linkPlaceholder")}</option>
+            <optgroup label={t("ea.capabilities.applications")}>
               {apps.data?.items
                 .filter((a) => !linked.has(a.id))
                 .map((a) => (
@@ -616,7 +618,7 @@ function CapDetail({
                   </option>
                 ))}
             </optgroup>
-            <optgroup label={t("altro.ea.cap.logicalAssets")}>
+            <optgroup label={t("ea.capabilities.logicalAssets")}>
               {assets.data?.items
                 .filter((a) => !linked.has(a.id))
                 .map((a) => (
@@ -627,7 +629,7 @@ function CapDetail({
             </optgroup>
           </Select>
           <button className="btn btn-primary" disabled={!link || add.isPending}>
-            {t("altro.ea.cap.link")}
+            {t("ea.capabilities.link")}
           </button>
         </form>
       )}
@@ -644,19 +646,19 @@ function CapDetail({
           <SectionTitle
             aside={
               <button type="button" className="text-[12px] text-accent underline" onClick={onAddChild}>
-                {t("altro.ea.cap.addChild")}
+                {t("ea.capabilities.addChild")}
               </button>
             }
           >
-            {t("altro.ea.cap.data")}
+            {t("ea.capabilities.data")}
           </SectionTitle>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("altro.ea.cap.name")}</span>
+            <span className="label">{t("ea.capabilities.name")}</span>
             <input className="field" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </label>
           <div className="flex gap-2">
             <label className="flex w-32 flex-col gap-1">
-              <span className="label">{t("altro.ea.cap.code")}</span>
+              <span className="label">{t("ea.capabilities.code")}</span>
               <input
                 className="field font-mono"
                 value={f.code}
@@ -664,7 +666,7 @@ function CapDetail({
               />
             </label>
             <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="label">{t("altro.ea.cap.criticality")}</span>
+              <span className="label">{t("ea.capabilities.criticality")}</span>
               <Select
                 className="field"
                 value={f.criticality}
@@ -680,7 +682,7 @@ function CapDetail({
             </label>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("altro.ea.cap.parent")}</span>
+            <span className="label">{t("ea.capabilities.parent")}</span>
             <ParentSelect
               list={list}
               value={f.parent_id}
@@ -689,7 +691,7 @@ function CapDetail({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("altro.ea.cap.description")}</span>
+            <span className="label">{t("ea.capabilities.description")}</span>
             <textarea
               className="field min-h-20"
               value={f.description}
@@ -697,7 +699,7 @@ function CapDetail({
             />
           </label>
           <button className="btn btn-primary self-start" disabled={save.isPending}>
-            {t("altro.ea.cap.save")}
+            {t("ea.capabilities.save")}
           </button>
           <ErrorNote error={save.error} />
         </form>

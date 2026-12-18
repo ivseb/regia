@@ -35,30 +35,30 @@ import { DOCS_COME_FUNZIONA } from "./help";
 
 const ROWS: { title: Key; rows: { keys: string[]; label: Key }[] }[] = [
   {
-    title: "tastiera.help.general",
+    title: "keyboard.help.general",
     rows: [
-      { keys: [SHORTCUT], label: "tastiera.help.search" },
-      { keys: ["/"], label: "tastiera.help.searchSlash" },
-      { keys: ["c"], label: "tastiera.help.create" },
-      { keys: ["?"], label: "tastiera.help.help" },
-      { keys: ["Esc"], label: "tastiera.help.close" },
+      { keys: [SHORTCUT], label: "keyboard.help.search" },
+      { keys: ["/"], label: "keyboard.help.searchSlash" },
+      { keys: ["c"], label: "keyboard.help.create" },
+      { keys: ["?"], label: "keyboard.help.help" },
+      { keys: ["Esc"], label: "keyboard.help.close" },
     ],
   },
   {
-    title: "tastiera.help.lists",
+    title: "keyboard.help.lists",
     rows: [
-      { keys: ["j", "k"], label: "tastiera.help.nextPrev" },
-      { keys: ["Enter", "o"], label: "tastiera.help.openRow" },
+      { keys: ["j", "k"], label: "keyboard.help.nextPrev" },
+      { keys: ["Enter", "o"], label: "keyboard.help.openRow" },
     ],
   },
   {
-    title: "tastiera.help.item",
+    title: "keyboard.help.item",
     rows: [
-      { keys: ["a"], label: "tastiera.help.assign" },
-      { keys: ["s"], label: "tastiera.help.phase" },
-      { keys: ["m"], label: "tastiera.help.comment" },
-      { keys: ["f"], label: "tastiera.help.follow" },
-      { keys: ["l"], label: "tastiera.help.copy" },
+      { keys: ["a"], label: "keyboard.help.assign" },
+      { keys: ["s"], label: "keyboard.help.phase" },
+      { keys: ["m"], label: "keyboard.help.comment" },
+      { keys: ["f"], label: "keyboard.help.follow" },
+      { keys: ["l"], label: "keyboard.help.copy" },
     ],
   },
 ];
@@ -75,14 +75,14 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
   const t = useT();
   const go = GO_KEYS.filter((g) => allowed.has(g.to) || (g.to === "/tempo" && allowed.has("/tempo/report")));
   return (
-    <Dialog title={t("tastiera.help.title")} onClose={onClose} wide>
+    <Dialog title={t("keyboard.help.title")} onClose={onClose} wide>
       {/* Per chi è nuovo: la visita guidata e la pagina che spiega come si collegano le cose. */}
       <section
-        aria-label={t("visita.start")}
+        aria-label={t("tour.start")}
         className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5"
       >
-        <h3 className="m-0 text-[14px] font-bold">{t("visita.start")}</h3>
-        <p className="m-0 text-[13px]">{t("visita.startHint", { count: VISITA_STEPS.length })}</p>
+        <h3 className="m-0 text-[14px] font-bold">{t("tour.start")}</h3>
+        <p className="m-0 text-[13px]">{t("tour.startHint", { count: VISITA_STEPS.length })}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             type="button"
@@ -92,7 +92,7 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
               startVisita();
             }}
           >
-            {t("visita.startButton")}
+            {t("tour.startButton")}
           </button>
           <a
             href={DOCS_COME_FUNZIONA}
@@ -100,8 +100,8 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
             rel="noreferrer noopener"
             className="text-[13px] text-accent underline"
           >
-            {t("visita.docs")}
-            <span className="sr-only"> {t("visita.newTab")}</span>
+            {t("tour.docs")}
+            <span className="sr-only"> {t("tour.newTab")}</span>
           </a>
         </div>
       </section>
@@ -123,8 +123,8 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
             </dl>
           </section>
         ))}
-        <section aria-label={t("tastiera.help.goTo")} className="flex flex-col">
-          <h3 className="label m-0 border-b-2 border-rule pb-1">{t("tastiera.help.goTo")}</h3>
+        <section aria-label={t("keyboard.help.goTo")} className="flex flex-col">
+          <h3 className="label m-0 border-b-2 border-rule pb-1">{t("keyboard.help.goTo")}</h3>
           <dl className="m-0">
             {go.map((g) => (
               <div key={g.key} className="flex items-baseline justify-between gap-3 border-b border-hair py-1.5">
@@ -141,7 +141,7 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
           </dl>
         </section>
       </div>
-      <p className="m-0 text-[12.5px] text-muted">{t("tastiera.help.note")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("keyboard.help.note")}</p>
     </Dialog>
   );
 }
@@ -278,7 +278,7 @@ export function CreateDialog({
     },
     onSuccess: (r) => {
       qc.invalidateQueries();
-      notify(t("tastiera.created", { key: r.key }));
+      notify(t("keyboard.created", { key: r.key }));
       onClose();
       if (r.document)
         navigate({ to: "/documenti/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
@@ -294,17 +294,17 @@ export function CreateDialog({
   const canSubmit = !!current && !report && !!title.trim() && (!withSpace || !!spaceKey);
 
   return (
-    <Dialog title={t("tastiera.create.title")} onClose={onClose}>
+    <Dialog title={t("keyboard.create.title")} onClose={onClose}>
       {kinds.length === 0 ? (
         <p className="m-0 text-muted">
           {base.length === 0 || !(spacesWork.isLoading || spacesDoc.isLoading || spacesTest.isLoading) || !me
-            ? t("tastiera.create.none")
-            : t("tastiera.create.loading")}
+            ? t("keyboard.create.none")
+            : t("keyboard.create.loading")}
         </p>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("tastiera.create.kind")}</span>
+            <span className="label">{t("keyboard.create.kind")}</span>
             <Select value={current ?? ""} onChange={(e) => setChosen(e.target.value as CreateKind)}>
               {kinds.map((k) => (
                 <option key={k} value={k}>
@@ -315,7 +315,7 @@ export function CreateDialog({
           </label>
           {report && (
             <div className="flex flex-col gap-2" data-testid="crea-segnala">
-              <p className="m-0 text-[13px] text-muted">{t("ondata2.b.crea.segnala.testo")}</p>
+              <p className="m-0 text-[13px] text-muted">{t("keyboard.createKinds.segnala.testo")}</p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -325,10 +325,10 @@ export function CreateDialog({
                     navigate({ to: "/rischi", search: { tab: "rischi", segnala: true } as never });
                   }}
                 >
-                  {t("ondata2.b.crea.segnala.apri")}
+                  {t("keyboard.createKinds.segnala.apri")}
                 </button>
                 <button type="button" className="btn" onClick={onClose}>
-                  {t("tastiera.create.cancel")}
+                  {t("keyboard.create.cancel")}
                 </button>
               </div>
             </div>
@@ -337,10 +337,10 @@ export function CreateDialog({
             <label className="flex flex-col gap-1">
               <span className="label">
                 {isWork
-                  ? t("tastiera.create.space")
+                  ? t("keyboard.create.space")
                   : current === "test_case"
-                    ? t("ondata2.b.crea.spazioTest")
-                    : t("tastiera.create.docSpace")}
+                    ? t("keyboard.createKinds.spazioTest")
+                    : t("keyboard.create.docSpace")}
               </span>
               <Select value={spaceKey} onChange={(e) => setSpace(e.target.value)}>
                 {spaceList.map((s) => (
@@ -353,7 +353,7 @@ export function CreateDialog({
           )}
           {!report && (
             <label className="flex flex-col gap-1">
-              <span className="label">{t("tastiera.create.name")}</span>
+              <span className="label">{t("keyboard.create.name")}</span>
               <input
                 ref={titleRef}
                 className="field"
@@ -366,7 +366,7 @@ export function CreateDialog({
           )}
           {!report && hasDescription && (
             <label className="flex flex-col gap-1">
-              <span className="label">{t("tastiera.create.description")}</span>
+              <span className="label">{t("keyboard.create.description")}</span>
               <textarea
                 className="field min-h-20"
                 value={description}
@@ -384,13 +384,13 @@ export function CreateDialog({
           <ErrorNote error={create.error} />
           <div className={`flex items-center gap-2 ${report ? "hidden" : ""}`}>
             <button className="btn btn-primary" disabled={!canSubmit || create.isPending}>
-              {create.isPending ? t("tastiera.create.creating") : t("tastiera.create.submit")}
+              {create.isPending ? t("keyboard.create.creating") : t("keyboard.create.submit")}
             </button>
             <button type="button" className="btn" onClick={onClose}>
-              {t("tastiera.create.cancel")}
+              {t("keyboard.create.cancel")}
             </button>
             <span className="ml-auto hidden font-mono text-[11.5px] text-muted md:inline">
-              {t("tastiera.create.hint")}
+              {t("keyboard.create.hint")}
             </span>
           </div>
         </form>
@@ -417,7 +417,7 @@ export async function copyLink(key: string): Promise<boolean> {
     await navigator.clipboard.writeText(linkOf(key));
     return true;
   } catch {
-    window.prompt(tr("tastiera.copyPrompt"), linkOf(key));
+    window.prompt(tr("keyboard.copyPrompt"), linkOf(key));
     return false;
   }
 }
@@ -436,16 +436,16 @@ export async function assignToMe(key: string, ctx: Pick<ItemContext, "me" | "qc"
     ? names.some((n) => n.key === detail.element.type && n.module === "work" && n.key !== "sprint")
     : ["epic", "story", "task", "bug"].includes(detail.element.type);
   if (!memberId || !isWork) {
-    ctx.notify(tr("tastiera.assignNo", { key }));
+    ctx.notify(tr("keyboard.assignNo", { key }));
     return false;
   }
   if (mine) {
-    ctx.notify(tr("tastiera.assignAlready", { key }));
+    ctx.notify(tr("keyboard.assignAlready", { key }));
     return true;
   }
   await workApi.assign(key, memberId);
   ctx.qc.invalidateQueries();
-  ctx.notify(tr("tastiera.assigned", { key }));
+  ctx.notify(tr("keyboard.assigned", { key }));
   return true;
 }
 
@@ -459,11 +459,11 @@ export async function runItemAction(action: Exclude<ItemAction, "phase">, key: s
         const w = await collab.watch(key);
         const next = await collab.setWatch(key, !w.following);
         ctx.qc.setQueryData(["watch", key], next);
-        ctx.notify(tr(next.following ? "tastiera.following" : "tastiera.unfollowed", { key }));
+        ctx.notify(tr(next.following ? "keyboard.following" : "keyboard.unfollowed", { key }));
         break;
       }
       case "copy":
-        if (await copyLink(key)) ctx.notify(tr("tastiera.linkCopied", { key }));
+        if (await copyLink(key)) ctx.notify(tr("keyboard.linkCopied", { key }));
         break;
       case "comment": {
         ctx.navigate(`/e/${encodeURIComponent(key)}`, "commenti");

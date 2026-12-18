@@ -4,7 +4,7 @@ Quarta ondata della [configurazione delegata](configurazione-delegata.md). Guida
 
 ## Etichette
 
-Ogni azione scritta nel registro (`audit.Append`, `Action`) ha una frase in italiano e una in inglese: chiave `configurazione.audit.action.<azione>`, nei file `web/src/i18n/{it,en}/configurazione-registro-*.ts` (l'area i18n è `configurazione`; l'indice lo genera `scripts/gen-i18n.mjs`, una nuova area non richiede altro che il file). Sono frasi brevi al participio: «Politica di approvazione modificata», non «Modifica politica». Le etichette vecchie (persone, ruoli, gruppi, webhook, token) stanno in `configurazione.ts`.
+Ogni azione scritta nel registro (`audit.Append`, `Action`) ha una frase in italiano e una in inglese: chiave `settings.audit.action.<azione>`, nei file `web/src/i18n/{it,en}/settings-log-*.ts` (l'area i18n è `configurazione`; l'indice lo genera `scripts/gen-i18n.mjs`, una nuova area non richiede altro che il file). Sono frasi brevi al participio: «Politica di approvazione modificata», non «Modifica politica». Le etichette vecchie (persone, ruoli, gruppi, webhook, token) stanno in `settings.ts`.
 
 In `web/src/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul codice; `areaLabel(area)` e `AUDIT_AREAS` per il selettore. `AuditLog.tsx` e `LatestChanges.tsx` usano solo queste.
 
@@ -21,7 +21,7 @@ Non trova le azioni composte a runtime (`"plan.claim." + esito`): sono elencate 
 ### Come aggiungere un'azione nuova
 
 1. Scrivi l'azione nel codice, `dominio.oggetto.verbo`.
-2. Aggiungi `"configurazione.audit.action.<azione>"` in un `it/configurazione-registro-*.ts` e in `en/…` con lo stesso nome file.
+2. Aggiungi `"configurazione.audit.action.<azione>"` in un `it/settings-log-*.ts` e in `en/…` con lo stesso nome file.
 3. Se il primo pezzo (`dominio`) non è in `prefissiArea` (`internal/platform/audit/area.go`), aggiungilo all'area giusta: `TestOgniAzioneHaUnArea` lo chiede.
 4. `go test ./internal/platform/audit/`.
 

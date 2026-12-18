@@ -5,7 +5,7 @@ arrivare a una configurazione semplice. Il modello `persona_sola` di «Inizia da
 passo, in **una transazione**, ed è **idempotente**: riapplicarlo non duplica team, tipi o versioni dei processi.
 
 Codice: `internal/api/setup_person.go` (il passo) e `internal/api/setup_models.go` (catalogo, anteprima,
-applicazione). Interfaccia: `web/src/pages/Setup.tsx`. Testi: `web/src/i18n/{it,en}/configurazione-persona.ts`.
+applicazione). Interfaccia: `web/src/pages/Setup.tsx`. Testi: `web/src/i18n/{it,en}/settings-solo-model.ts`.
 Nessuna migrazione.
 
 ## Cosa fa

@@ -6,9 +6,9 @@ import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
 const TABS: [string, Key, string][] = [
-  ["/tempo", "lavoro.tempoui.timesheet", "timesheet"],
-  ["/tempo/report", "lavoro.tempoui.report", "report"],
-  ["/tempo/team", "lavoro.tempoui.team", "team"],
+  ["/tempo", "work.tempoui.timesheet", "timesheet"],
+  ["/tempo/report", "work.tempoui.report", "report"],
+  ["/tempo/team", "work.tempoui.team", "team"],
 ];
 
 /** Schede del tempo: unica navigazione tra Timesheet, Report e Team; il contatore dice che cosa conta. */
@@ -17,7 +17,7 @@ export function TempoTabs({ active }: { active: "timesheet" | "report" | "team" 
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 60_000 });
   const toApprove = pending.data?.items.length ?? 0;
   return (
-    <nav aria-label={t("lavoro.tempoui.nav")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
+    <nav aria-label={t("work.tempoui.nav")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
       {TABS.map(([to, label, key]) => (
         <Link
           key={to}
@@ -28,7 +28,7 @@ export function TempoTabs({ active }: { active: "timesheet" | "report" | "team" 
           {t(label)}
           {key === "timesheet" && toApprove > 0 && (
             <span className="border border-flag px-1.5 text-[11.5px] font-semibold text-flag tabular">
-              {t("lavoro.tempoui.toApprove", { count: toApprove })}
+              {t("work.tempoui.toApprove", { count: toApprove })}
             </span>
           )}
         </Link>

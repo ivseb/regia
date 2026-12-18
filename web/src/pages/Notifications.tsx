@@ -18,45 +18,45 @@ import { dayText } from "../substitutesApi";
 // Notifiche in-app (piano, passo 3): elenco per giorno, lettura, preferenze.
 
 export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = {
-  mention: { label: "lavoro.notifications.kind.mention.label", hint: "lavoro.notifications.kind.mention.hint" },
-  comment: { label: "lavoro.notifications.kind.comment.label", hint: "lavoro.notifications.kind.comment.hint" },
-  role: { label: "lavoro.notifications.kind.role.label", hint: "lavoro.notifications.kind.role.hint" },
-  phase: { label: "lavoro.notifications.kind.phase.label", hint: "lavoro.notifications.kind.phase.hint" },
-  approval: { label: "lavoro.notifications.kind.approval.label", hint: "lavoro.notifications.kind.approval.hint" },
-  referent: { label: "lavoro.notifications.kind.referent.label", hint: "lavoro.notifications.kind.referent.hint" },
-  review: { label: "lavoro.notifications.kind.review.label", hint: "lavoro.notifications.kind.review.hint" },
-  sla: { label: "lavoro.notifications.kind.sla.label", hint: "lavoro.notifications.kind.sla.hint" },
-  report: { label: "lavoro.notifications.kind.report.label", hint: "lavoro.notifications.kind.report.hint" },
+  mention: { label: "work.notifications.kind.mention.label", hint: "work.notifications.kind.mention.hint" },
+  comment: { label: "work.notifications.kind.comment.label", hint: "work.notifications.kind.comment.hint" },
+  role: { label: "work.notifications.kind.role.label", hint: "work.notifications.kind.role.hint" },
+  phase: { label: "work.notifications.kind.phase.label", hint: "work.notifications.kind.phase.hint" },
+  approval: { label: "work.notifications.kind.approval.label", hint: "work.notifications.kind.approval.hint" },
+  referent: { label: "work.notifications.kind.referent.label", hint: "work.notifications.kind.referent.hint" },
+  review: { label: "work.notifications.kind.review.label", hint: "work.notifications.kind.review.hint" },
+  sla: { label: "work.notifications.kind.sla.label", hint: "work.notifications.kind.sla.hint" },
+  report: { label: "work.notifications.kind.report.label", hint: "work.notifications.kind.report.hint" },
   requirement: {
-    label: "lavoro.notifications.kind.requirement.label",
-    hint: "lavoro.notifications.kind.requirement.hint",
+    label: "work.notifications.kind.requirement.label",
+    hint: "work.notifications.kind.requirement.hint",
   },
   // Knowledge (piano, passo 19).
-  document: { label: "lavoro.notifications.kind.document.label", hint: "lavoro.notifications.kind.document.hint" },
+  document: { label: "work.notifications.kind.document.label", hint: "work.notifications.kind.document.hint" },
   vulnerability: {
-    label: "lavoro.notifications.kind.vulnerability.label",
-    hint: "lavoro.notifications.kind.vulnerability.hint",
+    label: "work.notifications.kind.vulnerability.label",
+    hint: "work.notifications.kind.vulnerability.hint",
   },
   // Budget: l'etichetta si legge al momento dell'uso, così segue la lingua.
   budget: { label: "budget.notif.label", hint: "budget.notif.hint" },
-  risk: { label: "lavoro.notifications.kind.risk.label", hint: "lavoro.notifications.kind.risk.hint" },
-  timesheet: { label: "lavoro.notifications.kind.timesheet.label", hint: "lavoro.notifications.kind.timesheet.hint" },
-  project: { label: "lavoro.notifications.kind.project.label", hint: "lavoro.notifications.kind.project.hint" },
+  risk: { label: "work.notifications.kind.risk.label", hint: "work.notifications.kind.risk.hint" },
+  timesheet: { label: "work.notifications.kind.timesheet.label", hint: "work.notifications.kind.timesheet.hint" },
+  project: { label: "work.notifications.kind.project.label", hint: "work.notifications.kind.project.hint" },
   ai: { label: "ai.notif.label", hint: "ai.notif.hint" },
   // Automazioni: notifiche delle regole dei processi (docs/sviluppo/automazioni.md).
-  automation: { label: "configurazione.regole.notif.label", hint: "configurazione.regole.notif.hint" },
+  automation: { label: "settings.regole.notif.label", hint: "settings.regole.notif.hint" },
   // Revisione degli accessi (docs/sviluppo/revisione-accessi.md).
-  access: { label: "accessi.notif.label", hint: "accessi.notif.hint" },
+  access: { label: "access.notif.label", hint: "access.notif.hint" },
   // Sostituti per assenza (docs/sviluppo/sostituti.md).
-  delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
+  delegation: { label: "substitutes.notif.label", hint: "substitutes.notif.hint" },
   // Sedute degli organi spostate o annullate (notify/meetings.go).
-  meeting: { label: "rifiniture.seduta.notif.label", hint: "rifiniture.seduta.notif.hint" },
+  meeting: { label: "notifications.meeting.notif.label", hint: "notifications.meeting.notif.hint" },
   // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
-  config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
+  config_change: { label: "settings.quattroOcchi.notif.label", hint: "settings.quattroOcchi.notif.hint" },
   // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
-  org: { label: "configurazione.avvisi.notif.label", hint: "configurazione.avvisi.notif.hint" },
+  org: { label: "settings.avvisi.notif.label", hint: "settings.avvisi.notif.hint" },
   // Azioni d'ufficio di chi amministra (engine/by_admin.go).
-  by_admin: { label: "ufficio.notif.label", hint: "ufficio.notif.hint" },
+  by_admin: { label: "byAdmin.notif.label", hint: "byAdmin.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -81,20 +81,20 @@ function portalPhase(p: Record<string, unknown>): PortalPhase {
   if (p.to_category === "cancelled") return "stopped";
   return "moved";
 }
-const portalPhaseKey = (p: Record<string, unknown>): Key => `ondata2.c.notif.${portalPhase(p)}` as Key;
+const portalPhaseKey = (p: Record<string, unknown>): Key => `notifications.messages.${portalPhase(p)}` as Key;
 const PORTAL_GROUP: Record<PortalPhase, Key> = {
-  back: "ondata2.c.notif.groupBack",
-  approved: "ondata2.c.notif.groupApproved",
-  closed: "ondata2.c.notif.groupClosed",
-  stopped: "ondata2.c.notif.groupStopped",
-  moved: "ondata2.c.notif.groupMoved",
+  back: "notifications.messages.groupBack",
+  approved: "notifications.messages.groupApproved",
+  closed: "notifications.messages.groupClosed",
+  stopped: "notifications.messages.groupStopped",
+  moved: "notifications.messages.groupMoved",
 };
 
 /** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo. */
 function kindText(kind: string, part: "label" | "hint"): string {
   const k = KIND_LABELS[kind as NotificationKind];
   if (k) return tr(k[part]);
-  return lookup(`ondata2.c.notif.kind.${kind}.${part}`) ?? (part === "label" ? kind : "");
+  return lookup(`notifications.messages.kind.${kind}.${part}`) ?? (part === "label" ? kind : "");
 }
 const moneyText = (cents: unknown) => moneyExact(Number(cents) || 0);
 
@@ -148,17 +148,17 @@ export function Describe({ n }: { n: Notification }) {
   ) : n.kind === "approval" && n.payload.title ? (
     <span className="font-semibold">{str(n.payload.title)}</span>
   ) : (
-    t("lavoro.notifications.anItem")
+    t("work.notifications.anItem")
   ); // un trasferimento tra due aree
   const actor = <span className="font-semibold">{n.actor_name}</span>;
   const by = <span className="text-muted"> · {n.actor_name}</span>;
   const p = n.payload;
   const quote = p.quote ? (
-    <span className="text-muted">{t("lavoro.notifications.quote", { quote: str(p.quote) })}</span>
+    <span className="text-muted">{t("work.notifications.quote", { quote: str(p.quote) })}</span>
   ) : null;
-  const when = p.due ? t("lavoro.notifications.byDate", { due: str(p.due) }) : "";
+  const when = p.due ? t("work.notifications.byDate", { due: str(p.due) }) : "";
   const R = (k: string, params?: Params, slots?: Record<string, ReactNode>) => (
-    <Rich k={`lavoro.notifications.${k}` as Key} params={params} slots={{ actor, key, by, quote, ...slots }} />
+    <Rich k={`work.notifications.${k}` as Key} params={params} slots={{ actor, key, by, quote, ...slots }} />
   );
   const ev = str(p.event);
   switch (n.kind) {
@@ -193,24 +193,24 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "by_admin_approved" || ev === "by_admin_rejected" || ev === "by_admin_deferred")
         return (
           <Rich
-            k={`separazione.notif.${ev}`}
+            k={`separation.notif.${ev}`}
             params={{ stage: str(p.stage), reason: str(p.reason) }}
             slots={{ actor, key }}
           />
         );
       if (ev === "ratified" || ev === "not_ratified")
-        return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
+        return <Rich k={`waivers.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
       // L'avviso di firma dice di che cosa si tratta (chiave e titolo), non in che «fase» sta.
-      if (n.title) return <Rich k="portale.notif.firma" params={{ title: n.title }} slots={{ key }} />;
+      if (n.title) return <Rich k="portal.notif.firma" params={{ title: n.title }} slots={{ key }} />;
       if (!n.element_key && p.title)
-        return <Rich k="portale.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
+        return <Rich k="portal.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
       return R("approval", { stage: str(p.stage) });
     case "referent":
-      if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
+      if (ev === "estimate_nudge") return <Rich k="notifications.messages.estimateNudge" slots={{ actor, key }} />;
       if (ev === "doc_nudge")
         return (
           <Rich
-            k="ondata2.c.notif.docNudge"
+            k="notifications.messages.docNudge"
             params={{ document: str(p.document), project: str(p.project) }}
             slots={{ actor }}
           />
@@ -218,28 +218,28 @@ export function Describe({ n }: { n: Notification }) {
       // «Non mi serve più»: il richiedente chiede di chiudere, chi la segue risponde.
       if (ev === "follow_nudge")
         return p.quote ? (
-          <Rich k="portale.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+          <Rich k="portal.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
         ) : (
-          <Rich k="portale.notif.nudgeNoNote" slots={{ actor, key }} />
+          <Rich k="portal.notif.nudgeNoNote" slots={{ actor, key }} />
         );
       if (ev === "close_requested")
         return (
-          <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+          <Rich k="requesterWithdrawal.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
         );
-      if (ev === "close_closed") return <Rich k="ritiroRichiedente.notif.closeClosed" slots={{ actor, key }} />;
+      if (ev === "close_closed") return <Rich k="requesterWithdrawal.notif.closeClosed" slots={{ actor, key }} />;
       if (ev === "close_declined")
         return (
-          <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+          <Rich k="requesterWithdrawal.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
         );
       if (ev === "clarify_asked")
-        return <Rich k="portale.chiarimento.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+        return <Rich k="portal.chiarimento.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "clarify_answered")
-        return <Rich k="portale.chiarimento.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+        return <Rich k="portal.chiarimento.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "return_answered")
         return (
-          <Rich k="portale.chiarimento.notif.returnAnswered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+          <Rich k="portal.chiarimento.notif.returnAnswered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
         );
-      if (ev === "request_corrected") return <Rich k="portale.chiarimento.notif.corrected" slots={{ actor, key }} />;
+      if (ev === "request_corrected") return <Rich k="portal.chiarimento.notif.corrected" slots={{ actor, key }} />;
       return R("referent");
     case "review":
       switch (ev) {
@@ -277,11 +277,11 @@ export function Describe({ n }: { n: Notification }) {
         case "submitted": {
           const rag = str(p.overall);
           const overall =
-            rag === "green" || rag === "amber" || rag === "red" ? t(`lavoro.notifications.rag.${rag}` as Key) : "";
+            rag === "green" || rag === "amber" || rag === "red" ? t(`work.notifications.rag.${rag}` as Key) : "";
           return R("report.submitted", { overall });
         }
         case "update_requested":
-          return <Rich k="ondata.compiti.c.report.notify" slots={{ actor, key, quote }} />;
+          return <Rich k="projects.statusReports.notify" slots={{ actor, key, quote }} />;
       }
       return R("report.plain");
     case "requirement":
@@ -340,7 +340,7 @@ export function Describe({ n }: { n: Notification }) {
         case "privacy_breach_possible":
           return R("risk.privacy_breach_possible", { due: str(p.due) });
         case "privacy_breach_to_assess":
-          return <Rich k="accordatura2.c.privacy.notifToAssess" slots={{ actor, key, by, quote }} />;
+          return <Rich k="privacy.page.notifToAssess" slots={{ actor, key, by, quote }} />;
       }
       return R("risk.plain");
     case "timesheet": {
@@ -383,13 +383,13 @@ export function Describe({ n }: { n: Notification }) {
           });
         // Campagna di demand: apertura, invito e sollecito di una scadenza.
         case "campaign_open":
-          return <Rich k="campagna.notif.open" params={{ campaign: str(p.campaign) }} />;
+          return <Rich k="campaign.notif.open" params={{ campaign: str(p.campaign) }} />;
         case "campaign_invite":
-          return <Rich k="campagna.notif.invite" params={{ campaign: str(p.campaign) }} />;
+          return <Rich k="campaign.notif.invite" params={{ campaign: str(p.campaign) }} />;
         case "campaign_reminder":
           return (
             <Rich
-              k="campagna.notif.reminder"
+              k="campaign.notif.reminder"
               params={{
                 campaign: str(p.campaign),
                 phase: str(p.phase),
@@ -414,12 +414,12 @@ export function Describe({ n }: { n: Notification }) {
         "field_locked",
       ];
       const k = known.includes(e) ? e : params.reason ? "withReason" : "plain";
-      return <Rich k={`ufficio.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
+      return <Rich k={`byAdmin.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
     }
     case "config_change": {
       const params = { by: str(p.by), title: str(p.title), note: str(p.note) };
       const k = ["proposed", "approved", "rejected", "superseded", "withdrawn"].includes(ev) ? ev : "plain";
-      return <Rich k={`configurazione.quattroOcchi.notif.${k}` as Key} params={params} />;
+      return <Rich k={`settings.quattroOcchi.notif.${k}` as Key} params={params} />;
     }
     case "delegation": {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
@@ -427,10 +427,10 @@ export function Describe({ n }: { n: Notification }) {
         <Rich
           k={
             ev === "named_by"
-              ? "sostituti.notif.named_by"
+              ? "substitutes.notif.named_by"
               : ev === "revoked"
-                ? "sostituti.notif.revoked"
-                : "sostituti.notif.named"
+                ? "substitutes.notif.revoked"
+                : "substitutes.notif.named"
           }
           params={params}
         />
@@ -449,23 +449,23 @@ export function Describe({ n }: { n: Notification }) {
       // Proposta al comitato e punto aggiunto.
       if (ev === "proposal")
         return (
-          <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />
+          <Rich k="committee.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />
         );
-      if (ev === "proposal_added") return <Rich k="comitato.notif.proposalAdded" params={params} slots={{ key }} />;
+      if (ev === "proposal_added") return <Rich k="committee.notif.proposalAdded" params={params} slots={{ key }} />;
       if (ev === "proposal_withdrawn")
-        return <Rich k="comitato.notif.proposalWithdrawn" params={{ body: str(p.body) }} slots={{ actor, key }} />;
+        return <Rich k="committee.notif.proposalWithdrawn" params={{ body: str(p.body) }} slots={{ actor, key }} />;
       if (ev === "proposal_declined")
-        return <Rich k="comitato.notif.proposalDeclined" params={params} slots={{ key }} />;
+        return <Rich k="committee.notif.proposalDeclined" params={params} slots={{ key }} />;
       if (ev === "agenda_added")
-        return <Rich k="comitato.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
+        return <Rich k="committee.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
       const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";
-      return <Rich k={`rifiniture.seduta.notif.${k}` as Key} params={params} slots={{ actor }} />;
+      return <Rich k={`notifications.meeting.notif.${k}` as Key} params={params} slots={{ actor }} />;
     }
     case "org": {
       const known = ["phase_enter", "created", "approval_opened"].includes(ev);
       return (
         <Rich
-          k={(known ? `configurazione.avvisi.notif.${ev}` : "configurazione.avvisi.notif.plain") as Key}
+          k={(known ? `settings.avvisi.notif.${ev}` : "settings.avvisi.notif.plain") as Key}
           params={{
             stage: str(p.stage),
             process: str(p.process),
@@ -482,7 +482,7 @@ export function Describe({ n }: { n: Notification }) {
         </>
       ) : (
         <>
-          {key} {t("configurazione.regole.notif.vuota", { rule: str(p.rule) })}
+          {key} {t("settings.regole.notif.vuota", { rule: str(p.rule) })}
         </>
       );
     case "ai":
@@ -534,7 +534,7 @@ export function Describe({ n }: { n: Notification }) {
       );
     case "vulnerability": {
       const count = Number(p.count) || 0;
-      const many = t("lavoro.notifications.vuln.count", { count });
+      const many = t("work.notifications.vuln.count", { count });
       switch (ev) {
         case "vuln_due_soon":
           return R("vuln.vuln_due_soon", { many, due: str(p.due) });
@@ -546,7 +546,7 @@ export function Describe({ n }: { n: Notification }) {
         case "vuln_plan_step_late":
           return (
             <Rich
-              k="deroghe.notif.stepLate"
+              k="waivers.notif.stepLate"
               params={{ exception: str(p.exception), step: Number(p.step) || 0, due: str(p.due) }}
               slots={{ key }}
             />
@@ -566,8 +566,8 @@ function dayLabel(iso: string): string {
   const today = new Date();
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((start(today) - start(d)) / 86_400_000);
-  if (diff === 0) return tr("lavoro.notifications.today");
-  if (diff === 1) return tr("lavoro.notifications.yesterday");
+  if (diff === 0) return tr("work.notifications.today");
+  if (diff === 1) return tr("work.notifications.yesterday");
   return fmtDate(d, {
     weekday: "long",
     day: "numeric",
@@ -658,7 +658,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
       <span className={`mt-1.5 size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
       {/* Il testo per i lettori di schermo si aggiunge al nome del link, non lo sostituisce
           (prima si sentiva solo l'etichetta, senza il testo della notifica). */}
-      {unread && <span className="sr-only">{t("lavoro.notifications.unreadSr")}</span>}
+      {unread && <span className="sr-only">{t("work.notifications.unreadSr")}</span>}
       {mod && <ModuleChip module={mod} size="sm" className="mt-0.5 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={unread ? "" : "text-muted"}>
@@ -795,7 +795,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
             hash={where}
             className="touch-44 inline-flex items-center font-semibold text-accent underline md:min-h-0"
           >
-            {t("accordatura.c.attivita.inDaFare")}
+            {t("notifications.activity.inDaFare")}
           </Link>
         </p>
       )}
@@ -878,13 +878,13 @@ function groupByElement(items: Notification[], portal = false): Group[] {
  * passaggio a parole del richiedente: «È tornata da te», «Approvata», «Respinta».
  */
 function groupSummary(g: Group, t: ReturnType<typeof useT>, portal: boolean): string {
-  if (g.bundle) return t("portale.notif.movedMany", { count: g.items.length, to: g.bundle.to });
+  if (g.bundle) return t("portal.notif.movedMany", { count: g.items.length, to: g.bundle.to });
   const phases = g.items.filter((n) => n.kind === "phase");
   if (phases.length > 1 && phases.length === g.items.length) {
     if (portal) return t(PORTAL_GROUP[portalPhase(phases[0].payload)], { to: str(phases[0].payload.to) });
-    return t("dafare.act.phases", { count: phases.length, last: str(phases[0].payload.to) });
+    return t("todo.act.phases", { count: phases.length, last: str(phases[0].payload.to) });
   }
-  return t("dafare.act.group", { count: g.items.length });
+  return t("todo.act.group", { count: g.items.length });
 }
 
 function GroupRow({
@@ -912,7 +912,7 @@ function GroupRow({
             {groupSummary(g, t, portal)}
           </span>
           <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? t("dafare.act.hide") : t("dafare.act.show")}
+            {open ? t("todo.act.hide") : t("todo.act.show")}
           </button>
         </div>
         {open && (
@@ -950,23 +950,23 @@ function GroupRow({
             {!g.items.every((n) => n.kind === "phase") && (
               <>
                 {" · "}
-                {t("portale.notif.last")} <Describe n={g.items[0]} />
+                {t("portal.notif.last")} <Describe n={g.items[0]} />
               </>
             )}
           </span>
           <span className="flex shrink-0 gap-2">
             <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? t("dafare.act.hide") : t("dafare.act.show")}
+              {open ? t("todo.act.hide") : t("todo.act.show")}
             </button>
             {canSilence && (
               <button
                 className="btn btn-quiet py-1 text-[12.5px]"
                 aria-label={
-                  silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })
+                  silenced ? t("todo.act.unsilenceAria", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
                 }
                 onClick={() => onSilence(g, !silenced)}
               >
-                {silenced ? t("dafare.act.unsilence") : t("dafare.act.silence")}
+                {silenced ? t("todo.act.unsilence") : t("todo.act.silence")}
               </button>
             )}
           </span>
@@ -984,17 +984,17 @@ function GroupRow({
           <button
             className="btn btn-quiet py-1 text-[12.5px]"
             aria-label={
-              silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })
+              silenced ? t("todo.act.unsilenceAria", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
             }
             onClick={() => onSilence(g, !silenced)}
           >
-            {silenced ? t("dafare.act.unsilence") : t("dafare.act.silence")}
+            {silenced ? t("todo.act.unsilence") : t("todo.act.silence")}
           </button>
-          {silenced && <span className="text-[12px] text-muted">{t("dafare.act.silencedHint")}</span>}
+          {silenced && <span className="text-[12px] text-muted">{t("todo.act.silencedHint")}</span>}
         </div>
       )}
       {!single && silenced && (
-        <p className="m-0 px-4 pb-2 text-[12px] text-muted md:px-7">{t("dafare.act.silencedHint")}</p>
+        <p className="m-0 px-4 pb-2 text-[12px] text-muted md:px-7">{t("todo.act.silencedHint")}</p>
       )}
     </li>
   );
@@ -1039,19 +1039,19 @@ export function Notifications() {
   return (
     <InTodo.Provider value={inTodo}>
       <PageHeader
-        aiuto={portal ? t("ondata2.c.notif.portalIntro") : t("accordatura.c.attivita.intro")}
-        path={portal ? t("shell.portal.name") : t("dafare.act.path")}
-        title={portal ? t("ondata2.c.notif.portalTitle") : t("dafare.nav.activity")}
+        aiuto={portal ? t("notifications.messages.portalIntro") : t("notifications.activity.intro")}
+        path={portal ? t("shell.portal.name") : t("todo.act.path")}
+        title={portal ? t("notifications.messages.portalTitle") : t("todo.nav.activity")}
         actions={
           <>
             {/* Chi ha solo il portale non ha «Da fare»: torna alle sue richieste. */}
             {portal ? (
               <Link to="/portale" className="btn no-underline">
-                {t("ondata2.c.notif.portalBack")}
+                {t("notifications.messages.portalBack")}
               </Link>
             ) : (
               <Link to="/da-fare" className="btn no-underline">
-                {t("dafare.act.todo")}
+                {t("todo.act.todo")}
               </Link>
             )}
             <button
@@ -1059,14 +1059,14 @@ export function Notifications() {
               disabled={readAll.isPending || !count.data?.unread}
               onClick={() => readAll.mutate()}
             >
-              {t("lavoro.notifications.markAll")}
+              {t("work.notifications.markAll")}
             </button>
           </>
         }
       />
       <div
         role="tablist"
-        aria-label={t("lavoro.notifications.filter")}
+        aria-label={t("work.notifications.filter")}
         className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7"
       >
         {[false, true].map((u) => (
@@ -1077,7 +1077,7 @@ export function Notifications() {
             className={`pb-2.5 ${unreadOnly === u ? "border-b-2 border-fg font-semibold" : "text-muted hover:text-fg"}`}
             onClick={() => setUnreadOnly(u)}
           >
-            {u ? t("lavoro.notifications.tabUnread") : t("lavoro.notifications.tabAll")}
+            {u ? t("work.notifications.tabUnread") : t("work.notifications.tabAll")}
             {u && !!count.data?.unread && (
               <span className="ml-1.5 font-mono text-[11.5px] tabular">
                 {count.data.unread >= 100 ? "99+" : count.data.unread}
@@ -1105,13 +1105,13 @@ export function Notifications() {
       ))}
       {list.data && items.length === 0 && (
         <p className="px-4 py-8 text-muted md:px-7">
-          {unreadOnly ? t("lavoro.notifications.emptyUnread") : t("lavoro.notifications.empty")}
+          {unreadOnly ? t("work.notifications.emptyUnread") : t("work.notifications.empty")}
         </p>
       )}
       {list.hasNextPage && (
         <div className="px-4 md:px-7">
           <button className="btn my-4" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-            {list.isFetchingNextPage ? t("lavoro.notifications.loading") : t("lavoro.notifications.more")}
+            {list.isFetchingNextPage ? t("work.notifications.loading") : t("work.notifications.more")}
           </button>
         </div>
       )}
@@ -1136,24 +1136,24 @@ function Preferences() {
   return (
     <section
       className="mt-6 flex max-w-3xl flex-col gap-2 px-4 pb-10 md:px-7"
-      aria-label={t("lavoro.notifications.prefsAria")}
+      aria-label={t("work.notifications.prefsAria")}
     >
-      <SectionTitle>{t("lavoro.notifications.prefs")}</SectionTitle>
+      <SectionTitle>{t("work.notifications.prefs")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.notifications.prefsIntro")}
-        {!data.email_available && t("lavoro.notifications.noEmail")}
+        {t("work.notifications.prefsIntro")}
+        {!data.email_available && t("work.notifications.noEmail")}
       </p>
       <table className="w-full border-collapse">
         <thead>
           <tr className="label h-8 text-left">
             <th scope="col" className="border-b border-rule pr-3">
-              {t("lavoro.notifications.colEvent")}
+              {t("work.notifications.colEvent")}
             </th>
             <th scope="col" className="w-16 border-b border-rule text-center">
-              {t("lavoro.notifications.colInApp")}
+              {t("work.notifications.colInApp")}
             </th>
             <th scope="col" className="w-16 border-b border-rule text-center">
-              {t("lavoro.notifications.colEmail")}
+              {t("work.notifications.colEmail")}
             </th>
           </tr>
         </thead>
@@ -1167,21 +1167,19 @@ function Preferences() {
                   <span className="block text-[12px] text-muted">{kindText(k.kind, "hint")}</span>
                   {k.mandatory && (
                     <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">
-                      {t("configurazione.avvisi.notif.mandatory")}
+                      {t("settings.avvisi.notif.mandatory")}
                     </span>
                   )}
                 </td>
                 <td className="text-center">
                   {k.mandatory ? (
-                    <span className="text-[12px] font-semibold text-muted">
-                      {t("configurazione.avvisi.notif.always")}
-                    </span>
+                    <span className="text-[12px] font-semibold text-muted">{t("settings.avvisi.notif.always")}</span>
                   ) : (
                     <label className="inline-flex items-center justify-center max-md:size-11">
                       <input
                         type="checkbox"
                         className="size-4 max-md:size-5 accent-[var(--accent)]"
-                        aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
+                        aria-label={t("work.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
                         checked={k.in_app}
                         onChange={() => toggle(k.kind, "in_app")}
                       />
@@ -1193,7 +1191,7 @@ function Preferences() {
                     <input
                       type="checkbox"
                       className="size-4 max-md:size-5 accent-[var(--accent)]"
-                      aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
+                      aria-label={t("work.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
                       checked={k.email && data.email_available}
                       disabled={!data.email_available}
                       onChange={() => toggle(k.kind, "email")}

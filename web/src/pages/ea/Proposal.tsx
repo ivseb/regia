@@ -37,10 +37,10 @@ export function RecordPanel({
     <div className="flex flex-col gap-2 text-[13px]">
       <details className="rounded border border-hair px-3 py-2">
         <summary className="cursor-pointer font-semibold">
-          {t("altro.regia.versions")} · v{d.version}
+          {t("ea.proposal.versions")} · v{d.version}
         </summary>
-        <p className="my-2 text-muted">{t("altro.regia.versionHelp")}</p>
-        {!d.revisions?.length && <span>{t("altro.regia.noHistory")}</span>}
+        <p className="my-2 text-muted">{t("ea.proposal.versionHelp")}</p>
+        {!d.revisions?.length && <span>{t("ea.proposal.noHistory")}</span>}
         <div className="max-h-60 overflow-y-auto">
           {d.revisions?.map((r) => (
             <div key={r.version} className="border-t border-hair py-2">
@@ -55,10 +55,10 @@ export function RecordPanel({
                   className="text-accent underline"
                   disabled={blocked}
                   onClick={() =>
-                    confirm(t("altro.regia.restoreHelp")) && action.mutate({ action: "restore", revision: r.version })
+                    confirm(t("ea.proposal.restoreHelp")) && action.mutate({ action: "restore", revision: r.version })
                   }
                 >
-                  {t("altro.regia.restore")}
+                  {t("ea.proposal.restore")}
                 </button>
               )}
             </div>
@@ -67,7 +67,7 @@ export function RecordPanel({
       </details>
       <details className="rounded border border-hair px-3 py-2" open={!!d.refs?.length}>
         <summary className="cursor-pointer font-semibold">
-          {t("altro.regia.related")} · {d.refs?.length ?? 0}
+          {t("ea.proposal.related")} · {d.refs?.length ?? 0}
         </summary>
         {d.refs?.map((r) => (
           <div key={r.key} className="mt-2">
@@ -81,7 +81,7 @@ export function RecordPanel({
                 disabled={blocked}
                 onClick={() => action.mutate({ action: "unlink", ref: r.key })}
               >
-                {t("altro.regia.removeRef")}
+                {t("ea.proposal.removeRef")}
               </button>
             )}
           </div>
@@ -95,7 +95,7 @@ export function RecordPanel({
             }}
           >
             <label className="flex flex-col gap-1">
-              {t("altro.regia.refKey")}
+              {t("ea.proposal.refKey")}
               <input
                 required
                 className="field"
@@ -105,12 +105,12 @@ export function RecordPanel({
               />
             </label>
             <button className="btn mt-2" disabled={blocked}>
-              {t("altro.regia.link")}
+              {t("ea.proposal.link")}
             </button>
           </form>
         )}
       </details>
-      {dirty && <span className="text-muted">{t("altro.regia.saveFirst")}</span>}
+      {dirty && <span className="text-muted">{t("ea.proposal.saveFirst")}</span>}
       <ErrorNote error={action.error} />
     </div>
   );
@@ -127,7 +127,7 @@ export function RelatedDiagrams({ refKey, via }: { refKey: string; via?: boolean
   if (!q.data?.items?.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[13px]">
-      <b>{via ? t("altro.regia.viaRelease") + " · " + refKey : t("altro.regia.views")}</b>
+      <b>{via ? t("ea.proposal.viaRelease") + " · " + refKey : t("ea.proposal.views")}</b>
       {q.data.items.map((d) => (
         <Link className="text-accent underline" to="/architettura/diagrammi/$id" params={{ id: d.id }} key={d.id}>
           {d.name} · v{d.version}
@@ -197,11 +197,11 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
   ));
   const dirtyOrBusy = dirty || action.isPending;
   const locations = {
-    application: t("altro.regia.app"),
-    service: t("altro.regia.service"),
-    database: t("altro.regia.db"),
-    process: t("altro.regia.process"),
-    actor: t("altro.regia.role"),
+    application: t("ea.proposal.app"),
+    service: t("ea.proposal.service"),
+    database: t("ea.diagramModes.db"),
+    process: t("ea.proposal.process"),
+    actor: t("ea.proposal.role"),
   };
   const allowed =
     l.nodes.some((n) => n.id === from) &&
@@ -214,7 +214,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
     <section className="flex min-w-0 flex-col gap-2 text-[13px] [overflow-wrap:anywhere]">
       {mode === "draft" && edit ? (
         <>
-          <b>{t("altro.regia.newShape")}</b>
+          <b>{t("ea.proposal.newShape")}</b>
           <form
             className="flex flex-col gap-2"
             onSubmit={(e) => {
@@ -232,7 +232,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             }}
           >
             <label>
-              {t("altro.regia.shape")}
+              {t("ea.proposal.shape")}
               <Select className="field w-full" value={shape} onChange={(e) => setShape(e.target.value)}>
                 {Object.entries(locations).map(([v, n]) => (
                   <option key={v} value={v}>
@@ -243,8 +243,8 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             </label>
             <input
               className="field"
-              aria-label={t("altro.regia.nodeName")}
-              placeholder={t("altro.regia.nodeName")}
+              aria-label={t("ea.proposal.nodeName")}
+              placeholder={t("ea.proposal.nodeName")}
               required
               maxLength={54}
               value={title}
@@ -252,20 +252,20 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             />
             <input
               className="field"
-              placeholder={t("altro.regia.group")}
-              aria-label={t("altro.regia.group")}
+              placeholder={t("ea.proposal.group")}
+              aria-label={t("ea.proposal.group")}
               maxLength={24}
               value={group}
               onChange={(e) => setGroup(e.target.value)}
             />
             <button className="btn" type="submit">
-              {t("altro.regia.insert")}
+              {t("ea.proposal.insert")}
             </button>
           </form>
           {sel && (
             <div className="grid gap-1 rounded border border-hair p-2">
               <label>
-                {t("altro.regia.editShape")}
+                {t("ea.proposal.editShape")}
                 <input
                   className="field w-full"
                   value={sel.title}
@@ -279,7 +279,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 />
               </label>
               <label>
-                {t("altro.regia.group")}
+                {t("ea.proposal.group")}
                 <input
                   className="field w-full"
                   value={sel.group ?? ""}
@@ -299,11 +299,11 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                   select(null);
                 }}
               >
-                {t("altro.regia.removeShape")}
+                {t("ea.proposal.removeShape")}
               </button>
             </div>
           )}
-          <b>{t("altro.regia.connect")}</b>
+          <b>{t("ea.proposal.connect")}</b>
           <form
             className="grid gap-2"
             onSubmit={(e) => {
@@ -314,50 +314,50 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             }}
           >
             <Select
-              aria-label={t("altro.regia.from")}
+              aria-label={t("ea.proposal.from")}
               className="field"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             >
-              <option value="">{t("altro.regia.from")}</option>
+              <option value="">{t("ea.proposal.from")}</option>
               {names}
             </Select>
             <input
               className="field"
               maxLength={62}
-              aria-label={t("altro.regia.verb")}
-              placeholder={t("altro.regia.verbHint")}
+              aria-label={t("ea.proposal.verb")}
+              placeholder={t("ea.proposal.verbHint")}
               value={verb}
               onChange={(e) => setVerb(e.target.value)}
             />
             <Select
-              aria-label={t("altro.regia.to")}
+              aria-label={t("ea.proposal.to")}
               className="field"
               value={to}
               onChange={(e) => setTo(e.target.value)}
             >
-              <option value="">{t("altro.regia.to")}</option>
+              <option value="">{t("ea.proposal.to")}</option>
               {names}
             </Select>
             <button className="btn" type="submit" disabled={!allowed}>
-              {t("altro.regia.arrow")}
+              {t("ea.proposal.arrow")}
             </button>
           </form>
           {selected && l.nodes.some((n) => n.id === selected) && (
             <div className="flex gap-2">
               <button className="text-accent underline" onClick={() => setFrom(selected)}>
-                {t("altro.regia.start")}
+                {t("ea.proposal.start")}
               </button>
               <button className="text-accent underline" onClick={() => setTo(selected)}>
-                {t("altro.regia.end")}
+                {t("ea.proposal.end")}
               </button>
             </div>
           )}
         </>
       ) : null}
-      <b>{t("altro.regia.delta")}</b>
+      <b>{t("ea.proposal.delta")}</b>
       <p className="m-0 text-muted">
-        {t("altro.regia.newNodes")} <strong>{proposals.length}</strong> · {t("altro.regia.newEdges")}{" "}
+        {t("ea.proposal.newNodes")} <strong>{proposals.length}</strong> · {t("ea.proposal.newEdges")}{" "}
         <strong>{edges.length}</strong>
       </p>
       {proposals.map((n) => (
@@ -375,7 +375,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
       ))}
       {mode === "compare" && edit && (
         <>
-          <p className="m-0 text-muted">{t("altro.regia.selectNew")}</p>
+          <p className="m-0 text-muted">{t("ea.proposal.selectNew")}</p>
           {sel?.shape === "application" && (
             <div className="flex flex-col gap-2 rounded border border-rule p-2">
               <b>{sel.title}</b>
@@ -383,9 +383,9 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 className="field"
                 value={match}
                 onChange={(e) => setMatch(e.target.value)}
-                aria-label={t("altro.regia.exists")}
+                aria-label={t("ea.proposal.exists")}
               >
-                <option value="">{t("altro.regia.exists")}</option>
+                <option value="">{t("ea.proposal.exists")}</option>
                 {[...nodeData.values()]
                   .filter((n) => n.type === "application" && !l.nodes.some((x) => x.id === n.id))
                   .map((n) => (
@@ -399,12 +399,12 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 className="btn"
                 onClick={() => action.mutate({ action: "match", node: sel.id, ref: match })}
               >
-                {t("altro.regia.match")}
+                {t("ea.proposal.match")}
               </button>
               <input
                 className="field"
-                aria-label={t("altro.regia.code")}
-                placeholder={t("altro.regia.code")}
+                aria-label={t("ea.proposal.code")}
+                placeholder={t("ea.proposal.code")}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
               />
@@ -412,11 +412,11 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 disabled={!code.trim() || dirtyOrBusy || !!match}
                 className="btn"
                 onClick={() =>
-                  confirm(t("altro.regia.confirmApp") + " " + sel.title + " · " + code) &&
+                  confirm(t("ea.proposal.confirmApp") + " " + sel.title + " · " + code) &&
                   action.mutate({ action: "application", node: sel.id, code })
                 }
               >
-                {t("altro.regia.create")}
+                {t("ea.proposal.create")}
               </button>
             </div>
           )}
@@ -424,10 +424,10 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             <Select
               className="field"
               value={rel}
-              aria-label={t("altro.regia.rel")}
+              aria-label={t("ea.proposal.rel")}
               onChange={(e) => setRel(e.target.value)}
             >
-              <option value="">{t("altro.regia.rel")}</option>
+              <option value="">{t("ea.proposal.rel")}</option>
               {types.data?.items
                 .filter((t) => !t.archived && t.category === "dependency")
                 .map((t) => (
@@ -448,7 +448,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 className="ml-1 text-danger underline"
                 onClick={() => update((x) => ({ ...x, proposals: edges.filter((_, k) => k !== i) }))}
               >
-                {t("altro.regia.removeArrow")}
+                {t("ea.proposal.removeArrow")}
               </button>
             ) : nodeData.has(e.source) && nodeData.has(e.target) ? (
               <button
@@ -456,7 +456,7 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                 className="block text-accent underline"
                 onClick={() =>
                   confirm(
-                    t("altro.regia.confirmRel") +
+                    t("ea.proposal.confirmRel") +
                       " " +
                       name(e.source) +
                       " → " +
@@ -466,10 +466,10 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                   ) && action.mutate({ action: "relation", edge: e, relation: rel })
                 }
               >
-                {t("altro.regia.publish")}
+                {t("ea.proposal.publish")}
               </button>
             ) : (
-              <p className="m-0 text-muted">{t("altro.regia.needBoth")}</p>
+              <p className="m-0 text-muted">{t("ea.proposal.needBoth")}</p>
             ))}
         </div>
       ))}

@@ -17,7 +17,7 @@ export function CercaAggiornamenti({ servizio, nome }: { servizio: string; nome?
   return (
     <AzioneRenovate
       target={{ kind: "renovate", service: servizio }}
-      etichetta={tr("vulnerabilita.rnv.azione.cerca")}
+      etichetta={tr("vulnerabilities.rnv.azione.cerca")}
       prova="cerca-aggiornamenti"
       nome={nome}
     />
@@ -30,7 +30,7 @@ export function ChiediProposta({ aggiornamento }: { aggiornamento: { id: string;
   return (
     <AzioneRenovate
       target={{ kind: "renovate", update: aggiornamento.id }}
-      etichetta={tr("vulnerabilita.rnv.azione.proposta")}
+      etichetta={tr("vulnerabilities.rnv.azione.proposta")}
       prova="chiedi-proposta"
       zittoSenzaAzione
     />
@@ -82,12 +82,12 @@ function AzioneRenovate({
           </button>
           {m.data?.deduplicated && (
             <span role="status" className="text-[12.5px]">
-              {tr("vulnerabilita.op.esito.gia", { code: m.data.code })}
+              {tr("vulnerabilities.op.esito.gia", { code: m.data.code })}
             </span>
           )}
           {m.data && !m.data.deduplicated && (
             <span role="status" className="text-[12.5px]">
-              {tr("vulnerabilita.op.esito.avviata", { code: m.data.code })}
+              {tr("vulnerabilities.op.esito.avviata", { code: m.data.code })}
             </span>
           )}
         </span>
@@ -97,10 +97,10 @@ function AzioneRenovate({
           className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted"
           data-testid={`${prova}-spento`}
         >
-          {p.reason === "none" ? tr("vulnerabilita.rnv.azione.non_configurata") : SPENTO[p.reason]}
+          {p.reason === "none" ? tr("vulnerabilities.rnv.azione.non_configurata") : SPENTO[p.reason]}
           {p.reason === "none" || p.reason === "unapproved" || p.reason === "blocked" || p.reason === "read_only" ? (
             <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">
-              {tr("rimedi.op.sblocca.azioni")}
+              {tr("remedies.op.sblocca.azioni")}
             </Link>
           ) : (
             <SbloccaCon reason={p.reason} />

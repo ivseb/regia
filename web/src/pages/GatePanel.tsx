@@ -155,7 +155,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
           number={d.change}
           request={null}
           canLink
-          emptyText={t("ondata.rilasci.gate.change_senza_richiesta", { numero: d.change })}
+          emptyText={t("releases.manage.gate.change_senza_richiesta", { numero: d.change })}
           className="text-[12.5px]"
         />
       )}
@@ -170,12 +170,12 @@ function ChangeFix({ d }: { d: DecisionView }) {
           }}
           className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
         >
-          {t("ondata.rilasci.gate.pianifica")}
+          {t("releases.manage.gate.pianifica")}
         </Link>
       )}
       {d.release_id && (
         <Link to="/rilasci/$id" params={{ id: d.release_id }} className="self-start text-[12.5px]">
-          {t("ondata.rilasci.gate.apri_rilascio")}
+          {t("releases.manage.gate.apri_rilascio")}
         </Link>
       )}
     </span>
@@ -320,7 +320,7 @@ export function GatePanel({ refKey }: { refKey: string }) {
       )}
       {p.partial && (
         <p className="m-0 font-semibold" data-testid="gate-parziale">
-          {tr("rilasci.gate.parziale")}
+          {tr("releases.gate.parziale")}
         </p>
       )}
       {p.configured && !p.partial && p.cells.length === 0 && (
@@ -441,7 +441,7 @@ function Cell({ cell }: { cell: GateCell }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="min-w-[88px] font-semibold">
-          {cell.environment ? nomeAmbiente(cell.environment) : tr("rilasci.gate.senzaDestinazione")}
+          {cell.environment ? nomeAmbiente(cell.environment) : tr("releases.gate.senzaDestinazione")}
         </span>
         <span className="text-[12px] text-muted">
           {[
@@ -464,14 +464,14 @@ function Cell({ cell }: { cell: GateCell }) {
       {/* la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
       {cell.no_policy && (
         <p className="m-0 text-[13px]" data-testid="gate-senza-regola">
-          {tr("rilasci.gate.senzaRegola")}
+          {tr("releases.gate.senzaRegola")}
         </p>
       )}
       {cell.installed && (
         <p className="m-0 max-w-3xl text-[13.5px]" data-testid="gate-frase" data-installata="true">
           {cell.recorded ? (
             <>
-              <span className="font-semibold">{tr("rilasci.gate.installata.titolo")}</span>: <Registrata g={cell} />
+              <span className="font-semibold">{tr("releases.gate.installata.titolo")}</span>: <Registrata g={cell} />
             </>
           ) : (
             tr("gate.pannello.installataSenza", { env: nomeAmbiente(cell.environment) })

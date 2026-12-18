@@ -349,7 +349,8 @@ export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => voi
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!blocca() || current.pathname === next.pathname) return false;
-      if (!confermaUscita(next.pathname + JSON.stringify(next.search ?? {}), tr("interazioni.nonSalvate"))) return true;
+      if (!confermaUscita(next.pathname + JSON.stringify(next.search ?? {}), tr("interactions.nonSalvate")))
+        return true;
       stato.current.onLeave?.();
       return false;
     },

@@ -42,45 +42,45 @@ import { fmtNumber } from "../i18n/format";
 export type AlmTab = "integrazioni" | "unita" | "testset" | "sincronizzazioni";
 export const ALM_TABS: AlmTab[] = ["integrazioni", "unita", "testset", "sincronizzazioni"];
 const TAB_LABELS: Record<AlmTab, Key> = {
-  integrazioni: "altro.alm.tab.integrazioni",
-  unita: "altro.alm.tab.unita",
-  testset: "altro.alm.tab.testset",
-  sincronizzazioni: "altro.alm.tab.sincronizzazioni",
+  integrazioni: "alm.tab.integrazioni",
+  unita: "alm.tab.unita",
+  testset: "alm.tab.testset",
+  sincronizzazioni: "alm.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/configurazione/integrazioni/alm";
 const TITLE = "ALM / Quality Center"; // i18n-ok: nome del prodotto
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  running: { label: "altro.alm.sync.running", tone: "muted" },
-  ok: { label: "altro.alm.sync.ok", tone: "ok" },
-  partial: { label: "altro.alm.sync.partial", tone: "flag" },
-  error: { label: "altro.alm.sync.error", tone: "danger" },
-  rate_limited: { label: "altro.alm.sync.rate_limited", tone: "flag" },
+  running: { label: "alm.sync.running", tone: "muted" },
+  ok: { label: "alm.sync.ok", tone: "ok" },
+  partial: { label: "alm.sync.partial", tone: "flag" },
+  error: { label: "alm.sync.error", tone: "danger" },
+  rate_limited: { label: "alm.sync.rate_limited", tone: "flag" },
 };
 const TRIGGER: Record<string, Key> = {
-  schedule: "altro.alm.trigger.schedule",
-  manual: "altro.alm.trigger.manual",
+  schedule: "alm.trigger.schedule",
+  manual: "alm.trigger.manual",
 };
 const CHANGE_SOURCES: { key: ALMChangeSource; label: Key }[] = [
-  { key: "test_set_field", label: "altro.alm.changeSource.test_set_field" },
-  { key: "test_set_name", label: "altro.alm.changeSource.test_set_name" },
-  { key: "cycle_field", label: "altro.alm.changeSource.cycle_field" },
-  { key: "release_field", label: "altro.alm.changeSource.release_field" },
+  { key: "test_set_field", label: "alm.changeSource.test_set_field" },
+  { key: "test_set_name", label: "alm.changeSource.test_set_name" },
+  { key: "cycle_field", label: "alm.changeSource.cycle_field" },
+  { key: "release_field", label: "alm.changeSource.release_field" },
 ];
 const APP_SOURCES: { key: ALMAppSource; label: Key; help: Key }[] = [
-  { key: "project", label: "altro.alm.appSource.project", help: "altro.alm.appSource.projectHelp" },
-  { key: "folder", label: "altro.alm.appSource.folder", help: "altro.alm.appSource.folderHelp" },
+  { key: "project", label: "alm.appSource.project", help: "alm.appSource.projectHelp" },
+  { key: "folder", label: "alm.appSource.folder", help: "alm.appSource.folderHelp" },
   {
     key: "test_set_field",
-    label: "altro.alm.appSource.test_set_field",
-    help: "altro.alm.appSource.test_set_fieldHelp",
+    label: "alm.appSource.test_set_field",
+    help: "alm.appSource.test_set_fieldHelp",
   },
 ];
 const UNIT_KIND: Record<ALMUnitKind, Key> = {
-  project: "altro.alm.kind.project",
-  folder: "altro.alm.kind.folder",
-  value: "altro.alm.kind.value",
+  project: "alm.kind.project",
+  folder: "alm.kind.folder",
+  value: "alm.kind.value",
 };
 
 type Search = { tab?: AlmTab; sel?: string; integrazione?: string };
@@ -93,8 +93,8 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("altro.alm.path")} title={TITLE} />
-        <p className="px-4 text-muted md:px-7">{t("altro.alm.needAdmin")}</p>
+        <PageHeader path={t("alm.path")} title={TITLE} />
+        <p className="px-4 text-muted md:px-7">{t("alm.needAdmin")}</p>
       </>
     );
   }
@@ -103,12 +103,12 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
   return (
     <>
       <PageHeader
-        path={t("altro.alm.path")}
+        path={t("alm.path")}
         title={TITLE}
         actions={
           tab === "integrazioni" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
-              {t("altro.alm.newIntegration")}
+              {t("alm.newIntegration")}
             </button>
           ) : undefined
         }
@@ -116,7 +116,7 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("altro.alm.sections")}
+          aria-label={t("alm.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {ALM_TABS.map((k) => (
@@ -140,11 +140,11 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
       {tab !== "integrazioni" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
-            k="altro.alm.noIntegrationYet"
+            k="alm.noIntegrationYet"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
-                  {t("altro.alm.tab.integrazioni")}
+                  {t("alm.tab.integrazioni")}
                 </Link>
               ),
             }}
@@ -186,7 +186,7 @@ function IntegrationPicker({
     <div className="flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7">
       {items.length > 1 && (
         <label className="flex max-w-[420px] flex-col gap-1.5">
-          <span className="label">{t("altro.alm.integration")}</span>
+          <span className="label">{t("alm.integration")}</span>
           <Select className="field" value={current.id} onChange={(e) => onPick(e.target.value)}>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
@@ -203,7 +203,7 @@ function IntegrationPicker({
 
 function SyncTag({ status }: { status: SyncStatus | null }) {
   const t = useT();
-  if (!status) return <Tag>{t("altro.alm.neverSynced")}</Tag>;
+  if (!status) return <Tag>{t("alm.neverSynced")}</Tag>;
   const s = SYNC[status] ?? SYNC.error;
   return <Tag tone={s.tone}>{t(s.label)}</Tag>;
 }
@@ -244,7 +244,7 @@ function IntegrationsTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.alm.intro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("alm.intro")}</p>
         <ul className="m-0 flex list-none flex-col p-0">
           {data.items.map((i) => (
             <li key={i.id} className={`border-b border-hair py-2.5 ${i.id === selected ? "bg-sel" : ""}`}>
@@ -254,15 +254,13 @@ function IntegrationsTab({
                 onClick={() => onSelect(i.id)}
               >
                 <span className="font-medium hover:underline">{i.name}</span>
-                {!i.active && <Tag>{t("altro.alm.inactive")}</Tag>}
+                {!i.active && <Tag>{t("alm.inactive")}</Tag>}
                 <SyncTag status={i.sync.last_status} />
-                {i.units.suggested > 0 && (
-                  <Tag tone="accent">{t("altro.alm.toLink", { count: i.units.suggested })}</Tag>
-                )}
+                {i.units.suggested > 0 && <Tag tone="accent">{t("alm.toLink", { count: i.units.suggested })}</Tag>}
                 <span className="ml-auto text-[12px] text-muted">
                   {i.sync.last_finished_at
-                    ? t("altro.alm.lastRead", { when: ago(i.sync.last_finished_at) })
-                    : t("altro.alm.neverRead")}
+                    ? t("alm.lastRead", { when: ago(i.sync.last_finished_at) })
+                    : t("alm.neverRead")}
                 </span>
               </button>
               <span
@@ -272,8 +270,8 @@ function IntegrationsTab({
                 {i.config.base_url} · {i.config.projects.map(projectName).join(", ")}
               </span>
               <span className="block text-[12px] text-muted tabular">
-                {t("altro.alm.summary", { confirmed: i.units.confirmed, total: i.units.total })} ·{" "}
-                {t("altro.alm.recordsLine", {
+                {t("alm.summary", { confirmed: i.units.confirmed, total: i.units.total })} ·{" "}
+                {t("alm.recordsLine", {
                   testSets: i.records.test_sets,
                   linked: i.records.linked,
                   defects: i.records.defects,
@@ -281,19 +279,19 @@ function IntegrationsTab({
               </span>
             </li>
           ))}
-          {data.items.length === 0 && <li className="py-8 text-muted">{t("altro.alm.noIntegrations")}</li>}
+          {data.items.length === 0 && <li className="py-8 text-muted">{t("alm.noIntegrations")}</li>}
         </ul>
         <AccessHelp />
       </div>
       {selected && (
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
-          <SidePanel label={t("altro.alm.panelLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("alm.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
               <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
             ) : it ? (
               <IntegrationPanel key={it.id} it={it} data={data} onDeleted={() => onSelect(undefined)} />
             ) : (
-              <p className="text-muted">{t("altro.alm.notFound")}</p>
+              <p className="text-muted">{t("alm.notFound")}</p>
             )}
           </SidePanel>
         </div>
@@ -306,17 +304,14 @@ function AccessHelp() {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("altro.alm.helpTitle")}</SectionTitle>
+      <SectionTitle>{t("alm.helpTitle")}</SectionTitle>
       <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
-        <li>{t("altro.alm.help1")}</li>
-        <li>{t("altro.alm.help2")}</li>
+        <li>{t("alm.help1")}</li>
+        <li>{t("alm.help2")}</li>
         <li>
-          <Trans
-            k="altro.alm.help3"
-            slots={{ /* i18n-ok: nome del campo di ALM */ field: mono(ALM_DEFAULT_CHANGE_FIELD) }}
-          />
+          <Trans k="alm.help3" slots={{ /* i18n-ok: nome del campo di ALM */ field: mono(ALM_DEFAULT_CHANGE_FIELD) }} />
         </li>
-        <li>{t("altro.alm.help4")}</li>
+        <li>{t("alm.help4")}</li>
       </ol>
     </section>
   );
@@ -420,9 +415,9 @@ function IntegrationForm({
         save.mutate();
       }}
     >
-      {!it && <SectionTitle>{t("altro.alm.newIntegration")}</SectionTitle>}
+      {!it && <SectionTitle>{t("alm.newIntegration")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.alm.name")}</span>
+        <span className="label">{t("alm.name")}</span>
         <input
           className="field"
           required
@@ -433,37 +428,37 @@ function IntegrationForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.alm.baseUrl")}</span>
+        <span className="label">{t("alm.baseUrl")}</span>
         <input
           className="field font-mono"
           required
-          placeholder={t("altro.alm.baseUrlPh")}
+          placeholder={t("alm.baseUrlPh")}
           value={baseURL}
           aria-invalid={bad("base_url")}
           onChange={(e) => setBaseURL(e.target.value)}
         />
         <span className="text-[12px] text-muted">
-          <Trans k="altro.alm.baseUrlHelp" slots={{ /* i18n-ok: parte dell'indirizzo */ qcbin: mono("/qcbin") }} />
+          <Trans k="alm.baseUrlHelp" slots={{ /* i18n-ok: parte dell'indirizzo */ qcbin: mono("/qcbin") }} />
         </span>
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("altro.alm.auth")}</legend>
+        <legend className="label mb-1.5 p-0">{t("alm.auth")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="alm-auth" checked={auth === "apikey"} onChange={() => setAuth("apikey")} />{" "}
-          {t("altro.alm.authApiKey")}
+          {t("alm.authApiKey")}
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="alm-auth" checked={auth === "user"} onChange={() => setAuth("user")} />{" "}
-          {t("altro.alm.authUser")}
+          {t("alm.authUser")}
         </label>
         <span className="text-[12px] text-muted">
-          {auth === "apikey" ? t("altro.alm.authApiKeyHelp") : t("altro.alm.authUserHelp")}
+          {auth === "apikey" ? t("alm.authApiKeyHelp") : t("alm.authUserHelp")}
         </span>
       </fieldset>
       {auth === "apikey" ? (
         <div className="flex flex-wrap gap-3">
           <label className="flex min-w-[180px] flex-1 flex-col gap-1.5">
-            <span className="label">{t("altro.alm.clientId")}</span>
+            <span className="label">{t("alm.clientId")}</span>
             <input
               className="field font-mono"
               required
@@ -474,13 +469,13 @@ function IntegrationForm({
             />
           </label>
           <label className="flex min-w-[180px] flex-1 flex-col gap-1.5">
-            <span className="label">{t("altro.alm.clientSecret")}</span>
+            <span className="label">{t("alm.clientSecret")}</span>
             <input
               className="field font-mono"
               type="password"
               autoComplete="new-password"
               required={!savedSecret}
-              placeholder={savedSecret ? t("altro.alm.savedKeep") : undefined}
+              placeholder={savedSecret ? t("alm.savedKeep") : undefined}
               value={clientSecret}
               aria-invalid={bad("client_secret")}
               onChange={(e) => setClientSecret(e.target.value)}
@@ -490,7 +485,7 @@ function IntegrationForm({
       ) : (
         <div className="flex flex-wrap gap-3">
           <label className="flex min-w-[180px] flex-1 flex-col gap-1.5">
-            <span className="label">{t("altro.alm.username")}</span>
+            <span className="label">{t("alm.username")}</span>
             <input
               className="field font-mono"
               required
@@ -501,13 +496,13 @@ function IntegrationForm({
             />
           </label>
           <label className="flex min-w-[180px] flex-1 flex-col gap-1.5">
-            <span className="label">{t("altro.alm.password")}</span>
+            <span className="label">{t("alm.password")}</span>
             <input
               className="field font-mono"
               type="password"
               autoComplete="new-password"
               required={!savedSecret}
-              placeholder={savedSecret ? t("altro.alm.savedKeep") : undefined}
+              placeholder={savedSecret ? t("alm.savedKeep") : undefined}
               value={password}
               aria-invalid={bad("password")}
               onChange={(e) => setPassword(e.target.value)}
@@ -515,22 +510,22 @@ function IntegrationForm({
           </label>
         </div>
       )}
-      <p className="m-0 text-[12px] text-muted">{t("altro.alm.licenseNote")}</p>
+      <p className="m-0 text-[12px] text-muted">{t("alm.licenseNote")}</p>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" aria-invalid={bad("projects")}>
-        <legend className="label mb-1.5 p-0">{t("altro.alm.projects")}</legend>
+        <legend className="label mb-1.5 p-0">{t("alm.projects")}</legend>
         {projects.map((p, i) => (
           <div key={i} className="flex min-w-0 flex-wrap items-center gap-2">
             <input
               className="field min-w-0 flex-[1_1_120px] font-mono"
-              aria-label={t("altro.alm.domainRow", { n: i + 1 })}
-              placeholder={t("altro.alm.domain")}
+              aria-label={t("alm.domainRow", { n: i + 1 })}
+              placeholder={t("alm.domain")}
               value={p.domain}
               onChange={(e) => setProject(i, { domain: e.target.value })}
             />
             <input
               className="field min-w-0 flex-[1_1_140px] font-mono"
-              aria-label={t("altro.alm.projectRow", { n: i + 1 })}
-              placeholder={t("altro.alm.project")}
+              aria-label={t("alm.projectRow", { n: i + 1 })}
+              placeholder={t("alm.project")}
               value={p.project}
               onChange={(e) => setProject(i, { project: e.target.value })}
             />
@@ -540,7 +535,7 @@ function IntegrationForm({
                 className="text-[12px] text-muted underline"
                 onClick={() => setProjects((cur) => cur.filter((_, j) => j !== i))}
               >
-                {t("altro.alm.removeProject")}
+                {t("alm.removeProject")}
               </button>
             )}
           </div>
@@ -550,14 +545,14 @@ function IntegrationForm({
           className="btn self-start py-1 text-[12.5px]"
           onClick={() => setProjects((cur) => [...cur, { domain: cur[cur.length - 1]?.domain ?? "", project: "" }])}
         >
-          {t("altro.alm.addProject")}
+          {t("alm.addProject")}
         </button>
-        <span className="text-[12px] text-muted">{t("altro.alm.projectsHelp")}</span>
+        <span className="text-[12px] text-muted">{t("alm.projectsHelp")}</span>
       </fieldset>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("altro.alm.change")}</legend>
+        <legend className="label mb-1.5 p-0">{t("alm.change")}</legend>
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px]">{t("altro.alm.changeSource")}</span>
+          <span className="text-[13px]">{t("alm.changeSource")}</span>
           <Select
             className="field"
             value={changeSource}
@@ -573,7 +568,7 @@ function IntegrationForm({
         </label>
         {changeSource !== "test_set_name" && (
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px]">{t("altro.alm.changeField")}</span>
+            <span className="text-[13px]">{t("alm.changeField")}</span>
             <input
               className="field font-mono"
               required
@@ -582,11 +577,11 @@ function IntegrationForm({
               aria-invalid={bad("change_field")}
               onChange={(e) => setChangeField(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("altro.alm.fieldHelp")}</span>
+            <span className="text-[12px] text-muted">{t("alm.fieldHelp")}</span>
           </label>
         )}
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px]">{t("altro.alm.changePattern")}</span>
+          <span className="text-[13px]">{t("alm.changePattern")}</span>
           <input
             className="field font-mono"
             value={changePattern}
@@ -595,14 +590,14 @@ function IntegrationForm({
           />
           <span className="text-[12px] text-muted">
             <Trans
-              k="altro.alm.changePatternHelp"
+              k="alm.changePatternHelp"
               slots={{ /* i18n-ok: esempi di numero di change */ a: mono("CHG0045120"), b: mono("RFC123456") }}
             />
           </span>
         </label>
       </fieldset>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" aria-invalid={bad("app_source")}>
-        <legend className="label mb-1.5 p-0">{t("altro.alm.appSource")}</legend>
+        <legend className="label mb-1.5 p-0">{t("alm.appSource")}</legend>
         {APP_SOURCES.map((s) => (
           <label key={s.key} className="flex items-start gap-2">
             <input
@@ -620,7 +615,7 @@ function IntegrationForm({
         ))}
         {appSource === "test_set_field" && (
           <label className="flex flex-col gap-1.5 pl-6">
-            <span className="text-[13px]">{t("altro.alm.appField")}</span>
+            <span className="text-[13px]">{t("alm.appField")}</span>
             <input
               className="field font-mono"
               required
@@ -633,14 +628,14 @@ function IntegrationForm({
         )}
       </fieldset>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.alm.defectClosed")}</span>
+        <span className="label">{t("alm.defectClosed")}</span>
         <input
           className="field font-mono"
           value={closed}
           aria-invalid={bad("defect_closed")}
           onChange={(e) => setClosed(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.alm.defectClosedHelp")}</span>
+        <span className="text-[12px] text-muted">{t("alm.defectClosedHelp")}</span>
       </label>
       <label className="flex items-start gap-2">
         <input
@@ -650,23 +645,23 @@ function IntegrationForm({
           onChange={(e) => setKeepTester(e.target.checked)}
         />
         <span>
-          {t("altro.alm.keepTester")}
-          <span className="block text-[12px] text-muted">{t("altro.alm.keepTesterHelp")}</span>
+          {t("alm.keepTester")}
+          <span className="block text-[12px] text-muted">{t("alm.keepTesterHelp")}</span>
         </span>
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.alm.timezone")}</span>
+          <span className="label">{t("alm.timezone")}</span>
           <input
             className="field font-mono"
             value={timezone}
             aria-invalid={bad("timezone")}
             onChange={(e) => setTimezone(e.target.value)}
           />
-          <span className="text-[12px] text-muted">{t("altro.alm.timezoneHelp")}</span>
+          <span className="text-[12px] text-muted">{t("alm.timezoneHelp")}</span>
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.alm.lookback")}</span>
+          <span className="label">{t("alm.lookback")}</span>
           <input
             className="field tabular"
             type="number"
@@ -678,7 +673,7 @@ function IntegrationForm({
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.alm.interval")}</span>
+          <span className="label">{t("alm.interval")}</span>
           <input
             className="field tabular"
             type="number"
@@ -694,7 +689,7 @@ function IntegrationForm({
         className="flex flex-col gap-3"
         open={bad("private_network") || bad("use_proxy") || bad("ca_certificate") || undefined}
       >
-        <summary className="cursor-pointer text-muted">{t("altro.alm.advanced")}</summary>
+        <summary className="cursor-pointer text-muted">{t("alm.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex items-start gap-2">
             <input
@@ -706,13 +701,9 @@ function IntegrationForm({
               onChange={(e) => setPriv(e.target.checked)}
             />
             <span>
-              {t("altro.alm.internalNet")}
+              {t("alm.internalNet")}
               <span className="block text-[12px] text-muted">
-                {data.dev
-                  ? t("altro.alm.devMode")
-                  : data.allow_private
-                    ? t("altro.alm.allowPriv")
-                    : t("altro.alm.noPriv")}
+                {data.dev ? t("alm.devMode") : data.allow_private ? t("alm.allowPriv") : t("alm.noPriv")}
               </span>
             </span>
           </label>
@@ -726,18 +717,14 @@ function IntegrationForm({
               onChange={(e) => setProxy(e.target.checked)}
             />
             <span>
-              {t("altro.alm.useProxy")}
+              {t("alm.useProxy")}
               <span className="block break-all text-[12px] text-muted">
-                {data.proxy ? (
-                  <Trans k="altro.alm.proxyVia" slots={{ proxy: mono(data.proxy) }} />
-                ) : (
-                  t("altro.alm.noProxy")
-                )}
+                {data.proxy ? <Trans k="alm.proxyVia" slots={{ proxy: mono(data.proxy) }} /> : t("alm.noProxy")}
               </span>
             </span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.alm.ca")}</span>
+            <span className="label">{t("alm.ca")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
               placeholder="-----BEGIN CERTIFICATE-----"
@@ -745,21 +732,21 @@ function IntegrationForm({
               aria-invalid={bad("ca_certificate")}
               onChange={(e) => setCA(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("altro.alm.caHelp")}</span>
+            <span className="text-[12px] text-muted">{t("alm.caHelp")}</span>
           </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t("altro.alm.active")}
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t("alm.active")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {it ? t("altro.alm.save") : t("altro.alm.create")}
+          {it ? t("alm.save") : t("alm.create")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("altro.alm.cancel")}
+            {t("alm.cancel")}
           </button>
         )}
       </div>
@@ -772,25 +759,25 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
   const t = useT();
   const creds = it.config.auth === "user" ? it.has_password : it.has_client_secret;
   const steps: { done: boolean; label: string; to?: AlmTab; hint: string }[] = [
-    { done: creds, label: t("altro.alm.step.creds"), hint: t("altro.alm.step.credsHint") },
-    { done: !!tested?.ok, label: t("altro.alm.step.tested"), hint: t("altro.alm.step.testedHint") },
-    { done: it.units.total > 0, label: t("altro.alm.step.found"), to: "unita", hint: t("altro.alm.step.foundHint") },
+    { done: creds, label: t("alm.step.creds"), hint: t("alm.step.credsHint") },
+    { done: !!tested?.ok, label: t("alm.step.tested"), hint: t("alm.step.testedHint") },
+    { done: it.units.total > 0, label: t("alm.step.found"), to: "unita", hint: t("alm.step.foundHint") },
     {
       done: it.units.confirmed > 0,
-      label: t("altro.alm.step.linked"),
+      label: t("alm.step.linked"),
       to: "unita",
-      hint: t("altro.alm.step.linkedHint"),
+      hint: t("alm.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
-      label: t("altro.alm.step.synced"),
+      label: t("alm.step.synced"),
       to: "sincronizzazioni",
-      hint: t("altro.alm.step.syncedHint"),
+      hint: t("alm.step.syncedHint"),
     },
   ];
   const next = steps.findIndex((s) => !s.done);
   return (
-    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("altro.alm.progress")}>
+    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("alm.progress")}>
       {steps.map((s, i) => (
         <li key={s.label} className="flex items-baseline gap-2 text-[13px]">
           <span
@@ -801,7 +788,7 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
           </span>
           <span className={s.done ? "text-muted" : i === next ? "font-medium" : "text-muted"}>
             {s.label}
-            {s.done && <span className="sr-only"> {t("altro.alm.step.doneSr")}</span>}
+            {s.done && <span className="sr-only"> {t("alm.step.doneSr")}</span>}
             {i === next && (
               <>
                 {" "}
@@ -832,7 +819,7 @@ function TestResultBox({ r }: { r: ALMTestResult }) {
       className={`flex min-w-0 flex-col gap-1 border-l-2 pl-3 ${r.ok ? "border-ok" : "border-danger"}`}
     >
       <span className={`font-semibold ${r.ok ? "text-ok" : "text-danger"}`}>{r.message}</span>
-      {r.method && <span className="text-[12.5px] text-muted">{t("altro.alm.method", { method: r.method })}</span>}
+      {r.method && <span className="text-[12.5px] text-muted">{t("alm.method", { method: r.method })}</span>}
       {r.details.map((d) => (
         <span key={d} className="text-[12.5px] text-muted">
           {d}
@@ -852,13 +839,13 @@ function TestResultBox({ r }: { r: ALMTestResult }) {
 
 function ProjectTestBox({ p }: { p: ALMProjectTest }) {
   const t = useT();
-  const label = t("altro.alm.collectionsOf", { project: p.project });
+  const label = t("alm.collectionsOf", { project: p.project });
   return (
     <div className="mt-2 flex min-w-0 flex-col">
       <span className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
         <span className="font-mono font-semibold [overflow-wrap:anywhere]">{p.project}</span>
         <span className={p.readable ? "text-ok" : "font-semibold text-danger"}>
-          {p.readable ? t("altro.alm.readable") : t("altro.alm.notReadable")}
+          {p.readable ? t("alm.readable") : t("alm.notReadable")}
         </span>
       </span>
       {p.error && <span className="break-words text-[12px] text-danger">{p.error}</span>}
@@ -872,7 +859,7 @@ function ProjectTestBox({ p }: { p: ALMProjectTest }) {
                   <span className="font-medium">{x.label}</span>
                   <span className="font-mono text-[11.5px] text-muted">{x.collection}</span>
                   <span className={`ml-auto ${x.readable ? "text-ok" : "font-semibold text-danger"}`}>
-                    {x.readable ? t("altro.alm.collectionOk", { count: x.sample }) : t("altro.alm.notReadable")}
+                    {x.readable ? t("alm.collectionOk", { count: x.sample }) : t("alm.notReadable")}
                   </span>
                 </span>
                 {x.error && <span className="break-words text-[12px] text-danger">{x.error}</span>}
@@ -883,13 +870,13 @@ function ProjectTestBox({ p }: { p: ALMProjectTest }) {
             <thead>
               <tr className="border-b border-rule">
                 <th scope="col" className="label py-1 pr-3 font-normal">
-                  {t("altro.alm.th.collection")}
+                  {t("alm.th.collection")}
                 </th>
                 <th scope="col" className="label py-1 pr-3 font-normal">
-                  {t("altro.alm.th.result")}
+                  {t("alm.th.result")}
                 </th>
                 <th scope="col" className="label py-1 text-right font-normal">
-                  {t("altro.alm.th.sample")}
+                  {t("alm.th.sample")}
                 </th>
               </tr>
             </thead>
@@ -902,7 +889,7 @@ function ProjectTestBox({ p }: { p: ALMProjectTest }) {
                   </td>
                   <td className="py-1.5 pr-3">
                     <span className={x.readable ? "text-ok" : "font-semibold text-danger"}>
-                      {x.readable ? t("altro.alm.readable") : t("altro.alm.notReadable")}
+                      {x.readable ? t("alm.readable") : t("alm.notReadable")}
                     </span>
                     {x.error && <span className="block break-words text-[12px] text-danger">{x.error}</span>}
                   </td>
@@ -951,52 +938,52 @@ function IntegrationPanel({
       <div className="flex flex-col gap-1">
         <h2 className="m-0 break-words text-[22px] font-bold">{it.name}</h2>
         <span className="text-[12px] text-muted">
-          {t("altro.alm.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
+          {t("alm.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
         </span>
       </div>
       <Steps it={it} tested={result} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? t("altro.alm.testing") : t("altro.alm.test")}
+          {test.isPending ? t("alm.testing") : t("alm.test")}
         </button>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "unita", integrazione: it.id }}>
-          {t("altro.alm.tab.unita")}
+          {t("alm.tab.unita")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "testset", integrazione: it.id }}>
-          {t("altro.alm.tab.testset")}
+          {t("alm.tab.testset")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
-          {t("altro.alm.tab.sincronizzazioni")}
+          {t("alm.tab.sincronizzazioni")}
         </Link>
       </div>
       {result && <TestResultBox r={result} />}
       <MutError errors={[test.error, del.error]} />
       <dl className="m-0">
-        <KV label={t("altro.alm.baseUrlShort")}>
+        <KV label={t("alm.baseUrlShort")}>
           <span className="block break-all font-mono text-[12px]">{c.base_url}</span>
         </KV>
-        <KV label={t("altro.alm.auth")}>
+        <KV label={t("alm.auth")}>
           {c.auth === "user"
-            ? t("altro.alm.authLineUser", { user: c.username ?? "" })
-            : t("altro.alm.authLineApiKey", { client: c.client_id ?? "" })}
+            ? t("alm.authLineUser", { user: c.username ?? "" })
+            : t("alm.authLineApiKey", { client: c.client_id ?? "" })}
           <span className="block text-[12px] text-muted">
             {(c.auth === "user" ? it.has_password : it.has_client_secret)
-              ? t("altro.alm.secretSaved")
-              : t("altro.alm.secretMissing")}
+              ? t("alm.secretSaved")
+              : t("alm.secretMissing")}
           </span>
         </KV>
-        <KV label={t("altro.alm.projects")}>
+        <KV label={t("alm.projects")}>
           <span className="block break-words font-mono text-[12px]">{c.projects.map(projectName).join(", ")}</span>
         </KV>
-        <KV label={t("altro.alm.change")}>
+        <KV label={t("alm.change")}>
           {changeLine(t, it)}
           <span className="block break-all font-mono text-[11.5px] text-muted">{c.change_pattern}</span>
         </KV>
-        <KV label={t("altro.alm.appSource")}>
+        <KV label={t("alm.appSource")}>
           {app ? t(app.label) : c.app_source}
           {c.app_field && <span className="font-mono text-[12px] text-muted"> · {c.app_field}</span>}
         </KV>
-        <KV label={t("altro.alm.lastReadLabel")}>
+        <KV label={t("alm.lastReadLabel")}>
           <SyncTag status={it.sync.last_status} /> {it.sync.last_finished_at && dateTime(it.sync.last_finished_at)}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
@@ -1005,8 +992,8 @@ function IntegrationPanel({
       </dl>
       <div className="flex flex-wrap gap-2">
         <ConfirmButton
-          label={t("altro.alm.delete")}
-          confirm={t("altro.alm.deleteIntegration")}
+          label={t("alm.delete")}
+          confirm={t("alm.deleteIntegration")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -1022,10 +1009,10 @@ function IntegrationPanel({
 // ---------------------------------------------------------------------
 
 const UNIT_STATUS: Record<ALMUnitStatus, { label: Key; tone: "ok" | "accent" | "muted" | "fg" }> = {
-  confirmed: { label: "altro.alm.status.confirmed", tone: "ok" },
-  suggested: { label: "altro.alm.status.suggested", tone: "accent" },
-  none: { label: "altro.alm.status.none", tone: "fg" },
-  ignored: { label: "altro.alm.status.ignored", tone: "muted" },
+  confirmed: { label: "alm.status.confirmed", tone: "ok" },
+  suggested: { label: "alm.status.suggested", tone: "accent" },
+  none: { label: "alm.status.none", tone: "fg" },
+  ignored: { label: "alm.status.ignored", tone: "muted" },
 };
 
 function UnitsTab({ it }: { it: ALMIntegration }) {
@@ -1065,14 +1052,14 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary py-1.5" disabled={discover.isPending} onClick={() => discover.mutate()}>
-          {discover.isPending ? t("altro.alm.reading") : t("altro.alm.discover")}
+          {discover.isPending ? t("alm.reading") : t("alm.discover")}
         </button>
         <button
           className="btn py-1.5"
           disabled={accept.isPending || chosen.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("altro.alm.confirmChosen", { count: chosen.length })}
+          {t("alm.confirmChosen", { count: chosen.length })}
         </button>
         {suggested.length > 0 && (
           <button
@@ -1080,43 +1067,43 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
             className="text-[12px] text-accent underline"
             onClick={() => setChosen(suggested.map((u) => u.id))}
           >
-            {t("altro.alm.chooseAll")}
+            {t("alm.chooseAll")}
           </button>
         )}
         <input
           className="field ml-auto w-auto min-w-[140px] max-w-full"
           type="search"
-          aria-label={t("altro.alm.searchAria")}
-          placeholder={t("altro.alm.searchPh")}
+          aria-label={t("alm.searchAria")}
+          placeholder={t("alm.searchPh")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <Select
           className="field w-auto"
-          aria-label={t("altro.alm.filterAria")}
+          aria-label={t("alm.filterAria")}
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
         >
-          <option value="tutti">{t("altro.alm.f.all")}</option>
-          <option value="suggested">{t("altro.alm.f.suggested")}</option>
-          <option value="none">{t("altro.alm.f.none")}</option>
-          <option value="confirmed">{t("altro.alm.f.confirmed")}</option>
-          <option value="ignored">{t("altro.alm.f.ignored")}</option>
+          <option value="tutti">{t("alm.f.all")}</option>
+          <option value="suggested">{t("alm.f.suggested")}</option>
+          <option value="none">{t("alm.f.none")}</option>
+          <option value="confirmed">{t("alm.f.confirmed")}</option>
+          <option value="ignored">{t("alm.f.ignored")}</option>
         </Select>
       </div>
       {discover.data && (
         <p role="status" className="m-0 text-[13px] text-muted">
-          {t("altro.alm.discovered", {
+          {t("alm.discovered", {
             found: discover.data.found,
             new: discover.data.new,
             suggested: discover.data.suggested,
           })}
-          {discover.data.missing > 0 && t("altro.alm.discoveredMissing", { missing: discover.data.missing })}.
+          {discover.data.missing > 0 && t("alm.discoveredMissing", { missing: discover.data.missing })}.
         </p>
       )}
       <MutError errors={[discover.error, accept.error, units.error]} />
       <p className="m-0 max-w-[720px] text-[13px] text-muted">
-        {t("altro.alm.unitsNote", { source: kind ? t(kind.label) : it.config.app_source })}
+        {t("alm.unitsNote", { source: kind ? t(kind.label) : it.config.app_source })}
       </p>
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((u) => (
@@ -1130,7 +1117,7 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {units.data && items.length === 0 && <li className="py-6 text-muted">{t("altro.alm.noUnits")}</li>}
+        {units.data && items.length === 0 && <li className="py-6 text-muted">{t("alm.noUnits")}</li>}
       </ul>
     </div>
   );
@@ -1165,7 +1152,7 @@ function UnitRow({
         {u.status === "suggested" && (
           <input
             type="checkbox"
-            aria-label={t("altro.alm.choose", { name: u.name })}
+            aria-label={t("alm.choose", { name: u.name })}
             checked={checked}
             onChange={(e) => onCheck(e.target.checked)}
           />
@@ -1173,19 +1160,19 @@ function UnitRow({
         <span className="break-words font-medium">{u.name}</span>
         <Tag>{t(UNIT_KIND[u.kind] ?? UNIT_KIND.value)}</Tag>
         <Tag tone={st.tone}>{t(st.label)}</Tag>
-        {u.missing && <Tag tone="flag">{t("altro.alm.missingTag")}</Tag>}
+        {u.missing && <Tag tone="flag">{t("alm.missingTag")}</Tag>}
         <span className="ml-auto text-[12px] text-muted">
-          {u.last_synced_at ? t("altro.alm.readAgo", { when: ago(u.last_synced_at) }) : ""}
+          {u.last_synced_at ? t("alm.readAgo", { when: ago(u.last_synced_at) }) : ""}
         </span>
       </div>
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
         <span className="min-w-0 [overflow-wrap:anywhere] font-mono">{u.path}</span>
-        <span className="tabular">{t("altro.alm.unitTestSets", { count: u.test_sets })}</span>
+        <span className="tabular">{t("alm.unitTestSets", { count: u.test_sets })}</span>
       </span>
       {u.status === "confirmed" && u.application && (
         <span className="text-[13px]">
           <Trans
-            k="altro.alm.confirmedLine"
+            k="alm.confirmedLine"
             slots={{
               name: (
                 <Link to="/e/$key" params={{ key: u.application.key || u.application.id }} className="font-medium">
@@ -1202,7 +1189,7 @@ function UnitRow({
       {u.status !== "confirmed" && u.suggestion && (
         <span className="text-[13px]">
           <Trans
-            k="altro.alm.suggestionLine"
+            k="alm.suggestionLine"
             slots={{
               name: <span className="font-medium">{u.suggestion.application.name}</span>,
               score: (
@@ -1218,9 +1205,9 @@ function UnitRow({
       {u.status !== "confirmed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-[2_1_220px] flex-col gap-1">
-            <span className="label">{t("altro.alm.application")}</span>
+            <span className="label">{t("alm.application")}</span>
             <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="">{t("altro.alm.pick")}</option>
+              <option value="">{t("alm.pick")}</option>
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
@@ -1233,15 +1220,15 @@ function UnitRow({
             disabled={!app || map.isPending}
             onClick={() => map.mutate("confirmed")}
           >
-            {u.suggestion && app === u.suggestion.application.id ? t("altro.alm.confirm") : t("altro.alm.link")}
+            {u.suggestion && app === u.suggestion.application.id ? t("alm.confirm") : t("alm.link")}
           </button>
           {u.status !== "ignored" ? (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("ignored")}>
-              {t("altro.alm.ignore")}
+              {t("alm.ignore")}
             </button>
           ) : (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("none")}>
-              {t("altro.alm.resume")}
+              {t("alm.resume")}
             </button>
           )}
         </div>
@@ -1253,7 +1240,7 @@ function UnitRow({
             disabled={map.isPending}
             onClick={() => map.mutate("none")}
           >
-            {t("altro.alm.unlink")}
+            {t("alm.unlink")}
           </button>
         </div>
       )}
@@ -1277,9 +1264,9 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
   const items = sets.data?.items ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.alm.testSetsIntro")}</p>
+      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("alm.testSetsIntro")}</p>
       <label className="flex max-w-[320px] flex-col gap-1.5">
-        <span className="label">{t("altro.alm.changeFilter")}</span>
+        <span className="label">{t("alm.changeFilter")}</span>
         <input
           className="field font-mono"
           type="search"
@@ -1291,7 +1278,7 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
       <MutError errors={[sets.error]} />
       <section className="flex min-w-0 flex-col gap-1">
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
-          {t("altro.alm.tab.testset")}
+          {t("alm.tab.testset")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((x) => (
@@ -1299,7 +1286,7 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
           ))}
           {sets.data && items.length === 0 && (
             <li className="py-3 text-muted">
-              {wanted ? t("altro.alm.noTestSetsFor", { change: wanted }) : t("altro.alm.noTestSets")}
+              {wanted ? t("alm.noTestSetsFor", { change: wanted }) : t("alm.noTestSets")}
             </li>
           )}
         </ul>
@@ -1309,12 +1296,12 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
 }
 
 const COUNT_KEYS: { k: keyof ALMTestSet["counts"]; label: Key; tone?: string }[] = [
-  { k: "passed", label: "altro.alm.count.passed", tone: "text-ok" },
-  { k: "failed", label: "altro.alm.count.failed", tone: "text-danger" },
-  { k: "blocked", label: "altro.alm.count.blocked", tone: "text-flag" },
-  { k: "not_completed", label: "altro.alm.count.not_completed" },
-  { k: "no_run", label: "altro.alm.count.no_run" },
-  { k: "na", label: "altro.alm.count.na" },
+  { k: "passed", label: "alm.count.passed", tone: "text-ok" },
+  { k: "failed", label: "alm.count.failed", tone: "text-danger" },
+  { k: "blocked", label: "alm.count.blocked", tone: "text-flag" },
+  { k: "not_completed", label: "alm.count.not_completed" },
+  { k: "no_run", label: "alm.count.no_run" },
+  { k: "na", label: "alm.count.na" },
 ];
 
 function TestSetRow({ x }: { x: ALMTestSet }) {
@@ -1330,11 +1317,11 @@ function TestSetRow({ x }: { x: ALMTestSet }) {
         {x.change ? (
           <span className="font-mono text-[12px]">{x.change}</span>
         ) : (
-          <Tag tone="flag">{t("altro.alm.noChange")}</Tag>
+          <Tag tone="flag">{t("alm.noChange")}</Tag>
         )}
-        {x.open_defects > 0 && <Tag tone="danger">{t("altro.alm.openDefects", { count: x.open_defects })}</Tag>}
+        {x.open_defects > 0 && <Tag tone="danger">{t("alm.openDefects", { count: x.open_defects })}</Tag>}
         <span className="ml-auto text-[12px] text-muted">
-          {x.updated_at ? t("altro.alm.readAgo", { when: ago(x.updated_at) }) : ""}
+          {x.updated_at ? t("alm.readAgo", { when: ago(x.updated_at) }) : ""}
         </span>
       </div>
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
@@ -1345,11 +1332,11 @@ function TestSetRow({ x }: { x: ALMTestSet }) {
             {x.application}
           </Link>
         ) : (
-          <span>{t("altro.alm.noApplication")}</span>
+          <span>{t("alm.noApplication")}</span>
         )}
       </span>
       <span className="flex flex-wrap gap-x-2 text-[12px] tabular">
-        <span className="font-semibold">{t("altro.alm.count.planned", { n: fmtNumber(c.planned) })}</span>
+        <span className="font-semibold">{t("alm.count.planned", { n: fmtNumber(c.planned) })}</span>
         {COUNT_KEYS.filter((k) => c[k.k] > 0).map((k) => (
           <span key={k.k} className={k.tone ?? "text-muted"}>
             · {t(k.label, { n: fmtNumber(c[k.k]) })}
@@ -1358,7 +1345,7 @@ function TestSetRow({ x }: { x: ALMTestSet }) {
       </span>
       {x.url && (
         <a className="self-start text-[12px]" href={x.url}>
-          {t("altro.alm.openInAlm")}
+          {t("alm.openInAlm")}
         </a>
       )}
     </li>
@@ -1390,26 +1377,24 @@ function SyncTab({ it }: { it: ALMIntegration }) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <dl className="m-0 max-w-[760px]">
-        <KV label={t("altro.alm.state")}>
+        <KV label={t("alm.state")}>
           <SyncTag status={it.sync.running ? "running" : it.sync.last_status} />{" "}
           {it.sync.last_finished_at && (
-            <span className="text-muted">{t("altro.alm.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
+            <span className="text-muted">{t("alm.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
           )}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
           )}
         </KV>
-        <KV label={t("altro.alm.next")}>
+        <KV label={t("alm.next")}>
           {it.active
             ? it.sync.next_run_at
               ? dateTime(it.sync.next_run_at)
-              : t("altro.alm.withinMinute")
-            : t("altro.alm.deactivated")}
+              : t("alm.withinMinute")
+            : t("alm.deactivated")}
         </KV>
-        <KV label={t("altro.alm.intervalLabel")}>
-          {t("altro.alm.everyMinutes", { count: it.config.interval_minutes })}
-        </KV>
-        <KV label={t("altro.alm.firstRead")}>{t("altro.alm.daysBack", { count: it.config.lookback_days })}</KV>
+        <KV label={t("alm.intervalLabel")}>{t("alm.everyMinutes", { count: it.config.interval_minutes })}</KV>
+        <KV label={t("alm.firstRead")}>{t("alm.daysBack", { count: it.config.lookback_days })}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <button
@@ -1417,30 +1402,30 @@ function SyncTab({ it }: { it: ALMIntegration }) {
           disabled={sync.isPending || it.sync.running || !it.active}
           onClick={() => sync.mutate(false)}
         >
-          {t("altro.alm.syncNow")}
+          {t("alm.syncNow")}
         </button>
         <ConfirmButton
-          label={t("altro.alm.rereadAll")}
-          confirm={t("altro.alm.rereadConfirm")}
+          label={t("alm.rereadAll")}
+          confirm={t("alm.rereadConfirm")}
           pending={sync.isPending}
           disabled={it.sync.running || !it.active}
           onConfirm={() => sync.mutate(true)}
         />
       </div>
-      <p className="m-0 max-w-[720px] text-[12px] text-muted">{t("altro.alm.licenseNote")}</p>
-      {it.units.confirmed === 0 && <p className="m-0 text-[13px] text-flag">{t("altro.alm.noConfirmed")}</p>}
+      <p className="m-0 max-w-[720px] text-[12px] text-muted">{t("alm.licenseNote")}</p>
+      {it.units.confirmed === 0 && <p className="m-0 text-[13px] text-flag">{t("alm.noConfirmed")}</p>}
       <MutError errors={[sync.error, runs.error]} />
       <section className="flex flex-col gap-2">
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{runs.data?.items.length ?? 0}</span>}
         >
-          {t("altro.alm.latest")}
+          {t("alm.latest")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {(runs.data?.items ?? []).map((r) => (
             <RunRow key={r.id} r={r} />
           ))}
-          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("altro.alm.noRuns")}</li>}
+          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("alm.noRuns")}</li>}
         </ul>
       </section>
     </div>
@@ -1461,7 +1446,7 @@ function RunRow({ r }: { r: ALMRun }) {
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(r.started_at)}</span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {t("altro.alm.statsLine", {
+        {t("alm.statsLine", {
           projects: s.projects,
           testSets: s.test_sets,
           newTestSets: s.new_test_sets,
@@ -1472,7 +1457,7 @@ function RunRow({ r }: { r: ALMRun }) {
           requests: s.requests,
           seconds: fmtNumber(s.duration_ms / 1000, { maximumFractionDigits: 1 }),
         })}
-        {s.new_units ? <> · {t("altro.alm.statsUnits", { count: s.new_units })}</> : null}
+        {s.new_units ? <> · {t("alm.statsUnits", { count: s.new_units })}</> : null}
       </span>
       {r.error && <span className="break-words text-[12px] text-danger">{r.error}</span>}
       {notes > 0 && (
@@ -1482,7 +1467,7 @@ function RunRow({ r }: { r: ALMRun }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("altro.alm.hideDetails") : t("altro.alm.notes", { count: notes })}
+          {open ? t("alm.hideDetails") : t("alm.notes", { count: notes })}
         </button>
       )}
       {open && (

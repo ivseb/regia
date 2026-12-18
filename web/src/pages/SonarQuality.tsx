@@ -11,16 +11,16 @@ import type { Key } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
 
 const GATE: Record<SonarGate, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  ok: { label: "altro.sonar.qg.ok", tone: "ok" },
-  warn: { label: "altro.sonar.qg.warn", tone: "flag" },
-  error: { label: "altro.sonar.qg.error", tone: "danger" },
-  none: { label: "altro.sonar.qg.none", tone: "muted" },
+  ok: { label: "sonar.qg.ok", tone: "ok" },
+  warn: { label: "sonar.qg.warn", tone: "flag" },
+  error: { label: "sonar.qg.error", tone: "danger" },
+  none: { label: "sonar.qg.none", tone: "muted" },
 };
 
 /** Lo stato del quality gate di Sonar come etichetta. */
 export function SonarGateTag({ gate }: { gate: SonarGate | null }) {
   const t = useT();
-  if (!gate) return <Tag>{t("altro.sonar.qg.unread")}</Tag>;
+  if (!gate) return <Tag>{t("sonar.qg.unread")}</Tag>;
   const g = GATE[gate] ?? GATE.none;
   return <Tag tone={g.tone}>{t(g.label)}</Tag>;
 }
@@ -60,50 +60,48 @@ function QualityRow({ x }: { x: SonarQuality }) {
         <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted">{x.key}</span>
         {x.branch && <span className="font-mono text-[11.5px] text-muted">· {x.branch}</span>}
         <span className="ml-auto text-[12px] text-muted">
-          {x.analysis_at
-            ? t("altro.sonar.app.analyzed", { when: ago(x.analysis_at) })
-            : t("altro.sonar.app.neverAnalyzed")}
+          {x.analysis_at ? t("sonar.app.analyzed", { when: ago(x.analysis_at) }) : t("sonar.app.neverAnalyzed")}
         </span>
       </div>
       {failing.length > 0 && (
         <ul
           className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger p-0 pl-3 text-[12.5px]"
-          aria-label={t("altro.sonar.app.failing")}
+          aria-label={t("sonar.app.failing")}
         >
           {failing.map((c) => (
             <li key={c.metric} className="break-words">
               <span className="font-mono">{c.metric}</span> {c.actual ?? "—"}{" "}
               <span className="text-muted">
                 {c.comparator === "LT"
-                  ? t("altro.sonar.app.min", { value: c.threshold ?? "" })
+                  ? t("sonar.app.min", { value: c.threshold ?? "" })
                   : c.comparator === "GT"
-                    ? t("altro.sonar.app.max", { value: c.threshold ?? "" })
-                    : t("altro.sonar.app.threshold", { value: c.threshold ?? "" })}
+                    ? t("sonar.app.max", { value: c.threshold ?? "" })
+                    : t("sonar.app.threshold", { value: c.threshold ?? "" })}
               </span>
             </li>
           ))}
         </ul>
       )}
       <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2">
-        <Metric label={t("altro.sonar.m.bugs")} value={n(x.bugs)} tone={x.bugs ? "text-danger" : undefined} />
+        <Metric label={t("sonar.m.bugs")} value={n(x.bugs)} tone={x.bugs ? "text-danger" : undefined} />
         <Metric
-          label={t("altro.sonar.m.vulnerabilities")}
+          label={t("sonar.m.vulnerabilities")}
           value={n(x.vulnerabilities)}
           tone={x.vulnerabilities ? "text-danger" : undefined}
         />
-        <Metric label={t("altro.sonar.m.hotspots")} value={n(x.hotspots)} tone={x.hotspots ? "text-flag" : undefined} />
-        <Metric label={t("altro.sonar.m.smells")} value={n(x.code_smells)} />
-        <Metric label={t("altro.sonar.m.coverage")} value={pct(x.coverage)} />
-        <Metric label={t("altro.sonar.m.duplications")} value={pct(x.duplications)} />
-        <Rating label={t("altro.sonar.m.reliability")} r={x.ratings.reliability} />
-        <Rating label={t("altro.sonar.m.security")} r={x.ratings.security} />
-        <Rating label={t("altro.sonar.m.maintainability")} r={x.ratings.maintainability} />
+        <Metric label={t("sonar.m.hotspots")} value={n(x.hotspots)} tone={x.hotspots ? "text-flag" : undefined} />
+        <Metric label={t("sonar.m.smells")} value={n(x.code_smells)} />
+        <Metric label={t("sonar.m.coverage")} value={pct(x.coverage)} />
+        <Metric label={t("sonar.m.duplications")} value={pct(x.duplications)} />
+        <Rating label={t("sonar.m.reliability")} r={x.ratings.reliability} />
+        <Rating label={t("sonar.m.security")} r={x.ratings.security} />
+        <Rating label={t("sonar.m.maintainability")} r={x.ratings.maintainability} />
       </dl>
       <span className="flex flex-wrap gap-x-3 text-[12px] text-muted">
-        <span>{t("altro.sonar.app.readAt", { when: ago(x.read_at), integration: x.integration })}</span>
+        <span>{t("sonar.app.readAt", { when: ago(x.read_at), integration: x.integration })}</span>
         {x.url && (
           <a href={x.url} target="_blank" rel="noreferrer">
-            {t("altro.sonar.app.open")}
+            {t("sonar.app.open")}
           </a>
         )}
       </span>
@@ -123,23 +121,19 @@ export function SonarAppSection({ applicationId }: { applicationId: string }) {
   if (items.length === 0) return null;
   const failing = items.filter((x) => x.gate === "error").length;
   return (
-    <section
-      className="flex min-w-0 flex-col gap-2"
-      aria-label={t("altro.sonar.app.title")}
-      data-testid="qualita-codice"
-    >
+    <section className="flex min-w-0 flex-col gap-2" aria-label={t("sonar.app.title")} data-testid="qualita-codice">
       <SectionTitle
         aside={
           <span className={`font-mono text-[11.5px] tabular ${failing > 0 ? "text-danger" : "text-muted"}`}>
             {failing > 0
-              ? t("altro.sonar.app.failingCount", { count: failing })
-              : t("altro.sonar.app.projects", { count: items.length })}
+              ? t("sonar.app.failingCount", { count: failing })
+              : t("sonar.app.projects", { count: items.length })}
           </span>
         }
       >
-        {t("altro.sonar.app.title")}
+        {t("sonar.app.title")}
       </SectionTitle>
-      <p className="m-0 max-w-[720px] text-[12.5px] text-muted">{t("altro.sonar.app.note")}</p>
+      <p className="m-0 max-w-[720px] text-[12.5px] text-muted">{t("sonar.app.note")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
           <QualityRow key={x.project_id} x={x} />

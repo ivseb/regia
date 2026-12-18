@@ -282,12 +282,12 @@ export function Highlighted({ text, error }: { text: string; error?: { pos: numb
 // ---------------------------------------------------------------------
 
 const KIND_LABEL: Record<Suggestion["kind"], () => string> = {
-  field: () => tr("altro.query.kind.field"),
-  value: () => tr("altro.query.kind.value"),
-  keyword: () => tr("altro.query.kind.keyword"),
-  operator: () => tr("altro.query.kind.operator"),
-  sort: () => tr("altro.query.kind.sort"),
-  direction: () => tr("altro.query.kind.direction"),
+  field: () => tr("query.kind.field"),
+  value: () => tr("query.kind.value"),
+  keyword: () => tr("query.kind.keyword"),
+  operator: () => tr("query.kind.operator"),
+  sort: () => tr("query.kind.sort"),
+  direction: () => tr("query.kind.direction"),
 };
 
 type Props = {
@@ -480,7 +480,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
         <ul
           id={listId}
           role="listbox"
-          aria-label={tr("altro.query.suggestions")}
+          aria-label={tr("query.suggestions")}
           className="absolute top-full right-0 left-0 z-30 m-0 max-h-72 list-none overflow-y-auto border-[1.5px] border-t-0 border-rule bg-bg p-0 max-w-[880px]"
         >
           {items.map((s, i) => (

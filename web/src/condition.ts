@@ -50,10 +50,9 @@ function parseMatcher(s: string): Matcher {
   ] as const) {
     if (s.startsWith(p)) {
       const v = s.slice(p.length).trim();
-      if (!v) throw new Error(tr("configurazione.processEditor.cond.missingAfter", { op: p }));
+      if (!v) throw new Error(tr("settings.processEditor.cond.missingAfter", { op: p }));
       const n = parseNumber(v);
-      if (n == null && !isDate(v))
-        throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
+      if (n == null && !isDate(v)) throw new Error(tr("settings.processEditor.cond.notNumberOrDate", { value: v }));
       return { op, raw: v, num: n ?? 0, isNum: n != null, b: false };
     }
   }
@@ -76,7 +75,7 @@ export function parseCondition(src: string): Condition {
   const word = (): [string, boolean] => {
     if (peek('"')) {
       const end = rs.indexOf('"', pos + 1);
-      if (end < 0) throw new Error(tr("configurazione.processEditor.cond.unclosedQuote"));
+      if (end < 0) throw new Error(tr("settings.processEditor.cond.unclosedQuote"));
       const w = rs.slice(pos + 1, end).join("");
       pos = end + 1;
       return [w, true];
@@ -96,27 +95,26 @@ export function parseCondition(src: string): Condition {
     skip();
     if (quoted || !peek(":")) {
       const lw = w.toLowerCase();
-      if (quoted) throw new Error(tr("configurazione.processEditor.cond.valueNoField", { word: w }));
+      if (quoted) throw new Error(tr("settings.processEditor.cond.valueNoField", { word: w }));
       if (lw === "oppure" || lw === "or") {
-        if (cur.length === 0 || neg)
-          throw new Error(tr("configurazione.processEditor.cond.noConditionBefore", { word: w }));
+        if (cur.length === 0 || neg) throw new Error(tr("settings.processEditor.cond.noConditionBefore", { word: w }));
         c.alts.push(cur);
         cur = [];
       } else if (lw === "non" || lw === "not") neg = !neg;
       else if (lw !== "e" && lw !== "and")
-        throw new Error(tr("configurazione.processEditor.cond.expectedClause", { pos: start + 1, word: w }));
+        throw new Error(tr("settings.processEditor.cond.expectedClause", { pos: start + 1, word: w }));
       continue;
     }
     pos++; // ':'
     const cl: Clause = { key: w.toLowerCase(), negate: neg, values: [] };
     neg = false;
     if (cl.key.startsWith("-")) [cl.key, cl.negate] = [cl.key.slice(1), !cl.negate];
-    if (!validKey(cl.key)) throw new Error(tr("configurazione.processEditor.cond.invalidFieldName", { key: cl.key }));
+    if (!validKey(cl.key)) throw new Error(tr("settings.processEditor.cond.invalidFieldName", { key: cl.key }));
     for (;;) {
       skip();
-      if (eof()) throw new Error(tr("configurazione.processEditor.cond.missingValue", { key: cl.key }));
+      if (eof()) throw new Error(tr("settings.processEditor.cond.missingValue", { key: cl.key }));
       let [v, q] = word();
-      if (v === "" && !q) throw new Error(tr("configurazione.processEditor.cond.missingValue", { key: cl.key }));
+      if (v === "" && !q) throw new Error(tr("settings.processEditor.cond.missingValue", { key: cl.key }));
       if (!q && (v === ">" || v === ">=" || v === "<" || v === "<=")) {
         skip();
         v += word()[0];
@@ -132,8 +130,8 @@ export function parseCondition(src: string): Condition {
     }
     cur.push(cl);
   }
-  if (neg) throw new Error(tr("configurazione.processEditor.cond.notWithout"));
-  if (cur.length === 0 && c.alts.length > 0) throw new Error(tr("configurazione.processEditor.cond.orWithout"));
+  if (neg) throw new Error(tr("settings.processEditor.cond.notWithout"));
+  if (cur.length === 0 && c.alts.length > 0) throw new Error(tr("settings.processEditor.cond.orWithout"));
   if (cur.length > 0) c.alts.push(cur);
   return c;
 }

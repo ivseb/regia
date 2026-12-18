@@ -11,46 +11,46 @@ export function AccessDescribe({ p }: { p: Record<string, unknown> }) {
   const t = useT();
   const ev = str(p.event);
   const count = Number(p.count) || 1;
-  const due = str(p.due) ? t("accessi.notif.due", { date: fmtDate(str(p.due)) }) : "";
+  const due = str(p.due) ? t("access.notif.due", { date: fmtDate(str(p.due)) }) : "";
   const title = str(p.title);
   switch (ev) {
     case "review_assigned":
       return (
         <>
-          {t("accessi.notif.assigned", { title, count })}
+          {t("access.notif.assigned", { title, count })}
           {due}
         </>
       );
     case "review_reminder":
       return (
         <>
-          {t("accessi.notif.reminder", { title, count })}
+          {t("access.notif.reminder", { title, count })}
           {due}
         </>
       );
     case "review_overdue":
-      return <>{t("accessi.notif.overdue", { title, count })}</>;
+      return <>{t("access.notif.overdue", { title, count })}</>;
     case "revoke_to_apply":
-      return <>{t("accessi.notif.toApply", { title, count })}</>;
+      return <>{t("access.notif.toApply", { title, count })}</>;
     case "expiry_soon":
     case "expired": {
       const what = str(p.what);
       const w =
         what === "role"
-          ? t("accessi.notif.what.role", { member: str(p.member), role: str(p.role) })
+          ? t("access.notif.what.role", { member: str(p.member), role: str(p.role) })
           : what === "group"
-            ? t("accessi.notif.what.group", { member: str(p.member), group: str(p.group) })
-            : t("accessi.notif.what.member", { member: str(p.member) });
+            ? t("access.notif.what.group", { member: str(p.member), group: str(p.group) })
+            : t("access.notif.what.member", { member: str(p.member) });
       return (
         <>
           {ev === "expired"
-            ? t("accessi.notif.expired", { what: w })
-            : t("accessi.notif.expirySoon", { what: w, date: fmtDate(str(p.at)) })}
+            ? t("access.notif.expired", { what: w })
+            : t("access.notif.expirySoon", { what: w, date: fmtDate(str(p.at)) })}
         </>
       );
     }
   }
-  return <>{t("accessi.notif.plain", { title })}</>;
+  return <>{t("access.notif.plain", { title })}</>;
 }
 
 export function AccessNotifLink({

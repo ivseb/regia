@@ -15,7 +15,7 @@ export function GatherProduct({ refKey, title }: { refKey: string; title: string
   if (!open) {
     return (
       <button type="button" className="btn self-start py-1.5" onClick={() => setOpen(true)}>
-        {tr("applicazione.prodotto.apri")}
+        {tr("application.prodotto.apri")}
       </button>
     );
   }
@@ -52,19 +52,19 @@ function Riunisci({ refKey, title, onClose }: { refKey: string; title: string; o
         join.mutate();
       }}
     >
-      <p className="m-0 max-w-2xl text-[13px] text-muted">{tr("applicazione.prodotto.spiega", { title })}</p>
+      <p className="m-0 max-w-2xl text-[13px] text-muted">{tr("application.prodotto.spiega", { title })}</p>
       {apps.data && options.length === 0 ? (
-        <p className="m-0">{tr("applicazione.prodotto.nessuna")}</p>
+        <p className="m-0">{tr("application.prodotto.nessuna")}</p>
       ) : (
         <label className="flex min-w-0 max-w-xl flex-col gap-1">
-          <span className="label">{tr("applicazione.prodotto.scegli")}</span>
+          <span className="label">{tr("application.prodotto.scegli")}</span>
           <OptionSelect
             multiple
             options={options}
             value={scelte}
             onChange={setScelte}
-            placeholder={tr("applicazione.prodotto.cerca")}
-            aria-label={tr("applicazione.prodotto.scegli")}
+            placeholder={tr("application.prodotto.cerca")}
+            aria-label={tr("application.prodotto.scegli")}
           />
         </label>
       )}
@@ -76,31 +76,31 @@ function Riunisci({ refKey, title, onClose }: { refKey: string; title: string; o
                 <span className="font-semibold">{a.title}</span>{" "}
                 <span className="text-muted">
                   {a.services.length
-                    ? tr("applicazione.prodotto.passano", { count: a.services.length, elenco: a.services.join(", ") })
-                    : tr("applicazione.prodotto.senza_servizi")}
+                    ? tr("application.prodotto.passano", { count: a.services.length, elenco: a.services.join(", ") })
+                    : tr("application.prodotto.senza_servizi")}
                 </span>
               </li>
             ))}
           </ul>
           {p.statements_lost > 0 && (
             <p className="m-0 max-w-2xl font-semibold text-flag">
-              {tr("applicazione.prodotto.vex_perse", { count: p.statements_lost })}
+              {tr("application.prodotto.vex_perse", { count: p.statements_lost })}
             </p>
           )}
           {p.statements_gained > 0 && (
             <p className="m-0 max-w-2xl font-semibold text-flag">
-              {tr("applicazione.prodotto.vex_estese", { count: p.statements_gained, title })}
+              {tr("application.prodotto.vex_estese", { count: p.statements_gained, title })}
             </p>
           )}
-          <p className="m-0 max-w-2xl text-muted">{tr("applicazione.prodotto.ritirate")}</p>
+          <p className="m-0 max-w-2xl text-muted">{tr("application.prodotto.ritirate")}</p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!p || prev.isFetching || join.isPending}>
-          {tr("applicazione.prodotto.conferma", { title })}
+          {tr("application.prodotto.conferma", { title })}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {tr("applicazione.prodotto.annulla")}
+          {tr("application.prodotto.annulla")}
         </button>
       </div>
       <ErrorNote error={apps.error ?? (scelte.length > 0 ? prev.error : null) ?? join.error} />
@@ -113,11 +113,11 @@ export function RiunitaIn({ app }: { app: Application }) {
   if (!app.joined_into) return null;
   return (
     <p className="m-0 max-w-2xl border-l-2 border-flag pl-3" data-testid="riunita-in">
-      {tr("applicazione.prodotto.riunita_in")}{" "}
+      {tr("application.prodotto.riunita_in")}{" "}
       <Link to="/e/$key" params={{ key: app.joined_into }} className="font-semibold">
         {app.joined_into_title}
       </Link>
-      . <span className="text-muted">{tr("applicazione.prodotto.riunita_spiega")}</span>
+      . <span className="text-muted">{tr("application.prodotto.riunita_spiega")}</span>
     </p>
   );
 }

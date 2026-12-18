@@ -1,4 +1,4 @@
-// Release gate, “Release window” rule: change window, emergencies and shared freezes (pages/GateConfig.tsx, WindowFields).
+// Traduzione inglese di it/gate-change.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/gate-change";
 

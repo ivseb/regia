@@ -31,23 +31,23 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
   if (r.label) return r.label;
   switch (r.kind) {
     case "estimate":
-      return t("rimedio.estimate");
+      return t("remedy.estimate");
     case "roles":
-      return t("rimedio.roles", { role: r.target ? roleName(r.target) : "" }).trim();
+      return t("remedy.roles", { role: r.target ? roleName(r.target) : "" }).trim();
     case "field":
-      return t("rimedio.field");
+      return t("remedy.field");
     case "tab":
-      return t("rimedio.tab", { tab: (r.target && lookup(`rimedio.tabName.${r.target}`)) || r.target || "" });
+      return t("remedy.tab", { tab: (r.target && lookup(`remedy.tabName.${r.target}`)) || r.target || "" });
     case "budget":
-      return t("rimedio.budget");
+      return t("remedy.budget");
     case "risk_assessment":
-      return t("ondata2.a.rimedio.riskAssessment");
+      return t("remedy.page.riskAssessment");
     case "incident_postmortem":
-      return t("rischi.norme.rimedio.postmortem");
+      return t("risks.norme.rimedio.postmortem");
     case "incident_notifications":
-      return t("rischi.norme.rimedio.notifiche");
+      return t("risks.norme.rimedio.notifiche");
     default:
-      return t("rimedio.open");
+      return t("remedy.open");
   }
 }
 
@@ -172,7 +172,7 @@ function OpenProject({ elementKey, className }: { elementKey: string; className?
       className={className ?? "text-[12.5px] font-semibold text-accent underline"}
       data-testid="rimedio-progetto"
     >
-      {t("rimedio.project", { key })}
+      {t("remedy.project", { key })}
     </Link>
   );
 }
@@ -206,7 +206,7 @@ export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
   });
   if (!q.data) return null;
   const items = q.data.items;
-  if (items.length === 0) return <span className="text-[12.5px] text-muted">{t("ondata2.c.estimates.none")}</span>;
+  if (items.length === 0) return <span className="text-[12.5px] text-muted">{t("remedy.estimates.none")}</span>;
   return (
     <span className="mt-1 flex flex-col gap-1.5 text-[12.5px] text-fg" data-testid="stime-attese">
       {items.map((it) => {
@@ -222,31 +222,31 @@ export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
                 {it.key}
               </Link>{" "}
               {!it.team
-                ? t("ondata2.c.estimates.noTeam", { application: it.application })
+                ? t("remedy.estimates.noTeam", { application: it.application })
                 : it.who
-                  ? t("ondata2.c.estimates.waitWho", { application: it.application, team: it.team, who: it.who })
-                  : t("ondata2.c.estimates.waitTeam", { application: it.application, team: it.team })}
+                  ? t("remedy.estimates.waitWho", { application: it.application, team: it.team, who: it.who })
+                  : t("remedy.estimates.waitTeam", { application: it.application, team: it.team })}
             </span>
             {it.can_nudge && !done && (
               <button
                 type="button"
                 className="btn touch-44 py-1 text-[12.5px]"
-                aria-label={t("ondata2.c.estimates.nudgeAria", { application: it.application, who: it.who })}
+                aria-label={t("remedy.estimates.nudgeAria", { application: it.application, who: it.who })}
                 disabled={nudge.isPending}
                 onClick={() => nudge.mutate(it.key)}
               >
-                {t("ondata2.c.estimates.nudge")}
+                {t("remedy.estimates.nudge")}
               </button>
             )}
             {done && (
               <span role="status" className="text-muted">
-                {done === "sent" ? t("ondata2.c.estimates.sent", { who: it.who }) : t("ondata2.c.estimates.already")}
+                {done === "sent" ? t("remedy.estimates.sent", { who: it.who }) : t("remedy.estimates.already")}
               </span>
             )}
           </span>
         );
       })}
-      <span className="text-muted">{t("ondata2.c.estimates.where")}</span>
+      <span className="text-muted">{t("remedy.estimates.where")}</span>
       <ErrorNote error={nudge.error} />
     </span>
   );
@@ -268,15 +268,15 @@ export function AskBudget({ elementKey, className }: { elementKey: string; class
         disabled={ask.isPending || !!done}
         onClick={() => ask.mutate()}
       >
-        {t("rimedio.askBudget")}
+        {t("remedy.askBudget")}
       </button>
       {done && (
         <span role="status" className="text-[12.5px] text-muted">
           {done.already
-            ? t("rimedio.askBudget.already")
+            ? t("remedy.askBudget.already")
             : done.sent > 0
-              ? t("rimedio.askBudget.sent", { count: done.sent })
-              : t("rimedio.askBudget.nobody")}
+              ? t("remedy.askBudget.sent", { count: done.sent })
+              : t("remedy.askBudget.nobody")}
         </span>
       )}
       <ErrorNote error={ask.error} />

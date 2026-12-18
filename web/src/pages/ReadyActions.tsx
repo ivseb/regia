@@ -43,15 +43,15 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
   const idx = STEPS.indexOf(step);
   return (
     <>
-      <PageHeader path={t("configurazione.azioniPronte.path")} title={t(`configurazione.azioniPronte.${nome}.title`)} />
+      <PageHeader path={t("settings.azioniPronte.path")} title={t(`settings.azioniPronte.${nome}.title`)} />
       <div className="flex max-w-[760px] flex-col gap-5 px-4 pb-12 md:px-7">
         {done ? (
           <Done r={done} nome={nome} />
         ) : (
           <>
-            <p className="m-0 text-muted">{t(`configurazione.azioniPronte.${nome}.intro`)}</p>
+            <p className="m-0 text-muted">{t(`settings.azioniPronte.${nome}.intro`)}</p>
             <ol
-              aria-label={t("configurazione.azioniPronte.passi")}
+              aria-label={t("settings.azioniPronte.passi")}
               className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px]"
             >
               {STEPS.map((s, i) => (
@@ -60,9 +60,9 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
                   aria-current={s === step ? "step" : undefined}
                   className={s === step ? "font-semibold text-fg" : "text-muted"}
                 >
-                  {t("configurazione.azioniPronte.passo", {
+                  {t("settings.azioniPronte.passo", {
                     n: i + 1,
-                    name: t(`configurazione.azioniPronte.passo.${s}`),
+                    name: t(`settings.azioniPronte.passo.${s}`),
                   })}
                 </li>
               ))}
@@ -73,7 +73,7 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
             </div>
             {step === "conferma" && (
               <div className="flex flex-col gap-3">
-                <h2 className="m-0 text-[17px] font-bold">{t("configurazione.azioniPronte.anteprima.titolo")}</h2>
+                <h2 className="m-0 text-[17px] font-bold">{t("settings.azioniPronte.anteprima.titolo")}</h2>
                 {preview.isPending && <Loading className="m-0 text-muted" />}
                 {preview.data && <Sentences r={preview.data} />}
                 <ErrorNote error={preview.error ?? apply.error} />
@@ -82,7 +82,7 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
             <div className="flex flex-wrap gap-2 pt-1">
               {idx > 0 && (
                 <button type="button" className="btn min-h-11 md:min-h-0" onClick={() => goto("domande")}>
-                  {t("configurazione.azioniPronte.torna")}
+                  {t("settings.azioniPronte.torna")}
                 </button>
               )}
               {step === "domande" && (
@@ -92,7 +92,7 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
                   disabled={!body}
                   onClick={() => goto("conferma")}
                 >
-                  {t("configurazione.azioniPronte.avanti")}
+                  {t("settings.azioniPronte.avanti")}
                 </button>
               )}
               {step === "conferma" && (
@@ -102,11 +102,7 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
                   disabled={!preview.data || apply.isPending}
                   onClick={() => apply.mutate()}
                 >
-                  {t(
-                    preview.data?.needs_approval
-                      ? "configurazione.azioniPronte.proponi"
-                      : "configurazione.azioniPronte.conferma",
-                  )}
+                  {t(preview.data?.needs_approval ? "settings.azioniPronte.proponi" : "settings.azioniPronte.conferma")}
                 </button>
               )}
             </div>
@@ -123,7 +119,7 @@ function Sentences({ r }: { r: AzioneResult }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0">
-        {t(r.applied ? "configurazione.azioniPronte.risultato" : "configurazione.azioniPronte.anteprima.intro")}
+        {t(r.applied ? "settings.azioniPronte.risultato" : "settings.azioniPronte.anteprima.intro")}
       </p>
       <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5" data-testid="azione-frasi">
         {r.sentences.map((s, i) => (
@@ -139,9 +135,7 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
   return (
     <div className="flex flex-col gap-3" role="status">
       <h2 className="m-0 text-[17px] font-bold">
-        {t(
-          r.needs_approval ? "configurazione.azioniPronte.fatto.proposta" : "configurazione.azioniPronte.fatto.titolo",
-        )}
+        {t(r.needs_approval ? "settings.azioniPronte.fatto.proposta" : "settings.azioniPronte.fatto.titolo")}
       </h2>
       <Sentences r={r} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -155,7 +149,7 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
           className="text-accent underline"
           reloadDocument
         >
-          {t("configurazione.azioniPronte.fatto.altra")}
+          {t("settings.azioniPronte.fatto.altra")}
         </Link>
       </div>
     </div>
@@ -165,7 +159,7 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
 function LinkTo({ l }: { l: AzioneLink }) {
   const t = useT();
   const cls = "inline-flex min-h-11 items-center text-accent underline md:min-h-0";
-  const text = t(`configurazione.azioniPronte.link.${l.kind}`);
+  const text = t(`settings.azioniPronte.link.${l.kind}`);
   switch (l.kind) {
     case "process":
       return (
@@ -254,12 +248,12 @@ function DomandaForm({ search, onBody }: FormProps) {
   useBody(onBody, body, valid);
   return (
     <>
-      <Row label={t("configurazione.azioniPronte.domanda.questionario")}>
+      <Row label={t("settings.azioniPronte.domanda.questionario")}>
         {templates.length === 0 && !cfg.isPending ? (
-          <p className="m-0 text-muted">{t("configurazione.azioniPronte.domanda.nessuno")}</p>
+          <p className="m-0 text-muted">{t("settings.azioniPronte.domanda.nessuno")}</p>
         ) : (
           <OptionSelect
-            aria-label={t("configurazione.azioniPronte.domanda.questionario")}
+            aria-label={t("settings.azioniPronte.domanda.questionario")}
             value={tpl}
             onChange={(v) => {
               setTpl(v);
@@ -272,52 +266,52 @@ function DomandaForm({ search, onBody }: FormProps) {
       </Row>
       {draft && (
         <p className="m-0 text-danger" role="alert">
-          {t("configurazione.azioniPronte.domanda.bozza")}
+          {t("settings.azioniPronte.domanda.bozza")}
         </p>
       )}
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1">{t("configurazione.azioniPronte.domanda.cosa")}</legend>
+        <legend className="label mb-1">{t("settings.azioniPronte.domanda.cosa")}</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="domanda-mode" checked={mode === "add"} onChange={() => setMode("add")} />
-          {t("configurazione.azioniPronte.domanda.aggiungi")}
+          {t("settings.azioniPronte.domanda.aggiungi")}
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="domanda-mode" checked={mode === "remove"} onChange={() => setMode("remove")} />
-          {t("configurazione.azioniPronte.domanda.togli")}
+          {t("settings.azioniPronte.domanda.togli")}
         </label>
       </fieldset>
       {mode === "add" ? (
         <>
-          <Row label={t("configurazione.azioniPronte.domanda.testo")}>
+          <Row label={t("settings.azioniPronte.domanda.testo")}>
             <input
               className="field"
-              aria-label={t("configurazione.azioniPronte.domanda.testo")}
+              aria-label={t("settings.azioniPronte.domanda.testo")}
               value={label}
               maxLength={300}
               onChange={(e) => setLabel(e.target.value)}
             />
           </Row>
-          <Row label={t("configurazione.azioniPronte.domanda.tipo")}>
+          <Row label={t("settings.azioniPronte.domanda.tipo")}>
             <OptionSelect
-              aria-label={t("configurazione.azioniPronte.domanda.tipo")}
+              aria-label={t("settings.azioniPronte.domanda.tipo")}
               value={type}
               onChange={setType}
               options={[
-                { value: "yes_no", label: t("configurazione.azioniPronte.domanda.tipo.yes_no") },
-                { value: "text", label: t("configurazione.azioniPronte.domanda.tipo.text") },
-                { value: "single", label: t("configurazione.azioniPronte.domanda.tipo.single") },
+                { value: "yes_no", label: t("settings.azioniPronte.domanda.tipo.yes_no") },
+                { value: "text", label: t("settings.azioniPronte.domanda.tipo.text") },
+                { value: "single", label: t("settings.azioniPronte.domanda.tipo.single") },
               ]}
             />
           </Row>
           {type === "single" && (
             <Row
-              label={t("configurazione.azioniPronte.domanda.scelte")}
-              hint={t("configurazione.azioniPronte.domanda.scelteAiuto")}
+              label={t("settings.azioniPronte.domanda.scelte")}
+              hint={t("settings.azioniPronte.domanda.scelteAiuto")}
             >
               <textarea
                 className="field"
                 rows={4}
-                aria-label={t("configurazione.azioniPronte.domanda.scelte")}
+                aria-label={t("settings.azioniPronte.domanda.scelte")}
                 value={options}
                 onChange={(e) => setOptions(e.target.value)}
               />
@@ -325,24 +319,24 @@ function DomandaForm({ search, onBody }: FormProps) {
           )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-            {t("configurazione.azioniPronte.domanda.obbligatoria")}
+            {t("settings.azioniPronte.domanda.obbligatoria")}
           </label>
           {sections.length > 1 && (
-            <Row label={t("configurazione.azioniPronte.domanda.sezione")}>
+            <Row label={t("settings.azioniPronte.domanda.sezione")}>
               <OptionSelect
-                aria-label={t("configurazione.azioniPronte.domanda.sezione")}
+                aria-label={t("settings.azioniPronte.domanda.sezione")}
                 value={section}
                 onChange={setSection}
-                noneLabel={t("configurazione.azioniPronte.domanda.ultimaSezione")}
+                noneLabel={t("settings.azioniPronte.domanda.ultimaSezione")}
                 options={sections.map((s) => ({ value: s.key, label: s.title }))}
               />
             </Row>
           )}
         </>
       ) : (
-        <Row label={t("configurazione.azioniPronte.domanda.quale")}>
+        <Row label={t("settings.azioniPronte.domanda.quale")}>
           <OptionSelect
-            aria-label={t("configurazione.azioniPronte.domanda.quale")}
+            aria-label={t("settings.azioniPronte.domanda.quale")}
             value={question}
             onChange={setQuestion}
             options={sections.flatMap((s) =>
@@ -378,12 +372,12 @@ function useProcessi(initial?: string) {
 function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
   const t = useT();
   return (
-    <Row label={t("configurazione.azioniPronte.processo")}>
+    <Row label={t("settings.azioniPronte.processo")}>
       {p.items.length === 0 && !p.list.isPending ? (
-        <p className="m-0 text-muted">{t("configurazione.azioniPronte.nessunProcesso")}</p>
+        <p className="m-0 text-muted">{t("settings.azioniPronte.nessunProcesso")}</p>
       ) : (
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.processo")}
+          aria-label={t("settings.azioniPronte.processo")}
           value={p.key}
           onChange={p.setKey}
           options={p.items.map((x) => ({ value: x.key, label: x.name, detail: x.type_name }))}
@@ -391,7 +385,7 @@ function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
       )}
       {p.detail.data?.draft && (
         <span className="text-danger" role="alert">
-          {t("configurazione.azioniPronte.bozzaAperta")}
+          {t("settings.azioniPronte.bozzaAperta")}
         </span>
       )}
     </Row>
@@ -411,17 +405,17 @@ function CampoForm({ search, onBody }: FormProps) {
   return (
     <>
       <ProcessoRow p={p} />
-      <Row label={t("configurazione.azioniPronte.campo.fase")} hint={t("configurazione.azioniPronte.campo.faseAiuto")}>
+      <Row label={t("settings.azioniPronte.campo.fase")} hint={t("settings.azioniPronte.campo.faseAiuto")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.campo.fase")}
+          aria-label={t("settings.azioniPronte.campo.fase")}
           value={phase}
           onChange={setPhase}
           options={p.phases.map((x) => ({ value: x.name, label: x.name }))}
         />
       </Row>
-      <Row label={t("configurazione.azioniPronte.campo.campo")}>
+      <Row label={t("settings.azioniPronte.campo.campo")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.campo.campo")}
+          aria-label={t("settings.azioniPronte.campo.campo")}
           value={field}
           onChange={setField}
           options={fields.map((f) => ({ value: f.key, label: f.name }))}
@@ -445,29 +439,27 @@ function IndietroForm({ search, onBody }: FormProps) {
   return (
     <>
       <ProcessoRow p={p} />
-      <Row label={t("configurazione.azioniPronte.indietro.da")}>
+      <Row label={t("settings.azioniPronte.indietro.da")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.indietro.da")}
+          aria-label={t("settings.azioniPronte.indietro.da")}
           value={from}
           onChange={setFrom}
           options={phaseOpts}
         />
       </Row>
-      <Row label={t("configurazione.azioniPronte.indietro.a")}>
+      <Row label={t("settings.azioniPronte.indietro.a")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.indietro.a")}
+          aria-label={t("settings.azioniPronte.indietro.a")}
           value={to}
           onChange={setTo}
           options={phaseOpts.filter((o) => o.value !== from)}
         />
       </Row>
       <fieldset className="m-0 flex max-w-[460px] flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1">{t("configurazione.azioniPronte.indietro.chi")}</legend>
+        <legend className="label mb-1">{t("settings.azioniPronte.indietro.chi")}</legend>
         <span className="text-[13px] text-muted">
           {t(
-            roles.length === 0
-              ? "configurazione.azioniPronte.indietro.chiunque"
-              : "configurazione.azioniPronte.indietro.soloRuoli",
+            roles.length === 0 ? "settings.azioniPronte.indietro.chiunque" : "settings.azioniPronte.indietro.soloRuoli",
           )}
         </span>
         {(p.meta.data?.roles ?? []).map((r) => (
@@ -504,28 +496,26 @@ function SlaForm({ onBody }: FormProps) {
     : [];
   return (
     <>
-      <Row label={t("configurazione.azioniPronte.sla.gravita")}>
+      <Row label={t("settings.azioniPronte.sla.gravita")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.sla.gravita")}
+          aria-label={t("settings.azioniPronte.sla.gravita")}
           value={severity}
           onChange={setSeverity}
           options={SEVERITIES.map((s) => ({ value: s, label: SEV_NAME[s] }))}
         />
       </Row>
-      <Row label={t("configurazione.azioniPronte.sla.criticita")}>
+      <Row label={t("settings.azioniPronte.sla.criticita")}>
         <OptionSelect
-          aria-label={t("configurazione.azioniPronte.sla.criticita")}
+          aria-label={t("settings.azioniPronte.sla.criticita")}
           value={criticality}
           onChange={setCriticality}
-          noneLabel={t("configurazione.azioniPronte.sla.tutte")}
+          noneLabel={t("settings.azioniPronte.sla.tutte")}
           options={CRITICALITIES.map((c) => ({ value: c, label: CRIT_NAME[c] }))}
         />
       </Row>
       <Row
-        label={t("configurazione.azioniPronte.sla.giorni")}
-        hint={
-          today.length ? t("configurazione.azioniPronte.sla.oggi", { days: [...new Set(today)].join(", ") }) : undefined
-        }
+        label={t("settings.azioniPronte.sla.giorni")}
+        hint={today.length ? t("settings.azioniPronte.sla.oggi", { days: [...new Set(today)].join(", ") }) : undefined}
       >
         <input
           className="field max-w-[140px]"
@@ -533,7 +523,7 @@ function SlaForm({ onBody }: FormProps) {
           min={1}
           max={3650}
           inputMode="numeric"
-          aria-label={t("configurazione.azioniPronte.sla.giorni")}
+          aria-label={t("settings.azioniPronte.sla.giorni")}
           value={days}
           onChange={(e) => setDays(e.target.value)}
         />
@@ -562,7 +552,7 @@ function NormaForm({ search, onBody }: FormProps) {
   return (
     <>
       {preset ? (
-        <Row label={t("configurazione.azioniPronte.norma.norma")}>
+        <Row label={t("settings.azioniPronte.norma.norma")}>
           {one.isPending ? (
             <Loading className="m-0 text-muted" />
           ) : (
@@ -574,9 +564,9 @@ function NormaForm({ search, onBody }: FormProps) {
         </Row>
       ) : (
         <>
-          <Row label={t("configurazione.azioniPronte.norma.normativa")}>
+          <Row label={t("settings.azioniPronte.norma.normativa")}>
             <OptionSelect
-              aria-label={t("configurazione.azioniPronte.norma.normativa")}
+              aria-label={t("settings.azioniPronte.norma.normativa")}
               value={fw}
               onChange={(v) => {
                 setFw(v);
@@ -585,9 +575,9 @@ function NormaForm({ search, onBody }: FormProps) {
               options={frameworks.map((f) => ({ value: f.key, label: f.name }))}
             />
           </Row>
-          <Row label={t("configurazione.azioniPronte.norma.requisito")}>
+          <Row label={t("settings.azioniPronte.norma.requisito")}>
             <OptionSelect
-              aria-label={t("configurazione.azioniPronte.norma.requisito")}
+              aria-label={t("settings.azioniPronte.norma.requisito")}
               value={req}
               onChange={setReq}
               options={(cov.data?.items ?? [])
@@ -597,10 +587,10 @@ function NormaForm({ search, onBody }: FormProps) {
           </Row>
         </>
       )}
-      <Row label={t("configurazione.azioniPronte.norma.applicazione")}>
+      <Row label={t("settings.azioniPronte.norma.applicazione")}>
         <EntitySelect
           kind="application"
-          aria-label={t("configurazione.azioniPronte.norma.applicazione")}
+          aria-label={t("settings.azioniPronte.norma.applicazione")}
           value={app}
           onChange={setApp}
         />

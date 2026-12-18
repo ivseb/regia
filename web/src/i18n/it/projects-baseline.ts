@@ -1,0 +1,57 @@
+// Progetti: baseline del piano, tolleranze e change request.
+import type { Source } from "../types";
+
+export default {
+  "projects.baseline.title": "Baseline e change request",
+  "projects.baseline.tolerance":
+    "Tolleranze: +{days} giorni lavorativi su una milestone o sulla fine del progetto, +{pct}% sul budget. Oltre, il cambio passa da una change request.",
+  "projects.baseline.current": "In vigore la baseline n. {number}, fissata il {date} da {who}.",
+  "projects.baseline.none":
+    "Il piano non ha ancora una baseline. Fissala quando il piano è approvato: da lì in poi si misurano gli scostamenti.",
+  "projects.baseline.noteLabel": "Nota (facoltativa)",
+  "projects.baseline.set": "Fissa la baseline",
+  "projects.baseline.show": "Mostra la baseline n. {number}",
+  "projects.baseline.help":
+    "La striscia grigia sotto la barra (il rombo tratteggiato per la milestone) è la baseline n. {number}.",
+  "projects.baseline.markTitle": "Baseline: dal {from} al {to} · {shift}",
+  "projects.baseline.onBaseline": "in linea",
+  "projects.baseline.shift": { one: "{sign}{count} g", other: "{sign}{count} g" },
+  "projects.baseline.variance": { one: "{sign}{count} giorno lavorativo", other: "{sign}{count} giorni lavorativi" },
+  "projects.baseline.variancePct": "({pct}% della durata)",
+  "projects.baseline.endOf": "Fine nella baseline n. {number}: {date}",
+  "projects.baseline.budgetVariance": "Budget previsto: {pct}% sulla baseline",
+  "projects.baseline.newItem": "nuova",
+  "projects.baseline.phone": "baseline {dates}",
+  "projects.baseline.overTolerance": "Milestone oltre la tolleranza",
+  "projects.baseline.openPlan": "Vai al piano",
+  "projects.baseline.changeRequests": "Change request del progetto",
+  "projects.baseline.ask": "Apri una change request (variazione)",
+  "projects.baseline.askHelp":
+    "Una change request approvata diventa la nuova baseline. Serve per un cambio di perimetro, di budget o di date che non nasce da solo.",
+  "projects.baseline.askGo": "Invia la change request",
+  "projects.baseline.titleLabel": "Titolo (facoltativo)",
+  "projects.baseline.reasonLabel": "Motivo della variazione",
+  "projects.baseline.submit": "Invia all'approvazione",
+  "projects.baseline.withdraw": "Ritira",
+  "projects.baseline.blocked": "L'approvazione non è partita:",
+  "projects.baseline.became": "Approvata: è diventata la baseline n. {number}.",
+  "projects.baseline.projectEnd": "Fine del progetto",
+  "projects.baseline.deviation": "baseline {from} → prevista {to}",
+  "projects.baseline.status.draft": "Da inviare",
+  "projects.baseline.status.pending": "In approvazione",
+  "projects.baseline.status.approved": "Approvata",
+  "projects.baseline.status.rejected": "Respinta",
+  "projects.baseline.status.withdrawn": "Ritirata",
+  "projects.baseline.origin.tolerance": "nata dal superamento delle tolleranze",
+  "projects.baseline.origin.manual": "aperta dal PM",
+  "projects.baseline.history": "Storia delle baseline ({count})",
+  "projects.baseline.number": "Baseline n. {number}",
+  "projects.baseline.inForce": "in vigore",
+  "projects.baseline.span": "dal {from} al {to}",
+  "projects.baseline.by": "fissata il {date} da {who}",
+  "projects.baseline.settings.title": "Tolleranze della baseline",
+  "projects.baseline.settings.help":
+    "Quando una modifica del piano porta una milestone o la fine del progetto oltre i giorni indicati rispetto alla baseline, nasce da sola una change request da approvare. Lo stesso quando il budget previsto supera la percentuale o quando si aggiungono o tolgono work package e milestone. Un singolo progetto può avere tolleranze proprie, dalla scheda «Piano».",
+  "projects.baseline.settings.days": "Giorni lavorativi su milestone e fine",
+  "projects.baseline.settings.budget": "Percentuale sul budget",
+} satisfies Source;

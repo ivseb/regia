@@ -110,8 +110,8 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="label">{t("palette.scope")}</span>
             <Select value={tipo} onChange={(e) => run(text, e.target.value)}>
               <option value="">{t("palette.all")}</option>
-              {directory && <option value="people">{t("tastiera.group.people")}</option>}
-              {directory && <option value="units">{t("tastiera.group.units")}</option>}
+              {directory && <option value="people">{t("keyboard.group.people")}</option>}
+              {directory && <option value="units">{t("keyboard.group.units")}</option>}
               {types
                 .filter((k) => tn.byKey.has(k))
                 .map((k) => (
@@ -203,7 +203,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
         {members.map((m) => (
           <article key={m.value} className={row}>
             <span className="text-xs text-muted">
-              {[t("tastiera.group.people"), m.detail].filter(Boolean).join(" · ")}
+              {[t("keyboard.group.people"), m.detail].filter(Boolean).join(" · ")}
             </span>
             <Link className={title} to="/richieste" search={{ q: `assegnatario: "${m.label.replace(/"/g, "")}"` }}>
               {m.label} · {t("palette.assigned")}
@@ -212,7 +212,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
         ))}
         {teams.map((u) => (
           <article key={u.id} className={row}>
-            <span className="text-xs text-muted">{t("tastiera.group.units")}</span>
+            <span className="text-xs text-muted">{t("keyboard.group.units")}</span>
             <Link
               className={title}
               to="/richieste"

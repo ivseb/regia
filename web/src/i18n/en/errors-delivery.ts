@@ -1,3 +1,4 @@
+// Traduzione inglese di it/errors-delivery.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/errors-delivery";
 
@@ -5,7 +6,6 @@ export default {
   "errors.alm.unit_not_found": "ALM unit not found.",
   "errors.alm.error": "ALM returned an error.",
 
-  // Messages for fields locked by stage (internal/engine/fields_blocks.go).
   "errors.validation.field_locked":
     "“{field}” is locked: {key} is in “{phase}” and it can be changed up to “{until}”. To change it, take {key} back to “{until}” with “Correct the stage”.",
   "errors.validation.field_locked_requester":
@@ -26,7 +26,6 @@ export default {
     "Only an approved model that is not already being revoked can have its revocation proposed.",
   "errors.validation.cab.outcome_not_allowed": "This item does not allow this outcome.",
 
-  // Phase gate error: wording for non-technical people (see it/errors-cancello-fase.ts).
   "errors.validation.transition_gate":
     "You cannot move to the next phase yet: something is missing. The items to complete are listed under the step button; fix them and try again.",
 
@@ -42,7 +41,6 @@ export default {
   "errors.validation.change.verification_remove": "Only an item that has not been decided yet can be removed.",
   "errors.validation.change.links_closed": "Applications can be changed until the change is closed.",
 
-  // Errors of judged fixes (internal/modules/devsecops/fixes.go, fixview.go).
   "errors.validation.devsecops.fix_matrix":
     "Fill in the whole table: green, yellow or red for every path and severity.",
   "errors.validation.devsecops.fix_too_many": "At most {max} libraries per fix attempt.",
@@ -54,12 +52,10 @@ export default {
   "errors.validation.devsecops.fix_same_person": "You have already signed: another person's sign-off is needed.",
   "errors.validation.devsecops.fix_not_withdrawable": "The fix is already closed: it cannot be withdrawn.",
 
-  // Errors of the shared release freezes (internal/modules/devsecops/change_window.go).
   "errors.validation.devsecops.blackout_dates":
     "A freeze has invalid dates: use YYYY-MM-DD and a start date not after the end date.",
   "errors.validation.devsecops.blackout_envs": "At most 20 environments per freeze.",
 
-  // Errors of the document plan and plan templates (internal/modules/docplan, internal/modules/projects/plan_models.go).
   "errors.validation.pianodoc.format": "The file is not a Regia document plan.",
   "errors.validation.pianodoc.too_many": "Too many documents in the plan.",
   "errors.validation.pianodoc.space": "The documents space does not exist.",
@@ -102,7 +98,6 @@ export default {
   "errors.validation.devsecops.release_not_manual":
     "Only a release registered by hand can be cancelled: this one came from a pipeline.",
 
-  // Errori dei rilievi inseriti a mano (internal/modules/devsecops/vulnmanual.go, ops.go).
   "errors.validation.devsecops.manual_future": "The date of the finding cannot be in the future.",
   "errors.validation.devsecops.manual_duplicate": "This application already has a finding with this identifier.",
   "errors.validation.devsecops.manual_no_fix":
@@ -111,7 +106,6 @@ export default {
     "Only findings written by hand or coming from a test can be corrected: the scanner's next report rewrites the others.",
   "errors.validation.devsecops.manual_closed": "The finding is closed: reopen it to correct it.",
 
-  // Errors of the planned security tests and of bulk verification (internal/modules/sectest, requirements/verify_sectest.go).
   "errors.validation.sectest.already_booked": "There is already a test of this kind in progress for the application.",
   "errors.validation.sectest.applications_required": "Pick at least one application to test.",
   "errors.validation.sectest.cadence":
@@ -131,7 +125,6 @@ export default {
   "errors.validation.sectest.version_app": "The version does not belong to the application.",
   "errors.validation.sectest.window": "The execution window is not valid: the end cannot come before the start.",
 
-  // Errors of the cycle type and project, the exit criteria and the acceptance (internal/modules/testmgmt).
   "errors.validation.testing.copy_plan": "Select a different cycle without additional cases or variants.",
   "errors.validation.testing.signed_scope":
     "This scope is already pending acceptance or signed. Create a new cycle for a different delivery.",

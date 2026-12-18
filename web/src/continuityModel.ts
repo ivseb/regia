@@ -268,15 +268,15 @@ const DAY = 1440;
 export function fmtMinutes(m: number | null | undefined): string {
   if (m == null || !Number.isFinite(m)) return "—";
   let rest = Math.max(0, Math.round(m));
-  if (rest === 0) return tr("continuita.fmt.min", { n: 0 });
+  if (rest === 0) return tr("continuity.fmt.min", { n: 0 });
   const d = Math.floor(rest / DAY);
   rest -= d * DAY;
   const h = Math.floor(rest / 60);
   const min = rest - h * 60;
   const parts: string[] = [];
-  if (d) parts.push(tr("continuita.fmt.days", { n: d }));
-  if (h) parts.push(tr("continuita.fmt.hours", { n: h }));
-  if (min) parts.push(tr("continuita.fmt.min", { n: min }));
+  if (d) parts.push(tr("continuity.fmt.days", { n: d }));
+  if (h) parts.push(tr("continuity.fmt.hours", { n: h }));
+  if (min) parts.push(tr("continuity.fmt.min", { n: min }));
   return parts.join(" ");
 }
 
@@ -356,8 +356,8 @@ export function issueText(i: Issue): string {
     days: i.days ?? 0,
     source: i.source?.title ?? i.capability?.title ?? "",
   };
-  let key = `continuita.issue.${i.code}`;
-  if (i.code === "test_missing" && i.days != null) key = "continuita.issue.test_missing_days";
+  let key = `continuity.issue.${i.code}`;
+  if (i.code === "test_missing" && i.days != null) key = "continuity.issue.test_missing_days";
   if ((i.code === "rto_over_required" || i.code === "rpo_over_required" || i.code === "rto_missing") && !p.source)
     key += "_nosource";
   return lookup(key, p) ?? i.code;

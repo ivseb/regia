@@ -37,7 +37,7 @@ export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data
         data-testid="parti-ferme"
         data-quiet="true"
       >
-        <span>{t("progetti.ferme.quiet", { count: d.held, phase: d.phase })}</span>
+        <span>{t("projects.ferme.quiet", { count: d.held, phase: d.phase })}</span>
         {onPlan && (
           <button
             type="button"
@@ -45,7 +45,7 @@ export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data
             onClick={onPlan}
             data-testid="parti-ferme-piano"
           >
-            {t("progetti.ferme.plan")}
+            {t("projects.ferme.plan")}
           </button>
         )}
       </p>
@@ -59,7 +59,7 @@ export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data
         <p className="mt-1 mb-0 text-[14px] leading-normal">
           {d.accepted === d.held
             ? t("ux.accepted") + " "
-            : d.accepted > 0 && t("progetti.ferme.accepted", { count: d.accepted }) + " "}
+            : d.accepted > 0 && t("projects.ferme.accepted", { count: d.accepted }) + " "}
           {who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase })}
         </p>
       </div>
@@ -70,7 +70,7 @@ export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data
           onClick={onPlan}
           data-testid="parti-ferme-piano"
         >
-          {d.can_ask ? t("ux.ask") : t("progetti.ferme.plan")}
+          {d.can_ask ? t("ux.ask") : t("projects.ferme.plan")}
           <span aria-hidden="true">→</span>
         </button>
       )}

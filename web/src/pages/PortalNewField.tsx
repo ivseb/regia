@@ -81,10 +81,10 @@ export function CampoNuovo({
         if (name.trim() && !create.isPending) create.mutate();
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.newFieldHint", { type: typeName })}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.portale.newFieldHint", { type: typeName })}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
-          <span className="label">{t("configurazione.portale.newFieldName")}</span>
+          <span className="label">{t("settings.portale.newFieldName")}</span>
           <input
             className="field"
             required
@@ -95,7 +95,7 @@ export function CampoNuovo({
           />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("configurazione.portale.newFieldType")}</span>
+          <span className="label">{t("settings.portale.newFieldType")}</span>
           <Select
             className="field"
             value={dataType}
@@ -112,7 +112,7 @@ export function CampoNuovo({
       </div>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-        <span>{t("configurazione.portale.newFieldRequired")}</span>
+        <span>{t("settings.portale.newFieldRequired")}</span>
       </label>
       <ErrorNote error={create.error} />
       <span className="flex gap-2">
@@ -122,10 +122,10 @@ export function CampoNuovo({
           disabled={!name.trim() || create.isPending}
           data-testid="campo-nuovo-crea"
         >
-          {t("configurazione.portale.newFieldCreate")}
+          {t("settings.portale.newFieldCreate")}
         </button>
         <button type="button" className="btn touch-44" onClick={onCancel}>
-          {t("configurazione.common.annulla")}
+          {t("settings.common.annulla")}
         </button>
       </span>
     </form>

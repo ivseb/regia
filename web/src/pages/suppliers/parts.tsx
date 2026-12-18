@@ -14,13 +14,13 @@ export function giornoTesto(ymd: string | null | undefined): string {
 export function statoTesto(t: ReturnType<typeof useT>, a: Assignment): string {
   switch (a.state) {
     case "active":
-      return t("fornitori.state.active", { end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.active", { end: giornoTesto(a.ends_on) });
     case "scheduled":
-      return t("fornitori.state.scheduled", { start: giornoTesto(a.starts_on), end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.scheduled", { start: giornoTesto(a.starts_on), end: giornoTesto(a.ends_on) });
     case "expired":
-      return t("fornitori.state.expired", { end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.expired", { end: giornoTesto(a.ends_on) });
     case "revoked":
-      return t("fornitori.state.revoked", { date: fmtDate(a.revoked_at), by: a.revoked_by ?? "—" });
+      return t("suppliers.state.revoked", { date: fmtDate(a.revoked_at), by: a.revoked_by ?? "—" });
   }
 }
 

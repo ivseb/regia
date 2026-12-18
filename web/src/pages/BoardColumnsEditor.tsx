@@ -19,14 +19,14 @@ import {
 import { Dialog } from "./work-ui";
 
 const MODEL_NAME = {
-  scrum: "lavoro.boardTeam.models.scrum",
-  kanban: "lavoro.boardTeam.models.kanban",
-  supporto: "lavoro.boardTeam.models.supporto",
+  scrum: "work.boardTeam.models.scrum",
+  kanban: "work.boardTeam.models.kanban",
+  supporto: "work.boardTeam.models.supporto",
 } as const;
 const MODEL_TEXT = {
-  scrum: "lavoro.boardTeam.models.scrumText",
-  kanban: "lavoro.boardTeam.models.kanbanText",
-  supporto: "lavoro.boardTeam.models.supportoText",
+  scrum: "work.boardTeam.models.scrumText",
+  kanban: "work.boardTeam.models.kanbanText",
+  supporto: "work.boardTeam.models.supportoText",
 } as const;
 type ModelKey = keyof typeof MODEL_NAME;
 const BUILTIN_MODELS = (Object.keys(MODEL_NAME) as ModelKey[]).map((k) => ({ key: k, name: k }));
@@ -80,41 +80,41 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
   const modelInfo = data.models.find((m) => m.key === p.model);
   return (
     <section
-      aria-label={t("lavoro.boardTeam.title")}
+      aria-label={t("work.boardTeam.title")}
       data-testid="board-colonne"
       className="flex flex-col gap-2 border border-hair p-3"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="m-0 text-[14px] font-bold">{t("lavoro.boardTeam.title")}</h3>
+        <h3 className="m-0 text-[14px] font-bold">{t("work.boardTeam.title")}</h3>
         {modelInfo && (
-          <span className="label text-muted">{t("lavoro.boardTeam.modelBadge", { name: modelName(modelInfo) })}</span>
+          <span className="label text-muted">{t("work.boardTeam.modelBadge", { name: modelName(modelInfo) })}</span>
         )}
-        {p.no_sprint && <span className="label text-muted">{t("lavoro.boardTeam.noSprintBadge")}</span>}
+        {p.no_sprint && <span className="label text-muted">{t("work.boardTeam.noSprintBadge")}</span>}
       </div>
       <p className="m-0 text-[12.5px] text-muted">
-        {p.custom ? p.columns.map((c) => c.name).join(" · ") : t("lavoro.boardTeam.default")}
+        {p.custom ? p.columns.map((c) => c.name).join(" · ") : t("work.boardTeam.default")}
       </p>
       {done && !data.draft && (
         <p role="status" className="m-0 text-[12.5px] text-ok">
-          {t("lavoro.boardTeam.published")}
+          {t("work.boardTeam.published")}
         </p>
       )}
       {data.draft && !edit && (
         <div role="status" className="flex flex-col gap-2 border-l-2 border-accent bg-sunken px-3 py-2">
-          <span className="text-[13px]">{t("lavoro.boardTeam.draftBanner")}</span>
+          <span className="text-[13px]">{t("work.boardTeam.draftBanner")}</span>
           <div className="flex flex-wrap gap-2">
             <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft!))}>
-              {t("lavoro.boardTeam.continue")}
+              {t("work.boardTeam.continue")}
             </button>
             <button
               className="btn btn-primary min-h-[44px]"
               disabled={publish.isPending}
               onClick={() => publish.mutate(null)}
             >
-              {t("lavoro.boardTeam.publish")}
+              {t("work.boardTeam.publish")}
             </button>
             <button className="btn min-h-[44px]" disabled={discard.isPending} onClick={() => discard.mutate()}>
-              {t("lavoro.boardTeam.discard")}
+              {t("work.boardTeam.discard")}
             </button>
           </div>
         </div>
@@ -122,17 +122,17 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
       {!edit && data.can_manage && (
         <div className="flex flex-wrap gap-2">
           <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft ?? { ...p, custom: true }))}>
-            {t("lavoro.boardTeam.edit")}
+            {t("work.boardTeam.edit")}
           </button>
           <button className="btn min-h-[44px]" onClick={() => setPicking(true)}>
-            {t("lavoro.boardTeam.applyModel")}
+            {t("work.boardTeam.applyModel")}
           </button>
           <Link
             to="/delivery/board"
             search={{ spazio: spaceKey }}
             className="btn inline-flex min-h-[44px] items-center no-underline"
           >
-            {t("lavoro.boardTeam.openBoard")}
+            {t("work.boardTeam.openBoard")}
           </Link>
         </div>
       )}
@@ -191,15 +191,15 @@ function ModelPicker({
     enabled: !!pick,
   });
   return (
-    <Dialog title={t("lavoro.boardTeam.models.title")} onClose={onClose} wide>
-      <p className="m-0 text-[12.5px] text-muted">{t("lavoro.boardTeam.models.help")}</p>
-      <div role="radiogroup" aria-label={t("lavoro.boardTeam.models.title")} className="grid gap-2 md:grid-cols-3">
+    <Dialog title={t("work.boardTeam.models.title")} onClose={onClose} wide>
+      <p className="m-0 text-[12.5px] text-muted">{t("work.boardTeam.models.help")}</p>
+      <div role="radiogroup" aria-label={t("work.boardTeam.models.title")} className="grid gap-2 md:grid-cols-3">
         {models.map((m) => (
           <button
             key={m.key}
             role="radio"
             aria-checked={pick === m.key}
-            aria-label={t("lavoro.boardTeam.models.choose", { name: modelName(m) })}
+            aria-label={t("work.boardTeam.models.choose", { name: modelName(m) })}
             className={`flex min-h-[44px] flex-col items-start gap-1 border p-3 text-left ${pick === m.key ? "border-accent bg-sunken" : "border-hair"}`}
             onClick={() => setPick(m.key)}
           >
@@ -208,10 +208,10 @@ function ModelPicker({
           </button>
         ))}
       </div>
-      {!pick && <p className="m-0 text-muted">{t("lavoro.boardTeam.models.pick")}</p>}
+      {!pick && <p className="m-0 text-muted">{t("work.boardTeam.models.pick")}</p>}
       {pick && pv.data && (
         <div data-testid="anteprima-modello" className="flex flex-col gap-2">
-          <span className="label text-muted">{t("lavoro.boardTeam.models.preview")}</span>
+          <span className="label text-muted">{t("work.boardTeam.models.preview")}</span>
           <PreviewColumns pv={pv.data} />
         </div>
       )}
@@ -222,10 +222,10 @@ function ModelPicker({
           disabled={!pv.data}
           onClick={() => pv.data && onApply(pv.data.settings)}
         >
-          {t("lavoro.boardTeam.models.apply")}
+          {t("work.boardTeam.models.apply")}
         </button>
         <button className="btn min-h-[44px]" onClick={onClose}>
-          {t("lavoro.boardTeam.cancel")}
+          {t("work.boardTeam.cancel")}
         </button>
       </div>
     </Dialog>
@@ -249,34 +249,34 @@ function PreviewColumns({ pv }: { pv: BoardPreview }) {
           >
             <span className="font-semibold">{stateName(c.name)}</span>
             <span className="font-mono text-[12px] tabular">
-              {t("lavoro.boardTeam.preview.count", { n: c.count })}
+              {t("work.boardTeam.preview.count", { n: c.count })}
               {c.wip > 0 && ` / ${c.wip}`}
             </span>
             {c.over && (
               <span className="text-[12px] font-semibold text-flag">
-                {t("lavoro.boardTeam.preview.over", { n: c.count, wip: c.wip })}
+                {t("work.boardTeam.preview.over", { n: c.count, wip: c.wip })}
               </span>
             )}
             <span className="text-[12px] text-muted">
-              {c.phases.length ? c.phases.map((p) => stateName(p)).join(", ") : t("lavoro.boardTeam.preview.empty")}
+              {c.phases.length ? c.phases.map((p) => stateName(p)).join(", ") : t("work.boardTeam.preview.empty")}
             </span>
           </li>
         ))}
       </ul>
       {pv.unassigned.length > 0 ? (
         <p role="alert" data-testid="fasi-senza-colonna" className="m-0 text-[12.5px] text-flag">
-          {t("lavoro.boardTeam.preview.unassigned", { phases: pv.unassigned.map((p) => stateName(p)).join(", ") })}
+          {t("work.boardTeam.preview.unassigned", { phases: pv.unassigned.map((p) => stateName(p)).join(", ") })}
         </p>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.boardTeam.preview.allAssigned")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.boardTeam.preview.allAssigned")}</p>
       )}
       {pv.empty.length > 0 && (
         <p className="m-0 text-[12.5px] text-flag">
-          {t("lavoro.boardTeam.preview.emptyColumns", { names: pv.empty.join(", ") })}
+          {t("work.boardTeam.preview.emptyColumns", { names: pv.empty.join(", ") })}
         </p>
       )}
       {pv.hidden > 0 && (
-        <p className="m-0 text-[12.5px] text-flag">{t("lavoro.boardTeam.preview.hidden", { n: pv.hidden })}</p>
+        <p className="m-0 text-[12.5px] text-flag">{t("work.boardTeam.preview.hidden", { n: pv.hidden })}</p>
       )}
     </div>
   );
@@ -336,10 +336,10 @@ function Editor({
   const multiType = value.types.length > 1;
   return (
     <div data-testid="editor-colonne" className="flex flex-col gap-3 border-t border-hair pt-3">
-      <h4 className="m-0 text-[14px] font-bold">{t("lavoro.boardTeam.editor.title", { team: teamName })}</h4>
+      <h4 className="m-0 text-[14px] font-bold">{t("work.boardTeam.editor.title", { team: teamName })}</h4>
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {value.columns.map((c, i) => {
-          const label = c.name || t("lavoro.boardTeam.editor.column", { n: i + 1 });
+          const label = c.name || t("work.boardTeam.editor.column", { n: i + 1 });
           return (
             <li
               key={i}
@@ -356,7 +356,7 @@ function Editor({
                 <button
                   type="button"
                   draggable
-                  aria-label={t("lavoro.boardTeam.editor.drag", { name: label })}
+                  aria-label={t("work.boardTeam.editor.drag", { name: label })}
                   className="min-h-[44px] min-w-[44px] cursor-grab border border-hair"
                   onDragStart={(e) => {
                     setDrag(i);
@@ -369,19 +369,19 @@ function Editor({
                 </button>
                 <input
                   className="field min-h-[44px] min-w-0 flex-1 basis-[160px]"
-                  aria-label={t("lavoro.boardTeam.editor.name", { n: i + 1 })}
+                  aria-label={t("work.boardTeam.editor.name", { n: i + 1 })}
                   maxLength={60}
                   value={c.name}
                   onChange={(e) => setCol(i, { name: e.target.value })}
                 />
                 <label className="flex flex-col gap-1">
-                  <span className="label text-muted">{t("lavoro.boardTeam.editor.wipLabel")}</span>
+                  <span className="label text-muted">{t("work.boardTeam.editor.wipLabel")}</span>
                   <input
                     className="field min-h-[44px] w-20 text-right font-mono"
                     type="number"
                     min={0}
                     max={999}
-                    aria-label={t("lavoro.boardTeam.editor.wip", { name: label })}
+                    aria-label={t("work.boardTeam.editor.wip", { name: label })}
                     value={c.wip}
                     onChange={(e) => setCol(i, { wip: Math.max(0, Math.min(999, Number(e.target.value) || 0)) })}
                   />
@@ -389,7 +389,7 @@ function Editor({
                 <input
                   type="color"
                   className="min-h-[44px] w-11 border border-hair bg-transparent p-0.5"
-                  aria-label={t("lavoro.boardTeam.editor.color", { name: label })}
+                  aria-label={t("work.boardTeam.editor.color", { name: label })}
                   value={c.color || "#8a8f98"}
                   onChange={(e) => setCol(i, { color: e.target.value })}
                 />
@@ -397,7 +397,7 @@ function Editor({
                   type="button"
                   className="btn min-h-[44px] min-w-[44px]"
                   disabled={i === 0}
-                  aria-label={t("lavoro.boardTeam.editor.up", { name: label })}
+                  aria-label={t("work.boardTeam.editor.up", { name: label })}
                   onClick={() => move(i, i - 1)}
                 >
                   ↑
@@ -406,7 +406,7 @@ function Editor({
                   type="button"
                   className="btn min-h-[44px] min-w-[44px]"
                   disabled={i === value.columns.length - 1}
-                  aria-label={t("lavoro.boardTeam.editor.down", { name: label })}
+                  aria-label={t("work.boardTeam.editor.down", { name: label })}
                   onClick={() => move(i, i + 1)}
                 >
                   ↓
@@ -414,29 +414,29 @@ function Editor({
                 <button
                   type="button"
                   className="btn min-h-[44px] min-w-[44px] text-danger"
-                  aria-label={t("lavoro.boardTeam.editor.remove", { name: label })}
+                  aria-label={t("work.boardTeam.editor.remove", { name: label })}
                   onClick={() => onChange({ ...value, columns: value.columns.filter((_, j) => j !== i) })}
                 >
                   ×
                 </button>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="label text-muted">{t("lavoro.boardTeam.editor.phasesLabel")}</span>
+                <span className="label text-muted">{t("work.boardTeam.editor.phasesLabel")}</span>
                 <OptionSelect
                   multiple
                   value={c.phases}
                   onChange={(v) => setCol(i, { phases: v })}
                   options={phaseOpts}
-                  placeholder={t("lavoro.boardTeam.editor.phasesPlaceholder")}
-                  aria-label={t("lavoro.boardTeam.editor.phases", { name: label })}
+                  placeholder={t("work.boardTeam.editor.phasesPlaceholder")}
+                  aria-label={t("work.boardTeam.editor.phases", { name: label })}
                 />
               </div>
               {multiType && (
                 <details className="text-[12.5px]">
                   <summary className="min-h-[44px] cursor-pointer py-2 text-muted">
-                    {t("lavoro.boardTeam.editor.perType")}
+                    {t("work.boardTeam.editor.perType")}
                   </summary>
-                  <p className="m-0 pb-2 text-muted">{t("lavoro.boardTeam.editor.perTypeHelp")}</p>
+                  <p className="m-0 pb-2 text-muted">{t("work.boardTeam.editor.perTypeHelp")}</p>
                   <div className="flex flex-col gap-2">
                     {value.types.map((ty) => (
                       <label key={ty} className="flex flex-col gap-1">
@@ -453,8 +453,8 @@ function Editor({
                           options={cfg.phases
                             .filter((p) => p.types.includes(ty))
                             .map((p) => ({ value: p.name, label: stateName(p.name) }))}
-                          placeholder={t("lavoro.boardTeam.editor.phasesPlaceholder")}
-                          aria-label={t("lavoro.boardTeam.editor.perTypeOf", { type: ty, name: label })}
+                          placeholder={t("work.boardTeam.editor.phasesPlaceholder")}
+                          aria-label={t("work.boardTeam.editor.perTypeOf", { type: ty, name: label })}
                         />
                       </label>
                     ))}
@@ -472,35 +472,35 @@ function Editor({
           onClick={() =>
             onChange({
               ...value,
-              columns: [...value.columns, { name: t("lavoro.boardTeam.editor.newName"), phases: [], wip: 0 }],
+              columns: [...value.columns, { name: t("work.boardTeam.editor.newName"), phases: [], wip: 0 }],
             })
           }
         >
-          {t("lavoro.boardTeam.editor.add")}
+          {t("work.boardTeam.editor.add")}
         </button>
       </div>
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.boardTeam.editor.swimlane")}</span>
+          <span className="label text-muted">{t("work.boardTeam.editor.swimlane")}</span>
           <Select
             className="field min-h-[44px] w-auto"
             value={value.swimlane}
             onChange={(e) => onChange({ ...value, swimlane: e.target.value as Swimlane })}
           >
-            <option value="none">{t("lavoro.boardTeam.editor.swimNone")}</option>
-            <option value="assignee">{t("lavoro.boardTeam.editor.swimAssignee")}</option>
-            <option value="priority">{t("lavoro.boardTeam.editor.swimPriority")}</option>
+            <option value="none">{t("work.boardTeam.editor.swimNone")}</option>
+            <option value="assignee">{t("work.boardTeam.editor.swimAssignee")}</option>
+            <option value="priority">{t("work.boardTeam.editor.swimPriority")}</option>
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.boardTeam.editor.sort")}</span>
+          <span className="label text-muted">{t("work.boardTeam.editor.sort")}</span>
           <Select
             className="field min-h-[44px] w-auto"
             value={value.sort ?? ""}
             onChange={(e) => onChange({ ...value, sort: e.target.value })}
           >
-            <option value="">{t("lavoro.boardTeam.editor.sortManual")}</option>
-            <option value="due">{t("lavoro.boardTeam.editor.sortDue")}</option>
+            <option value="">{t("work.boardTeam.editor.sortManual")}</option>
+            <option value="due">{t("work.boardTeam.editor.sortDue")}</option>
           </Select>
         </label>
         <label className="flex min-h-[44px] items-center gap-2 self-end">
@@ -509,11 +509,11 @@ function Editor({
             checked={!!value.no_sprint}
             onChange={(e) => onChange({ ...value, no_sprint: e.target.checked })}
           />
-          <span>{t("lavoro.boardTeam.editor.noSprint")}</span>
+          <span>{t("work.boardTeam.editor.noSprint")}</span>
         </label>
       </div>
       <div data-testid="anteprima-colonne" className="flex flex-col gap-2">
-        <span className="label text-muted">{t("lavoro.boardTeam.preview.title")}</span>
+        <span className="label text-muted">{t("work.boardTeam.preview.title")}</span>
         {pv.data && <PreviewColumns pv={pv.data} />}
       </div>
       <ErrorNote error={error ?? pv.error} />
@@ -523,13 +523,13 @@ function Editor({
           disabled={busy || value.columns.length === 0}
           onClick={onPublish}
         >
-          {t("lavoro.boardTeam.publish")}
+          {t("work.boardTeam.publish")}
         </button>
         <button className="btn min-h-[44px]" disabled={busy} onClick={onSave}>
-          {t("lavoro.boardTeam.saveDraft")}
+          {t("work.boardTeam.saveDraft")}
         </button>
         <button className="btn min-h-[44px]" onClick={onClose}>
-          {t("lavoro.boardTeam.cancel")}
+          {t("work.boardTeam.cancel")}
         </button>
       </div>
     </div>
@@ -559,11 +559,11 @@ export function SpaceModelCreate({
         onCreate(model);
       }}
     >
-      <p className="m-0 w-full text-[12.5px] text-muted">{t("lavoro.boardTeam.noSpace")}</p>
+      <p className="m-0 w-full text-[12.5px] text-muted">{t("work.boardTeam.noSpace")}</p>
       <label className="flex min-w-[200px] flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.boardTeam.models.onCreate")}</span>
+        <span className="label text-muted">{t("work.boardTeam.models.onCreate")}</span>
         <Select className="field min-h-[44px]" value={model} onChange={(e) => setModel(e.target.value)}>
-          <option value="">{t("lavoro.boardTeam.models.noModel")}</option>
+          <option value="">{t("work.boardTeam.models.noModel")}</option>
           {models.map((m) => (
             <option key={m.key} value={m.key}>
               {modelName(m)}
@@ -572,7 +572,7 @@ export function SpaceModelCreate({
         </Select>
       </label>
       <button className="btn btn-primary min-h-[44px]" disabled={busy}>
-        {t("lavoro.boardTeam.models.createSpace")}
+        {t("work.boardTeam.models.createSpace")}
       </button>
     </form>
   );

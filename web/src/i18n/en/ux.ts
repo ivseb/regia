@@ -1,3 +1,4 @@
+// Traduzione inglese di it/ux.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/ux";
 

@@ -27,26 +27,26 @@ export function LaunchProcesses({ plan }: { plan: Plan }) {
   const me = useMe().data;
   return (
     <div className="grid min-w-0 gap-4">
-      <h2 className="text-xl font-semibold">{t("guidaAvvio.rules")}</h2>
-      <p>{t("guidaAvvio.processHint")}</p>
-      <GuidedTool title={t("guidaAvvio.calendar")} hint={t("guidaAvvio.calendarHint")}>
+      <h2 className="text-xl font-semibold">{t("setupGuide.rules")}</h2>
+      <p>{t("setupGuide.processHint")}</p>
+      <GuidedTool title={t("setupGuide.calendar")} hint={t("setupGuide.calendarHint")}>
         <Calendar embedded />
       </GuidedTool>
       {plan.modules.includes("demand") && moduleOn(me, "demand") && (
-        <GuidedTool title={t("guidaAvvio.entry")} hint={t("guidaAvvio.entryHint")}>
+        <GuidedTool title={t("setupGuide.entry")} hint={t("setupGuide.entryHint")}>
           <Portal embedded />
         </GuidedTool>
       )}
       {plan.modules.map((k) => (
-        <GuidedTool key={k} title={t(`guidaAvvio.${k}` as Key)} hint={t(`guidaAvvio.${k}Hint` as Key)}>
+        <GuidedTool key={k} title={t(`setupGuide.${k}` as Key)} hint={t(`setupGuide.${k}Hint` as Key)}>
           {!moduleOn(me, k) ? (
-            <p className="text-flag">{t("guidaAvvio.off")}</p>
+            <p className="text-flag">{t("setupGuide.off")}</p>
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(tools[k] ?? {}).map(([id, path]) => (
                   <a key={id} href={path} className="btn">
-                    {t(`guidaAvvio.${id}` as Key)}
+                    {t(`setupGuide.${id}` as Key)}
                   </a>
                 ))}
               </div>
@@ -57,11 +57,11 @@ export function LaunchProcesses({ plan }: { plan: Plan }) {
           )}
         </GuidedTool>
       ))}
-      <GuidedTool title={t("guidaAvvio.sign")} hint={t("guidaAvvio.signHint")}>
+      <GuidedTool title={t("setupGuide.sign")} hint={t("setupGuide.signHint")}>
         <Approvers />
       </GuidedTool>
       <a className="justify-self-start text-accent underline" href="/configurazione/import">
-        {t("guidaAvvio.import")}
+        {t("setupGuide.import")}
       </a>
     </div>
   );

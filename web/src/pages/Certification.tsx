@@ -63,8 +63,8 @@ export function CertificationPage({ number, version, onVersion }: Props) {
     },
   });
   const c = cert.data;
-  const path = `${crumbs("devsecops")} / ${t("rilasci.certificazione.crumb")}`;
-  const title = t("rilasci.certificazione.titolo", { number: c?.change.number ?? number });
+  const path = `${crumbs("devsecops")} / ${t("releases.certificazione.crumb")}`;
+  const title = t("releases.certificazione.titolo", { number: c?.change.number ?? number });
   const notFound = cert.error instanceof ApiError && cert.error.status === 404;
   return (
     <>
@@ -72,15 +72,15 @@ export function CertificationPage({ number, version, onVersion }: Props) {
       <div className="flex max-w-5xl min-w-0 flex-col gap-6 px-4 pb-10 md:px-7">
         {notFound && version ? (
           <div className="flex flex-col gap-2">
-            <p className="m-0">{t("rilasci.certificazione.versioneNonTrovata", { n: version, number })}</p>
+            <p className="m-0">{t("releases.certificazione.versioneNonTrovata", { n: version, number })}</p>
             <button className="btn self-start" onClick={() => onVersion(undefined)}>
-              {t("rilasci.certificazione.tornaDalVivo")}
+              {t("releases.certificazione.tornaDalVivo")}
             </button>
           </div>
         ) : notFound ? (
           <div className="flex flex-col gap-1">
-            <h2 className="m-0 text-[18px] font-bold">{t("rilasci.certificazione.nonTrovato")}</h2>
-            <p className="m-0 text-muted">{t("rilasci.certificazione.nonTrovatoTesto", { number })}</p>
+            <h2 className="m-0 text-[18px] font-bold">{t("releases.certificazione.nonTrovato")}</h2>
+            <p className="m-0 text-muted">{t("releases.certificazione.nonTrovatoTesto", { number })}</p>
           </div>
         ) : (
           <ErrorNote error={cert.error} />
@@ -101,9 +101,9 @@ export function CertificationPage({ number, version, onVersion }: Props) {
             {!c.evidence_mapped && c.can_generate && (
               <p className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12px] text-muted">
                 <Trans
-                  k="rilasci.certificazione.evidenzaNonMappata"
+                  k="releases.certificazione.evidenzaNonMappata"
                   slots={{
-                    gate: <Link to="/configurazione/gate">{t("rilasci.certificazione.evidenzaNonMappataLink")}</Link>,
+                    gate: <Link to="/configurazione/gate">{t("releases.certificazione.evidenzaNonMappataLink")}</Link>,
                   }}
                 />
               </p>
@@ -124,10 +124,10 @@ export function CertificationPage({ number, version, onVersion }: Props) {
 
 function statusText(t: ReturnType<typeof useT>, c: Certification): string {
   const v = c.version;
-  if (!v) return t("rilasci.certificazione.statoVivo", { when: fmtDateTime(c.at) });
+  if (!v) return t("releases.certificazione.statoVivo", { when: fmtDateTime(c.at) });
   return v.by
-    ? t("rilasci.certificazione.statoVersione", { n: v.version, when: fmtDateTime(v.at), by: v.by })
-    : t("rilasci.certificazione.statoVersioneAnonima", { n: v.version, when: fmtDateTime(v.at) });
+    ? t("releases.certificazione.statoVersione", { n: v.version, when: fmtDateTime(v.at), by: v.by })
+    : t("releases.certificazione.statoVersioneAnonima", { n: v.version, when: fmtDateTime(v.at) });
 }
 
 /** Il verdetto in testa: rilievi, dati mancanti o nessun rilievo. Le istantanee vecchie non l'hanno. */
@@ -188,27 +188,27 @@ function Verdetto({ c, print = false }: { c: Certification; print?: boolean }) {
   const tone = v.outcome === "findings" ? "border-danger" : v.outcome === "incomplete" ? "border-flag" : "border-ok";
   return (
     <section
-      aria-label={t("rilasci.certificazione.verdetto.titolo")}
+      aria-label={t("releases.certificazione.verdetto.titolo")}
       className={`flex min-w-0 flex-col gap-1 border-l-4 pl-3 ${tone} ${print ? "mb-[4mm]" : ""}`}
       data-testid="cert-verdetto"
       data-esito={v.outcome}
     >
       <p className={`m-0 font-bold ${print ? "" : "text-[16px]"} ${v.outcome === "findings" ? "text-danger" : ""}`}>
-        {t(`rilasci.certificazione.verdetto.${v.outcome}`)}
+        {t(`releases.certificazione.verdetto.${v.outcome}`)}
       </p>
       {v.findings.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {v.findings.map((f) => (
-            <li key={f.kind}>{t(`rilasci.certificazione.verdetto.r.${f.kind}`, { count: f.count })}</li>
+            <li key={f.kind}>{t(`releases.certificazione.verdetto.r.${f.kind}`, { count: f.count })}</li>
           ))}
         </ul>
       )}
       {v.missing.map((m) => (
         <p key={m} className="m-0 text-muted">
-          {t(`rilasci.certificazione.verdetto.manca.${m}`)}
+          {t(`releases.certificazione.verdetto.manca.${m}`)}
         </p>
       ))}
-      <p className={`m-0 text-muted ${print ? "" : "text-[12.5px]"}`}>{t("rilasci.certificazione.verdetto.nota")}</p>
+      <p className={`m-0 text-muted ${print ? "" : "text-[12.5px]"}`}>{t("releases.certificazione.verdetto.nota")}</p>
     </section>
   );
 }
@@ -220,7 +220,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <strong className={v ? "text-fg" : "text-flag"} data-testid="cert-tipo">
-        {v ? t("rilasci.certificazione.issued", { n: v.version }) : t("rilasci.certificazione.preview")}
+        {v ? t("releases.certificazione.issued", { n: v.version }) : t("releases.certificazione.preview")}
       </strong>
       {/* Dal vivo, chi lavora sulla richiesta collega il change qui. */}
       {!print && !v && c.can_link_request ? (
@@ -228,19 +228,19 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
           number={c.change.number}
           request={req}
           canLink
-          emptyText={t("rilasci.certificazione.senzaRichiesta")}
+          emptyText={t("releases.certificazione.senzaRichiesta")}
         />
       ) : (
         <p className="m-0 min-w-0 break-words">
           {req ? (
             <>
               <Link to="/e/$key" params={{ key: req.key }} className="font-mono">
-                {t("rilasci.certificazione.richiesta", { key: req.key })}
+                {t("releases.certificazione.richiesta", { key: req.key })}
               </Link>{" "}
               {req.title}
             </>
           ) : (
-            <span className="text-muted">{t("rilasci.certificazione.senzaRichiesta")}</span>
+            <span className="text-muted">{t("releases.certificazione.senzaRichiesta")}</span>
           )}
         </p>
       )}
@@ -250,7 +250,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
           <>
             {" "}
             <span className="font-mono text-fg" title={v.sha256}>
-              {t("rilasci.certificazione.impronta", { hash: shortHash(v.sha256) })}
+              {t("releases.certificazione.impronta", { hash: shortHash(v.sha256) })}
             </span>
           </>
         )}
@@ -258,7 +258,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
           <>
             {" · "}
             <Link to="/e/$key" params={{ key: v.evidence_key }} className="font-mono">
-              {t("rilasci.certificazione.evidenza", { key: v.evidence_key })}
+              {t("releases.certificazione.evidenza", { key: v.evidence_key })}
             </Link>
           </>
         )}
@@ -286,8 +286,8 @@ function Actions({
   const empty = !c.version && c.releases.length === 0 && (c.plans ?? []).length === 0;
   // Verifica per compiti: senza elementi o senza richiesta collegata si chiede conferma prima di generare.
   const missing = [
-    ...(c.items.length === 0 ? [t("ondata.rilasci.cert.manca_elementi")] : []),
-    ...(!c.change.request ? [t("ondata.rilasci.cert.manca_richiesta")] : []),
+    ...(c.items.length === 0 ? [t("releases.manage.cert.manca_elementi")] : []),
+    ...(!c.change.request ? [t("releases.manage.cert.manca_richiesta")] : []),
   ];
   const copy = () => {
     void navigator.clipboard
@@ -303,49 +303,49 @@ function Actions({
         <button
           className="btn btn-primary"
           disabled={generating || empty || confirming}
-          title={empty ? t("rilasci.certificazione.senzaRilasci") : undefined}
+          title={empty ? t("releases.certificazione.senzaRilasci") : undefined}
           onClick={() => (!c.version && missing.length > 0 ? setConfirming(true) : onGenerate())}
         >
-          {generating ? t("rilasci.certificazione.generazione") : t("rilasci.certificazione.genera")}
+          {generating ? t("releases.certificazione.generazione") : t("releases.certificazione.genera")}
         </button>
       )}
       {/* Senza il permesso il pulsante resta, spento, con il motivo e chi concede il ruolo. */}
       {!c.can_generate && !c.version && (
         <span className="flex max-w-xl flex-col gap-1">
           <button className="btn btn-primary self-start" disabled aria-describedby="genera-motivo">
-            {t("rilasci.certificazione.genera")}
+            {t("releases.certificazione.genera")}
           </button>
           <span id="genera-motivo" className="text-[12.5px] text-muted" data-testid="genera-motivo">
-            {t("ondata.rilasci.cert.senza_ruolo", {
-              nomi: grantorNames(c.grantors, t("ondata.rilasci.ruolo.amministratore")),
+            {t("releases.manage.cert.senza_ruolo", {
+              nomi: grantorNames(c.grantors, t("releases.manage.ruolo.amministratore")),
             })}
           </span>
         </span>
       )}
       <button className="btn" onClick={() => window.print()}>
-        {t("rilasci.certificazione.stampa")}
+        {t("releases.certificazione.stampa")}
       </button>
       <button className="btn" onClick={copy}>
-        {t("rilasci.certificazione.copiaLink")}
+        {t("releases.certificazione.copiaLink")}
       </button>
       {copied && (
         <span role="status" className="self-center text-[12.5px] text-ok">
-          {t("rilasci.certificazione.linkCopiato")}
+          {t("releases.certificazione.linkCopiato")}
         </span>
       )}
       {c.generated.length > 0 && (
         <label className="ml-auto flex min-w-0 flex-col gap-1">
-          <span className="label">{t("rilasci.certificazione.versioni")}</span>
+          <span className="label">{t("releases.certificazione.versioni")}</span>
           <Select
             key={number}
             className="field py-1"
             value={c.version ? String(c.version.version) : ""}
             onChange={(e) => onVersion(e.target.value ? Number(e.target.value) : undefined)}
           >
-            <option value="">{t("rilasci.certificazione.dalVivo")}</option>
+            <option value="">{t("releases.certificazione.dalVivo")}</option>
             {c.generated.map((g) => (
               <option key={g.version} value={String(g.version)}>
-                {t("rilasci.certificazione.versioneVoce", { n: g.version, when: fmtDate(g.at) })}
+                {t("releases.certificazione.versioneVoce", { n: g.version, when: fmtDate(g.at) })}
               </option>
             ))}
           </Select>
@@ -355,16 +355,16 @@ function Actions({
         <div
           className="flex basis-full flex-col gap-2 border-l-2 border-flag pl-3"
           role="alertdialog"
-          aria-label={t("ondata.rilasci.cert.conferma_titolo")}
+          aria-label={t("releases.manage.cert.conferma_titolo")}
           data-testid="conferma-certificazione"
         >
-          <p className="m-0 font-semibold">{t("ondata.rilasci.cert.conferma_titolo")}</p>
+          <p className="m-0 font-semibold">{t("releases.manage.cert.conferma_titolo")}</p>
           <ul className="m-0 list-disc pl-5 text-[13px]">
             {missing.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <p className="m-0 text-[13px] text-muted">{t("ondata.rilasci.cert.conferma_testo")}</p>
+          <p className="m-0 text-[13px] text-muted">{t("releases.manage.cert.conferma_testo")}</p>
           <span className="flex flex-wrap gap-2">
             <button
               className="btn btn-primary"
@@ -373,10 +373,10 @@ function Actions({
                 onGenerate();
               }}
             >
-              {t("ondata.rilasci.cert.genera_comunque")}
+              {t("releases.manage.cert.genera_comunque")}
             </button>
             <button className="btn" onClick={() => setConfirming(false)}>
-              {t("selettori.annulla")}
+              {t("selectors.annulla")}
             </button>
           </span>
         </div>
@@ -389,13 +389,13 @@ function Actions({
 // Corpo: le sezioni nell'ordine delle impostazioni
 
 const SECTION_TITLE: Record<CertSection, Key> = {
-  change: "rilasci.certificazione.sezione.change",
-  releases: "rilasci.certificazione.sezione.releases",
-  items: "rilasci.certificazione.sezione.items",
-  tests: "rilasci.certificazione.sezione.tests",
-  sonar: "rilasci.certificazione.sezione.sonar",
-  security: "rilasci.certificazione.sezione.security",
-  gate: "rilasci.certificazione.sezione.gate",
+  change: "releases.certificazione.sezione.change",
+  releases: "releases.certificazione.sezione.releases",
+  items: "releases.certificazione.sezione.items",
+  tests: "releases.certificazione.sezione.tests",
+  sonar: "releases.certificazione.sezione.sonar",
+  security: "releases.certificazione.sezione.security",
+  gate: "releases.certificazione.sezione.gate",
 };
 
 function CertBody({ c, print = false }: { c: Certification; print?: boolean }) {
@@ -451,30 +451,30 @@ function Row({ k, children }: { k: Key; children: ReactNode }) {
 }
 
 const SN_APPROVAL: Record<string, { k: Key; tone: string }> = {
-  "not requested": { k: "rilasci.certificazione.sn.approvazione.notRequested", tone: "text-muted" },
-  requested: { k: "rilasci.certificazione.sn.approvazione.requested", tone: "text-flag" },
-  approved: { k: "rilasci.certificazione.sn.approvazione.approved", tone: "text-ok" },
-  rejected: { k: "rilasci.certificazione.sn.approvazione.rejected", tone: "text-danger" },
+  "not requested": { k: "releases.certificazione.sn.approvazione.notRequested", tone: "text-muted" },
+  requested: { k: "releases.certificazione.sn.approvazione.requested", tone: "text-flag" },
+  approved: { k: "releases.certificazione.sn.approvazione.approved", tone: "text-ok" },
+  rejected: { k: "releases.certificazione.sn.approvazione.rejected", tone: "text-danger" },
 };
 
 /** Stati standard di una change request in ServiceNow (modello da Geneva in poi): il codice
  * numerico diventa un nome; uno stato personalizzato resta com'è. */
 const SN_STATE: Record<string, Key> = {
-  "-5": "rilasci.certificazione.sn.stato.new",
-  "-4": "rilasci.certificazione.sn.stato.assess",
-  "-3": "rilasci.certificazione.sn.stato.authorize",
-  "-2": "rilasci.certificazione.sn.stato.scheduled",
-  "-1": "rilasci.certificazione.sn.stato.implement",
-  "0": "rilasci.certificazione.sn.stato.review",
-  "3": "rilasci.certificazione.sn.stato.closed",
-  "4": "rilasci.certificazione.sn.stato.canceled",
+  "-5": "releases.certificazione.sn.stato.new",
+  "-4": "releases.certificazione.sn.stato.assess",
+  "-3": "releases.certificazione.sn.stato.authorize",
+  "-2": "releases.certificazione.sn.stato.scheduled",
+  "-1": "releases.certificazione.sn.stato.implement",
+  "0": "releases.certificazione.sn.stato.review",
+  "3": "releases.certificazione.sn.stato.closed",
+  "4": "releases.certificazione.sn.stato.canceled",
 };
 
 /** Finestra «dal … al …» (o solo un estremo); nulla se mancano entrambi. */
 function windowText(t: ReturnType<typeof useT>, from?: string | null, to?: string | null): string | null {
-  if (from && to) return t("rilasci.certificazione.sn.finestra", { from: fmtDateTime(from), to: fmtDateTime(to) });
-  if (from) return t("rilasci.certificazione.sn.finestraDal", { from: fmtDateTime(from) });
-  if (to) return t("rilasci.certificazione.sn.finestraAl", { to: fmtDateTime(to) });
+  if (from && to) return t("releases.certificazione.sn.finestra", { from: fmtDateTime(from), to: fmtDateTime(to) });
+  if (from) return t("releases.certificazione.sn.finestraDal", { from: fmtDateTime(from) });
+  if (to) return t("releases.certificazione.sn.finestraAl", { to: fmtDateTime(to) });
   return null;
 }
 
@@ -486,7 +486,7 @@ function ServiceNowRows({ sn }: { sn: ServiceNowChange }) {
   return (
     <>
       {sn.state && (
-        <Row k="rilasci.certificazione.sn.stato">
+        <Row k="releases.certificazione.sn.stato">
           {SN_STATE[sn.state] ? (
             <>
               {t(SN_STATE[sn.state])} <span className="font-mono text-[0.9em] text-muted">({sn.state})</span>
@@ -497,25 +497,25 @@ function ServiceNowRows({ sn }: { sn: ServiceNowChange }) {
         </Row>
       )}
       {sn.approval && (
-        <Row k="rilasci.certificazione.sn.approvazione">
+        <Row k="releases.certificazione.sn.approvazione">
           <span className={`font-semibold ${approval?.tone ?? ""}`}>{approval ? t(approval.k) : sn.approval}</span>
         </Row>
       )}
-      {sn.type && <Row k="rilasci.certificazione.sn.tipo">{sn.type}</Row>}
+      {sn.type && <Row k="releases.certificazione.sn.tipo">{sn.type}</Row>}
       {planned && (
-        <Row k="rilasci.certificazione.sn.pianificata">
+        <Row k="releases.certificazione.sn.pianificata">
           <span className="tabular">{planned}</span>
         </Row>
       )}
       {actual && (
-        <Row k="rilasci.certificazione.sn.effettiva">
+        <Row k="releases.certificazione.sn.effettiva">
           <span className="tabular">{actual}</span>
         </Row>
       )}
       {sn.url && (
-        <Row k="rilasci.certificazione.sn.record">
+        <Row k="releases.certificazione.sn.record">
           <a href={sn.url} target="_blank" rel="noreferrer">
-            {t("rilasci.certificazione.sn.apri")}
+            {t("releases.certificazione.sn.apri")}
           </a>
         </Row>
       )}
@@ -528,18 +528,18 @@ function ChangeSection({ c }: { c: Certification }) {
   const ch = c.change;
   return (
     <dl className="m-0">
-      <Row k="rilasci.certificazione.change.numero">
+      <Row k="releases.certificazione.change.numero">
         <span className="font-mono">{ch.number}</span>
       </Row>
       {ch.aliases.length > 0 && (
-        <Row k="rilasci.certificazione.change.alias">
+        <Row k="releases.certificazione.change.alias">
           <span className="font-mono">{ch.aliases.join(", ")}</span>
         </Row>
       )}
-      <Row k="rilasci.certificazione.change.titolo">
-        {ch.title || <span className="text-muted">{t("rilasci.certificazione.change.nessunTitolo")}</span>}
+      <Row k="releases.certificazione.change.titolo">
+        {ch.title || <span className="text-muted">{t("releases.certificazione.change.nessunTitolo")}</span>}
       </Row>
-      <Row k="rilasci.certificazione.change.richiesta">
+      <Row k="releases.certificazione.change.richiesta">
         {ch.request ? (
           <>
             <Link to="/e/$key" params={{ key: ch.request.key }} className="font-mono">
@@ -562,22 +562,22 @@ function ReleasesSection({ c }: { c: Certification }) {
   const t = useT();
   const plans = c.plans ?? [];
   if (c.releases.length === 0 && plans.length === 0)
-    return <Empty>{t("rilasci.certificazione.rilasci.nessuno")}</Empty>;
+    return <Empty>{t("releases.certificazione.rilasci.nessuno")}</Empty>;
   return (
     <table className="w-full table-fixed border-collapse">
       <thead>
         <tr className="label text-left">
           <th scope="col" className="w-[34%] border-b border-rule py-1 pr-2">
-            {t("rilasci.certificazione.rilasci.servizio")}
+            {t("releases.certificazione.rilasci.servizio")}
           </th>
           <th scope="col" className="w-[24%] border-b border-rule py-1 pr-2">
-            {t("rilasci.certificazione.rilasci.versione")}
+            {t("releases.certificazione.rilasci.versione")}
           </th>
           <th scope="col" className="w-[20%] border-b border-rule py-1 pr-2">
-            {t("rilasci.certificazione.rilasci.ambiente")}
+            {t("releases.certificazione.rilasci.ambiente")}
           </th>
           <th scope="col" className="border-b border-rule py-1">
-            {t("rilasci.certificazione.rilasci.data")}
+            {t("releases.certificazione.rilasci.data")}
           </th>
         </tr>
       </thead>
@@ -595,7 +595,7 @@ function ReleasesSection({ c }: { c: Certification }) {
                 to="/rilasci/$id"
                 params={{ id: r.id }}
                 className="font-mono tabular"
-                title={t("rilasci.certificazione.rilasci.apri")}
+                title={t("releases.certificazione.rilasci.apri")}
               >
                 {r.version}
               </Link>
@@ -615,7 +615,7 @@ function ReleasesSection({ c }: { c: Certification }) {
                 to="/rilasci/$id"
                 params={{ id: p.id }}
                 className="font-mono tabular"
-                title={t("rilasci.certificazione.rilasci.apri")}
+                title={t("releases.certificazione.rilasci.apri")}
               >
                 {p.version}
               </Link>
@@ -625,8 +625,8 @@ function ReleasesSection({ c }: { c: Certification }) {
             </td>
             <td className="py-1 tabular">
               {p.planned_for
-                ? t("ondata.rilasci.previsto", { data: fmtDate(p.planned_for) })
-                : t("ondata.rilasci.stato.planned")}
+                ? t("releases.manage.previsto", { data: fmtDate(p.planned_for) })
+                : t("releases.manage.stato.planned")}
             </td>
           </tr>
         ))}
@@ -636,9 +636,9 @@ function ReleasesSection({ c }: { c: Certification }) {
 }
 
 const GROUP_TITLE: Record<string, Key> = {
-  new: "rilasci.certificazione.elementi.new",
-  fix: "rilasci.certificazione.elementi.fix",
-  other: "rilasci.certificazione.elementi.other",
+  new: "releases.certificazione.elementi.new",
+  fix: "releases.certificazione.elementi.fix",
+  other: "releases.certificazione.elementi.other",
 };
 
 function ItemsSection({ c }: { c: Certification }) {
@@ -646,7 +646,7 @@ function ItemsSection({ c }: { c: Certification }) {
   const groups = groupItems(c.items);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {groups.length === 0 && <Empty>{t("rilasci.certificazione.elementi.nessuno")}</Empty>}
+      {groups.length === 0 && <Empty>{t("releases.certificazione.elementi.nessuno")}</Empty>}
       {groups.map((g) => (
         <div key={g.group} className="flex min-w-0 break-inside-avoid flex-col">
           <h4 className="m-0 text-[0.9em] font-semibold">
@@ -667,12 +667,12 @@ function ItemsSection({ c }: { c: Certification }) {
                     · {i.type_name || i.type} · {i.state}
                   </span>
                   {(i.proof || i.manual?.planned) && (
-                    <strong className="ml-1 text-[0.9em]"> · {t(`rilasci.scope.${i.proof || "planned"}`)}</strong>
+                    <strong className="ml-1 text-[0.9em]"> · {t(`releases.scope.${i.proof || "planned"}`)}</strong>
                   )}
                   {i.manual && (
                     <span className="text-[0.9em] text-muted">
                       {" "}
-                      · {t("ondata.rilasci.cert.a_mano", { nome: i.manual.by ?? "—" })}
+                      · {t("releases.manage.cert.a_mano", { nome: i.manual.by ?? "—" })}
                     </span>
                   )}
                 </span>
@@ -683,7 +683,7 @@ function ItemsSection({ c }: { c: Certification }) {
       ))}
       {c.hidden > 0 && (
         <p className="m-0 text-[0.9em] text-muted">
-          {t("rilasci.certificazione.elementi.nascosti", { count: c.hidden })}
+          {t("releases.certificazione.elementi.nascosti", { count: c.hidden })}
         </p>
       )}
     </div>
@@ -691,15 +691,15 @@ function ItemsSection({ c }: { c: Certification }) {
 }
 
 const OUTCOME: Record<string, Key> = {
-  passed: "rilasci.certificazione.esito.passed",
-  failed: "rilasci.certificazione.esito.failed",
-  skipped: "rilasci.certificazione.esito.skipped",
-  not_run: "rilasci.certificazione.esito.not_run",
+  passed: "releases.certificazione.esito.passed",
+  failed: "releases.certificazione.esito.failed",
+  skipped: "releases.certificazione.esito.skipped",
+  not_run: "releases.certificazione.esito.not_run",
 };
 const ORIGIN: Record<string, Key> = {
-  pipeline: "rilasci.certificazione.test.origine.pipeline",
-  alm: "rilasci.certificazione.test.origine.alm",
-  native: "rilasci.certificazione.test.origine.native",
+  pipeline: "releases.certificazione.test.origine.pipeline",
+  alm: "releases.certificazione.test.origine.alm",
+  native: "releases.certificazione.test.origine.native",
   import: "testing.origin.importCert",
 };
 const OUTCOME_TONE: Record<string, string> = {
@@ -750,7 +750,7 @@ function CheckRow({
         <Outcome o={outcome} />
         {url && (
           <a href={url} target="_blank" rel="noreferrer" className="block text-[0.9em] print:hidden">
-            {linkLabel ?? t("rilasci.certificazione.dettaglio")}
+            {linkLabel ?? t("releases.certificazione.dettaglio")}
           </a>
         )}
       </span>
@@ -759,9 +759,9 @@ function CheckRow({
 }
 
 const EXTRA: Record<"planned" | "blocked" | "not_run", Key> = {
-  planned: "rilasci.certificazione.test.pianificati",
-  blocked: "rilasci.certificazione.test.bloccati",
-  not_run: "rilasci.certificazione.test.nonEseguiti",
+  planned: "releases.certificazione.test.pianificati",
+  blocked: "releases.certificazione.test.bloccati",
+  not_run: "releases.certificazione.test.nonEseguiti",
 };
 
 /** Nessun esito: dice cosa manca, un ciclo collegato al change, e dove si collega. */
@@ -769,9 +769,9 @@ function NoTests() {
   const t = useT();
   return (
     <Empty>
-      {t("rilasci.certificazione.test.vuoto")}{" "}
+      {t("releases.certificazione.test.vuoto")}{" "}
       <Link to="/test/cicli" className="text-accent underline print:hidden">
-        {t("rilasci.certificazione.test.vaiCicli")}
+        {t("releases.certificazione.test.vaiCicli")}
       </Link>
     </Empty>
   );
@@ -786,15 +786,15 @@ function TestsSection({ c }: { c: Certification }) {
     <div className="flex min-w-0 flex-col gap-1">
       {tot && (
         <p className="m-0 font-semibold tabular">
-          {t("rilasci.certificazione.test.totali", {
+          {t("releases.certificazione.test.totali", {
             executed: tot.executed,
             passed: tot.passed,
             failed: tot.failed,
             blocked: tot.blocked,
             not_run: tot.notRun,
           })}
-          {tot.planned && <> · {t("rilasci.certificazione.test.pianificati", { n: tot.planned })}</>}
-          {tot.skipped && <> · {t("rilasci.certificazione.test.saltati", { n: tot.skipped })}</>}
+          {tot.planned && <> · {t("releases.certificazione.test.pianificati", { n: tot.planned })}</>}
+          {tot.skipped && <> · {t("releases.certificazione.test.saltati", { n: tot.skipped })}</>}
         </p>
       )}
       {c.tests.length === 0 && <NoTests />}
@@ -812,7 +812,7 @@ function TestsSection({ c }: { c: Certification }) {
               outcome={r.outcome}
               summary={r.summary}
               url={r.url}
-              linkLabel={alm ? t("rilasci.certificazione.test.apriAlm") : undefined}
+              linkLabel={alm ? t("releases.certificazione.test.apriAlm") : undefined}
               extra={
                 <>
                   <span className="text-muted">
@@ -845,11 +845,11 @@ function TestsSection({ c }: { c: Certification }) {
 }
 
 const SEVERITY: Record<DefectSeverity, { k: Key; tone: string }> = {
-  critical: { k: "rilasci.certificazione.difetti.critical", tone: "text-danger" },
-  high: { k: "rilasci.certificazione.difetti.high", tone: "text-danger" },
-  medium: { k: "rilasci.certificazione.difetti.medium", tone: "text-flag" },
-  low: { k: "rilasci.certificazione.difetti.low", tone: "" },
-  unknown: { k: "rilasci.certificazione.difetti.unknown", tone: "text-muted" },
+  critical: { k: "releases.certificazione.difetti.critical", tone: "text-danger" },
+  high: { k: "releases.certificazione.difetti.high", tone: "text-danger" },
+  medium: { k: "releases.certificazione.difetti.medium", tone: "text-flag" },
+  low: { k: "releases.certificazione.difetti.low", tone: "" },
+  unknown: { k: "releases.certificazione.difetti.unknown", tone: "text-muted" },
 };
 
 /** I difetti aperti dei test del change: i numeri per gravità e l'elenco (quelli che arrivano, al massimo 50). */
@@ -860,7 +860,7 @@ function DefectsBlock({ d }: { d: CertDefects }) {
   return (
     <div className="mt-1 flex min-w-0 break-inside-avoid flex-col">
       <h4 className="m-0 text-[0.9em] font-semibold">
-        {t("rilasci.certificazione.difetti.titolo")}{" "}
+        {t("releases.certificazione.difetti.titolo")}{" "}
         <span className="font-mono font-normal text-muted tabular">{fmtNumber(d.open)}</span>
       </h4>
       <p className="m-0 tabular">
@@ -902,7 +902,7 @@ function DefectsBlock({ d }: { d: CertDefects }) {
       )}
       {d.open > items.length && items.length > 0 && (
         <p className="m-0 text-[0.9em] text-muted">
-          {t("rilasci.certificazione.difetti.altri", { count: d.open - items.length })}
+          {t("releases.certificazione.difetti.altri", { count: d.open - items.length })}
         </p>
       )}
     </div>
@@ -911,7 +911,7 @@ function DefectsBlock({ d }: { d: CertDefects }) {
 
 function SonarSection({ c }: { c: Certification }) {
   const t = useT();
-  if (c.sonar.length === 0) return <Empty>{t("rilasci.certificazione.sonar.vuoto")}</Empty>;
+  if (c.sonar.length === 0) return <Empty>{t("releases.certificazione.sonar.vuoto")}</Empty>;
   return (
     <ul className={listCls}>
       {c.sonar.map((s, i) => (
@@ -923,7 +923,7 @@ function SonarSection({ c }: { c: Certification }) {
 
 function SecuritySection({ c }: { c: Certification }) {
   const t = useT();
-  if (c.security.length === 0) return <Empty>{t("rilasci.certificazione.sicurezza.vuoto")}</Empty>;
+  if (c.security.length === 0) return <Empty>{t("releases.certificazione.sicurezza.vuoto")}</Empty>;
   return (
     <ul className={listCls}>
       {c.security.map((s, i) => (
@@ -936,10 +936,15 @@ function SecuritySection({ c }: { c: Certification }) {
             <span
               className={`font-mono text-[0.9em] tabular ${s.cves.critical > 0 ? "text-danger" : s.cves.high > 0 ? "text-flag" : ""}`}
             >
-              {t("rilasci.certificazione.cve", { c: s.cves.critical, h: s.cves.high, m: s.cves.medium, l: s.cves.low })}
+              {t("releases.certificazione.cve", {
+                c: s.cves.critical,
+                h: s.cves.high,
+                m: s.cves.medium,
+                l: s.cves.low,
+              })}
             </span>
           ) : (
-            <span className="text-[0.9em] text-muted">{t("rilasci.certificazione.cve.nonDichiarate")}</span>
+            <span className="text-[0.9em] text-muted">{t("releases.certificazione.cve.nonDichiarate")}</span>
           )}
         </li>
       ))}
@@ -948,18 +953,18 @@ function SecuritySection({ c }: { c: Certification }) {
 }
 
 const GATE: Record<string, { k: Key; tone: string }> = {
-  pass: { k: "rilasci.certificazione.gate.pass", tone: "text-ok" },
-  warn: { k: "rilasci.certificazione.gate.warn", tone: "text-flag" },
-  fail: { k: "rilasci.certificazione.gate.fail", tone: "text-danger" },
+  pass: { k: "releases.certificazione.gate.pass", tone: "text-ok" },
+  warn: { k: "releases.certificazione.gate.warn", tone: "text-flag" },
+  fail: { k: "releases.certificazione.gate.fail", tone: "text-danger" },
 };
 
 function GateSection({ c }: { c: Certification }) {
   const t = useT();
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <h4 className="m-0 text-[0.9em] font-semibold">{t("rilasci.certificazione.gate.decisioni")}</h4>
+      <h4 className="m-0 text-[0.9em] font-semibold">{t("releases.certificazione.gate.decisioni")}</h4>
       {c.gate.length === 0 ? (
-        <Empty>{t("rilasci.certificazione.gate.vuoto")}</Empty>
+        <Empty>{t("releases.certificazione.gate.vuoto")}</Empty>
       ) : (
         <ul className={listCls}>
           {c.gate.map((g, i) => (
@@ -975,30 +980,30 @@ function GateSection({ c }: { c: Certification }) {
                   {GATE[g.outcome] ? t(GATE[g.outcome].k) : g.outcome}
                 </span>
                 {g.overridden && (
-                  <span className="block text-[0.9em] text-flag">{t("rilasci.certificazione.gate.override")}</span>
+                  <span className="block text-[0.9em] text-flag">{t("releases.certificazione.gate.override")}</span>
                 )}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <h4 className="m-0 text-[0.9em] font-semibold">{t("rilasci.certificazione.approvazioni")}</h4>
+      <h4 className="m-0 text-[0.9em] font-semibold">{t("releases.certificazione.approvazioni")}</h4>
       {c.approvals.length === 0 ? (
-        <Empty>{t("rilasci.certificazione.approvazioni.vuoto")}</Empty>
+        <Empty>{t("releases.certificazione.approvazioni.vuoto")}</Empty>
       ) : (
         <ul className={listCls}>
           {c.approvals.map((a, i) => {
             const parts: string[] = [];
             if (a.requested_by)
-              parts.push(t("rilasci.certificazione.approvazioni.richiesta", { name: a.requested_by }));
+              parts.push(t("releases.certificazione.approvazioni.richiesta", { name: a.requested_by }));
             if (a.approved_by)
               parts.push(
                 a.approved_at
-                  ? t("rilasci.certificazione.approvazioni.approvataIl", {
+                  ? t("releases.certificazione.approvazioni.approvataIl", {
                       name: a.approved_by,
                       when: fmtDate(a.approved_at),
                     })
-                  : t("rilasci.certificazione.approvazioni.approvata", { name: a.approved_by }),
+                  : t("releases.certificazione.approvazioni.approvata", { name: a.approved_by }),
               );
             return (
               <li key={i} className="flex min-w-0 flex-col border-b border-hair py-1">
@@ -1007,7 +1012,7 @@ function GateSection({ c }: { c: Certification }) {
                   <span className="text-muted">· {nomeAmbiente(a.environment)}</span>
                 </span>
                 <span className={`text-[0.9em] ${a.approved_by ? "" : "text-flag"}`}>
-                  {parts.length ? parts.join(", ") : t("rilasci.certificazione.approvazioni.nessuna")}
+                  {parts.length ? parts.join(", ") : t("releases.certificazione.approvazioni.nessuna")}
                 </span>
               </li>
             );
@@ -1037,8 +1042,8 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
     return () => root.remove();
   }, [root]);
   const stato = c.version
-    ? t("rilasci.certificazione.piedeVersione", { n: c.version.version, hash: c.version.sha256 })
-    : t("rilasci.certificazione.piedeVivo");
+    ? t("releases.certificazione.piedeVersione", { n: c.version.version, hash: c.version.sha256 })
+    : t("releases.certificazione.piedeVivo");
   return createPortal(
     <article className="flex flex-col gap-[3mm] text-[8.5pt] leading-snug">
       <header className="flex flex-col gap-[1mm] border-b-2 border-rule pb-[2mm]">
@@ -1048,7 +1053,7 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
       <Verdetto c={c} print />
       <CertBody c={c} print />
       <footer className="border-t border-hair pt-[1mm] font-mono text-[7pt] break-all text-muted">
-        {t("rilasci.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} ·{" "}
+        {t("releases.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} ·{" "}
         {window.location.origin + percorsoCertificato(c.path, c.version?.version)}
       </footer>
     </article>,
@@ -1069,26 +1074,26 @@ function Changes({ current, number }: { current: Certification; number: string }
   const result = open && last.data ? confrontoCertificato(last.data, current) : null;
   return (
     <details className="max-w-3xl text-[13px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer text-accent">{t("rilasci.certificazione.compare", { n: version })}</summary>
-      <p className="mb-1 text-muted">{t("rilasci.certificazione.scope")}</p>
+      <summary className="cursor-pointer text-accent">{t("releases.certificazione.compare", { n: version })}</summary>
+      <p className="mb-1 text-muted">{t("releases.certificazione.scope")}</p>
       {open && last.isPending && <Loading />}
       <ErrorNote error={last.error} />
       {result && (
         <ul className="m-0 list-disc pl-5">
           {result.changes.map((x) => (
             <li key={x.key}>
-              {t(`rilasci.certificazione.compare.${x.key}`)} · {x.before ?? "—"} → {x.after ?? "—"}
+              {t(`releases.certificazione.compare.${x.key}`)} · {x.before ?? "—"} → {x.after ?? "—"}
             </li>
           ))}
           {(["added", "removed"] as const).map((kind) =>
             result[kind].map((r) => (
               <li key={r.id} className="break-words">
-                {t(`rilasci.certificazione.${kind}`)} · {r.service} · {r.version} · {nomeAmbiente(r.environment)}
+                {t(`releases.certificazione.${kind}`)} · {r.service} · {r.version} · {nomeAmbiente(r.environment)}
               </li>
             )),
           )}
           {!result.added.length && !result.removed.length && !result.changes.length && (
-            <li>{t("rilasci.certificazione.unchanged")}</li>
+            <li>{t("releases.certificazione.unchanged")}</li>
           )}
         </ul>
       )}

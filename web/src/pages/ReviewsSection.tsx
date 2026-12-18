@@ -45,48 +45,48 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
   const chosen = data?.types.find((x) => x.key === type);
   const n = (k: string) => Number(f[k] ?? 0);
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.reviewssection.title")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.reviewssection.title")}>
       <SectionTitle
         aside={
           data && data.types.length > 0 && !opening ? (
             <button className="text-[12px] text-accent underline" onClick={() => setOpening(true)}>
-              {t("lavoro.reviewssection.openOne")}
+              {t("work.reviewssection.openOne")}
             </button>
           ) : undefined
         }
       >
         <ModuleChip module="grc" size="sm" className="mr-1.5 align-middle" />
-        {t("lavoro.reviewssection.title")}
+        {t("work.reviewssection.title")}
       </SectionTitle>
       <ErrorNote error={list.error} />
       {data && (
         <p className="m-0 flex flex-wrap gap-x-3 text-[12.5px] text-muted tabular">
-          <span>{t("lavoro.reviewssection.total", { n: n("valutazioni") })}</span>
-          <span>{t("lavoro.reviewssection.open", { n: n("valutazioni_aperte") })}</span>
+          <span>{t("work.reviewssection.total", { n: n("valutazioni") })}</span>
+          <span>{t("work.reviewssection.open", { n: n("valutazioni_aperte") })}</span>
           {n("valutazioni_obbligatorie_aperte") > 0 && (
             <span className="text-fg">
-              {t("lavoro.reviewssection.mandatoryOpen", { n: n("valutazioni_obbligatorie_aperte") })}
+              {t("work.reviewssection.mandatoryOpen", { n: n("valutazioni_obbligatorie_aperte") })}
             </span>
           )}
           {n("valutazioni_in_ritardo") > 0 && (
             <span className="font-semibold text-danger">
-              {t("lavoro.reviewssection.late", { n: n("valutazioni_in_ritardo") })}
+              {t("work.reviewssection.late", { n: n("valutazioni_in_ritardo") })}
             </span>
           )}
           {n("valutazioni_non_favorevoli") > 0 && (
             <span className="font-semibold text-danger">
-              {t("lavoro.reviewssection.unfavorable", { n: n("valutazioni_non_favorevoli") })}
+              {t("work.reviewssection.unfavorable", { n: n("valutazioni_non_favorevoli") })}
             </span>
           )}
-          {n("prescrizioni") > 0 && <span>{t("lavoro.reviewssection.prescriptions", { n: n("prescrizioni") })}</span>}
+          {n("prescrizioni") > 0 && <span>{t("work.reviewssection.prescriptions", { n: n("prescrizioni") })}</span>}
           {isProject && n("valutazioni_progetto_obbligatorie_aperte") > 0 && (
             <span>
-              {t("valutazioni.progetto.section.projectOpen", { n: n("valutazioni_progetto_obbligatorie_aperte") })}
+              {t("assessments.progetto.section.projectOpen", { n: n("valutazioni_progetto_obbligatorie_aperte") })}
             </span>
           )}
           {isProject && n("valutazioni_work_package_obbligatorie_aperte") > 0 && (
             <span>
-              {t("valutazioni.progetto.section.wpOpen", { n: n("valutazioni_work_package_obbligatorie_aperte") })}
+              {t("assessments.progetto.section.wpOpen", { n: n("valutazioni_work_package_obbligatorie_aperte") })}
             </span>
           )}
         </p>
@@ -95,7 +95,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
       {filterable && (
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-          {t("lavoro.disaccordo.aperte", { n: pending.length })}
+          {t("work.disaccordo.aperte", { n: pending.length })}
         </label>
       )}
       {items.length > 0 && (
@@ -111,7 +111,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
                   <span className="min-w-0 break-words">
                     <span className="font-mono text-[12px] text-accent">{r.key}</span>{" "}
                     <span className="font-semibold">{r.type_name}</span>
-                    {r.mandatory && <span className="text-muted"> {t("lavoro.reviewssection.mandatory")}</span>}
+                    {r.mandatory && <span className="text-muted"> {t("work.reviewssection.mandatory")}</span>}
                   </span>
                   <span className="shrink-0 text-[12.5px]">
                     {r.outcome_label ? (
@@ -127,14 +127,14 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
                       ? (r.application ?? r.impact_key)
                       : t(
                           r.scope === "project"
-                            ? "valutazioni.progetto.section.wholeProject"
-                            : "lavoro.reviewssection.wholeRequest",
+                            ? "assessments.progetto.section.wholeProject"
+                            : "work.reviewssection.wholeRequest",
                         )}{" "}
                     · {r.team}
                   </span>
                   {r.dispute_open ? (
                     <strong className="text-flag" data-testid="esito-contestato">
-                      {t("lavoro.disaccordo.inAttesa")}
+                      {t("work.disaccordo.inAttesa")}
                     </strong>
                   ) : (
                     <span className="shrink-0">{r.state}</span>
@@ -160,9 +160,9 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.reviewssection.reviewType")}</span>
+            <span className="label">{t("work.reviewssection.reviewType")}</span>
             <Select className="field" value={type} onChange={(e) => setType(e.target.value)} required>
-              <option value="">{t("lavoro.reviewssection.choose")}</option>
+              <option value="">{t("work.reviewssection.choose")}</option>
               {data.types.map((x) => (
                 <option key={x.key} value={x.key}>
                   {x.name} · {x.team} ({t(PER[x.scope])})
@@ -173,11 +173,11 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           {((chosen?.scope === "impact" && !isImpact) || (chosen?.scope === "work_package" && isProject)) && (
             <label className="flex flex-col gap-1">
               <span className="label">
-                {t(isProject ? "valutazioni.progetto.section.workPackage" : "lavoro.reviewssection.application")}
+                {t(isProject ? "assessments.progetto.section.workPackage" : "work.reviewssection.application")}
               </span>
               <Select className="field" value={impact} onChange={(e) => setImpact(e.target.value)} required>
                 <option value="">
-                  {t(isProject ? "valutazioni.progetto.section.chooseWp" : "lavoro.reviewssection.chooseImpact")}
+                  {t(isProject ? "assessments.progetto.section.chooseWp" : "work.reviewssection.chooseImpact")}
                 </option>
                 {data.impacts.map((i) => (
                   <option key={i.id} value={i.key}>
@@ -189,10 +189,10 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           )}
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={!type || open.isPending}>
-              {t("lavoro.reviewssection.openAction")}
+              {t("work.reviewssection.openAction")}
             </button>
             <button type="button" className="btn" onClick={() => setOpening(false)}>
-              {t("lavoro.reviewssection.cancel")}
+              {t("work.reviewssection.cancel")}
             </button>
           </div>
           <ErrorNote error={open.error} />
@@ -203,15 +203,15 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
 }
 
 const NONE = {
-  request: "lavoro.reviewssection.none",
-  impact: "lavoro.reviewssection.noneImpact",
-  project: "valutazioni.progetto.section.noneProject",
-  work_package: "valutazioni.progetto.section.noneWp",
+  request: "work.reviewssection.none",
+  impact: "work.reviewssection.noneImpact",
+  project: "assessments.progetto.section.noneProject",
+  work_package: "assessments.progetto.section.noneWp",
 } as const satisfies Record<ReviewsOn, string>;
 
 const PER = {
-  request: "lavoro.reviewssection.perRequest",
-  impact: "lavoro.reviewssection.perApplication",
-  project: "valutazioni.progetto.section.perProject",
-  work_package: "valutazioni.progetto.section.perWp",
+  request: "work.reviewssection.perRequest",
+  impact: "work.reviewssection.perApplication",
+  project: "assessments.progetto.section.perProject",
+  work_package: "assessments.progetto.section.perWp",
 } as const satisfies Record<ReviewScope, string>;

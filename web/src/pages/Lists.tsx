@@ -16,10 +16,10 @@ export function Lists() {
   if (!config || lista === "richieste") {
     return (
       <div className="px-4 py-10 md:px-7">
-        <h1 className="m-0 text-[28px] font-bold">{t("lavoro.lists.notFound")}</h1>
+        <h1 className="m-0 text-[28px] font-bold">{t("work.lists.notFound")}</h1>
         <p className="text-muted">
           <Trans
-            k="lavoro.lists.available"
+            k="work.lists.available"
             slots={{
               lists: (
                 <>

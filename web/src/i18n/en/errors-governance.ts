@@ -1,3 +1,4 @@
+// Traduzione inglese di it/errors-governance.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/errors-governance";
 
@@ -8,7 +9,6 @@ export default {
     "No item has a decision yet. Generate the minutes after the decisions.",
   "errors.validation.portfolio.minutes_no_space": "There's no Knowledge space you can write in.",
 
-  // Committee messages: specific body, decision corrections.
   "errors.validation.governance.merge_same": "Choose another board to merge this one into.",
   "errors.validation.governance.merge_archived": "One of the two boards is archived: only active boards can be merged.",
   "errors.validation.governance.merge_kind": "Only boards of the same type can be merged.",
@@ -57,7 +57,6 @@ export default {
   "errors.validation.grc.rule_fact_unknown": "The data “{fact}” does not exist for effectiveness rules.",
   "errors.validation.grc.rule_source_invalid": "The source “{source}” is not allowed.",
 
-  // Errors of waiver classes, renewals and remediation plans (internal/modules/deadlines, requirements/exception.go, devsecops/vulnplan.go).
   "errors.validation.waivers.condition_invalid": "The class condition is not valid: {error}",
   "errors.validation.waivers.max_renewals":
     "This class allows at most {max} renewals and {used} have been used: a new request is needed.",
@@ -78,7 +77,6 @@ export default {
     "Step {step}: the due date cannot be after the plan's target date ({until}).",
   "errors.validation.waivers.plan_not_active": "Steps are marked done when the plan is in force.",
 
-  // Errors of delegated suppliers and their perimeter (internal/api/suppliers.go, migration 0231).
   "errors.perimeter.outside": "This page is not available to supplier people.",
   "errors.perimeter.not_supplier": "The portal is for supplier people.",
   "errors.validation.supplier_exists": "A supplier with this name already exists.",

@@ -31,20 +31,20 @@ function profileNames(profiles: string[], bodies: Body[]): string[] {
 
 /** Il nome di un profilo senza la persona, per il filtro («Organi» per chi siede in un organo). */
 function profileLabel(profile: string): string | null {
-  if (profile === "committee") return tr("simula.card.bodies");
+  if (profile === "committee") return tr("impersonate.card.bodies");
   const k = profileNameKey(profile);
   return k ? tr(k) : null;
 }
 
 function typeLabel(type: string): string {
   const known = ["standard", "requester", "guest", "auditor", "service", "supplier"];
-  return known.includes(type) ? tr(`simula.type.${type}` as Key) : type;
+  return known.includes(type) ? tr(`impersonate.type.${type}` as Key) : type;
 }
 
 /** Una riga di ciò che la persona è: i profili, o il tipo di accesso per chi non ne ha. */
 function summary(p: SimulaPerson): string {
   const names = profileNames(p.profiles, p.bodies);
-  if (p.supplier) return tr("simula.summary.supplier", { supplier: p.supplier });
+  if (p.supplier) return tr("impersonate.summary.supplier", { supplier: p.supplier });
   return names.length > 0 ? names.join(", ") : typeLabel(p.member_type);
 }
 
@@ -90,7 +90,7 @@ function SimulaBar({ me }: { me: Me }) {
   return (
     <div
       role="region"
-      aria-label={t("simula.bar.label")}
+      aria-label={t("impersonate.bar.label")}
       data-testid="simula-barra"
       className="fixed inset-x-0 bottom-0 z-50 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-2 border-flag bg-bg px-4 py-2 md:inset-x-auto md:bottom-3 md:left-1/2 md:max-w-[min(820px,calc(100vw-2rem))] md:-translate-x-1/2 md:flex-nowrap md:border-2 md:shadow-[4px_4px_0_var(--rule)]"
     >
@@ -99,9 +99,9 @@ function SimulaBar({ me }: { me: Me }) {
         <Avatar name={me.display_name} className="size-7 text-[11px]" />
         <span className="min-w-0 flex-1 text-[13px] leading-tight md:flex-none">
           <strong className="block text-[12px]" data-testid="simula-modalita">
-            {by.read_only ? t("simula.preview") : t("simula.operational")}
+            {by.read_only ? t("impersonate.preview") : t("impersonate.operational")}
           </strong>
-          <span className="text-muted">{t("simula.bar.as")}</span>{" "}
+          <span className="text-muted">{t("impersonate.bar.as")}</span>{" "}
           <strong className="[overflow-wrap:anywhere]">{me.display_name}</strong>
           <span className="block truncate text-[12px] text-muted md:max-w-[340px]" data-testid="simula-barra-profili">
             {what}
@@ -117,7 +117,7 @@ function SimulaBar({ me }: { me: Me }) {
             data-testid="simula-cambia"
             onClick={() => openSimula()}
           >
-            {t("simula.bar.change")}
+            {t("impersonate.bar.change")}
           </button>
         )}
         <button
@@ -127,7 +127,7 @@ function SimulaBar({ me }: { me: Me }) {
           data-testid="simula-torna"
           onClick={() => stop.mutate()}
         >
-          {t("simula.bar.back", { name: by.display_name.split(/\s+/)[0] || by.display_name })}
+          {t("impersonate.bar.back", { name: by.display_name.split(/\s+/)[0] || by.display_name })}
         </button>
       </span>
       {stop.error && (
@@ -147,7 +147,7 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
   const [picked, setPicked] = useState<string | undefined>(preselect);
   const start = useMutation({ mutationFn: simulaApi.start, onSuccess: restart });
   // La spiegazione sta dietro il «?» accanto al titolo, come nelle pagine (tidy.tsx).
-  const spiega = useSpiega("simula", t("simula.intro"), t("simula.title"));
+  const spiega = useSpiega("simula", t("impersonate.intro"), t("impersonate.title"));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeSimula();
     window.addEventListener("keydown", onKey);
@@ -195,13 +195,13 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t("simula.title")}
+        aria-label={t("impersonate.title")}
         data-testid="simula-finestra"
         className="flex max-h-[90dvh] w-full flex-col gap-3 border-t-2 border-rule bg-bg p-4 md:h-[620px] md:w-[900px] md:max-w-[calc(100vw-2rem)] md:border-2"
       >
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex items-center gap-2">
-            <h2 className="m-0 text-[17px] font-bold">{t("simula.title")}</h2>
+            <h2 className="m-0 text-[17px] font-bold">{t("impersonate.title")}</h2>
             {spiega.bottone}
           </span>
           <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={closeSimula}>
@@ -214,19 +214,19 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
             type="search"
             autoFocus
             className="field min-w-0 flex-1 basis-56"
-            placeholder={t("simula.search")}
-            aria-label={t("simula.search")}
+            placeholder={t("impersonate.search")}
+            aria-label={t("impersonate.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {profiles.length > 1 && (
             <Select
-              aria-label={t("simula.filter.label")}
+              aria-label={t("impersonate.filter.label")}
               className="field basis-52"
               value={profile}
               onChange={(e) => setProfile(e.target.value)}
             >
-              <option value="">{t("simula.filter.all")}</option>
+              <option value="">{t("impersonate.filter.all")}</option>
               {profiles.map(([k, name]) => (
                 <option key={k} value={k}>
                   {name}
@@ -240,14 +240,14 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
         ) : people.error ? (
           <ErrorNote error={people.error} />
         ) : items.length === 0 ? (
-          <p className="m-0 text-[13.5px]">{t("simula.none")}</p>
+          <p className="m-0 text-[13.5px]">{t("impersonate.none")}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
             <ul
               className="m-0 flex min-h-0 list-none flex-col overflow-y-auto p-0 md:w-[330px] md:shrink-0 md:border-r md:border-hair md:pr-3"
-              aria-label={t("simula.list")}
+              aria-label={t("impersonate.list")}
             >
-              {shown.length === 0 && <li className="py-2 text-[13.5px] text-muted">{t("simula.empty")}</li>}
+              {shown.length === 0 && <li className="py-2 text-[13.5px] text-muted">{t("impersonate.empty")}</li>}
               {shown.map((p) => {
                 const on = selected?.member_id === p.member_id;
                 return (
@@ -267,7 +267,7 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
                           {p.display_name}
                           {p.current && (
                             <span className="ml-1.5 text-[12px] font-normal text-muted">
-                              · {t("simula.current.short")}
+                              · {t("impersonate.current.short")}
                             </span>
                           )}
                         </span>
@@ -322,7 +322,9 @@ function PersonCard({
           {p.email} · {typeLabel(p.member_type)}
         </span>
         <span className="text-[12.5px] text-muted">
-          {p.last_login_at ? t("simula.card.lastLogin", { when: ago(p.last_login_at) }) : t("simula.card.neverLogin")}
+          {p.last_login_at
+            ? t("impersonate.card.lastLogin", { when: ago(p.last_login_at) })
+            : t("impersonate.card.neverLogin")}
         </span>
       </div>
       <div>
@@ -334,10 +336,10 @@ function PersonCard({
             data-testid="simula-anteprima"
             onClick={() => start.mutate({ member_id: p.member_id, read_only: true })}
           >
-            {t("simula.preview")}
+            {t("impersonate.preview")}
           </button>
         )}
-        {!p.current && <p className="my-2 text-[12.5px] text-muted">{t("simula.warning")}</p>}
+        {!p.current && <p className="my-2 text-[12.5px] text-muted">{t("impersonate.warning")}</p>}
         <button
           type="button"
           className="btn touch-44"
@@ -345,27 +347,27 @@ function PersonCard({
           data-testid="simula-entra"
           onClick={() => start.mutate({ member_id: p.member_id, read_only: false })}
         >
-          {p.current ? t("simula.current") : t("simula.enter", { name: p.display_name })}
+          {p.current ? t("impersonate.current") : t("impersonate.enter", { name: p.display_name })}
         </button>
-        {p.admin && !p.current && <p className="m-0 mt-1.5 text-[12.5px] text-muted">{t("simula.card.admin")}</p>}
+        {p.admin && !p.current && <p className="m-0 mt-1.5 text-[12.5px] text-muted">{t("impersonate.card.admin")}</p>}
       </div>
       <dl className="m-0 border-b border-hair">
-        <Row label={t("simula.card.profiles")}>
+        <Row label={t("impersonate.card.profiles")}>
           {names.length > 0 ? (
             <strong data-testid="simula-profili">{names.join(", ")}</strong>
           ) : (
-            <span className="text-muted">{t("simula.card.noProfiles")}</span>
+            <span className="text-muted">{t("impersonate.card.noProfiles")}</span>
           )}
         </Row>
-        {p.supplier && <Row label={t("simula.card.supplier")}>{p.supplier}</Row>}
+        {p.supplier && <Row label={t("impersonate.card.supplier")}>{p.supplier}</Row>}
         {p.roles.length > 0 && (
-          <Row label={t("simula.card.roles")}>
+          <Row label={t("impersonate.card.roles")}>
             <ul className="m-0 list-none p-0">
               {p.roles.map((r, i) => (
                 <li key={`${r.name}-${r.via_group ?? ""}-${i}`}>
                   {r.name}
                   {r.via_group && (
-                    <span className="text-muted"> · {t("simula.card.viaGroup", { group: r.via_group })}</span>
+                    <span className="text-muted"> · {t("impersonate.card.viaGroup", { group: r.via_group })}</span>
                   )}
                 </li>
               ))}
@@ -373,36 +375,38 @@ function PersonCard({
           </Row>
         )}
         {p.object_roles.length > 0 && (
-          <Row label={t("simula.card.objectRoles")}>
+          <Row label={t("impersonate.card.objectRoles")}>
             <ul className="m-0 list-none p-0">
               {p.object_roles.map((r) => (
                 <li key={r.key}>
-                  {r.name} <span className="text-muted">· {t("simula.card.elements", { count: r.elements })}</span>
+                  {r.name} <span className="text-muted">· {t("impersonate.card.elements", { count: r.elements })}</span>
                 </li>
               ))}
             </ul>
           </Row>
         )}
-        {p.teams.length > 0 && <Row label={t("simula.card.teams")}>{p.teams.join(", ")}</Row>}
-        {p.groups.length > 0 && <Row label={t("simula.card.groups")}>{p.groups.join(", ")}</Row>}
+        {p.teams.length > 0 && <Row label={t("impersonate.card.teams")}>{p.teams.join(", ")}</Row>}
+        {p.groups.length > 0 && <Row label={t("impersonate.card.groups")}>{p.groups.join(", ")}</Row>}
         {p.bodies.length > 0 && (
-          <Row label={t("simula.card.bodies")}>
+          <Row label={t("impersonate.card.bodies")}>
             <ul className="m-0 list-none p-0">
               {p.bodies.map((b) => (
                 <li key={b.id}>
-                  {b.name} <span className="text-muted">· {t(`simula.body.${b.role}` as const)}</span>
+                  {b.name} <span className="text-muted">· {t(`impersonate.body.${b.role}` as const)}</span>
                 </li>
               ))}
             </ul>
           </Row>
         )}
         {p.units.length > 0 && (
-          <Row label={t("simula.card.units")}>
+          <Row label={t("impersonate.card.units")}>
             <ul className="m-0 list-none p-0">
               {p.units.map((u) => (
                 <li key={u.name}>
                   {u.name}
-                  {u.role !== "member" && <span className="text-muted"> · {t(`simula.unit.${u.role}` as const)}</span>}
+                  {u.role !== "member" && (
+                    <span className="text-muted"> · {t(`impersonate.unit.${u.role}` as const)}</span>
+                  )}
                 </li>
               ))}
             </ul>

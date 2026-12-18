@@ -43,7 +43,7 @@ La capacità settimanale di un team è la capacità piena per i giorni lavorativ
 
 ## Chi configura
 
-`engine.CanConfigure(…, "organization", "", "")`: `tenant.admin`, `finance.write`, oppure un incarico sull'area `organization` in `config_owners` (solo area intera, nessun oggetto). L'area è nei cataloghi di Persone → Responsabili (`responsabili.area.organization`). Leggere l'elenco e l'anteprima è per chiunque sia nell'organizzazione; `can_edit` dice se si può modificare.
+`engine.CanConfigure(…, "organization", "", "")`: `tenant.admin`, `finance.write`, oppure un incarico sull'area `organization` in `config_owners` (solo area intera, nessun oggetto). L'area è nei cataloghi di Persone → Responsabili (`owners.area.organization`). Leggere l'elenco e l'anteprima è per chiunque sia nell'organizzazione; `can_edit` dice se si può modificare.
 
 ## API
 
@@ -59,7 +59,7 @@ Se un destinatario aveva già un altro calendario, passa a quello nuovo: l'audit
 
 ## Audit
 
-`calendar.create`, `calendar.update`, `calendar.delete` (entità `work_calendar`). Il payload ha `before` e `after` **completi** (calendario, giorni e destinatari) e, se serve, `reassigned`: basta per ripristinare. Etichette in `configurazione-calendari.ts`.
+`calendar.create`, `calendar.update`, `calendar.delete` (entità `work_calendar`). Il payload ha `before` e `after` **completi** (calendario, giorni e destinatari) e, se serve, `reassigned`: basta per ripristinare. Etichette in `settings-calendars-audit.ts`.
 
 ## Interfaccia
 

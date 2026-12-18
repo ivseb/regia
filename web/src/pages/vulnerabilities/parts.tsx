@@ -81,15 +81,15 @@ export function testoEpss(e: number | null | undefined): string | null {
   const p = epssPercento(e);
   if (!p) return null;
   const n = p.n.toLocaleString(loc(), { maximumFractionDigits: 1 });
-  return p.meno ? tr("vulnerabilita.epss.meno", { n }) : tr("vulnerabilita.epss.valore", { n });
+  return p.meno ? tr("vulnerabilities.epss.meno", { n }) : tr("vulnerabilities.epss.valore", { n });
 }
 
 /** Una durata in ore a parole: «meno di un'ora», «5 ore», «3 giorni»; «—» senza dati. */
 export function testoDurata(h: number | null | undefined): string {
   const d = durata(h);
-  if (d.unit === "lt1h") return tr("vulnerabilita.durata.lt1h");
-  if (d.unit === "hours") return tr("vulnerabilita.durata.ore", { count: d.n });
-  if (d.unit === "days") return tr("vulnerabilita.durata.giorni", { count: d.n });
+  if (d.unit === "lt1h") return tr("vulnerabilities.durata.lt1h");
+  if (d.unit === "hours") return tr("vulnerabilities.durata.ore", { count: d.n });
+  if (d.unit === "days") return tr("vulnerabilities.durata.giorni", { count: d.n });
   return "—";
 }
 
@@ -100,49 +100,51 @@ export function testoAmbito(st: {
   package?: string | null;
 }): string {
   const a = ambito(st);
-  if (a.kind === "all") return tr("vulnerabilita.ambito.all");
-  if (a.kind === "allPkg") return tr("vulnerabilita.ambito.allPkg", { pkg: a.pkg });
-  if (a.kind === "appPkg") return tr("vulnerabilita.ambito.appPkg", { app: a.app, pkg: a.pkg });
-  return tr("vulnerabilita.ambito.app", { app: a.app });
+  if (a.kind === "all") return tr("vulnerabilities.ambito.all");
+  if (a.kind === "allPkg") return tr("vulnerabilities.ambito.allPkg", { pkg: a.pkg });
+  if (a.kind === "appPkg") return tr("vulnerabilities.ambito.appPkg", { app: a.app, pkg: a.pkg });
+  return tr("vulnerabilities.ambito.app", { app: a.app });
 }
 
 export const FASE_NAME: Record<Fase, string> = {
   get triage() {
-    return tr("vulnerabilita.fase.triage");
+    return tr("vulnerabilities.fase.triage");
   },
   get fix() {
-    return tr("vulnerabilita.fase.fix");
+    return tr("vulnerabilities.fase.fix");
   },
   get approval() {
-    return tr("vulnerabilita.fase.approval");
+    return tr("vulnerabilities.fase.approval");
   },
   get release() {
-    return tr("vulnerabilita.fase.release");
+    return tr("vulnerabilities.fase.release");
   },
 };
 
 /** I motivi standard di «non ci riguarda» (VEX), detti a parole. */
 export const JUSTIFICATION: Record<string, string> = {
   get component_not_present() {
-    return tr("vulnerabilita.motivo.component_not_present");
+    return tr("vulnerabilities.motivo.component_not_present");
   },
   get vulnerable_code_not_present() {
-    return tr("vulnerabilita.motivo.vulnerable_code_not_present");
+    return tr("vulnerabilities.motivo.vulnerable_code_not_present");
   },
   get vulnerable_code_not_in_execute_path() {
-    return tr("vulnerabilita.motivo.vulnerable_code_not_in_execute_path");
+    return tr("vulnerabilities.motivo.vulnerable_code_not_in_execute_path");
   },
   get vulnerable_code_cannot_be_controlled_by_adversary() {
-    return tr("vulnerabilita.motivo.vulnerable_code_cannot_be_controlled_by_adversary");
+    return tr("vulnerabilities.motivo.vulnerable_code_cannot_be_controlled_by_adversary");
   },
   get inline_mitigations_already_exist() {
-    return tr("vulnerabilita.motivo.inline_mitigations_already_exist");
+    return tr("vulnerabilities.motivo.inline_mitigations_already_exist");
   },
 };
 
 /** La risposta del triage: «non ci riguarda» o «ci riguarda». */
 export function testoRisposta(status: string | null | undefined): string {
-  return status === "not_affected" ? tr("vulnerabilita.risposta.not_affected") : tr("vulnerabilita.risposta.affected");
+  return status === "not_affected"
+    ? tr("vulnerabilities.risposta.not_affected")
+    : tr("vulnerabilities.risposta.affected");
 }
 
 /**
@@ -165,13 +167,13 @@ export function Segni({
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]">
       {kev && (
-        <span title={tr("vulnerabilita.kev.title")} className="border border-danger px-1.5 font-semibold text-danger">
-          {tr("vulnerabilita.kev.label")}
+        <span title={tr("vulnerabilities.kev.title")} className="border border-danger px-1.5 font-semibold text-danger">
+          {tr("vulnerabilities.kev.label")}
         </span>
       )}
       {e && (
-        <span title={tr("vulnerabilita.epss.title")} className="tabular text-muted">
-          {tr("vulnerabilita.epss.breve", { p: e })}
+        <span title={tr("vulnerabilities.epss.title")} className="tabular text-muted">
+          {tr("vulnerabilities.epss.breve", { p: e })}
         </span>
       )}
       {statement && (

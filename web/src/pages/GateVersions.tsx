@@ -27,7 +27,7 @@ export function StoricoVersioni({
     queryFn: () => gateApi.policyHistory(env, versions.params),
     enabled: open,
   });
-  const who = (n: string | null) => n ?? t("chi.approva.qualcuno");
+  const who = (n: string | null) => n ?? t("whoApproves.approva.qualcuno");
   return (
     <details
       className="text-[12.5px]"
@@ -35,33 +35,36 @@ export function StoricoVersioni({
       data-testid="gate-storico"
     >
       <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">
-        {t("configurazione.gatevers.titolo")}
+        {t("settings.gatevers.titolo")}
       </summary>
       {h.isPending && open && <Loading className="mt-1 text-muted" rows={2} />}
       <ErrorNote error={h.error} />
       {h.data && h.data.page.total <= 1 && h.data.items[0]?.current && (
-        <p className="m-0 mt-1 text-muted">{t("configurazione.gatevers.vuoto")}</p>
+        <p className="m-0 mt-1 text-muted">{t("settings.gatevers.vuoto")}</p>
       )}
       {h.data && (
         <ol className="m-0 mt-1 flex list-none flex-col gap-2.5 p-0">
           {h.data.items.map((v) => (
             <li key={v.version} className="flex min-w-0 flex-col gap-0.5 border-b border-hair pb-2 last:border-b-0">
               <span className="flex flex-wrap gap-x-2">
-                <span className="font-semibold">{t("chi.approva.versione", { n: v.version })}</span>
-                {v.current && <span className="text-ok">{t("chi.approva.inVigore")}</span>}
+                <span className="font-semibold">{t("whoApproves.approva.versione", { n: v.version })}</span>
+                {v.current && <span className="text-ok">{t("whoApproves.approva.inVigore")}</span>}
                 <span className="text-muted">
                   {v.at
-                    ? t("chi.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) })
-                    : t("chi.approva.iniziale")}
+                    ? t("whoApproves.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) })
+                    : t("whoApproves.approva.iniziale")}
                 </span>
                 {v.replaced_at && !v.removed && (
                   <span className="text-muted">
-                    {t("chi.approva.sostituitaDa", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}
+                    {t("whoApproves.approva.sostituitaDa", {
+                      who: who(v.replaced_by),
+                      when: fmtDateTime(v.replaced_at),
+                    })}
                   </span>
                 )}
                 {v.removed && v.replaced_at && (
                   <span className="text-flag">
-                    {t("configurazione.gatevers.tolta", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}
+                    {t("settings.gatevers.tolta", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}
                   </span>
                 )}
                 {canRestore && !v.current && (
@@ -71,7 +74,7 @@ export function StoricoVersioni({
                     onClick={() => onRestore(v)}
                     data-testid={`gate-torna-v${v.version}`}
                   >
-                    {t("configurazione.gatevers.tornaQuesta")}
+                    {t("settings.gatevers.tornaQuesta")}
                   </button>
                 )}
               </span>
@@ -91,16 +94,16 @@ function Riepilogo({ v }: { v: GatePolicyVersion }) {
   return (
     <div className="flex min-w-0 flex-col text-muted">
       <span>
-        {t("configurazione.gatevers.modoRiga", { mode: modeName(v.mode).toLowerCase() })} ·{" "}
-        {t("configurazione.gatevers.override", {
+        {t("settings.gatevers.modoRiga", { mode: modeName(v.mode).toLowerCase() })} ·{" "}
+        {t("settings.gatevers.override", {
           stato: v.override_enabled
-            ? t("configurazione.gatevers.overrideOn", { count: v.override_hours })
-            : t("configurazione.gatevers.overrideOff"),
+            ? t("settings.gatevers.overrideOn", { count: v.override_hours })
+            : t("settings.gatevers.overrideOff"),
         })}
       </span>
       {v.mode !== "off" &&
         (v.rules.length === 0 ? (
-          <span>{t("configurazione.gatevers.nessunaRegola")}</span>
+          <span>{t("settings.gatevers.nessunaRegola")}</span>
         ) : (
           v.rules.map((r, i) => (
             <span key={r.id || i} className="[overflow-wrap:anywhere]">

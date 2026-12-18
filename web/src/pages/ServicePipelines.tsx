@@ -23,11 +23,11 @@ export function ServicePipelinesSection({ refKey }: { refKey: string }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
-      aria-label={tr("contesto.pipeline.titolo")}
+      aria-label={tr("context.pipeline.titolo")}
       data-testid="pipeline-servizi"
     >
-      <SectionTitle>{tr("contesto.pipeline.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("contesto.pipeline.aiuto")}</p>
+      <SectionTitle>{tr("context.pipeline.titolo")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("context.pipeline.aiuto")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {services.map((s) => (
           <ServiceBlock key={s.id} s={s} />
@@ -45,11 +45,11 @@ function ServiceBlock({ s }: { s: ServicePipelines }) {
         {s.repository && <span className="break-all font-mono text-[12px] text-muted">{s.repository}</span>}
       </span>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="label">{tr("contesto.pipeline.workflow")}</span>
+        <span className="label">{tr("context.pipeline.workflow")}</span>
         <Workflows s={s} />
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="label">{tr("contesto.pipeline.esiti")}</span>
+        <span className="label">{tr("context.pipeline.esiti")}</span>
         <Checks checks={s.checks} runs={s.runs} />
       </div>
     </li>
@@ -60,19 +60,19 @@ function Workflows({ s }: { s: ServicePipelines }) {
   if (s.workflows_status === "unreadable") {
     return (
       <p className="m-0 text-[13px] text-flag" data-testid="workflow-non-leggibili">
-        {tr("contesto.pipeline.non_leggibili")}{" "}
+        {tr("context.pipeline.non_leggibili")}{" "}
         <span className="text-muted">
           {s.workflows_reason === "not_found"
-            ? tr("contesto.pipeline.non_leggibili_repo")
-            : tr("contesto.pipeline.non_leggibili_permesso")}
+            ? tr("context.pipeline.non_leggibili_repo")
+            : tr("context.pipeline.non_leggibili_permesso")}
         </span>
       </p>
     );
   }
   if (s.workflows_status === "unknown")
-    return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.non_letti")}</p>;
+    return <p className="m-0 text-[13px] text-muted">{tr("context.pipeline.non_letti")}</p>;
   if (s.workflows.length === 0)
-    return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.nessun_workflow")}</p>;
+    return <p className="m-0 text-[13px] text-muted">{tr("context.pipeline.nessun_workflow")}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {s.workflows.map((w) => (
@@ -96,29 +96,29 @@ function WorkflowRow({ w }: { w: WorkflowView }) {
         )}
         {w.path && <span className="break-all font-mono text-[12px] text-muted">{w.path}</span>}
         {off && (
-          <span className="border border-fg px-1 text-[11px] font-semibold">{tr("contesto.pipeline.disattivato")}</span>
+          <span className="border border-fg px-1 text-[11px] font-semibold">{tr("context.pipeline.disattivato")}</span>
         )}
       </span>
       {w.triggers.length > 0 && (
         <span className="text-[12.5px]">
-          <span className="text-muted">{tr("contesto.pipeline.si_avvia")}</span>{" "}
+          <span className="text-muted">{tr("context.pipeline.si_avvia")}</span>{" "}
           <span className="font-mono">{w.triggers.join(", ")}</span>
         </span>
       )}
       {w.jobs.length > 0 && (
         <span className="text-[12.5px]">
-          <span className="text-muted">{tr("contesto.pipeline.job")}</span> {w.jobs.join(" · ")}
+          <span className="text-muted">{tr("context.pipeline.job")}</span> {w.jobs.join(" · ")}
         </span>
       )}
       {w.triggers.length === 0 && w.jobs.length === 0 && (
-        <span className="text-[12px] text-muted">{tr("contesto.pipeline.senza_dettagli")}</span>
+        <span className="text-[12px] text-muted">{tr("context.pipeline.senza_dettagli")}</span>
       )}
     </li>
   );
 }
 
 function Checks({ checks, runs }: { checks: ObservedCheck[]; runs: number }) {
-  if (checks.length === 0) return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.nessun_esito")}</p>;
+  if (checks.length === 0) return <p className="m-0 text-[13px] text-muted">{tr("context.pipeline.nessun_esito")}</p>;
   return (
     <>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -133,19 +133,19 @@ function Checks({ checks, runs }: { checks: ObservedCheck[]; runs: number }) {
             >
               <span className="min-w-[120px] font-medium">{c.name}</span>
               <span className={OUTCOME_TONE[outcome]}>
-                {tr(`aderenza.osservata.esito.${outcome}` as "aderenza.osservata.esito.passed")}
+                {tr(`adherence.osservata.esito.${outcome}` as "adherence.osservata.esito.passed")}
               </span>
               <span className="text-[12px] text-muted tabular">{ago(c.at)}</span>
               {link && (
                 <a href={link} target="_blank" rel="noopener noreferrer" className="text-[12.5px]">
-                  {tr("aderenza.osservata.apri_esecuzione")}
+                  {tr("adherence.osservata.apri_esecuzione")}
                 </a>
               )}
             </li>
           );
         })}
       </ul>
-      <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.esecuzioni", { count: runs })}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("adherence.osservata.esecuzioni", { count: runs })}</p>
     </>
   );
 }

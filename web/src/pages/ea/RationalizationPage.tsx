@@ -18,16 +18,16 @@ import { tr } from "../../i18n/core";
 
 const TIME_HELP = {
   get tolerate() {
-    return tr("altro.ea.rat.helpTolerate");
+    return tr("ea.rationalization.helpTolerate");
   },
   get invest() {
-    return tr("altro.ea.rat.helpInvest");
+    return tr("ea.rationalization.helpInvest");
   },
   get migrate() {
-    return tr("altro.ea.rat.helpMigrate");
+    return tr("ea.rationalization.helpMigrate");
   },
   get eliminate() {
-    return tr("altro.ea.rat.helpEliminate");
+    return tr("ea.rationalization.helpEliminate");
   },
 } as Record<TimeRating, string>;
 const TIME_CLASS: Record<TimeRating, string> = {
@@ -49,9 +49,12 @@ function AppName({ a }: { a: RatApp }) {
 }
 
 function days(n: number) {
-  if (n < 0) return <span className="font-semibold text-danger">{tr("altro.ea.rat.expiredAgo", { count: -n })}</span>;
-  if (n === 0) return <span className="font-semibold text-danger">{tr("altro.ea.rat.today")}</span>;
-  return <span className={n <= 90 ? "font-semibold text-flag" : ""}>{tr("altro.ea.rat.inDays", { count: n })}</span>;
+  if (n < 0)
+    return <span className="font-semibold text-danger">{tr("ea.rationalization.expiredAgo", { count: -n })}</span>;
+  if (n === 0) return <span className="font-semibold text-danger">{tr("ea.rationalization.today")}</span>;
+  return (
+    <span className={n <= 90 ? "font-semibold text-flag" : ""}>{tr("ea.rationalization.inDays", { count: n })}</span>
+  );
 }
 
 export function RationalizationPage() {
@@ -68,8 +71,8 @@ export function RationalizationPage() {
   const orphans = useFilteredPages(d?.orphans ?? [], (a) => [a.name, a.key, a.code]);
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   return (
-    <EaPage active="razionalizzazione" title={t("altro.ea.rat.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.ratMsg")}</p>
+    <EaPage active="razionalizzazione" title={t("ea.rationalization.title")}>
+      <p className="m-0 max-w-3xl text-muted">{t("ea.ratNotice")}</p>
       <ErrorNote error={r.error} />
       {d && (
         <>
@@ -82,11 +85,11 @@ export function RationalizationPage() {
               </div>
             ))}
             <div className="flex flex-col border-l-4 border-hair pl-3">
-              <span className="label">{t("altro.ea.rat.notRated")}</span>
+              <span className="label">{t("ea.rationalization.notRated")}</span>
               <span className="font-mono text-[28px] leading-none font-bold tabular">{d.time_counts.none}</span>
-              <span className="text-[12px] text-muted">{t("altro.ea.rat.noTime")}</span>
+              <span className="text-[12px] text-muted">{t("ea.rationalization.noTime")}</span>
               {d.time_counts.none > 0 && (
-                <span className="text-[12px] text-muted">{t("altro.eaordine.rat.doveSiValuta")}</span>
+                <span className="text-[12px] text-muted">{t("ea.order.rat.doveSiValuta")}</span>
               )}
             </div>
           </div>
@@ -96,13 +99,13 @@ export function RationalizationPage() {
             <SectionTitle
               aside={
                 <span className="text-[12px] text-muted">
-                  {t("altro.ea.rat.threshold", { count: d.settings.duplicate_min })}
+                  {t("ea.rationalization.threshold", { count: d.settings.duplicate_min })}
                 </span>
               }
             >
-              {t("altro.ea.rat.multiApps")}
+              {t("ea.rationalization.multiApps")}
             </SectionTitle>
-            {d.duplicates.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.noMultiApps")}</p>}
+            {d.duplicates.length === 0 && <p className="m-0 text-muted">{t("ea.rationalization.noMultiApps")}</p>}
             {repeated.controls}
             {repeated.items.map((x) => (
               <div key={x.capability_id} className="flex flex-col gap-1 border-b border-hair py-2">
@@ -116,7 +119,7 @@ export function RationalizationPage() {
                   {x.applications.map((a) => (
                     <span key={a.id} className="flex items-baseline gap-1.5">
                       <AppName a={a} />
-                      <span className="text-muted">{a.time ? TIME[a.time] : t("altro.ea.rat.timeToRate")}</span>
+                      <span className="text-muted">{a.time ? TIME[a.time] : t("ea.rationalization.timeToRate")}</span>
                     </span>
                   ))}
                 </span>
@@ -128,27 +131,27 @@ export function RationalizationPage() {
             <SectionTitle
               aside={
                 <span className="text-[12px] text-muted">
-                  {t("altro.ea.rat.notice", { count: d.settings.eol_warning_days })}
+                  {t("ea.rationalization.notice", { count: d.settings.eol_warning_days })}
                 </span>
               }
             >
-              {t("altro.ea.rat.endOfSupportNear")}
+              {t("ea.rationalization.endOfSupportNear")}
             </SectionTitle>
             {d.end_of_support.length === 0 && techs.data && techs.data.items.length === 0 && (
               <Starter
-                title={t("altro.eaordine.rat.tecVuotaTitolo")}
-                what={t("altro.eaordine.rat.tecVuotaCosa")}
-                unlocks={t("altro.eaordine.rat.tecVuotaSblocca")}
+                title={t("ea.order.rat.tecVuotaTitolo")}
+                what={t("ea.order.rat.tecVuotaCosa")}
+                unlocks={t("ea.order.rat.tecVuotaSblocca")}
                 canWrite={canWrite}
                 extra={
                   <Link to="/architettura/impostazioni" className="btn btn-primary no-underline">
-                    {t("altro.eaordine.rat.tecAggiungi")}
+                    {t("ea.order.rat.tecAggiungi")}
                   </Link>
                 }
               />
             )}
             {d.end_of_support.length === 0 && !(techs.data && techs.data.items.length === 0) && (
-              <p className="m-0 text-muted">{t("altro.ea.rat.noExpiring")}</p>
+              <p className="m-0 text-muted">{t("ea.rationalization.noExpiring")}</p>
             )}
             {d.end_of_support.length > 0 && (
               <div className="overflow-x-auto">
@@ -156,19 +159,19 @@ export function RationalizationPage() {
                   <thead>
                     <tr className="label h-9 text-left">
                       <th scope="col" className="border-b-2 border-rule pr-3">
-                        {t("altro.ea.rat.application")}
+                        {t("ea.rationalization.application")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule px-3">
-                        {t("altro.ea.rat.technology")}
+                        {t("ea.rationalization.technology")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule px-3">
-                        {t("altro.ea.rat.endOfSupport")}
+                        {t("ea.rationalization.endOfSupport")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule px-3">
-                        {t("altro.ea.rat.endOfLife")}
+                        {t("ea.rationalization.endOfLife")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule pl-3">
-                        {t("altro.ea.rat.expiry")}
+                        {t("ea.rationalization.expiry")}
                       </th>
                     </tr>
                   </thead>
@@ -192,8 +195,10 @@ export function RationalizationPage() {
 
           <div className="grid gap-8 lg:grid-cols-2">
             <section className="flex flex-col gap-2">
-              <SectionTitle>{t("altro.ea.rat.retiring")}</SectionTitle>
-              {d.retiring_with_dependents.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.none")}</p>}
+              <SectionTitle>{t("ea.rationalization.retiring")}</SectionTitle>
+              {d.retiring_with_dependents.length === 0 && (
+                <p className="m-0 text-muted">{t("ea.rationalization.none")}</p>
+              )}
               {d.retiring_with_dependents.map((a) => (
                 <p key={a.id} className="m-0 flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
                   <span className="min-w-0 flex-1">
@@ -201,14 +206,14 @@ export function RationalizationPage() {
                   </span>
                   <span className="text-muted">{a.time ? TIME[a.time] : ""}</span>
                   <Link to="/architettura/mappa" search={{ nodo: a.key }} className="text-accent underline">
-                    {t("altro.ea.rat.dependents", { count: a.dependents })}
+                    {t("ea.rationalization.dependents", { count: a.dependents })}
                   </Link>
                 </p>
               ))}
             </section>
             <section className="flex flex-col gap-2">
-              <SectionTitle>{t("altro.ea.rat.orphans")}</SectionTitle>
-              {d.orphans.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.noOrphans")}</p>}
+              <SectionTitle>{t("ea.rationalization.orphans")}</SectionTitle>
+              {d.orphans.length === 0 && <p className="m-0 text-muted">{t("ea.rationalization.noOrphans")}</p>}
               {orphans.controls}
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                 {orphans.items.map((a) => (
@@ -219,7 +224,7 @@ export function RationalizationPage() {
           </div>
 
           <TimeTable apps={d.applications} canWrite={canWrite} />
-          {canWrite && <SettingsPointer k="altro.eaordine.tecnologieRimando" />}
+          {canWrite && <SettingsPointer k="ea.order.tecnologieRimando" />}
         </>
       )}
     </EaPage>
@@ -234,12 +239,12 @@ function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-1.5"
-      aria-label={t("altro.eaordine.rat.daValutare", { count: apps.length })}
+      aria-label={t("ea.order.rat.daValutare", { count: apps.length })}
       data-testid="non-valutate"
     >
-      <SectionTitle>{t("altro.eaordine.rat.daValutare", { count: apps.length })}</SectionTitle>
+      <SectionTitle>{t("ea.order.rat.daValutare", { count: apps.length })}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("altro.eaordine.rat.comeSiValuta")}
+        {t("ea.order.rat.comeSiValuta")}
         {canWrite && (
           <>
             {" "}
@@ -250,7 +255,7 @@ function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
                 document.getElementById("valutazione-time")?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
             >
-              {t("altro.eaordine.rat.vaiTabella")}
+              {t("ea.order.rat.vaiTabella")}
             </button>
           </>
         )}
@@ -260,7 +265,7 @@ function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
           <AppName key={a.id} a={a} />
         ))}
         {apps.length > SHOWN && (
-          <span className="text-muted">{t("altro.eaordine.rat.eAltre", { count: apps.length - SHOWN })}</span>
+          <span className="text-muted">{t("ea.order.rat.eAltre", { count: apps.length - SHOWN })}</span>
         )}
       </p>
     </section>
@@ -278,45 +283,45 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
       <SectionTitle
         aside={
           <Select
-            aria-label={t("altro.ea.rat.filterByRating")}
+            aria-label={t("ea.rationalization.filterByRating")}
             className="field w-auto py-0.5 text-[12px]"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           >
-            <option value="">{t("altro.ea.rat.all")}</option>
+            <option value="">{t("ea.rationalization.all")}</option>
             {Object.entries(TIME).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-            <option value="none">{t("altro.ea.rat.notRated")}</option>
+            <option value="none">{t("ea.rationalization.notRated")}</option>
           </Select>
         }
       >
-        {t("altro.ea.rat.timeRating")}
+        {t("ea.rationalization.timeRating")}
       </SectionTitle>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[12.5px]">
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="border-b-2 border-rule pr-3">
-                {t("altro.ea.rat.application")}
+                {t("ea.rationalization.application")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("altro.ea.rat.team")}
+                {t("ea.rationalization.team")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("altro.ea.rat.criticality")}
+                {t("ea.rationalization.criticality")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3 text-right">
-                {t("altro.ea.rat.dependentsCol")}
+                {t("ea.rationalization.dependentsCol")}
               </th>
               {/* i18n-ok: sigla */}
               <th scope="col" className="border-b-2 border-rule px-3">
                 TIME
               </th>
               <th scope="col" className="border-b-2 border-rule pl-3">
-                {t("altro.ea.rat.rationale")}
+                {t("ea.rationalization.rationale")}
               </th>
             </tr>
           </thead>
@@ -352,7 +357,7 @@ function TimeRow({ app, canWrite }: { app: RatApp; canWrite: boolean }) {
       <td className="px-3 py-1">
         {canWrite ? (
           <Select
-            aria-label={t("altro.ea.rat.ratingOf", { name: app.name })}
+            aria-label={t("ea.rationalization.ratingOf", { name: app.name })}
             className="field w-32 py-1"
             value={app.time ?? ""}
             disabled={save.isPending}
@@ -374,7 +379,7 @@ function TimeRow({ app, canWrite }: { app: RatApp; canWrite: boolean }) {
       <td className="py-1 pl-3">
         {canWrite ? (
           <input
-            aria-label={t("altro.ea.rat.rationaleOf", { name: app.name })}
+            aria-label={t("ea.rationalization.rationaleOf", { name: app.name })}
             className="field py-1"
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -419,8 +424,8 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
   };
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("altro.ea.rat.technologies")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.rat.techIntro")}</p>
+      <SectionTitle>{t("ea.rationalization.technologies")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("ea.rationalization.techIntro")}</p>
       {canWrite && (
         <form
           className="flex flex-wrap items-end gap-3"
@@ -430,25 +435,27 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
           }}
         >
           <label className="flex min-w-0 flex-[1_1_160px] flex-col gap-1">
-            <span className="label">{editing ? t("altro.ea.rat.editTech") : t("altro.ea.rat.newTech")}</span>
+            <span className="label">
+              {editing ? t("ea.rationalization.editTech") : t("ea.rationalization.newTech")}
+            </span>
             <input
               className="field"
               required
               value={f.name}
               onChange={(e) => setF({ ...f, name: e.target.value })}
-              placeholder={t("altro.ea.rat.techPlaceholder")}
+              placeholder={t("ea.rationalization.techPlaceholder")}
             />
           </label>
           <label className="flex w-24 flex-col gap-1">
-            <span className="label">{t("altro.ea.rat.version")}</span>
+            <span className="label">{t("ea.rationalization.version")}</span>
             <input className="field" value={f.version} onChange={(e) => setF({ ...f, version: e.target.value })} />
           </label>
           <label className="flex w-32 flex-col gap-1">
-            <span className="label">{t("altro.ea.rat.vendor")}</span>
+            <span className="label">{t("ea.rationalization.vendor")}</span>
             <input className="field" value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} />
           </label>
           <label className="flex w-32 flex-col gap-1">
-            <span className="label">{t("altro.ea.rat.category")}</span>
+            <span className="label">{t("ea.rationalization.category")}</span>
             <input
               className="field"
               list="ea-tech-cat"
@@ -457,12 +464,12 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
             />
             <datalist id="ea-tech-cat">
               {(["language", "framework", "database", "middleware", "os", "product"] as const).map((c) => (
-                <option key={c} value={t(`altro.ea.rat.cat.${c}`)} />
+                <option key={c} value={t(`ea.rationalization.cat.${c}`)} />
               ))}
             </datalist>
           </label>
           <label className="flex w-40 flex-col gap-1">
-            <span className="label">{t("altro.ea.rat.endOfSupport")}</span>
+            <span className="label">{t("ea.rationalization.endOfSupport")}</span>
             <input
               className="field"
               type="date"
@@ -471,7 +478,7 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
             />
           </label>
           <label className="flex w-40 flex-col gap-1">
-            <span className="label">{t("altro.ea.rat.endOfLife")}</span>
+            <span className="label">{t("ea.rationalization.endOfLife")}</span>
             <input
               className="field"
               type="date"
@@ -480,7 +487,7 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
             />
           </label>
           <button className="btn btn-primary" disabled={save.isPending}>
-            {editing ? t("altro.ea.rat.save") : t("altro.ea.rat.add")}
+            {editing ? t("ea.rationalization.save") : t("ea.rationalization.add")}
           </button>
           {editing && (
             <button
@@ -491,7 +498,7 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
                 setF(empty);
               }}
             >
-              {t("altro.ea.rat.cancel")}
+              {t("ea.rationalization.cancel")}
             </button>
           )}
           <div className="basis-full">
@@ -504,19 +511,19 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="border-b-2 border-rule pr-3">
-                {t("altro.ea.rat.technology")}
+                {t("ea.rationalization.technology")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("altro.ea.rat.category")}
+                {t("ea.rationalization.category")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("altro.ea.rat.endOfSupport")}
+                {t("ea.rationalization.endOfSupport")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("altro.ea.rat.endOfLife")}
+                {t("ea.rationalization.endOfLife")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3 text-right">
-                {t("altro.ea.rat.applications")}
+                {t("ea.rationalization.applications")}
               </th>
               <th scope="col" className="border-b-2 border-rule pl-3" />
             </tr>
@@ -537,10 +544,10 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
                   {canWrite && (
                     <span className="inline-flex gap-3 text-[12px]">
                       <button className="text-accent underline" onClick={() => edit(x)}>
-                        {t("altro.ea.rat.edit")}
+                        {t("ea.rationalization.edit")}
                       </button>
                       <button className="text-muted underline hover:text-danger" onClick={() => remove.mutate(x.id)}>
-                        {t("altro.ea.rat.delete")}
+                        {t("ea.rationalization.delete")}
                       </button>
                     </span>
                   )}
@@ -550,7 +557,7 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
             {techs.data?.items.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-6 text-muted">
-                  {t("altro.ea.rat.noTechnologies")}
+                  {t("ea.rationalization.noTechnologies")}
                 </td>
               </tr>
             )}
@@ -583,7 +590,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
   });
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("altro.ea.rat.settings")}</SectionTitle>
+      <SectionTitle>{t("ea.rationalization.settings")}</SectionTitle>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -592,7 +599,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         }}
       >
         <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-          <span className="label">{t("altro.ea.rat.nodeTypes")}</span>
+          <span className="label">{t("ea.rationalization.nodeTypes")}</span>
           <input
             className="field font-mono"
             value={f.node_types}
@@ -600,7 +607,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
           />
         </label>
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{t("altro.ea.rat.noticeDays")}</span>
+          <span className="label">{t("ea.rationalization.noticeDays")}</span>
           <input
             className="field"
             type="number"
@@ -611,7 +618,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
           />
         </label>
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{t("altro.ea.rat.duplicatesFrom")}</span>
+          <span className="label">{t("ea.rationalization.duplicatesFrom")}</span>
           <input
             className="field"
             type="number"
@@ -622,11 +629,11 @@ export function SettingsForm({ settings }: { settings: Settings }) {
           />
         </label>
         <button className="btn btn-primary" disabled={save.isPending}>
-          {t("altro.ea.rat.save")}
+          {t("ea.rationalization.save")}
         </button>
         <div className="basis-full">
           <ErrorNote error={save.error} />
-          {save.isSuccess && <p className="m-0 text-[12.5px] text-ok">{t("altro.ea.rat.settingsSaved")}</p>}
+          {save.isSuccess && <p className="m-0 text-[12.5px] text-ok">{t("ea.rationalization.settingsSaved")}</p>}
         </div>
       </form>
     </section>

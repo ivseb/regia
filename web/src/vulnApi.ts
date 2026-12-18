@@ -72,7 +72,7 @@ export const STAGE_NAME: Record<string, string> = {
     return tr("governance.vulnapi.falso_positivo");
   },
   get not_affected() {
-    return tr("vulnerabilita.stadio.not_affected");
+    return tr("vulnerabilities.stadio.not_affected");
   },
 };
 

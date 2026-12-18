@@ -47,7 +47,7 @@ function useClose(ref: string) {
   const t = useT();
   const qc = useQueryClient();
   return useInvioUnico({
-    mutationFn: () => closeThrough(ref, t("ondata.compiti.c.done.cannot")),
+    mutationFn: () => closeThrough(ref, t("work.done.done.cannot")),
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["element"] }),
@@ -65,11 +65,11 @@ function Box({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <div
       role="region"
-      aria-label={t("percorso.richiesta.now.title")}
+      aria-label={t("path.richiesta.now.title")}
       className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5"
       data-testid="lavoro-finito"
     >
-      <span className="label text-muted">{t("percorso.richiesta.now.title")}</span>
+      <span className="label text-muted">{t("path.richiesta.now.title")}</span>
       <span className="font-semibold">{heading}</span>
       {children}
     </div>
@@ -103,19 +103,19 @@ function EpicDone({ detail }: { detail: ElementDetail }) {
   const p = del.data?.progress;
   if (el.state_category === "done" && wp) {
     return (
-      <Box heading={t("ondata.compiti.c.epic.closedWp", { key: wp.key })}>
+      <Box heading={t("work.done.epic.closedWp", { key: wp.key })}>
         <Link to="/e/$key" params={{ key: wp.key }} className="btn btn-primary touch-44 self-start no-underline">
-          {t("ondata.compiti.c.epic.openWp")}
+          {t("work.done.epic.openWp")}
         </Link>
       </Box>
     );
   }
   if (closed(el.state_category) || !p || p.total === 0 || p.done < p.total) return null;
   return (
-    <Box heading={t("ondata.compiti.c.epic.allClosed", { done: p.done, total: p.total })}>
+    <Box heading={t("work.done.epic.allClosed", { done: p.done, total: p.total })}>
       <span className="text-[13.5px]">
-        {t("ondata.compiti.c.epic.closeHint")}
-        {wp ? ` ${t("ondata.compiti.c.epic.thenWp", { key: wp.key })}` : ""}
+        {t("work.done.epic.closeHint")}
+        {wp ? ` ${t("work.done.epic.thenWp", { key: wp.key })}` : ""}
       </span>
       {canClose(detail) ? (
         <button
@@ -124,10 +124,10 @@ function EpicDone({ detail }: { detail: ElementDetail }) {
           disabled={close.isPending}
           onClick={() => close.mutate()}
         >
-          {t("ondata.compiti.c.epic.close")}
+          {t("work.done.epic.close")}
         </button>
       ) : (
-        <span className="text-[12.5px] text-muted">{t("ondata.compiti.c.epic.notYours")}</span>
+        <span className="text-[12.5px] text-muted">{t("work.done.epic.notYours")}</span>
       )}
       <ErrorNote error={close.error} />
     </Box>
@@ -159,12 +159,12 @@ function WorkPackageDone({ detail }: { detail: ElementDetail }) {
     // Prima le epic: chiuse le story, si chiude l'epic sulla board del team.
     if (!p || p.total === 0 || p.done < p.total) return null;
     return (
-      <Box heading={t("ondata.compiti.c.wp.storiesClosed")}>
-        <span className="text-[13.5px]">{t("ondata.compiti.c.wp.epicsFirst")}</span>
+      <Box heading={t("work.done.wp.storiesClosed")}>
+        <span className="text-[13.5px]">{t("work.done.wp.epicsFirst")}</span>
         <span className="flex flex-wrap gap-2">
           {open.map((e) => (
             <Link key={e.id} to="/e/$key" params={{ key: e.key }} className="btn btn-primary touch-44 no-underline">
-              {t("ondata.compiti.c.wp.closeEpic", { key: e.key })}
+              {t("work.done.wp.closeEpic", { key: e.key })}
             </Link>
           ))}
         </span>
@@ -173,9 +173,9 @@ function WorkPackageDone({ detail }: { detail: ElementDetail }) {
   }
   if (epics.length === 0 && it.progress < 100) return null;
   return (
-    <Box heading={t("ondata.compiti.c.wp.done")}>
+    <Box heading={t("work.done.wp.done")}>
       <span className="text-[13.5px]">
-        {epics.length > 0 ? t("ondata.compiti.c.wp.doneEpics") : t("ondata.compiti.c.wp.doneProgress")}
+        {epics.length > 0 ? t("work.done.wp.doneEpics") : t("work.done.wp.doneProgress")}
       </span>
       {canClose(detail) ? (
         <button
@@ -184,10 +184,10 @@ function WorkPackageDone({ detail }: { detail: ElementDetail }) {
           disabled={close.isPending}
           onClick={() => close.mutate()}
         >
-          {t("ondata.compiti.c.wp.complete")}
+          {t("work.done.wp.complete")}
         </button>
       ) : (
-        <span className="text-[12.5px] text-muted">{t("ondata.compiti.c.wp.notYours")}</span>
+        <span className="text-[12.5px] text-muted">{t("work.done.wp.notYours")}</span>
       )}
       <ErrorNote error={close.error} />
     </Box>

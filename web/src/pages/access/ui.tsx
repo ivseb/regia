@@ -14,14 +14,14 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
   const cls = (on: boolean) =>
     `shrink-0 pb-2.5 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   const tabs: { k: ReviewsTab; label: string }[] = [
-    { k: "campagne", label: t("accessi.nav.campaigns") },
-    { k: "applicazioni", label: t("accessi.nav.applications") },
-    { k: "scadenze", label: t("accessi.nav.expiring") },
+    { k: "campagne", label: t("access.nav.campaigns") },
+    { k: "applicazioni", label: t("access.nav.applications") },
+    { k: "scadenze", label: t("access.nav.expiring") },
   ];
   const on = (k: ReviewsTab) =>
     active === k || (k === "campagne" && active === "campagna") || (k === "applicazioni" && active === "applicazione");
   return (
-    <nav aria-label={t("accessi.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+    <nav aria-label={t("access.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
       {tabs.map((x) => (
         <Link
           key={x.k}
@@ -39,17 +39,17 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
 
 export function StatusChip({ c }: { c: Pick<Campaign, "status" | "overdue"> }) {
   const t = useT();
-  if (c.status === "open" && c.overdue) return <Tag tone="danger">{t("accessi.status.overdue")}</Tag>;
+  if (c.status === "open" && c.overdue) return <Tag tone="danger">{t("access.status.overdue")}</Tag>;
   return (
     <Tag tone={c.status === "open" ? "accent" : c.status === "closed" ? "ok" : "muted"}>
-      {t(`accessi.status.${c.status}`)}
+      {t(`access.status.${c.status}`)}
     </Tag>
   );
 }
 
 export function DueText({ due, status }: { due: string | null; status: string }) {
   const t = useT();
-  if (!due) return <span className="text-muted">{t("accessi.due.none")}</span>;
+  if (!due) return <span className="text-muted">{t("access.due.none")}</span>;
   const d = daysTo(due);
   const late = status === "open" && d < 0;
   return (
@@ -60,10 +60,10 @@ export function DueText({ due, status }: { due: string | null; status: string })
           {" "}
           ·{" "}
           {d < 0
-            ? t("accessi.due.late", { count: -d })
+            ? t("access.due.late", { count: -d })
             : d === 0
-              ? t("accessi.due.today")
-              : t("accessi.due.in", { count: d })}
+              ? t("access.due.today")
+              : t("access.due.in", { count: d })}
         </span>
       )}
     </span>
@@ -91,22 +91,22 @@ export function OutcomeChip({ it }: { it: Pick<Item, "outcome" | "outcome_code">
     it.outcome_code !== "manual" &&
     it.outcome_code !== "import" &&
     it.outcome_code !== "idp_verified"
-      ? t(`accessi.code.${it.outcome_code}` as never)
+      ? t(`access.code.${it.outcome_code}` as never)
       : "";
   return (
     <Tag tone={OUTCOME_TONE[it.outcome]} title={reason || undefined}>
-      {t(`accessi.outcome.${it.outcome}`)}
+      {t(`access.outcome.${it.outcome}`)}
     </Tag>
   );
 }
 
 export function DecisionChip({ it }: { it: Pick<Item, "decision" | "auto_decided"> }) {
   const t = useT();
-  if (it.decision === "pending") return <Tag tone="muted">{t("accessi.decision.pending")}</Tag>;
+  if (it.decision === "pending") return <Tag tone="muted">{t("access.decision.pending")}</Tag>;
   return (
     <Tag tone={it.decision === "keep" ? "ok" : "danger"}>
-      {t(`accessi.decision.${it.decision}`)}
-      {it.auto_decided ? ` · ${t("accessi.decision.auto")}` : ""}
+      {t(`access.decision.${it.decision}`)}
+      {it.auto_decided ? ` · ${t("access.decision.auto")}` : ""}
     </Tag>
   );
 }
@@ -131,55 +131,55 @@ export function ItemHints({ it }: { it: Item }) {
     );
   const last = str("last_login_at");
   hints.push(
-    <span key="l">{last ? t("accessi.hint.lastLogin", { date: fmtDate(last) }) : t("accessi.hint.neverLogged")}</span>,
+    <span key="l">{last ? t("access.hint.lastLogin", { date: fmtDate(last) }) : t("access.hint.neverLogged")}</span>,
   );
   if (s.dormant === true && last)
     hints.push(
       <span key="d" className="text-flag">
-        {t("accessi.hint.dormant")}
+        {t("access.hint.dormant")}
       </span>,
     );
   if (s.admin === true || s.privileged === true)
     hints.push(
       <span key="a" className="font-semibold text-flag">
-        {t("accessi.hint.privileged")}
+        {t("access.hint.privileged")}
       </span>,
     );
-  if (s.idp_managed === true) hints.push(<span key="i">{t("accessi.hint.idp")}</span>);
+  if (s.idp_managed === true) hints.push(<span key="i">{t("access.hint.idp")}</span>);
   if (s.member_status === "suspended")
     hints.push(
       <span key="s" className="font-semibold text-danger">
-        {t("accessi.hint.memberSuspended")}
+        {t("access.hint.memberSuspended")}
       </span>,
     );
   if (s.member_status === "none")
     hints.push(
       <span key="n" className="text-flag">
-        {t("accessi.hint.unmatched")}
+        {t("access.hint.unmatched")}
       </span>,
     );
-  if (str("member_type") === "requester") hints.push(<span key="r">{t("accessi.hint.requester")}</span>);
+  if (str("member_type") === "requester") hints.push(<span key="r">{t("access.hint.requester")}</span>);
   if (typeof s.stakeholder_roles === "number" && it.kind === "membership")
-    hints.push(<span key="sr">{t("accessi.hint.stakeholder", { count: s.stakeholder_roles })}</span>);
+    hints.push(<span key="sr">{t("access.hint.stakeholder", { count: s.stakeholder_roles })}</span>);
   if (str("expires_at") || str("access_until"))
     hints.push(
-      <span key="x">{t("accessi.hint.expires", { date: fmtDate(str("expires_at") || str("access_until")) })}</span>,
+      <span key="x">{t("access.hint.expires", { date: fmtDate(str("expires_at") || str("access_until")) })}</span>,
     );
   if (typeof s.members === "number" && it.kind === "group_role")
-    hints.push(<span key="m">{t("accessi.hint.groupMembers", { count: s.members })}</span>);
+    hints.push(<span key="m">{t("access.hint.groupMembers", { count: s.members })}</span>);
   return <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-muted">{hints}</span>;
 }
 
 export function itemTitle(t: ReturnType<typeof useT>, it: Item): string {
   switch (it.kind) {
     case "role":
-      return t("accessi.item.role", { role: it.target });
+      return t("access.item.role", { role: it.target });
     case "group":
-      return t("accessi.item.group", { group: it.target });
+      return t("access.item.group", { group: it.target });
     case "group_role":
-      return t("accessi.item.groupRole", { role: it.target });
+      return t("access.item.groupRole", { role: it.target });
     case "membership":
-      return t("accessi.item.membership");
+      return t("access.item.membership");
     case "app_role":
       return it.target;
   }
@@ -205,15 +205,15 @@ export function DecideButtons({
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{t("accessi.decide.why")}</span>
+          <span className="label">{t("access.decide.why")}</span>
           <textarea className="field min-h-[56px]" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
         </label>
         <span className="flex gap-2">
           <button className="btn btn-danger py-1" disabled={pending || !note.trim()}>
-            {t("accessi.decide.revokeNow")}
+            {t("access.decide.revokeNow")}
           </button>
           <button type="button" className="btn py-1" onClick={() => setNote(null)}>
-            {t("configurazione.common.annulla")}
+            {t("settings.common.annulla")}
           </button>
         </span>
       </form>
@@ -222,10 +222,10 @@ export function DecideButtons({
   return (
     <span className="flex gap-2">
       <button type="button" className="btn py-1" disabled={pending} onClick={() => onDecide("keep", "")}>
-        {t("accessi.decide.keep")}
+        {t("access.decide.keep")}
       </button>
       <button type="button" className="btn py-1 text-danger" disabled={pending} onClick={() => setNote("")}>
-        {t("accessi.decide.revoke")}
+        {t("access.decide.revoke")}
       </button>
     </span>
   );

@@ -8,13 +8,13 @@ import { RISK_FORM_HASH, announceRemedy } from "./Remedy";
 
 /** Il testo del pannello e l'etichetta della scheda (come in ElementPage, tabsFor) per tipo. */
 const ALTROVE: Record<string, { text: Key; tab: Key }> = {
-  risk: { text: "ondata2.a.campi.altrove.risk", tab: "lavoro.elementpage.tabDetails" },
-  incident: { text: "ondata2.a.campi.altrove.incident", tab: "lavoro.elementpage.tabDetails" },
-  ict_provider: { text: "ondata2.a.campi.altrove.ict_provider", tab: "lavoro.elementpage.tabDetails" },
-  control: { text: "ondata2.a.campi.altrove.control", tab: "lavoro.elementpage.tabCompliance" },
-  evidence: { text: "ondata2.a.campi.altrove.evidence", tab: "lavoro.elementpage.tabEvidence" },
-  bia: { text: "ondata2.a.campi.altrove.bia", tab: "continuita.biaSection.title" },
-  resilience_test: { text: "ondata2.a.campi.altrove.resilience_test", tab: "continuita.test.title" },
+  risk: { text: "fields.elsewhere.altrove.risk", tab: "work.elementpage.tabDetails" },
+  incident: { text: "fields.elsewhere.altrove.incident", tab: "work.elementpage.tabDetails" },
+  ict_provider: { text: "fields.elsewhere.altrove.ict_provider", tab: "work.elementpage.tabDetails" },
+  control: { text: "fields.elsewhere.altrove.control", tab: "work.elementpage.tabCompliance" },
+  evidence: { text: "fields.elsewhere.altrove.evidence", tab: "work.elementpage.tabEvidence" },
+  bia: { text: "fields.elsewhere.altrove.bia", tab: "continuity.biaSection.title" },
+  resilience_test: { text: "fields.elsewhere.altrove.resilience_test", tab: "continuity.test.title" },
 };
 
 /** Il tipo ha i suoi dati in una scheda: il pannello vuoto lo dice invece di «Nessun campo». */
@@ -39,7 +39,7 @@ export function FieldsElsewhere({ type, refKey }: { type: string; refKey: string
           if (type === "risk") announceRemedy({ kind: "risk_assessment" });
         }}
       >
-        {tr("ondata2.a.campi.altrove.apri", { tab })}
+        {tr("fields.elsewhere.altrove.apri", { tab })}
       </Link>
     </p>
   );

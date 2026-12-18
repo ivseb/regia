@@ -40,8 +40,8 @@ export function TagChips({
             key={tg.id}
             type="button"
             data-tag={tg.name}
-            title={t("lavoro.etichette.filter", { name: tg.name })}
-            aria-label={t("lavoro.etichette.filter", { name: tg.name })}
+            title={t("work.etichette.filter", { name: tg.name })}
+            aria-label={t("work.etichette.filter", { name: tg.name })}
             className={`${chip} cursor-pointer bg-transparent hover:border-accent hover:text-accent`}
             onClick={(e) => {
               e.preventDefault();
@@ -53,7 +53,7 @@ export function TagChips({
             {inner}
           </button>
         ) : (
-          <span key={tg.id} data-tag={tg.name} title={t("lavoro.etichette.plain", { name: tg.name })} className={chip}>
+          <span key={tg.id} data-tag={tg.name} title={t("work.etichette.plain", { name: tg.name })} className={chip}>
             {inner}
           </span>
         );
@@ -62,7 +62,7 @@ export function TagChips({
         <span
           data-tag-more
           className={`${chip} font-mono tabular`}
-          title={t("lavoro.etichette.more", { count: rest.length, names: rest.map((x) => x.name).join(", ") })}
+          title={t("work.etichette.more", { count: rest.length, names: rest.map((x) => x.name).join(", ") })}
         >
           +{rest.length}
         </span>

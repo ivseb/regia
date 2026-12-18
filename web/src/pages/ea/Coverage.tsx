@@ -30,10 +30,10 @@ export function Quality() {
       .map((n) => ({ n, owner: !n.team, cap: !covered.has(n.id), dep: !links.has(n.id), strategy: !n.time }));
   }, [graph.data, caps.data]);
   const labels = {
-    owner: t("altro.regia.owner"),
-    cap: t("altro.regia.missingCap"),
-    dep: t("altro.regia.missingDep"),
-    strategy: t("altro.regia.missingTime"),
+    owner: t("ea.coverage.owner"),
+    cap: t("ea.coverage.missingCap"),
+    dep: t("ea.coverage.missingDep"),
+    strategy: t("ea.coverage.missingTime"),
   };
   const checks = Object.keys(labels) as Array<keyof typeof labels>;
   const items = rows.filter(
@@ -46,21 +46,21 @@ export function Quality() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <Link to="/architettura/capability" className="btn no-underline">
-          {t("altro.regia.which")}
+          {t("ea.coverage.which")}
         </Link>
         <Link to="/architettura/mappa" className="btn no-underline">
-          {t("altro.regia.scope")}
+          {t("ea.coverage.scope")}
         </Link>
         <Link to="/architettura/diagrammi" className="btn no-underline">
-          {t("altro.regia.design")}
+          {t("ea.coverage.design")}
         </Link>
         <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t("altro.regia.quality")}
+          {t("ea.coverage.quality")}
         </button>
       </div>
       {open && (
         <section className="flex flex-col gap-3 rounded border border-hair p-4 text-[13px]">
-          <p className="m-0">{t("altro.regia.qualityHelp")}</p>
+          <p className="m-0">{t("ea.coverage.qualityHelp")}</p>
           <ErrorNote error={graph.error ?? caps.error} />
           {graph.data && caps.data && (
             <>
@@ -69,9 +69,9 @@ export function Quality() {
                   className="field max-w-full"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  aria-label={t("altro.regia.quality")}
+                  aria-label={t("ea.coverage.quality")}
                 >
-                  <option value="all">{t("altro.regia.allIssues")}</option>
+                  <option value="all">{t("ea.coverage.allIssues")}</option>
                   {checks.map((k) => (
                     <option key={k} value={k}>
                       {labels[k]} · {rows.filter((r) => r[k]).length}
@@ -82,8 +82,8 @@ export function Quality() {
                   className="field min-w-0 flex-1"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t("altro.regia.find")}
-                  aria-label={t("altro.regia.find")}
+                  placeholder={t("ea.coverage.find")}
+                  aria-label={t("ea.coverage.find")}
                 />
                 <b>
                   {items.length} / {rows.length}
@@ -106,7 +106,7 @@ export function Quality() {
                         ),
                     )}
                     <Link className="ml-auto text-accent underline" to="/architettura/mappa" search={{ nodo: n.key }}>
-                      {t("altro.regia.seeMap")}
+                      {t("analysis.seeMap")}
                     </Link>
                   </div>
                 ))}
@@ -134,18 +134,18 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
   const slice = usePages(rows, JSON.stringify([search, gaps]), 25);
   return (
     <details className="rounded border border-hair p-3 text-[13px]">
-      <summary className="cursor-pointer font-semibold">{t("altro.regia.matrix")}</summary>
+      <summary className="cursor-pointer font-semibold">{t("ea.coverage.matrix")}</summary>
       <div className="my-2 flex flex-wrap items-center gap-3">
         <input
           className="field min-w-0 flex-1"
-          aria-label={t("altro.regia.lookup")}
-          placeholder={t("altro.regia.lookup")}
+          aria-label={t("ea.coverage.lookup")}
+          placeholder={t("ea.coverage.lookup")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <label>
           <input type="checkbox" checked={gaps} onChange={(e) => setGaps(e.target.checked)} />{" "}
-          {t("altro.regia.unowned")}
+          {t("ea.coverage.unowned")}
         </label>
         <b>
           {rows.length} / {list.length}
@@ -159,7 +159,7 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
               <button className="font-semibold text-accent underline" onClick={() => pick(c.id)}>
                 {c.path.join(" / ") || c.name}
               </button>
-              <div className="text-muted">{c.owner_unit || t("altro.regia.owner")}</div>
+              <div className="text-muted">{c.owner_unit || t("ea.coverage.owner")}</div>
             </div>
             <div>
               {c.assets.map((a) => (
@@ -167,17 +167,17 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
                   {a.name}
                 </Link>
               ))}
-              {!c.assets.length && t("altro.regia.noAsset")}
+              {!c.assets.length && t("ea.coverage.noAsset")}
             </div>
             <div>
               {c.applications
                 .filter((a) => !a.retired)
                 .map((a) => (
                   <Link className="block text-accent underline" key={a.id} to="/e/$key" params={{ key: a.key }}>
-                    {a.name} · {a.team || t("altro.regia.owner")}
+                    {a.name} · {a.team || t("ea.coverage.owner")}
                   </Link>
                 ))}
-              {!c.applications.some((a) => !a.retired) && t("altro.regia.noDirect")}
+              {!c.applications.some((a) => !a.retired) && t("ea.coverage.noDirect")}
             </div>
           </div>
         ))}

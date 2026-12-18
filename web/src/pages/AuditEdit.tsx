@@ -37,7 +37,7 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
   return (
     <form
       className="flex max-w-[640px] flex-col gap-3 border-y border-hair py-3"
-      aria-label={tr("gestibile.audit.modifica")}
+      aria-label={tr("manageable.audit.modifica")}
       onSubmit={(e) => {
         e.preventDefault();
         m.mutate();
@@ -72,7 +72,7 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
               hints={hints}
               aria-label={tr("governance.auditor.new_controls")}
             />
-            <span className="text-[12px] text-muted">{tr("gestibile.audit.controlli_aiuto")}</span>
+            <span className="text-[12px] text-muted">{tr("manageable.audit.controlli_aiuto")}</span>
           </>
         ) : (
           <button
@@ -80,7 +80,7 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
             className="touch-44 self-start text-[12.5px] text-accent underline"
             onClick={() => setChangeControls(true)}
           >
-            {tr("gestibile.audit.cambia_controlli", { count: eng.controls })}
+            {tr("manageable.audit.cambia_controlli", { count: eng.controls })}
           </button>
         )}
       </div>
@@ -105,7 +105,7 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
       <ErrorNote error={m.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim()}>
-          {tr("gestibile.salva")}
+          {tr("manageable.salva")}
         </button>
         <button type="button" className="btn touch-44" onClick={onClose}>
           {tr("governance.auditor.cancel")}

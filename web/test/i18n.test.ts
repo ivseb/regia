@@ -45,7 +45,7 @@ async function areas(lang: "it" | "en"): Promise<[string, Record<string, Entry>]
 
 test("ogni file di area in it/ ha il gemello in en/ e viceversa", () => {
   assert.deepEqual(areaNames("en"), areaNames("it"), "le aree di it/ e di en/ non coincidono");
-  for (const sub of ["lavoro"]) {
+  for (const sub of ["work"]) {
     const list = (l: string) =>
       readdirSync(join(i18n, l, sub))
         .filter((f) => f.endsWith(".ts") && f !== "areas.gen.ts")
@@ -162,10 +162,10 @@ test("lingua del browser: la prima supportata, altrimenti l'italiano", () => {
 
 test("in italiano l'articolo si elide davanti a 8 e 11, e solo lì", async () => {
   await setLang("it", false);
-  assert.equal(tr("pannelli.scaduta", { day: "8 novembre" }), "Scaduta l'8 novembre");
-  assert.equal(tr("pannelli.dal", { day: "11 dicembre" }), "Dall'11 dicembre");
+  assert.equal(tr("panels.scaduta", { day: "8 novembre" }), "Scaduta l'8 novembre");
+  assert.equal(tr("panels.dal", { day: "11 dicembre" }), "Dall'11 dicembre");
   assert.equal(elidi("Il 8 novembre, del 11/12, al 80%"), "L'8 novembre, dell'11/12, all'80%");
   for (const s of ["Dal 1 dicembre", "il 18 marzo", "dal 110", "il 08/12/2026", "vigil 8"]) assert.equal(elidi(s), s);
   await setLang("en", false);
-  assert.equal(tr("pannelli.dal", { day: "November 8" }), "Since November 8");
+  assert.equal(tr("panels.dal", { day: "November 8" }), "Since November 8");
 });

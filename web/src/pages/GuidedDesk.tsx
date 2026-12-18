@@ -54,12 +54,12 @@ type Edit = {
 type T = ReturnType<typeof useT>;
 const fields = (d: Draft) => (d.stage === "idea" ? standard : detailed);
 function question(t: T, d: Draft, k: Point) {
-  if (k === "scope" && d.advice.scenario === "channels") return t("guidaidea.channelScope");
-  if (k === "example" && d.advice.scenario === "transfer") return t("guidaidea.correction");
-  if (k === "acceptance" && d.advice.scenario === "continuity") return t("guidaidea.continuity");
-  if (k === "boundary" && d.advice.focus === "digital" && d.advice.clash) return t("guidaidea.where");
-  if (k === "boundary") return t(`guidaidea.boundary.${d.advice.focus}`);
-  return t(`guidaidea.q.${k}`);
+  if (k === "scope" && d.advice.scenario === "channels") return t("ideaGuide.channelScope");
+  if (k === "example" && d.advice.scenario === "transfer") return t("ideaGuide.correction");
+  if (k === "acceptance" && d.advice.scenario === "continuity") return t("ideaGuide.continuity");
+  if (k === "boundary" && d.advice.focus === "digital" && d.advice.clash) return t("ideaGuide.where");
+  if (k === "boundary") return t(`ideaGuide.boundary.${d.advice.focus}`);
+  return t(`ideaGuide.q.${k}`);
 }
 function report(t: T, d: Draft) {
   const intro = d.answers.summary || d.answers.idea;
@@ -68,7 +68,7 @@ function report(t: T, d: Draft) {
     intro,
     ...fields(d)
       .filter((k) => k !== "idea" && d.answers[k])
-      .map((k) => t(`guidaidea.label.${k}`) + "\n" + d.answers[k]),
+      .map((k) => t(`ideaGuide.label.${k}`) + "\n" + d.answers[k]),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -106,7 +106,7 @@ export default function GuidedDesk({
   const [request, setRequest] = useState(source || "");
   const [changed, dirty] = useState(false);
   const leave = (back = false) => {
-    if ((changed || idea.trim()) && !window.confirm(t("guidaidea.dirty"))) return;
+    if ((changed || idea.trim()) && !window.confirm(t("ideaGuide.dirty"))) return;
     dirty(false);
     setIdea("");
     setRequest("");
@@ -160,7 +160,7 @@ export default function GuidedDesk({
       ref={root}
       className="guided-desk"
       data-testid="guided-desk"
-      aria-label={t("guidaidea.name")}
+      aria-label={t("ideaGuide.name")}
       onCancel={(e) => {
         e.preventDefault();
         leave();
@@ -178,35 +178,35 @@ export default function GuidedDesk({
                 setView(false);
               }}
             >
-              ← {t("guidaidea.back")}
+              ← {t("ideaGuide.back")}
             </button>
           ) : (
-            <strong>{t("guidaidea.name")}</strong>
+            <strong>{t("ideaGuide.name")}</strong>
           )}
           {selected && id && !draft.isError && (
             <span className={changed ? "text-warn" : "text-ok"} role="status">
-              {changed ? t("guidaidea.pending") : "✓ " + t("guidaidea.saved", { n: selected.revision })}
+              {changed ? t("ideaGuide.pending") : "✓ " + t("ideaGuide.saved", { n: selected.revision })}
             </span>
           )}
         </div>
         <button className="btn btn-quiet" type="button" onClick={() => leave()}>
-          {t("guidaidea.close")} <span aria-hidden="true">×</span>
+          {t("ideaGuide.close")} <span aria-hidden="true">×</span>
         </button>
       </header>
       {!id ? (
         <div className="gd-grid gd-start">
           <section className="gd-write">
-            <span className="gd-tag">{t(view ? "guidaidea.demand" : "guidaidea.begin")}</span>
-            <h2>{t(view ? "guidaidea.startDemand" : "guidaidea.greeting")}</h2>
+            <span className="gd-tag">{t(view ? "ideaGuide.demand" : "ideaGuide.begin")}</span>
+            <h2>{t(view ? "ideaGuide.startDemand" : "ideaGuide.greeting")}</h2>
             {!view ? (
               <>
-                <p className="text-muted">{t("guidaidea.lead")}</p>
+                <p className="text-muted">{t("ideaGuide.lead")}</p>
                 <textarea
                   className="field gd-paper"
                   autoFocus
                   maxLength={8000}
-                  aria-label={t("guidaidea.greeting")}
-                  placeholder={t("guidaidea.placeholder")}
+                  aria-label={t("ideaGuide.greeting")}
+                  placeholder={t("ideaGuide.placeholder")}
                   value={idea}
                   onChange={(e) => setIdea(e.target.value)}
                 />
@@ -217,11 +217,11 @@ export default function GuidedDesk({
                     disabled={!idea.trim() || start.isPending}
                     onClick={() => start.mutate(false)}
                   >
-                    {t("guidaidea.create")} →
+                    {t("ideaGuide.create")} →
                   </button>
                   {!idea.trim() && (
-                    <button className="gd-link" type="button" onClick={() => setIdea(t("guidaidea.demoText"))}>
-                      {t("guidaidea.demo")}
+                    <button className="gd-link" type="button" onClick={() => setIdea(t("ideaGuide.demoText"))}>
+                      {t("ideaGuide.demo")}
                     </button>
                   )}
                 </div>
@@ -229,7 +229,7 @@ export default function GuidedDesk({
             ) : (
               <>
                 <label>
-                  {t("guidaidea.ref")}
+                  {t("ideaGuide.ref")}
                   <input
                     className="field mt-1 w-full"
                     maxLength={60}
@@ -243,18 +243,18 @@ export default function GuidedDesk({
                   disabled={!request.trim() || start.isPending}
                   onClick={() => start.mutate(true)}
                 >
-                  {t("guidaidea.demandGo")} →
+                  {t("ideaGuide.demandGo")} →
                 </button>
               </>
             )}
             {view && start.error ? (
               <p role="alert" className="text-flag">
-                {t("guidaidea.invalid")}
+                {t("ideaGuide.invalid")}
               </p>
             ) : (
               <ErrorNote error={start.error} />
             )}
-            <p className="text-[13px] text-muted">{t("guidaidea.safe")}</p>
+            <p className="text-[13px] text-muted">{t("ideaGuide.safe")}</p>
             {projects && (
               <button
                 type="button"
@@ -265,13 +265,13 @@ export default function GuidedDesk({
                   start.reset();
                 }}
               >
-                {t(view ? "guidaidea.begin" : "guidaidea.after")}
+                {t(view ? "ideaGuide.begin" : "ideaGuide.after")}
               </button>
             )}
           </section>
           <aside className="gd-read">
-            <h3>{t("guidaidea.pick")}</h3>
-            {!choices.length && <p className="text-muted">{t("guidaidea.none")}</p>}
+            <h3>{t("ideaGuide.pick")}</h3>
+            {!choices.length && <p className="text-muted">{t("ideaGuide.none")}</p>}
             {choices
               .filter((x) => !opening || !source || x.stage === "demand")
               .map((x) => (
@@ -281,13 +281,13 @@ export default function GuidedDesk({
                   className="gd-resume"
                   type="button"
                   onClick={() => {
-                    if (idea.trim() && !window.confirm(t("guidaidea.dirty"))) return;
+                    if (idea.trim() && !window.confirm(t("ideaGuide.dirty"))) return;
                     setIdea("");
                     pick(x.id);
                   }}
                 >
                   <span>
-                    {t(x.published ? "guidaidea.sent" : x.stage === "idea" ? "guidaidea.request" : "guidaidea.demand")}{" "}
+                    {t(x.published ? "ideaGuide.sent" : x.stage === "idea" ? "ideaGuide.request" : "ideaGuide.demand")}{" "}
                     · {new Date(x.at).toLocaleDateString()}
                   </span>
                   <strong>{x.title}</strong>
@@ -302,7 +302,7 @@ export default function GuidedDesk({
         </div>
       ) : !selected ? (
         <p role="status" className="p-6">
-          {t("guidaidea.wait")}
+          {t("ideaGuide.wait")}
         </p>
       ) : (
         <Editor
@@ -422,7 +422,7 @@ function Editor({
     dirty(unsaved);
   }, [unsaved, dirty]);
   const select = (k: Point, value?: string) => {
-    if (busy || (unsaved && !window.confirm(t("guidaidea.dirty")))) return;
+    if (busy || (unsaved && !window.confirm(t("ideaGuide.dirty")))) return;
     setEdit({ field: k, text: value ?? (k === "ready" ? "" : (d.answers[k] ?? "")), revision: d.revision });
     showReview(undefined);
     save.reset();
@@ -433,7 +433,7 @@ function Editor({
   };
   const done = field === "ready";
   const left = seq.filter((k) => k !== field && !d.answers[k]);
-  const title = titleOf(d) || t("guidaidea.fallback"),
+  const title = titleOf(d) || t("ideaGuide.fallback"),
     body = report(t, d);
   const compare = async () => {
     await refresh();
@@ -460,15 +460,15 @@ function Editor({
         finalText.split("\n").forEach((line) => add("p", line));
       } else {
         for (const k of original) {
-          add("h2", t(`guidaidea.label.${k}`));
-          (d.answers[k] || t("guidaidea.note")).split("\n").forEach((line) => add("p", line));
+          add("h2", t(`ideaGuide.label.${k}`));
+          (d.answers[k] || t("ideaGuide.note")).split("\n").forEach((line) => add("p", line));
         }
       }
       const { downloadFile } = await import("../documentFile");
       await downloadFile(root, kind, {
         title,
         company,
-        stamp: t("guidaidea.format", { n: d.revision }),
+        stamp: t("ideaGuide.format", { n: d.revision }),
         source: new URL(internal ? "/richieste" : "/portale", location.origin).href,
       });
     },
@@ -478,10 +478,10 @@ function Editor({
       <section className="gd-write">
         <div className="gd-row">
           <span className="gd-tag">
-            {t(d.stage === "demand" ? "guidaidea.demand" : "guidaidea.request")}
+            {t(d.stage === "demand" ? "ideaGuide.demand" : "ideaGuide.request")}
             {d.request && " · " + d.request}
           </span>
-          <span className="text-[13px] text-muted">{t("guidaidea.number", { n: count, total: seq.length })}</span>
+          <span className="text-[13px] text-muted">{t("ideaGuide.number", { n: count, total: seq.length })}</span>
         </div>
         <div className="gd-ticks" aria-hidden="true">
           {seq.map((k) => (
@@ -490,8 +490,8 @@ function Editor({
         </div>
         {official ? (
           <>
-            <h2>{t(d.portal ? "guidaidea.label.portal" : "guidaidea.sent")}</h2>
-            <p>{t(d.portal ? "guidaidea.portalNext" : "guidaidea.finished")}</p>
+            <h2>{t(d.portal ? "ideaGuide.label.portal" : "ideaGuide.sent")}</h2>
+            <p>{t(d.portal ? "ideaGuide.portalNext" : "ideaGuide.finished")}</p>
             {d.portal && d.entry && d.portal !== "-" && (
               <Link
                 className="btn btn-primary self-start"
@@ -499,7 +499,7 @@ function Editor({
                 search={{ tipo: d.entry, bozza: d.portal }}
                 onClick={close}
               >
-                {t("guidaidea.portalLink")} →
+                {t("ideaGuide.portalLink")} →
               </Link>
             )}
             {d.published && d.published !== "-" && (
@@ -509,20 +509,20 @@ function Editor({
                 params={{ key: d.published }}
                 onClick={close}
               >
-                {t("guidaidea.openRequest", { key: d.published })} →
+                {t("ideaGuide.openRequest", { key: d.published })} →
               </Link>
             )}
           </>
         ) : review ? (
           <>
-            <h2>{t(portal ? "guidaidea.portalReview" : "guidaidea.publish")}</h2>
-            <p>{t(portal ? "guidaidea.portalHelp" : "guidaidea.publishHelp")}</p>
+            <h2>{t(portal ? "ideaGuide.portalReview" : "ideaGuide.publish")}</h2>
+            <p>{t(portal ? "ideaGuide.portalHelp" : "ideaGuide.publishHelp")}</p>
             {portal && (
               <>
                 <ErrorNote error={entries.error} />
                 {choices.length > 1 && (
                   <fieldset className="flex min-w-0 flex-col gap-1">
-                    <legend>{t("guidaidea.portalChoose")}</legend>
+                    <legend>{t("ideaGuide.portalChoose")}</legend>
                     {choices.map((x) => (
                       <label key={x.key} className="flex min-h-11 items-center gap-2">
                         <input
@@ -537,17 +537,17 @@ function Editor({
                     ))}
                   </fieldset>
                 )}
-                {entries.isSuccess && !choices.length && <p role="alert">{t("guidaidea.portalClosed")}</p>}
+                {entries.isSuccess && !choices.length && <p role="alert">{t("ideaGuide.portalClosed")}</p>}
               </>
             )}
             {!portal && status.data?.submit_analysis && (
               <p className="text-[13px] text-muted">
-                <AiMark /> {t("guidaidea.warnWork")}
+                <AiMark /> {t("ideaGuide.warnWork")}
               </p>
             )}
             <input
               className="field"
-              aria-label={t("guidaidea.label.title")}
+              aria-label={t("ideaGuide.label.title")}
               value={review.title}
               maxLength={180}
               onChange={(e) => showReview({ ...review, title: e.target.value })}
@@ -555,7 +555,7 @@ function Editor({
             <textarea
               className="field min-h-56"
               maxLength={18000}
-              aria-label={t("guidaidea.preview")}
+              aria-label={t("ideaGuide.preview")}
               value={review.text}
               onChange={(e) => showReview({ ...review, text: e.target.value })}
             />
@@ -573,20 +573,20 @@ function Editor({
                   })
                 }
               >
-                {t(portal ? "guidaidea.portalTransfer" : "guidaidea.confirm")}
+                {t(portal ? "ideaGuide.portalTransfer" : "ideaGuide.confirm")}
               </button>
               <button type="button" className="btn" disabled={busy} onClick={() => showReview(undefined)}>
-                {t("guidaidea.cancel")}
+                {t("ideaGuide.cancel")}
               </button>
             </div>
           </>
         ) : (
           <>
-            {field === "boundary" && d.advice.clash && <div className="gd-conflict">{t("guidaidea.clash")}</div>}
+            {field === "boundary" && d.advice.clash && <div className="gd-conflict">{t("ideaGuide.clash")}</div>}
             <h2 data-testid="guide-question">{question(t, d, field)}</h2>
             {done ? (
               <>
-                <p>{t("guidaidea.ready")}</p>
+                <p>{t("ideaGuide.ready")}</p>
                 {d.stage === "idea" &&
                   (owner ? (
                     <button
@@ -595,10 +595,10 @@ function Editor({
                       disabled={busy}
                       onClick={() => showReview({ title, text: body, revision: d.revision })}
                     >
-                      {t(portal ? "guidaidea.portalReview" : "guidaidea.publish")} →
+                      {t(portal ? "ideaGuide.portalReview" : "ideaGuide.publish")} →
                     </button>
                   ) : (
-                    <p>{t("guidaidea.ownerOnly")}</p>
+                    <p>{t("ideaGuide.ownerOnly")}</p>
                   ))}
               </>
             ) : (
@@ -606,7 +606,7 @@ function Editor({
                 {field === "boundary" && d.advice.focus === "tax" && (
                   <>
                     <div className="gd-row">
-                      {(["guidaidea.first", "guidaidea.second"] as const).map((key) => (
+                      {(["ideaGuide.first", "ideaGuide.second"] as const).map((key) => (
                         <button
                           type="button"
                           key={key}
@@ -619,24 +619,24 @@ function Editor({
                         </button>
                       ))}
                     </div>
-                    <p className="text-[13px] text-muted">{t("guidaidea.alternative")}</p>
+                    <p className="text-[13px] text-muted">{t("ideaGuide.alternative")}</p>
                   </>
                 )}
                 {d.advice.multi &&
                   ["scope", "example", "boundary"].includes(field) &&
                   !(field === "scope" && d.advice.scenario === "channels") &&
                   !(field === "example" && d.advice.scenario === "transfer") && (
-                    <p className="text-muted">{t("guidaidea.cross")}</p>
+                    <p className="text-muted">{t("ideaGuide.cross")}</p>
                   )}
                 <textarea
                   key={field}
                   ref={box}
-                  aria-label={t(`guidaidea.label.${field}`)}
+                  aria-label={t(`ideaGuide.label.${field}`)}
                   data-testid="guide-answer"
                   disabled={busy}
                   className="field gd-answer"
                   maxLength={field === "idea" ? 8000 : field === "summary" ? 4000 : field === "title" ? 180 : 1800}
-                  placeholder={t("guidaidea.answer")}
+                  placeholder={t("ideaGuide.answer")}
                   value={answer}
                   onChange={(e) => setEdit({ field, text: e.target.value, revision: edit?.revision ?? d.revision })}
                 />
@@ -648,37 +648,37 @@ function Editor({
                     disabled={busy || !answer.trim() || stale || conflict}
                     onClick={() => save.mutate({ field, text: answer })}
                   >
-                    {t(save.isPending ? "guidaidea.saving" : "guidaidea.submit")} →
+                    {t(save.isPending ? "ideaGuide.saving" : "ideaGuide.submit")} →
                   </button>
                   {edit && field !== d.advice.next ? (
                     <button className="gd-link" type="button" disabled={busy} onClick={() => select(d.advice.next)}>
-                      {t("guidaidea.later")}
+                      {t("ideaGuide.later")}
                     </button>
                   ) : (
                     left.length > 0 && (
                       <button type="button" className="gd-link" disabled={busy} onClick={() => select(left[0])}>
-                        {t("guidaidea.skip")}
+                        {t("ideaGuide.skip")}
                       </button>
                     )
                   )}
                 </div>
-                <p className="text-[13px] text-muted">{t("guidaidea.hint")}</p>
+                <p className="text-[13px] text-muted">{t("ideaGuide.hint")}</p>
               </>
             )}
             {billing && (
               <div className="gd-box" role="status" data-testid="guide-billing">
-                <AiMark /> {t("guidaidea.billing")}
+                <AiMark /> {t("ideaGuide.billing")}
               </div>
             )}
             {online && !billing && (
               <details className="gd-box" data-testid="guide-ai">
                 <summary>
-                  <AiMark busy={suggest.isPending} /> {t("guidaidea.ai")}
+                  <AiMark busy={suggest.isPending} /> {t("ideaGuide.ai")}
                 </summary>
                 {blocked ? (
-                  <p>{t("guidaidea.requestBlocked")}</p>
+                  <p>{t("ideaGuide.requestBlocked")}</p>
                 ) : suggest.isPending ? (
-                  <p role="status">{t("guidaidea.thinking")}</p>
+                  <p role="status">{t("ideaGuide.thinking")}</p>
                 ) : (
                   <>
                     <label className="mt-2 flex items-start gap-2 text-[13px]">
@@ -689,7 +689,7 @@ function Editor({
                         disabled={unsaved}
                         onChange={(e) => agree(e.target.checked)}
                       />
-                      {t("guidaidea.consent")}
+                      {t("ideaGuide.consent")}
                     </label>
                     <button
                       type="button"
@@ -697,19 +697,19 @@ function Editor({
                       disabled={!consent || busy || unsaved}
                       onClick={() => suggest.mutate()}
                     >
-                      {t("guidaidea.send")}
+                      {t("ideaGuide.send")}
                     </button>
                   </>
                 )}
                 {suggest.error && (
                   <p role="alert" className="text-flag">
-                    {t("guidaidea.aiFail")}
+                    {t("ideaGuide.aiFail")}
                   </p>
                 )}
-                {proposal && !proposed && <p>{t("guidaidea.stale")}</p>}
+                {proposal && !proposed && <p>{t("ideaGuide.stale")}</p>}
                 {proposed && (
                   <div className="gd-proposal">
-                    <span className="gd-tag">{t("guidaidea.proposal")}</span>
+                    <span className="gd-tag">{t("ideaGuide.proposal")}</span>
                     <strong>{proposed.question}</strong>
                     <span>{proposed.why}</span>
                     <b>{proposed.title}</b>
@@ -720,7 +720,7 @@ function Editor({
                       disabled={busy || unsaved}
                       onClick={() => select("title", proposed.title)}
                     >
-                      {t("guidaidea.edit", { section: t("guidaidea.label.title") })}
+                      {t("ideaGuide.edit", { section: t("ideaGuide.label.title") })}
                     </button>
                     <button
                       className="btn self-start"
@@ -728,9 +728,9 @@ function Editor({
                       disabled={busy || unsaved}
                       onClick={() => select("summary", proposed.summary)}
                     >
-                      {t("guidaidea.apply")}
+                      {t("ideaGuide.apply")}
                     </button>
-                    <strong>{t("guidaidea.check")}</strong>
+                    <strong>{t("ideaGuide.check")}</strong>
                     <span>{proposed.check}</span>
                   </div>
                 )}
@@ -740,11 +740,11 @@ function Editor({
         )}
         {stale || conflict ? (
           <div role="alert" className="gd-conflict">
-            {t("guidaidea.conflict")}
+            {t("ideaGuide.conflict")}
             {stale ? (
               <>
                 <p>
-                  {t("guidaidea.now")} · {current || body}
+                  {t("ideaGuide.now")} · {current || body}
                 </p>
                 <button
                   className="btn"
@@ -755,12 +755,12 @@ function Editor({
                     save.reset();
                   }}
                 >
-                  {t("guidaidea.revise")}
+                  {t("ideaGuide.revise")}
                 </button>
               </>
             ) : (
               <button className="btn" type="button" onClick={() => void compare()}>
-                {t("guidaidea.reload")}
+                {t("ideaGuide.reload")}
               </button>
             )}
           </div>
@@ -772,14 +772,14 @@ function Editor({
           className="gd-link gd-phone"
           onClick={() => document.getElementById("guided-preview")?.scrollIntoView()}
         >
-          {t("guidaidea.preview")} ↓
+          {t("ideaGuide.preview")} ↓
         </button>
         <People d={d} owner={!!owner} busy={busy || unsaved} save={save.mutate} />
         <details className="gd-box">
-          <summary>{t("guidaidea.timeline")}</summary>
+          <summary>{t("ideaGuide.timeline")}</summary>
           {d.recent.map((h) => (
             <div key={h.revision} className="border-t border-hair py-2 text-[13px]">
-              <strong>{h.author}</strong> · {t(`guidaidea.label.${h.field}`)} · {new Date(h.at).toLocaleString()}
+              <strong>{h.author}</strong> · {t(`ideaGuide.label.${h.field}`)} · {new Date(h.at).toLocaleString()}
               <p className="whitespace-pre-wrap">{h.text}</p>
             </div>
           ))}
@@ -790,24 +790,24 @@ function Editor({
             className="gd-link self-start text-[13px]"
             disabled={busy}
             onClick={() => {
-              if (window.confirm(t("guidaidea.confirmDelete"))) save.mutate({ field: "delete" });
+              if (window.confirm(t("ideaGuide.confirmDelete"))) save.mutate({ field: "delete" });
             }}
           >
-            {t("guidaidea.delete")}
+            {t("ideaGuide.delete")}
           </button>
         )}
       </section>
       <aside id="guided-preview" className="gd-read" data-testid="guide-preview">
         <div className="gd-row">
-          <span className="gd-tag">{t("guidaidea.preview")}</span>
+          <span className="gd-tag">{t("ideaGuide.preview")}</span>
           <span className="text-[12px] text-muted">
-            {d.people.length === 1 ? t("guidaidea.mine") : t("guidaidea.shared", { n: d.people.length })}
+            {d.people.length === 1 ? t("ideaGuide.mine") : t("ideaGuide.shared", { n: d.people.length })}
           </span>
         </div>
-        {!official && <p className="text-[13px] text-muted">{t("guidaidea.titleHelp")}</p>}
+        {!official && <p className="text-[13px] text-muted">{t("ideaGuide.titleHelp")}</p>}
         <article className="gd-document">
           <button type="button" className="gd-heading" disabled={busy || official} onClick={() => select("title")}>
-            {typed("title") || title || t("guidaidea.untitled")}
+            {typed("title") || title || t("ideaGuide.untitled")}
           </button>
           {finalText ? (
             <p className="whitespace-pre-wrap">{finalText}</p>
@@ -820,12 +820,12 @@ function Editor({
                 data-empty={!typed(k)}
                 key={k}
                 disabled={busy || official}
-                aria-label={t("guidaidea.edit", { section: t(`guidaidea.label.${k}`) })}
+                aria-label={t("ideaGuide.edit", { section: t(`ideaGuide.label.${k}`) })}
                 onClick={() => select(k)}
               >
-                <b>{t(`guidaidea.label.${k}`)}</b>
+                <b>{t(`ideaGuide.label.${k}`)}</b>
                 <span className={typed(k) ? "whitespace-pre-wrap" : "text-muted italic"}>
-                  {typed(k) || t("guidaidea.note")}
+                  {typed(k) || t("ideaGuide.note")}
                 </span>
               </button>
             ))
@@ -833,7 +833,7 @@ function Editor({
         </article>
         {d.answers.summary && !official && (
           <p className="text-[13px] text-muted">
-            {t("guidaidea.limits")} {t("guidaidea.watch")}
+            {t("ideaGuide.limits")} {t("ideaGuide.watch")}
           </p>
         )}
         <div className="gd-row">
@@ -851,7 +851,7 @@ function Editor({
               }
             }}
           >
-            {t(copy ? "guidaidea.copied" : "guidaidea.copy")}
+            {t(copy ? "ideaGuide.copied" : "ideaGuide.copy")}
           </button>
           {(["docx", "pdf"] as const).map((kind) => (
             <button
@@ -866,12 +866,12 @@ function Editor({
             </button>
           ))}
         </div>
-        {failed && <p role="status">{t("guidaidea.failedCopy")}</p>}
+        {failed && <p role="status">{t("ideaGuide.failedCopy")}</p>}
         <ErrorNote error={download.error} />
         {d.advice.matches?.length ? (
           <details className="gd-box" data-testid="guide-impact">
-            <summary>{t("guidaidea.tech")}</summary>
-            <p>{t("guidaidea.reason")}</p>
+            <summary>{t("ideaGuide.tech")}</summary>
+            <p>{t("ideaGuide.reason")}</p>
             {d.advice.matches.map((m) => (
               <div key={m.key} className="my-2 border-t border-hair pt-2">
                 <b>
@@ -880,32 +880,32 @@ function Editor({
                 <br />
                 {m.capability && m.capability + " · "}
                 {m.via
-                  ? t("guidaidea.via", { code: m.via })
-                  : t(m.recorded ? "guidaidea.known" : "guidaidea.candidate")}
+                  ? t("ideaGuide.via", { code: m.via })
+                  : t(m.recorded ? "ideaGuide.known" : "ideaGuide.candidate")}
               </div>
             ))}
-            <strong>{t("guidaidea.workflow")}</strong>
+            <strong>{t("ideaGuide.workflow")}</strong>
             <p>
               {t(
                 d.advice.scenario === "transfer"
-                  ? "guidaidea.align"
+                  ? "ideaGuide.align"
                   : d.advice.scenario === "continuity"
-                    ? "guidaidea.confirmScope"
+                    ? "ideaGuide.confirmScope"
                     : d.advice.multi
-                      ? "guidaidea.involve"
-                      : "guidaidea.single",
+                      ? "ideaGuide.involve"
+                      : "ideaGuide.single",
               )}
             </p>
-            <strong>{t("guidaidea.estimate")}</strong>
+            <strong>{t("ideaGuide.estimate")}</strong>
             {d.advice.size ? (
               <>
                 <p className="font-bold">
-                  {t("guidaidea.rate", { range: { small: "5–20", medium: "20–60", large: "60–150" }[d.advice.size] })}
+                  {t("ideaGuide.rate", { range: { small: "5–20", medium: "20–60", large: "60–150" }[d.advice.size] })}
                 </p>
-                <p>{t("guidaidea.basis", { n: d.advice.matches.length })}</p>
+                <p>{t("ideaGuide.basis", { n: d.advice.matches.length })}</p>
               </>
             ) : (
-              <p>{t("guidaidea.hold")}</p>
+              <p>{t("ideaGuide.hold")}</p>
             )}
           </details>
         ) : null}
@@ -937,9 +937,9 @@ function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: bool
   return (
     <details className="gd-box" data-testid="guide-people">
       <summary>
-        {t("guidaidea.who")} · {d.people.length}
+        {t("ideaGuide.who")} · {d.people.length}
       </summary>
-      <p>{t("guidaidea.collaboration")}</p>
+      <p>{t("ideaGuide.collaboration")}</p>
       {d.people.map((p) => (
         <div key={p.id} className="gd-row my-2">
           <strong>{p.name}</strong>
@@ -950,18 +950,18 @@ function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: bool
               disabled={busy}
               onClick={() => save({ field: "revoke", text: p.id })}
             >
-              {t("guidaidea.remove", { name: p.name })}
+              {t("ideaGuide.remove", { name: p.name })}
             </button>
           )}
         </div>
       ))}
       {owner && !d.published && !d.portal && (
         <>
-          <p>{t("guidaidea.peopleHelp")}</p>
+          <p>{t("ideaGuide.peopleHelp")}</p>
           <input
             className="field mt-2 w-full"
-            aria-label={t("guidaidea.person")}
-            placeholder={t("guidaidea.person")}
+            aria-label={t("ideaGuide.person")}
+            placeholder={t("ideaGuide.person")}
             value={typed}
             onChange={(e) => write(e.target.value)}
           />
@@ -977,10 +977,10 @@ function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: bool
                   write("");
                 }}
               >
-                {t("guidaidea.add", { name: p.display_name })}
+                {t("ideaGuide.add", { name: p.display_name })}
               </button>
             ))}
-          {q && options?.length === 0 && <p>{t("guidaidea.noPeople")}</p>}
+          {q && options?.length === 0 && <p>{t("ideaGuide.noPeople")}</p>}
           <ErrorNote error={people.error} />
         </>
       )}

@@ -26,16 +26,16 @@ export function SecureAssignments({ test, concluded }: { test: string; concluded
   if (!work.data) return <Loading />;
   if (concluded && !work.data.items.length) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-3" data-testid="security-work" aria-label={t("fornitori.work.title")}>
-      <SectionTitle>{t("fornitori.work.title")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-3" data-testid="security-work" aria-label={t("suppliers.work.title")}>
+      <SectionTitle>{t("suppliers.work.title")}</SectionTitle>
       {work.data.items.map((row) => (
         <InternalRecord key={row.id} row={row} atTest />
       ))}
       {!concluded &&
         (closed ? (
           <p className="m-0 max-w-3xl text-sm text-muted">
-            {!work.data.people.length && t("fornitori.work.noPeople")}{" "}
-            {!work.data.changes.length && t("fornitori.work.noChanges")}
+            {!work.data.people.length && t("suppliers.work.noPeople")}{" "}
+            {!work.data.changes.length && t("suppliers.work.noChanges")}
           </p>
         ) : (
           <NewAssignment key={test} test={test} data={work.data} />
@@ -79,7 +79,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
   const invalid = assign.isPending || !person || !change || invalidDate || !scope.trim() || !confirmed;
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer font-semibold text-accent">{t("fornitori.work.new")}</summary>
+      <summary className="cursor-pointer font-semibold text-accent">{t("suppliers.work.new")}</summary>
       <form
         className="mt-3 flex max-w-3xl flex-col gap-3"
         onSubmit={(e) => {
@@ -87,10 +87,10 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
           if (!invalid) assign.mutate();
         }}
       >
-        <p className="m-0 text-sm text-muted">{t("fornitori.work.hint")}</p>
+        <p className="m-0 text-sm text-muted">{t("suppliers.work.hint")}</p>
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("fornitori.work.person")}</span>
+            <span className="label">{t("suppliers.work.person")}</span>
             <Select
               className="field min-w-0"
               value={person}
@@ -99,7 +99,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
                 setConfirmed(false);
               }}
             >
-              <option value="">{t("fornitori.work.choose")}</option>
+              <option value="">{t("suppliers.work.choose")}</option>
               {data.people.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -108,7 +108,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
             </Select>
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("fornitori.work.change")}</span>
+            <span className="label">{t("suppliers.work.change")}</span>
             <Select
               className="field min-w-0"
               value={change}
@@ -117,7 +117,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
                 setConfirmed(false);
               }}
             >
-              <option value="">{t("fornitori.work.choose")}</option>
+              <option value="">{t("suppliers.work.choose")}</option>
               {data.changes.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -127,7 +127,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
           </label>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("fornitori.work.expires")}</span>
+          <span className="label">{t("suppliers.work.expires")}</span>
           <input
             type="datetime-local"
             className="field max-w-full self-start"
@@ -138,10 +138,10 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
               setConfirmed(false);
             }}
           />
-          {end && invalidDate && <span className="text-sm text-danger">{t("fornitori.work.invalidDate")}</span>}
+          {end && invalidDate && <span className="text-sm text-danger">{t("suppliers.work.invalidDate")}</span>}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("fornitori.work.scope")}</span>
+          <span className="label">{t("suppliers.work.scope")}</span>
           <textarea
             className="field"
             rows={3}
@@ -155,7 +155,7 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("fornitori.work.materials")}</span>
+          <span className="label">{t("suppliers.work.materials")}</span>
           <textarea
             className="field"
             rows={3}
@@ -169,11 +169,11 @@ function NewAssignment({ test, data }: { test: string; data: WorkList }) {
         </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={confirmed} required onChange={(e) => setConfirmed(e.target.checked)} />
-          {t("fornitori.work.confirm")}
+          {t("suppliers.work.confirm")}
         </label>
         <ErrorNote error={assign.error} />
         <button className="btn btn-primary self-start" disabled={invalid}>
-          {t("fornitori.work.assign")}
+          {t("suppliers.work.assign")}
         </button>
       </form>
     </details>
@@ -214,43 +214,43 @@ function InternalRecord({ row, atTest }: { row: WorkRecord; atTest?: boolean }) 
             {row.test}
           </Link>
         )}
-        <span className="font-semibold">{t(`fornitori.work.${status}`)}</span>
+        <span className="font-semibold">{t(`suppliers.work.${status}`)}</span>
       </div>
-      <p className="my-1 text-muted">{t("fornitori.work.until", { date: fmtDateTime(row.expires_at) })}</p>
+      <p className="my-1 text-muted">{t("suppliers.work.until", { date: fmtDateTime(row.expires_at) })}</p>
       <p className="my-1 whitespace-pre-wrap">{row.scope}</p>
       {row.materials && (
         <details>
-          <summary className="cursor-pointer">{t("fornitori.work.shared")}</summary>
+          <summary className="cursor-pointer">{t("suppliers.work.shared")}</summary>
           <p className="whitespace-pre-wrap">{row.materials}</p>
         </details>
       )}
       {row.submitted_at && (
         <details open={!row.approved_at && !row.revoked_at}>
           <summary className="cursor-pointer font-medium">
-            {t("fornitori.work.received", { date: fmtDateTime(row.submitted_at) })}
+            {t("suppliers.work.received", { date: fmtDateTime(row.submitted_at) })}
           </summary>
           <p className="whitespace-pre-wrap">{row.report}</p>
         </details>
       )}
       {row.approved_at && (
         <span className="text-muted">
-          {t("fornitori.work.signed", { name: row.approver, date: fmtDateTime(row.approved_at) })}
+          {t("suppliers.work.signed", { name: row.approver, date: fmtDateTime(row.approved_at) })}
         </span>
       )}
       {atTest && !row.approved_at && !row.revoked_at && (row.submitted_at || row.active) && (
         <div className="mt-2 flex flex-wrap gap-2">
           {row.submitted_at && (
             <ConfirmButton
-              label={t("fornitori.work.approve")}
-              confirm={t("fornitori.work.confirmApprove")}
+              label={t("suppliers.work.approve")}
+              confirm={t("suppliers.work.confirmApprove")}
               onConfirm={() => review.mutate("approve")}
               disabled={review.isPending}
               pending={review.isPending}
             />
           )}
           <ConfirmButton
-            label={t("fornitori.work.revoke")}
-            confirm={t("fornitori.work.confirmRevoke")}
+            label={t("suppliers.work.revoke")}
+            confirm={t("suppliers.work.confirmRevoke")}
             onConfirm={() => review.mutate("revoke")}
             danger
             disabled={review.isPending}
@@ -276,9 +276,9 @@ export function SupplierReports({ change }: { change: string }) {
     <section
       className="flex min-w-0 flex-col gap-2"
       data-testid="supplier-reports"
-      aria-label={t("fornitori.work.reports")}
+      aria-label={t("suppliers.work.reports")}
     >
-      <SectionTitle>{t("fornitori.work.reports")}</SectionTitle>
+      <SectionTitle>{t("suppliers.work.reports")}</SectionTitle>
       {work.data.items.map((row) => (
         <InternalRecord key={row.id} row={row} />
       ))}

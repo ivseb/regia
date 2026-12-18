@@ -25,7 +25,7 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 - Il resto (fasi, campi, ruoli, commenti, approvazioni) passa dalle rotte generiche degli elementi.
 - Migrazioni: `0320_change_autorizzato.sql` (autorizzazione sull'anagrafica `changes`), `0321_change_verifiche.sql`, `0322_change_impostazioni.sql`, `0327_change_blackouts.sql`, `0438_perimetro_change.sql` (perimetro), più `0324`/`0326` per i modelli. L'anagrafica `changes` nasce in `0024_devsecops.sql`.
 - Web: `web/src/pages/change/` (`ChangeSection`, `NuovoChange`, `FinestraEPiano`, `ElencoVerifiche`, `ApplicazioniDelChange`, `PianificaDalChange`, `ScopePanel`, `ChangeRegister`), `web/src/pages/ChangeCalendar.tsx`, `ChangeCertification.tsx`; client `web/src/changeApi.ts` e `changeCalendarApi.ts`.
-- Testi: `web/src/i18n/{it,en}/change-*.ts`, `calendario-change.ts`, `gate-change.ts`.
+- Testi: `web/src/i18n/{it,en}/change-*.ts`, `calendar-change.ts`, `gate-change.ts`.
 
 ## Modello
 - **Elemento:** tipo `change` (modulo `devsecops`, tipo di sistema) nello spazio `CHG`. Si crea al primo uso (`ensureReady`) o con `Provision`.

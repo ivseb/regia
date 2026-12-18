@@ -1,0 +1,98 @@
+// Responsabili della configurazione: la pagina di chi amministra (Persone), «Le mie aree» in Impostazioni
+// e la riga «Lo gestisce» nelle schede (pages/OwnersConfig.tsx, pages/OwnersUi.tsx).
+import type { Source } from "../types";
+
+export default {
+  "owners.tab": "Responsabili",
+  "owners.path": "Configurazione · Persone",
+  "owners.title": "Responsabili della configurazione",
+  "owners.intro":
+    "Scegli chi può cambiare una parte di Regia senza essere amministratore: per esempio chi cura i processi, i questionari o i cataloghi dei requisiti. Puoi indicare un gruppo o una persona, per un'intera area o per un solo oggetto.",
+  "owners.intro2":
+    "Chi ha già il permesso di un'area continua a poter fare tutto in quell'area. Il responsabile di un team valutatore gestisce da solo i questionari e i tipi di valutazione del suo team.",
+
+  "owners.area.processes": "Processi",
+  "owners.area.reviews": "Valutazioni e questionari",
+  "owners.area.requirements": "Requisiti",
+  "owners.area.devsecops": "DevSecOps",
+  "owners.area.approvals": "Chi approva",
+  "owners.area.portal": "Portale",
+  "owners.area.governance": "Organi di governance",
+  "owners.area.organization": "Organizzazione",
+  "owners.area.processes.d": "Processi, versioni, regole e automazioni.",
+  "owners.area.reviews.d": "Team valutatori, tipi di valutazione e questionari.",
+  "owners.area.requirements.d": "Cataloghi, baseline, impostazioni e regole delle deroghe.",
+  "owners.area.devsecops.d": "Gate di rilascio, vulnerabilità, soglie e politica della pipeline.",
+  "owners.area.approvals.d": "Gli iter di approvazione e la riassegnazione dei passi fermi.",
+  "owners.area.portal.d": "Le voci del catalogo del portale e le sue impostazioni.",
+  "owners.area.governance.d": "Gli organi, i loro membri e il quorum.",
+  "owners.area.organization.d":
+    "Il calendario aziendale: giorni lavorativi, chiusure, santo patrono e calendari per sede.",
+  "owners.area.compliance": "Conformità",
+  "owners.area.compliance.d":
+    "Controlli, evidenze, normative abilitate e perimetri in cui un controllo non si applica.",
+  "owners.area.risks": "Rischi",
+  "owners.area.risks.d": "Registro dei rischi, matrici, trattamenti e fornitori ICT.",
+  "owners.area.continuity": "Continuità operativa",
+  "owners.area.continuity.d": "Analisi d'impatto, piani e test di resilienza, con le loro impostazioni.",
+  "owners.area.documents": "Documenti",
+  "owners.area.documents.d": "I modelli di pagina validi in tutti gli spazi documentali.",
+
+  "owners.kind.process": "Processo",
+  "owners.kind.review_template": "Questionario",
+  "owners.kind.review_type": "Tipo di valutazione",
+  "owners.kind.requirements_catalog": "Catalogo dei requisiti",
+  "owners.kind.approval_policy": "Iter di approvazione",
+  "owners.kind.portal_entry": "Voce del portale",
+  "owners.kind.governance_body": "Organo",
+
+  "owners.whole": "Tutta l'area",
+  "owners.wholeHelp": "Chi è responsabile dell'area gestisce tutti i suoi oggetti, anche quelli nuovi.",
+  "owners.nobody": "Nessuno: decide l'amministratore.",
+  "owners.implicit": "Responsabile del team valutatore",
+  "owners.people": { one: "{count} persona", other: "{count} persone" },
+  "owners.group": "Gruppo",
+  "owners.person": "Persona",
+  "owners.groupLabel": "gruppo {name}",
+
+  "owners.add.title": "Aggiungi un responsabile",
+  "owners.add.what": "Per cosa",
+  "owners.add.whatWhole": "Tutta l'area",
+  "owners.add.whatObject": "Un solo oggetto",
+  "owners.add.kind": "Tipo di oggetto",
+  "owners.add.object": "Oggetto",
+  "owners.add.objectPlaceholder": "Scegli un oggetto",
+  "owners.add.who": "Chi",
+  "owners.add.whoGroup": "Un gruppo",
+  "owners.add.whoPerson": "Una persona",
+  "owners.add.group": "Gruppo",
+  "owners.add.member": "Persona",
+  "owners.add.submit": "Aggiungi",
+  "owners.add.noObjects": "Non ci sono ancora oggetti di questo tipo.",
+  "owners.remove": "Togli",
+  "owners.remove.aria": "Togli {name} da «{what}»",
+  "owners.removeConfirm": "Togli",
+  "owners.removeBody": "{name} non potrà più configurare «{what}». Le modifiche già fatte restano.",
+  "owners.cancel": "Annulla",
+  "owners.empty": "Nessun responsabile in questa area.",
+  "owners.byAdmin": "Aggiunto da {name}",
+
+  "owners.mine.title": "Le mie aree",
+  "owners.mine.intro": "Sei responsabile di queste parti di Regia. Puoi modificarle senza essere amministratore.",
+  "owners.mine.all": "Tutta l'area",
+  "owners.mine.open": "Apri",
+
+  "owners.owns.label": "Lo gestisce: {who}",
+  "owners.owns.admin": "l'amministratore",
+  "owners.owns.readOnly": "Puoi guardarlo, ma non modificarlo.",
+  "owners.owns.group": "{name} ({people})",
+
+  "owners.open.hint": "Lo gestisce {who}: non puoi aprirlo.",
+  "owners.chiApprova.path": "configurazione / chi approva",
+  "owners.chiApprova.title": "Chi approva",
+  "owners.chiApprova.intro":
+    "Gli iter di approvazione di richieste, progetti, budget, rischi, deroghe e gate, in un posto solo. Puoi modificare quelli di cui sei responsabile; gli altri li puoi solo guardare.",
+  "owners.noticeAskOwner": "Chiedi a {who} di spostarla sulla versione nuova.",
+  "owners.resumeAskOwner": "Chiedi a {who} di abilitarlo.",
+  "owners.askOwner": "Chiedi a {who}.",
+} satisfies Source;

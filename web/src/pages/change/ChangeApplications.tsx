@@ -37,7 +37,7 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
     <section className="flex flex-col gap-2" aria-label={t("change.apps.titolo")} data-testid="change-applicazioni">
       <SectionTitle>{t("change.apps.titolo")}</SectionTitle>
       {canEdit && c.scope?.revision && !c.scope.review && (c.authorization || c.state === "In autorizzazione") ? (
-        <p className="m-0 text-flag text-sm">{t("scala.scope.warn")}</p>
+        <p className="m-0 text-flag text-sm">{t("scale.scope.warn")}</p>
       ) : null}
       {apps.length === 0 ? (
         <p className="m-0 text-[13px] text-muted">{t("change.apps.nessuna")}</p>

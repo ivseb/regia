@@ -20,19 +20,19 @@ const NEW = "nuovo";
 const STATUS: Record<Delivery["status"], { label: string; tone: "ok" | "flag" | "danger" }> = {
   delivered: {
     get label() {
-      return tr("configurazione.webhooks.status.delivered");
+      return tr("settings.webhooks.status.delivered");
     },
     tone: "ok",
   },
   pending: {
     get label() {
-      return tr("configurazione.webhooks.status.pending");
+      return tr("settings.webhooks.status.pending");
     },
     tone: "flag",
   },
   failed: {
     get label() {
-      return tr("configurazione.webhooks.status.failed");
+      return tr("settings.webhooks.status.failed");
     },
     tone: "danger",
   },
@@ -55,8 +55,8 @@ export function Webhooks({ selected }: { selected?: string }) {
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("configurazione.path.webhooks")} title={t("configurazione.webhooks.webhook")} />
-        <p className="px-4 text-muted md:px-7">{t("configurazione.common.serveIlPermessoAmministrare")}</p>
+        <PageHeader path={t("settings.path.webhooks")} title={t("settings.webhooks.webhook")} />
+        <p className="px-4 text-muted md:px-7">{t("settings.common.serveIlPermessoAmministrare")}</p>
       </>
     );
   }
@@ -66,22 +66,22 @@ export function Webhooks({ selected }: { selected?: string }) {
   return (
     <>
       <PageHeader
-        path={t("configurazione.path.webhooks")}
-        title={t("configurazione.webhooks.webhook")}
+        path={t("settings.path.webhooks")}
+        title={t("settings.webhooks.webhook")}
         actions={
           <button className="btn btn-primary" onClick={() => select(NEW)}>
-            {t("configurazione.webhooks.nuovoWebhook")}
+            {t("settings.webhooks.nuovoWebhook")}
           </button>
         }
       />
       <div className="flex flex-wrap">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 px-4 pb-8 md:px-7">
-          <p className="m-0 max-w-[680px] text-muted">{t("configurazione.webhooks.regiaInviaUnaRichiesta")}</p>
+          <p className="m-0 max-w-[680px] text-muted">{t("settings.webhooks.regiaInviaUnaRichiesta")}</p>
           {secret && (
             <CopyBox
-              title={t("configurazione.webhooks.secretOf", { name: secret.name })}
+              title={t("settings.webhooks.secretOf", { name: secret.name })}
               value={secret.value}
-              note={t("configurazione.webhooks.serveAlDestinatarioPer")}
+              note={t("settings.webhooks.serveAlDestinatarioPer")}
               onDone={() => setSecret(null)}
             />
           )}
@@ -91,14 +91,14 @@ export function Webhooks({ selected }: { selected?: string }) {
               <HookRow key={w.id} w={w} events={events} on={w.id === selected} onSelect={() => select(w.id)} />
             ))}
             {!list.isPending && items.length === 0 && (
-              <li className="py-8 text-muted">{t("configurazione.webhooks.nessunWebhookCreaneUno")}</li>
+              <li className="py-8 text-muted">{t("settings.webhooks.nessunWebhookCreaneUno")}</li>
             )}
           </ul>
           <SignatureHelp version={list.data?.version ?? 1} />
         </div>
         {selected && list.data && (
           <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_440px]">
-            <SidePanel label={t("configurazione.webhooks.dettaglioDelWebhook")} onClose={() => select(undefined)}>
+            <SidePanel label={t("settings.webhooks.dettaglioDelWebhook")} onClose={() => select(undefined)}>
               {selected === NEW ? (
                 <HookForm
                   events={events}
@@ -119,7 +119,7 @@ export function Webhooks({ selected }: { selected?: string }) {
                   onDeleted={() => select(undefined)}
                 />
               ) : (
-                <p className="text-muted">{t("configurazione.webhooks.webhookInesistente")}</p>
+                <p className="text-muted">{t("settings.webhooks.webhookInesistente")}</p>
               )}
             </SidePanel>
           </div>
@@ -149,13 +149,13 @@ function HookRow({
         onClick={onSelect}
       >
         <span className="font-medium hover:underline">{w.name}</span>
-        {!w.active && <Tag>{t("configurazione.webhooks.disattivato")}</Tag>}
-        {w.failing > 0 && <Tag tone="danger">{t("configurazione.webhooks.failedIn24", { count: w.failing })}</Tag>}
-        {w.pending > 0 && <Tag tone="flag">{t("configurazione.webhooks.pendingCount", { count: w.pending })}</Tag>}
+        {!w.active && <Tag>{t("settings.webhooks.disattivato")}</Tag>}
+        {w.failing > 0 && <Tag tone="danger">{t("settings.webhooks.failedIn24", { count: w.failing })}</Tag>}
+        {w.pending > 0 && <Tag tone="flag">{t("settings.webhooks.pendingCount", { count: w.pending })}</Tag>}
         <span className="ml-auto text-[12px] text-muted">
           {w.last_delivery_at
             ? `${STATUS[w.last_status ?? "pending"].label} ${ago(w.last_delivery_at)}`
-            : t("configurazione.webhooks.nessunaConsegna")}
+            : t("settings.webhooks.nessunaConsegna")}
         </span>
       </button>
       <span className="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted" title={w.url}>
@@ -164,10 +164,7 @@ function HookRow({
       <span className="block text-[12px] text-muted">
         {w.events.map((e) => events.find((x) => x.key === e)?.name ?? e).join(", ")}
         {w.filter && (
-          <Trans
-            k="configurazione.webhooks.filterSuffix"
-            slots={{ filter: <span className="font-mono">{w.filter}</span> }}
-          />
+          <Trans k="settings.webhooks.filterSuffix" slots={{ filter: <span className="font-mono">{w.filter}</span> }} />
         )}
       </span>
     </li>
@@ -219,14 +216,14 @@ function HookForm({
         save.mutate();
       }}
     >
-      {!w && <SectionTitle>{t("configurazione.webhooks.nuovoWebhook")}</SectionTitle>}
+      {!w && <SectionTitle>{t("settings.webhooks.nuovoWebhook")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.common.nome")}</span>
+        <span className="label">{t("settings.common.nome")}</span>
         <input
           className="field"
           required
           maxLength={80}
-          placeholder={t("configurazione.webhooks.esOrchestratoreDeiRilasci")}
+          placeholder={t("settings.webhooks.esOrchestratoreDeiRilasci")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -243,12 +240,12 @@ function HookForm({
         />
         <span className="text-[12px] text-muted">
           {allowPrivate
-            ? t("configurazione.webhooks.protezioneControLeRichieste")
-            : t("configurazione.webhooks.soloHttpsVersoIndirizzi")}
+            ? t("settings.webhooks.protezioneControLeRichieste")
+            : t("settings.webhooks.soloHttpsVersoIndirizzi")}
         </span>
       </label>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("configurazione.webhooks.eventi")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.webhooks.eventi")}</legend>
         {events.map((ev) => (
           <label key={ev.key} className="flex items-start gap-2">
             <input
@@ -280,7 +277,7 @@ function HookForm({
           </Select>
         </label>
         <ConditionBuilder
-          label={t("configurazione.webhooks.filtroSullElementoFacoltativo")}
+          label={t("settings.webhooks.filtroSullElementoFacoltativo")}
           value={filter}
           onChange={setFilter}
           facts={filterType ? undefined : BASE_FACTS()}
@@ -290,16 +287,16 @@ function HookForm({
       </div>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-        {t("configurazione.webhooks.attivo")}
+        {t("settings.webhooks.attivo")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending || !name.trim() || chosen.length === 0}>
-          {w ? t("configurazione.common.salva") : t("configurazione.webhooks.creaIlWebhook")}
+          {w ? t("settings.common.salva") : t("settings.webhooks.creaIlWebhook")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("configurazione.common.annulla")}
+            {t("settings.common.annulla")}
           </button>
         )}
       </div>
@@ -361,7 +358,7 @@ function HookPanel({
         <h2 className="m-0 text-[22px] font-bold">{w.name}</h2>
         <span className="text-[12px] text-muted">
           <Trans
-            k="configurazione.webhooks.secretCreated"
+            k="settings.webhooks.secretCreated"
             slots={{ hint: <span className="font-mono">{w.secret_hint}…</span>, date: dateTime(w.created_at) }}
           />
         </span>
@@ -371,20 +368,20 @@ function HookPanel({
         <button
           className="btn py-1.5"
           disabled={ping.isPending || !w.active}
-          title={w.active ? undefined : t("configurazione.webhooks.ilWebhookEDisattivato")}
+          title={w.active ? undefined : t("settings.webhooks.ilWebhookEDisattivato")}
           onClick={() => ping.mutate()}
         >
-          {t("configurazione.webhooks.inviaUnaProva")}
+          {t("settings.webhooks.inviaUnaProva")}
         </button>
         <ConfirmButton
-          label={t("configurazione.webhooks.nuovoSegreto")}
-          confirm={t("configurazione.webhooks.sostituisciIlSegreto")}
+          label={t("settings.webhooks.nuovoSegreto")}
+          confirm={t("settings.webhooks.sostituisciIlSegreto")}
           pending={rotate.isPending}
           onConfirm={() => rotate.mutate()}
         />
         <ConfirmButton
-          label={t("configurazione.common.elimina")}
-          confirm={t("configurazione.webhooks.eliminaConLeConsegne")}
+          label={t("settings.common.elimina")}
+          confirm={t("settings.webhooks.eliminaConLeConsegne")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -397,7 +394,7 @@ function HookPanel({
             <span className="font-mono text-[11.5px] text-muted tabular">{deliveries.data?.items.length ?? 0}</span>
           }
         >
-          {t("configurazione.webhooks.ultimeConsegne")}
+          {t("settings.webhooks.ultimeConsegne")}
         </SectionTitle>
         <ErrorNote error={deliveries.error} />
         <ul className="m-0 flex list-none flex-col p-0">
@@ -411,7 +408,7 @@ function HookPanel({
             />
           ))}
           {deliveries.data?.items.length === 0 && (
-            <li className="py-3 text-muted">{t("configurazione.webhooks.ancoraNessunaConsegnaProva")}</li>
+            <li className="py-3 text-muted">{t("settings.webhooks.ancoraNessunaConsegnaProva")}</li>
           )}
         </ul>
       </section>
@@ -444,21 +441,19 @@ function DeliveryRow({
       <div className="flex flex-wrap items-baseline gap-x-2">
         <Tag tone={st.tone}>{st.label}</Tag>
         <span className="font-medium">
-          {d.event === "ping"
-            ? t("configurazione.common.prova")
-            : (events.find((e) => e.key === d.event)?.name ?? d.event)}
+          {d.event === "ping" ? t("settings.common.prova") : (events.find((e) => e.key === d.event)?.name ?? d.event)}
         </span>
-        {d.redelivery_of && <span className="text-[12px] text-muted">{t("configurazione.webhooks.reinvio")}</span>}
+        {d.redelivery_of && <span className="text-[12px] text-muted">{t("settings.webhooks.reinvio")}</span>}
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
           {dateTime(d.last_attempt_at ?? d.created_at)}
         </span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {d.response_status ? `HTTP ${d.response_status}` : t("configurazione.webhooks.nessunaRisposta")} ·{" "}
-        {t("configurazione.webhooks.attempts", { count: d.attempts })}
+        {d.response_status ? `HTTP ${d.response_status}` : t("settings.webhooks.nessunaRisposta")} ·{" "}
+        {t("settings.webhooks.attempts", { count: d.attempts })}
         {/* i18n-ok: unità di misura, uguale in ogni lingua */}
         {d.duration_ms != null && <> · {d.duration_ms} ms</>}
-        {d.next_attempt_at && <>{t("configurazione.webhooks.nextAttempt", { date: dateTime(d.next_attempt_at) })}</>}
+        {d.next_attempt_at && <>{t("settings.webhooks.nextAttempt", { date: dateTime(d.next_attempt_at) })}</>}
       </span>
       {d.last_error && <span className="break-words text-[12px] text-danger">{d.last_error}</span>}
       <div className="flex flex-wrap gap-3">
@@ -468,11 +463,11 @@ function DeliveryRow({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("configurazione.webhooks.nascondiIlPayload") : "payload"}
+          {open ? t("settings.webhooks.nascondiIlPayload") : "payload"}
         </button>
         {d.status !== "pending" && (
           <button type="button" className="text-[12px] text-accent underline" disabled={pending} onClick={onRedeliver}>
-            {t("configurazione.webhooks.reinvia")}
+            {t("settings.webhooks.reinvia")}
           </button>
         )}
       </div>
@@ -489,24 +484,24 @@ function SignatureHelp({ version }: { version: number }) {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("configurazione.webhooks.verificaDellaFirma")}</SectionTitle>
+      <SectionTitle>{t("settings.webhooks.verificaDellaFirma")}</SectionTitle>
       <p className="m-0">
         <Trans
-          k="configurazione.webhooks.signatureHelp"
+          k="settings.webhooks.signatureHelp"
           slots={{
-            header: <span className="font-mono text-[12px]">{t("configurazione.webhooks.sigHeader")}</span>,
-            signed: <span className="font-mono text-[12px]">{t("configurazione.webhooks.sigSigned")}</span>,
+            header: <span className="font-mono text-[12px]">{t("settings.webhooks.sigHeader")}</span>,
+            signed: <span className="font-mono text-[12px]">{t("settings.webhooks.sigSigned")}</span>,
             t: <span className="font-mono text-[12px]">t</span>,
           }}
         />
       </p>
       <p className="m-0 text-muted">
         <Trans
-          k="configurazione.webhooks.payloadHelp"
+          k="settings.webhooks.payloadHelp"
           params={{ version }}
           slots={{
-            fields: <span className="font-mono text-[12px]">{t("configurazione.webhooks.versionIdTypeOccurred")}</span>,
-            header: <span className="font-mono text-[12px]">{t("configurazione.webhooks.xRegiaEventId")}</span>,
+            fields: <span className="font-mono text-[12px]">{t("settings.webhooks.versionIdTypeOccurred")}</span>,
+            header: <span className="font-mono text-[12px]">{t("settings.webhooks.xRegiaEventId")}</span>,
           }}
         />
       </p>

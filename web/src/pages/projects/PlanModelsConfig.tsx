@@ -49,7 +49,7 @@ function useQuando(): (when: string) => string {
   const t = useT();
   const facts = useTypeFacts("project");
   const names = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
-  return (when) => (when.trim() ? phrase(when, names) : t("pianodoc.tpl.always"));
+  return (when) => (when.trim() ? phrase(when, names) : t("docplan.tpl.always"));
 }
 
 const blank = (): PlanTemplate => ({
@@ -65,7 +65,7 @@ export function ModelliPianoPage() {
   const t = useT();
   return (
     <>
-      <PageHeader path={t("pianodoc.config.path")} title={t("pianodoc.tpl.title")} aiuto={t("pianodoc.tpl.intro")} />
+      <PageHeader path={t("docplan.config.path")} title={t("docplan.tpl.title")} aiuto={t("docplan.tpl.intro")} />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
         <Templates />
       </div>
@@ -88,7 +88,7 @@ function Templates() {
   if (!list.data) return <Loading className="m-0 text-muted" />;
   const canEdit = settings.data?.can_edit ?? false;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("pianodoc.tpl.title")} data-testid="pianodoc-modelli">
+    <section className="flex flex-col gap-4" aria-label={t("docplan.tpl.title")} data-testid="pianodoc-modelli">
       <ul className="m-0 flex list-none flex-col p-0">
         {list.data.items.map((x) => (
           <li key={x.key} className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-hair py-2">
@@ -96,10 +96,10 @@ function Templates() {
               <span className="font-semibold">
                 {x.name}
                 {x.system && (
-                  <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.system")}</span>
+                  <span className="ml-2 text-[11.5px] font-normal text-muted">{t("docplan.tpl.system")}</span>
                 )}
                 {x.archived && (
-                  <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.archived")}</span>
+                  <span className="ml-2 text-[11.5px] font-normal text-muted">{t("docplan.tpl.archived")}</span>
                 )}
               </span>
               {/* la chiave tecnica non si mostra nell'elenco: si legge il nome e le fasi. */}
@@ -109,20 +109,20 @@ function Templates() {
                     (p) =>
                       p.name +
                       (p.gate ? " ◆" : "") +
-                      (p.when ? ` (${t("pianodoc.tpl.onlyIf", { when: quando(p.when) })})` : ""),
+                      (p.when ? ` (${t("docplan.tpl.onlyIf", { when: quando(p.when) })})` : ""),
                   )
                   .join(" → ")}
               </span>
               {x.system && (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-[12.5px] text-accent underline">
-                    {t("pianodoc.tpl.fasi")}
+                    {t("docplan.tpl.fasi")}
                   </summary>
                   <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0 text-[12.5px] text-muted">
                     {x.phases.map((p) => (
                       <li key={p.name}>
                         <span className="font-semibold text-fg">{p.name}</span>
-                        {FASI.includes(p.name) ? <> · {t(`pianodoc.tpl.fase.${p.name}` as Key)}</> : null}
+                        {FASI.includes(p.name) ? <> · {t(`docplan.tpl.fase.${p.name}` as Key)}</> : null}
                       </li>
                     ))}
                   </ul>
@@ -132,25 +132,25 @@ function Templates() {
             <span className="flex flex-wrap gap-2">
               {canEdit && !x.system && (
                 <button type="button" className="btn touch-44" onClick={() => open(structuredClone(x))}>
-                  {t("pianodoc.tpl.edit")}
+                  {t("docplan.tpl.edit")}
                 </button>
               )}
               {canEdit && (
                 <button
                   type="button"
                   className="btn touch-44"
-                  aria-label={t("pianodoc.tpl.duplicateOf", { name: x.name })}
+                  aria-label={t("docplan.tpl.duplicateOf", { name: x.name })}
                   onClick={() =>
                     open({
                       ...structuredClone(x),
                       key: "",
-                      name: t("pianodoc.tpl.copyName", { name: x.name }),
+                      name: t("docplan.tpl.copyName", { name: x.name }),
                       system: false,
                       archived: false,
                     })
                   }
                 >
-                  {t("pianodoc.tpl.duplicate")}
+                  {t("docplan.tpl.duplicate")}
                 </button>
               )}
             </span>
@@ -158,12 +158,12 @@ function Templates() {
         ))}
       </ul>
       <p className="m-0 text-[12px] text-muted">
-        {t("pianodoc.tpl.legend")} {t("pianodoc.tpl.systemHint")}
+        {t("docplan.tpl.legend")} {t("docplan.tpl.systemHint")}
       </p>
       {canEdit && !edit && (
         <div>
           <button type="button" className="btn touch-44" onClick={() => open(blank())}>
-            {t("pianodoc.tpl.add")}
+            {t("docplan.tpl.add")}
           </button>
         </div>
       )}
@@ -222,16 +222,16 @@ function TemplateForm({
   return (
     <form
       className="flex flex-col gap-4 border-l-2 border-hair pl-3"
-      aria-label={t("pianodoc.tpl.form")}
+      aria-label={t("docplan.tpl.form")}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
-      <SectionTitle>{isNew ? t("pianodoc.tpl.add") : t("pianodoc.tpl.edit")}</SectionTitle>
+      <SectionTitle>{isNew ? t("docplan.tpl.add") : t("docplan.tpl.edit")}</SectionTitle>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-56 flex-[2] flex-col gap-1">
-          <span className="label">{t("pianodoc.tpl.name")}</span>
+          <span className="label">{t("docplan.tpl.name")}</span>
           <input
             className="field"
             required
@@ -247,7 +247,7 @@ function TemplateForm({
           />
         </label>
         <label className="flex min-w-40 flex-1 flex-col gap-1">
-          <span className="label">{t("pianodoc.tpl.key")}</span>
+          <span className="label">{t("docplan.tpl.key")}</span>
           <input
             className="field font-mono"
             disabled={!isNew}
@@ -261,13 +261,13 @@ function TemplateForm({
           />
           {isNew && (
             <span id="tpl-chiave-aiuto" className="text-[12px] text-muted">
-              {t("pianodoc.tpl.keyAuto")}
+              {t("docplan.tpl.keyAuto")}
             </span>
           )}
         </label>
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("pianodoc.tpl.description")}</span>
+        <span className="label">{t("docplan.tpl.description")}</span>
         <input
           className="field"
           maxLength={1000}
@@ -276,15 +276,15 @@ function TemplateForm({
         />
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1 p-0">{t("pianodoc.tpl.phases")}</legend>
+        <legend className="label mb-1 p-0">{t("docplan.tpl.phases")}</legend>
         <p id="tpl-build-aiuto" className="m-0 text-[12.5px] text-muted">
-          {t("pianodoc.tpl.buildHint")}
+          {t("docplan.tpl.buildHint")}
         </p>
         {tpl.phases.map((p, i) => (
           <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <input
               className="field min-w-48 flex-1"
-              aria-label={t("pianodoc.tpl.phaseName", { n: i + 1 })}
+              aria-label={t("docplan.tpl.phaseName", { n: i + 1 })}
               value={p.name}
               maxLength={200}
               onChange={(e) => setPhase(i, { name: e.target.value })}
@@ -296,7 +296,7 @@ function TemplateForm({
                 checked={p.gate}
                 onChange={(e) => setPhase(i, { gate: e.target.checked })}
               />
-              {t("pianodoc.tpl.gate")}
+              {t("docplan.tpl.gate")}
             </label>
             <label className="flex items-center gap-1.5">
               <input
@@ -306,14 +306,14 @@ function TemplateForm({
                 checked={p.build}
                 onChange={(e) => setPhase(i, { build: e.target.checked })}
               />
-              {t("pianodoc.tpl.build")}
+              {t("docplan.tpl.build")}
             </label>
             <span className="flex gap-1">
               <button
                 type="button"
                 className="btn btn-quiet touch-44"
                 disabled={i === 0}
-                aria-label={t("pianodoc.row.up", { name: p.name })}
+                aria-label={t("docplan.row.up", { name: p.name })}
                 onClick={() => move(i, -1)}
               >
                 ↑
@@ -322,7 +322,7 @@ function TemplateForm({
                 type="button"
                 className="btn btn-quiet touch-44"
                 disabled={i === tpl.phases.length - 1}
-                aria-label={t("pianodoc.row.down", { name: p.name })}
+                aria-label={t("docplan.row.down", { name: p.name })}
                 onClick={() => move(i, 1)}
               >
                 ↓
@@ -330,7 +330,7 @@ function TemplateForm({
               <button
                 type="button"
                 className="btn btn-quiet touch-44"
-                aria-label={t("pianodoc.row.remove", { name: p.name })}
+                aria-label={t("docplan.row.remove", { name: p.name })}
                 onClick={() => {
                   setCond(null);
                   setTpl({ ...tpl, phases: tpl.phases.filter((_, j) => j !== i) });
@@ -341,28 +341,28 @@ function TemplateForm({
             </span>
             <div className="flex w-full flex-col gap-2 text-[12.5px]" data-testid="tpl-fase-quando">
               <span className="text-muted">
-                {t("pianodoc.tpl.when")}: <span className="text-fg">{quando(p.when ?? "")}</span>{" "}
+                {t("docplan.tpl.when")}: <span className="text-fg">{quando(p.when ?? "")}</span>{" "}
                 <button
                   type="button"
                   className="text-accent underline"
                   aria-expanded={cond === i}
-                  aria-label={t("pianodoc.tpl.whenEditOf", { name: p.name || String(i + 1) })}
+                  aria-label={t("docplan.tpl.whenEditOf", { name: p.name || String(i + 1) })}
                   onClick={() => setCond(cond === i ? null : i)}
                 >
-                  {cond === i ? t("pianodoc.tpl.whenClose") : t("pianodoc.tpl.whenEdit")}
+                  {cond === i ? t("docplan.tpl.whenClose") : t("docplan.tpl.whenEdit")}
                 </button>
               </span>
               {cond === i && (
                 <div className="border-l-2 border-hair pl-3">
                   <ConditionBuilder
-                    label={t("pianodoc.tpl.when")}
+                    label={t("docplan.tpl.when")}
                     value={p.when ?? ""}
                     type="project"
-                    noun={t("pianodoc.row.progetti")}
-                    empty={t("pianodoc.tpl.always")}
+                    noun={t("docplan.row.progetti")}
+                    empty={t("docplan.tpl.always")}
                     onChange={(v) => setPhase(i, { when: v })}
                   />
-                  <p className="m-0 mt-2 max-w-xl text-[12.5px] text-muted">{t("pianodoc.tpl.whenHint")}</p>
+                  <p className="m-0 mt-2 max-w-xl text-[12.5px] text-muted">{t("docplan.tpl.whenHint")}</p>
                 </div>
               )}
             </div>
@@ -374,7 +374,7 @@ function TemplateForm({
             className="btn touch-44"
             onClick={() => setTpl({ ...tpl, phases: [...tpl.phases, { name: "", gate: false, build: false }] })}
           >
-            {t("pianodoc.tpl.addPhase")}
+            {t("docplan.tpl.addPhase")}
           </button>
         </div>
       </fieldset>
@@ -386,16 +386,16 @@ function TemplateForm({
             checked={tpl.archived}
             onChange={(e) => setTpl({ ...tpl, archived: e.target.checked })}
           />
-          {t("pianodoc.tpl.archive")}
+          {t("docplan.tpl.archive")}
         </label>
       )}
       <ErrorNote error={save.error} />
       <div className="flex gap-2">
         <button className="btn btn-primary touch-44" disabled={save.isPending}>
-          {t("pianodoc.config.save")}
+          {t("docplan.config.save")}
         </button>
         <button type="button" className="btn touch-44" onClick={onClose}>
-          {t("pianodoc.tpl.cancel")}
+          {t("docplan.tpl.cancel")}
         </button>
       </div>
     </form>

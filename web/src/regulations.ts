@@ -17,7 +17,7 @@ type T = Bound["t"];
 
 /** Il nome dell'etichetta di una funzione critica: «DORA» o «Funzione critica». */
 export function etichettaCritica(t: T, dora: boolean): string {
-  return dora ? t("rischi.norme.dora") : t("rischi.norme.critica");
+  return dora ? t("risks.norme.dora") : t("risks.norme.critica");
 }
 
 /**

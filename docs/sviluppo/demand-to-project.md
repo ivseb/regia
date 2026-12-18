@@ -9,7 +9,7 @@ Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una f
 - Chi lo chiama: `internal/api/setup_models.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_progetto` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
 - Rotte (`internal/api/setup.go`, tutte per `tenant.admin`): `GET /api/v1/avvio/modelli`, `GET|POST /avvio/modelli/{key}` (anteprima e applicazione), `GET /avvio/applicato`, `GET /avvio/applicato/processi/{key}` (anteprima del ripristino).
 - Il resto del giro vive altrove: la nascita del progetto dalla richiesta in portafoglio e lo sblocco a tranche del budget sono in `internal/modules/projects` (`FactStartedProjects`, `FactOpenProjects`, `EnsureTranches`, `ActionRegisterInPortfolio`); il congelamento della richiesta in `internal/modules/demand` (`EnsureFreeze`, `AskFields`).
-- Web: `web/src/pages/Setup.tsx`; testi `web/src/i18n/{it,en}/configurazione-avvio.ts` e correlati.
+- Web: `web/src/pages/Setup.tsx`; testi `web/src/i18n/{it,en}/settings-first-setup.ts` e correlati.
 
 ## Modello
 Tutto è configurazione; il codice dei moduli non conosce i nomi delle fasi né dei ruoli: li riconosce dal significato (`engine.Meaning*`) e dalle capacità del ruolo.

@@ -23,7 +23,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
   - proposte: `GET|POST /governance/requests/{ref}/proposals`, `POST /governance/proposals/{id}/add|decline|withdraw`.
 - Migrazioni: `0013_scorecard_governance.sql` (base), `0045_ondata1_governo.sql`, `0180_comitati_correzioni.sql`, `0337_ratifica_fuori_seduta.sql`, `0338_punto_ratifica.sql`, `0343_agenda_prenotabile_organi.sql`, `0344_prenotazioni_sedute.sql`, `0354_ritiro_e_proposta_comitato.sql`, `0356_proposte_comitato_rls.sql`, `0414_governo_responsabilita.sql`.
 - Web: `web/src/pages/Governance.tsx`, `ProposeCommittee.tsx`, `ControlRoomMeeting.tsx`, cartelle `web/src/pages/committees/` e `web/src/pages/agenda/`; client `web/src/committeesApi.ts`, `agendaApi.ts`. Rotte `/governance` e `/governance/sedute/$id`.
-- Testi: `web/src/i18n/{it,en}/governance.ts`, `governance-sedute.ts`, `organi-sedute.ts`, `comitati.ts`, `comitato-proposta.ts`, `agenda.ts`, `ufficio-agenda.ts`.
+- Testi: `web/src/i18n/{it,en}/governance.ts`, `governance-meetings.ts`, `bodies-meetings.ts`, `committees.ts`, `committee-proposal.ts`, `agenda.ts`, `byAdmin-agenda.ts`.
 
 ## Modello
 - **Organo** (`governance_bodies`): nome, `kind` (minuscole, cifre e `_`; tipi di partenza `investment_committee`, `steering`, `architecture_board`, `cab`, `cab_emergency`, `risk_committee`, `monitoring`, `other`), presidente, segretario, `quorum` (vuoto = maggioranza dei votanti), `approval_limit_cents`, `inline_decision`, `auto_agenda`, `sample_size` (0-50), `ratify_offsession`, `bookable` con `slot_minutes` (5-240) e `outcome_days` (1-120), archiviazione.

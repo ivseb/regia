@@ -12,15 +12,15 @@ import (
 // Ogni azione scritta nel registro deve avere l'etichetta in italiano e in inglese: il registro
 // di audit (web/src/pages/AuditLog.tsx) e il riquadro «Ultime modifiche qui» la mostrano al posto
 // del codice. Chi aggiunge un'azione nuova aggiunge la chiave
-// `configurazione.audit.action.<azione>` in un web/src/i18n/{it,en}/configurazione-*.ts
+// `settings.audit.action.<azione>` in un web/src/i18n/{it,en}/settings-*.ts
 // (vedi docs/sviluppo/registro-config.md).
 
-var reChiaveEtichetta = regexp.MustCompile(`"configurazione\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
+var reChiaveEtichetta = regexp.MustCompile(`"settings\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
 
-// etichette legge le etichette di una lingua da tutti i file configurazione*.ts.
+// etichette legge le etichette di una lingua da tutti i file settings*.ts.
 func etichette(t *testing.T, root, lingua string) map[string]string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(root, "web", "src", "i18n", lingua, "configurazione*.ts"))
+	files, err := filepath.Glob(filepath.Join(root, "web", "src", "i18n", lingua, "settings*.ts"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("file del catalogo %s non trovati", lingua)
 	}
@@ -118,7 +118,7 @@ func TestOgniAzioneHaLEtichetta(t *testing.T) {
 			}
 		}
 		if len(mancano) > 0 {
-			t.Errorf("manca l'etichetta %s per %d azioni; aggiungi «configurazione.audit.action.<azione>» in web/src/i18n/%s/configurazione-registro-*.ts:\n  %s",
+			t.Errorf("manca l'etichetta %s per %d azioni; aggiungi «settings.audit.action.<azione>» in web/src/i18n/%s/settings-log-*.ts:\n  %s",
 				lingua, len(mancano), lingua, strings.Join(ordina(mancano), "\n  "))
 		}
 		// Un prefisso composto a runtime («x.» + valore) deve avere almeno una etichetta.

@@ -43,9 +43,9 @@ export function ContinuityConfigPage() {
   return (
     <>
       <PageHeader
-        path={t("continuita.config.path")}
-        title={t("continuita.config.title")}
-        aiuto={t("continuita.config.intro")}
+        path={t("continuity.config.path")}
+        title={t("continuity.config.title")}
+        aiuto={t("continuity.config.intro")}
       />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
         {s.isPending && <Loading />}
@@ -98,22 +98,22 @@ function Editor({ settings }: { settings: Settings }) {
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">
-        {t("continuita.config.version", { v: settings.version })}
+        {t("continuity.config.version", { v: settings.version })}
         {settings.updated_at &&
-          ` · ${t("continuita.config.updated", { at: fmtDateTime(settings.updated_at), by: settings.updated_by ?? "—" })}`}
+          ` · ${t("continuity.config.updated", { at: fmtDateTime(settings.updated_at), by: settings.updated_by ?? "—" })}`}
       </p>
-      {!canEdit && <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.readOnly")}</p>}
+      {!canEdit && <p className="m-0 text-[12.5px] text-muted">{t("continuity.config.readOnly")}</p>}
 
       {/* Categorie e livelli */}
-      <section className="flex flex-col gap-3" aria-label={t("continuita.config.categories")}>
-        <SectionTitle>{t("continuita.config.categories")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.categoriesHelp")}</p>
+      <section className="flex flex-col gap-3" aria-label={t("continuity.config.categories")}>
+        <SectionTitle>{t("continuity.config.categories")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("continuity.config.categoriesHelp")}</p>
         {c.categories.map((cat, i) => (
           <fieldset key={i} className="m-0 flex flex-col gap-2 border-0 border-b border-hair p-0 pb-3">
-            <legend className="sr-only">{cat.name || t("continuita.config.newCategory")}</legend>
+            <legend className="sr-only">{cat.name || t("continuity.config.newCategory")}</legend>
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-                <span className="label">{t("continuita.config.name")}</span>
+                <span className="label">{t("continuity.config.name")}</span>
                 <input
                   className="field"
                   required
@@ -130,7 +130,7 @@ function Editor({ settings }: { settings: Settings }) {
                 onChange={(k) => setCat(i, { key: k })}
               />
               <label className="flex w-full flex-col gap-1 sm:w-56">
-                <span className="label">{t("continuita.config.intolerable")}</span>
+                <span className="label">{t("continuity.config.intolerable")}</span>
                 <Select
                   className="field"
                   value={String(cat.intolerable)}
@@ -150,12 +150,12 @@ function Editor({ settings }: { settings: Settings }) {
                   className="bg-transparent p-0 pb-2 text-[12px] text-muted underline hover:text-danger"
                   onClick={() => setC((x) => ({ ...x, categories: x.categories.filter((_, j) => j !== i) }))}
                 >
-                  {t("continuita.config.remove")}
+                  {t("continuity.config.remove")}
                 </button>
               )}
             </div>
             <div className="flex flex-col gap-1.5">
-              <span className="label">{t("continuita.config.levels")}</span>
+              <span className="label">{t("continuity.config.levels")}</span>
               <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {cat.levels.map((l, li) => (
                   <li key={li} className="flex items-center gap-2">
@@ -163,7 +163,7 @@ function Editor({ settings }: { settings: Settings }) {
                     <input
                       className="field min-w-0 flex-1"
                       required
-                      aria-label={t("continuita.config.levelLabel", { n: l.value })}
+                      aria-label={t("continuity.config.levelLabel", { n: l.value })}
                       value={l.label}
                       disabled={!canEdit}
                       onChange={(e) =>
@@ -184,7 +184,7 @@ function Editor({ settings }: { settings: Settings }) {
                           });
                         }}
                       >
-                        {t("continuita.config.remove")}
+                        {t("continuity.config.remove")}
                       </button>
                     )}
                   </li>
@@ -203,7 +203,7 @@ function Editor({ settings }: { settings: Settings }) {
                     })
                   }
                 >
-                  {t("continuita.config.addLevel")}
+                  {t("continuity.config.addLevel")}
                 </button>
               )}
             </div>
@@ -223,20 +223,20 @@ function Editor({ settings }: { settings: Settings }) {
               }))
             }
           >
-            {t("continuita.config.addCategory")}
+            {t("continuity.config.addCategory")}
           </button>
         )}
       </section>
 
       {/* Orizzonti */}
-      <section className="flex flex-col gap-3" aria-label={t("continuita.config.horizons")}>
-        <SectionTitle>{t("continuita.config.horizons")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.horizonsHelp")}</p>
+      <section className="flex flex-col gap-3" aria-label={t("continuity.config.horizons")}>
+        <SectionTitle>{t("continuity.config.horizons")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("continuity.config.horizonsHelp")}</p>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {c.horizons.map((h, i) => (
             <li key={i} className="flex flex-wrap items-end gap-3 border-b border-hair pb-3">
               <label className="flex min-w-0 flex-[1_1_160px] flex-col gap-1">
-                <span className="label">{t("continuita.config.name")}</span>
+                <span className="label">{t("continuity.config.name")}</span>
                 <input
                   className="field"
                   required
@@ -253,7 +253,7 @@ function Editor({ settings }: { settings: Settings }) {
                 onChange={(k) => setHor(i, { key: k })}
               />
               <DurationInput
-                label={t("continuita.config.duration")}
+                label={t("continuity.config.duration")}
                 value={h.minutes}
                 disabled={!canEdit}
                 onChange={(m) => setHor(i, { minutes: m ?? 0 })}
@@ -264,7 +264,7 @@ function Editor({ settings }: { settings: Settings }) {
                   className="bg-transparent p-0 pb-2 text-[12px] text-muted underline hover:text-danger"
                   onClick={() => setC((x) => ({ ...x, horizons: x.horizons.filter((_, j) => j !== i) }))}
                 >
-                  {t("continuita.config.remove")}
+                  {t("continuity.config.remove")}
                 </button>
               )}
             </li>
@@ -276,20 +276,20 @@ function Editor({ settings }: { settings: Settings }) {
             className="btn self-start"
             onClick={() => setC((x) => ({ ...x, horizons: [...x.horizons, { key: "", name: "", minutes: 60 }] }))}
           >
-            {t("continuita.config.addHorizon")}
+            {t("continuity.config.addHorizon")}
           </button>
         )}
       </section>
 
       {/* Tipi di test */}
-      <section className="flex flex-col gap-3" aria-label={t("continuita.config.testTypes")}>
-        <SectionTitle>{t("continuita.config.testTypes")}</SectionTitle>
+      <section className="flex flex-col gap-3" aria-label={t("continuity.config.testTypes")}>
+        <SectionTitle>{t("continuity.config.testTypes")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {c.test_types.map((x, i) => (
             <li key={i} className="flex flex-col gap-2 border-b border-hair pb-3">
               <div className="flex flex-wrap items-end gap-3">
                 <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-                  <span className="label">{t("continuita.config.name")}</span>
+                  <span className="label">{t("continuity.config.name")}</span>
                   <input
                     className="field"
                     required
@@ -311,12 +311,12 @@ function Editor({ settings }: { settings: Settings }) {
                     className="bg-transparent p-0 pb-2 text-[12px] text-muted underline hover:text-danger"
                     onClick={() => setC((y) => ({ ...y, test_types: y.test_types.filter((_, j) => j !== i) }))}
                   >
-                    {t("continuita.config.remove")}
+                    {t("continuity.config.remove")}
                   </button>
                 )}
               </div>
               <label className="flex flex-col gap-1">
-                <span className="label">{t("continuita.config.description")}</span>
+                <span className="label">{t("continuity.config.description")}</span>
                 <input
                   className="field"
                   value={x.description}
@@ -335,17 +335,17 @@ function Editor({ settings }: { settings: Settings }) {
               setC((y) => ({ ...y, test_types: [...y.test_types, { key: "", name: "", description: "" }] }))
             }
           >
-            {t("continuita.config.addTestType")}
+            {t("continuity.config.addTestType")}
           </button>
         )}
       </section>
 
       {/* Soglie */}
-      <section className="flex flex-col gap-3" aria-label={t("continuita.config.thresholds")}>
-        <SectionTitle>{t("continuita.config.thresholds")}</SectionTitle>
+      <section className="flex flex-col gap-3" aria-label={t("continuity.config.thresholds")}>
+        <SectionTitle>{t("continuity.config.thresholds")}</SectionTitle>
         <div className="flex flex-wrap items-end gap-5">
           <label className="flex w-44 flex-col gap-1">
-            <span className="label">{t("continuita.config.testMaxAge")}</span>
+            <span className="label">{t("continuity.config.testMaxAge")}</span>
             <input
               className="field tabular"
               inputMode="numeric"
@@ -355,7 +355,7 @@ function Editor({ settings }: { settings: Settings }) {
             />
           </label>
           <label className="flex w-44 flex-col gap-1">
-            <span className="label">{t("continuita.config.biaReview")}</span>
+            <span className="label">{t("continuity.config.biaReview")}</span>
             <input
               className="field tabular"
               inputMode="numeric"
@@ -365,14 +365,14 @@ function Editor({ settings }: { settings: Settings }) {
             />
           </label>
           <DurationInput
-            label={t("continuita.config.criticalMtpd")}
+            label={t("continuity.config.criticalMtpd")}
             value={c.critical_mtpd_minutes}
             disabled={!canEdit}
             onChange={(m) => setC((x) => ({ ...x, critical_mtpd_minutes: m ?? 0 }))}
           />
         </div>
         <p className="m-0 text-[12.5px] text-muted">
-          {t("continuita.config.criticalHelp", { limit: fmtMinutes(c.critical_mtpd_minutes) })}
+          {t("continuity.config.criticalHelp", { limit: fmtMinutes(c.critical_mtpd_minutes) })}
         </p>
       </section>
 
@@ -380,13 +380,13 @@ function Editor({ settings }: { settings: Settings }) {
         <div className="flex flex-col gap-2">
           {conflict ? (
             <div role="alert" className="flex flex-col gap-2 border-l-4 border-danger pl-3">
-              <p className="m-0">{t("continuita.config.conflict")}</p>
+              <p className="m-0">{t("continuity.config.conflict")}</p>
               <button
                 type="button"
                 className="btn self-start"
                 onClick={() => void qc.invalidateQueries({ queryKey: ["continuity", "settings"] })}
               >
-                {t("continuita.config.reload")}
+                {t("continuity.config.reload")}
               </button>
             </div>
           ) : (
@@ -394,15 +394,15 @@ function Editor({ settings }: { settings: Settings }) {
           )}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary min-h-[44px]" disabled={!dirty || save.isPending}>
-              {save.isPending ? t("continuita.common.saving") : t("continuita.config.save")}
+              {save.isPending ? t("continuity.common.saving") : t("continuity.config.save")}
             </button>
             {dirty && (
               <button type="button" className="btn min-h-[44px]" onClick={() => setC(structuredClone(settings.config))}>
-                {t("continuita.common.discard")}
+                {t("continuity.common.discard")}
               </button>
             )}
           </div>
-          {dirty && <p className="m-0 text-[12px] text-muted">{t("continuita.config.saveHint")}</p>}
+          {dirty && <p className="m-0 text-[12px] text-muted">{t("continuity.config.saveHint")}</p>}
         </div>
       )}
     </form>
@@ -441,13 +441,13 @@ function KeyField({
   if (locked)
     return (
       <span className="flex flex-col gap-1">
-        <span className="label">{t("continuita.config.key")}</span>
+        <span className="label">{t("continuity.config.key")}</span>
         <span className="py-1.5 font-mono text-[12.5px] text-muted">{value}</span>
       </span>
     );
   return (
     <label className="flex w-40 flex-col gap-1">
-      <span className="label">{t("continuita.config.key")}</span>
+      <span className="label">{t("continuity.config.key")}</span>
       <input
         className="field font-mono text-[12.5px]"
         value={value}
@@ -465,10 +465,10 @@ function Versions() {
   const v = useQuery({ queryKey: ["continuity", "settings", "versions"], queryFn: continuityApi.settingsVersions });
   const items = v.data?.items ?? [];
   return (
-    <section className="flex flex-col gap-2" aria-label={t("continuita.config.history")}>
-      <SectionTitle>{t("continuita.config.history")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("continuity.config.history")}>
+      <SectionTitle>{t("continuity.config.history")}</SectionTitle>
       <ErrorNote error={v.error} />
-      {v.data && items.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuita.config.noHistory")}</p>}
+      {v.data && items.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuity.config.noHistory")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
           <li key={x.version} className="flex flex-col gap-1 border-b border-hair py-1.5 text-[12.5px]">
@@ -483,7 +483,7 @@ function Versions() {
                 {fmtDateTime(x.at)} · {x.by ?? "—"}
               </span>
               <span className="text-muted">
-                {t("continuita.config.historyLine", {
+                {t("continuity.config.historyLine", {
                   categories: x.config.categories.length,
                   horizons: x.config.horizons.length,
                   types: x.config.test_types.length,
@@ -496,7 +496,7 @@ function Versions() {
                 <span>{x.config.horizons.map((h) => `${h.name} ${fmtMinutes(h.minutes)}`).join(", ")}</span>
                 <span>{x.config.test_types.map((h) => h.name).join(", ")}</span>
                 <span>
-                  {t("continuita.config.historyThresholds", {
+                  {t("continuity.config.historyThresholds", {
                     days: x.config.test_max_age_days,
                     months: x.config.bia_review_months,
                     limit: fmtMinutes(x.config.critical_mtpd_minutes),
@@ -545,15 +545,15 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
   if (!grcOn) return null;
   const enrolledKeys = new Set(enrolled.map((c) => c.key));
   return (
-    <section className="flex flex-col gap-2" aria-label={t("continuita.config.collectors")}>
-      <SectionTitle>{t("continuita.config.collectors")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("continuity.config.collectors")}>
+      <SectionTitle>{t("continuity.config.collectors")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("continuita.config.collectorsHelp", { collector: TEST_COLLECTOR })}
+        {t("continuity.config.collectorsHelp", { collector: TEST_COLLECTOR })}
       </p>
       <ErrorNote error={list.error} />
       {(list.isPending || !loaded) && <Loading rows={2} />}
       {list.data && loaded && enrolled.length === 0 && (
-        <p className="m-0 text-[13px] text-muted">{t("continuita.config.noCollectors")}</p>
+        <p className="m-0 text-[13px] text-muted">{t("continuity.config.noCollectors")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {enrolled.map((c) => (
@@ -569,7 +569,7 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
                 disabled={toggle.isPending}
                 onClick={() => toggle.mutate({ key: c.key, add: false })}
               >
-                {t("continuita.config.unenroll")}
+                {t("continuity.config.unenroll")}
               </button>
             )}
           </li>
@@ -585,8 +585,8 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
         >
           <OptionSelect
             className="field min-w-0 flex-[1_1_240px]"
-            aria-label={t("continuita.config.pickControl")}
-            noneLabel={t("continuita.config.pickControl")}
+            aria-label={t("continuity.config.pickControl")}
+            noneLabel={t("continuity.config.pickControl")}
             options={controls
               .filter((c) => !enrolledKeys.has(c.key))
               .map((c) => ({ value: c.key, label: c.title, detail: c.key }))}
@@ -594,7 +594,7 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
             onChange={(v: string) => setPick(v)}
           />
           <button className="btn" disabled={!pick || toggle.isPending}>
-            {t("continuita.config.enroll")}
+            {t("continuity.config.enroll")}
           </button>
         </form>
       )}

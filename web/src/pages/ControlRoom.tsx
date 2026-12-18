@@ -99,7 +99,7 @@ export function CabinaPage({
   return (
     <>
       <PageHeader
-        path={t("accordatura2.b.crumb.portfolio")}
+        path={t("controlRoom.crumb.portfolio")}
         title={t("shell.menu.portfolio")}
         actions={
           // Il PMO arriva qui dal menu «Portafoglio»: i semafori dei progetti sono a un clic.
@@ -109,21 +109,21 @@ export function CabinaPage({
                 to="/progetti"
                 hash="semafori"
                 className="btn btn-quiet no-underline max-sm:hidden"
-                title={t("ondata2.c.ranking.projectsHint")}
+                title={t("controlRoom.ranking.projectsHint")}
                 data-testid="stato-progetti"
               >
-                {t("ondata2.c.ranking.projects")}
+                {t("controlRoom.ranking.projects")}
               </Link>
             )}
             <Altro testId="portafoglio-altro">
               {projectsOn && (
                 <Link to="/progetti" hash="semafori" className="sm:!hidden">
-                  {t("ondata2.c.ranking.projects")}
+                  {t("controlRoom.ranking.projects")}
                 </Link>
               )}
               {view === "scorecard" ? (
                 <Link to="/cabina" search={{ unita: unit, periodo: period }}>
-                  {t("accordatura2.b.view.main")}
+                  {t("controlRoom.view.main")}
                 </Link>
               ) : (
                 <Link to="/cabina" search={{ vista: "scorecard" }}>
@@ -134,7 +134,7 @@ export function CabinaPage({
                 </Link>
               )}
               <a href={portfolioApi.rankingCsvUrl(q.data?.ranking.budget_cents ?? null, unit, period)}>
-                {t("lavoro.cabina.csv")}
+                {t("work.cabina.csv")}
               </a>
             </Altro>
           </>
@@ -145,7 +145,7 @@ export function CabinaPage({
         <>
           <p className="m-0 px-4 pt-3 md:px-7">
             <Link to="/cabina" search={{ unita: unit, periodo: period }} className="text-accent underline">
-              ‹ {t("accordatura2.b.view.main")}
+              ‹ {t("controlRoom.view.main")}
             </Link>
           </p>
           <ScorecardConfig scorecardKey={q.data?.ranking.scorecard?.key ?? "portafoglio"} />
@@ -276,7 +276,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
         onTeam={setTeam}
         onMove={openMove}
       />
-      <section aria-label={t("lavoro.cabina.roadmap")} className="flex flex-col gap-2" data-testid="cabina-roadmap">
+      <section aria-label={t("work.cabina.roadmap")} className="flex flex-col gap-2" data-testid="cabina-roadmap">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-hair">
           <h2 className="label m-0">
             <button
@@ -289,9 +289,9 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
               <span aria-hidden="true" className={`inline-block w-2 text-muted ${roadmapAperta ? "rotate-90" : ""}`}>
                 ›
               </span>
-              <span>{t("lavoro.cabina.roadmap")}</span>
+              <span>{t("work.cabina.roadmap")}</span>
               <span className="text-[13px] font-normal text-muted tabular">
-                {t("lavoro.cabina.roadmapCount", { count: windows.length })}
+                {t("work.cabina.roadmapCount", { count: windows.length })}
               </span>
             </button>
           </h2>
@@ -411,30 +411,30 @@ function BudgetPanel(props: {
   const origin = props.override != null ? "simulation" : cab.budget_origin;
   const source =
     origin === "allocation" && cab.ranking.scope
-      ? t("lavoro.cabina.src.allocation", {
+      ? t("work.cabina.src.allocation", {
           unit: cab.ranking.scope.unit,
           period: cab.ranking.scope.period ?? "",
           amount: euro(cab.ranking.scope.residual_cents),
         })
       : origin === "fiscal_year" && pl
-        ? t("lavoro.cabina.src.fiscalYear", { name: pl.name })
+        ? t("work.cabina.src.fiscalYear", { name: pl.name })
         : origin === "plafond" && pl
-          ? t("lavoro.cabina.src.plafond", { name: pl.name, amount: euro(pl.residual_cents) })
+          ? t("work.cabina.src.plafond", { name: pl.name, amount: euro(pl.residual_cents) })
           : origin === "manual"
-            ? t("lavoro.cabina.src.manual")
+            ? t("work.cabina.src.manual")
             : origin === "simulation"
-              ? t("lavoro.cabina.src.simulation")
-              : t("lavoro.cabina.src.none");
+              ? t("work.cabina.src.simulation")
+              : t("work.cabina.src.none");
   const [simula, setSimula] = useRicordato("portafoglio.simula", false);
   return (
     <section
-      aria-label={t("lavoro.cabina.budget")}
+      aria-label={t("work.cabina.budget")}
       className="flex min-w-0 flex-1 basis-[34rem] flex-col gap-2 max-sm:basis-full"
     >
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <div className="flex flex-col gap-1">
           <label htmlFor="cabina-budget" className="label">
-            {t("lavoro.cabina.budget")}
+            {t("work.cabina.budget")}
           </label>
           <span className="field flex w-[8rem] items-baseline gap-1.5">
             <input
@@ -455,15 +455,15 @@ function BudgetPanel(props: {
         </div>
         <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2 pb-1" aria-live="polite">
           <Numero
-            label={t("lavoro.cabina.stat.inside")}
-            value={t("lavoro.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })}
+            label={t("work.cabina.stat.inside")}
+            value={t("work.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })}
           />
           <Numero
-            label={t("lavoro.cabina.stat.committed")}
+            label={t("work.cabina.stat.committed")}
             value={<span title={moneyExact(ev.committed)}>{euro(ev.committed)}</span>}
           />
           <Numero
-            label={t("lavoro.cabina.stat.residual")}
+            label={t("work.cabina.stat.residual")}
             value={
               <span title={residual == null ? undefined : moneyExact(residual)}>
                 {residual == null ? "—" : euro(residual)}
@@ -472,15 +472,15 @@ function BudgetPanel(props: {
             tone={residual != null && residual < 0 ? "danger" : undefined}
           />
           <Numero
-            label={t("lavoro.cabina.stat.overloaded")}
+            label={t("work.cabina.stat.overloaded")}
             value={
               ev.overloaded.length === 0
-                ? t("lavoro.cabina.stat.none")
+                ? t("work.cabina.stat.none")
                 : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`
             }
             tone={ev.overloaded.length > 0 ? "danger" : undefined}
           />
-          <Numero label={t("lavoro.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
+          <Numero label={t("work.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
         </dl>
         <button
           type="button"
@@ -490,7 +490,7 @@ function BudgetPanel(props: {
           onClick={() => setSimula(!simula)}
           data-testid="cabina-simula-apri"
         >
-          {t("pulizia.portafoglio.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
+          {t("controlRoom.simulate.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
         </button>
       </div>
       {props.override == null && (
@@ -512,7 +512,7 @@ function BudgetPanel(props: {
       {/* Una prova in corso si legge (e si annulla) anche col gruppo chiuso: i numeri sopra non sono quelli salvati. */}
       {(props.override != null || canSave) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="text-[13px] font-semibold text-flag">{t("lavoro.cabina.src.simulation")}</span>
+          <span className="text-[13px] font-semibold text-flag">{t("work.cabina.src.simulation")}</span>
           {canSave && (
             <button
               type="button"
@@ -540,12 +540,12 @@ function BudgetPanel(props: {
               disabled={link.isPending}
               onClick={() => link.mutate(pl.id)}
             >
-              {t("lavoro.cabina.src.link")}
+              {t("work.cabina.src.link")}
             </button>
           )}
           {pl && (
             <span data-plafond>
-              {t("lavoro.cabina.plafond", {
+              {t("work.cabina.plafond", {
                 name: pl.name,
                 envelope: euro(pl.envelope_cents),
                 allocated: euro(pl.allocated_cents),
@@ -559,7 +559,7 @@ function BudgetPanel(props: {
               className="touch-44 text-accent underline"
               onClick={() => props.onBudget(pl.residual_cents)}
             >
-              {t("lavoro.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
+              {t("work.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
             </button>
           )}
         </div>
@@ -567,7 +567,7 @@ function BudgetPanel(props: {
           <button
             type="button"
             className="btn touch-44"
-            aria-label={t("lavoro.cabina.budgetLess", { amount: 10 })}
+            aria-label={t("work.cabina.budgetLess", { amount: 10 })}
             onClick={() => bump(-10)}
           >
             −10
@@ -575,7 +575,7 @@ function BudgetPanel(props: {
           <button
             type="button"
             className="btn touch-44"
-            aria-label={t("lavoro.cabina.budgetMore", { amount: 10 })}
+            aria-label={t("work.cabina.budgetMore", { amount: 10 })}
             onClick={() => bump(10)}
           >
             +10
@@ -583,7 +583,7 @@ function BudgetPanel(props: {
           <button
             type="button"
             className="btn touch-44"
-            aria-label={t("lavoro.cabina.budgetMore", { amount: 100 })}
+            aria-label={t("work.cabina.budgetMore", { amount: 100 })}
             onClick={() => bump(100)}
           >
             +100
@@ -606,22 +606,22 @@ function BudgetPanel(props: {
             </span>
           </span>
           <span className="flex items-center gap-2">
-            <span className="label">{t("lavoro.cabina.cutControl")}</span>
+            <span className="label">{t("work.cabina.cutControl")}</span>
             <button
               type="button"
               className="btn touch-44"
-              aria-label={t("lavoro.cabina.cutUp")}
+              aria-label={t("work.cabina.cutUp")}
               onClick={() => props.onCutBy(-1)}
             >
               ↑
             </button>
             <span className="text-[13px] tabular" aria-live="polite">
-              {t("lavoro.cabina.cutAfter", { n: ev.cut })}
+              {t("work.cabina.cutAfter", { n: ev.cut })}
             </span>
             <button
               type="button"
               className="btn touch-44"
-              aria-label={t("lavoro.cabina.cutDown")}
+              aria-label={t("work.cabina.cutDown")}
               onClick={() => props.onCutBy(1)}
             >
               ↓
@@ -632,7 +632,7 @@ function BudgetPanel(props: {
             className="text-[12.5px] text-accent underline"
             href={portfolioApi.rankingCsvUrl(budget, props.unit, props.period)}
           >
-            {t("lavoro.cabina.csv")}
+            {t("work.cabina.csv")}
           </a>
         </div>
       </div>
@@ -685,12 +685,12 @@ function RankList(props: {
   /** Perché la riga `it` non può andare in posizione `pos` (1-based): lo stesso testo delle frecce spente; null se può. */
   function whyNot(it: RankItem, pos: number): string | null {
     const [lo, hi] = bounds(it);
-    if (pos < lo) return t(lo > 1 ? "accordatura3.c.row.plainUp" : "accordatura3.c.row.firstUp");
+    if (pos < lo) return t(lo > 1 ? "controlRoom.rowDetail.plainUp" : "controlRoom.rowDetail.firstUp");
     if (pos > hi)
       return t(
         props.mandatoryFirst && it.is_mandatory && hi < items.length
-          ? "accordatura3.c.row.mandatoryDown"
-          : "accordatura3.c.row.plainDown",
+          ? "controlRoom.rowDetail.mandatoryDown"
+          : "controlRoom.rowDetail.plainDown",
       );
     return null;
   }
@@ -704,7 +704,7 @@ function RankList(props: {
     if (from == null || from === i) return;
     const it = items[from];
     const why = whyNot(it, i + 1);
-    if (why) setRefused(t("aperti.c.drag.refused", { key: it.key, why }));
+    if (why) setRefused(t("controlRoom.drag.refused", { key: it.key, why }));
     else {
       setRefused(null);
       props.onMove(it, i + 1);
@@ -764,13 +764,13 @@ function RankList(props: {
           <button
             type="button"
             role="slider"
-            aria-label={t("lavoro.cabina.cutSlider")}
+            aria-label={t("work.cabina.cutSlider")}
             aria-orientation="vertical"
             aria-valuemin={0}
             aria-valuemax={items.length}
             aria-valuenow={cut}
-            aria-valuetext={t("lavoro.cabina.cutAfter", { n: cut })}
-            title={t("lavoro.cabina.cutHelp")}
+            aria-valuetext={t("work.cabina.cutAfter", { n: cut })}
+            title={t("work.cabina.cutHelp")}
             className="relative z-10 flex min-h-[44px] min-w-[44px] cursor-grab items-center gap-1.5 bg-accent px-2 text-[12px] font-semibold md:min-h-6 whitespace-nowrap text-accent-fg active:cursor-grabbing"
             style={{ touchAction: "none" }}
             onKeyDown={onKey}
@@ -785,7 +785,7 @@ function RankList(props: {
             onPointerCancel={() => (drag.current = false)}
           >
             <span aria-hidden="true">⇅</span>
-            {t("lavoro.cabina.cutLabel")} · {cut}/{items.length}
+            {t("work.cabina.cutLabel")} · {cut}/{items.length}
           </button>
         </div>
       </td>
@@ -794,8 +794,8 @@ function RankList(props: {
 
   if (items.length === 0) return <p className="text-muted">{t("budget.rank.empty")}</p>;
   return (
-    <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
-      <h2 className="sr-only">{t("lavoro.cabina.ranking")}</h2>
+    <section aria-label={t("work.cabina.ranking")} className="flex flex-col gap-1">
+      <h2 className="sr-only">{t("work.cabina.ranking")}</h2>
       {/* L'avviso è fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse. */}
       {refused && (
         <div
@@ -805,7 +805,7 @@ function RankList(props: {
         >
           <span>{refused}</span>
           <button type="button" className="underline" onClick={() => setRefused(null)}>
-            {t("aperti.c.drag.dismiss")}
+            {t("controlRoom.drag.dismiss")}
           </button>
         </div>
       )}
@@ -839,10 +839,10 @@ function RankList(props: {
                 {t("budget.rank.col.cumulative")}
               </th>
               <th scope="col" className="w-px whitespace-nowrap hidden px-2 lg:table-cell">
-                {t("lavoro.cabina.col.dates")}
+                {t("work.cabina.col.dates")}
               </th>
               <th scope="col" className="w-12 pl-2">
-                <span className="sr-only">{t("lavoro.cabina.col.load")}</span>
+                <span className="sr-only">{t("work.cabina.col.load")}</span>
               </th>
             </tr>
           </thead>
@@ -861,16 +861,18 @@ function RankList(props: {
               // Il motivo delle frecce spente: lo dicono il title e il nome accessibile.
               const upOff = i + 1 <= lo;
               const downOff = i + 1 >= hi;
-              const upWhy = upOff ? t(lo > 1 ? "accordatura3.c.row.plainUp" : "accordatura3.c.row.firstUp") : undefined;
+              const upWhy = upOff
+                ? t(lo > 1 ? "controlRoom.rowDetail.plainUp" : "controlRoom.rowDetail.firstUp")
+                : undefined;
               const downWhy = downOff
                 ? t(
                     props.mandatoryFirst && it.is_mandatory && hi < items.length
-                      ? "accordatura3.c.row.mandatoryDown"
-                      : "accordatura3.c.row.plainDown",
+                      ? "controlRoom.rowDetail.mandatoryDown"
+                      : "controlRoom.rowDetail.plainDown",
                   )
                 : undefined;
-              const upLabel = t("accordatura2.b.row.up", { key: it.key, n: i + 1 });
-              const downLabel = t("accordatura2.b.row.down", { key: it.key, n: i + 1 });
+              const upLabel = t("controlRoom.row.up", { key: it.key, n: i + 1 });
+              const downLabel = t("controlRoom.row.down", { key: it.key, n: i + 1 });
               return (
                 <Fragment key={it.id}>
                   {i === cut && cutRow(`cut-${i}`)}
@@ -901,7 +903,7 @@ function RankList(props: {
                             data-drag-handle
                             draggable
                             aria-hidden="true"
-                            title={t("aperti.c.drag.handle", { key: it.key, n: i + 1 })}
+                            title={t("controlRoom.drag.handle", { key: it.key, n: i + 1 })}
                             className="hidden h-8 w-4 shrink-0 cursor-grab items-center justify-center text-[14px] leading-none text-muted opacity-0 select-none group-focus-within/riga:opacity-100 group-hover/riga:opacity-100 hover:text-fg active:cursor-grabbing md:flex pointer-coarse:opacity-100"
                             onPointerDown={() => setRefused(null)}
                             onDragStart={(e) => {
@@ -981,13 +983,13 @@ function RankList(props: {
                               </span>
                             ))}
                           <span data-why className="text-muted">
-                            {t(`lavoro.cabina.why.${why.k}` as Key, why.params)}
+                            {t(`work.cabina.why.${why.k}` as Key, why.params)}
                           </span>
                           {/* lo sponsor che manca si vede anche quando c'è l'unità, e porta dove si assegna. */}
                           <span className="text-muted">
                             <span aria-hidden="true">· </span>
                             {row?.sponsor ? (
-                              t("lavoro.cabina.row.sponsor", { name: row.sponsor })
+                              t("work.cabina.row.sponsor", { name: row.sponsor })
                             ) : (
                               <Link
                                 to="/e/$key"
@@ -995,7 +997,7 @@ function RankList(props: {
                                 search={{ scheda: "dettagli" }}
                                 className="font-semibold text-flag underline"
                               >
-                                {t("lavoro.cabina.row.noSponsor")}
+                                {t("work.cabina.row.noSponsor")}
                               </Link>
                             )}
                             {row?.unit && ` · ${row.unit}`}
@@ -1009,7 +1011,7 @@ function RankList(props: {
                               search={{ scheda: RISK_TAB[r] ?? "dettagli" }}
                               className="pillola pillola-flag no-underline hover:underline max-md:min-h-9"
                             >
-                              {t(`lavoro.cabina.risk.${r}`)}
+                              {t(`work.cabina.risk.${r}`)}
                             </Link>
                           ))}
                         </span>
@@ -1061,8 +1063,8 @@ function RankList(props: {
                         <button
                           type="button"
                           data-overload
-                          aria-label={t("lavoro.cabina.row.overload", { team: over.name, pct: pct(over.peak) })}
-                          title={t("lavoro.cabina.row.overload", { team: over.name, pct: pct(over.peak) })}
+                          aria-label={t("work.cabina.row.overload", { team: over.name, pct: pct(over.peak) })}
+                          title={t("work.cabina.row.overload", { team: over.name, pct: pct(over.peak) })}
                           className="touch-44 flex items-center justify-center text-danger"
                           onClick={() => props.onTeam(over.id)}
                         >
@@ -1086,7 +1088,7 @@ function RankList(props: {
           data-testid="graduatoria-tutte"
           onClick={() => setTutte((v) => !v)}
         >
-          {tutte ? t("lavoro.cabina.rank.less") : t("lavoro.cabina.rank.all", { count: items.length })}
+          {tutte ? t("work.cabina.rank.less") : t("work.cabina.rank.all", { count: items.length })}
         </button>
       )}
       <p className="sr-only" aria-live="polite">
@@ -1113,10 +1115,10 @@ function CapacityPanel(props: {
   const focus = sorted.find((s) => s.id === props.team) ?? null;
   const oltre = sorted.filter((s) => s.overloaded);
   return (
-    <section aria-label={t("lavoro.cabina.capacity")} className="flex flex-col">
+    <section aria-label={t("work.cabina.capacity")} className="flex flex-col">
       <Gruppo
         id="portafoglio-capacita"
-        title={t("lavoro.cabina.capacity")}
+        title={t("work.cabina.capacity")}
         apriOra={focus?.id}
         riepilogo={
           oltre.length > 0 ? (
@@ -1124,11 +1126,11 @@ function CapacityPanel(props: {
               {oltre.map((s) => `${s.name} ${pct(s.peak)}`).join(" · ")}
             </span>
           ) : (
-            t("lavoro.cabina.withinCapacity")
+            t("work.cabina.withinCapacity")
           )
         }
       >
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.cabina.capacityHelp")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.cabina.capacityHelp")}</p>
         <ul className="m-0 flex list-none flex-col p-0">
           {sorted.map((s) => (
             <li key={s.id} className="border-b border-hair/60">
@@ -1156,8 +1158,8 @@ function CapacityPanel(props: {
                 </span>
                 <span className="hidden w-40 shrink-0 text-[12px] text-muted sm:block">
                   {s.overloaded
-                    ? t("lavoro.cabina.overWeeks", { count: s.over.length })
-                    : t("lavoro.cabina.withinCapacity")}
+                    ? t("work.cabina.overWeeks", { count: s.over.length })
+                    : t("work.cabina.withinCapacity")}
                 </span>
               </button>
             </li>
@@ -1196,17 +1198,17 @@ function WhoOccupies(props: {
     <div
       id="cabina-chi-occupa"
       role="region"
-      aria-label={t("lavoro.cabina.who", { team: stat.name })}
+      aria-label={t("work.cabina.who", { team: stat.name })}
       className="flex flex-col gap-2 border-l-2 border-accent pl-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="m-0 text-[15px] font-semibold">{t("lavoro.cabina.who", { team: stat.name })}</h3>
+        <h3 className="m-0 text-[15px] font-semibold">{t("work.cabina.who", { team: stat.name })}</h3>
         <button type="button" className="btn touch-44" onClick={props.onClose}>
           {t("common.close")}
         </button>
       </div>
       {occ.length === 0 ? (
-        <p className="m-0 text-muted">{t("lavoro.cabina.whoNone")}</p>
+        <p className="m-0 text-muted">{t("work.cabina.whoNone")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {occ.map((o) => (
@@ -1217,9 +1219,9 @@ function WhoOccupies(props: {
               <span className="font-mono text-accent">{o.item.key}</span>
               <span className="min-w-0 flex-1">{o.item.title}</span>
               <span className="font-mono text-[12px] text-muted tabular">
-                {t("lavoro.cabina.days", { days: fmtNumber(o.days, { maximumFractionDigits: 1 }) })}
+                {t("work.cabina.days", { days: fmtNumber(o.days, { maximumFractionDigits: 1 }) })}
                 {o.overDays > 0
-                  ? ` · ${t("lavoro.cabina.daysOver", { days: fmtNumber(o.overDays, { maximumFractionDigits: 1 }) })}`
+                  ? ` · ${t("work.cabina.daysOver", { days: fmtNumber(o.overDays, { maximumFractionDigits: 1 }) })}`
                   : ""}
               </span>
             </li>
@@ -1230,26 +1232,26 @@ function WhoOccupies(props: {
         <div className="flex flex-wrap items-center gap-3">
           <p className="m-0" data-suggestion>
             {sug.after
-              ? t(sug.frees ? "lavoro.cabina.suggest.after" : "lavoro.cabina.suggest.afterPartial", {
+              ? t(sug.frees ? "work.cabina.suggest.after" : "work.cabina.suggest.afterPartial", {
                   key: sug.item.key,
                   after: sug.after.key,
                   team: stat.name,
                 })
-              : t(sug.frees ? "lavoro.cabina.suggest.end" : "lavoro.cabina.suggest.endPartial", {
+              : t(sug.frees ? "work.cabina.suggest.end" : "work.cabina.suggest.endPartial", {
                   key: sug.item.key,
                   team: stat.name,
                 })}
           </p>
           {sug.item.can_move ? (
             <button type="button" className="btn btn-primary touch-44" onClick={() => props.onMove(sug.item, sug.to)}>
-              {t("lavoro.cabina.suggest.apply")}
+              {t("work.cabina.suggest.apply")}
             </button>
           ) : (
-            <span className="text-[12px] text-muted">{t("lavoro.cabina.suggest.cannot")}</span>
+            <span className="text-[12px] text-muted">{t("work.cabina.suggest.cannot")}</span>
           )}
         </div>
       ) : (
-        stat.overloaded && <p className="m-0 text-muted">{t("lavoro.cabina.suggest.none")}</p>
+        stat.overloaded && <p className="m-0 text-muted">{t("work.cabina.suggest.none")}</p>
       )}
     </div>
   );
@@ -1287,7 +1289,7 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
   });
   const list = cab.scenarios;
   const resolve = (id: string): { label: string; cut: number; budget: number | null; ev: CutEval } | null => {
-    if (id === CURRENT) return { label: t("lavoro.cabina.sc.current"), cut: ev.cut, budget, ev };
+    if (id === CURRENT) return { label: t("work.cabina.sc.current"), cut: ev.cut, budget, ev };
     const s = list.find((x) => x.id === id);
     return s
       ? { label: s.name, cut: s.cut, budget: s.budget_cents, ev: evalCut(cab, items, s.cut, s.budget_cents) }
@@ -1296,12 +1298,12 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
   const A = resolve(a);
   const B = resolve(b);
   const options = [
-    { value: CURRENT, label: t("lavoro.cabina.sc.current") },
+    { value: CURRENT, label: t("work.cabina.sc.current") },
     ...list.map((s: PortfolioScenario) => ({ value: s.id, label: s.name })),
   ];
   return (
-    <section aria-label={t("lavoro.cabina.scenarios")} className="flex flex-col">
-      <Gruppo id="portafoglio-scenari" title={t("lavoro.cabina.scenarios")} count={list.length || undefined}>
+    <section aria-label={t("work.cabina.scenarios")} className="flex flex-col">
+      <Gruppo id="portafoglio-scenari" title={t("work.cabina.scenarios")} count={list.length || undefined}>
         {cab.ranking.can_admin && (
           <form
             className="flex flex-wrap items-end gap-2"
@@ -1310,28 +1312,28 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
               if (name.trim()) save.mutate();
             }}
           >
-            <Field label={t("lavoro.cabina.sc.name")} className="w-64 max-w-full">
+            <Field label={t("work.cabina.sc.name")} className="w-64 max-w-full">
               <input className="field" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <button className="btn btn-primary touch-44" disabled={!name.trim() || save.isPending}>
-              {t("lavoro.cabina.sc.save", { n: ev.cut })}
+              {t("work.cabina.sc.save", { n: ev.cut })}
             </button>
           </form>
         )}
         <ErrorNote error={save.error ?? del.error} />
         {list.length === 0 ? (
-          <p className="m-0 text-muted">{t("lavoro.cabina.sc.empty")}</p>
+          <p className="m-0 text-muted">{t("work.cabina.sc.empty")}</p>
         ) : (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {list.map((s) => (
               <li key={s.id} className="flex items-center gap-1 border border-hair pl-2 text-[12.5px]">
                 <span className="font-medium">{s.name}</span>
-                <span className="font-mono text-muted">{t("lavoro.cabina.sc.cut", { n: s.cut })}</span>
+                <span className="font-mono text-muted">{t("work.cabina.sc.cut", { n: s.cut })}</span>
                 {cab.ranking.can_admin && (
                   <button
                     type="button"
                     className="touch-44 text-muted hover:text-danger"
-                    aria-label={t("lavoro.cabina.sc.delete", { name: s.name })}
+                    aria-label={t("work.cabina.sc.delete", { name: s.name })}
                     onClick={() => del.mutate(s.id)}
                   >
                     ×
@@ -1344,11 +1346,11 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
         {list.length > 0 && (
           <>
             <div className="flex flex-wrap items-end gap-4">
-              <Field label={t("lavoro.cabina.sc.a")} className="w-56 max-w-full">
+              <Field label={t("work.cabina.sc.a")} className="w-56 max-w-full">
                 <OptionSelect value={a} onChange={(v) => setA(v || CURRENT)} options={options} />
               </Field>
-              <Field label={t("lavoro.cabina.sc.b")} className="w-56 max-w-full">
-                <OptionSelect value={b} onChange={setB} noneLabel={t("lavoro.cabina.sc.pick")} options={options} />
+              <Field label={t("work.cabina.sc.b")} className="w-56 max-w-full">
+                <OptionSelect value={b} onChange={setB} noneLabel={t("work.cabina.sc.pick")} options={options} />
               </Field>
             </div>
             {A && B && <Compare A={A} B={B} total={items.length} />}
@@ -1365,38 +1367,38 @@ function Compare({ A, B, total }: { A: Side; B: Side; total: number }) {
   const t = useT();
   const teams = (s: Side) =>
     s.ev.overloaded.length === 0
-      ? t("lavoro.cabina.stat.none")
+      ? t("work.cabina.stat.none")
       : s.ev.overloaded.map((x) => `${x.name} ${pct(x.peak)}`).join(", ");
   const inA = new Set(A.ev.inside.map((i) => i.key));
   const inB = new Set(B.ev.inside.map((i) => i.key));
   const onlyA = A.ev.inside.filter((i) => !inB.has(i.key)).map((i) => i.key);
   const onlyB = B.ev.inside.filter((i) => !inA.has(i.key)).map((i) => i.key);
   const rows: [string, string, string, boolean?][] = [
-    [t("lavoro.cabina.cmp.cut"), t("lavoro.cabina.cutAfter", { n: A.cut }), t("lavoro.cabina.cutAfter", { n: B.cut })],
-    [t("lavoro.cabina.budget"), A.budget != null ? euro(A.budget) : "—", B.budget != null ? euro(B.budget) : "—"],
-    [t("lavoro.cabina.stat.committed"), euro(A.ev.committed), euro(B.ev.committed)],
+    [t("work.cabina.cmp.cut"), t("work.cabina.cutAfter", { n: A.cut }), t("work.cabina.cutAfter", { n: B.cut })],
+    [t("work.cabina.budget"), A.budget != null ? euro(A.budget) : "—", B.budget != null ? euro(B.budget) : "—"],
+    [t("work.cabina.stat.committed"), euro(A.ev.committed), euro(B.ev.committed)],
     [
-      t("lavoro.cabina.stat.residual"),
+      t("work.cabina.stat.residual"),
       A.ev.residual != null ? euro(A.ev.residual) : "—",
       B.ev.residual != null ? euro(B.ev.residual) : "—",
     ],
     [
-      t("lavoro.cabina.cmp.inside"),
-      t("lavoro.cabina.stat.insideOf", { n: A.ev.insideCount, total }),
-      t("lavoro.cabina.stat.insideOf", { n: B.ev.insideCount, total }),
+      t("work.cabina.cmp.inside"),
+      t("work.cabina.stat.insideOf", { n: A.ev.insideCount, total }),
+      t("work.cabina.stat.insideOf", { n: B.ev.insideCount, total }),
     ],
-    [t("lavoro.cabina.cmp.outside"), String(A.ev.outside.length), String(B.ev.outside.length)],
-    [t("lavoro.cabina.stat.overloaded"), teams(A), teams(B)],
-    [t("lavoro.cabina.stat.end"), A.ev.end ? date(A.ev.end) : "—", B.ev.end ? date(B.ev.end) : "—"],
+    [t("work.cabina.cmp.outside"), String(A.ev.outside.length), String(B.ev.outside.length)],
+    [t("work.cabina.stat.overloaded"), teams(A), teams(B)],
+    [t("work.cabina.stat.end"), A.ev.end ? date(A.ev.end) : "—", B.ev.end ? date(B.ev.end) : "—"],
   ];
   return (
     <div className="overflow-x-auto" data-cabina-compare>
       <table className="w-full border-collapse tabular">
-        <caption className="sr-only">{t("lavoro.cabina.cmp.caption")}</caption>
+        <caption className="sr-only">{t("work.cabina.cmp.caption")}</caption>
         <thead>
           <tr className="label h-9 text-left">
             <th scope="col" className="pr-3">
-              <span className="sr-only">{t("lavoro.cabina.cmp.metric")}</span>
+              <span className="sr-only">{t("work.cabina.cmp.metric")}</span>
             </th>
             <th scope="col" className="px-3">
               {A.label}
@@ -1418,13 +1420,13 @@ function Compare({ A, B, total }: { A: Side; B: Side; total: number }) {
           ))}
           <tr className="border-b border-hair align-top">
             <th scope="row" className="py-1.5 pr-3 text-left text-[12.5px] font-normal text-muted">
-              {t("lavoro.cabina.cmp.diff")}
+              {t("work.cabina.cmp.diff")}
             </th>
             <td className="px-3 py-1.5 font-mono text-[12.5px]">
-              {onlyA.length ? t("lavoro.cabina.cmp.onlyHere", { keys: onlyA.join(", ") }) : "—"}
+              {onlyA.length ? t("work.cabina.cmp.onlyHere", { keys: onlyA.join(", ") }) : "—"}
             </td>
             <td className="px-3 py-1.5 font-mono text-[12.5px]">
-              {onlyB.length ? t("lavoro.cabina.cmp.onlyHere", { keys: onlyB.join(", ") }) : "—"}
+              {onlyB.length ? t("work.cabina.cmp.onlyHere", { keys: onlyB.join(", ") }) : "—"}
             </td>
           </tr>
         </tbody>

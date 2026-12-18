@@ -29,14 +29,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("demand", "requests");
     },
     get title() {
-      return tr("altro.views.list.richieste.title");
+      return tr("views.list.richieste.title");
     },
     baseQuery: "tipo: business_request stato: aperta", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "business_request",
     modes: ["tabella", "lista"],
     defaultCols: ["key", "title", "unit", "sponsor", "estimate", "deadline", "score", "stage", "assignee"],
     get emptyText() {
-      return tr("altro.views.list.richieste.empty");
+      return tr("views.list.richieste.empty");
     },
     href: "/richieste",
   },
@@ -46,14 +46,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("architecture", "impacts");
     },
     get title() {
-      return tr("altro.views.list.impatti.title");
+      return tr("views.list.impatti.title");
     },
     baseQuery: "tipo: impact ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "impact",
     modes: ["tabella"],
     defaultCols: ["key", "title", "state", "assignee", "updated"],
     get emptyText() {
-      return tr("altro.views.list.impatti.empty");
+      return tr("views.list.impatti.empty");
     },
     href: "/elenco/impatti",
   },
@@ -63,7 +63,7 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("architecture", "applications");
     },
     get title() {
-      return tr("altro.views.list.applicazioni.title");
+      return tr("views.list.applicazioni.title");
     },
     baseQuery: "tipo: application ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni.
@@ -71,7 +71,7 @@ export const LISTS: Record<string, ListConfig> = {
     modes: ["tabella"],
     defaultCols: ["key", "title", "app_code", "app_team", "app_criticality", "state", "updated"],
     get emptyText() {
-      return tr("altro.views.list.applicazioni.empty");
+      return tr("views.list.applicazioni.empty");
     },
     href: "/elenco/applicazioni",
   },
@@ -81,14 +81,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("architecture", "assets");
     },
     get title() {
-      return tr("altro.views.list.asset.title");
+      return tr("views.list.asset.title");
     },
     baseQuery: "tipo: logical_asset ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "logical_asset",
     modes: ["tabella"],
     defaultCols: ["key", "title", "state", "updated"],
     get emptyText() {
-      return tr("altro.views.list.asset.empty");
+      return tr("views.list.asset.empty");
     },
     href: "/elenco/asset",
   },
@@ -98,14 +98,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("governance", "risks");
     },
     get title() {
-      return tr("altro.views.list.rischi.title");
+      return tr("views.list.rischi.title");
     },
     baseQuery: "tipo: risk ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "risk",
     modes: ["tabella"],
     defaultCols: cols,
     get emptyText() {
-      return tr("altro.views.list.rischi.empty");
+      return tr("views.list.rischi.empty");
     },
     href: "/elenco/rischi",
   },
@@ -115,14 +115,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("governance", "incidents");
     },
     get title() {
-      return tr("altro.views.list.incidenti.title");
+      return tr("views.list.incidenti.title");
     },
     baseQuery: "tipo: incident ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "incident",
     modes: ["tabella"],
     defaultCols: cols,
     get emptyText() {
-      return tr("altro.views.list.incidenti.empty");
+      return tr("views.list.incidenti.empty");
     },
     href: "/elenco/incidenti",
   },
@@ -132,14 +132,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("governance", "compliance");
     },
     get title() {
-      return tr("altro.views.list.controlli.title");
+      return tr("views.list.controlli.title");
     },
     baseQuery: "tipo: control ordina per: chiave asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "control",
     modes: ["tabella"],
     defaultCols: cols,
     get emptyText() {
-      return tr("altro.views.list.controlli.empty");
+      return tr("views.list.controlli.empty");
     },
     href: "/elenco/controlli",
   },
@@ -149,14 +149,14 @@ export const LISTS: Record<string, ListConfig> = {
       return crumbs("governance", "documents");
     },
     get title() {
-      return tr("altro.views.list.documenti.title");
+      return tr("views.list.documenti.title");
     },
     baseQuery: "tipo: page ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "page",
     modes: ["tabella"],
     defaultCols: cols,
     get emptyText() {
-      return tr("altro.views.list.documenti.empty");
+      return tr("views.list.documenti.empty");
     },
     href: "/elenco/documenti",
   },

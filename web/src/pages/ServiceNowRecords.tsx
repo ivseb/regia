@@ -21,7 +21,7 @@ export function SNLink({ href, children }: { href: string; children: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      title={t("altro.servicenow.rec.openInSN")}
+      title={t("servicenow.rec.openInSN")}
     >
       {children}
     </a>
@@ -39,10 +39,10 @@ function RefLink({ r }: { r: SNRef }) {
 /** Lo stato dell'incidente per le metriche DORA. */
 export function DoraTag({ x }: { x: SNIncident }) {
   const t = useT();
-  if (x.regia_incident) return <Tag tone="ok">{t("altro.servicenow.dora.viaRegia")}</Tag>;
-  if (x.dora_status === "excluded") return <Tag>{t("altro.servicenow.dora.excluded")}</Tag>;
-  if (x.counts) return <Tag tone="ok">{t("altro.servicenow.dora.counted")}</Tag>;
-  return <Tag tone="flag">{t("altro.servicenow.dora.pending")}</Tag>;
+  if (x.regia_incident) return <Tag tone="ok">{t("servicenow.dora.viaRegia")}</Tag>;
+  if (x.dora_status === "excluded") return <Tag>{t("servicenow.dora.excluded")}</Tag>;
+  if (x.counts) return <Tag tone="ok">{t("servicenow.dora.counted")}</Tag>;
+  return <Tag tone="flag">{t("servicenow.dora.pending")}</Tag>;
 }
 
 export function SNIncidentRow({
@@ -59,28 +59,28 @@ export function SNIncidentRow({
     <li className={`flex min-w-0 flex-col gap-1 ${bare ? "" : "border-b border-hair py-2.5"}`}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <SNLink href={x.url}>{x.number}</SNLink>
-        <Tag tone={x.priority <= 1 ? "danger" : "flag"}>{t("altro.servicenow.rec.priority", { n: x.priority })}</Tag>
+        <Tag tone={x.priority <= 1 ? "danger" : "flag"}>{t("servicenow.rec.priority", { n: x.priority })}</Tag>
         {x.state_label && <Tag tone="fg">{x.state_label}</Tag>}
         <DoraTag x={x} />
         <span className="ml-auto text-[12px] text-muted tabular">{dateTime(x.opened_at)}</span>
       </div>
       {x.short_description && <span className="break-words">{x.short_description}</span>}
       <span className="flex flex-wrap gap-x-2 text-[12px] text-muted">
-        {x.service && <span className="break-words">{t("altro.servicenow.rec.service", { name: x.service })}</span>}
+        {x.service && <span className="break-words">{t("servicenow.rec.service", { name: x.service })}</span>}
         {showApp && x.application && (
           <span>
-            <Trans k="altro.servicenow.rec.application" slots={{ app: <RefLink r={x.application} /> }} />
+            <Trans k="servicenow.rec.application" slots={{ app: <RefLink r={x.application} /> }} />
           </span>
         )}
         {x.resolved_at ? (
-          <span>{t("altro.servicenow.rec.resolved", { date: dateTime(x.resolved_at) })}</span>
+          <span>{t("servicenow.rec.resolved", { date: dateTime(x.resolved_at) })}</span>
         ) : (
-          <span className="text-danger">{t("altro.servicenow.rec.open")}</span>
+          <span className="text-danger">{t("servicenow.rec.open")}</span>
         )}
         {x.regia_incident && (
           <span>
             <Trans
-              k="altro.servicenow.rec.regiaIncident"
+              k="servicenow.rec.regiaIncident"
               slots={{
                 link: (
                   <Link to="/e/$key" params={{ key: x.regia_incident.key }} className="font-mono">
@@ -110,29 +110,27 @@ export function SNChangeRow({ x, showApp = true }: { x: SNChange; showApp?: bool
     <li className="flex min-w-0 flex-col gap-1 border-b border-hair py-2.5">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <SNLink href={x.url}>{x.number}</SNLink>
-        <Tag tone={approvalTone(x.approval)}>
-          {x.approval_label || x.approval || t("altro.servicenow.rec.noApproval")}
-        </Tag>
+        <Tag tone={approvalTone(x.approval)}>{x.approval_label || x.approval || t("servicenow.rec.noApproval")}</Tag>
         {x.state_label && <Tag tone="fg">{x.state_label}</Tag>}
         {x.type && <span className="text-[12px] text-muted">{x.type}</span>}
         {start && (
           <span className="ml-auto text-[12px] text-muted tabular">
-            {end ? t("altro.servicenow.rec.window", { from: dateTime(start), to: dateTime(end) }) : dateTime(start)}
+            {end ? t("servicenow.rec.window", { from: dateTime(start), to: dateTime(end) }) : dateTime(start)}
           </span>
         )}
       </div>
       {x.short_description && <span className="break-words">{x.short_description}</span>}
       <span className="flex flex-wrap gap-x-2 text-[12px] text-muted">
-        {x.service && <span className="break-words">{t("altro.servicenow.rec.service", { name: x.service })}</span>}
+        {x.service && <span className="break-words">{t("servicenow.rec.service", { name: x.service })}</span>}
         {showApp && x.application && (
           <span>
-            <Trans k="altro.servicenow.rec.application" slots={{ app: <RefLink r={x.application} /> }} />
+            <Trans k="servicenow.rec.application" slots={{ app: <RefLink r={x.application} /> }} />
           </span>
         )}
         {x.regia_change && (
           <span>
             <Trans
-              k="altro.servicenow.rec.regiaChange"
+              k="servicenow.rec.regiaChange"
               slots={{ number: <span className="font-mono">{x.regia_change}</span> }}
             />
           </span>
@@ -140,7 +138,7 @@ export function SNChangeRow({ x, showApp = true }: { x: SNChange; showApp?: bool
         {x.request && (
           <span>
             <Trans
-              k="altro.servicenow.rec.request"
+              k="servicenow.rec.request"
               slots={{
                 link: (
                   <Link to="/e/$key" params={{ key: x.request.key || x.request.id }}>
@@ -176,12 +174,12 @@ export function ServiceNowAppSection({ applicationId }: { applicationId: string 
   const changes = chg.data?.items ?? [];
   if (incidents.length === 0 && changes.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={t("altro.servicenow.app.title")}>
-      <SectionTitle>{t("altro.servicenow.app.title")}</SectionTitle>
-      <p className="m-0 max-w-[720px] text-[12.5px] text-muted">{t("altro.servicenow.app.note")}</p>
+    <section className="flex min-w-0 flex-col gap-3" aria-label={t("servicenow.app.title")}>
+      <SectionTitle>{t("servicenow.app.title")}</SectionTitle>
+      <p className="m-0 max-w-[720px] text-[12.5px] text-muted">{t("servicenow.app.note")}</p>
       {incidents.length > 0 && (
         <div className="flex min-w-0 flex-col gap-1">
-          <h4 className="label m-0">{t("altro.servicenow.app.incidents")}</h4>
+          <h4 className="label m-0">{t("servicenow.app.incidents")}</h4>
           <ul className="m-0 flex list-none flex-col p-0">
             {incidents.map((x) => (
               <SNIncidentRow key={x.id} x={x} showApp={false} />
@@ -191,7 +189,7 @@ export function ServiceNowAppSection({ applicationId }: { applicationId: string 
       )}
       {changes.length > 0 && (
         <div className="flex min-w-0 flex-col gap-1">
-          <h4 className="label m-0">{t("altro.servicenow.app.changes")}</h4>
+          <h4 className="label m-0">{t("servicenow.app.changes")}</h4>
           <ul className="m-0 flex list-none flex-col p-0">
             {changes.map((x) => (
               <SNChangeRow key={x.id} x={x} showApp={false} />
@@ -257,14 +255,14 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
   const excluded = excl.data?.items ?? [];
   if (items.length === 0 && excluded.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={t("altro.servicenow.prop.title")}>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={t("servicenow.prop.title")}>
       {items.length > 0 && (
         <>
           <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
-            {t("altro.servicenow.prop.title")}
+            {t("servicenow.prop.title")}
           </SectionTitle>
-          <p className="m-0 max-w-3xl text-[13px] text-muted">{t("altro.servicenow.prop.intro")}</p>
-          <p className="m-0 max-w-3xl border-l-2 border-flag pl-3 text-[13px]">{t("altro.servicenow.prop.classify")}</p>
+          <p className="m-0 max-w-3xl text-[13px] text-muted">{t("servicenow.prop.intro")}</p>
+          <p className="m-0 max-w-3xl border-l-2 border-flag pl-3 text-[13px]">{t("servicenow.prop.classify")}</p>
         </>
       )}
       <MutError errors={[open.error, decide.error, link.error]} />
@@ -281,7 +279,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 disabled={busy === x.id}
                 onClick={() => open.mutate(x.id)}
               >
-                {t("altro.servicenow.prop.create")}
+                {t("servicenow.prop.create")}
               </button>
               <button
                 type="button"
@@ -294,7 +292,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 }}
                 data-testid="collega-incidente-apri"
               >
-                {t("gestibile.sn.collega")}
+                {t("manageable.sn.collega")}
               </button>
               {x.dora_status !== "counted" ? (
                 <button
@@ -303,7 +301,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                   disabled={busy === x.id}
                   onClick={() => decide.mutate({ id: x.id, status: "counted" })}
                 >
-                  {t("altro.servicenow.prop.count")}
+                  {t("servicenow.prop.count")}
                 </button>
               ) : (
                 <button
@@ -312,7 +310,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                   disabled={busy === x.id}
                   onClick={() => decide.mutate({ id: x.id, status: "pending" })}
                 >
-                  {t("altro.servicenow.prop.undo")}
+                  {t("servicenow.prop.undo")}
                 </button>
               )}
               <button
@@ -321,7 +319,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 disabled={busy === x.id}
                 onClick={() => decide.mutate({ id: x.id, status: "excluded" })}
               >
-                {t("altro.servicenow.prop.exclude")}
+                {t("servicenow.prop.exclude")}
               </button>
             </div>
             {linking === x.id && (
@@ -333,22 +331,22 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 }}
                 data-testid="collega-incidente"
               >
-                <p className="m-0 text-[12.5px] text-muted">{t("gestibile.sn.collega_testo")}</p>
+                <p className="m-0 text-[12.5px] text-muted">{t("manageable.sn.collega_testo")}</p>
                 <EntitySelect
                   kind="element"
                   types={["incident"]}
                   memory="sn-incidente"
                   value={target}
                   onChange={setTarget}
-                  placeholder={t("gestibile.sn.cerca")}
-                  aria-label={t("gestibile.sn.collega")}
+                  placeholder={t("manageable.sn.cerca")}
+                  aria-label={t("manageable.sn.collega")}
                 />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-primary touch-44" disabled={!target || busy === x.id}>
-                    {t("gestibile.sn.collega_si")}
+                    {t("manageable.sn.collega_si")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setLinking(null)}>
-                    {t("gestibile.annulla")}
+                    {t("manageable.annulla")}
                   </button>
                 </div>
               </form>
@@ -364,7 +362,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
             className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline"
             onClick={() => setShowExcluded(!showExcluded)}
           >
-            {t("gestibile.sn.non_rilevanti", { count: excluded.length })}
+            {t("manageable.sn.non_rilevanti", { count: excluded.length })}
           </button>
           {showExcluded && (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -380,7 +378,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                       disabled={busy === x.id}
                       onClick={() => decide.mutate({ id: x.id, status: "pending" })}
                     >
-                      {t("gestibile.sn.rimetti")}
+                      {t("manageable.sn.rimetti")}
                     </button>
                   </div>
                 </li>

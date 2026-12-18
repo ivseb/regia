@@ -57,16 +57,16 @@ export function ScoringPanel({
         <SectionTitle
           aside={
             <span className="font-mono text-[12px] text-muted tabular">
-              {t("configurazione.qEditor.scoring.withScore", { count: table.length })}
+              {t("settings.qEditor.scoring.withScore", { count: table.length })}
             </span>
           }
         >
-          {t("configurazione.qScoring.punteggioDelleRisposte")}
+          {t("settings.qScoring.punteggioDelleRisposte")}
         </SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qScoring.ogniRispostaPuoDare")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.ogniRispostaPuoDare")}</p>
         {table.length === 0 ? (
           <p className="m-0 border border-dashed border-hair p-4 text-[13px] text-muted">
-            {t("configurazione.qScoring.nessunaDomandaHaUn")}
+            {t("settings.qScoring.nessunaDomandaHaUn")}
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
@@ -83,13 +83,13 @@ export function ScoringPanel({
                   {r.label}
                 </button>
                 <label className="flex items-center gap-1 text-[12px] text-muted">
-                  {t("configurazione.qScoring.peso")}
+                  {t("settings.qScoring.peso")}
                   <input
                     type="number"
                     min={0}
                     max={100}
                     step="any"
-                    aria-label={t("configurazione.qEditor.scoring.weightOf", { label: r.label })}
+                    aria-label={t("settings.qEditor.scoring.weightOf", { label: r.label })}
                     className="field w-14 px-1.5 py-1 tabular"
                     value={r.weight}
                     onChange={(e) =>
@@ -113,7 +113,7 @@ export function ScoringPanel({
         )}
         {unscored.length > 0 && table.length > 0 && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("configurazione.qEditor.scoring.withoutScore", {
+            {t("settings.qEditor.scoring.withoutScore", {
               list: unscored.map((q) => q.label || q.key).join(", "),
             })}
           </p>
@@ -121,16 +121,16 @@ export function ScoringPanel({
       </section>
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("configurazione.qScoring.esitoPropostoDalPunteggio")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qScoring.daUnaCertaPercentuale")}</p>
+        <SectionTitle>{t("settings.qScoring.esitoPropostoDalPunteggio")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.daUnaCertaPercentuale")}</p>
         <Notes items={problems.filter((p) => p.path.startsWith("scoring"))} />
         <div
           className="relative flex h-6 w-full overflow-hidden border border-hair"
           role="img"
-          aria-label={t("configurazione.qScoring.fasceDelPunteggioDa")}
+          aria-label={t("settings.qScoring.fasceDelPunteggioDa")}
         >
           {sorted.length === 0 && (
-            <span className="m-auto text-[12px] text-muted">{t("configurazione.qScoring.nessunaSoglia")}</span>
+            <span className="m-auto text-[12px] text-muted">{t("settings.qScoring.nessunaSoglia")}</span>
           )}
           {sorted.map((t, k) => {
             const from = Math.max(0, Math.min(100, t.min));
@@ -140,7 +140,7 @@ export function ScoringPanel({
                 key={t.i}
                 className={`${band(pol(t.outcome))} absolute inset-y-0 opacity-80`}
                 style={{ left: `${from}%`, width: `${Math.max(0, to - from)}%` }}
-                title={tr("configurazione.qEditor.scoring.fromPercent", { min: t.min })}
+                title={tr("settings.qEditor.scoring.fromPercent", { min: t.min })}
               />
             );
           })}
@@ -159,21 +159,21 @@ export function ScoringPanel({
                 min={0}
                 max={100}
                 step="any"
-                aria-label={tr("configurazione.qScoring.percentualeMinima")}
+                aria-label={tr("settings.qScoring.percentualeMinima")}
                 className="field w-20 py-1.5 tabular"
                 value={t.min}
                 onChange={(e) => setTh((l) => void (l[t.i].min = Number(e.target.value)), `m${t.i}`)}
               />
-              <span className="text-muted">{tr("configurazione.qScoring.propone")}</span>
+              <span className="text-muted">{tr("settings.qScoring.propone")}</span>
               <Select
-                aria-label={tr("configurazione.qScoring.esitoProposto")}
+                aria-label={tr("settings.qScoring.esitoProposto")}
                 className="field w-auto min-w-0 flex-1 py-1.5"
                 value={t.outcome}
                 onChange={(e) => setTh((l) => void (l[t.i].outcome = e.target.value))}
               >
                 {!outcomes.some((o) => o.key === t.outcome) && (
                   <option value={t.outcome}>
-                    {tr("configurazione.qEditor.scoring.undefinedOutcome", { key: t.outcome })}
+                    {tr("settings.qEditor.scoring.undefinedOutcome", { key: t.outcome })}
                   </option>
                 )}
                 {outcomes.map((o) => (
@@ -185,7 +185,7 @@ export function ScoringPanel({
               <button
                 type="button"
                 className="btn px-2 py-1 hover:text-danger"
-                aria-label={tr("configurazione.qScoring.togliLaSoglia")}
+                aria-label={tr("settings.qScoring.togliLaSoglia")}
                 onClick={() => setTh((l) => void l.splice(t.i, 1))}
               >
                 ×
@@ -207,15 +207,15 @@ export function ScoringPanel({
               )
             }
           >
-            {t("configurazione.qScoring.soglia")}
+            {t("settings.qScoring.soglia")}
           </button>
           {ths.length === 0 && (
             <button type="button" className="btn" onClick={preset}>
-              {t("configurazione.qScoring.soglieTipiche")}
+              {t("settings.qScoring.soglieTipiche")}
             </button>
           )}
         </div>
-        <p className="m-0 text-[12px] text-muted">{t("configurazione.qScoring.gliEsitiSonoQuelli")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("settings.qScoring.gliEsitiSonoQuelli")}</p>
       </section>
     </div>
   );
@@ -245,26 +245,26 @@ export function RulesPanel({
     );
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.qScoring.quandoLeRisposteO")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.quandoLeRisposteO")}</p>
       <ul className="m-0 flex list-none flex-col gap-5 p-0">
         {rules.map((r, i) => (
           <li key={r.key} className="flex flex-col gap-3 border-t-2 border-rule pt-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[12px] text-muted">{r.key}</span>
               <Select
-                aria-label={t("configurazione.qScoring.cheCosaGenera")}
+                aria-label={t("settings.qScoring.cheCosaGenera")}
                 className="field ml-auto w-auto py-1"
                 value={r.kind ?? "prescription"}
                 onChange={(e) => upd(i, (x) => (x.kind = e.target.value as Derivation["kind"]))}
               >
-                <option value="prescription">{t("configurazione.qScoring.prescrizione")}</option>
-                <option value="requirement">{t("configurazione.qScoring.requisito")}</option>
-                <option value="catalog">{t("valutazioni.dossier.catalogo")}</option>
+                <option value="prescription">{t("settings.qScoring.prescrizione")}</option>
+                <option value="requirement">{t("settings.qScoring.requisito")}</option>
+                <option value="catalog">{t("assessments.dossier.catalogo")}</option>
               </Select>
               <button
                 type="button"
                 className="btn px-2 py-1 hover:text-danger"
-                aria-label={t("configurazione.common.togliLaRegola")}
+                aria-label={t("settings.common.togliLaRegola")}
                 onClick={() => change((d) => void d.derivations!.splice(i, 1))}
               >
                 ×
@@ -272,22 +272,22 @@ export function RulesPanel({
             </div>
             <Notes items={problems(`derivations[${i}]`)} />
             <ConditionBuilder
-              label={t("configurazione.vuln.quando")}
-              empty={t("configurazione.processEditor.vaAggiuntaAlmenoUna")}
+              label={t("settings.vuln.quando")}
+              empty={t("settings.processEditor.vaAggiuntaAlmenoUna")}
               value={r.when}
               facts={facts}
               onChange={(v) => upd(i, (x) => (x.when = v), "when")}
             />
             {r.kind === "catalog" && (
               <div className="flex flex-wrap gap-3" data-testid="regola-catalogo">
-                <Field label={t("valutazioni.dossier.catalogo")}>
+                <Field label={t("assessments.dossier.catalogo")}>
                   <input
                     className="field font-mono text-[12.5px]"
                     value={r.catalog ?? ""}
                     onChange={(e) => upd(i, (x) => (x.catalog = e.target.value), "cat")}
                   />
                 </Field>
-                <Field label={t("valutazioni.dossier.baseline")}>
+                <Field label={t("assessments.dossier.baseline")}>
                   <input
                     className="field font-mono text-[12.5px]"
                     value={(r.baselines ?? []).join(", ")}
@@ -304,7 +304,7 @@ export function RulesPanel({
                     }
                   />
                 </Field>
-                <Field label={t("valutazioni.dossier.voci")}>
+                <Field label={t("assessments.dossier.voci")}>
                   <input
                     className="field font-mono text-[12.5px]"
                     value={(r.items ?? []).join(", ")}
@@ -326,16 +326,16 @@ export function RulesPanel({
             {r.kind !== "catalog" && (
               <p className="m-0 text-[12.5px] text-muted">
                 {r.kind === "requirement"
-                  ? t("configurazione.requisitiQ.regola.guidaRequisito")
-                  : t("configurazione.requisitiQ.regola.guidaPrescrizione")}
+                  ? t("settings.requisitiQ.regola.guidaRequisito")
+                  : t("settings.requisitiQ.regola.guidaPrescrizione")}
               </p>
             )}
             {r.kind === "requirement" && (
-              <Field label={t("configurazione.requisitiQ.regola.titolo")}>
+              <Field label={t("settings.requisitiQ.regola.titolo")}>
                 <input
                   className="field"
                   maxLength={140}
-                  placeholder={t("configurazione.requisitiQ.regola.titoloPlaceholder")}
+                  placeholder={t("settings.requisitiQ.regola.titoloPlaceholder")}
                   value={r.title ?? ""}
                   onChange={(e) => upd(i, (x) => (x.title = e.target.value), "title")}
                 />
@@ -346,8 +346,8 @@ export function RulesPanel({
                 <Field
                   label={
                     r.kind === "requirement"
-                      ? t("configurazione.qScoring.requisitoProposto")
-                      : t("configurazione.qScoring.prescrizioneProposta")
+                      ? t("settings.qScoring.requisitoProposto")
+                      : t("settings.qScoring.prescrizioneProposta")
                   }
                 >
                   <textarea
@@ -356,13 +356,11 @@ export function RulesPanel({
                     onChange={(e) => upd(i, (x) => (x.text = e.target.value), "text")}
                   />
                 </Field>
-                <Field label={t("configurazione.qScoring.categoriaFacoltativa")}>
+                <Field label={t("settings.qScoring.categoriaFacoltativa")}>
                   <input
                     className="field md:max-w-[320px]"
                     placeholder={t(
-                      r.kind === "requirement"
-                        ? "configurazione.qScoring.requisito"
-                        : "configurazione.qScoring.esPrivacy",
+                      r.kind === "requirement" ? "settings.qScoring.requisito" : "settings.qScoring.esPrivacy",
                     )}
                     value={r.category ?? ""}
                     onChange={(e) => upd(i, (x) => (x.category = e.target.value), "cat")}
@@ -372,18 +370,18 @@ export function RulesPanel({
             )}
             {r.kind === "requirement" && (
               <div className="flex flex-wrap gap-3">
-                <Field label={t("configurazione.requisitiQ.regola.metodo")}>
+                <Field label={t("settings.requisitiQ.regola.metodo")}>
                   <Select
                     className="field w-auto"
                     value={r.method ?? "manual"}
                     onChange={(e) => upd(i, (x) => (x.method = e.target.value as Derivation["method"]))}
                   >
-                    <option value="manual">{t("configurazione.requisitiQ.regola.manuale")}</option>
-                    <option value="evidence">{t("configurazione.requisitiQ.regola.evidenza")}</option>
+                    <option value="manual">{t("settings.requisitiQ.regola.manuale")}</option>
+                    <option value="evidence">{t("settings.requisitiQ.regola.evidenza")}</option>
                   </Select>
                 </Field>
                 {r.method === "evidence" && (
-                  <Field label={t("configurazione.requisitiQ.regola.controllo")}>
+                  <Field label={t("settings.requisitiQ.regola.controllo")}>
                     <input
                       className="field font-mono"
                       value={r.check ?? ""}
@@ -415,7 +413,7 @@ export function RulesPanel({
             })
           }
         >
-          {t("configurazione.qScoring.regola")}
+          {t("settings.qScoring.regola")}
         </button>
       </div>
     </div>

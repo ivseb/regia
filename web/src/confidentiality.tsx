@@ -27,10 +27,10 @@ export function ConfidentialLabel() {
   return (
     <span
       className="inline-flex items-center gap-1.5 self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag"
-      title={t("riservatezza.headerHint")}
+      title={t("confidentiality.headerHint")}
     >
       <Lock />
-      {t("riservatezza.label")}
+      {t("confidentiality.label")}
     </span>
   );
 }
@@ -41,10 +41,10 @@ export function ConfidentialMark() {
   return (
     <span
       className="ml-2 inline-flex items-center gap-1 align-middle text-[11.5px] font-semibold text-flag"
-      title={t("riservatezza.listMark")}
+      title={t("confidentiality.listMark")}
     >
       <Lock size={11} />
-      <span>{t("riservatezza.label")}</span>
+      <span>{t("confidentiality.label")}</span>
     </span>
   );
 }

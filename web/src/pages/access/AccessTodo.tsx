@@ -19,17 +19,17 @@ export function AccessTodo() {
   return (
     <Section
       id="revisioni-accessi"
-      title={t("accessi.todo.title")}
+      title={t("access.todo.title")}
       count={items.length}
-      hint={`${t("accessi.todo.hint")} ${t("accordatura.c.dafare.accessiAParte")}`}
+      hint={`${t("access.todo.hint")} ${t("todo.hints.accessiAParte")}`}
     >
       {[...campaigns.entries()].map(([n, c]) => (
         <Card key={n}>
           <CardRow
-            main={<span className="text-[15px]">{t("accessi.todo.row", { title: c.title, count: c.n })}</span>}
+            main={<span className="text-[15px]">{t("access.todo.row", { title: c.title, count: c.n })}</span>}
             actions={
               <Link to="/revisioni-accessi" className="btn no-underline">
-                {t("accessi.todo.open")}
+                {t("access.todo.open")}
               </Link>
             }
           />

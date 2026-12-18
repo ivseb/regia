@@ -35,18 +35,18 @@ export function ProcessMapPage() {
   return (
     <>
       <PageHeader
-        path={t("mappa.path")}
-        title={t("mappa.title")}
+        path={t("map.path")}
+        title={t("map.title")}
         actions={
           <>
             {admin && (
               <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="btn no-underline">
-                {t("percorso.inizia")}
+                {t("path.inizia")}
               </Link>
             )}
             {canConfig && (
               <Link to="/processi" className="btn no-underline">
-                {t("mappa.configura")}
+                {t("map.configura")}
               </Link>
             )}
           </>
@@ -54,14 +54,14 @@ export function ProcessMapPage() {
       />
       <div className="flex flex-col gap-8 px-4 pb-12 md:px-7">
         <div className="flex flex-col gap-1">
-          <p className="m-0 max-w-3xl text-muted">{t("mappa.intro")}</p>
-          {canConfig && <p className="m-0 text-[12.5px] text-muted">{t("mappa.legenda")}</p>}
+          <p className="m-0 max-w-3xl text-muted">{t("map.intro")}</p>
+          {canConfig && <p className="m-0 text-[12.5px] text-muted">{t("map.legenda")}</p>}
         </div>
         {q.isPending && <Loading />}
         {!q.isPending && !q.data && <ErrorNote error={q.error} />}
         {q.data && q.data.processes.length === 0 && (
           <p className="m-0 text-muted" role="status" data-testid="mappa-vuota">
-            {t("mappa.vuota")}
+            {t("map.vuota")}
           </p>
         )}
         {mapOrder(q.data?.processes ?? []).map((p) => (
@@ -69,8 +69,8 @@ export function ProcessMapPage() {
         ))}
         {q.data && q.data.unpublished.length > 0 && (
           <section className="flex flex-col gap-1" data-testid="mappa-non-pubblicati">
-            <h2 className="m-0 text-[16px] font-bold">{t("mappa.nonPubblicati")}</h2>
-            <p className="m-0 text-[13px] text-muted">{t("mappa.nonPubblicatiTesto")}</p>
+            <h2 className="m-0 text-[16px] font-bold">{t("map.nonPubblicati")}</h2>
+            <p className="m-0 text-[13px] text-muted">{t("map.nonPubblicatiTesto")}</p>
             <ul className="m-0 flex list-none flex-col p-0">
               {q.data.unpublished.map((u) => (
                 <li key={u.key} className="border-b border-hair py-2 text-[13.5px]">
@@ -104,8 +104,8 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
   const links = p.links.map((l, i) => {
     const text =
       l.kind === "epic"
-        ? t("mappa.link.epic", { type: p.type_name, phase: phaseLabel(l.phase) })
-        : t(l.scope === "impact" ? "mappa.link.review.impact" : "mappa.link.review.request", {
+        ? t("map.link.epic", { type: p.type_name, phase: phaseLabel(l.phase) })
+        : t(l.scope === "impact" ? "map.link.review.impact" : "map.link.review.request", {
             type: p.type_name,
             phase: phaseLabel(l.phase),
           });
@@ -122,18 +122,18 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
             to="/processi/$key"
             params={{ key: p.key }}
             className="touch-44 inline-flex items-center text-[14px] text-accent underline"
-            aria-label={t("mappa.apri", { name: p.name })}
+            aria-label={t("map.apri", { name: p.name })}
           >
             {p.name}
           </Link>
         ) : (
           <span className="text-[14px]">{p.name}</span>
         )}
-        <span className="font-mono text-[11.5px] text-muted">{t("mappa.versione", { n: p.version })}</span>
+        <span className="font-mono text-[11.5px] text-muted">{t("map.versione", { n: p.version })}</span>
       </div>
       {p.applies_when && (
         <p className="m-0 text-[13px] text-muted">
-          {t("mappa.siApplica", { cond: describeCondition(p.applies_when, p.facts) })}
+          {t("map.siApplica", { cond: describeCondition(p.applies_when, p.facts) })}
         </p>
       )}
       <ol
@@ -163,17 +163,17 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
       </ol>
       <div className="flex flex-col gap-1 text-[13px]">
         <div className="flex flex-wrap gap-x-2">
-          <span className="font-semibold">{t("mappa.team")}:</span>
-          <span data-testid={`mappa-team-${p.key}`}>{p.teams.length ? p.teams.join(", ") : t("mappa.nessunTeam")}</span>
+          <span className="font-semibold">{t("map.team")}:</span>
+          <span data-testid={`mappa-team-${p.key}`}>{p.teams.length ? p.teams.join(", ") : t("map.nessunTeam")}</span>
         </div>
         <div className="flex flex-col gap-0.5">
-          <span className="font-semibold">{t("mappa.collegamenti")}</span>
+          <span className="font-semibold">{t("map.collegamenti")}</span>
           {links.length ? (
             <ul className="m-0 list-none p-0 text-muted" data-testid={`mappa-collegamenti-${p.key}`}>
               {links}
             </ul>
           ) : (
-            <span className="text-muted">{t("mappa.nessunCollegamento")}</span>
+            <span className="text-muted">{t("map.nessunCollegamento")}</span>
           )}
         </div>
       </div>
@@ -203,8 +203,8 @@ function PhaseView({
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-mono text-[11.5px] text-muted">{n}</span>
           <span className="font-semibold">{f.name}</span>
-          {f.initial && <span className="font-mono text-[11.5px] text-muted">{t("mappa.iniziale")}</span>}
-          {f.off_path && <span className="font-mono text-[11.5px] text-muted">{t("mappa.fuoriPercorso")}</span>}
+          {f.initial && <span className="font-mono text-[11.5px] text-muted">{t("map.iniziale")}</span>}
+          {f.off_path && <span className="font-mono text-[11.5px] text-muted">{t("map.fuoriPercorso")}</span>}
         </div>
         {f.items.map((it, i) => (
           <ItemView key={`${it.kind}-${it.key}-${i}`} it={it} p={p} canConfig={canConfig} />
@@ -220,14 +220,14 @@ function PhaseView({
 }
 
 function actionText(it: MapItem, t: T): string {
-  if (it.key === "create_epic") return t("mappa.azione.create_epic");
+  if (it.key === "create_epic") return t("map.azione.create_epic");
   if (it.key === "assign_role")
     return it.team
-      ? t("mappa.azione.assign_role", { role: it.role ?? "", team: it.team })
-      : t("mappa.azione.assign_roleSolo", { role: it.role ?? "" });
-  if (it.key === "apply_baseline") return t("configurazione.regole.tipo.apply_baseline");
+      ? t("map.azione.assign_role", { role: it.role ?? "", team: it.team })
+      : t("map.azione.assign_roleSolo", { role: it.role ?? "" });
+  if (it.key === "apply_baseline") return t("settings.regole.tipo.apply_baseline");
   // Le altre azioni si dicono col nome della regola che le contiene, non con il loro identificatore.
-  return it.name ? it.name : t("mappa.azione.altra", { kind: it.key });
+  return it.name ? it.name : t("map.azione.altra", { kind: it.key });
 }
 
 function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig: boolean }) {
@@ -236,27 +236,25 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
   const body = (
     <>
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-[12px] text-muted">{t(`mappa.kind.${it.kind}` as Key)}</span>
+        <span className="text-[12px] text-muted">{t(`map.kind.${it.kind}` as Key)}</span>
         <span className="font-semibold">{title}</span>
       </span>
       <span className="text-[12px] text-muted">
-        {t(`mappa.on.${it.on}` as Key)}
-        {it.kind === "review" && it.scope && ` · ${t(`mappa.scope.${it.scope}` as Key)}`}
-        {it.kind === "review" && ` · ${it.mandatory ? t("mappa.obbligatoria") : t("mappa.facoltativa")}`}
+        {t(`map.on.${it.on}` as Key)}
+        {it.kind === "review" && it.scope && ` · ${t(`map.scope.${it.scope}` as Key)}`}
+        {it.kind === "review" && ` · ${it.mandatory ? t("map.obbligatoria") : t("map.facoltativa")}`}
       </span>
-      {it.when && (
-        <span className="text-[12px]">{t("mappa.quando", { cond: describeCondition(it.when, p.facts) })}</span>
-      )}
+      {it.when && <span className="text-[12px]">{t("map.quando", { cond: describeCondition(it.when, p.facts) })}</span>}
       {it.kind === "review" && it.team && <span className="text-[12px]">{it.team}</span>}
       {it.kind === "approval" &&
         it.steps?.map((who, i) => (
           <span key={i} className="text-[12px]">
-            {t("mappa.passo", { n: i + 1, who: who.join(", ") })}
+            {t("map.passo", { n: i + 1, who: who.join(", ") })}
           </span>
         ))}
       {it.missing && (
         <span className="text-[12px] font-semibold text-danger">
-          {it.kind === "approval" ? t("mappa.approvaSenza") : t("mappa.mancante")}
+          {it.kind === "approval" ? t("map.approvaSenza") : t("map.mancante")}
         </span>
       )}
     </>
@@ -276,7 +274,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
         search={{ tab: "tipi" } as never}
         className={`${cls} hover:border-accent`}
         data-testid={id}
-        aria-label={t("mappa.apri", { name: title })}
+        aria-label={t("map.apri", { name: title })}
       >
         {body}
       </Link>
@@ -289,7 +287,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
       search={(it.rule ? { regola: it.rule } : {}) as never}
       className={`${cls} hover:border-accent`}
       data-testid={id}
-      aria-label={t("mappa.apri", { name: title })}
+      aria-label={t("map.apri", { name: title })}
     >
       {body}
     </Link>

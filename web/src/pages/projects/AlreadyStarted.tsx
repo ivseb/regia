@@ -67,10 +67,10 @@ export function AlreadyStarted() {
       className="flex max-w-[660px] flex-col gap-4 px-4 py-4 md:px-7"
       onSubmit={submit}
     >
-      <p className="m-0">{t("percorsi.start")}</p>
+      <p className="m-0">{t("requestPaths.start")}</p>
       <fieldset disabled={save.isPending} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
         <label className="flex flex-col gap-1">
-          {t("progetti.new.name")}
+          {t("projects.new.name")}
           <input
             className="field"
             required
@@ -80,7 +80,7 @@ export function AlreadyStarted() {
           />
         </label>
         <label className="flex flex-col gap-1">
-          {t("percorsi.ref")}
+          {t("requestPaths.ref")}
           <input
             className="field"
             required
@@ -90,9 +90,9 @@ export function AlreadyStarted() {
           />
         </label>
         <label className="flex flex-col gap-1">
-          {t("percorsi.phase")}
+          {t("requestPaths.phase")}
           <Select className="field" value={values.phase} onChange={(e) => update("phase", e.target.value)}>
-            <option value="">{t("percorsi.choose")}</option>
+            <option value="">{t("requestPaths.choose")}</option>
             {phases.data?.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -102,7 +102,7 @@ export function AlreadyStarted() {
         </label>
         <ErrorNote error={phases.error} />
         <label className="flex flex-col gap-1">
-          {t("percorsi.description")}
+          {t("requestPaths.description")}
           <textarea
             className="field min-h-28"
             required
@@ -114,7 +114,9 @@ export function AlreadyStarted() {
       </fieldset>
       {result && (
         <p className="m-0 border-l-2 border-accent pl-3" role="status">
-          {t(result.status === "new" ? "percorsi.fresh" : result.key ? "percorsi.found" : "percorsi.unknown")}
+          {t(
+            result.status === "new" ? "requestPaths.fresh" : result.key ? "requestPaths.found" : "requestPaths.unknown",
+          )}
           {result.key && (
             <>
               {" "}
@@ -128,7 +130,7 @@ export function AlreadyStarted() {
       <ErrorNote error={save.error} />
       {(!result || result.status === "new") && (
         <button className="btn btn-primary self-start" disabled={!ready || save.isPending}>
-          {t(result ? "percorsi.create" : "percorsi.check")}
+          {t(result ? "requestPaths.create" : "requestPaths.check")}
         </button>
       )}
     </form>

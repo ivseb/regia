@@ -50,11 +50,11 @@ export function DecisioniGatePage() {
           <>
             {page && (
               <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="gate-portfolio">
-                <strong>{t("presidio.groups", { count: page.total })}</strong>
-                <span>{t("presidio.gateScope")}</span>
+                <strong>{t("oversight.groups", { count: page.total })}</strong>
+                <span>{t("oversight.gateScope")}</span>
                 {offset > 0 && (
                   <button className="btn" onClick={() => setOffset(offset - size)}>
-                    {t("presidio.prev")}
+                    {t("oversight.prev")}
                   </button>
                 )}
                 {page.total > size && (
@@ -64,7 +64,7 @@ export function DecisioniGatePage() {
                 )}
                 {offset + size < page.total && (
                   <button className="btn" onClick={() => setOffset(offset + size)}>
-                    {t("presidio.next")}
+                    {t("oversight.next")}
                   </button>
                 )}
               </div>
@@ -88,7 +88,7 @@ export function DecisioniGatePage() {
               )}
               {page && page.blocks > 0 && blocchi.length === 0 && (
                 <button className="btn self-start" onClick={() => setOffset(0)}>
-                  {t("presidio.first")}
+                  {t("oversight.first")}
                 </button>
               )}
               <GroupList groups={blocchi} t={t} />

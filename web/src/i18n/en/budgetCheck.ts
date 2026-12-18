@@ -1,4 +1,4 @@
-// Il budget nella Sintesi e il controllo «serve il budget approvato».
+// Traduzione inglese di it/budgetCheck.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/budgetCheck";
 

@@ -21,26 +21,26 @@ import { VERDICT_NAME } from "./Fixes";
 const CLASS_NAME: Record<FixClass, { label: string; hint: string }> = {
   update: {
     get label() {
-      return tr("vulnerabilita.fx.strada.update");
+      return tr("vulnerabilities.fx.strada.update");
     },
     get hint() {
-      return tr("vulnerabilita.fx.politica.update_hint");
+      return tr("vulnerabilities.fx.politica.update_hint");
     },
   },
   major: {
     get label() {
-      return tr("vulnerabilita.fx.strada.major");
+      return tr("vulnerabilities.fx.strada.major");
     },
     get hint() {
-      return tr("vulnerabilita.fx.politica.major_hint");
+      return tr("vulnerabilities.fx.politica.major_hint");
     },
   },
   override: {
     get label() {
-      return tr("vulnerabilita.fx.strada.override");
+      return tr("vulnerabilities.fx.strada.override");
     },
     get hint() {
-      return tr("vulnerabilita.fx.politica.override_hint");
+      return tr("vulnerabilities.fx.politica.override_hint");
     },
   },
 };
@@ -53,19 +53,19 @@ function copy<T>(v: T): T {
 
 export function FixPolicyEditor() {
   const q = useQuery({ queryKey: ["vuln-fix-policy"], queryFn: vulnApi.fixPolicy });
-  const title = tr("vulnerabilita.fx.politica.titolo");
+  const title = tr("vulnerabilities.fx.politica.titolo");
   return (
     <section className="flex flex-col gap-4" aria-label={title} data-testid="politica-correzioni">
       <SectionTitle
         aside={
           q.data?.default ? (
-            <span className="text-[12px] text-muted">{tr("vulnerabilita.fx.politica.predefinita")}</span>
+            <span className="text-[12px] text-muted">{tr("vulnerabilities.fx.politica.predefinita")}</span>
           ) : undefined
         }
       >
         {title}
       </SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("vulnerabilita.fx.politica.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("vulnerabilities.fx.politica.spiega")}</p>
       <ErrorNote error={q.error} />
       {q.data && <Editor v={q.data} />}
     </section>
@@ -98,11 +98,11 @@ function Editor({ v }: { v: FixPolicyView }) {
     <>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse">
-          <caption className="sr-only">{tr("vulnerabilita.fx.politica.tabella")}</caption>
+          <caption className="sr-only">{tr("vulnerabilities.fx.politica.tabella")}</caption>
           <thead>
             <tr className="label h-9 text-left">
               <th scope="col" className="w-[240px] border-b-2 border-rule pr-3 text-muted">
-                {tr("vulnerabilita.fx.politica.strada_criticita")}
+                {tr("vulnerabilities.fx.politica.strada_criticita")}
               </th>
               {crits.map((k) => (
                 <th key={k} scope="col" className="border-b-2 border-rule px-2">
@@ -125,7 +125,7 @@ function Editor({ v }: { v: FixPolicyView }) {
                   return (
                     <td key={k} className="px-2 py-2">
                       <Select
-                        aria-label={tr("vulnerabilita.fx.politica.cella", {
+                        aria-label={tr("vulnerabilities.fx.politica.cella", {
                           strada: CLASS_NAME[c]?.label ?? c,
                           criticita: CRIT_NAME[k],
                         })}
@@ -149,11 +149,11 @@ function Editor({ v }: { v: FixPolicyView }) {
           </tbody>
         </table>
       </div>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fx.politica.legenda")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.fx.politica.legenda")}</p>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.fx.politica.copertura")}</span>
+          <span className="label">{tr("vulnerabilities.fx.politica.copertura")}</span>
           <span className="flex items-center gap-2">
             <input
               className="field w-24 text-right font-mono"
@@ -165,12 +165,12 @@ function Editor({ v }: { v: FixPolicyView }) {
               value={p.max_coverage_drop}
               onChange={(e) => setP((x) => ({ ...x, max_coverage_drop: num(e.target.value) }))}
             />
-            <span>{tr("vulnerabilita.fx.politica.punti")}</span>
+            <span>{tr("vulnerabilities.fx.politica.punti")}</span>
           </span>
-          <span className="text-[12px] text-muted">{tr("vulnerabilita.fx.politica.copertura_hint")}</span>
+          <span className="text-[12px] text-muted">{tr("vulnerabilities.fx.politica.copertura_hint")}</span>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.fx.politica.righe")}</span>
+          <span className="label">{tr("vulnerabilities.fx.politica.righe")}</span>
           <span className="flex items-center gap-2">
             <input
               className="field w-24 text-right font-mono"
@@ -181,9 +181,9 @@ function Editor({ v }: { v: FixPolicyView }) {
               value={p.max_code_lines_green}
               onChange={(e) => setP((x) => ({ ...x, max_code_lines_green: Math.round(num(e.target.value)) }))}
             />
-            <span>{tr("vulnerabilita.fx.politica.righe_unita")}</span>
+            <span>{tr("vulnerabilities.fx.politica.righe_unita")}</span>
           </span>
-          <span className="text-[12px] text-muted">{tr("vulnerabilita.fx.politica.righe_hint")}</span>
+          <span className="text-[12px] text-muted">{tr("vulnerabilities.fx.politica.righe_hint")}</span>
         </label>
         <label className="flex items-start gap-2">
           <input
@@ -194,8 +194,8 @@ function Editor({ v }: { v: FixPolicyView }) {
             onChange={(e) => setP((x) => ({ ...x, require_tests: e.target.checked }))}
           />
           <span>
-            {tr("vulnerabilita.fx.politica.prove")}
-            <span className="block text-[12px] text-muted">{tr("vulnerabilita.fx.politica.prove_hint")}</span>
+            {tr("vulnerabilities.fx.politica.prove")}
+            <span className="block text-[12px] text-muted">{tr("vulnerabilities.fx.politica.prove_hint")}</span>
           </span>
         </label>
         <label className="flex items-start gap-2">
@@ -207,14 +207,14 @@ function Editor({ v }: { v: FixPolicyView }) {
             onChange={(e) => setP((x) => ({ ...x, red_two_people: e.target.checked }))}
           />
           <span>
-            {tr("vulnerabilita.fx.politica.due_firme")}
-            <span className="block text-[12px] text-muted">{tr("vulnerabilita.fx.politica.due_firme_hint")}</span>
+            {tr("vulnerabilities.fx.politica.due_firme")}
+            <span className="block text-[12px] text-muted">{tr("vulnerabilities.fx.politica.due_firme_hint")}</span>
           </span>
         </label>
       </div>
 
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1 p-0">{tr("vulnerabilita.fx.politica.chi_firma")}</legend>
+        <legend className="label mb-1 p-0">{tr("vulnerabilities.fx.politica.chi_firma")}</legend>
         <label className="flex items-center gap-2 text-[13px]">
           <input
             type="radio"
@@ -224,7 +224,7 @@ function Editor({ v }: { v: FixPolicyView }) {
             checked={p.approvers === "security"}
             onChange={() => setP((x) => ({ ...x, approvers: "security" }))}
           />
-          {tr("vulnerabilita.fx.politica.solo_sicurezza")}
+          {tr("vulnerabilities.fx.politica.solo_sicurezza")}
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input
@@ -235,13 +235,13 @@ function Editor({ v }: { v: FixPolicyView }) {
             checked={p.approvers === "security_or_lead"}
             onChange={() => setP((x) => ({ ...x, approvers: "security_or_lead" }))}
           />
-          {tr("vulnerabilita.fx.politica.anche_referente")}
+          {tr("vulnerabilities.fx.politica.anche_referente")}
         </label>
-        <span className="text-[12px] text-muted">{tr("vulnerabilita.fx.politica.rosso_sicurezza")}</span>
+        <span className="text-[12px] text-muted">{tr("vulnerabilities.fx.politica.rosso_sicurezza")}</span>
       </fieldset>
 
       {ro ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.fx.politica.sola_lettura")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.fx.politica.sola_lettura")}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-3 border-t border-hair pt-3">
           <button
@@ -250,11 +250,11 @@ function Editor({ v }: { v: FixPolicyView }) {
             disabled={save.isPending || !dirty || missing.length > 0}
             onClick={() => save.mutate()}
           >
-            {tr("vulnerabilita.fx.politica.salva")}
+            {tr("vulnerabilities.fx.politica.salva")}
           </button>
           {dirty && (
             <button type="button" className="btn" onClick={() => setP(copy(v.policy))}>
-              {tr("configurazione.common.annullaLeModifiche")}
+              {tr("settings.common.annullaLeModifiche")}
             </button>
           )}
           {missing.length > 0 && (
@@ -262,10 +262,10 @@ function Editor({ v }: { v: FixPolicyView }) {
           )}
           {save.isSuccess && !dirty && (
             <span className="text-[12.5px] text-ok" role="status">
-              {tr("vulnerabilita.fx.politica.salvata", { count: save.data.recomputed })}
+              {tr("vulnerabilities.fx.politica.salvata", { count: save.data.recomputed })}
             </span>
           )}
-          {dirty && <span className="text-[12.5px] text-muted">{tr("configurazione.vuln.modificheNonSalvate")}</span>}
+          {dirty && <span className="text-[12.5px] text-muted">{tr("settings.vuln.modificheNonSalvate")}</span>}
           <ErrorNote error={save.error} />
         </div>
       )}

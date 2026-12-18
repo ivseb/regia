@@ -53,8 +53,8 @@ export function BudgetChiDecide({
   return (
     <div className="flex flex-col gap-2 text-[13px]" data-testid="budget-chi-decide">
       <p className="m-0 flex flex-col gap-0.5">
-        <span className="font-semibold">{t("ondata2.c.budget.decides", { who: chi(t, open) })}</span>
-        {!step && <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.decidesHint")}</span>}
+        <span className="font-semibold">{t("budget.whoDecides.decides", { who: chi(t, open) })}</span>
+        {!step && <span className="text-[12.5px] text-muted">{t("budget.whoDecides.decidesHint")}</span>}
       </p>
       {step && (
         <DecideStep
@@ -76,7 +76,7 @@ function chi(t: ReturnType<typeof useT>, open: Step[]): string {
   return open
     .map((s) => {
       const [role, names] = s.approver.split(" · ");
-      return names ? t("ondata2.c.budget.approverRole", { name: names, role }) : s.approver;
+      return names ? t("budget.whoDecides.approverRole", { name: names, role }) : s.approver;
     })
     .join(", ");
 }
@@ -97,7 +97,7 @@ export function DecidiTrasferimento({
   const step = open.find((s) => s.can_decide);
   return (
     <div className="flex flex-col gap-2 border-l-2 border-accent pl-3 text-[13px]" data-testid="trasferimento-decidi">
-      {open.length > 0 && <p className="m-0 font-semibold">{t("separazione.trasferimento", { who: chi(t, open) })}</p>}
+      {open.length > 0 && <p className="m-0 font-semibold">{t("separation.trasferimento", { who: chi(t, open) })}</p>}
       {step && <DecideStep key={step.id} step={step} outcome={false} conditions={false} onDone={onDone} />}
       {(approval.can_remind || approval.can_withdraw) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +119,7 @@ export function ApriApprovazione({ elementKey }: { elementKey: string }) {
       search={{ scheda: "approvazioni" }}
       className="block text-[12px] text-accent underline"
     >
-      {t("separazione.apri")}
+      {t("separation.apri")}
     </Link>
   );
 }

@@ -16,39 +16,39 @@ export function IncidentBreach({ p }: { p: IncidentPrivacy }) {
   return (
     <section
       role={pending ? "alert" : undefined}
-      aria-label={t("applicazione.breach.title")}
+      aria-label={t("application.breach.title")}
       data-testid="violazione-dati"
       className={`flex flex-col gap-1 border-l-[3px] pl-3 text-[13px] ${p.status === "overdue" ? "border-danger" : pending ? "border-flag" : "border-rule"}`}
     >
       <p className="m-0 font-semibold">
-        {toAssess ? t("accordatura2.c.privacy.incidenteTitolo") : t("applicazione.breach.title")}
+        {toAssess ? t("privacy.page.incidenteTitolo") : t("application.breach.title")}
       </p>
       <p className="m-0">
         {p.source === "application"
-          ? t("applicazione.breach.why.application", { apps: p.applications.join(", ") })
-          : t(`applicazione.breach.why.${p.source}`)}
+          ? t("application.breach.why.application", { apps: p.applications.join(", ") })
+          : t(`application.breach.why.${p.source}`)}
       </p>
       {pending && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2">
-          <span>{t("applicazione.breach.deadline", { when: dateTime(p.deadline_at) })}</span>
+          <span>{t("application.breach.deadline", { when: dateTime(p.deadline_at) })}</span>
           <Countdown due={p.deadline_at} />
         </p>
       )}
-      {toAssess && <p className="m-0">{t("accordatura2.c.privacy.incidenteDaValutare")}</p>}
+      {toAssess && <p className="m-0">{t("privacy.page.incidenteDaValutare")}</p>}
       {p.status === "notified" && (
-        <p className="m-0">{t("applicazione.breach.notified", { when: dateTime(p.notified_at) })}</p>
+        <p className="m-0">{t("application.breach.notified", { when: dateTime(p.notified_at) })}</p>
       )}
       {p.status === "notified_late" && (
-        <p className="m-0">{t("applicazione.breach.notifiedLate", { when: dateTime(p.notified_at) })}</p>
+        <p className="m-0">{t("application.breach.notifiedLate", { when: dateTime(p.notified_at) })}</p>
       )}
-      {p.status === "not_required" && <p className="m-0">{t("applicazione.breach.notRequired")}</p>}
+      {p.status === "not_required" && <p className="m-0">{t("application.breach.notRequired")}</p>}
       {(pending || toAssess) && (
         <p className="m-0 text-muted">
           {p.dpos.length === 0
-            ? t("applicazione.breach.noDpo")
+            ? t("application.breach.noDpo")
             : p.alerted_at
-              ? t("applicazione.breach.alerted", { dpos, when: dateTime(p.alerted_at) })
-              : t("applicazione.breach.toAlert", { dpos })}
+              ? t("application.breach.alerted", { dpos, when: dateTime(p.alerted_at) })
+              : t("application.breach.toAlert", { dpos })}
         </p>
       )}
       {dpoView && (
@@ -57,7 +57,7 @@ export function IncidentBreach({ p }: { p: IncidentPrivacy }) {
           search={{ scheda: "violazioni" }}
           className="self-start text-[12.5px] text-accent underline"
         >
-          {t("applicazione.breach.open")}
+          {t("application.breach.open")}
         </Link>
       )}
     </section>

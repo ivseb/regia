@@ -20,7 +20,7 @@ o con `devsecops.admin`) e il livello:
 
 `TestDutiesCoverOperationalPermissions` fallisce se un permesso nuovo non è né in `Duties` né tra quelli che non sono
 lavoro quotidiano (configurazione, token delle macchine, amministrazione). Nomi e spiegazioni stanno nelle traduzioni
-`chifacosa.duty.<key>.name` e `.hint` (`web/src/i18n/{it,en}/chifacosa.ts`).
+`chifacosa.duty.<key>.name` e `.hint` (`web/src/i18n/{it,en}/whoDoesWhat.ts`).
 
 ## Chi conta
 

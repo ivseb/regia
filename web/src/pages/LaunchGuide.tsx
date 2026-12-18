@@ -26,7 +26,7 @@ export function LaunchGuide({ models }: { models: Models }) {
     enabled: !!admin,
     retry: false,
   });
-  if (!admin) return <p>{t("guidaAvvio.admin")}</p>;
+  if (!admin) return <p>{t("setupGuide.admin")}</p>;
   if (query.error) return <ErrorNote error={query.error} />;
   if (!query.data) return <Loading />;
   return <Wizard key={me?.tenant_id} initial={query.data} models={models} />;
@@ -53,7 +53,7 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
   const steps = [0, 1, 2, 3, 4, 5];
   return (
     <div className="grid min-w-0 gap-5">
-      <nav className="flex flex-wrap gap-1" aria-label={t("configurazione.avvio.tab.guida")}>
+      <nav className="flex flex-wrap gap-1" aria-label={t("settings.avvio.tab.guida")}>
         {steps.map((n) => (
           <button
             key={n}
@@ -62,34 +62,34 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
             disabled={pending || step === n}
             onClick={() => update({ step: n })}
           >
-            {n + 1} · {t(`guidaAvvio.step${n}` as Key)}
+            {n + 1} · {t(`setupGuide.step${n}` as Key)}
           </button>
         ))}
       </nav>
       <div className="flex flex-wrap justify-between gap-2 text-[13px] text-muted">
-        <span>{t("guidaAvvio.progress", { n: step + 1 })}</span>
-        <span role="status">{pending ? t("guidaAvvio.saving") : draft.revision > 0 ? t("guidaAvvio.saved") : ""}</span>
+        <span>{t("setupGuide.progress", { n: step + 1 })}</span>
+        <span role="status">{pending ? t("setupGuide.saving") : draft.revision > 0 ? t("setupGuide.saved") : ""}</span>
       </div>
       {save.error && (
         <div>
           <ErrorNote error={save.error} />
           <button className="btn" onClick={() => location.reload()}>
-            {t("guidaAvvio.reload")}
+            {t("setupGuide.reload")}
           </button>
         </div>
       )}
       {step === 0 && (
         <div className="grid gap-4">
-          <h2 className="text-xl font-semibold">{t("guidaAvvio.start")}</h2>
-          <p className="text-muted">{t("guidaAvvio.startHint")}</p>
+          <h2 className="text-xl font-semibold">{t("setupGuide.start")}</h2>
+          <p className="text-muted">{t("setupGuide.startHint")}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {(Object.keys(profile) as (keyof typeof profile)[]).map((k) => (
               <label key={k} className="grid gap-1">
-                {t(`guidaAvvio.${k}`)}
+                {t(`setupGuide.${k}`)}
                 <Select disabled={pending} value={plan[k]} onChange={(e) => update({ [k]: e.target.value })}>
                   {profile[k].map((v) => (
                     <option key={v} value={v}>
-                      {t(`guidaAvvio.${v}`)}
+                      {t(`setupGuide.${v}`)}
                     </option>
                   ))}
                 </Select>
@@ -101,7 +101,7 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
             disabled={pending}
             onClick={() => update({ modules: suggest(plan) })}
           >
-            {t("guidaAvvio.recommend")}
+            {t("setupGuide.recommend")}
           </button>
           <div className="grid gap-x-4 sm:grid-cols-2">
             {goals.map((k) => (
@@ -116,11 +116,11 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
                   }
                   onChange={() => update({ modules: toggleGoal(plan.modules, k) })}
                 />
-                {t(`guidaAvvio.${k}`)}
+                {t(`setupGuide.${k}`)}
               </label>
             ))}
           </div>
-          {plan.modules.includes("continuity") && <p>{t("guidaAvvio.depends")}</p>}
+          {plan.modules.includes("continuity") && <p>{t("setupGuide.depends")}</p>}
         </div>
       )}
       {step === 1 && <ModulePlan plan={plan} models={models} />}
@@ -130,11 +130,11 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
       {step === 5 && <LaunchChecks draft={draft} go={(step) => update({ step })} />}
       <div className="flex flex-wrap justify-between gap-2 border-t border-hair pt-4">
         <button className="btn" disabled={pending || step === 0} onClick={() => update({ step: step - 1 })}>
-          {t("guidaAvvio.back")}
+          {t("setupGuide.back")}
         </button>
         {step < 5 && (
           <button className="btn btn-primary" disabled={pending} onClick={() => update({ step: step + 1 })}>
-            {t("guidaAvvio.next")}
+            {t("setupGuide.next")}
           </button>
         )}
       </div>
@@ -159,13 +159,13 @@ function ModulePlan({ plan, models }: { plan: Plan; models: Models }) {
   if (!q.data) return <Loading />;
   return (
     <div className="grid gap-3">
-      <h2 className="text-xl font-semibold">{t("guidaAvvio.modulesTitle")}</h2>
-      <p>{t("guidaAvvio.modulesHint")}</p>
+      <h2 className="text-xl font-semibold">{t("setupGuide.modulesTitle")}</h2>
+      <p>{t("setupGuide.modulesHint")}</p>
       {plan.modules.map((k) => (
         <div key={k} className="flex flex-wrap justify-between gap-2 border-b border-hair pb-2">
-          {t(`guidaAvvio.${k}` as Key)}
+          {t(`setupGuide.${k}` as Key)}
           <span className={missing.includes(k) ? "text-flag" : "text-ok"}>
-            {t(missing.includes(k) ? "guidaAvvio.missing" : "guidaAvvio.enabled")}
+            {t(missing.includes(k) ? "setupGuide.missing" : "setupGuide.enabled")}
           </span>
         </div>
       ))}
@@ -173,21 +173,21 @@ function ModulePlan({ plan, models }: { plan: Plan; models: Models }) {
       <div className="flex flex-wrap gap-3">
         {!!missing.length && (
           <button className="btn btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
-            {t("guidaAvvio.enable")}
+            {t("setupGuide.enable")}
           </button>
         )}
         <a className="btn" href="/configurazione/moduli">
-          {t("guidaAvvio.manage")}
+          {t("setupGuide.manage")}
         </a>
       </div>
       {model ? (
         <details>
-          <summary className="py-2 font-semibold">{t("guidaAvvio.template")}</summary>
-          <p className="mb-4 text-flag">{t("guidaAvvio.optional")}</p>
+          <summary className="py-2 font-semibold">{t("setupGuide.template")}</summary>
+          <p className="mb-4 text-flag">{t("setupGuide.optional")}</p>
           {models(model)}
         </details>
       ) : (
-        <p>{t("guidaAvvio.standard")}</p>
+        <p>{t("setupGuide.standard")}</p>
       )}
     </div>
   );

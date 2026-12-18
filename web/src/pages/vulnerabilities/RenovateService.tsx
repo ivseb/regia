@@ -18,19 +18,19 @@ import { CercaAggiornamenti, ChiediProposta } from "./RenovateActions";
 
 const CONFRONTO: Record<string, string> = {
   get unknown() {
-    return tr("vulnerabilita.rnv.confronto.unknown");
+    return tr("vulnerabilities.rnv.confronto.unknown");
   },
   get missing() {
-    return tr("vulnerabilita.rnv.confronto.missing");
+    return tr("vulnerabilities.rnv.confronto.missing");
   },
   get aligned() {
-    return tr("vulnerabilita.rnv.confronto.aligned");
+    return tr("vulnerabilities.rnv.confronto.aligned");
   },
   get different() {
-    return tr("vulnerabilita.rnv.confronto.different");
+    return tr("vulnerabilities.rnv.confronto.different");
   },
   get invalid() {
-    return tr("vulnerabilita.rnv.confronto.invalid");
+    return tr("vulnerabilities.rnv.confronto.invalid");
   },
 };
 /** Il servizio su cui si apre la pull request di Renovate. */
@@ -51,7 +51,7 @@ export function RenovateSection({ services }: { services: { id: string; name: st
   const list = services.filter((s) => s.on_pipeline);
   const [sel, setSel] = useState(list[0]?.id ?? "");
   if (list.length === 0) return null;
-  const title = tr("vulnerabilita.rnv.servizio.titolo");
+  const title = tr("vulnerabilities.rnv.servizio.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={title} data-testid="renovate-servizio">
       <SectionTitle
@@ -75,9 +75,9 @@ export function RenovateSection({ services }: { services: { id: string; name: st
         {title}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {tr("vulnerabilita.rnv.servizio.spiega")}{" "}
+        {tr("vulnerabilities.rnv.servizio.spiega")}{" "}
         <Link to="/devsecops/sviluppo" search={{ vista: "aggiornamenti" }}>
-          {tr("vulnerabilita.rnv.tutti")}
+          {tr("vulnerabilities.rnv.tutti")}
         </Link>
       </p>
       {sel && <ServiceRenovate id={sel} />}
@@ -119,19 +119,19 @@ function Aggiornamento({ u }: { u: DependencyUpdate }) {
           <span className="font-semibold">{u.title}</span>
         )}
         <span className="text-[12px] font-semibold" data-testid="aggiornamento-stato">
-          {tr(inAttesa ? "vulnerabilita.agg.stato.da_approvare" : "vulnerabilita.agg.stato.aperta")}
+          {tr(inAttesa ? "vulnerabilities.agg.stato.da_approvare" : "vulnerabilities.agg.stato.aperta")}
         </span>
         <span className="text-[12px] text-muted">
-          {tr(`vulnerabilita.rnv.tipo.${u.update_type}` as "vulnerabilita.rnv.tipo.other")}
+          {tr(`vulnerabilities.rnv.tipo.${u.update_type}` as "vulnerabilities.rnv.tipo.other")}
         </span>
-        {u.automerge && <span className="text-[12px] text-muted">· {tr("vulnerabilita.rnv.si_unisce_da_se")}</span>}
+        {u.automerge && <span className="text-[12px] text-muted">· {tr("vulnerabilities.rnv.si_unisce_da_se")}</span>}
         <span className="ml-auto text-[12px] text-muted tabular">
-          {tr("vulnerabilita.rnv.aperto_da", { count: u.days })}
+          {tr("vulnerabilities.rnv.aperto_da", { count: u.days })}
         </span>
       </span>
       {u.risk === "locked" && (
         <span className="mt-0.5 block text-[12.5px] font-semibold text-danger">
-          {tr("vulnerabilita.rnv.rischio.locked", {
+          {tr("vulnerabilities.rnv.rischio.locked", {
             pkg: [...new Set(u.locked.map((l) => l.package))].join(", "),
             fix: [...new Set(u.locked.map((l) => l.fix))].join(", "),
           })}
@@ -139,7 +139,7 @@ function Aggiornamento({ u }: { u: DependencyUpdate }) {
       )}
       {u.override && (
         <span className="mt-0.5 block text-[12.5px] font-semibold text-danger">
-          {tr("vulnerabilita.rnv.rischio.override")}
+          {tr("vulnerabilities.rnv.rischio.override")}
         </span>
       )}
       {u.packages.length > 0 && (
@@ -162,16 +162,16 @@ function Aggiornamenti({ v }: { v: RenovateServiceView }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="flex flex-wrap items-baseline gap-x-3">
-        <span className="label text-muted">{tr("vulnerabilita.rnv.in_attesa")}</span>
-        <span className="text-[12.5px] tabular">{tr("vulnerabilita.rnv.n_aggiornamenti", { count: xs.length })}</span>
+        <span className="label text-muted">{tr("vulnerabilities.rnv.in_attesa")}</span>
+        <span className="text-[12.5px] tabular">{tr("vulnerabilities.rnv.n_aggiornamenti", { count: xs.length })}</span>
         {red > 0 && (
           <span className="text-[12.5px] font-semibold text-danger">
-            {tr("vulnerabilita.rnv.da_guardare", { count: red })}
+            {tr("vulnerabilities.rnv.da_guardare", { count: red })}
           </span>
         )}
       </span>
       {xs.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.rnv.nessun_aggiornamento")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.rnv.nessun_aggiornamento")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col border-t border-hair p-0">
           {xs.map((u) => (
@@ -180,7 +180,7 @@ function Aggiornamenti({ v }: { v: RenovateServiceView }) {
         </ul>
       )}
       {xs.some((u) => u.state === "pending_approval") && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.agg.stato.spiega")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.agg.stato.spiega")}</p>
       )}
       <CercaAggiornamenti servizio={v.service_id} />
     </div>
@@ -214,16 +214,16 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
   };
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <span className="label text-muted">{tr("vulnerabilita.rnv.configurazione")}</span>
+      <span className="label text-muted">{tr("vulnerabilities.rnv.configurazione")}</span>
       <p className="m-0 text-[13px]">
-        {tr("vulnerabilita.rnv.regola", {
+        {tr("vulnerabilities.rnv.regola", {
           criticita: crit,
           count: v.class.min_release_age_days,
           unione: (UNIONE[v.class.automerge] ?? v.class.automerge).toLowerCase(),
         })}
         {v.locks.length > 0 && (
           <span className="block">
-            {tr("vulnerabilita.rnv.bloccati", { pkg: [...new Set(v.locks.map((l) => l.package))].join(", ") })}
+            {tr("vulnerabilities.rnv.bloccati", { pkg: [...new Set(v.locks.map((l) => l.package))].join(", ") })}
           </span>
         )}
       </p>
@@ -236,7 +236,7 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
         {v.current && (
           <span className="text-muted">
             {" · "}
-            {tr(v.current.source === "ci" ? "vulnerabilita.rnv.letto_ci" : "vulnerabilita.rnv.letto_connettore", {
+            {tr(v.current.source === "ci" ? "vulnerabilities.rnv.letto_ci" : "vulnerabilities.rnv.letto_connettore", {
               path: v.current.path,
               when: ago(v.current.read_at),
             })}
@@ -245,34 +245,34 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
         {!v.current && v.missing_read_at && (
           <span className="text-muted">
             {" · "}
-            {tr("vulnerabilita.rnv.letto_senza_file", { when: ago(v.missing_read_at) })}
+            {tr("vulnerabilities.rnv.letto_senza_file", { when: ago(v.missing_read_at) })}
           </span>
         )}
         {v.dependabot && cmp.status !== "aligned" && cmp.status !== "different" && (
           <span className="block" data-testid="usa-dependabot">
-            {tr("vulnerabilita.rnv.usa_dependabot")}
+            {tr("vulnerabilities.rnv.usa_dependabot")}
           </span>
         )}
         {cmp.missing_locks.length > 0 && (
           <span className="block text-danger">
-            {tr("vulnerabilita.rnv.mancano_blocchi", { pkg: cmp.missing_locks.join(", ") })}
+            {tr("vulnerabilities.rnv.mancano_blocchi", { pkg: cmp.missing_locks.join(", ") })}
           </span>
         )}
         {cmp.overrides_allowed && (
-          <span className="block text-danger">{tr("vulnerabilita.rnv.override_permessi")}</span>
+          <span className="block text-danger">{tr("vulnerabilities.rnv.override_permessi")}</span>
         )}
         {cmp.status === "different" && cmp.differences.length > 0 && (
           <span className="block" data-testid="renovate-diverso">
-            {tr("vulnerabilita.rnv.diverso_in", { keys: cmp.differences.map((d) => d.key).join(", ") })}
+            {tr("vulnerabilities.rnv.diverso_in", { keys: cmp.differences.map((d) => d.key).join(", ") })}
           </span>
         )}
         {cmp.status === "unknown" && v.pull_request_repository && (
-          <span className="block text-muted">{tr("vulnerabilita.rnv.mai_letto")}</span>
+          <span className="block text-muted">{tr("vulnerabilities.rnv.mai_letto")}</span>
         )}
       </p>
       {last && (
         <p className="m-0 text-[12.5px]">
-          {tr("vulnerabilita.rnv.proposta", { who: last.by ?? "—", when: ago(last.at) })}{" "}
+          {tr("vulnerabilities.rnv.proposta", { who: last.by ?? "—", when: ago(last.at) })}{" "}
           {last.url ? (
             <a href={last.url} target="_blank" rel="noreferrer">
               {last.number ? `#${last.number}` : last.branch}
@@ -282,7 +282,7 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
           )}
           {" · "}
           <span data-testid="proposta-stato" data-stato={proposalState}>
-            {tr(`vulnerabilita.rnv.proposta_${proposalState}` as "vulnerabilita.rnv.proposta_aperta")}
+            {tr(`vulnerabilities.rnv.proposta_${proposalState}` as "vulnerabilities.rnv.proposta_aperta")}
           </span>
         </p>
       )}
@@ -294,7 +294,7 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
             disabled={propose.isPending}
             onClick={() => propose.mutate()}
           >
-            {tr("vulnerabilita.rnv.proponi")}
+            {tr("vulnerabilities.rnv.proponi")}
           </button>
         )}
         {v.pull_request_repository && v.can_propose && (
@@ -304,11 +304,11 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
             disabled={read.isPending}
             onClick={() => read.mutate()}
           >
-            {tr(cmp.status === "unknown" ? "vulnerabilita.rnv.leggi" : "vulnerabilita.rnv.rileggi")}
+            {tr(cmp.status === "unknown" ? "vulnerabilities.rnv.leggi" : "vulnerabilities.rnv.rileggi")}
           </button>
         )}
         {!v.pull_request_repository && (
-          <span className="text-[12.5px] text-muted">{tr("vulnerabilita.rnv.copia_spiega", { path: v.path })}</span>
+          <span className="text-[12.5px] text-muted">{tr("vulnerabilities.rnv.copia_spiega", { path: v.path })}</span>
         )}
         {v.pull_request_repository && v.can_propose && v.pull_request_via && (
           <span className="text-[12.5px] text-muted" data-testid="renovate-via">
@@ -316,22 +316,22 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
           </span>
         )}
         <button type="button" className="btn" onClick={() => void copy()}>
-          {tr("vulnerabilita.rnv.copia")}
+          {tr("vulnerabilities.rnv.copia")}
         </button>
         {copied && (
           <span className="text-[12.5px] text-ok" role="status">
-            {tr("vulnerabilita.rnv.copiato")}
+            {tr("vulnerabilities.rnv.copiato")}
           </span>
         )}
       </div>
       <ErrorNote error={propose.error ?? read.error} />
       <details className="border-t border-hair pt-2" data-testid="renovate-tecnici">
         <summary className="cursor-pointer text-[12.5px] font-semibold text-muted">
-          {tr("vulnerabilita.fx.tecnici.titolo")}
+          {tr("vulnerabilities.fx.tecnici.titolo")}
         </summary>
         <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-[12px] text-muted">{tr("vulnerabilita.rnv.generata", { path: v.path })}</span>
+            <span className="text-[12px] text-muted">{tr("vulnerabilities.rnv.generata", { path: v.path })}</span>
             <pre
               className="m-0 max-h-96 overflow-auto border border-hair bg-sel/40 p-3 font-mono text-[12px]"
               data-testid="renovate-generato"
@@ -342,7 +342,7 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
           {v.current && (
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-[12px] text-muted">
-                {tr("vulnerabilita.rnv.attuale", { path: v.current.path })}
+                {tr("vulnerabilities.rnv.attuale", { path: v.current.path })}
               </span>
               <pre className="m-0 max-h-96 overflow-auto border border-hair p-3 font-mono text-[12px]">
                 {jsonLeggibile(v.current.content)}
@@ -355,13 +355,13 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
             <thead>
               <tr className="label text-left text-muted">
                 <th scope="col" className="border-b border-rule pr-2">
-                  {tr("vulnerabilita.rnv.diff.chiave")}
+                  {tr("vulnerabilities.rnv.diff.chiave")}
                 </th>
                 <th scope="col" className="border-b border-rule px-2">
-                  {tr("vulnerabilita.rnv.diff.atteso")}
+                  {tr("vulnerabilities.rnv.diff.atteso")}
                 </th>
                 <th scope="col" className="border-b border-rule pl-2">
-                  {tr("vulnerabilita.rnv.diff.attuale")}
+                  {tr("vulnerabilities.rnv.diff.attuale")}
                 </th>
               </tr>
             </thead>
@@ -376,7 +376,7 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
             </tbody>
           </table>
         )}
-        <p className="mt-2 mb-0 text-[12px] text-muted">{tr("vulnerabilita.rnv.ci_spiega")}</p>
+        <p className="mt-2 mb-0 text-[12px] text-muted">{tr("vulnerabilities.rnv.ci_spiega")}</p>
       </details>
     </div>
   );

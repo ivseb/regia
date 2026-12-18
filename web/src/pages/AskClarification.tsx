@@ -51,7 +51,7 @@ export function AskClarification({
   if (!eligible || !q.data) return null;
   const v = q.data;
   if (v.items.length === 0 && !(open && v.can_ask)) return null;
-  const who = v.to.length > 0 ? v.to.join(", ") : t("portale.chiedi.noRequester");
+  const who = v.to.length > 0 ? v.to.join(", ") : t("portal.chiedi.noRequester");
   return (
     <section
       aria-labelledby="chiedi-chiarimento"
@@ -59,7 +59,7 @@ export function AskClarification({
       data-testid="chiedi-chiarimento"
     >
       <h3 id="chiedi-chiarimento" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
-        {t("portale.chiedi.title")}
+        {t("portal.chiedi.title")}
       </h3>
       {v.items.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -72,18 +72,18 @@ export function AskClarification({
               <span className="whitespace-pre-wrap">{c.question}</span>
               <span className="text-[12.5px] text-muted">
                 {c.kind === "return"
-                  ? t("portale.chiedi.returned", { when: ago(c.asked_at) })
-                  : t("portale.chiedi.asked", { who, when: ago(c.asked_at) })}
+                  ? t("portal.chiedi.returned", { when: ago(c.asked_at) })
+                  : t("portal.chiedi.asked", { who, when: ago(c.asked_at) })}
               </span>
               {c.answered_at ? (
                 <>
                   <span className="border-l-2 border-hair pl-2 whitespace-pre-wrap">{c.answer}</span>
                   <span className="text-[12.5px] text-muted">
-                    {t("portale.chiedi.answered", { name: c.answered_by || who, when: ago(c.answered_at) })}
+                    {t("portal.chiedi.answered", { name: c.answered_by || who, when: ago(c.answered_at) })}
                   </span>
                 </>
               ) : (
-                <span className="text-[12.5px] font-semibold text-flag">{t("portale.chiedi.waiting")}</span>
+                <span className="text-[12.5px] font-semibold text-flag">{t("portal.chiedi.waiting")}</span>
               )}
             </li>
           ))}
@@ -91,28 +91,28 @@ export function AskClarification({
       )}
       {v.can_ask && !open && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-muted">{t("portale.chiedi.teaser", { who })}</span>
+          <span className="text-muted">{t("portal.chiedi.teaser", { who })}</span>
           <button
             type="button"
             className="btn touch-44"
             onClick={() => setOpen(true)}
             data-testid="chiedi-chiarimento-ancora"
           >
-            {t("portale.chiedi.open")}
+            {t("portal.chiedi.open")}
           </button>
         </div>
       )}
       {v.can_ask && open && (
         <form
           className="flex flex-col gap-3"
-          aria-label={t("portale.chiedi.open")}
+          aria-label={t("portal.chiedi.open")}
           onSubmit={(e) => {
             e.preventDefault();
             if (text.trim()) send.mutate();
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("portale.chiedi.label")}</span>
+            <span className="label">{t("portal.chiedi.label")}</span>
             <textarea
               className="field min-h-[64px]"
               required
@@ -121,13 +121,13 @@ export function AskClarification({
               onChange={(e) => setText(e.target.value)}
             />
           </label>
-          <p className="m-0 text-muted">{t("portale.chiedi.hint", { who })}</p>
+          <p className="m-0 text-muted">{t("portal.chiedi.hint", { who })}</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={!text.trim() || send.isPending}>
-              {t("portale.chiedi.send")}
+              {t("portal.chiedi.send")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-              {t("portale.chiedi.cancel")}
+              {t("portal.chiedi.cancel")}
             </button>
           </div>
           <ErrorNote error={send.error} />

@@ -28,23 +28,23 @@ export function IndicatoriConfigPage() {
     onSuccess: (r) => {
       setMsg(
         r.added.length > 0
-          ? t("indicatori.pacchettoAggiunto", { count: r.added.length })
-          : t("indicatori.pacchettoNiente"),
+          ? t("indicators.pacchettoAggiunto", { count: r.added.length })
+          : t("indicators.pacchettoNiente"),
       );
       refresh();
     },
   });
   return (
     <>
-      <PageHeader path={t("indicatori.cfg.path")} title={t("indicatori.cfg.title")} aiuto={t("indicatori.cfg.intro")} />
+      <PageHeader path={t("indicators.cfg.path")} title={t("indicators.cfg.title")} aiuto={t("indicators.cfg.intro")} />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
-        {list.data && !can && <p className="m-0 text-[13px] text-muted">{t("indicatori.cfg.soloLettura")}</p>}
+        {list.data && !can && <p className="m-0 text-[13px] text-muted">{t("indicators.cfg.soloLettura")}</p>}
         {can && (
           <section className="flex flex-col gap-2 border border-rule p-3" aria-labelledby="cfg-pacchetto">
             <h2 id="cfg-pacchetto" className="m-0 text-[15px] font-bold">
-              {t("indicatori.cfg.pacchetto.title")}
+              {t("indicators.cfg.pacchetto.title")}
             </h2>
-            <p className="m-0 text-[13px] text-muted">{t("indicatori.cfg.pacchetto.text")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("indicators.cfg.pacchetto.text")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <button
                 className="btn"
@@ -52,7 +52,7 @@ export function IndicatoriConfigPage() {
                 disabled={starter.isPending}
                 onClick={() => starter.mutate()}
               >
-                {t("indicatori.aggiungiPacchetto")}
+                {t("indicators.aggiungiPacchetto")}
               </button>
               {msg && (
                 <span role="status" className="text-[13px]">
@@ -68,12 +68,12 @@ export function IndicatoriConfigPage() {
             aside={
               can && !creating ? (
                 <button className="btn btn-primary" data-testid="nuovo-indicatore" onClick={() => setCreating(true)}>
-                  {t("indicatori.cfg.nuovo")}
+                  {t("indicators.cfg.nuovo")}
                 </button>
               ) : undefined
             }
           >
-            {t("indicatori.title")}
+            {t("indicators.title")}
           </SectionTitle>
           {list.isLoading && <Loading />}
           <ErrorNote error={list.error ?? cat.error} />
@@ -90,14 +90,14 @@ export function IndicatoriConfigPage() {
             />
           )}
           {list.data && list.data.items.length === 0 && !creating && (
-            <EmptyState title={t("indicatori.vuoto.title")} text={t("indicatori.cfg.vuoto")} />
+            <EmptyState title={t("indicators.vuoto.title")} text={t("indicators.cfg.vuoto")} />
           )}
           <ul className="m-0 flex list-none flex-col p-0" data-testid="elenco-config-indicatori">
             {list.data?.items.map((i) => (
               <li key={i.id} className="border-b border-hair py-2" data-testid="riga-indicatore" data-key={i.key}>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="min-w-0 flex-1 font-semibold">{i.name}</span>
-                  {!i.enabled && <span className="text-[12px] text-muted">{t("indicatori.spento")}</span>}
+                  {!i.enabled && <span className="text-[12px] text-muted">{t("indicators.spento")}</span>}
                   <span className="text-[13px]">{fmtValue(i.current?.value, i.unit, t)}</span>
                   <StatoIndicatore status={i.current?.status ?? "nodata"} />
                   <button
@@ -105,7 +105,7 @@ export function IndicatoriConfigPage() {
                     aria-expanded={open === i.key}
                     onClick={() => setOpen(open === i.key ? null : i.key)}
                   >
-                    {open === i.key ? t("indicatori.cfg.chiudi") : t("indicatori.cfg.apri")}
+                    {open === i.key ? t("indicators.cfg.chiudi") : t("indicators.cfg.apri")}
                   </button>
                 </div>
                 {open === i.key && cat.data && (
@@ -148,12 +148,12 @@ function Qualita({ can }: { can: boolean }) {
   return (
     <section className="flex flex-col gap-2 border border-rule p-3" aria-labelledby="cfg-qualita">
       <h2 id="cfg-qualita" className="m-0 text-[15px] font-bold">
-        {t("indicatori.cfg.qualita.title")}
+        {t("indicators.cfg.qualita.title")}
       </h2>
-      <p className="m-0 text-[13px] text-muted">{t("indicatori.cfg.qualita.text")}</p>
+      <p className="m-0 text-[13px] text-muted">{t("indicators.cfg.qualita.text")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.qualita.soglia")}
+          {t("indicators.cfg.qualita.soglia")}
           <input
             className="field w-28"
             type="number"
@@ -172,12 +172,12 @@ function Qualita({ can }: { can: boolean }) {
             data-testid="salva-soglia-qualita"
             onClick={() => save.mutate()}
           >
-            {t("indicatori.cfg.qualita.salva")}
+            {t("indicators.cfg.qualita.salva")}
           </button>
         )}
         {ok && (
           <span role="status" className="text-[13px]">
-            {t("indicatori.cfg.salvato")}
+            {t("indicators.cfg.salvato")}
           </span>
         )}
       </div>
@@ -290,7 +290,7 @@ function Editor({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {!ind && (
           <label className="flex flex-col gap-1 text-[13px]" htmlFor={id("key")}>
-            {t("indicatori.cfg.chiave")}
+            {t("indicators.cfg.chiave")}
             <input
               id={id("key")}
               className="field"
@@ -298,11 +298,11 @@ function Editor({
               onChange={(e) => set({ key: e.target.value })}
               required
             />
-            <span className="text-[12px] text-muted">{t("indicatori.cfg.chiaveAiuto")}</span>
+            <span className="text-[12px] text-muted">{t("indicators.cfg.chiaveAiuto")}</span>
           </label>
         )}
         <label className="flex flex-col gap-1 text-[13px]" htmlFor={id("name")}>
-          {t("indicatori.cfg.nome")}
+          {t("indicators.cfg.nome")}
           <input
             id={id("name")}
             className="field"
@@ -313,7 +313,7 @@ function Editor({
           />
         </label>
         <label className="flex flex-col gap-1 text-[13px] md:col-span-2" htmlFor={id("desc")}>
-          {t("indicatori.cfg.descrizione")}
+          {t("indicators.cfg.descrizione")}
           <textarea
             id={id("desc")}
             className="field"
@@ -325,7 +325,7 @@ function Editor({
         </label>
       </div>
       <MeasureEditor
-        label={t("indicatori.cfg.misura")}
+        label={t("indicators.cfg.misura")}
         value={d.numerator}
         cat={cat}
         disabled={dis}
@@ -334,7 +334,7 @@ function Editor({
       />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.calcolo")}
+          {t("indicators.cfg.calcolo")}
           <Select
             className="field"
             value={d.aggregate}
@@ -348,13 +348,13 @@ function Editor({
           >
             {cat.aggregates.map((a) => (
               <option key={a} value={a}>
-                {dyn(`indicatori.cfg.calcolo.${a}`)}
+                {dyn(`indicators.cfg.calcolo.${a}`)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.unita")}
+          {t("indicators.cfg.unita")}
           <Select
             className="field"
             value={d.unit}
@@ -363,13 +363,13 @@ function Editor({
           >
             {cat.units.map((a) => (
               <option key={a} value={a}>
-                {dyn(`indicatori.cfg.unita.${a}`)}
+                {dyn(`indicators.cfg.unita.${a}`)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.periodo")}
+          {t("indicators.cfg.periodo")}
           <Select
             className="field"
             value={d.period}
@@ -378,7 +378,7 @@ function Editor({
           >
             {cat.periods.map((a) => (
               <option key={a} value={a}>
-                {dyn(`indicatori.cfg.periodo.${a}`)}
+                {dyn(`indicators.cfg.periodo.${a}`)}
               </option>
             ))}
           </Select>
@@ -386,7 +386,7 @@ function Editor({
       </div>
       {d.aggregate === "ratio" && d.denominator && (
         <MeasureEditor
-          label={t("indicatori.cfg.denominatore")}
+          label={t("indicators.cfg.denominatore")}
           value={d.denominator}
           cat={cat}
           disabled={dis}
@@ -396,7 +396,7 @@ function Editor({
       )}
       {measure?.breakdown && (
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.scomposizione")}
+          {t("indicators.cfg.scomposizione")}
           <Select
             className="field"
             value={d.breakdown}
@@ -404,7 +404,7 @@ function Editor({
             data-testid="campo-scomposizione"
             onChange={(e) => set({ breakdown: e.target.value })}
           >
-            <option value="">{t("indicatori.cfg.nessunCampo")}</option>
+            <option value="">{t("indicators.cfg.nessunCampo")}</option>
             {cat.fields.map((f) => (
               <option key={f.key} value={f.key}>
                 {f.name}
@@ -415,7 +415,7 @@ function Editor({
       )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
         <label className="flex flex-col gap-1 text-[13px]">
-          {t("indicatori.cfg.direzione")}
+          {t("indicators.cfg.direzione")}
           <Select
             className="field"
             value={d.direction}
@@ -424,7 +424,7 @@ function Editor({
           >
             {cat.directions.map((a) => (
               <option key={a} value={a}>
-                {dyn(`indicatori.cfg.direzione.${a}`)}
+                {dyn(`indicators.cfg.direzione.${a}`)}
               </option>
             ))}
           </Select>
@@ -432,10 +432,10 @@ function Editor({
         {(["target", "warn", "alert"] as const).map((k) => (
           <label key={k} className="flex flex-col gap-1 text-[13px]">
             {k === "target"
-              ? t("indicatori.cfg.obiettivo")
+              ? t("indicators.cfg.obiettivo")
               : k === "warn"
-                ? t("indicatori.cfg.attenzione")
-                : t("indicatori.cfg.allarme")}
+                ? t("indicators.cfg.attenzione")
+                : t("indicators.cfg.allarme")}
             <input
               className="field"
               type="number"
@@ -448,11 +448,11 @@ function Editor({
           </label>
         ))}
       </div>
-      <p className="m-0 text-[12px] text-muted">{t("indicatori.cfg.sogliaAiuto")}</p>
+      <p className="m-0 text-[12px] text-muted">{t("indicators.cfg.sogliaAiuto")}</p>
       <label className="flex flex-col gap-1 text-[13px]">
-        {t("indicatori.cfg.fonte")}
+        {t("indicators.cfg.fonte")}
         <input className="field" value={d.source} disabled={dis} onChange={(e) => set({ source: e.target.value })} />
-        <span className="text-[12px] text-muted">{t("indicatori.cfg.fonteAiuto")}</span>
+        <span className="text-[12px] text-muted">{t("indicators.cfg.fonteAiuto")}</span>
       </label>
       <label className="flex items-center gap-2 text-[13px]">
         <input
@@ -461,18 +461,18 @@ function Editor({
           disabled={dis}
           onChange={(e) => set({ enabled: e.target.checked })}
         />
-        {t("indicatori.cfg.acceso")}
+        {t("indicators.cfg.acceso")}
       </label>
       <ErrorNote error={save.error ?? del.error} />
       <div className="flex flex-wrap items-center gap-2">
         {can && (
           <button type="submit" className="btn btn-primary" data-testid="salva-indicatore" disabled={save.isPending}>
-            {ind ? t("indicatori.cfg.salva") : t("indicatori.cfg.crea")}
+            {ind ? t("indicators.cfg.salva") : t("indicators.cfg.crea")}
           </button>
         )}
         {!ind && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("indicatori.cfg.annulla")}
+            {t("indicators.cfg.annulla")}
           </button>
         )}
         {ind && can && (
@@ -481,15 +481,15 @@ function Editor({
             className="btn"
             disabled={del.isPending}
             onClick={() => {
-              if (window.confirm(t("indicatori.cfg.confermaElimina", { name: ind.name }))) del.mutate();
+              if (window.confirm(t("indicators.cfg.confermaElimina", { name: ind.name }))) del.mutate();
             }}
           >
-            {t("indicatori.cfg.elimina")}
+            {t("indicators.cfg.elimina")}
           </button>
         )}
         {saved && (
           <span role="status" className="text-[13px]">
-            {t("indicatori.cfg.salvato")}
+            {t("indicators.cfg.salvato")}
           </span>
         )}
       </div>
@@ -526,21 +526,21 @@ function MeasureEditor({
           disabled={disabled}
           onChange={(e) => onChange({ measure: e.target.value, params: {} })}
         >
-          <option value="">{t("indicatori.cfg.misuraScegli")}</option>
+          <option value="">{t("indicators.cfg.misuraScegli")}</option>
           {cat.measures.map((x) => (
             <option key={x.name} value={x.name}>
-              {lookup(`indicatori.cfg.misura.${x.name}`) ?? x.name}
+              {lookup(`indicators.cfg.misura.${x.name}`) ?? x.name}
             </option>
           ))}
           {value.measure && !m && (
-            <option value={value.measure}>{lookup(`indicatori.cfg.misura.${value.measure}`) ?? value.measure}</option>
+            <option value={value.measure}>{lookup(`indicators.cfg.misura.${value.measure}`) ?? value.measure}</option>
           )}
         </Select>
       </label>
       {m && m.params.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {m.params.map((p) => {
-            const lab = lookup(`indicatori.cfg.param.${p.key}`) ?? p.key;
+            const lab = lookup(`indicators.cfg.param.${p.key}`) ?? p.key;
             const cur = value.params[p.key];
             switch (p.kind) {
               case "bool":
@@ -581,7 +581,7 @@ function MeasureEditor({
                     >
                       {p.options?.map((o) => (
                         <option key={o} value={o}>
-                          {dyn(`indicatori.cfg.opt.${o}`)}
+                          {dyn(`indicators.cfg.opt.${o}`)}
                         </option>
                       ))}
                     </Select>
@@ -603,7 +603,7 @@ function MeasureEditor({
                               setParam(p.key, e.target.checked ? [...sel, o] : sel.filter((x) => x !== o))
                             }
                           />
-                          {dyn(`indicatori.cfg.opt.${o}`)}
+                          {dyn(`indicators.cfg.opt.${o}`)}
                         </label>
                       ))}
                     </div>
@@ -640,7 +640,7 @@ function MeasureEditor({
                       disabled={disabled}
                       onChange={(e) => setParam(p.key, e.target.value)}
                     />
-                    <span className="text-[12px] text-muted">{t("indicatori.cfg.param.query.aiuto")}</span>
+                    <span className="text-[12px] text-muted">{t("indicators.cfg.param.query.aiuto")}</span>
                   </label>
                 );
               default:

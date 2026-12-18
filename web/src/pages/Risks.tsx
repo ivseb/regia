@@ -52,8 +52,8 @@ export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita
 
 /** La lettura che serve per ogni scheda (reads.ts); le altre si aprono a chiunque arrivi alla pagina. */
 const TAB_READ: Partial<Record<RiskTab, { perm: ModuleRead; name: Key }>> = {
-  fornitori: { perm: "provider.read", name: "letture.perm.provider" },
-  entita: { perm: "provider.read", name: "letture.perm.provider" },
+  fornitori: { perm: "provider.read", name: "reads.perm.provider" },
+  entita: { perm: "provider.read", name: "reads.perm.provider" },
 };
 
 export function RisksPage({ tab: asked }: { tab: RiskTab }) {
@@ -67,7 +67,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
     { id: "cruscotto", label: tr("governance.risks.cruscotto") },
     { id: "rischi", label: tr("governance.risks.rischi") },
     { id: "fornitori", label: tr("governance.risks.fornitori_ict") },
-    { id: "entita", label: tr("entita.tab") },
+    { id: "entita", label: tr("entities.tab") },
     { id: "incidenti", label: tr("governance.risks.incidenti") },
     { id: "configurazione", label: tr("governance.risks.configurazione") },
   ];
@@ -97,7 +97,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
         }
       />
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
-        {denied && <p className="m-0 max-w-3xl text-muted">{tr("letture.tab.denied", { perm: tr(denied.name) })}</p>}
+        {denied && <p className="m-0 max-w-3xl text-muted">{tr("reads.tab.denied", { perm: tr(denied.name) })}</p>}
         {tab === "cruscotto" && <DashboardTab />}
         {tab === "rischi" && (
           <RisksTab
@@ -171,7 +171,7 @@ function DashboardTab() {
       {d.can.report_risk && (
         <div>
           <Link to="/rischi" search={{ tab: "rischi", segnala: true }} className="btn btn-primary no-underline">
-            {tr("usabilita.b4.risk.segnala")}
+            {tr("risks.page.segnala")}
           </Link>
         </div>
       )}
@@ -545,7 +545,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
     <>
       <p className="m-0 max-w-3xl text-muted">{tr("governance.risks.il_registro_dei_rischi_ict")}</p>
       {/* Chi non valuta né tratta i rischi legge chi lo fa e a chi chiedere il ruolo. */}
-      {!admin && <WhoCanDoIt perm="risk.admin" what={tr("chifacosa.what.risk")} />}
+      {!admin && <WhoCanDoIt perm="risk.admin" what={tr("whoDoesWhat.what.risk")} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
@@ -610,7 +610,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           )}
           {canCreate && (
             <button className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
-              {admin ? tn.create("risk", tr("governance.risks.rischio")) : tr("usabilita.b4.risk.segnala")}
+              {admin ? tn.create("risk", tr("governance.risks.rischio")) : tr("risks.page.segnala")}
             </button>
           )}
         </span>
@@ -619,7 +619,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       <ErrorNote error={reg.error} />
       {r?.partial && (
         <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="rischi-parziale">
-          {tr("letture.risks.partial")}
+          {tr("reads.risks.partial")}
         </p>
       )}
       {r &&
@@ -628,12 +628,12 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
         ) : (
           <EmptyState
-            title={tr("lavoro.vuoti.rischi.titolo")}
-            text={tr("lavoro.vuoti.rischi.testo")}
+            title={tr("work.vuoti.rischi.titolo")}
+            text={tr("work.vuoti.rischi.testo")}
             action={
               canCreate ? (
                 <button className="btn btn-primary" onClick={() => setCreating(true)}>
-                  {tr("lavoro.vuoti.rischi.azione")}
+                  {tr("work.vuoti.rischi.azione")}
                 </button>
               ) : undefined
             }
@@ -725,19 +725,19 @@ function RiskReported({ refKey, onAgain, onClose }: { refKey: string; onAgain: (
       className="flex flex-col gap-2 border-l-2 border-ok pl-4 text-[13px]"
       data-testid="rischio-segnalato"
     >
-      <p className="m-0 font-semibold">{tr("ondata2.a.segnala.fatto", { key: refKey })}</p>
+      <p className="m-0 font-semibold">{tr("risks.report.fatto", { key: refKey })}</p>
       {!roles.isPending && (
-        <p className="m-0">{who ? tr("ondata2.a.segnala.chi", { who }) : tr("ondata2.a.segnala.chiRiskManager")}</p>
+        <p className="m-0">{who ? tr("risks.report.chi", { who }) : tr("risks.report.chiRiskManager")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <Link to="/e/$key" params={{ key: refKey }} className="btn btn-primary no-underline">
-          {tr("ondata2.a.segnala.apri", { key: refKey })}
+          {tr("risks.report.apri", { key: refKey })}
         </Link>
         <button type="button" className="btn" onClick={onAgain}>
-          {tr("ondata2.a.segnala.altro")}
+          {tr("risks.report.altro")}
         </button>
         <button type="button" className="btn btn-quiet" onClick={onClose}>
-          {tr("ondata2.a.segnala.chiudi")}
+          {tr("risks.report.chiudi")}
         </button>
       </div>
     </div>
@@ -886,13 +886,13 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
       </div>
       {forKey && (
         <p className="m-0 text-[13px]" data-testid="rischio-per">
-          {tr("progetti.gestibili.risk.per", { key: forKey })}
+          {tr("projects.gestibili.risk.per", { key: forKey })}
         </p>
       )}
-      {!admin && <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.risk.nota")}</p>}
+      {!admin && <p className="m-0 text-[12.5px] text-muted">{tr("risks.page.nota")}</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={create.isPending}>
-          {admin ? tr("governance.risks.crea_il_rischio") : tr("usabilita.b4.risk.invia")}
+          {admin ? tr("governance.risks.crea_il_rischio") : tr("risks.page.invia")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -1026,7 +1026,7 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
                         title={p.critical_reason}
                         className="border border-flag px-1 text-[10.5px] font-semibold text-flag"
                       >
-                        {norme.dora ? tr("governance.risks.critico_dora") : tr("rischi.norme.criticoBreve")}
+                        {norme.dora ? tr("governance.risks.critico_dora") : tr("risks.norme.criticoBreve")}
                       </span>
                     ) : (
                       <span className="text-muted">{tr("governance.risks.non_critico")}</span>
@@ -1108,8 +1108,8 @@ function RegisterExport() {
           <Select className="field" value={grain} onChange={(e) => setGrain(e.target.value)}>
             <option value="contract">{tr("governance.risks.contratto")}</option>
             <option value="provider">{tr("governance.risks.fornitore")}</option>
-            <option value="entity">{tr("entita.grain.entity")}</option>
-            <option value="entity_contract">{tr("entita.grain.entity_contract")}</option>
+            <option value="entity">{tr("entities.grain.entity")}</option>
+            <option value="entity_contract">{tr("entities.grain.entity_contract")}</option>
           </Select>
         </label>
         <a className="btn btn-primary no-underline" href={riskApi.registerCSV(same ? [] : cols, grain)} download>
@@ -1254,7 +1254,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
           slots={{ orange: <span className="font-semibold text-flag">{tr("governance.risks.arancione")}</span> }}
         />
       </p>
-      {!manage && <WhoCanDoIt perm="incident.manage" what={tr("chifacosa.what.incident")} />}
+      {!manage && <WhoCanDoIt perm="incident.manage" what={tr("whoDoesWhat.what.incident")} />}
       {notices.data && <OpenNotifications items={notices.data.open_notifications} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
@@ -1303,7 +1303,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
       <ErrorNote error={list.error} />
       {list.data?.partial && (
         <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="incidenti-parziale">
-          {tr("letture.incidents.partial")}
+          {tr("reads.incidents.partial")}
         </p>
       )}
       {list.data && <IncidentRows items={list.data.items} empty={tr("governance.risks.nessun_incidente")} />}
@@ -1350,7 +1350,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
         <div className="flex flex-col gap-1 text-[13px]">
           <span>
             <Trans
-              k="altro.servicenow.prop.fromSN"
+              k="servicenow.prop.fromSN"
               slots={{
                 number: proposal.source.url ? (
                   <a className="font-mono" href={proposal.source.url} target="_blank" rel="noreferrer">
@@ -1362,7 +1362,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
               }}
             />
           </span>
-          <span className="text-muted">{tr("altro.servicenow.prop.classifyAfter")}</span>
+          <span className="text-muted">{tr("servicenow.prop.classifyAfter")}</span>
         </div>
       )}
       <div className="flex flex-wrap gap-3">
@@ -1411,7 +1411,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
       </fieldset>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={create.isPending}>
-          {proposal ? tr("altro.servicenow.prop.promote") : tr("governance.risks.registra_l_incidente")}
+          {proposal ? tr("servicenow.prop.promote") : tr("governance.risks.registra_l_incidente")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}

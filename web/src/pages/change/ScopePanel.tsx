@@ -20,10 +20,10 @@ function Targets({ rows }: { rows: ScopeTarget[] }) {
             <strong>{r.application}</strong>
             {r.title && <span>{r.title}</span>}
             {r.service && <span>{r.service}</span>}
-            <span className="font-semibold">{r.version || t("scala.scope.unbound")}</span>
+            <span className="font-semibold">{r.version || t("scale.scope.unbound")}</span>
             {r.digest && <code className="text-xs [overflow-wrap:anywhere]">{r.digest}</code>}
             {r.environment && <span>{r.environment}</span>}
-            {r.origin && <span className="text-muted">{t(`scala.scope.${r.origin}`)}</span>}
+            {r.origin && <span className="text-muted">{t(`scale.scope.${r.origin}`)}</span>}
           </li>
         ))}
       </ul>
@@ -65,45 +65,45 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
   return (
     <div data-testid="scope-panel" className="min-w-0 border-t border-hair pt-2 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <strong>{t(s.review ? "scala.scope.current" : "scala.scope.scope")}</strong>
+        <strong>{t(s.review ? "scale.scope.current" : "scale.scope.scope")}</strong>
         {s.revision > 0 && !s.review && c.state !== "Registrato" && (
-          <span className="text-muted">{t("scala.scope.revision", { n: s.revision })}</span>
+          <span className="text-muted">{t("scale.scope.revision", { n: s.revision })}</span>
         )}
       </div>
       {s.review && (
         <div role="status" className="my-1 border-l-2 border-flag pl-2 text-flag">
-          {cab && <strong>{t("scala.scope.review")} </strong>}
-          {t(s.review === "plan" ? "scala.scope.planChange" : `scala.scope.${s.review}`)}
+          {cab && <strong>{t("scale.scope.review")} </strong>}
+          {t(s.review === "plan" ? "scale.scope.planChange" : `scale.scope.${s.review}`)}
           {!!added.length && (
             <div>
-              {t("scala.scope.plus")} · {added.join(", ")}
+              {t("scale.scope.plus")} · {added.join(", ")}
             </div>
           )}
           {!!removed.length && (
             <div>
-              {t("scala.scope.minus")} · {removed.join(", ")}
+              {t("scale.scope.minus")} · {removed.join(", ")}
             </div>
           )}
         </div>
       )}
       <Targets rows={s.targets} />
-      {!s.targets.length && <p className="my-1 text-muted">{t("scala.scope.none")}</p>}
-      {s.targets.some((row) => !row.version) && <p className="my-1 text-xs text-muted">{t("scala.scope.first")}</p>}
-      {bound && <p className="my-1 text-xs text-muted">{t("scala.scope.bound")}</p>}
-      {last?.legacy && <p className="my-1 text-xs text-muted">{t("scala.scope.legacy")}</p>}
+      {!s.targets.length && <p className="my-1 text-muted">{t("scale.scope.none")}</p>}
+      {s.targets.some((row) => !row.version) && <p className="my-1 text-xs text-muted">{t("scale.scope.first")}</p>}
+      {bound && <p className="my-1 text-xs text-muted">{t("scale.scope.bound")}</p>}
+      {last?.legacy && <p className="my-1 text-xs text-muted">{t("scale.scope.legacy")}</p>}
 
       {last && (
         <details className="text-[13px]">
           <summary className="touch-44 w-fit cursor-pointer py-1 text-accent">
-            {t(s.history.length < s.revision ? "scala.scope.latest" : "scala.scope.log")} ({s.history.length})
+            {t(s.history.length < s.revision ? "scale.scope.latest" : "scale.scope.log")} ({s.history.length})
           </summary>
           {s.history.map((r) => (
             <div key={r.revision} className="mb-2 border-l-2 border-hair pl-3">
-              <b>{t("scala.scope.revision", { n: r.revision })}</b> ·{" "}
-              {t(r.admin ? "scala.scope.admin" : r.granted_at ? "scala.scope.approved" : "scala.scope.sent")} ·{" "}
+              <b>{t("scale.scope.revision", { n: r.revision })}</b> ·{" "}
+              {t(r.admin ? "scale.scope.admin" : r.granted_at ? "scale.scope.approved" : "scale.scope.sent")} ·{" "}
               {fmtDateTime(r.granted_at || r.submitted_at)} {r.by && " · " + r.by}
-              {r.reason && <span className="text-flag"> · {t("scala.scope.expired")}</span>}
-              {r.legacy && <div>{t("scala.scope.legacy")}</div>}
+              {r.reason && <span className="text-flag"> · {t("scale.scope.expired")}</span>}
+              {r.legacy && <div>{t("scale.scope.legacy")}</div>}
               <Targets rows={r.targets} />
             </div>
           ))}
@@ -115,19 +115,19 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
             <>
               {s.may_reset && (
                 <button type="button" className="btn touch-44" onClick={() => choose(false)}>
-                  {t("scala.scope.reset")}
+                  {t("scale.scope.reset")}
                 </button>
               )}
               {s.may_confirm && (
                 <button type="button" className="btn touch-44" onClick={() => choose(true)}>
-                  {t("scala.scope.confirm")}
+                  {t("scale.scope.confirm")}
                 </button>
               )}
             </>
           ) : (
             <>
               <label className="flex w-full flex-col gap-1">
-                {t(confirm ? "scala.scope.confirm" : "scala.scope.reset")} · {t("scala.scope.reason")}
+                {t(confirm ? "scale.scope.confirm" : "scale.scope.reset")} · {t("scale.scope.reason")}
                 <textarea
                   className="field"
                   rows={2}
@@ -142,7 +142,7 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
                 disabled={!reason.trim() || save.isPending}
                 onClick={() => save.mutate()}
               >
-                {t("scala.scope.save")}
+                {t("scale.scope.save")}
               </button>
               <button
                 type="button"
@@ -150,7 +150,7 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
                 disabled={save.isPending}
                 onClick={() => choose(undefined)}
               >
-                {t("scala.scope.back")}
+                {t("scale.scope.back")}
               </button>
               <ErrorNote error={save.error} />
             </>

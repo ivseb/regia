@@ -22,28 +22,28 @@ export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = 
   {
     key: "warn",
     get name() {
-      return tr("configurazione.gate.mode.warn");
+      return tr("settings.gate.mode.warn");
     },
     get help() {
-      return tr("configurazione.gate.mode.warnHelp");
+      return tr("settings.gate.mode.warnHelp");
     },
   },
   {
     key: "block",
     get name() {
-      return tr("configurazione.gate.mode.block");
+      return tr("settings.gate.mode.block");
     },
     get help() {
-      return tr("configurazione.gate.mode.blockHelp");
+      return tr("settings.gate.mode.blockHelp");
     },
   },
   {
     key: "off",
     get name() {
-      return tr("configurazione.gate.mode.off");
+      return tr("settings.gate.mode.off");
     },
     get help() {
-      return tr("configurazione.gate.mode.offHelp");
+      return tr("settings.gate.mode.offHelp");
     },
   },
 ];
@@ -56,16 +56,16 @@ export const modeName = (m: GatePolicy["mode"]): string => MODES.find((x) => x.k
  */
 export function paramsText(params: Record<string, unknown> | undefined): string {
   const value = (v: unknown): string => {
-    if (typeof v === "boolean") return v ? tr("configurazione.gate.param.yes") : tr("configurazione.gate.param.no");
+    if (typeof v === "boolean") return v ? tr("settings.gate.param.yes") : tr("settings.gate.param.no");
     if (Array.isArray(v))
       return v.length === 0
-        ? tr("configurazione.gate.param.none")
+        ? tr("settings.gate.param.none")
         : v.every((x) => typeof x !== "object")
-          ? v.map((x) => lookup(`configurazione.gate.param.v.${String(x)}`) ?? String(x)).join(", ")
-          : tr("configurazione.gate.param.count", { count: v.length });
-    if (v == null || v === "") return tr("configurazione.gate.param.none");
-    if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
-    return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
+          ? v.map((x) => lookup(`settings.gate.param.v.${String(x)}`) ?? String(x)).join(", ")
+          : tr("settings.gate.param.count", { count: v.length });
+    if (v == null || v === "") return tr("settings.gate.param.none");
+    if (typeof v === "object") return tr("settings.gate.param.count", { count: Object.keys(v).length });
+    return lookup(`settings.gate.param.v.${String(v)}`) ?? String(v);
   };
   // I giorni si scrivono con il nome (1 = lunedì); un elenco vuoto non dice niente e non si mostra; «dalle» prima di «alle».
   const weekday = (n: unknown) =>
@@ -77,7 +77,7 @@ export function paramsText(params: Record<string, unknown> | undefined): string 
     .sort(([a], [b]) => ordine(a) - ordine(b))
     .map(
       ([k, v]) =>
-        `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
+        `${lookup(`settings.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
     )
     .join("; ");
 }
@@ -98,7 +98,7 @@ export const ruleName = (r: GateRule): string => (r.kind === "condition" && r.la
 
 /** Nome dell'ambiente come si legge: l'iniziale maiuscola, «Tutti gli altri» per il jolly. */
 export function envLabel(name: string): string {
-  if (name === "*") return tr("configurazione.gate.tuttiGliAltri");
+  if (name === "*") return tr("settings.gate.tuttiGliAltri");
   const n = nomeAmbiente(name);
   return n.charAt(0).toUpperCase() + n.slice(1);
 }

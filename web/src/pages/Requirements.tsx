@@ -276,7 +276,7 @@ function RowHead({ r }: { r: Matrix["rows"][number] }) {
         {r.scope === "project" ? tr("governance.requirements.progetto") : tr("governance.requirements.applicazione")}
         {r.category ? ` · ${r.category}` : ""} · {ORIGIN_LABELS[r.origin]}
         {r.method === "evidence" ? tr("governance.requirements.da_evidenza") : ""}
-        {r.method === "pentest" || r.method === "audit" ? ` · ${tr(`sicurezza.method.${r.method}`)}` : ""}
+        {r.method === "pentest" || r.method === "audit" ? ` · ${tr(`security.method.${r.method}`)}` : ""}
       </span>
     </span>
   );
@@ -560,8 +560,8 @@ function CreateForm({
           >
             <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
             <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
-            <option value="pentest">{tr("sicurezza.method.pentest.long")}</option>
-            <option value="audit">{tr("sicurezza.method.audit.long")}</option>
+            <option value="pentest">{tr("security.method.pentest.long")}</option>
+            <option value="audit">{tr("security.method.audit.long")}</option>
           </Select>
         </label>
         {f.verification_method === "evidence" && (
@@ -696,7 +696,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
                 onClick={() => setEditing((x) => !x)}
                 aria-expanded={editing}
               >
-                {tr("usabilita.b4.req.modifica")}
+                {tr("governance.requirements.modifica")}
               </button>
             )
           }
@@ -868,7 +868,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
   return (
     <form
       className="flex flex-col gap-3 border-l-2 border-accent pl-3"
-      aria-label={tr("usabilita.b4.req.modulo")}
+      aria-label={tr("governance.requirements.modulo")}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         save.mutate();
@@ -884,8 +884,8 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
           <Select className="field" value={method} onChange={(e) => setMethod(e.target.value as VerificationMethod)}>
             <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
             <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
-            <option value="pentest">{tr("sicurezza.method.pentest.long")}</option>
-            <option value="audit">{tr("sicurezza.method.audit.long")}</option>
+            <option value="pentest">{tr("security.method.pentest.long")}</option>
+            <option value="audit">{tr("security.method.audit.long")}</option>
           </Select>
         </label>
         {method === "evidence" && (
@@ -898,7 +898,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
                 value: k,
                 label: k,
               }))}
-              placeholder={tr("usabilita.c5.req.sceltaControllo")}
+              placeholder={tr("governance.requirementsC5.sceltaControllo")}
               aria-label={tr("governance.compliance.controllo")}
               data-testid="controllo-devsecops"
             />
@@ -926,13 +926,13 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
               </option>
             ))}
           </Select>
-          <span className="text-[12.5px] text-muted">{tr("usabilita.b4.req.ambitoAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{tr("governance.requirements.ambitoAiuto")}</span>
         </label>
       )}
-      <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.req.nota")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.nota")}</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {tr("usabilita.b4.salva")}
+          {tr("governance.requirementsSave")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -975,7 +975,7 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
       )}
       {v.cells.some((c) => c.status === "verified") && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="verificato-non-si-riapre">
-          {tr("usabilita.b4.req.verificatoFirmato")}
+          {tr("governance.requirements.verificatoFirmato")}
         </p>
       )}
       <ul className="m-0 list-none p-0">

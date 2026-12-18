@@ -12,7 +12,7 @@ Undici passi che portano di pagina in pagina seguendo una richiesta vera: richie
 - **Dati della demo:** in fondo a `scripts/dev-demo-data.sh`, `scripts/dev-demo-project.sh` fa approvare DEM-3 dal comitato investimenti in una seduta straordinaria di ieri (e la toglie dall'ordine del giorno della prossima). La richiesta passa in Pianificazione e diventa il progetto (impostazione «dalla richiesta approvata», altrimenti `POST /demand/requests/{ref}/project`), con un work package per ogni applicazione impattata: il passo «Il progetto» apre la sua scheda «Work package». Gira dopo gli altri script, che trovano DEM-3 ancora in attesa del comitato.
 - **Dove porta:** `targetOf` (funzione pura). Le schede della richiesta si aprono con `?scheda=` e la barra delle schede si porta in vista (`#tab-<scheda>`, segnata con un bordo finché si resta sul passo); sulla story la sezione «Codice».
 - **Da dove parte:** «Come funziona Regia» in fondo al menu (anche sul telefono), il pannello «?» (`keyboard.tsx`), la palette dei comandi e l'intestazione di «Da fare».
-- **Testi:** area `visita` (`i18n/{it,en}/visita.ts`).
+- **Testi:** area `visita` (`i18n/{it,en}/tour.ts`).
 
 ## Termini spiegati con il «?»
 

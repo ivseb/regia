@@ -30,7 +30,7 @@ export function CloseAskedActions({
   const m = useMutation({
     mutationFn: () => reportApi.answerClose(it.id, mode === "close" ? "close" : "decline", note.trim()),
     onSuccess: () => {
-      onDone(t("ritiroRichiedente.todo.done", { key: it.key ?? it.title }));
+      onDone(t("requesterWithdrawal.todo.done", { key: it.key ?? it.title }));
       refresh();
     },
   });
@@ -45,7 +45,7 @@ export function CloseAskedActions({
             aria-expanded={mode === "close"}
             onClick={() => setMode(mode === "close" ? null : "close")}
           >
-            {t("ritiroRichiedente.todo.close")}
+            {t("requesterWithdrawal.todo.close")}
           </button>
         )}
         <button
@@ -54,27 +54,30 @@ export function CloseAskedActions({
           aria-expanded={mode === "reply"}
           onClick={() => setMode(mode === "reply" ? null : "reply")}
         >
-          {t("ritiroRichiedente.todo.reply")}
+          {t("requesterWithdrawal.todo.reply")}
         </button>
         {open}
       </div>
-      {!canClose && <p className="m-0 text-[12.5px] text-muted">{t("ritiroRichiedente.todo.noClose")}</p>}
+      {!canClose && <p className="m-0 text-[12.5px] text-muted">{t("requesterWithdrawal.todo.noClose")}</p>}
       {mode && (
         <form
           className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3"
-          aria-label={t(mode === "close" ? "ritiroRichiedente.todo.closeTitle" : "ritiroRichiedente.todo.replyTitle", {
-            key: it.key ?? "",
-          })}
+          aria-label={t(
+            mode === "close" ? "requesterWithdrawal.todo.closeTitle" : "requesterWithdrawal.todo.replyTitle",
+            {
+              key: it.key ?? "",
+            },
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (mode === "close" || note.trim()) m.mutate();
           }}
         >
           <p className="m-0 text-[13px]">
-            {t(mode === "close" ? "ritiroRichiedente.todo.closeWhat" : "ritiroRichiedente.todo.replyWhat")}
+            {t(mode === "close" ? "requesterWithdrawal.todo.closeWhat" : "requesterWithdrawal.todo.replyWhat")}
           </p>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("ritiroRichiedente.todo.note")}</span>
+            <span className="label text-muted">{t("requesterWithdrawal.todo.note")}</span>
             <textarea
               className="field min-h-16"
               required={mode === "reply"}
@@ -85,10 +88,10 @@ export function CloseAskedActions({
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={m.isPending || (mode === "reply" && !note.trim())}>
-              {t(mode === "close" ? "ritiroRichiedente.todo.close" : "ritiroRichiedente.todo.replySend")}
+              {t(mode === "close" ? "requesterWithdrawal.todo.close" : "requesterWithdrawal.todo.replySend")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode(null)}>
-              {t("ritiroRichiedente.cancel")}
+              {t("requesterWithdrawal.cancel")}
             </button>
           </div>
           <ErrorNote error={m.error} />
@@ -107,8 +110,8 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
     mutationFn: () => portfolioApi.addProposal(it.id),
     onSuccess: (m) => {
       onDone({
-        text: t("comitato.todo.added", { key: it.key ?? it.title, date: fmtDate(m.scheduled_at) }),
-        link: { label: t("comitato.todo.openMeeting"), to: "/governance/sedute/$id", params: { id: m.id } },
+        text: t("committee.todo.added", { key: it.key ?? it.title, date: fmtDate(m.scheduled_at) }),
+        link: { label: t("committee.todo.openMeeting"), to: "/governance/sedute/$id", params: { id: m.id } },
       });
       refresh();
     },
@@ -116,7 +119,7 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
   const decline = useMutation({
     mutationFn: () => portfolioApi.declineProposal(it.id, note.trim()),
     onSuccess: () => {
-      onDone(t("ritiroRichiedente.todo.done", { key: it.key ?? it.title }));
+      onDone(t("requesterWithdrawal.todo.done", { key: it.key ?? it.title }));
       refresh();
     },
   });
@@ -130,13 +133,13 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
             disabled={add.isPending}
             onClick={() => add.mutate()}
           >
-            {t("comitato.todo.add")}
+            {t("committee.todo.add")}
           </button>
         ) : (
           <>
-            <span className="text-[12.5px] text-muted">{t("comitato.todo.noMeeting")}</span>
+            <span className="text-[12.5px] text-muted">{t("committee.todo.noMeeting")}</span>
             <Link to="/governance" className="btn touch-44 no-underline">
-              {t("comitato.todo.calendar")}
+              {t("committee.todo.calendar")}
             </Link>
           </>
         )}
@@ -146,22 +149,22 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
           aria-expanded={declining}
           onClick={() => setDeclining(!declining)}
         >
-          {t("comitato.todo.decline")}
+          {t("committee.todo.decline")}
         </button>
       </div>
       <ErrorNote error={add.error} />
       {declining && (
         <form
           className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3"
-          aria-label={t("comitato.todo.declineWhy")}
+          aria-label={t("committee.todo.declineWhy")}
           onSubmit={(e) => {
             e.preventDefault();
             if (note.trim()) decline.mutate();
           }}
         >
-          <p className="m-0 text-[13px]">{t("comitato.todo.declineWhat")}</p>
+          <p className="m-0 text-[13px]">{t("committee.todo.declineWhat")}</p>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("comitato.todo.declineWhy")}</span>
+            <span className="label text-muted">{t("committee.todo.declineWhy")}</span>
             <textarea
               className="field min-h-16"
               required
@@ -172,10 +175,10 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={decline.isPending || !note.trim()}>
-              {t("comitato.todo.declineSend")}
+              {t("committee.todo.declineSend")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setDeclining(false)}>
-              {t("ritiroRichiedente.cancel")}
+              {t("requesterWithdrawal.cancel")}
             </button>
           </div>
           <ErrorNote error={decline.error} />

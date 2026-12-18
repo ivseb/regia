@@ -33,7 +33,7 @@ export function Starter({
           <>
             {what}
             <span className="mt-1.5 block">
-              <span className="font-semibold text-fg">{t("altro.eaordine.siSblocca")}</span> {unlocks}
+              <span className="font-semibold text-fg">{t("ea.order.siSblocca")}</span> {unlocks}
             </span>
           </>
         }
@@ -42,14 +42,14 @@ export function Starter({
             <div className="mt-1 flex w-full min-w-0 flex-col items-start gap-3">
               {onAdd && (
                 <button className="btn btn-primary" onClick={onAdd}>
-                  {addLabel ?? t("altro.eaordine.aggiungiPrimaMano")}
+                  {addLabel ?? t("ea.order.aggiungiPrimaMano")}
                 </button>
               )}
               {importKind && <ImportBlock kind={importKind} canWrite empty />}
               {extra}
             </div>
           ) : (
-            <p className="m-0 text-[12.5px] text-muted">{t("altro.eaordine.chiediChiCura")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("ea.order.chiediChiCura")}</p>
           )
         }
       />

@@ -60,7 +60,7 @@ Il permesso è `CanConfigure(ctx, tx, actor, "processes", "process", <chiave>)` 
 
 ## Audit
 
-Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_rule`, id della regola), area `processes` (`audit.AreaOf`, prefisso `notification_rule`). Il payload ha `key` (chiave del processo, così lo trova «Ultime modifiche qui» del processo), `process_id`, `before` e `after` con tutti i campi (evento, fase, condizione, destinatari come identificativi, email, testo, attiva). Nel registro solo identificativi, non nomi. Etichette in `web/src/i18n/{it,en}/configurazione-registro-notifiche.ts`.
+Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_rule`, id della regola), area `processes` (`audit.AreaOf`, prefisso `notification_rule`). Il payload ha `key` (chiave del processo, così lo trova «Ultime modifiche qui» del processo), `process_id`, `before` e `after` con tutti i campi (evento, fase, condizione, destinatari come identificativi, email, testo, attiva). Nel registro solo identificativi, non nomi. Etichette in `web/src/i18n/{it,en}/settings-log-*.ts`.
 
 ## Interfaccia
 
@@ -68,7 +68,7 @@ Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_r
 - Selettore unico: `EntitySelect` per gruppi e persone, `OptionSelect` per evento, fase, tipo, ruolo, organo e processo. La condizione usa `ConditionBuilder`.
 - Preferenze (`Notifications.tsx`): la riga «Avvisi dell'organizzazione» mostra «In app: sempre (lo decide l'organizzazione)» e la sola scelta dell'email.
 - Indice delle Impostazioni (`casa/configIndex.ts`, id `avvisiOrg`, `areas: ["processes"]`) e domanda «Avvisare un gruppo quando una richiesta entra in una fase» (`casa/questions.ts`, che ora accetta anche `areas`).
-- Testi: `configurazione-avvisi-org.ts`, `casa-avvisi-org.ts`, `errors-avvisi-org.ts`.
+- Testi: `settings-org-notices.ts`, `casa-org-notices.ts`, `errors-avvisi-org.ts`.
 
 ## Test
 

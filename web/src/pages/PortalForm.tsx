@@ -18,8 +18,8 @@ import type { PortalDraftFile } from "../reportApi";
 
 /** Fasi che per chi chiede hanno un nome da persona, non da processo («Triage» → «Prima lettura»). */
 const PORTAL_PHASE: Record<string, Key> = {
-  Triage: "portale.fase.triage",
-  Prioritizzazione: "portale.fase.prioritizzazione",
+  Triage: "portal.fase.triage",
+  Prioritizzazione: "portal.fase.prioritizzazione",
 };
 
 /** Il nome di una fase come lo legge il richiedente: l'etichetta del portale se c'è, altrimenti quella della lingua. */
@@ -132,10 +132,10 @@ export function useStepTitle() {
   return (s: { title?: string; preset?: string }, index: number) =>
     s.title ||
     (s.preset === "context"
-      ? t("lavoro.portal.stepContext")
+      ? t("work.portal.stepContext")
       : s.preset === "details"
-        ? t("lavoro.portal.stepDetails")
-        : t("lavoro.catalogo.stepN", { n: index + 1 }));
+        ? t("work.portal.stepDetails")
+        : t("work.catalogo.stepN", { n: index + 1 }));
 }
 
 /** Mancano campi obbligatori visibili in questo passo? */
@@ -161,11 +161,11 @@ export function stepIncomplete(
 export function useMissingInStep() {
   const t = useT();
   const std: Record<string, string> = {
-    requesting_unit_id: t("lavoro.portal.unitLabel"),
-    driver: t("lavoro.portal.whyLabel"),
-    desired_date: t("lavoro.portal.whenLabel"),
-    is_mandatory: t("lavoro.portal.mandatory"),
-    regulatory_deadline: t("lavoro.portal.deadlineLabel"),
+    requesting_unit_id: t("work.portal.unitLabel"),
+    driver: t("work.portal.whyLabel"),
+    desired_date: t("work.portal.whenLabel"),
+    is_mandatory: t("work.portal.mandatory"),
+    regulatory_deadline: t("work.portal.deadlineLabel"),
   };
   return (entry: EntryView, step: StepView, f: Form, custom: Record<string, unknown>, facts: Facts): string[] =>
     step.fields.flatMap((sf) => {
@@ -201,16 +201,16 @@ export function FirstStep({
         </div>
       )}
       <Field
-        label={entry.title_label || t("lavoro.portal.whatLabel")}
-        hint={entry.title_label ? undefined : t("lavoro.portal.whatHint")}
+        label={entry.title_label || t("work.portal.whatLabel")}
+        hint={entry.title_label ? undefined : t("work.portal.whatHint")}
         required
       >
         <input className="field text-[16px] font-semibold" maxLength={500} value={f.title} onChange={set("title")} />
       </Field>
       {extra}
       <Field
-        label={entry.desc_label || t("lavoro.portal.needLabel")}
-        hint={entry.desc_label ? undefined : t("lavoro.portal.needHint")}
+        label={entry.desc_label || t("work.portal.needLabel")}
+        hint={entry.desc_label ? undefined : t("work.portal.needHint")}
         required={entry.desc_required}
       >
         <textarea className="field min-h-40 leading-relaxed" value={f.description} onChange={set("description")} />
@@ -256,9 +256,9 @@ export function StepBody({
         switch (s.key) {
           case "requesting_unit_id":
             return (
-              <Field key={s.key} label={label(s, t("lavoro.portal.unitLabel"))} hint={s.help} required={s.required}>
+              <Field key={s.key} label={label(s, t("work.portal.unitLabel"))} hint={s.help} required={s.required}>
                 <Select className="field" value={f.requesting_unit_id} onChange={set("requesting_unit_id")}>
-                  <option value="">{t("lavoro.portal.choose")}</option>
+                  <option value="">{t("work.portal.choose")}</option>
                   {units.map((u) => (
                     <option key={u.key} value={u.key}>
                       {u.name}
@@ -266,16 +266,16 @@ export function StepBody({
                   ))}
                 </Select>
                 {!!myUnit && f.requesting_unit_id === myUnit && (
-                  <span className="text-[12.5px] text-muted">{t("dafare.portal.unitFromProfile")}</span>
+                  <span className="text-[12.5px] text-muted">{t("todo.portal.unitFromProfile")}</span>
                 )}
               </Field>
             );
           case "driver":
             return (
               <div key={s.key} className="flex flex-col gap-1.5">
-                <Field label={label(s, t("lavoro.portal.whyLabel"))} hint={s.help} required={s.required}>
+                <Field label={label(s, t("work.portal.whyLabel"))} hint={s.help} required={s.required}>
                   <Select className="field" value={f.driver} onChange={set("driver")}>
-                    <option value="">{t("lavoro.portal.dontKnow")}</option>
+                    <option value="">{t("work.portal.dontKnow")}</option>
                     {Object.entries(DRIVERS).map(([k, v]) => (
                       <option key={k} value={k}>
                         {v}
@@ -285,11 +285,11 @@ export function StepBody({
                 </Field>
                 {/* Un esempio per voce: chi chiede non conosce la differenza tra «strategico» e «operativo». */}
                 <details className="text-[12.5px] text-muted">
-                  <summary className="touch-44 cursor-pointer md:min-h-0">{t("portale.nuova.driverExamples")}</summary>
+                  <summary className="touch-44 cursor-pointer md:min-h-0">{t("portal.nuova.driverExamples")}</summary>
                   <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
                     {Object.entries(DRIVERS).map(([k, v]) => (
                       <li key={k}>
-                        <span className="font-semibold text-fg">{v}</span>: {t(`portale.nuova.driverHint.${k}` as Key)}
+                        <span className="font-semibold text-fg">{v}</span>: {t(`portal.nuova.driverHint.${k}` as Key)}
                       </li>
                     ))}
                   </ul>
@@ -300,8 +300,8 @@ export function StepBody({
             return (
               <Field
                 key={s.key}
-                label={label(s, t("lavoro.portal.whenLabel"))}
-                hint={s.help ?? t("lavoro.portal.whenHint")}
+                label={label(s, t("work.portal.whenLabel"))}
+                hint={s.help ?? t("work.portal.whenHint")}
                 required={s.required}
               >
                 <input type="date" className="field max-w-xs" value={f.desired_date} onChange={set("desired_date")} />
@@ -317,14 +317,14 @@ export function StepBody({
                     checked={f.is_mandatory}
                     onChange={(e) => setF({ ...f, is_mandatory: e.target.checked })}
                   />
-                  <span className="font-semibold">{label(s, t("lavoro.portal.mandatory"))}</span>
+                  <span className="font-semibold">{label(s, t("work.portal.mandatory"))}</span>
                 </label>
                 {s.help && <span className="text-[12.5px] text-muted">{s.help}</span>}
               </div>
             );
           case "regulatory_deadline":
             return f.is_mandatory ? (
-              <Field key={s.key} label={label(s, t("lavoro.portal.deadlineLabel"))} hint={s.help} required={s.required}>
+              <Field key={s.key} label={label(s, t("work.portal.deadlineLabel"))} hint={s.help} required={s.required}>
                 <input
                   type="date"
                   className="field max-w-xs"
@@ -387,16 +387,16 @@ export function ReviewStep({
 }) {
   const t = useT();
   const facts = entryFacts(entry, f, custom);
-  const none = t("accordatura.c.portale.nonIndicata");
+  const none = t("portal.hints.nonIndicata");
   // «req»: la voce è obbligatoria; le facoltative vuote si leggono in grigio, senza il puntino rosso.
   const rows: { label: string; value: string; req: boolean }[] = [
-    { label: entry.title_label || t("lavoro.portal.sumRequest"), value: f.title, req: true },
-    { label: entry.desc_label || t("lavoro.portal.sumNeed"), value: f.description.trim(), req: !!entry.desc_required },
+    { label: entry.title_label || t("work.portal.sumRequest"), value: f.title, req: true },
+    { label: entry.desc_label || t("work.portal.sumNeed"), value: f.description.trim(), req: !!entry.desc_required },
   ];
   if (entry.sponsor === "requester")
     rows.push({
-      label: t("portale.ritorno.sponsor"),
-      value: f.sponsor_name || t("portale.ritorno.sponsorLater"),
+      label: t("portal.ritorno.sponsor"),
+      value: f.sponsor_name || t("portal.ritorno.sponsorLater"),
       req: false,
     });
   // Nell'ordine dei passi e con le stesse etichette che il richiedente ha visto compilando.
@@ -407,25 +407,25 @@ export function ReviewStep({
         const req = !!sf.required;
         if (sf.key === "requesting_unit_id")
           rows.push({
-            label: sf.label || t("lavoro.portal.unitLabel"),
+            label: sf.label || t("work.portal.unitLabel"),
             value: units.find((u) => u.key === f.requesting_unit_id)?.name ?? "",
             req,
           });
         else if (sf.key === "driver")
-          rows.push({ label: sf.label || t("lavoro.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
+          rows.push({ label: sf.label || t("work.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
         else if (sf.key === "desired_date")
           rows.push({
-            label: sf.label || t("lavoro.portal.whenLabel"),
+            label: sf.label || t("work.portal.whenLabel"),
             value: f.desired_date ? date(f.desired_date) : "",
             req,
           });
         else if (sf.key === "is_mandatory") {
           rows.push({
-            label: sf.label || t("lavoro.portal.mandatory"),
+            label: sf.label || t("work.portal.mandatory"),
             value: f.is_mandatory
               ? f.regulatory_deadline
-                ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) })
-                : t("lavoro.portal.yes")
+                ? t("work.portal.yesDeadline", { date: date(f.regulatory_deadline) })
+                : t("work.portal.yes")
               : "",
             req,
           });
@@ -447,7 +447,7 @@ export function ReviewStep({
     }
   }
   if (files)
-    rows.push({ label: t("portale.nuova.files.title"), value: files.map((x) => x.name).join(", "), req: false });
+    rows.push({ label: t("portal.nuova.files.title"), value: files.map((x) => x.name).join(", "), req: false });
   return (
     <dl className="m-0 flex flex-col">
       {rows.map((r, i) => (
@@ -466,7 +466,7 @@ export function ReviewStep({
                   {none}
                 </>
               ) : (
-                t("portale.nuova.optionalEmpty")
+                t("portal.nuova.optionalEmpty")
               ))}
           </dd>
         </div>
@@ -499,26 +499,26 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
   }
   if (f.sponsor_id) {
     return (
-      <div className="flex flex-col gap-1.5" role="group" aria-label={t("portale.ritorno.sponsor")}>
-        <span className="label">{t("portale.ritorno.sponsor")}</span>
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t("portal.ritorno.sponsor")}>
+        <span className="label">{t("portal.ritorno.sponsor")}</span>
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">{f.sponsor_name || t("portale.ritorno.sponsorChosen")}</span>
+          <span className="font-semibold">{f.sponsor_name || t("portal.ritorno.sponsorChosen")}</span>
           <button type="button" className="btn py-1" onClick={() => setF({ ...f, sponsor_id: "", sponsor_name: "" })}>
-            {t("portale.ritorno.sponsorChange")}
+            {t("portal.ritorno.sponsorChange")}
           </button>
         </span>
-        <span className="text-[12.5px] text-muted">{t("portale.ritorno.sponsorHint")}</span>
+        <span className="text-[12.5px] text-muted">{t("portal.ritorno.sponsorHint")}</span>
       </div>
     );
   }
   const items = typed.length >= 2 ? (found.data?.items ?? []) : [];
   return (
     <div className="flex flex-col gap-1.5">
-      <Field label={t("portale.ritorno.sponsor")} hint={t("portale.ritorno.sponsorHint")}>
+      <Field label={t("portal.ritorno.sponsor")} hint={t("portal.ritorno.sponsorHint")}>
         <input
           type="search"
           className="field max-w-md"
-          placeholder={t("portale.ritorno.sponsorSearch")}
+          placeholder={t("portal.ritorno.sponsorSearch")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -526,7 +526,7 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
       {items.length > 0 && (
         <ul
           className="m-0 flex max-w-md list-none flex-col border border-hair p-0"
-          aria-label={t("portale.ritorno.sponsorResults")}
+          aria-label={t("portal.ritorno.sponsorResults")}
         >
           {items.map((p) => (
             <li key={p.key} className="border-b border-hair last:border-b-0">
@@ -543,7 +543,7 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
       )}
       {typed.length >= 2 && found.data && items.length === 0 && (
         <span role="status" className="text-[12.5px] text-muted">
-          {t("portale.ritorno.sponsorNone", { text: typed })}
+          {t("portal.ritorno.sponsorNone", { text: typed })}
         </span>
       )}
     </div>

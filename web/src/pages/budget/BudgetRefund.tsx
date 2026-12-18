@@ -45,23 +45,23 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
       onSubmit={submit}
       className="flex max-w-[720px] flex-col gap-3 border border-hair p-3"
       data-testid="restituzione-form"
-      aria-label={t("ritorno.close.title")}
+      aria-label={t("sendback.close.title")}
     >
-      <h4 className="m-0 text-[15px] font-bold">{t("ritorno.close.title")}</h4>
-      <p className="m-0 text-[13px] text-muted">{t("ritorno.close.intro")}</p>
+      <h4 className="m-0 text-[15px] font-bold">{t("sendback.close.title")}</h4>
+      <p className="m-0 text-[13px] text-muted">{t("sendback.close.intro")}</p>
       {q.data.waiting && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" role="note">
-          {t(q.data.by_admin ? "ritorno.close.waitingAdmin" : "ritorno.close.waiting")}
+          {t(q.data.by_admin ? "sendback.close.waitingAdmin" : "sendback.close.waiting")}
         </p>
       )}
       <div data-testid="restituzione-anteprima" className="flex flex-col gap-1.5">
         {b.total_cents > 0 ? (
           <>
-            <p className="m-0 font-semibold">{t("ritorno.close.total", { amount: moneyShort(b.total_cents) })}</p>
+            <p className="m-0 font-semibold">{t("sendback.close.total", { amount: moneyShort(b.total_cents) })}</p>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13.5px]">
               {b.by_target.map((x) => (
                 <li key={x.parent_id}>
-                  {t("ritorno.close.target", {
+                  {t("sendback.close.target", {
                     amount: moneyShort(x.cents),
                     target: x.parent_label,
                     period: x.fiscal_year || x.period,
@@ -73,16 +73,16 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
               <thead>
                 <tr>
                   <th scope="col" className="label border-b border-rule py-1 text-left">
-                    {t("ritorno.close.col.node")}
+                    {t("sendback.close.col.node")}
                   </th>
                   <th scope="col" className="label border-b border-rule py-1 text-right">
-                    {t("ritorno.close.col.allocated")}
+                    {t("sendback.close.col.allocated")}
                   </th>
                   <th scope="col" className="label border-b border-rule py-1 text-right">
-                    {t("ritorno.close.col.used")}
+                    {t("sendback.close.col.used")}
                   </th>
                   <th scope="col" className="label border-b border-rule py-1 text-right">
-                    {t("ritorno.close.col.returns")}
+                    {t("sendback.close.col.returns")}
                   </th>
                 </tr>
               </thead>
@@ -99,13 +99,13 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
                 ))}
               </tbody>
             </table>
-            <p className="m-0 text-[12.5px] text-muted">{t("ritorno.close.committedNote")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("sendback.close.committedNote")}</p>
           </>
         ) : (
-          <p className="m-0 text-[13.5px]">{t("ritorno.close.nothing")}</p>
+          <p className="m-0 text-[13.5px]">{t("sendback.close.nothing")}</p>
         )}
         {b.unlinked_budgets > 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("ritorno.close.unlink", { count: b.unlinked_budgets })}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("sendback.close.unlink", { count: b.unlinked_budgets })}</p>
         )}
         {[...b.warnings, ...b.lines.flatMap((l) => l.warnings)].map((w, i) => (
           <p key={i} className="m-0 text-[12.5px] text-flag">
@@ -115,7 +115,7 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
       </div>
       {q.data.requests.some((r) => r.open) && (
         <p className="m-0 text-[13px] text-muted">
-          {t("ritorno.close.requests", {
+          {t("sendback.close.requests", {
             keys: q.data.requests
               .filter((r) => r.open)
               .map((r) => r.key)
@@ -124,7 +124,7 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
         </p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("ritorno.close.reason")}</span>
+        <span className="label text-muted">{t("sendback.close.reason")}</span>
         <textarea
           className="field min-h-16"
           required
@@ -141,10 +141,10 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
           disabled={!reason.trim() || close.isPending || blocked}
           data-testid="restituzione-conferma"
         >
-          {t("ritorno.close.confirm")}
+          {t("sendback.close.confirm")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={onDone}>
-          {t("ritorno.form.cancel")}
+          {t("sendback.form.cancel")}
         </button>
       </div>
     </form>

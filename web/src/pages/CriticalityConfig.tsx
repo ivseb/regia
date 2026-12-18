@@ -34,14 +34,14 @@ export function CriticalityConfig() {
   return (
     <>
       <PageHeader
-        path={t("configurazione.criticita.path")}
-        title={t("configurazione.criticita.title")}
-        aiuto={t("configurazione.criticita.intro")}
+        path={t("settings.criticita.path")}
+        title={t("settings.criticita.title")}
+        aiuto={t("settings.criticita.intro")}
       />
       <div className="flex max-w-2xl flex-col gap-4 px-4 pb-12 md:px-7">
         {list.isLoading && <Loading />}
         {list.error instanceof ApiError && list.error.status === 403 && (
-          <p className="m-0 text-muted">{t("configurazione.criticita.forbidden")}</p>
+          <p className="m-0 text-muted">{t("settings.criticita.forbidden")}</p>
         )}
         {list.data && (
           <form
@@ -51,7 +51,7 @@ export function CriticalityConfig() {
               save.mutate();
             }}
           >
-            <SectionTitle>{t("configurazione.criticita.names")}</SectionTitle>
+            <SectionTitle>{t("settings.criticita.names")}</SectionTitle>
             <div className="flex flex-col">
               {[...CRITICALITY_VALUES].reverse().map((v) => (
                 <label
@@ -60,28 +60,28 @@ export function CriticalityConfig() {
                 >
                   <span className="flex flex-col">
                     <span className="font-semibold">{system(v)}</span>
-                    <span className="text-[12px] text-muted">{t("configurazione.criticita.systemValue")}</span>
+                    <span className="text-[12px] text-muted">{t("settings.criticita.systemValue")}</span>
                   </span>
                   <input
                     className="field"
                     maxLength={60}
                     value={draft[v] ?? ""}
                     placeholder={system(v)}
-                    aria-label={t("configurazione.criticita.nameFor", { name: system(v) })}
+                    aria-label={t("settings.criticita.nameFor", { name: system(v) })}
                     onChange={(e) => setDraft((d) => ({ ...d, [v]: e.target.value }))}
                   />
                 </label>
               ))}
             </div>
-            <p className="m-0 text-[12.5px] text-muted">{t("configurazione.criticita.hint")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("settings.criticita.hint")}</p>
             <ErrorNote error={save.error} />
             <div className="flex flex-wrap items-center gap-2">
               <button className="btn btn-primary" disabled={save.isPending || !changed}>
-                {t("configurazione.common.salva")}
+                {t("settings.common.salva")}
               </button>
               {save.isSuccess && !changed && (
                 <span role="status" className="text-[12.5px] text-ok">
-                  {t("configurazione.criticita.saved")}
+                  {t("settings.criticita.saved")}
                 </span>
               )}
             </div>

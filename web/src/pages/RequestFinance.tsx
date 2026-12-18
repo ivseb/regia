@@ -77,7 +77,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
                 search={{ tab: "costi", richiesta: key }}
                 className="text-[12px] text-accent underline"
               >
-                {t("selettori.budget.costi")}
+                {t("selectors.budget.costi")}
               </Link>
             </span>
           ) : undefined
@@ -94,10 +94,10 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
             className="btn btn-primary no-underline"
             data-testid="prepara-budget"
           >
-            {draft ? t("selettori.budget.completa") : t("selettori.budget.prepara")}
+            {draft ? t("selectors.budget.completa") : t("selectors.budget.prepara")}
           </Link>
           <span className="text-[12.5px] text-muted">
-            {draft ? t("selettori.budget.completaAiuto") : t("selettori.budget.preparaAiuto")}
+            {draft ? t("selectors.budget.completaAiuto") : t("selectors.budget.preparaAiuto")}
           </span>
         </p>
       )}
@@ -267,7 +267,7 @@ function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; ac
             search={{ scheda: "panoramica" }}
             className="font-semibold text-accent underline"
           >
-            {t("progetti.contesto.costi", { key })}
+            {t("projects.contesto.costi", { key })}
           </Link>
           <div className="flex flex-wrap gap-x-5 gap-y-1 tabular">
             <span>
@@ -279,13 +279,13 @@ function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; ac
           </div>
           {currency === b.currency && b.spent_cents > actual && (
             <span className="text-[13px]">
-              {t("progetti.contesto.resto", { amount: moneyExact(b.spent_cents - actual, currency) })}
+              {t("projects.contesto.resto", { amount: moneyExact(b.spent_cents - actual, currency) })}
             </span>
           )}
-          <span className="text-[12.5px] text-muted">{t("progetti.contesto.contati")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.contesto.contati")}</span>
         </div>
       )}
-      <strong className="text-[13px]">{t("progetti.contesto.richiesta", { key: requestKey })}</strong>
+      <strong className="text-[13px]">{t("projects.contesto.richiesta", { key: requestKey })}</strong>
     </>
   );
 }

@@ -10,10 +10,10 @@ import { Markdown } from "../../markdown";
 import type { AgendaItemMore, Conflict } from "../../committeesApi";
 
 const OUTCOME: Record<string, Key> = {
-  approved: "lavoro.governance.outcome.approved",
-  approved_with_conditions: "lavoro.governance.outcome.approved_with_conditions",
-  rejected: "lavoro.governance.outcome.rejected",
-  deferred: "lavoro.governance.outcome.deferred",
+  approved: "work.governance.outcome.approved",
+  approved_with_conditions: "work.governance.outcome.approved_with_conditions",
+  rejected: "work.governance.outcome.rejected",
+  deferred: "work.governance.outcome.deferred",
 };
 const ROLE: Record<string, Key> = {
   sponsor: "common.role.sponsor",
@@ -76,7 +76,7 @@ export function AgendaItemContext({ it }: { it: AgendaItemMore }) {
                 <span className="flex flex-wrap gap-x-2">
                   <span className="font-semibold">{p.approver || p.stage}</span>
                   <span className={p.outcome === "rejected" ? "text-danger" : ""}>
-                    {t(OUTCOME[p.outcome] ?? "lavoro.governance.outcome.approved")}
+                    {t(OUTCOME[p.outcome] ?? "work.governance.outcome.approved")}
                   </span>
                   {p.decided_by && (
                     <span className="text-muted">{t("governance.sedute.prior.by", { name: p.decided_by })}</span>

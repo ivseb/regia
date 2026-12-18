@@ -1,3 +1,4 @@
+// Traduzione inglese di it/errors-devsecops.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/errors-devsecops";
 
@@ -38,8 +39,6 @@ export default {
   "errors.validation.campagna.not_a_request": "{key} is not a request.",
   "errors.validation.campagna.meeting_required": "Pick the meeting.",
 
-  // Errors of governed Renovate and campaigns (internal/modules/devsecops/renovate.go, campaigns.go;
-  // internal/api/devsecops_campaign.go, connectors/github/renovate.go).
   "errors.validation.devsecops.renovate_classes": "Set stability days and automerge for every criticality.",
   "errors.validation.devsecops.renovate_days": "Stability days range from 0 to {max}.",
   "errors.validation.devsecops.renovate_automerge_critical": "On critical applications no update merges by itself.",
@@ -71,20 +70,16 @@ export default {
     "The connector is not allowed to write to the repository: copy the file and open the pull request by hand.",
   "errors.renovate.github": "GitHub did not accept the request.",
 
-  // Errors of the Gitea connector in operations and in the Renovate proposal
-  // (internal/modules/devsecops/connectors/gitea/renovate.go).
   "errors.renovate.gitea": "Gitea did not accept the request.",
 
   "errors.gitea.error": "Gitea returned an error.",
   "errors.gitea.unavailable": "Gitea can't be reached.",
 
-  // Errors of the one-click GitHub App (internal/modules/devsecops/connectors/github/manifest.go).
   "errors.github_app.state": "The App creation request has expired or is not yours: start again from Regia.",
   "errors.github_app.installation":
     "The installation does not belong to any App created by Regia in this organization.",
   "errors.github_app.conversion": "GitHub did not hand over the App: try creating it again.",
 
-  // Errors of operations outside production (internal/modules/devsecops/ops.go, opsview.go).
   "errors.validation.devsecops.ops_engine": "This engine is not available.",
   "errors.validation.devsecops.ops_workflow":
     "Enter the workflow or pipeline file (on GitHub it lives in .github/workflows/, on Gitea in .gitea/workflows/ or .github/workflows/, and ends with .yml).",

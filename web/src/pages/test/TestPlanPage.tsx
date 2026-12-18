@@ -76,14 +76,14 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
         <TestNav active="piano" />
         {/* Chi arriva da ALM cerca «Nuovo piano»: qui il piano sono le cartelle. */}
         <p className="m-0 max-w-3xl" data-testid="piano-cartelle">
-          {t("ondata2.b.test.piano.cartelle")}
+          {t("testing.plans.piano.cartelle")}
         </p>
         {d && !d.can.write && (
           <RoleNote
             text={
               perms.includes("testing.execute")
-                ? t("ondata2.b.test.piano.soloScrittura")
-                : t("ondata2.b.test.piano.soloLettura")
+                ? t("testing.plans.piano.soloScrittura")
+                : t("testing.plans.piano.soloLettura")
             }
           />
         )}

@@ -59,54 +59,54 @@ export function LaunchTasks({ admin = false }: { admin?: boolean }) {
   const busy = change.isPending || tasks.isFetching;
   return (
     <section className="grid min-w-0 gap-3">
-      <h2 className="text-xl font-semibold">{t(admin ? "guidaAvvio.delegates" : "guidaAvvio.myTasks")}</h2>
-      <p>{t(admin ? "guidaAvvio.tasksIntro" : "guidaAvvio.reviewHelp")}</p>
+      <h2 className="text-xl font-semibold">{t(admin ? "setupGuide.delegates" : "setupGuide.myTasks")}</h2>
+      <p>{t(admin ? "setupGuide.tasksIntro" : "setupGuide.reviewHelp")}</p>
       {admin && (
-        <GuidedTool title={t("guidaAvvio.manageOwners")} hint={t("guidaAvvio.tasksHelp")}>
+        <GuidedTool title={t("setupGuide.manageOwners")} hint={t("setupGuide.tasksHelp")}>
           <Owners />
         </GuidedTool>
       )}
       <ErrorNote error={change.error ?? all.error} />
-      {admin && all.isPending ? <Loading /> : admin && !rows.length && <p>{t("guidaAvvio.tasksEmpty")}</p>}
+      {admin && all.isPending ? <Loading /> : admin && !rows.length && <p>{t("setupGuide.tasksEmpty")}</p>}
       {rows.map(({ id, area, kind, key, target, who, task }) => {
         const link = objectLink(area, kind, key);
         const send = (state: State | "cancel") => change.mutate({ owner: id, revision: task?.revision ?? 0, state });
         return (
           <div key={id} className="grid gap-2 border-b border-hair py-3">
             <strong>
-              {t(`responsabili.area.${area}`)} {target && " · " + target} {who && " · " + who}
+              {t(`owners.area.${area}`)} {target && " · " + target} {who && " · " + who}
             </strong>
-            {!admin && <p className="text-muted">{t(`responsabili.area.${area}.d`)}</p>}
+            {!admin && <p className="text-muted">{t(`owners.area.${area}.d`)}</p>}
             <div className="flex flex-wrap items-center gap-2">
               {task && (
-                <span className={task.state === "done" ? "text-ok" : "text-flag"}>{t(`guidaAvvio.${task.state}`)}</span>
+                <span className={task.state === "done" ? "text-ok" : "text-flag"}>{t(`setupGuide.${task.state}`)}</span>
               )}
               <Link className="btn" to={link.to as never} params={link.params as never}>
-                {t("guidaAvvio.configure")}
+                {t("setupGuide.configure")}
               </Link>
               {admin && !task && (
                 <button className="btn" disabled={busy} onClick={() => send("open")}>
-                  {t("guidaAvvio.request")}
+                  {t("setupGuide.request")}
                 </button>
               )}
               {admin && task && task.state !== "done" && (
                 <button className="btn" disabled={busy} onClick={() => send("done")}>
-                  {t("guidaAvvio.approve")}
+                  {t("setupGuide.approve")}
                 </button>
               )}
               {admin && task && task.state !== "open" && (
                 <button className="btn" disabled={busy} onClick={() => send("open")}>
-                  {t("guidaAvvio.reopen")}
+                  {t("setupGuide.reopen")}
                 </button>
               )}
               {admin && task && (
                 <button className="btn btn-quiet" disabled={busy} onClick={() => send("cancel")}>
-                  {t("guidaAvvio.cancel")}
+                  {t("setupGuide.cancel")}
                 </button>
               )}
               {!admin && task?.state === "open" && (
                 <button className="btn btn-primary" disabled={busy} onClick={() => send("review")}>
-                  {t("guidaAvvio.submit")}
+                  {t("setupGuide.submit")}
                 </button>
               )}
             </div>

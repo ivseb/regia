@@ -16,11 +16,13 @@ const PRODUZIONE = /^(production|prod|produzione)$/i;
  * nomi restano come li ha scritti chi li ha creati.
  */
 export const nomeAmbiente = (environment: string): string =>
-  PRODUZIONE.test(environment.trim()) ? tr("pannelli.amb.produzione") : environment || tr("ambienti.pubblicata.breve");
+  PRODUZIONE.test(environment.trim())
+    ? tr("panels.amb.produzione")
+    : environment || tr("environments.pubblicata.breve");
 
 /** Vero se, oltre al nome, serve dire che è produzione (un ambiente di produzione con un altro nome, per esempio «live»). */
 export const serveEtichettaProduzione = (name: string, production: boolean | undefined): boolean =>
-  !!production && nomeAmbiente(name).toLowerCase() !== tr("pannelli.amb.produzione").toLowerCase();
+  !!production && nomeAmbiente(name).toLowerCase() !== tr("panels.amb.produzione").toLowerCase();
 
 /** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
 export type EnvColumn = { name: string; production: boolean };
@@ -268,17 +270,17 @@ export function AmbienteScelto({
 }) {
   return (
     <label className={`flex items-center gap-2 ${className ?? ""}`} data-testid="ambiente-scelto">
-      <span className="label text-muted">{tr("ambienti.stai_guardando")}</span>
+      <span className="label text-muted">{tr("environments.stai_guardando")}</span>
       <Select
         className="field py-1.5"
         value={env}
         onChange={(e) => setEnv(e.target.value)}
-        aria-label={tr("ambienti.stai_guardando")}
+        aria-label={tr("environments.stai_guardando")}
       >
-        <option value={ALL_ENVS}>{tr("ambienti.tutti")}</option>
+        <option value={ALL_ENVS}>{tr("environments.tutti")}</option>
         {envs.map((e) => (
           <option key={e.name} value={e.name}>
-            {e.production ? tr("ambienti.produzione_nome", { name: e.name }) : e.name}
+            {e.production ? tr("environments.produzione_nome", { name: e.name }) : e.name}
           </option>
         ))}
       </Select>
@@ -337,11 +339,11 @@ export function FiltroOrigine({
 }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className ?? ""}`} data-testid="filtro-origine">
-      <span className="label text-muted">{tr("ambienti.origine.titolo")}</span>
+      <span className="label text-muted">{tr("environments.origine.titolo")}</span>
       <Select className="field py-1.5" value={origine} onChange={(e) => setOrigine(e.target.value as "" | Origine)}>
-        <option value="">{tr("ambienti.origine.tutte")}</option>
-        <option value="internal">{tr("ambienti.origine.internal")}</option>
-        <option value="third_party">{tr("ambienti.origine.third_party")}</option>
+        <option value="">{tr("environments.origine.tutte")}</option>
+        <option value="internal">{tr("environments.origine.internal")}</option>
+        <option value="third_party">{tr("environments.origine.third_party")}</option>
       </Select>
     </label>
   );
@@ -353,10 +355,10 @@ export function EtichettaTerzeParti({ origin }: { origin?: string | null }) {
   return (
     <span
       className="border border-hair px-1 text-[11px] font-normal whitespace-nowrap text-muted"
-      title={tr("ambienti.origine.etichetta_title")}
+      title={tr("environments.origine.etichetta_title")}
       data-testid="etichetta-terze-parti"
     >
-      {tr("ambienti.origine.third_party_etichetta")}
+      {tr("environments.origine.third_party_etichetta")}
     </span>
   );
 }

@@ -34,19 +34,19 @@ const PAGE = 25;
 
 const TRIAGE_NAME: Record<Triage, string> = {
   get none() {
-    return tr("vulnerabilita.triage_stato.none");
+    return tr("vulnerabilities.triage_stato.none");
   },
   get partial() {
-    return tr("vulnerabilita.triage_stato.partial");
+    return tr("vulnerabilities.triage_stato.partial");
   },
   get affected() {
-    return tr("vulnerabilita.triage_stato.affected");
+    return tr("vulnerabilities.triage_stato.affected");
   },
   get not_affected() {
-    return tr("vulnerabilita.triage_stato.not_affected");
+    return tr("vulnerabilities.triage_stato.not_affected");
   },
   get closed() {
-    return tr("vulnerabilita.triage_stato.closed");
+    return tr("vulnerabilities.triage_stato.closed");
   },
 };
 
@@ -55,19 +55,19 @@ const STAGES: { key: CVEStage; label: string }[] = [
   {
     key: "",
     get label() {
-      return tr("vulnerabilita.cve.filtro_aperte");
+      return tr("vulnerabilities.cve.filtro_aperte");
     },
   },
   {
     key: "untriaged",
     get label() {
-      return tr("vulnerabilita.cve.filtro_senza_triage");
+      return tr("vulnerabilities.cve.filtro_senza_triage");
     },
   },
   {
     key: "all",
     get label() {
-      return tr("vulnerabilita.cve.filtro_tutte");
+      return tr("vulnerabilities.cve.filtro_tutte");
     },
   },
 ];
@@ -80,7 +80,7 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
   return (
     <span className="tabular">
       {d < 0 || c.overdue > 0 ? (
-        <span className="font-semibold text-danger">{tr("vulnerabilita.cve.scadute", { count: c.overdue })}</span>
+        <span className="font-semibold text-danger">{tr("vulnerabilities.cve.scadute", { count: c.overdue })}</span>
       ) : (
         <span className={d <= soon ? "font-semibold text-flag" : "text-muted"}>
           {d === 0
@@ -89,7 +89,7 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
         </span>
       )}
       <span className="block text-[11.5px] text-muted">
-        {tr("vulnerabilita.cve.la_prima", { day: dataOra(c.due_at) })}
+        {tr("vulnerabilities.cve.la_prima", { day: dataOra(c.due_at) })}
       </span>
     </span>
   );
@@ -98,10 +98,10 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
 function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boolean; onOpen: () => void }) {
   const pronte = c.ready ?? 0;
   const others = [
-    pronte > 0 ? tr("vulnerabilita.cve.pronte", { count: pronte }) : "",
-    c.not_affected > 0 ? tr("vulnerabilita.cve.non_ci_riguardano", { count: c.not_affected }) : "",
-    c.exception > 0 ? tr("vulnerabilita.cve.in_eccezione", { count: c.exception }) : "",
-    c.closed > 0 ? tr("vulnerabilita.cve.chiuse", { count: c.closed }) : "",
+    pronte > 0 ? tr("vulnerabilities.cve.pronte", { count: pronte }) : "",
+    c.not_affected > 0 ? tr("vulnerabilities.cve.non_ci_riguardano", { count: c.not_affected }) : "",
+    c.exception > 0 ? tr("vulnerabilities.cve.in_eccezione", { count: c.exception }) : "",
+    c.closed > 0 ? tr("vulnerabilities.cve.chiuse", { count: c.closed }) : "",
   ].filter(Boolean);
   return (
     <li className="border-b border-hair" data-testid="riga-cve">
@@ -129,11 +129,11 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
         </div>
         <div className="min-w-0 text-[12.5px]">
           <span className="font-medium tabular">
-            {tr("vulnerabilita.cve.da_correggere", { count: c.open - pronte })}
+            {tr("vulnerabilities.cve.da_correggere", { count: c.open - pronte })}
           </span>
           {c.open > 0 && (
             <span className="block text-muted tabular">
-              {tr("vulnerabilita.cve.in_applicazioni", { count: c.applications })}
+              {tr("vulnerabilities.cve.in_applicazioni", { count: c.applications })}
             </span>
           )}
           {others.length > 0 && <span className="block text-muted tabular">{others.join(" · ")}</span>}
@@ -147,7 +147,7 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
             </span>
           )}
           {c.statements > 0 && (
-            <span className="block text-muted">{tr("vulnerabilita.cve.dichiarazioni", { count: c.statements })}</span>
+            <span className="block text-muted">{tr("vulnerabilities.cve.dichiarazioni", { count: c.statements })}</span>
           )}
         </div>
         <div className="text-[12.5px] md:text-right">
@@ -187,7 +187,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-correzione"
         >
-          {tr("vulnerabilita.cve.vedi_correzione", { code: fx.code })}
+          {tr("vulnerabilities.cve.vedi_correzione", { code: fx.code })}
         </Link>
       );
     }
@@ -199,7 +199,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-richiesta"
         >
-          {tr("vulnerabilita.cve.vedi_richiesta", { code: op.code })}
+          {tr("vulnerabilities.cve.vedi_richiesta", { code: op.code })}
         </Link>
       );
     }
@@ -210,12 +210,12 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
       <span className="block text-[12.5px] text-muted" data-testid="chiusa-da">
         {it.closed_version
           ? it.closed_change
-            ? tr("vulnerabilita.cve.chiusa_dalla_versione_change", {
+            ? tr("vulnerabilities.cve.chiusa_dalla_versione_change", {
                 version: it.closed_version,
                 change: it.closed_change,
               })
-            : tr("vulnerabilita.cve.chiusa_dalla_versione", { version: it.closed_version })
-          : tr("vulnerabilita.cve.chiusa_da_sola")}
+            : tr("vulnerabilities.cve.chiusa_dalla_versione", { version: it.closed_version })
+          : tr("vulnerabilities.cve.chiusa_da_sola")}
       </span>
     );
   }
@@ -233,13 +233,13 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-2"
-      aria-label={tr("vulnerabilita.cve.come.titolo")}
+      aria-label={tr("vulnerabilities.cve.come.titolo")}
       data-testid="come-si-chiude"
     >
-      <span className="label text-muted">{tr("vulnerabilita.cve.come.titolo")}</span>
-      <p className="m-0 max-w-3xl text-[12.5px]">{tr("vulnerabilita.cve.come.spiega")}</p>
+      <span className="label text-muted">{tr("vulnerabilities.cve.come.titolo")}</span>
+      <p className="m-0 max-w-3xl text-[12.5px]">{tr("vulnerabilities.cve.come.spiega")}</p>
       {fixes.length === 0 && ops.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.cve.come.nessuna")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cve.come.nessuna")}</p>
       )}
       {fixes.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
@@ -249,10 +249,10 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
         </ul>
       )}
       {ritirate > 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.cve.come.ritirate", { count: ritirate })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cve.come.ritirate", { count: ritirate })}</p>
       )}
       {ops.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={tr("vulnerabilita.cve.come.richieste")}>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={tr("vulnerabilities.cve.come.richieste")}>
           {ops.map((o) => (
             <li
               key={o.id}
@@ -319,8 +319,8 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
             </span>
             <span className="basis-full text-muted">{tr("cveOps.cveScope")}</span>
             {e && (
-              <span title={tr("vulnerabilita.epss.title")}>
-                <span className="label text-muted">{tr("vulnerabilita.epss.etichetta")}</span> {e}
+              <span title={tr("vulnerabilities.epss.title")}>
+                <span className="label text-muted">{tr("vulnerabilities.epss.etichetta")}</span> {e}
               </span>
             )}
             {d.aliases.length > 0 && (
@@ -332,9 +332,9 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           {d.kev && (
             <p
               className="m-0 max-w-3xl border-l-2 border-danger pl-3 text-[12.5px]"
-              title={tr("vulnerabilita.kev.title")}
+              title={tr("vulnerabilities.kev.title")}
             >
-              {tr("vulnerabilita.kev.spiega")}
+              {tr("vulnerabilities.kev.spiega")}
             </p>
           )}
           {msg && (
@@ -346,8 +346,8 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
             </p>
           )}
           {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
-          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.cve.colpite")}>
-            <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
+          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.cve.colpite")}>
+            <span className="label text-muted">{tr("vulnerabilities.cve.colpite")}</span>
             {!first && <ErrorNote error={rows.error} />}
             {pager.controls(table?.page?.total, first ? q.isFetching : rows.isFetching)}
             {/* Sotto i 768 px ogni applicazione è una riga-scheda: date e nomi non si spezzano su cinque colonne. */}
@@ -359,7 +359,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                       {tr("governance.requirements.applicazione")}
                     </th>
                     <th scope="col" className="border-b-2 border-rule px-2 font-semibold">
-                      {tr("vulnerabilita.cve.col_pacchetto")}
+                      {tr("vulnerabilities.cve.col_pacchetto")}
                     </th>
                     <th scope="col" className="border-b-2 border-rule px-2 font-semibold">
                       {tr("governance.vulnerabilities.stadio")}
@@ -404,7 +404,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                       </td>
                       <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
                         <span className="label mr-1.5 text-muted md:hidden">
-                          {tr("vulnerabilita.cve.col_pacchetto")}
+                          {tr("vulnerabilities.cve.col_pacchetto")}
                         </span>
                         <span className="font-medium">{it.package ?? "—"}</span>{" "}
                         <span className="font-mono text-muted">{it.version}</span>
@@ -466,7 +466,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
               <TriageForm d={d} onDone={setMsg} />
             ) : (
               <p className="m-0 max-w-md text-[12.5px] text-muted" data-testid="triage-non-serve">
-                {tr("vulnerabilita.triage.non_serve")}
+                {tr("vulnerabilities.triage.non_serve")}
               </p>
             )}
             <CampagneDellaCVE d={d} />
@@ -507,9 +507,9 @@ export function PerCVE({
   const list = useQuery({ queryKey: ["vuln", "cves", f], queryFn: () => vulnApi.cves(f) });
   const items = list.data?.items ?? [];
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilita.cve.elenco")}>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilities.cve.elenco")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={tr("vulnerabilita.cve.filtro_triage")} className="flex flex-wrap gap-1">
+        <div role="group" aria-label={tr("vulnerabilities.cve.filtro_triage")} className="flex flex-wrap gap-1">
           {STAGES.map((t) => (
             <button
               key={t.key}
@@ -536,19 +536,19 @@ export function PerCVE({
             value={sort ?? ""}
             onChange={(e) => setSort(e.target.value as CVEFilters["sort"])}
           >
-            <option value="">{tr("vulnerabilita.cve.ordina_urgenza")}</option>
-            <option value="applications">{tr("vulnerabilita.cve.ordina_applicazioni")}</option>
+            <option value="">{tr("vulnerabilities.cve.ordina_urgenza")}</option>
+            <option value="applications">{tr("vulnerabilities.cve.ordina_applicazioni")}</option>
             <option value="age">{tr("governance.vulnerabilities.per_anzianita")}</option>
-            <option value="epss">{tr("vulnerabilita.cve.ordina_epss")}</option>
+            <option value="epss">{tr("vulnerabilities.cve.ordina_epss")}</option>
           </Select>
         </label>
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
-          {list.data ? tr("vulnerabilita.cve.n_cve", { count: list.data.total }) : ""}
+          {list.data ? tr("vulnerabilities.cve.n_cve", { count: list.data.total }) : ""}
         </span>
       </div>
       <ErrorNote error={list.error} />
       {list.data && list.data.total > PAGE && history.controls(list.data.total, list.isFetching)}
-      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("vulnerabilita.cve.nessuna")}</p>}
+      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("vulnerabilities.cve.nessuna")}</p>}
       {/* Una CVE aperta dall'indirizzo ma fuori da questa pagina dell'elenco: il dettaglio sta in alto. */}
       {openCve && list.data && !items.some((c) => c.cve === openCve) && (
         <div className="border border-hair">

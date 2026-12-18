@@ -195,24 +195,24 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
   const rows: [string, string, FieldLock | undefined][] = [
-    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unita")],
-    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—", lk("driver")],
-    [t("datiDomanda.mandatory"), d.is_mandatory ? t("datiDomanda.yes") : t("datiDomanda.no"), lk("obbligatoria")],
-    [t("datiDomanda.deadline"), date(d.regulatory_deadline), lk("scadenza_normativa")],
-    [t("lavoro.elementsections.desiredDate"), date(d.desired_date), lk("data_desiderata")],
-    [t("datiDomanda.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("periodo")],
+    [t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unita")],
+    [t("work.elementsections.driver"), d.driver ? driverName(d.driver) : "—", lk("driver")],
+    [t("requestData.mandatory"), d.is_mandatory ? t("requestData.yes") : t("requestData.no"), lk("obbligatoria")],
+    [t("requestData.deadline"), date(d.regulatory_deadline), lk("scadenza_normativa")],
+    [t("work.elementsections.desiredDate"), date(d.desired_date), lk("data_desiderata")],
+    [t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("periodo")],
     [
-      t("lavoro.elementsections.estimate"),
+      t("work.elementsections.estimate"),
       euroRange(d.estimate_low_cents, d.estimate_high_cents),
       lk("stima_min", "stima_max"),
     ],
     [
-      t("lavoro.elementsections.effort"),
-      d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—",
+      t("work.elementsections.effort"),
+      d.estimate_effort_days != null ? t("work.elementsections.personDays", { count: d.estimate_effort_days }) : "—",
       lk("giornate"),
     ],
   ];
-  if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved), undefined]);
+  if (approved != null) rows.push([t("requestData.approved"), euro(approved), undefined]);
   const quarters = quarterOptions(new Date(), [d.period_from, d.period_to]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
@@ -231,12 +231,12 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       // L'unità richiedente si cambia qui, insieme agli altri dati: bloccata come loro dalla fase.
       id: "unit",
       lock: locks.unita,
-      label: t("lavoro.elementsections.requestingUnit"),
+      label: t("work.elementsections.requestingUnit"),
       control: (
         <EntitySelect
           kind="unit"
           className="field"
-          aria-label={t("lavoro.elementsections.requestingUnit")}
+          aria-label={t("work.elementsections.requestingUnit")}
           disabled={!!locks.unita}
           value={f.unit}
           onChange={(v) => setF({ ...f, unit: v })}
@@ -248,7 +248,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       id: "driver",
       lock: locks.driver,
-      label: t("lavoro.elementsections.driver"),
+      label: t("work.elementsections.driver"),
       control: (
         <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>
           <option value="">—</option>
@@ -263,7 +263,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       id: "deadline",
       lock: locks.scadenza_normativa,
-      label: t("datiDomanda.deadline"),
+      label: t("requestData.deadline"),
       control: (
         <input
           className="field"
@@ -277,7 +277,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       id: "desired",
       lock: locks.data_desiderata,
-      label: t("lavoro.elementsections.desiredDate"),
+      label: t("work.elementsections.desiredDate"),
       control: (
         <input
           className="field"
@@ -292,7 +292,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       id: "from",
       lock: locks.periodo,
-      label: t("datiDomanda.periodFrom"),
+      label: t("requestData.periodFrom"),
       control: (
         <Select
           className="field"
@@ -318,7 +318,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       id: "to",
       lock: locks.periodo,
-      label: t("datiDomanda.periodTo"),
+      label: t("requestData.periodTo"),
       control: (
         <Select
           className="field"
@@ -346,7 +346,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       lock: locks.obbligatoria,
       wide: true,
       inline: true,
-      label: t("datiDomanda.mandatoryLong"),
+      label: t("requestData.mandatoryLong"),
       control: (
         <input
           type="checkbox"
@@ -360,7 +360,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       id: "low",
       lock: locks.stima_min,
       need: needed.stima_min,
-      label: t("lavoro.elementsections.minK"),
+      label: t("work.elementsections.minK"),
       control: (
         <input
           className="field tabular"
@@ -375,7 +375,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       id: "high",
       lock: locks.stima_max,
       need: needed.stima_max,
-      label: t("lavoro.elementsections.maxK"),
+      label: t("work.elementsections.maxK"),
       control: (
         <input
           className="field tabular"
@@ -390,7 +390,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       id: "days",
       lock: locks.giornate,
       need: needed.giornate,
-      label: t("lavoro.elementsections.personDaysLabel"),
+      label: t("work.elementsections.personDaysLabel"),
       control: (
         <input
           className="field tabular"
@@ -416,10 +416,10 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3"
           data-testid="stima-nel-tempo"
         >
-          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("datiDomanda.periodTitle")}</legend>
+          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("requestData.periodTitle")}</legend>
           {list.filter((x) => PERIODO.includes(x.id)).map(field)}
           {d.period_from_plan && (
-            <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.periodFromPlan")}</p>
+            <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("requestData.periodFromPlan")}</p>
           )}
         </fieldset>
       )}
@@ -428,7 +428,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3"
           data-testid="stima-dei-costi"
         >
-          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("scheda.req.estimate")}</legend>
+          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("summary.req.estimate")}</legend>
           {list.filter((x) => STIMA.includes(x.id)).map(field)}
         </fieldset>
       )}
@@ -443,7 +443,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           {x.lock && <Lucchetto className="text-muted" />}
         </label>
         {x.lock && (
-          <span className="text-[12px] text-muted">{t("datiDomanda.lockedUntil", { until: x.lock.until })}</span>
+          <span className="text-[12px] text-muted">{t("requestData.lockedUntil", { until: x.lock.until })}</span>
         )}
       </div>
     ) : (
@@ -456,7 +456,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           {x.control}
         </label>
         {x.lock && (
-          <span className="text-[12px] text-muted">{t("datiDomanda.lockedUntil", { until: x.lock.until })}</span>
+          <span className="text-[12px] text-muted">{t("requestData.lockedUntil", { until: x.lock.until })}</span>
         )}
         {!x.lock && x.need && <NeedNote need={x.need} elementKey={refKey} compact />}
       </div>
@@ -464,11 +464,11 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   return (
     <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
       <SectionTitle aside={<EditLink on={canEdit && !editing} onClick={open} />}>
-        {t("lavoro.elementsections.demandData")}
+        {t("work.elementsections.demandData")}
       </SectionTitle>
       {adminLocks.length > 0 && canEdit && (
         <p className="m-0 border-l-[3px] border-flag pl-3 text-[12.5px]" data-testid="dati-ufficio">
-          {t("ufficio.campo.notes", { names: adminLocks.map((l) => l.name).join(", ") })}
+          {t("byAdmin.campo.notes", { names: adminLocks.map((l) => l.name).join(", ") })}
         </p>
       )}
       {detail.element.type === "business_request" && (
@@ -480,7 +480,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       )}
       {saved2 && !editing && (
         <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="dati-salvati">
-          {t("scheda.vista.salvato")}
+          {t("summary.vista.salvato")}
         </p>
       )}
       {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo. */}
@@ -494,11 +494,11 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
                 {lock && (
                   <span
                     className="text-muted"
-                    title={t("blocchi.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
+                    title={t("blocks.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
                   >
                     <Lucchetto />
                     <span className="sr-only">
-                      {t("blocchi.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
+                      {t("blocks.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
                     </span>
                   </span>
                 )}
@@ -511,7 +511,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       {editing && canEdit && (
         <form
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
-          aria-label={t("datiDomanda.edit")}
+          aria-label={t("requestData.edit")}
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
@@ -519,7 +519,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         >
           {fields(free)}
           {free.length > 0 && (
-            <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>
+            <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("requestData.clearHint")}</p>
           )}
           {over > 0 && (
             <p
@@ -527,19 +527,19 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
               className="m-0 border-l-[3px] border-flag pl-3 text-[13px] font-semibold sm:col-span-3"
               data-testid="stima-oltre-approvato"
             >
-              {t("datiDomanda.over", { amount: euro(over), approved: euro(approved ?? 0) })}
+              {t("requestData.over", { amount: euro(over), approved: euro(approved ?? 0) })}
             </p>
           )}
           <label className="flex flex-col gap-1 sm:col-span-3">
-            <span className="label">{needReason ? t("datiDomanda.reasonRequired") : t("datiDomanda.reason")}</span>
+            <span className="label">{needReason ? t("requestData.reasonRequired") : t("requestData.reason")}</span>
             <textarea className="field min-h-16" required={needReason} value={f.reason} onChange={set("reason")} />
           </label>
           <div className="flex gap-2 sm:col-span-3">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {t("lavoro.elementsections.save")}
+              {t("work.elementsections.save")}
             </button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>
-              {t("lavoro.elementsections.cancel")}
+              {t("work.elementsections.cancel")}
             </button>
           </div>
           <div className="sm:col-span-3">
@@ -552,7 +552,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
             >
               <legend className="label float-left mb-1 flex w-full items-center gap-1.5 text-muted sm:col-span-3">
                 <Lucchetto />
-                {t("datiDomanda.lockedTitle", { phase: locked[0].lock!.phase })}
+                {t("requestData.lockedTitle", { phase: locked[0].lock!.phase })}
               </legend>
               {fields(locked)}
               {canEdit && (

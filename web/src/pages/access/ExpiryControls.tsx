@@ -36,20 +36,20 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
   });
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("accessi.expiry.member")}</SectionTitle>
+      <SectionTitle>{t("access.expiry.member")}</SectionTitle>
       <p className="m-0">
         {until ? (
           <span className={isPast(until) ? "font-semibold text-danger" : ""}>
             {isPast(until)
-              ? t("accessi.expiry.expiredOn", { date: fmtDate(until) })
-              : t("accessi.expiry.until", { date: fmtDate(until) })}
+              ? t("access.expiry.expiredOn", { date: fmtDate(until) })
+              : t("access.expiry.until", { date: fmtDate(until) })}
           </span>
         ) : (
-          <span className="text-muted">{t("accessi.expiry.none")}</span>
+          <span className="text-muted">{t("access.expiry.none")}</span>
         )}
       </p>
       {self ? (
-        <span className="text-[12.5px] text-muted">{t("accessi.expiry.notSelf")}</span>
+        <span className="text-[12.5px] text-muted">{t("access.expiry.notSelf")}</span>
       ) : (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -59,7 +59,7 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("accessi.expiry.date")}</span>
+            <span className="label">{t("access.expiry.date")}</span>
             <input
               type="date"
               className="field"
@@ -69,16 +69,16 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
             />
           </label>
           <button className="btn py-1.5" disabled={!day || save.isPending}>
-            {t("accessi.expiry.set")}
+            {t("access.expiry.set")}
           </button>
           {until && (
             <button type="button" className="btn py-1.5" disabled={save.isPending} onClick={() => save.mutate(null)}>
-              {t("accessi.expiry.remove")}
+              {t("access.expiry.remove")}
             </button>
           )}
         </form>
       )}
-      <span className="text-[12px] text-muted">{t("accessi.expiry.memberHelp")}</span>
+      <span className="text-[12px] text-muted">{t("access.expiry.memberHelp")}</span>
       <ErrorNote error={save.error} />
     </section>
   );
@@ -117,12 +117,12 @@ export function InlineExpiry({
     <span className="flex flex-col items-end gap-1">
       {at && (
         <span className={`text-[11.5px] ${isPast(at) ? "text-danger" : "text-muted"}`}>
-          {t("accessi.expiry.short", { date: fmtDate(at) })}
+          {t("access.expiry.short", { date: fmtDate(at) })}
         </span>
       )}
       {!disabled && !open && (
         <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={() => setOpen(true)}>
-          {at ? t("accessi.expiry.change") : t("accessi.expiry.add")}
+          {at ? t("access.expiry.change") : t("access.expiry.add")}
         </button>
       )}
       {open && (
@@ -136,21 +136,21 @@ export function InlineExpiry({
           <input
             type="date"
             className="field py-1 text-[12.5px]"
-            aria-label={t("accessi.expiry.date")}
+            aria-label={t("access.expiry.date")}
             min={tomorrow()}
             value={day}
             onChange={(e) => setDay(e.target.value)}
           />
           <button className="btn py-1 text-[12.5px]" disabled={!day || save.isPending}>
-            {t("accessi.expiry.set")}
+            {t("access.expiry.set")}
           </button>
           {at && (
             <button type="button" className="btn py-1 text-[12.5px]" onClick={() => save.mutate(null)}>
-              {t("accessi.expiry.remove")}
+              {t("access.expiry.remove")}
             </button>
           )}
           <button type="button" className="text-[12px] text-muted underline" onClick={() => setOpen(false)}>
-            {t("configurazione.common.annulla")}
+            {t("settings.common.annulla")}
           </button>
         </form>
       )}

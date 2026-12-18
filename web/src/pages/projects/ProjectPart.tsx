@@ -108,23 +108,23 @@ export function PartPanel({
   return (
     <>
       {show.includes("chi") && (
-        <section className="flex flex-col" aria-label={t("progetti.parte.who.title")} data-testid="parte-chi">
-          <SectionTitle>{t("progetti.parte.who.title")}</SectionTitle>
+        <section className="flex flex-col" aria-label={t("projects.parte.who.title")} data-testid="parte-chi">
+          <SectionTitle>{t("projects.parte.who.title")}</SectionTitle>
           <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">
-            {part.accepted ? t("progetti.parte.who.can") : t("progetti.parte.who.toAccept")}
+            {part.accepted ? t("projects.parte.who.can") : t("projects.parte.who.toAccept")}
           </p>
           {part.roles.map((r) => {
             const s = slot(r.key);
             return (
               <Line key={r.key} label={r.name}>
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <span>{r.holders.length > 0 ? r.holders.join(", ") : t("progetti.parte.who.none")}</span>
+                  <span>{r.holders.length > 0 ? r.holders.join(", ") : t("projects.parte.who.none")}</span>
                   {s?.can_edit && (
                     <EntitySelect
                       kind="member"
                       className="field w-full sm:w-64"
-                      aria-label={t("progetti.parte.who.appoint", { role: r.name })}
-                      placeholder={t("progetti.parte.who.appoint", { role: r.name })}
+                      aria-label={t("projects.parte.who.appoint", { role: r.name })}
+                      placeholder={t("projects.parte.who.appoint", { role: r.name })}
                       disabled={busy}
                       value=""
                       onChange={(v) => v && act(() => ruoliApi.set(item.key, r.key, { member_id: v }))}
@@ -144,21 +144,21 @@ export function PartPanel({
                   role="status"
                   data-testid="parte-da-nominare"
                 >
-                  {t("progetti.cruscotto.next.appoint", { role: r.name })}
+                  {t("projects.cruscotto.next.appoint", { role: r.name })}
                 </p>
               ))}
         </section>
       )}
 
       {show.includes("conti") && money && (
-        <section className="flex flex-col" aria-label={t("progetti.parte.money.title")} data-testid="parte-conti">
-          <SectionTitle>{t("progetti.parte.money.title")}</SectionTitle>
-          <Line label={t("progetti.parte.money.estimate")} help={t("progetti.parte.money.estimateHelp")}>
+        <section className="flex flex-col" aria-label={t("projects.parte.money.title")} data-testid="parte-conti">
+          <SectionTitle>{t("projects.parte.money.title")}</SectionTitle>
+          <Line label={t("projects.parte.money.estimate")} help={t("projects.parte.money.estimateHelp")}>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {part.can_plan ? (
                 <>
                   <EuroField
-                    label={t("progetti.parte.money.estimate")}
+                    label={t("projects.parte.money.estimate")}
                     cents={part.estimate_cost_cents}
                     disabled={busy}
                     onSave={(c) =>
@@ -170,27 +170,27 @@ export function PartPanel({
                       )
                     }
                   />
-                  <span className="text-muted">{t("progetti.parte.money.unit")}</span>
+                  <span className="text-muted">{t("projects.parte.money.unit")}</span>
                 </>
               ) : (
                 <span className="tabular">{moneyExact(part.estimate_cost_cents, cur)}</span>
               )}
               {part.estimate_from_area && (
-                <span className="text-[12px] text-muted">{t("progetti.parte.money.fromArea")}</span>
+                <span className="text-[12px] text-muted">{t("projects.parte.money.fromArea")}</span>
               )}
             </span>
           </Line>
           <Line
-            label={t("progetti.parte.money.budget")}
+            label={t("projects.parte.money.budget")}
             help={
-              parts.unlocked_cents != null ? t("progetti.tranche.budgetHelp") : t("progetti.parte.money.budgetHelp")
+              parts.unlocked_cents != null ? t("projects.tranche.budgetHelp") : t("projects.parte.money.budgetHelp")
             }
           >
             {parts.can_assign ? (
               <>
                 <span className="flex items-center gap-2">
                   <EuroField
-                    label={t("progetti.parte.money.budget")}
+                    label={t("projects.parte.money.budget")}
                     cents={part.budget_cents}
                     disabled={busy}
                     onSave={(c) => {
@@ -202,34 +202,34 @@ export function PartPanel({
                       );
                     }}
                   />
-                  <span className="text-muted">{t("progetti.parte.money.unit")}</span>
+                  <span className="text-muted">{t("projects.parte.money.unit")}</span>
                 </span>
                 <QuotaError error={quotaErr} />
               </>
             ) : (
               <span className="tabular">
-                {part.budget_cents == null ? t("progetti.parte.money.noBudget") : moneyExact(part.budget_cents, cur)}
+                {part.budget_cents == null ? t("projects.parte.money.noBudget") : moneyExact(part.budget_cents, cur)}
               </span>
             )}
           </Line>
-          <Line label={t("progetti.parte.money.actual")}>
+          <Line label={t("projects.parte.money.actual")}>
             <span className="tabular">
               {moneyExact(part.actual_cents, cur)}
               {part.committed_cents > 0 && (
                 <span className="text-muted">
                   {" "}
-                  · {t("progetti.parte.money.committed", { amount: moneyExact(part.committed_cents, cur) })}
+                  · {t("projects.parte.money.committed", { amount: moneyExact(part.committed_cents, cur) })}
                 </span>
               )}
             </span>
           </Line>
           {left != null && (
-            <Line label={t("progetti.parte.money.left")}>
+            <Line label={t("projects.parte.money.left")}>
               {left >= 0 ? (
                 <span className="tabular">{moneyExact(left, cur)}</span>
               ) : (
                 <span className="tabular text-flag">
-                  {t("progetti.parte.money.over", { amount: moneyExact(-left, cur) })}
+                  {t("projects.parte.money.over", { amount: moneyExact(-left, cur) })}
                 </span>
               )}
             </Line>
@@ -240,11 +240,11 @@ export function PartPanel({
       {show.includes("milestone") && (
         <section
           className="flex flex-col gap-2"
-          aria-label={t("progetti.parte.ms.title")}
+          aria-label={t("projects.parte.ms.title")}
           data-testid="parte-milestone"
         >
-          <SectionTitle>{t("progetti.parte.ms.title")}</SectionTitle>
-          {milestones.length === 0 && <p className="m-0 max-w-3xl text-muted">{t("progetti.parte.ms.none")}</p>}
+          <SectionTitle>{t("projects.parte.ms.title")}</SectionTitle>
+          {milestones.length === 0 && <p className="m-0 max-w-3xl text-muted">{t("projects.parte.ms.none")}</p>}
           {milestones.length > 0 && (
             <ul className="m-0 flex list-none flex-col p-0">
               {milestones.map((m) => (
@@ -289,15 +289,15 @@ function AddMilestone({ busy, onAdd }: { busy: boolean; onAdd: (title: string, d
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-sm">
-        <span className="text-[12.5px] text-muted">{t("progetti.parte.ms.name")}</span>
+        <span className="text-[12.5px] text-muted">{t("projects.parte.ms.name")}</span>
         <input className="field" value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[12.5px] text-muted">{t("progetti.parte.ms.date")}</span>
+        <span className="text-[12.5px] text-muted">{t("projects.parte.ms.date")}</span>
         <input type="date" className="field w-44" value={day} onChange={(e) => setDay(e.target.value)} />
       </label>
       <button className="btn touch-44" disabled={busy || !title.trim() || !day}>
-        {t("progetti.parte.ms.add")}
+        {t("projects.parte.ms.add")}
       </button>
     </form>
   );
@@ -307,7 +307,7 @@ function AddMilestone({ busy, onAdd }: { busy: boolean; onAdd: (title: string, d
 function whoFollows(p: Part, t: ReturnType<typeof useT>): string {
   const names = [...new Set(p.roles.flatMap((r) => r.holders))];
   if (names.length > 0) return names.join(", ");
-  return p.team ? t("progetti.parte.sum.teamOnly", { team: p.team }) : t("progetti.parte.who.none");
+  return p.team ? t("projects.parte.sum.teamOnly", { team: p.team }) : t("projects.parte.who.none");
 }
 
 /** Nella scheda dei work package del progetto: il quadro delle parti con stime, quote e consumato. */
@@ -334,11 +334,11 @@ export function PartsSummary({ refKey }: { refKey: string }) {
   const cell = "border-b border-hair px-2 py-2 align-top";
   const head = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
   return (
-    <section className="flex flex-col gap-2" aria-label={t("progetti.parte.sum.title")} data-testid="parti-conti">
-      <SectionTitle>{t("progetti.parte.sum.title")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={t("projects.parte.sum.title")} data-testid="parti-conti">
+      <SectionTitle>{t("projects.parte.sum.title")}</SectionTitle>
       {parts.to_accept > 0 && (
         <p className="m-0 max-w-3xl border-l-[3px] border-accent bg-sel/40 px-3 py-2" role="status">
-          {t(parts.started ? "progetti.parte.sum.toAcceptStarted" : "progetti.parte.sum.toAccept", {
+          {t(parts.started ? "projects.parte.sum.toAcceptStarted" : "projects.parte.sum.toAccept", {
             count: parts.to_accept,
           })}
         </p>
@@ -346,30 +346,30 @@ export function PartsSummary({ refKey }: { refKey: string }) {
       {parts.can_see_money && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
           {parts.approved_cents != null && parts.unlocked_cents != null
-            ? t("progetti.tranche.sumUnlocked", {
+            ? t("projects.tranche.sumUnlocked", {
                 assigned: moneyExact(parts.budget_cents, cur),
                 unlocked: moneyExact(parts.unlocked_cents, cur),
                 approved: moneyExact(parts.approved_cents, cur),
               })
             : parts.approved_cents != null
-              ? t("progetti.parte.sum.assigned", {
+              ? t("projects.parte.sum.assigned", {
                   assigned: moneyExact(parts.budget_cents, cur),
                   approved: moneyExact(parts.approved_cents, cur),
                 })
-              : t("progetti.parte.sum.assignedNoBudget", { assigned: moneyExact(parts.budget_cents, cur) })}
+              : t("projects.parte.sum.assignedNoBudget", { assigned: moneyExact(parts.budget_cents, cur) })}
         </p>
       )}
       <div className="hidden min-w-0 overflow-x-auto md:block">
-        <table className="w-full border-collapse text-[13px]" aria-label={t("progetti.parte.sum.title")}>
+        <table className="w-full border-collapse text-[13px]" aria-label={t("projects.parte.sum.title")}>
           <thead>
             <tr>
-              {prio && <th className={head}>{t("progetti.priorita.col")}</th>}
-              <th className={head}>{t("progetti.parte.sum.part")}</th>
-              <th className={head}>{t("progetti.parte.sum.who")}</th>
-              <th className={head}>{t("progetti.parte.sum.accepted")}</th>
-              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.estimate")}</th>}
-              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.budget")}</th>}
-              {cols && <th className={`${head} text-right`}>{t("progetti.parte.sum.actual")}</th>}
+              {prio && <th className={head}>{t("projects.priorita.col")}</th>}
+              <th className={head}>{t("projects.parte.sum.part")}</th>
+              <th className={head}>{t("projects.parte.sum.who")}</th>
+              <th className={head}>{t("projects.parte.sum.accepted")}</th>
+              {cols && <th className={`${head} text-right`}>{t("projects.parte.sum.estimate")}</th>}
+              {cols && <th className={`${head} text-right`}>{t("projects.parte.sum.budget")}</th>}
+              {cols && <th className={`${head} text-right`}>{t("projects.parte.sum.actual")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -384,7 +384,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
                   <ItemLink itemKey={p.key} title={p.title} />
                 </td>
                 <td className={cell}>{whoFollows(p, t)}</td>
-                <td className={cell}>{p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}</td>
+                <td className={cell}>{p.accepted ? t("projects.parte.sum.yes") : t("projects.parte.sum.no")}</td>
                 {cols && <td className={`${cell} tabular text-right`}>{m(p.estimate_cost_cents)}</td>}
                 {cols && <td className={`${cell} tabular text-right`}>{m(p.budget_cents)}</td>}
                 {cols && <td className={`${cell} tabular text-right`}>{sees(p) ? m(p.actual_cents) : "—"}</td>}
@@ -393,7 +393,7 @@ export function PartsSummary({ refKey }: { refKey: string }) {
             {parts.can_see_money && (
               <tr>
                 <td className={`${cell} font-semibold`} colSpan={prio ? 4 : 3}>
-                  {t("progetti.parte.sum.total")}
+                  {t("projects.parte.sum.total")}
                 </td>
                 <td className={`${cell} tabular text-right font-semibold`}>{m(parts.estimate_cents)}</td>
                 <td className={`${cell} tabular text-right font-semibold`}>{m(parts.budget_cents)}</td>
@@ -403,33 +403,33 @@ export function PartsSummary({ refKey }: { refKey: string }) {
           </tbody>
         </table>
       </div>
-      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.parte.sum.title")}>
+      <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("projects.parte.sum.title")}>
         {rows.map((p) => (
           <li key={p.id} className="flex flex-col gap-1 border-b border-hair py-3">
             <ItemLink itemKey={p.key} title={p.title} />
             <span className="text-[12.5px] text-muted">
-              {whoFollows(p, t)} · {t("progetti.parte.sum.accepted")}:{" "}
-              {p.accepted ? t("progetti.parte.sum.yes") : t("progetti.parte.sum.no")}
+              {whoFollows(p, t)} · {t("projects.parte.sum.accepted")}:{" "}
+              {p.accepted ? t("projects.parte.sum.yes") : t("projects.parte.sum.no")}
             </span>
             {p.priority != null && (
               <span className="text-[12.5px] text-muted" data-testid="parte-priorita">
-                {t("progetti.priorita.inline", { n: p.priority })}
+                {t("projects.priorita.inline", { n: p.priority })}
               </span>
             )}
             {sees(p) && (
               <span className="tabular text-[12.5px]">
-                {t("progetti.parte.sum.estimate")} {m(p.estimate_cost_cents)} · {t("progetti.parte.sum.budget")}{" "}
-                {m(p.budget_cents)} · {t("progetti.parte.sum.actual")} {m(p.actual_cents)}
+                {t("projects.parte.sum.estimate")} {m(p.estimate_cost_cents)} · {t("projects.parte.sum.budget")}{" "}
+                {m(p.budget_cents)} · {t("projects.parte.sum.actual")} {m(p.actual_cents)}
               </span>
             )}
           </li>
         ))}
         {parts.can_see_money && (
           <li className="flex flex-col gap-1 py-3">
-            <span className="font-semibold">{t("progetti.parte.sum.total")}</span>
+            <span className="font-semibold">{t("projects.parte.sum.total")}</span>
             <span className="tabular text-[12.5px]">
-              {t("progetti.parte.sum.estimate")} {m(parts.estimate_cents)} · {t("progetti.parte.sum.budget")}{" "}
-              {m(parts.budget_cents)} · {t("progetti.parte.sum.actual")} {m(parts.actual_cents)}
+              {t("projects.parte.sum.estimate")} {m(parts.estimate_cents)} · {t("projects.parte.sum.budget")}{" "}
+              {m(parts.budget_cents)} · {t("projects.parte.sum.actual")} {m(parts.actual_cents)}
             </span>
           </li>
         )}

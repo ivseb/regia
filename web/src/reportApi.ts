@@ -8,44 +8,44 @@ export type RAG = "green" | "amber" | "red";
 // Etichette lette al momento dell'uso (getter): seguono la lingua corrente.
 export const RAG_LABEL: Record<RAG, string> = {
   get green() {
-    return tr("lavoro.statusreports.ragGreen");
+    return tr("work.statusreports.ragGreen");
   },
   get amber() {
-    return tr("lavoro.statusreports.ragAmber");
+    return tr("work.statusreports.ragAmber");
   },
   get red() {
-    return tr("lavoro.statusreports.ragRed");
+    return tr("work.statusreports.ragRed");
   },
 };
 export const DIMENSIONS: { key: "overall" | "schedule" | "cost" | "scope" | "risk"; label: string }[] = [
   {
     key: "overall",
     get label() {
-      return tr("lavoro.statusreports.dimOverall");
+      return tr("work.statusreports.dimOverall");
     },
   },
   {
     key: "schedule",
     get label() {
-      return tr("lavoro.statusreports.dimSchedule");
+      return tr("work.statusreports.dimSchedule");
     },
   },
   {
     key: "cost",
     get label() {
-      return tr("lavoro.statusreports.dimCost");
+      return tr("work.statusreports.dimCost");
     },
   },
   {
     key: "scope",
     get label() {
-      return tr("lavoro.statusreports.dimScope");
+      return tr("work.statusreports.dimScope");
     },
   },
   {
     key: "risk",
     get label() {
-      return tr("lavoro.statusreports.dimRisk");
+      return tr("work.statusreports.dimRisk");
     },
   },
 ];
@@ -168,16 +168,16 @@ export type StatusReport = {
 export type Frequency = "weekly" | "biweekly" | "monthly" | "off";
 export const FREQUENCIES: Record<Frequency, string> = {
   get weekly() {
-    return tr("lavoro.statusreports.freqWeekly");
+    return tr("work.statusreports.freqWeekly");
   },
   get biweekly() {
-    return tr("lavoro.statusreports.freqBiweekly");
+    return tr("work.statusreports.freqBiweekly");
   },
   get monthly() {
-    return tr("lavoro.statusreports.freqMonthly");
+    return tr("work.statusreports.freqMonthly");
   },
   get off() {
-    return tr("lavoro.statusreports.freqOff");
+    return tr("work.statusreports.freqOff");
   },
 };
 

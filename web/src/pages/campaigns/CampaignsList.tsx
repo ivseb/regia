@@ -21,9 +21,9 @@ export function CampagnePage() {
   return (
     <>
       <PageHeader
-        aiuto={t("campagna.intro")}
-        path={t("campagna.crumb")}
-        title={t("campagna.title")}
+        aiuto={t("campaign.intro")}
+        path={t("campaign.crumb")}
+        title={t("campaign.title")}
         actions={
           canManage ? (
             <button
@@ -32,7 +32,7 @@ export function CampagnePage() {
               aria-expanded={creating}
               data-testid="nuova-campagna"
             >
-              {t("campagna.nuova")}
+              {t("campaign.nuova")}
             </button>
           ) : undefined
         }
@@ -44,12 +44,12 @@ export function CampagnePage() {
         {q.error && <ErrorNote error={q.error} />}
         {q.data && q.data.items.length === 0 && !creating && (
           <EmptyState
-            title={t("campagna.vuoto.title")}
-            text={t("campagna.vuoto.text")}
+            title={t("campaign.vuoto.title")}
+            text={t("campaign.vuoto.text")}
             action={
               canManage ? (
                 <button className="btn" onClick={() => setCreating(true)}>
-                  {t("campagna.nuova")}
+                  {t("campaign.nuova")}
                 </button>
               ) : undefined
             }
@@ -67,8 +67,8 @@ export function CampagnePage() {
                     {c.title}
                   </Link>
                   <span className="text-[12.5px] text-muted">
-                    {t("campagna.esercizio", { year: c.fiscal_year })} ·{" "}
-                    {t("campagna.richieste", { count: c.requests })}
+                    {t("campaign.esercizio", { year: c.fiscal_year })} ·{" "}
+                    {t("campaign.richieste", { count: c.requests })}
                   </span>
                   <span>
                     <StatoChip status={c.status} />
@@ -77,15 +77,15 @@ export function CampagnePage() {
                 <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
                   {c.current_phase && c.status !== "closed" ? (
                     <>
-                      <span className="label text-muted">{t("campagna.faseCorrente")}</span>
+                      <span className="label text-muted">{t("campaign.faseCorrente")}</span>
                       <span className="font-medium">{c.current_phase.label}</span>
                       <span className="text-[12.5px] text-muted">{intervallo(t, c.current_phase)}</span>
                     </>
                   ) : (
                     <span className="text-muted">
                       {c.status === "closed" && c.closed_at
-                        ? t("campagna.chiusaIl", { when: date(c.closed_at) })
-                        : t("campagna.nessunaFase")}
+                        ? t("campaign.chiusaIl", { when: date(c.closed_at) })
+                        : t("campaign.nessunaFase")}
                     </span>
                   )}
                 </div>
@@ -133,12 +133,12 @@ function NuovaCampagna({ onDone }: { onDone: () => void }) {
     <form
       onSubmit={submit}
       className="flex max-w-3xl flex-col gap-3 border border-hair p-3"
-      aria-label={t("campagna.nuova")}
+      aria-label={t("campaign.nuova")}
       data-testid="form-nuova-campagna"
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("campagna.form.esercizio")}</span>
+          <span className="label text-muted">{t("campaign.form.esercizio")}</span>
           <OptionSelect
             className="field"
             required
@@ -146,48 +146,48 @@ function NuovaCampagna({ onDone }: { onDone: () => void }) {
             onChange={(v) => {
               setYear(v);
               if (!title)
-                setTitle(t("campagna.form.titoloProposto", { year: free.find((y) => y.id === v)?.name ?? "" }));
+                setTitle(t("campaign.form.titoloProposto", { year: free.find((y) => y.id === v)?.name ?? "" }));
             }}
-            placeholder={t("campagna.form.scegliEsercizio")}
+            placeholder={t("campaign.form.scegliEsercizio")}
             options={free.map((y) => ({
               value: y.id,
-              label: `${y.name}${y.envelope_cents != null ? ` · ${t("campagna.form.conPlafond")}` : ""}`,
+              label: `${y.name}${y.envelope_cents != null ? ` · ${t("campaign.form.conPlafond")}` : ""}`,
             }))}
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("campagna.form.titolo")}</span>
+          <span className="label text-muted">{t("campaign.form.titolo")}</span>
           <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("campagna.form.gruppo")}</span>
+          <span className="label text-muted">{t("campaign.form.gruppo")}</span>
           <OptionSelect
             className="field"
             value={group}
             onChange={setGroup}
-            noneLabel={t("campagna.form.nessunGruppo")}
+            noneLabel={t("campaign.form.nessunGruppo")}
             options={campi}
           />
-          <span className="text-[12px] text-muted">{t("campagna.form.gruppoAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("campaign.form.gruppoAiuto")}</span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("campagna.form.sottogruppo")}</span>
+          <span className="label text-muted">{t("campaign.form.sottogruppo")}</span>
           <OptionSelect
             className="field"
             value={subgroup}
             onChange={setSubgroup}
-            noneLabel={t("campagna.form.nessunGruppo")}
+            noneLabel={t("campaign.form.nessunGruppo")}
             options={campi.filter((c) => c.value !== group)}
           />
         </label>
       </div>
       {years.data && free.length === 0 && (
-        <p className="m-0 text-[13px] text-flag">{t("campagna.form.nessunEsercizio")}</p>
+        <p className="m-0 text-[13px] text-flag">{t("campaign.form.nessunEsercizio")}</p>
       )}
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !year || !title.trim()}>
-          {t("campagna.form.crea")}
+          {t("campaign.form.crea")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {t("common.cancel")}

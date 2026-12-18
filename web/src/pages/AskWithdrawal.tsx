@@ -27,7 +27,7 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
   const send = useMutation({
     mutationFn: () => {
       const tag = managers.map((n) => `@${n}`).join(" ");
-      const head = t(kind === "withdraw" ? "chiediRitiro.bodyWithdraw" : "chiediRitiro.bodyChange");
+      const head = t(kind === "withdraw" ? "askWithdrawal.bodyWithdraw" : "askWithdrawal.bodyChange");
       return collab.addComment(key, `${tag ? tag + " " : ""}${head}\n\n${text.trim()}`);
     },
     onSuccess: () => {
@@ -44,11 +44,11 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
   // Solo a chi ha chiesto, a lavoro avviato (dopo Inviata) e quando non ha più passaggi suoi.
   const working = el.state_category === "in_progress";
   if (el.type !== "business_request" || !mine || !working || detail.transitions.length > 0) return null;
-  const who = managers.length ? managers.join(", ") : t("chiediRitiro.dm");
+  const who = managers.length ? managers.join(", ") : t("askWithdrawal.dm");
   if (sent) {
     return (
       <div role="status" className="border-l-2 border-accent pl-3 text-[13px]" data-testid="chiedi-ritiro-fatto">
-        {t("chiediRitiro.done", { who })}
+        {t("askWithdrawal.done", { who })}
       </div>
     );
   }
@@ -59,13 +59,13 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
       data-testid="chiedi-ritiro"
     >
       <h3 id="chiedi-ritiro" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
-        {t("chiediRitiro.title")}
+        {t("askWithdrawal.title")}
       </h3>
       {!open ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-muted">{t("chiediRitiro.teaser", { who })}</span>
+          <span className="text-muted">{t("askWithdrawal.teaser", { who })}</span>
           <button type="button" className="btn" onClick={() => setOpen(true)}>
-            {t("chiediRitiro.open")}
+            {t("askWithdrawal.open")}
           </button>
         </div>
       ) : (
@@ -77,7 +77,7 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
           }}
         >
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-            <legend className="label mb-1">{t("chiediRitiro.what")}</legend>
+            <legend className="label mb-1">{t("askWithdrawal.what")}</legend>
             <label className="flex items-center gap-2">
               <input
                 type="radio"
@@ -85,7 +85,7 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
                 checked={kind === "withdraw"}
                 onChange={() => setKind("withdraw")}
               />
-              {t("chiediRitiro.withdraw")}
+              {t("askWithdrawal.withdraw")}
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -94,11 +94,11 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
                 checked={kind === "change"}
                 onChange={() => setKind("change")}
               />
-              {t("chiediRitiro.change")}
+              {t("askWithdrawal.change")}
             </label>
           </fieldset>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("chiediRitiro.why")}</span>
+            <span className="label">{t("askWithdrawal.why")}</span>
             <textarea
               className="field min-h-[64px]"
               required
@@ -108,14 +108,14 @@ export function AskWithdrawal({ detail }: { detail: ElementDetail }) {
             />
           </label>
           <p className="m-0 text-muted">
-            {t(kind === "withdraw" ? "chiediRitiro.nextWithdraw" : "chiediRitiro.nextChange", { who })}
+            {t(kind === "withdraw" ? "askWithdrawal.nextWithdraw" : "askWithdrawal.nextChange", { who })}
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={!text.trim() || send.isPending}>
-              {t("chiediRitiro.send")}
+              {t("askWithdrawal.send")}
             </button>
             <button type="button" className="btn" onClick={() => setOpen(false)}>
-              {t("chiediRitiro.cancel")}
+              {t("askWithdrawal.cancel")}
             </button>
           </div>
           <MutError errors={[send.error]} />

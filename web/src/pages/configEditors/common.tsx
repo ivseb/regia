@@ -67,8 +67,8 @@ export function RowTools({
             type="button"
             className="btn px-2 py-0.5"
             disabled={i === 0}
-            aria-label={t("configurazione.editorCommon.moveUp", { name })}
-            title={t("configurazione.editorCommon.moveUp", { name })}
+            aria-label={t("settings.editorCommon.moveUp", { name })}
+            title={t("settings.editorCommon.moveUp", { name })}
             onClick={() => onMove(i - 1)}
           >
             ↑
@@ -77,8 +77,8 @@ export function RowTools({
             type="button"
             className="btn px-2 py-0.5"
             disabled={i === count - 1}
-            aria-label={t("configurazione.editorCommon.moveDown", { name })}
-            title={t("configurazione.editorCommon.moveDown", { name })}
+            aria-label={t("settings.editorCommon.moveDown", { name })}
+            title={t("settings.editorCommon.moveDown", { name })}
             onClick={() => onMove(i + 1)}
           >
             ↓
@@ -88,8 +88,8 @@ export function RowTools({
       <button
         type="button"
         className="btn btn-danger px-2 py-0.5"
-        aria-label={t("configurazione.editorCommon.remove", { name })}
-        title={t("configurazione.editorCommon.remove", { name })}
+        aria-label={t("settings.editorCommon.remove", { name })}
+        title={t("settings.editorCommon.remove", { name })}
         onClick={onRemove}
       >
         ×
@@ -113,11 +113,9 @@ export function AdvancedJson<T>({ value, onApply, label }: { value: T; onApply: 
   }, [shown, dirty]);
   return (
     <details className="border border-hair px-3 py-2" data-testid="avanzato-json">
-      <summary className="cursor-pointer text-[12.5px] font-semibold">
-        {t("configurazione.editorCommon.advanced")}
-      </summary>
+      <summary className="cursor-pointer text-[12.5px] font-semibold">{t("settings.editorCommon.advanced")}</summary>
       <div className="mt-2 flex flex-col gap-2">
-        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.editorCommon.advancedHelp")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.editorCommon.advancedHelp")}</p>
         <textarea
           className="field min-h-[260px] font-mono text-[12px] leading-relaxed"
           spellCheck={false}
@@ -141,11 +139,11 @@ export function AdvancedJson<T>({ value, onApply, label }: { value: T; onApply: 
                 setDirty(false);
                 setError("");
               } catch (e) {
-                setError(t("configurazione.editorCommon.invalidJson", { error: (e as Error).message }));
+                setError(t("settings.editorCommon.invalidJson", { error: (e as Error).message }));
               }
             }}
           >
-            {t("configurazione.editorCommon.applyJson")}
+            {t("settings.editorCommon.applyJson")}
           </button>
           <button
             type="button"
@@ -156,7 +154,7 @@ export function AdvancedJson<T>({ value, onApply, label }: { value: T; onApply: 
               setError("");
             }}
           >
-            {t("configurazione.editorCommon.discardJson")}
+            {t("settings.editorCommon.discardJson")}
           </button>
         </div>
       </div>

@@ -143,7 +143,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("lavoro.elementsections.reasonFor", { label: pending.label })}</span>
+            <span className="label">{tr("work.elementsections.reasonFor", { label: pending.label })}</span>
             <textarea
               className="field min-h-20"
               required
@@ -153,10 +153,10 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={run.isPending}>
-              {tr("lavoro.elementsections.confirm")}
+              {tr("work.elementsections.confirm")}
             </button>
             <button type="button" className="btn" onClick={() => setPending(null)}>
-              {tr("lavoro.elementsections.cancel")}
+              {tr("work.elementsections.cancel")}
             </button>
           </div>
         </form>
@@ -186,7 +186,7 @@ export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean
             {!s.group_id && <Avatar name={s.name} />}
             <span className="min-w-0 pt-0.5">
               {s.name}
-              {s.group_id ? <span className="text-muted"> {t("lavoro.elementsections.group")}</span> : null}
+              {s.group_id ? <span className="text-muted"> {t("work.elementsections.group")}</span> : null}
             </span>
           </dd>
         </div>
@@ -196,7 +196,7 @@ export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean
   if (bare) return list;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.elementsections.people")}</SectionTitle>
+      <SectionTitle>{t("work.elementsections.people")}</SectionTitle>
       {list}
     </section>
   );
@@ -221,7 +221,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   if (detail.approvals.length === 0) return null;
   return (
     <section ref={ref} className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.elementsections.approvals")}</SectionTitle>
+      <SectionTitle>{t("work.elementsections.approvals")}</SectionTitle>
       {(detail.approvals as ApprovalRequestMore[]).map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5">
           <div className="text-[12px] text-muted">
@@ -229,7 +229,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.stage}
             {/* Un cancello di fase non ha importo: niente «0 €». */}
             {r.amount_cents ? ` · ${euro(r.amount_cents)}` : ""} · {decisionName(r.status)}
-            {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
+            {r.requested_by ? <> · {t("withdrawal.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
             <StepRow
@@ -307,7 +307,7 @@ function StepRow({
         <span className="text-[12.5px] text-muted">
           {/* Un passo chiuso perché l'approvazione è stata ritirata non era «non necessario»: era ritirato. */}
           {withdrawn && step.decision === "skipped"
-            ? t("lavoro.elementsections.decision.withdrawn")
+            ? t("work.elementsections.decision.withdrawn")
             : decisionName(step.decision)}
           {step.decided_by ? ` · ${step.decided_by}` : ""}
         </span>
@@ -315,13 +315,13 @@ function StepRow({
       {!done && step.eligible && (
         <span className="pl-4 text-[12.5px] text-muted md:pl-7">
           {step.eligible.length
-            ? t("progetti.governance.eligible") + " · " + step.eligible.join(", ")
-            : t("progetti.governance.uncovered")}
+            ? t("projects.governance.eligible") + " · " + step.eligible.join(", ")
+            : t("projects.governance.uncovered")}
         </span>
       )}
       {(step.comment || step.conditions) && (
         <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">
-          {step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}
+          {step.conditions ? t("work.elementsections.conditionsText", { text: step.conditions }) : step.comment}
         </p>
       )}
       <ReassignedNote step={step} />
@@ -335,7 +335,7 @@ function StepRow({
       {/* Separazione dei passi: perché questo passo non è tuo, e a chi resta. */}
       {!step.can_decide && step.not_you && (
         <p className="m-0 pl-4 text-[12.5px] text-muted md:pl-7" data-testid="passo-non-tuo">
-          {t(`separazione.notYou.${step.not_you}`)}
+          {t(`separation.notYou.${step.not_you}`)}
         </p>
       )}
       {step.can_decide && (
@@ -371,7 +371,7 @@ export function History({ id, fieldNames }: { id: string; fieldNames?: Record<st
   const items = [...hist.data.items].reverse();
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.elementsections.history")}</SectionTitle>
+      <SectionTitle>{t("work.elementsections.history")}</SectionTitle>
       <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
         {items.map((a) => (
           <li key={a.id} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 text-[12.5px]">
@@ -396,7 +396,7 @@ function words(key: string): string {
 }
 
 type T = ReturnType<typeof useT>;
-const named = (key: string) => lookup(`lavoro.elementsections.${key}`);
+const named = (key: string) => lookup(`work.elementsections.${key}`);
 
 /** Nomi delle decisioni, dei driver e dei ruoli (le tabelle di ui.tsx, qui con il catalogo di questa area). */
 export const decisionName = (d: string) => named(`decision.${d}`) ?? d;
@@ -412,7 +412,7 @@ export function describe(
   fieldNames: Record<string, string> = {},
   extra?: { relation_label?: string; other?: string },
 ): string {
-  const h = (k: string, p?: Params) => t(`lavoro.elementsections.h.${k}` as Key, p);
+  const h = (k: string, p?: Params) => t(`work.elementsections.h.${k}` as Key, p);
   const hn = (k: string) => named(`h.${k}`);
   const s = (v: unknown) => String(v);
   const when = (v: unknown) => (v ? new Date(s(v)).toLocaleDateString(loc()) : "");
@@ -424,14 +424,14 @@ export function describe(
     case "state":
       // Scavalcati d'ufficio i controlli non superati (engine/transitions.go).
       if (added?.by_admin && Array.isArray(added?.gates_overridden))
-        return t("ufficio.history.state", {
+        return t("byAdmin.history.state", {
           from: s(removed?.name ?? "?"),
           to: s(added?.name ?? "?"),
           gates: (added.gates_overridden as unknown[]).map((g) => s(g).replace(/\.$/, "")).join("; "),
           comment: s(added?.comment ?? ""),
         });
       if (added?.withdrawn)
-        return t("ritiro.stateWithdrawn", {
+        return t("withdrawal.stateWithdrawn", {
           from: s(removed?.name ?? "?"),
           to: s(added?.name ?? "?"),
           comment: s(added?.comment ?? ""),
@@ -453,7 +453,8 @@ export function describe(
       return t(`test.storia.${field}` as Key, { cycle: s(added?.cycle ?? "") });
     case "confidential":
       return t(
-        ("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key,
+        ("confidentiality.history." +
+          (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key,
       );
     case "stakeholder":
     case "stakeholder_removed": {
@@ -461,20 +462,24 @@ export function describe(
       const text = h(kind === "stakeholder" ? "stakeholder" : "stakeholderRemoved", {
         role: field ? roleName(field) : "",
       });
-      return added?.reason ? t("rifiniture.storia.motivo", { text, reason: s(added.reason) }) : text;
+      return added?.reason ? t("summary.historyReason.motivo", { text, reason: s(added.reason) }) : text;
     }
     case "approval":
       if (field === "withdrawn")
         return added?.to
-          ? t("ritiro.historyBack", { stage: s(added?.stage ?? ""), to: s(added.to), reason: s(added?.reason ?? "") })
-          : t("ritiro.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
+          ? t("withdrawal.historyBack", {
+              stage: s(added?.stage ?? ""),
+              to: s(added.to),
+              reason: s(added?.reason ?? ""),
+            })
+          : t("withdrawal.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
       if (field === "together_partial")
-        return t("lavoro.insiemeParziale.storia", {
+        return t("work.insiemeParziale.storia", {
           covered: ((added?.covered as unknown[]) ?? []).map(s).join(", "),
           remaining: ((added?.remaining as unknown[]) ?? []).map(s).join(", "),
         });
-      if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
-      if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
+      if (field === "reminded") return t("reminder.history", { stage: s(added?.stage ?? "") });
+      if (field === "overdue") return t("reminder.historyOverdue", { stage: s(added?.stage ?? "") });
       if (field === "reassigned")
         return h("approvalReassigned", {
           from: s(added?.from ?? "?"),
@@ -483,15 +488,15 @@ export function describe(
         });
       // Comitati: decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
       if (field === "reopened")
-        return t("comitati.storia.riaperta", {
+        return t("committees.storia.riaperta", {
           decision: decisionName(s(added?.decision ?? "")),
           stage: s(added?.stage ?? ""),
           reason: s(added?.reason ?? ""),
         });
       if (field === "condition_met")
-        return t("comitati.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
+        return t("committees.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
       if (field === "condition_reopened")
-        return t("comitati.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
+        return t("committees.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
       return field === "requested"
         ? h("approvalRequested")
         : added?.comment
@@ -499,12 +504,12 @@ export function describe(
           : h("approvalDecided", { decision: decisionName(s(added?.decision)) });
     case "field":
       if (field === "estimate_over")
-        return t("datiDomanda.historyOver", {
+        return t("requestData.historyOver", {
           estimate: euro(Number(added?.estimate_cents) || 0),
           excess: euro(Number(added?.excess_cents) || 0),
           reason: s(added?.reason ?? ""),
         });
-      if (field === "demand" && added?.reason) return t("datiDomanda.history", { reason: s(added.reason) });
+      if (field === "demand" && added?.reason) return t("requestData.history", { reason: s(added.reason) });
       return field === "demand"
         ? h("field.demand")
         : field === "impact"
@@ -535,27 +540,27 @@ export function describe(
                       : h("field.unknown");
     // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_computed.go).
     case "computed_override":
-      return t("scheda.calcolato.historyForced", {
+      return t("summary.calcolato.historyForced", {
         name: fieldNames[field ?? ""] ?? words(field ?? ""),
         value: s(added?.value ?? ""),
         reason: s(added?.reason ?? ""),
       });
     case "computed_revert":
-      return t("scheda.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
+      return t("summary.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
     // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variant.go).
     case "pianodoc":
-      return t(`pianodoc.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
+      return t(`docplan.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
     case "process":
       if (field === "variant")
-        return t("pianodoc.history.variant", { from: s(removed?.process), to: s(added?.process) });
-      if (field === "variant_blocked") return t("pianodoc.history.variantBlocked", { process: s(added?.wanted) });
+        return t("docplan.history.variant", { from: s(removed?.process), to: s(added?.process) });
+      if (field === "variant_blocked") return t("docplan.history.variantBlocked", { process: s(added?.wanted) });
       return field === "migration"
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })
         : h("processStart", { process: s(added?.process), version: s(added?.version) });
     case "impact":
       // Le aree toccate messe in ordine di priorità (architecture/impacts_order.go).
       if (field === "reordered")
-        return t("richieste.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
+        return t("requests.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
       return h("impact", { impact: s(added?.impact), application: s(added?.application) });
     case "relation": {
       const other = extra?.other;
@@ -593,21 +598,24 @@ export function describe(
       if (field === "agenda") return h("meetingAgenda", { body: s(added?.body), when: day });
       if (field === "minutes") return h("meetingMinutes", { body: s(added?.body), when: day });
       // Comitati: seduta spostata o annullata, decisione corretta o rettificata.
-      if (field === "moved") return t("comitati.storia.sedutaSpostata", { body: s(added?.body), when: day });
+      if (field === "moved") return t("committees.storia.sedutaSpostata", { body: s(added?.body), when: day });
       if (field === "cancelled")
-        return t("comitati.storia.sedutaAnnullata", {
+        return t("committees.storia.sedutaAnnullata", {
           body: s(added?.body),
           when: day,
           reason: s(added?.reason ?? ""),
         });
       if (field === "corrected" || field === "rectified") {
         const to = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
-        return t(field === "corrected" ? "comitati.storia.decisioneCorretta" : "comitati.storia.decisioneRettificata", {
-          body: s(added?.body),
-          when: day,
-          outcome: to,
-          reason: s(added?.reason ?? ""),
-        });
+        return t(
+          field === "corrected" ? "committees.storia.decisioneCorretta" : "committees.storia.decisioneRettificata",
+          {
+            body: s(added?.body),
+            when: day,
+            outcome: to,
+            reason: s(added?.reason ?? ""),
+          },
+        );
       }
       const outcome = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
       return (
@@ -778,7 +786,7 @@ export function describe(
     case "release":
       // Senza ambiente è una versione pubblicata; le voci più vecchie senza il campo erano in produzione.
       if (added?.environment === "")
-        return t("ambienti.pubblicata.attivita", {
+        return t("environments.pubblicata.attivita", {
           service: s(added?.service ?? ""),
           version: s(added?.version ?? ""),
         });
@@ -801,12 +809,12 @@ export function describe(
 /** Un'azione d'ufficio di chi amministra (engine/by_admin.go): cosa ha fatto, al posto di chi, e perché. */
 function byAdminLine(t: ReturnType<typeof useT>, action: string | null, added: Record<string, unknown> | null): string {
   const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : (action ?? "");
-  const what = lookup(`ufficio.azione.${a}`) ?? t("ufficio.azione.generic");
+  const what = lookup(`byAdmin.azione.${a}`) ?? t("byAdmin.azione.generic");
   const who = typeof added?.in_place_of === "string" ? added.in_place_of : "";
   const line = who
-    ? t("ufficio.history.line", { action: what, who })
-    : t("ufficio.history.lineNoWho", { action: what });
+    ? t("byAdmin.history.line", { action: what, who })
+    : t("byAdmin.history.lineNoWho", { action: what });
   return typeof added?.reason === "string" && added.reason
-    ? t("ufficio.history.reason", { line, reason: added.reason })
+    ? t("byAdmin.history.reason", { line, reason: added.reason })
     : line;
 }

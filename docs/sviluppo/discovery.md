@@ -15,7 +15,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 - Rotte: `GET|POST /discovery`, `GET|POST /discovery/{id}`, `GET /discovery/{id}/history/{entry}`, `POST /discovery/{id}/assist`.
 - Fornitore del modello: `internal/ai/discovery.go` (`Service.Discover`).
 - Migrazioni: `0441_discovery.sql` (tabelle e criteri di riga), `0443_navigazione_discovery.sql` (profili di navigazione), `0444_discovery_global_ai.sql` (l'AI segue l'impostazione dell'organizzazione).
-- Web: `web/src/pages/discovery/` (`Discovery.tsx`, `Initiatives.tsx`, `Records.tsx`, `Access.tsx`, `Assistant.tsx`, `CompanyEvidence.tsx`, `Guide.tsx`, `model.ts`, `analysis.ts`), rotta `/discovery`. Testi in `web/src/i18n/{it,en}/discovery.ts` e `configurazione-discovery.ts`.
+- Web: `web/src/pages/discovery/` (`Discovery.tsx`, `Initiatives.tsx`, `Records.tsx`, `Access.tsx`, `Assistant.tsx`, `CompanyEvidence.tsx`, `Guide.tsx`, `model.ts`, `analysis.ts`), rotta `/discovery`. Testi in `web/src/i18n/{it,en}/discovery.ts` e `settings-discovery.ts`.
 
 ## Modello
 - **Modulo `discovery`:** spento di default (`defaultOff` in `internal/api/modules.go`), con il modulo spento le rotte rispondono 404.

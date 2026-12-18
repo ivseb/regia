@@ -296,13 +296,13 @@ export function shapeAt(type: string, x: number, y: number, r = NODE_R): string 
 
 export const SHAPE_NAMES = {
   get application() {
-    return tr("altro.ea.canvas.shapeSquare");
+    return tr("ea.canvas.shapeSquare");
   },
   get logical_asset() {
-    return tr("altro.ea.canvas.shapeDiamond");
+    return tr("ea.canvas.shapeDiamond");
   },
   get capability() {
-    return tr("altro.ea.canvas.shapeHexagon");
+    return tr("ea.canvas.shapeHexagon");
   },
 } as Record<string, string>;
 
@@ -310,16 +310,16 @@ export type ColorMode = "criticita" | "time" | "supporto" | "tipo";
 
 export const COLOR_MODES = {
   get criticita() {
-    return tr("altro.ea.canvas.modeCriticality");
+    return tr("ea.canvas.modeCriticality");
   },
   get time() {
-    return tr("altro.ea.canvas.modeTime");
+    return tr("ea.canvas.modeTime");
   },
   get supporto() {
-    return tr("altro.ea.canvas.modeSupport");
+    return tr("ea.canvas.modeSupport");
   },
   get tipo() {
-    return tr("altro.ea.canvas.modeType");
+    return tr("ea.canvas.modeType");
   },
 } as Record<ColorMode, string>;
 
@@ -365,35 +365,35 @@ export function nodeFill(n: GraphNode, mode: ColorMode, eolDays = 180): string {
 export const LEGENDS = {
   get criticita(): [string, string][] {
     return [
-      ["fill-danger", tr("altro.ea.canvas.legCritical")],
-      ["fill-flag", tr("altro.ea.canvas.legHigh")],
-      ["fill-accent", tr("altro.ea.canvas.legMedium")],
-      ["fill-muted", tr("altro.ea.canvas.legLow")],
-      ["fill-hair", tr("altro.ea.canvas.legUnset")],
+      ["fill-danger", tr("ea.canvas.legCritical")],
+      ["fill-flag", tr("ea.canvas.legHigh")],
+      ["fill-accent", tr("ea.canvas.legMedium")],
+      ["fill-muted", tr("ea.canvas.legLow")],
+      ["fill-hair", tr("ea.canvas.legUnset")],
     ];
   },
   get time(): [string, string][] {
     return [
-      ["fill-ok", tr("altro.ea.time.invest")],
-      ["fill-accent", tr("altro.ea.time.tolerate")],
-      ["fill-flag", tr("altro.ea.time.migrate")],
-      ["fill-danger", tr("altro.ea.time.eliminate")],
-      ["fill-hair", tr("altro.ea.canvas.legNotRated")],
+      ["fill-ok", tr("ea.time.invest")],
+      ["fill-accent", tr("ea.time.tolerate")],
+      ["fill-flag", tr("ea.time.migrate")],
+      ["fill-danger", tr("ea.time.eliminate")],
+      ["fill-hair", tr("ea.canvas.legNotRated")],
     ];
   },
   get supporto(): [string, string][] {
     return [
-      ["fill-danger", tr("altro.ea.canvas.legExpired")],
-      ["fill-flag", tr("altro.ea.canvas.legExpiring")],
-      ["fill-ok", tr("altro.ea.canvas.legSupported")],
-      ["fill-hair", tr("altro.ea.canvas.legNoDate")],
+      ["fill-danger", tr("ea.canvas.legExpired")],
+      ["fill-flag", tr("ea.canvas.legExpiring")],
+      ["fill-ok", tr("ea.canvas.legSupported")],
+      ["fill-hair", tr("ea.canvas.legNoDate")],
     ];
   },
   get tipo(): [string, string][] {
     return [
-      ["fill-fg", tr("altro.ea.canvas.legApplication")],
-      ["fill-accent", tr("altro.ea.canvas.legCapability")],
-      ["fill-muted", tr("altro.ea.canvas.legOther")],
+      ["fill-fg", tr("ea.canvas.legApplication")],
+      ["fill-accent", tr("ea.canvas.legCapability")],
+      ["fill-muted", tr("ea.canvas.legOther")],
     ];
   },
 } as Record<ColorMode, [string, string][]>;
@@ -492,12 +492,12 @@ export function diagramPNG(svg: SVGSVGElement, content: SVGGElement, maxSide = 8
       c.toBlob((b) => {
         if (b) {
           resolve(b);
-        } else reject(new Error(tr("altro.ea.canvas.imageFailed")));
+        } else reject(new Error(tr("ea.canvas.imageFailed")));
       }, "image/png");
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(tr("altro.ea.canvas.imageFailed")));
+      reject(new Error(tr("ea.canvas.imageFailed")));
     };
     img.src = url;
   });
@@ -511,6 +511,6 @@ export function fileName(s: string): string {
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || tr("altro.ea.canvas.defaultFileName")
+      .replace(/^-|-$/g, "") || tr("ea.canvas.defaultFileName")
   );
 }

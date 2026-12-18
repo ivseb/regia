@@ -68,12 +68,12 @@ const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.
 // Pannello «?» e dialogo «+ Crea» (keyboard.tsx): si caricano alla prima apertura.
 const KeyboardLayer = lazy(() => import("./keyboard").then((m) => ({ default: m.KeyboardLayer })));
 // Pannello «Assistente» (pages/Assistant.tsx): si carica alla prima apertura.
-// Motivazione delle azioni d'ufficio dell'amministratore (ufficio.ts): un dialogo solo per tutte le pagine.
+// Motivazione delle azioni d'ufficio dell'amministratore (byAdmin.ts): un dialogo solo per tutte le pagine.
 const ByAdminDialog = lazy(() => import("./pages/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
 const AssistantPanel = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.AssistantPanel })));
 // Visita guidata «La storia di una richiesta» (pages/GuidedTour.tsx): si carica quando si avvia.
 const GuidedTour = lazy(() => import("./pages/GuidedTour").then((m) => ({ default: m.GuidedTour })));
-// Simulare un utente (simula.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
+// Simulare un utente (impersonate.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
 // caricano solo per chi sta simulando o apre la scelta.
 const SimulaLayer = lazy(() => import("./pages/ImpersonateUser").then((m) => ({ default: m.SimulaLayer })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
@@ -281,7 +281,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // Quattro occhi: una modifica sensibile salvata da un responsabile diventa una proposta (202).
   useEffect(() => {
     const onProposed = () => {
-      notify(tr("configurazione.quattroOcchi.proposedNotice"));
+      notify(tr("settings.quattroOcchi.proposedNotice"));
       for (const k of [["config-proposals"], ["todo"]]) void qc.invalidateQueries({ queryKey: k });
     };
     window.addEventListener("regia:proposed", onProposed);
@@ -421,8 +421,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <button
             type="button"
             className="ux-create"
-            aria-label={t("tastiera.create.button")}
-            title={t("tastiera.create.button")}
+            aria-label={t("keyboard.create.button")}
+            title={t("keyboard.create.button")}
             aria-haspopup="dialog"
             onClick={() => openCreate()}
           >
@@ -480,7 +480,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 to={"/piattaforma/organizzazioni" as never}
                 className="-mt-3 flex min-h-11 shrink-0 items-center text-[12.5px] text-muted underline hover:text-fg md:min-h-0"
               >
-                {t("organizzazioni.gestisci")}
+                {t("organizations.gestisci")}
               </Link>
             )}
             <button
@@ -500,7 +500,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                   aria-keyshortcuts="c"
                   onClick={() => openCreate()}
                 >
-                  {t("tastiera.create.button")}
+                  {t("keyboard.create.button")}
                   {/* La scorciatoia come un tasto: piena opacità, centrata sulla riga e con un bordo, così
                   sul colore d'accento non sembra una lettera tagliata. */}
                   <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/50 px-1 font-mono text-[11px] leading-none font-semibold">
@@ -512,8 +512,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 className="btn flex-1 justify-center md:flex-none"
                 aria-haspopup="dialog"
                 aria-keyshortcuts="?"
-                aria-label={t("tastiera.help.open")}
-                title={t("tastiera.help.open")}
+                aria-label={t("keyboard.help.open")}
+                title={t("keyboard.help.open")}
                 onClick={() => setHelpOpen(true)}
               >
                 ?
@@ -552,7 +552,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 data-testid="menu-mostra-tutto"
                 onClick={() => setShowAll(!showAll)}
               >
-                {showAll ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
+                {showAll ? t("shell.menuHints.soloMio") : t("shell.menuHints.mostraTutto")}
               </button>
             )}
             <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
@@ -573,7 +573,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                   >
                     ?
                   </span>
-                  {t("visita.start")}
+                  {t("tour.start")}
                 </button>
               )}
               <SimulaVoce me={me} onOpen={() => setMenuOpen(false)} />
@@ -1016,7 +1016,7 @@ function MenuIcone(p: MenuIconeProps) {
               to={"/piattaforma/organizzazioni" as never}
               className="text-[12.5px] text-muted underline hover:text-fg"
             >
-              {t("organizzazioni.gestisci")}
+              {t("organizations.gestisci")}
             </Link>
           )}
         </div>
@@ -1052,8 +1052,8 @@ function MenuIcone(p: MenuIconeProps) {
           className="btn btn-primary size-9 justify-center p-0 text-[18px] leading-none"
           aria-haspopup="dialog"
           aria-keyshortcuts="c"
-          aria-label={t("tastiera.create.button")}
-          title={`${t("tastiera.create.button")} (C)`}
+          aria-label={t("keyboard.create.button")}
+          title={`${t("keyboard.create.button")} (C)`}
           onClick={p.onCreate}
         >
           +
@@ -1064,8 +1064,8 @@ function MenuIcone(p: MenuIconeProps) {
         className={`${icona} font-bold`}
         aria-haspopup="dialog"
         aria-keyshortcuts="?"
-        aria-label={t("tastiera.help.open")}
-        title={t("tastiera.help.open")}
+        aria-label={t("keyboard.help.open")}
+        title={t("keyboard.help.open")}
         onClick={p.onHelp}
       >
         ?
@@ -1090,7 +1090,7 @@ function MenuIcone(p: MenuIconeProps) {
             <button
               type="button"
               className={`${icona} text-flag`}
-              aria-label={t("altro.views.mine")}
+              aria-label={t("views.mine")}
               aria-expanded={aperto}
               onClick={apri}
             >
@@ -1203,7 +1203,7 @@ function MenuIcone(p: MenuIconeProps) {
                 >
                   ?
                 </span>
-                {t("visita.start")}
+                {t("tour.start")}
               </button>
             )}
             <SimulaVoce me={me} />
@@ -1214,7 +1214,7 @@ function MenuIcone(p: MenuIconeProps) {
                 data-testid="menu-mostra-tutto"
                 onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}
               >
-                {p.mostraTutto.on ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
+                {p.mostraTutto.on ? t("shell.menuHints.soloMio") : t("shell.menuHints.mostraTutto")}
               </button>
             )}
             <ThemeSwitch />
@@ -1244,7 +1244,7 @@ function MenuIcone(p: MenuIconeProps) {
 }
 
 /**
- * «Simula un utente» in fondo al menu (simula.ts): solo per chi amministra l'organizzazione. Durante la
+ * «Simula un utente» in fondo al menu (impersonate.ts): solo per chi amministra l'organizzazione. Durante la
  * simulazione non c'è: si cambia persona e si torna se stessi dalla barra in basso.
  */
 function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
@@ -1273,7 +1273,7 @@ function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
         <path d="M1.5 17c.5-3 2.7-4.5 5.5-4.5s5 1.5 5.5 4.5" />
         <path d="M13 5.5h5.5m-2-2 2 2-2 2M18.5 11H13m2 2-2-2 2-2" />
       </svg>
-      {t("simula.open")}
+      {t("impersonate.open")}
     </button>
   );
 }
@@ -1445,7 +1445,7 @@ const MODULE_NAMES: Record<ModuleKey, Key> = {
   devsecops: "shell.module.devsecops",
   grc: "shell.module.grc",
   architecture: "shell.module.architecture",
-  continuity: "continuita.module.name",
+  continuity: "continuity.module.name",
   discovery: "discovery.name",
   testing: "testing.module.name",
 };
@@ -1482,13 +1482,13 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
 const EXTRA_TITLES: [string, Key][] = [
   ["/privacy", "shell.nav.privacy"],
   ["/graduatoria", "shell.menu.portfolio"],
-  ["/finanza", "accordatura.b.finance.title"],
-  ["/budget", "accordatura.b.tab.areas"],
-  ["/piattaforma/organizzazioni", "organizzazioni.title"],
-  ["/mappa-processi", "mappa.title"],
-  ["/configurazione/chi-approva", "responsabili.chiApprova.title"],
-  ["/configurazione/coinvolgi", "configurazione.coinvolgi.title"],
-  ["/configurazione/automazioni", "configurazione.automazioni.titolo"],
+  ["/finanza", "budget.finance.title"],
+  ["/budget", "portfolio.tab.areas"],
+  ["/piattaforma/organizzazioni", "organizations.title"],
+  ["/mappa-processi", "map.title"],
+  ["/configurazione/chi-approva", "owners.chiApprova.title"],
+  ["/configurazione/coinvolgi", "settings.coinvolgi.title"],
+  ["/configurazione/automazioni", "settings.automazioni.titolo"],
 ];
 
 /**
@@ -1509,7 +1509,7 @@ function pageTitleFor(path: string, pages: NavItem[]): string | null {
   )[0];
   if (own) return tr(own[1]);
   if (best) return best.label;
-  if (path.startsWith("/notifiche")) return tr("dafare.nav.activity");
+  if (path.startsWith("/notifiche")) return tr("todo.nav.activity");
   // Le vecchie code, ora dentro «Da fare», conservano il loro titolo.
   if (path === "/approvazioni") return tr("shell.nav.approvals");
   if (path === "/valutazioni") return tr("shell.nav.reviews");
@@ -1601,10 +1601,10 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
   const big = todo ? (todoCount.data?.more ?? false) || n >= 100 : n >= 100;
   const label = todo
     ? n
-      ? t("dafare.bellTodo", { n: big ? t("shell.moreThan99") : n })
+      ? t("todo.bellTodo", { n: big ? t("shell.moreThan99") : n })
       : todoCount.data
-        ? t("dafare.bellNone")
-        : t("dafare.nav.todo") // finché il numero non è arrivato non si dice «niente in attesa»
+        ? t("todo.bellNone")
+        : t("todo.nav.todo") // finché il numero non è arrivato non si dice «niente in attesa»
     : n
       ? t("shell.notificationsUnread", { n: big ? t("shell.moreThan99") : n })
       : t("shell.notifications");
@@ -1669,15 +1669,15 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
         {me.tenants.map((o) => (
           <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
             {o.status && o.status !== "active"
-              ? tr("organizzazioni.sospesaTra", { name: o.name })
+              ? tr("organizations.sospesaTra", { name: o.name })
               : o.tenant_id !== me.active_tenant?.tenant_id && altrove.has(o.tenant_id)
-                ? tr("organizzazioni.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
+                ? tr("organizations.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
                 : o.name}
           </option>
         ))}
         {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
         {!!me.other_tenants?.length && (
-          <optgroup label={t("organizzazioni.altre")}>
+          <optgroup label={t("organizations.altre")}>
             {me.other_tenants.map((o) => (
               <option key={o.tenant_id} value={o.tenant_id}>
                 {o.name}

@@ -407,10 +407,10 @@ export const RULE_NAMES: Record<RuleKind, string> = {
     return tr("governance.gateapi.controlli_della_pipeline");
   },
   get tests() {
-    return tr("altro.alm.gate.name");
+    return tr("alm.gate.name");
   },
   get code_quality() {
-    return tr("altro.sonar.gate.name");
+    return tr("sonar.gate.name");
   },
   get acceptance() {
     return tr("test.gate.name");
@@ -440,10 +440,10 @@ export const RULE_HELP: Record<RuleKind, string> = {
     return tr("governance.gateapi.i_controlli_scelti_sono_superati");
   },
   get tests() {
-    return tr("altro.alm.gate.help");
+    return tr("alm.gate.help");
   },
   get code_quality() {
-    return tr("altro.sonar.gate.help");
+    return tr("sonar.gate.help");
   },
   get acceptance() {
     return tr("test.gate.help");

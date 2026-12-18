@@ -34,7 +34,7 @@ Non fa: DORA (`Catalogs` vuoto), campagna d'esempio, import CSV del catalogo.
 `setup_applied_models` ricorda i modelli applicati, gli oggetti che hanno portato e le verifiche. I processi di partenza si riconoscono dalla chiave (registro `engine.Starter`), senza riga. Per ognuno si confronta la versione pubblicata con l'**originale**, cioè l'ultima versione creata dalla stessa transazione di provisioning (stesso `created_at`, `baseline` in `setup_applied.go`): non il file nudo, perché i moduli lo integrano alla creazione (gate delle valutazioni e dei requisiti). Se differisce è «modificato» e `Ripristina` (con anteprima della differenza e `from_version` contro le pubblicazioni concorrenti) salva l'originale come bozza e lo pubblica come nuova versione; le richieste già avviate restano sulla loro versione. Limite noto: se un modulo viene provisionato in un secondo momento, le sue integrazioni non rientrano nell'originale.
 
 ## Stati vuoti
-`web/src/views/EmptyList.tsx` (liste di richieste, rischi, incidenti, controlli, documenti, applicazioni, asset, impatti: appare se non esiste nemmeno un elemento del tipo), più piccoli interventi in Board, Rischi, Conformità e Documenti. Testi in `lavoro-vuoti.ts`.
+`web/src/views/EmptyList.tsx` (liste di richieste, rischi, incidenti, controlli, documenti, applicazioni, asset, impatti: appare se non esiste nemmeno un elemento del tipo), più piccoli interventi in Board, Rischi, Conformità e Documenti. Testi in `work-empty.ts`.
 
 ## Prova
 `internal/itest/setup_test.go` e `web/e2e/setup/setup-onboarding.spec.ts` (tenant `avvio` creato da `scripts/dev-seed.sh`, account `avvio@demo.test`).

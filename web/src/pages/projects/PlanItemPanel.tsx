@@ -98,14 +98,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
   // Cosa succede davvero (DeleteItem): le attività vanno con il work package, le dipendenze si tolgono; epic, SAL e
   // deliverable non si cancellano; una voce della baseline tolta è uno scostamento di perimetro.
   const removeQuestion = [
-    t("progetti.gestibili.remove.ask", { title: item.title }),
-    activities.length > 0 && t("progetti.gestibili.remove.activities", { count: activities.length }),
+    t("projects.gestibili.remove.ask", { title: item.title }),
+    activities.length > 0 && t("projects.gestibili.remove.activities", { count: activities.length }),
     (item.deps.length > 0 || siblings.some((x) => x.deps.some((d) => d.id === item.id))) &&
-      t("progetti.gestibili.remove.deps"),
-    wp && item.epics.length > 0 && t("progetti.gestibili.remove.epics", { count: item.epics.length }),
-    wp && (item.deliverables > 0 || !!item.supplier_id) && t("progetti.gestibili.remove.supplier"),
-    item.in_baseline && t("progetti.gestibili.remove.baseline"),
-    t("progetti.gestibili.remove.final"),
+      t("projects.gestibili.remove.deps"),
+    wp && item.epics.length > 0 && t("projects.gestibili.remove.epics", { count: item.epics.length }),
+    wp && (item.deliverables > 0 || !!item.supplier_id) && t("projects.gestibili.remove.supplier"),
+    item.in_baseline && t("projects.gestibili.remove.baseline"),
+    t("projects.gestibili.remove.final"),
   ]
     .filter(Boolean)
     .join(" ");
@@ -119,62 +119,62 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         >
           <span className="font-semibold">
             {who && aw.team
-              ? t("ondata.compiti.c.wp.awaitingWhoTeam", { who, team: aw.team })
+              ? t("work.done.wp.awaitingWhoTeam", { who, team: aw.team })
               : who
-                ? t("ondata.compiti.c.wp.awaitingWho", { who })
+                ? t("work.done.wp.awaitingWho", { who })
                 : aw.team
-                  ? t("ondata.compiti.c.wp.awaitingTeam", { team: aw.team })
-                  : t("ondata.compiti.c.wp.awaitingAnyone")}
+                  ? t("work.done.wp.awaitingTeam", { team: aw.team })
+                  : t("work.done.wp.awaitingAnyone")}
           </span>
           <span className="text-[12.5px] text-muted">
-            {t("ondata.compiti.c.wp.awaitingHint", { state: item.state })}
-            {item.delivery_mode === "agile" ? ` ${t("ondata.compiti.c.wp.awaitingEpic")}` : ""}
+            {t("work.done.wp.awaitingHint", { state: item.state })}
+            {item.delivery_mode === "agile" ? ` ${t("work.done.wp.awaitingEpic")}` : ""}
           </span>
         </p>
       )}
       {wp && view === "parte" && <PartHeadline item={item} milestones={milestones} />}
       {wp && view === "piano" && <PartTimeline item={item} activities={activities} milestones={milestones} />}
       {wp && view === "piano" && (
-        <section className="flex flex-col" aria-label={t("progetti.cruscotto.dates.title")}>
-          <SectionTitle>{t("progetti.cruscotto.dates.title")}</SectionTitle>
+        <section className="flex flex-col" aria-label={t("projects.cruscotto.dates.title")}>
+          <SectionTitle>{t("projects.cruscotto.dates.title")}</SectionTitle>
           {!item.start && !item.end && (
-            <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.time.noDates")}</p>
+            <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("projects.cruscotto.time.noDates")}</p>
           )}
           <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
           {canEdit && item.in_baseline && (
             <p className="m-0 mt-2 max-w-3xl text-[12.5px] text-muted" data-testid="parte-variazione">
-              {t("progetti.cruscotto.change.hint")}{" "}
+              {t("projects.cruscotto.change.hint")}{" "}
               <Link
                 to="/e/$key"
                 params={{ key: item.project.key }}
                 search={{ scheda: "piano" }}
                 className="text-accent"
               >
-                {t("progetti.cruscotto.change.go")}
+                {t("projects.cruscotto.change.go")}
               </Link>
             </p>
           )}
         </section>
       )}
       {on("dati") && (
-        <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
-          <Row label={t("progetti.voci.project")}>
+        <section className="flex flex-col" aria-label={t("projects.voci.project")}>
+          <Row label={t("projects.voci.project")}>
             <Link to="/e/$key" params={{ key: item.project.key }} className="text-accent no-underline hover:underline">
               {item.project.key} · {item.project.title}
             </Link>
           </Row>
           {/* Niente righe vuote: senza valore, la riga c'è solo per chi può compilarla. */}
           {(canEdit || item.phase || !wp) && (
-            <Row label={t("progetti.voci.phase")}>
+            <Row label={t("projects.voci.phase")}>
               {canEdit ? (
                 <Select
                   className="field w-full sm:w-72"
-                  aria-label={t("progetti.voci.phase")}
+                  aria-label={t("projects.voci.phase")}
                   disabled={busy}
                   value={item.phase_id ?? ""}
                   onChange={(e) => patch({ phase_id: e.target.value })}
                 >
-                  <option value="">{t("progetti.voci.noPhase")}</option>
+                  <option value="">{t("projects.voci.noPhase")}</option>
                   {phases.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -182,14 +182,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                   ))}
                 </Select>
               ) : (
-                <span>{item.phase ?? t("progetti.voci.noPhase")}</span>
+                <span>{item.phase ?? t("projects.voci.noPhase")}</span>
               )}
             </Row>
           )}
           {wp && (
             <>
-              <Row label={t("progetti.voci.deliveryMode")}>
-                <div role="radiogroup" aria-label={t("progetti.voci.deliveryMode")} className="flex flex-wrap gap-1.5">
+              <Row label={t("projects.voci.deliveryMode")}>
+                <div role="radiogroup" aria-label={t("projects.voci.deliveryMode")} className="flex flex-wrap gap-1.5">
                   {MODES.map((m) => (
                     <button
                       key={m}
@@ -200,20 +200,20 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                       className={`btn touch-44 ${item.delivery_mode === m ? "btn-primary" : ""}`}
                       onClick={() => item.delivery_mode !== m && patch({ delivery_mode: m })}
                     >
-                      {t(`progetti.voci.mode.${m}`)}
+                      {t(`projects.voci.mode.${m}`)}
                     </button>
                   ))}
                 </div>
                 {lock && (
                   <p className="m-0 mt-1 text-[12.5px] text-muted" data-testid="modo-bloccato">
-                    {t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities")}
+                    {t(lock === "epic" ? "projects.planMode.lockedEpic" : "projects.planMode.lockedActivities")}
                   </p>
                 )}
               </Row>
-              <Row label={t("progetti.voci.team")}>
+              <Row label={t("projects.voci.team")}>
                 <Entity
                   kind="team"
-                  label={t("progetti.voci.team")}
+                  label={t("projects.voci.team")}
                   id={item.team_id}
                   name={item.team}
                   canEdit={canEdit}
@@ -222,10 +222,10 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                 />
               </Row>
               {(canEdit || item.application_id) && (
-                <Row label={t("progetti.voci.application")}>
+                <Row label={t("projects.voci.application")}>
                   <Entity
                     kind="application"
-                    label={t("progetti.voci.application")}
+                    label={t("projects.voci.application")}
                     id={item.application_id}
                     name={item.application}
                     canEdit={canEdit}
@@ -235,11 +235,11 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                 </Row>
               )}
               {(canEdit || item.supplier_id) && (
-                <Row label={t("progetti.voci.supplier")}>
+                <Row label={t("projects.voci.supplier")}>
                   <span className="block" data-rimedio="supplier">
                     <Entity
                       kind="supplier"
-                      label={t("progetti.voci.supplier")}
+                      label={t("projects.voci.supplier")}
                       id={item.supplier_id}
                       name={item.supplier}
                       canEdit={canEdit}
@@ -252,11 +252,11 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </>
           )}
           {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
-            <Row label={t("progetti.gestibili.assignee")}>
+            <Row label={t("projects.gestibili.assignee")}>
               <span className="block" data-testid="voce-responsabile">
                 <Entity
                   kind="member"
-                  label={t("progetti.gestibili.assignee")}
+                  label={t("projects.gestibili.assignee")}
                   id={item.assignee_id}
                   name={item.assignee}
                   canEdit={canEdit}
@@ -267,30 +267,30 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </Row>
           )}
           {item.kind !== "milestone" && (
-            <Row label={t("progetti.voci.estimate")}>
+            <Row label={t("projects.voci.estimate")}>
               <span className="flex items-center gap-2">
                 <NumField
-                  label={t("progetti.voci.estimate")}
+                  label={t("projects.voci.estimate")}
                   value={item.estimate_effort_days}
                   disabled={!canPart || busy}
                   onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })}
                 />
-                <span className="text-muted">{t("progetti.voci.estimateUnit")}</span>
+                <span className="text-muted">{t("projects.voci.estimateUnit")}</span>
               </span>
             </Row>
           )}
           {/* Viene dall'ordine delle aree toccate della richiesta: qui si legge, senza valore la riga non c'è. */}
           {wp && item.business_priority != null && (
-            <Row label={t("progetti.priorita.business")} help={t("progetti.priorita.businessHelp")}>
+            <Row label={t("projects.priorita.business")} help={t("projects.priorita.businessHelp")}>
               <span className="tabular" data-testid="voce-priorita">
                 {item.business_priority}
               </span>
             </Row>
           )}
           {wp && (canEdit || !!item.weight) && (
-            <Row label={t("progetti.voci.weight")} help={t("progetti.voci.weightHelp")}>
+            <Row label={t("projects.voci.weight")} help={t("projects.voci.weightHelp")}>
               <NumField
-                label={t("progetti.voci.weight")}
+                label={t("projects.voci.weight")}
                 value={item.weight}
                 disabled={!canEdit || busy}
                 onSave={(n) => patch({ weight: n ?? 0 })}
@@ -298,10 +298,10 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </Row>
           )}
           {item.kind !== "milestone" && !(wp && view) && (
-            <Row label={t("progetti.voci.progress")}>
+            <Row label={t("projects.voci.progress")}>
               <span className="flex min-w-0 flex-col gap-1">
-                <ProgressBar percent={item.progress} label={t("progetti.voci.progress")} />
-                <span className="text-[12px] text-muted">{t(`progetti.voci.source.${item.progress_source}`)}</span>
+                <ProgressBar percent={item.progress} label={t("projects.voci.progress")} />
+                <span className="text-[12px] text-muted">{t(`projects.voci.source.${item.progress_source}`)}</span>
               </span>
             </Row>
           )}
@@ -322,12 +322,12 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       {wp && on("parte") && (item.conflicts?.length ?? 0) > 0 && (
         <section
           className="flex flex-col gap-2 border-l-2 border-flag pl-3"
-          aria-label={t("progetti.fornitori.conflict.itemTitle")}
+          aria-label={t("projects.fornitori.conflict.itemTitle")}
           data-testid="wp-conflitti"
         >
           <h3 className="label m-0 text-flag">
             <span aria-hidden="true">▲ </span>
-            {t("progetti.fornitori.conflict.itemTitle")}
+            {t("projects.fornitori.conflict.itemTitle")}
           </h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {item.conflicts!.map((c) => (
@@ -380,9 +380,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       )}
 
       {wp && on("piano") && item.delivery_mode === "agile" && (
-        <section className="flex flex-col gap-3" aria-label={t("progetti.voci.epic.title")}>
-          <SectionTitle>{t("progetti.voci.epic.title")}</SectionTitle>
-          {item.epics.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.epic.none")}</p>}
+        <section className="flex flex-col gap-3" aria-label={t("projects.voci.epic.title")}>
+          <SectionTitle>{t("projects.voci.epic.title")}</SectionTitle>
+          {item.epics.length === 0 && <p className="m-0 text-muted">{t("projects.voci.epic.none")}</p>}
           {item.epics.map((e) => (
             <span key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">
@@ -391,9 +391,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
               {canEdit && item.own_epics.includes(e.id) && (
                 <ConfirmStep
                   primary={false}
-                  label={t("progetti.gestibili.epic.detach")}
-                  question={t("progetti.gestibili.epic.detachAsk", { epic: e.key })}
-                  confirmLabel={t("progetti.gestibili.epic.detachYes")}
+                  label={t("projects.gestibili.epic.detach")}
+                  question={t("projects.gestibili.epic.detachAsk", { epic: e.key })}
+                  confirmLabel={t("projects.gestibili.epic.detachYes")}
                   onConfirm={() => run(() => projectsApi.unlinkEpic(item.id, e.key))}
                   disabled={busy}
                   testId={`epic-stacca-${e.key}`}
@@ -401,9 +401,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
               )}
             </span>
           ))}
-          {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.epic.where")}</p>}
+          {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("projects.voci.epic.where")}</p>}
           {item.epics.length === 0 && !accepted && (
-            <p className="m-0 text-[12px] text-muted">{t("ondata.compiti.c.wp.epicAtAcceptance")}</p>
+            <p className="m-0 text-[12px] text-muted">{t("work.done.wp.epicAtAcceptance")}</p>
           )}
           {canEdit &&
             accepted &&
@@ -414,19 +414,19 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                 disabled={busy}
                 onClick={() => run(() => projectsApi.createEpic(item.id))}
               >
-                {t("progetti.voci.epic.create")}
+                {t("projects.voci.epic.create")}
               </button>
             ) : (
-              <p className="m-0 text-[12px] text-muted">{t("progetti.voci.epic.needTeam")}</p>
+              <p className="m-0 text-[12px] text-muted">{t("projects.voci.epic.needTeam")}</p>
             ))}
           {canEdit && <LinkEpic busy={busy} onLink={(epic) => run(() => projectsApi.linkEpic(item.id, epic))} />}
         </section>
       )}
 
       {wp && on("piano") && item.delivery_mode === "waterfall" && (
-        <section className="flex flex-col gap-3" aria-label={t("progetti.voci.activities.title")}>
-          <SectionTitle>{t("progetti.voci.activities.title")}</SectionTitle>
-          {activities.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.activities.none")}</p>}
+        <section className="flex flex-col gap-3" aria-label={t("projects.voci.activities.title")}>
+          <SectionTitle>{t("projects.voci.activities.title")}</SectionTitle>
+          {activities.length === 0 && <p className="m-0 text-muted">{t("projects.voci.activities.none")}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
             {activities.map((a) => (
               <li
@@ -488,14 +488,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       {canEdit && on("dati") && (
         <section
           className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4"
-          aria-label={t("progetti.gestibili.remove.title")}
+          aria-label={t("projects.gestibili.remove.title")}
         >
           <ConfirmStep
             primary={false}
             className="self-start"
-            label={t("progetti.gestibili.remove.label")}
+            label={t("projects.gestibili.remove.label")}
             question={removeQuestion}
-            confirmLabel={t("progetti.gestibili.remove.yes")}
+            confirmLabel={t("projects.gestibili.remove.yes")}
             disabled={busy}
             testId="voce-elimina"
             onConfirm={() =>
@@ -513,7 +513,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           />
         </section>
       )}
-      {!canPart && !item.can_update && <p className="m-0 text-[12px] text-muted">{t("progetti.voci.readOnly")}</p>}
+      {!canPart && !item.can_update && <p className="m-0 text-[12px] text-muted">{t("projects.voci.readOnly")}</p>}
       <ErrorNote error={err} />
     </div>
   );
@@ -533,7 +533,7 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
         onClick={() => setOpen(true)}
         data-testid="epic-collega"
       >
-        {t("progetti.gestibili.epic.link")}
+        {t("projects.gestibili.epic.link")}
       </button>
     );
   return (
@@ -551,17 +551,17 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
         kind="element"
         types={["epic"]}
         className="field w-full sm:w-96"
-        aria-label={t("progetti.gestibili.epic.search")}
-        placeholder={t("progetti.gestibili.epic.search")}
+        aria-label={t("projects.gestibili.epic.search")}
+        placeholder={t("projects.gestibili.epic.search")}
         value={pick}
         onChange={setPick}
         data-testid="epic-cerca"
       />
       <button className="btn btn-primary touch-44" disabled={busy || !pick}>
-        {t("progetti.gestibili.epic.attach")}
+        {t("projects.gestibili.epic.attach")}
       </button>
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
-        {t("progetti.governo.confirm.cancel")}
+        {t("projects.governo.confirm.cancel")}
       </button>
     </form>
   );
@@ -597,13 +597,13 @@ function Entity({
   onPick: (v: string) => void;
 }) {
   const t = useT();
-  if (!canEdit) return <span>{name ?? t("progetti.voci.none")}</span>;
+  if (!canEdit) return <span>{name ?? t("projects.voci.none")}</span>;
   return (
     <EntitySelect
       kind={kind}
       className="field w-full sm:w-72"
       aria-label={label}
-      noneLabel={t("progetti.voci.none")}
+      noneLabel={t("projects.voci.none")}
       disabled={busy}
       hints={id && name ? { [id]: name } : undefined}
       value={id ?? ""}
@@ -665,13 +665,13 @@ function AddActivity({ busy, onAdd }: { busy: boolean; onAdd: (title: string) =>
       <input
         className="field min-w-0 flex-1"
         maxLength={200}
-        aria-label={t("progetti.voci.activities.newTitle")}
-        placeholder={t("progetti.voci.activities.newTitle")}
+        aria-label={t("projects.voci.activities.newTitle")}
+        placeholder={t("projects.voci.activities.newTitle")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <button type="submit" className="btn touch-44" disabled={busy || !title.trim()}>
-        {t("progetti.voci.activities.add")}
+        {t("projects.voci.activities.add")}
       </button>
     </form>
   );
@@ -698,11 +698,11 @@ function DatesRow({
   const unchanged = start === (item.start ?? "") && end === (item.end ?? "");
   const half = (start === "") !== (end === "");
   const inverted = start !== "" && end !== "" && end < start;
-  const msg = half ? t("progetti.governo.dates.both") : inverted ? t("progetti.governo.dates.order") : null;
+  const msg = half ? t("projects.governo.dates.both") : inverted ? t("projects.governo.dates.order") : null;
   return (
     <Row
-      label={`${t("progetti.governo.dates.start")} / ${t("progetti.governo.dates.end")}`}
-      help={can ? t("progetti.governo.dates.help") : undefined}
+      label={`${t("projects.governo.dates.start")} / ${t("projects.governo.dates.end")}`}
+      help={can ? t("projects.governo.dates.help") : undefined}
     >
       <form
         className="flex flex-wrap items-end gap-2"
@@ -713,7 +713,7 @@ function DatesRow({
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.governo.dates.start")}</span>
+          <span className="label">{t("projects.governo.dates.start")}</span>
           <input
             type="date"
             className="field w-44"
@@ -723,7 +723,7 @@ function DatesRow({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("progetti.governo.dates.end")}</span>
+          <span className="label">{t("projects.governo.dates.end")}</span>
           <input
             type="date"
             className="field w-44"
@@ -734,7 +734,7 @@ function DatesRow({
         </label>
         {can && (
           <button type="submit" className="btn touch-44" disabled={busy || unchanged || !!msg || !start || !end}>
-            {t("progetti.governo.dates.save")}
+            {t("projects.governo.dates.save")}
           </button>
         )}
         {msg && (
@@ -763,21 +763,21 @@ function MilestoneRows({
   const reached = item.state_category === "done";
   return (
     <>
-      <Row label={t("progetti.voci.milestone.date")}>
+      <Row label={t("projects.voci.milestone.date")}>
         <input
           type="date"
           className="field w-44"
-          aria-label={t("progetti.voci.milestone.date")}
+          aria-label={t("projects.voci.milestone.date")}
           disabled={!(item.can_edit || item.can_update) || busy}
           value={day}
           onChange={(e) => e.target.value && e.target.value !== day && onDate(e.target.value)}
         />
       </Row>
-      <Row label={t("progetti.voci.milestone.contractual")}>
+      <Row label={t("projects.voci.milestone.contractual")}>
         <input
           type="checkbox"
           className="size-5 accent-[var(--accent)]"
-          aria-label={t("progetti.voci.milestone.contractual")}
+          aria-label={t("projects.voci.milestone.contractual")}
           disabled={!item.can_edit || busy}
           checked={item.contractual}
           onChange={(e) => onContractual(e.target.checked)}
@@ -786,8 +786,8 @@ function MilestoneRows({
       <Row label={item.state}>
         <span className={reached ? "text-ok" : "text-muted"}>
           {reached
-            ? t("progetti.voci.milestone.reached", { date: date(day) })
-            : t("progetti.voci.milestone.notReached")}
+            ? t("projects.voci.milestone.reached", { date: date(day) })
+            : t("projects.voci.milestone.notReached")}
         </span>
       </Row>
     </>
@@ -819,18 +819,18 @@ function DeclaredProgress({
     return (
       <section
         className="flex flex-col gap-2"
-        aria-label={t("progetti.voci.declared.title")}
+        aria-label={t("projects.voci.declared.title")}
         data-testid="avanzamento-dai-sal"
       >
         <p className="m-0 text-[12.5px] text-muted">
-          {t("progetti.voci.declared.viaClaims", { name: claim.one, names: claim.many })}
+          {t("projects.voci.declared.viaClaims", { name: claim.one, names: claim.many })}
         </p>
         {entries.length > 0 && <ProgressHistory entries={entries} />}
       </section>
     );
   return (
-    <section className="flex flex-col gap-3" aria-label={t("progetti.voci.declared.title")}>
-      <SectionTitle>{t("progetti.voci.declared.title")}</SectionTitle>
+    <section className="flex flex-col gap-3" aria-label={t("projects.voci.declared.title")}>
+      <SectionTitle>{t("projects.voci.declared.title")}</SectionTitle>
       {item.can_update && (
         <form
           className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:items-end"
@@ -844,7 +844,7 @@ function DeclaredProgress({
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.voci.declared.percent")}</span>
+            <span className="label">{t("projects.voci.declared.percent")}</span>
             <input
               type="number"
               inputMode="numeric"
@@ -857,23 +857,23 @@ function DeclaredProgress({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("progetti.voci.declared.note")}</span>
+            <span className="label">{t("projects.voci.declared.note")}</span>
             <input
               className="field"
               maxLength={500}
-              placeholder={t("progetti.voci.declared.notePlaceholder")}
+              placeholder={t("projects.voci.declared.notePlaceholder")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
           <button type="submit" className="btn btn-primary touch-44" disabled={busy || !valid}>
-            {t("progetti.voci.declared.record")}
+            {t("projects.voci.declared.record")}
           </button>
         </form>
       )}
-      <h4 className="label m-0 mt-1">{t("progetti.voci.history.title")}</h4>
+      <h4 className="label m-0 mt-1">{t("projects.voci.history.title")}</h4>
       {entries.length === 0 ? (
-        <p className="m-0 text-muted">{t("progetti.voci.history.empty")}</p>
+        <p className="m-0 text-muted">{t("projects.voci.history.empty")}</p>
       ) : (
         <ProgressHistory entries={entries} />
       )}
@@ -884,7 +884,7 @@ function DeclaredProgress({
 function ProgressHistory({ entries }: { entries: ProgressEntry[] }) {
   const t = useT();
   return (
-    <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.voci.history.title")}>
+    <ul className="m-0 flex list-none flex-col p-0" aria-label={t("projects.voci.history.title")}>
       {entries.map((e) => (
         <li
           key={e.id}
@@ -925,9 +925,9 @@ function Dependencies({
   const setDep = (id: string, p: Partial<Dep>) => setDeps(deps.map((d) => (d.id === id ? { ...d, ...p } : d)));
   const canEdit = item.can_edit;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("progetti.voci.deps.title")}>
-      <SectionTitle>{t("progetti.voci.deps.title")}</SectionTitle>
-      {deps.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.deps.empty")}</p>}
+    <section className="flex flex-col gap-3" aria-label={t("projects.voci.deps.title")}>
+      <SectionTitle>{t("projects.voci.deps.title")}</SectionTitle>
+      {deps.length === 0 && <p className="m-0 text-muted">{t("projects.voci.deps.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {deps.map((d) => {
           const o = label(d.id);
@@ -951,13 +951,13 @@ function Dependencies({
                 <>
                   <Select
                     className="field"
-                    aria-label={t("progetti.voci.deps.kindLabel")}
+                    aria-label={t("projects.voci.deps.kindLabel")}
                     value={d.kind}
                     onChange={(e) => setDep(d.id, { kind: e.target.value as DepKind })}
                   >
                     {DEP_KINDS.map((k) => (
                       <option key={k} value={k}>
-                        {t(`progetti.voci.deps.kind.${k}`)}
+                        {t(`projects.voci.deps.kind.${k}`)}
                       </option>
                     ))}
                   </Select>
@@ -966,8 +966,8 @@ function Dependencies({
                     min={0}
                     max={365}
                     className="field tabular"
-                    aria-label={t("progetti.voci.deps.lag")}
-                    title={t("progetti.voci.deps.lag")}
+                    aria-label={t("projects.voci.deps.lag")}
+                    title={t("projects.voci.deps.lag")}
                     value={d.lag}
                     onChange={(e) =>
                       setDep(d.id, { lag: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })
@@ -976,7 +976,7 @@ function Dependencies({
                   <button
                     type="button"
                     className="btn btn-quiet touch-44"
-                    aria-label={t("progetti.voci.deps.remove", { key: o?.key ?? d.id })}
+                    aria-label={t("projects.voci.deps.remove", { key: o?.key ?? d.id })}
                     onClick={() => setDeps(deps.filter((x) => x.id !== d.id))}
                   >
                     ×
@@ -984,7 +984,7 @@ function Dependencies({
                 </>
               ) : (
                 <>
-                  <span>{t(`progetti.voci.deps.kind.${d.kind}`)}</span>
+                  <span>{t(`projects.voci.deps.kind.${d.kind}`)}</span>
                   <span className="tabular">{d.lag > 0 ? `+${d.lag}` : ""}</span>
                 </>
               )}
@@ -996,9 +996,9 @@ function Dependencies({
         <>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_170px_90px_auto] sm:items-end sm:gap-3">
             <label className="flex flex-col gap-1">
-              <span className="label">{t("progetti.voci.deps.pick")}</span>
+              <span className="label">{t("projects.voci.deps.pick")}</span>
               <Select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">{t("progetti.voci.deps.pickNone")}</option>
+                <option value="">{t("projects.voci.deps.pickNone")}</option>
                 {free.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.key} · {o.title}
@@ -1007,17 +1007,17 @@ function Dependencies({
               </Select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("progetti.voci.deps.kindLabel")}</span>
+              <span className="label">{t("projects.voci.deps.kindLabel")}</span>
               <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as DepKind)}>
                 {DEP_KINDS.map((k) => (
                   <option key={k} value={k}>
-                    {t(`progetti.voci.deps.kind.${k}`)}
+                    {t(`projects.voci.deps.kind.${k}`)}
                   </option>
                 ))}
               </Select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("progetti.voci.deps.lag")}</span>
+              <span className="label">{t("projects.voci.deps.lag")}</span>
               <input
                 type="number"
                 min={0}
@@ -1037,7 +1037,7 @@ function Dependencies({
                 setLag("0");
               }}
             >
-              {t("progetti.voci.deps.add")}
+              {t("projects.voci.deps.add")}
             </button>
           </div>
           <button
@@ -1046,7 +1046,7 @@ function Dependencies({
             disabled={busy || !dirty}
             onClick={() => onSave(deps)}
           >
-            {t("progetti.voci.deps.save")}
+            {t("projects.voci.deps.save")}
           </button>
         </>
       )}

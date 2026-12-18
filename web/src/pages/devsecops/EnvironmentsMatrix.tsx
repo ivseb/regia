@@ -49,7 +49,9 @@ function EnvName({ e }: { e: EnvColumn }) {
     <>
       <span className={e.production ? "font-semibold text-fg" : undefined}>{e.name}</span>
       {e.production && !/prod/i.test(e.name) && (
-        <span className="ml-1 font-mono text-[10px] text-muted normal-case">{tr("ambienti.matrice.produzione")}</span>
+        <span className="ml-1 font-mono text-[10px] text-muted normal-case">
+          {tr("environments.matrice.produzione")}
+        </span>
       )}
     </>
   );
@@ -57,30 +59,31 @@ function EnvName({ e }: { e: EnvColumn }) {
 
 /** Critiche e alte con il segno di gravità; KEV se ce ne sono. */
 function Counts({ critical, high, kev, fixable }: { critical: number; high: number; kev?: number; fixable?: number }) {
-  if (critical === 0 && high === 0) return <span className="text-muted">{tr("ambienti.matrice.nessuna_grave")}</span>;
+  if (critical === 0 && high === 0)
+    return <span className="text-muted">{tr("environments.matrice.nessuna_grave")}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
       {critical > 0 && (
         <span
           className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-danger"
-          title={fixable !== undefined ? tr("ambienti.matrice.correggibili", { count: fixable }) : undefined}
+          title={fixable !== undefined ? tr("environments.matrice.correggibili", { count: fixable }) : undefined}
         >
           <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK.critical}`} />
-          {tr("ambienti.matrice.critiche", { count: critical })}
+          {tr("environments.matrice.critiche", { count: critical })}
         </span>
       )}
       {high > 0 && (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
           <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK.high}`} />
-          {tr("ambienti.matrice.alte", { count: high })}
+          {tr("environments.matrice.alte", { count: high })}
         </span>
       )}
       {!!kev && kev > 0 && (
         <span
           className="border border-danger px-1 text-[11px] font-semibold whitespace-nowrap text-danger"
-          title={tr("vulnerabilita.kev.title")}
+          title={tr("vulnerabilities.kev.title")}
         >
-          {tr("ambienti.matrice.kev", { count: kev })}
+          {tr("environments.matrice.kev", { count: kev })}
         </span>
       )}
     </span>
@@ -97,7 +100,7 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
             to="/rilasci/$id"
             params={{ id: c.release_id }}
             className="font-mono text-[12.5px] tabular [overflow-wrap:anywhere]"
-            title={tr("rilasci.apri_rilascio")}
+            title={tr("releases.apri_rilascio")}
           >
             {c.version}
           </Link>
@@ -107,16 +110,16 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
         {published ? (
           <span
             className="text-[11.5px] whitespace-nowrap text-muted"
-            title={tr("ambienti.pubblicata.dal", { day: day(c.since) })}
+            title={tr("environments.pubblicata.dal", { day: day(c.since) })}
           >
             {ago(c.since)}
           </span>
         ) : (
           <span
             className="text-[11.5px] whitespace-nowrap text-muted"
-            title={tr("ambienti.matrice.gira_dal", { day: day(c.since) })}
+            title={tr("environments.matrice.gira_dal", { day: day(c.since) })}
           >
-            {tr("ambienti.matrice.da_giorni", { count: daysSince(c.since) })}
+            {tr("environments.matrice.da_giorni", { count: daysSince(c.since) })}
           </span>
         )}
       </span>
@@ -127,22 +130,22 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
           </span>
           {c.scanned_at && (
             <span className="text-[11.5px] text-muted">
-              {tr("ambienti.matrice.analizzata", { quando: ago(c.scanned_at) })}
+              {tr("environments.matrice.analizzata", { quando: ago(c.scanned_at) })}
             </span>
           )}
         </>
       ) : (
         <span
           className="text-[12px] font-semibold text-danger"
-          title={tr("ambienti.matrice.mai_analizzata_title")}
+          title={tr("environments.matrice.mai_analizzata_title")}
           data-testid="mai-analizzata"
         >
-          {tr("ambienti.matrice.mai_analizzata")}
+          {tr("environments.matrice.mai_analizzata")}
         </span>
       )}
       {!c.analyzed && c.other_scan && (
         <span className="text-[11.5px] text-muted" data-testid="altra-analisi">
-          {tr("ambienti.matrice.altra_analisi", {
+          {tr("environments.matrice.altra_analisi", {
             version: c.other_scan.version,
             quando: ago(c.other_scan.scanned_at),
           })}
@@ -150,7 +153,7 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
       )}
       {c.failed && (
         <span className="text-[11.5px] text-flag" data-testid="deploy-fallito">
-          {tr("ambienti.matrice.fallito", { version: c.failed.version, day: day(c.failed.at) })}
+          {tr("environments.matrice.fallito", { version: c.failed.version, day: day(c.failed.at) })}
         </span>
       )}
     </span>
@@ -161,8 +164,8 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
 function PublishedHead() {
   return (
     <>
-      {tr("ambienti.pubblicata.colonna")}{" "}
-      <span className="font-normal text-muted normal-case">{tr("ambienti.pubblicata.colonna_nota")}</span>
+      {tr("environments.pubblicata.colonna")}{" "}
+      <span className="font-normal text-muted normal-case">{tr("environments.pubblicata.colonna_nota")}</span>
     </>
   );
 }
@@ -180,18 +183,20 @@ function Branches({ list }: { list: BranchCell[] }) {
           </span>
           <span className="flex flex-wrap items-baseline gap-x-2">
             {b.critical === 0 && b.high === 0 ? (
-              <span>{tr("ambienti.matrice.nessuna_grave")}</span>
+              <span>{tr("environments.matrice.nessuna_grave")}</span>
             ) : (
               <span className="whitespace-nowrap">
                 {[
-                  b.critical > 0 ? tr("ambienti.matrice.critiche", { count: b.critical }) : "",
-                  b.high > 0 ? tr("ambienti.matrice.alte", { count: b.high }) : "",
+                  b.critical > 0 ? tr("environments.matrice.critiche", { count: b.critical }) : "",
+                  b.high > 0 ? tr("environments.matrice.alte", { count: b.high }) : "",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
             )}
-            <span className="text-[11px]">{tr("ambienti.matrice.ramo_analizzato", { quando: ago(b.scanned_at) })}</span>
+            <span className="text-[11px]">
+              {tr("environments.matrice.ramo_analizzato", { quando: ago(b.scanned_at) })}
+            </span>
           </span>
         </li>
       ))}
@@ -201,7 +206,7 @@ function Branches({ list }: { list: BranchCell[] }) {
 
 /** Il nome dell'applicazione, con il link alla sua scheda se è nel catalogo. */
 function AppName({ a }: { a: MatrixApp }) {
-  if (!a.id) return <span className="font-semibold text-muted">{tr("ambienti.matrice.senza_applicazione")}</span>;
+  if (!a.id) return <span className="font-semibold text-muted">{tr("environments.matrice.senza_applicazione")}</span>;
   const name = a.title || a.ref || "—";
   return a.ref ? (
     <Link
@@ -209,7 +214,7 @@ function AppName({ a }: { a: MatrixApp }) {
       params={{ key: a.ref }}
       search={{ scheda: "produzione" }}
       className="font-semibold no-underline"
-      title={tr("ambienti.matrice.apri_scheda")}
+      title={tr("environments.matrice.apri_scheda")}
     >
       {name}
     </Link>
@@ -224,7 +229,9 @@ function AppHead({ a }: { a: MatrixApp }) {
       <AppName a={a} />
       <EtichettaTerzeParti origin={a.origin} />
       {a.team && <span className="text-[12px] text-muted">{a.team}</span>}
-      <span className="text-[12px] text-muted">{tr("ambienti.matrice.n_servizi", { count: a.services.length })}</span>
+      <span className="text-[12px] text-muted">
+        {tr("environments.matrice.n_servizi", { count: a.services.length })}
+      </span>
     </span>
   );
 }
@@ -249,7 +256,7 @@ export function EnvironmentsMatrix({ data, env, oneApp, note }: Props) {
           <thead>
             <tr className="label h-9 text-left align-bottom">
               <th scope="col" className="border-b-2 border-rule pr-3 pb-1">
-                {tr("ambienti.matrice.servizio")}
+                {tr("environments.matrice.servizio")}
               </th>
               {envs.map((e) => (
                 <th
@@ -265,7 +272,7 @@ export function EnvironmentsMatrix({ data, env, oneApp, note }: Props) {
                 <th
                   scope="col"
                   className="border-b-2 border-rule px-3 pb-1"
-                  title={tr("ambienti.pubblicata.colonna_title")}
+                  title={tr("environments.pubblicata.colonna_title")}
                 >
                   <PublishedHead />
                 </th>
@@ -274,10 +281,10 @@ export function EnvironmentsMatrix({ data, env, oneApp, note }: Props) {
                 <th
                   scope="col"
                   className="border-b-2 border-rule pl-3 pb-1"
-                  title={tr("ambienti.matrice.in_arrivo_title")}
+                  title={tr("environments.matrice.in_arrivo_title")}
                 >
-                  {tr("ambienti.matrice.rami")}{" "}
-                  <span className="font-normal text-muted normal-case">{tr("ambienti.matrice.in_arrivo")}</span>
+                  {tr("environments.matrice.rami")}{" "}
+                  <span className="font-normal text-muted normal-case">{tr("environments.matrice.in_arrivo")}</span>
                 </th>
               )}
             </tr>
@@ -299,10 +306,10 @@ export function EnvironmentsMatrix({ data, env, oneApp, note }: Props) {
         </table>
       </div>
       {withBranches.length > 0 && (
-        <div className="flex flex-col gap-1.5" title={tr("ambienti.matrice.in_arrivo_title")}>
+        <div className="flex flex-col gap-1.5" title={tr("environments.matrice.in_arrivo_title")}>
           <span className="label text-muted">
-            {tr("ambienti.matrice.rami")}{" "}
-            <span className="font-normal normal-case">{tr("ambienti.matrice.in_arrivo")}</span>
+            {tr("environments.matrice.rami")}{" "}
+            <span className="font-normal normal-case">{tr("environments.matrice.in_arrivo")}</span>
           </span>
           {withBranches.map((s) => (
             <div key={s.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1" data-testid={`rami-${s.name}`}>
@@ -390,7 +397,7 @@ function ServiceCard({ s, envs, env, note }: { s: MatrixService; envs: EnvColumn
     <li className="flex flex-col gap-2 border-b border-hair py-3" data-testid={`riga-${s.name}`}>
       <span className="font-medium">{s.name}</span>
       {rows.length === 0 ? (
-        <span className="text-[12.5px] text-muted">{tr("ambienti.matrice.non_gira")}</span>
+        <span className="text-[12.5px] text-muted">{tr("environments.matrice.non_gira")}</span>
       ) : (
         <dl className="m-0 flex flex-col">
           {rows.map(({ e, c, extra }) => (
@@ -412,17 +419,17 @@ function ServiceCard({ s, envs, env, note }: { s: MatrixService; envs: EnvColumn
       )}
       {s.published && (
         <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2" data-testid={`pubblicata-${s.name}`}>
-          <span className="label pt-0.5 text-muted" title={tr("ambienti.pubblicata.colonna_title")}>
-            {tr("ambienti.pubblicata.colonna")}
+          <span className="label pt-0.5 text-muted" title={tr("environments.pubblicata.colonna_title")}>
+            {tr("environments.pubblicata.colonna")}
           </span>
           <CellBody c={s.published} published />
         </div>
       )}
       {s.branches.length > 0 && (
         <div className="flex flex-col gap-1" data-testid={`rami-${s.name}`}>
-          <span className="label text-muted" title={tr("ambienti.matrice.in_arrivo_title")}>
-            {tr("ambienti.matrice.rami")}{" "}
-            <span className="font-normal normal-case">{tr("ambienti.matrice.in_arrivo")}</span>
+          <span className="label text-muted" title={tr("environments.matrice.in_arrivo_title")}>
+            {tr("environments.matrice.rami")}{" "}
+            <span className="font-normal normal-case">{tr("environments.matrice.in_arrivo")}</span>
           </span>
           <Branches list={s.branches} />
         </div>
@@ -445,9 +452,9 @@ export function DoveGiraApplicazione({ application, note }: { application: strin
   if (!m.data) return <ErrorNote error={m.error} />;
   if (m.data.apps.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("ambienti.matrice.dove_gira")}>
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.matrice.aside")}</span>}>
-        {tr("ambienti.matrice.dove_gira")}
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("environments.matrice.dove_gira")}>
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("environments.matrice.aside")}</span>}>
+        {tr("environments.matrice.dove_gira")}
       </SectionTitle>
       <EnvironmentsMatrix data={m.data} oneApp={m.data.apps.length === 1} note={note} />
     </section>

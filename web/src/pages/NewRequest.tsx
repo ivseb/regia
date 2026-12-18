@@ -122,10 +122,10 @@ export function NewRequest() {
   if (partial)
     return (
       <section className="mx-5 my-6 flex max-w-xl flex-col gap-3">
-        <p role="status">{t("percorsi.saved", { key: partial.key })}</p>
+        <p role="status">{t("requestPaths.saved", { key: partial.key })}</p>
         <ErrorNote error={partial.error} />
         <Link to="/e/$key" params={{ key: partial.key }}>
-          {t("percorsi.open", { key: partial.key })}
+          {t("requestPaths.open", { key: partial.key })}
         </Link>
       </section>
     );
@@ -133,8 +133,8 @@ export function NewRequest() {
     return (
       <>
         <PageHeader
-          path={t("lavoro.newrequest.path")}
-          title={tn.create("business_request", t("lavoro.newrequest.typeFallback"))}
+          path={t("work.newrequest.path")}
+          title={tn.create("business_request", t("work.newrequest.typeFallback"))}
         />
         <p role="status" className="m-0 max-w-[70ch] px-4 text-muted md:px-7">
           {t("shell.ritocchi.nonPuoiCreareRichieste")}
@@ -146,8 +146,8 @@ export function NewRequest() {
   return (
     <>
       <PageHeader
-        path={t("lavoro.newrequest.path")}
-        title={tn.create("business_request", t("lavoro.newrequest.typeFallback"))}
+        path={t("work.newrequest.path")}
+        title={tn.create("business_request", t("work.newrequest.typeFallback"))}
       />
       <div className="mb-5 max-w-4xl px-4 md:px-7">
         <GuidedEntry />
@@ -166,10 +166,10 @@ export function NewRequest() {
                 }));
             }}
           />
-          {t("percorsi.quick")}
+          {t("requestPaths.quick")}
         </label>
         {quick ? (
-          <p className="m-0 text-muted">{t("percorsi.quickHelp")}</p>
+          <p className="m-0 text-muted">{t("requestPaths.quickHelp")}</p>
         ) : (
           <BriefEntry
             targets={fields.filter((field) => !field.visible_when)}
@@ -181,17 +181,17 @@ export function NewRequest() {
         )}
       </div>
       <form onSubmit={submit} className="grid max-w-4xl grid-cols-1 gap-x-8 gap-y-5 px-4 md:px-7 pb-10 md:grid-cols-2">
-        <Field label={t("lavoro.newrequest.title")} wide>
+        <Field label={t("work.newrequest.title")} wide>
           <input
             className="field text-[16px] font-semibold"
             required
             maxLength={500}
             value={f.title}
             onChange={set("title")}
-            placeholder={t("lavoro.newrequest.titlePh")}
+            placeholder={t("work.newrequest.titlePh")}
           />
         </Field>
-        <Field label={t("lavoro.newrequest.need")} hint={t("lavoro.newrequest.needHint")} wide>
+        <Field label={t("work.newrequest.need")} hint={t("work.newrequest.needHint")} wide>
           <textarea required={quick} className="field min-h-32" value={f.description} onChange={set("description")} />
         </Field>
         {(!quick || !!f.sponsor_id || links.length > 0) && (
@@ -207,28 +207,28 @@ export function NewRequest() {
                 else setCustom((c) => ({ ...c, [p.key]: p.value }));
               }}
             />
-            <Field label={t("lavoro.newrequest.sponsor")} hint={t("lavoro.newrequest.sponsorHint")}>
+            <Field label={t("work.newrequest.sponsor")} hint={t("work.newrequest.sponsorHint")}>
               <EntitySelect
                 kind="member"
                 className="field"
-                noneLabel={t("lavoro.newrequest.tbd")}
+                noneLabel={t("work.newrequest.tbd")}
                 value={f.sponsor_id}
                 onChange={(v) => setF((x) => ({ ...x, sponsor_id: v }))}
               />
             </Field>
           </>
         )}
-        <Field label={t("lavoro.newrequest.owner")}>
+        <Field label={t("work.newrequest.owner")}>
           <EntitySelect
             kind="member"
             className="field"
-            noneLabel={t("lavoro.newrequest.tbd")}
+            noneLabel={t("work.newrequest.tbd")}
             value={f.business_owner_id}
             onChange={(v) => setF((x) => ({ ...x, business_owner_id: v }))}
           />
         </Field>
         {canAttach && (
-          <Field label={t("percorsi.file")}>
+          <Field label={t("requestPaths.file")}>
             <input
               type="file"
               className="field max-w-full"
@@ -239,18 +239,18 @@ export function NewRequest() {
         )}
         {(!quick || f.is_mandatory || !!f.driver || !!f.requesting_unit_id || !!f.desired_date) && (
           <>
-            <Field label={t("lavoro.newrequest.unit")}>
+            <Field label={t("work.newrequest.unit")}>
               <EntitySelect
                 kind="unit"
                 className="field"
-                noneLabel={t("lavoro.newrequest.noUnit")}
+                noneLabel={t("work.newrequest.noUnit")}
                 value={f.requesting_unit_id}
                 onChange={(v) => setF((x) => ({ ...x, requesting_unit_id: v }))}
               />
             </Field>
-            <Field label={t("lavoro.newrequest.driver")}>
+            <Field label={t("work.newrequest.driver")}>
               <Select className="field" value={f.driver} onChange={set("driver")}>
-                <option value="">{t("lavoro.newrequest.tbd")}</option>
+                <option value="">{t("work.newrequest.tbd")}</option>
                 {Object.entries(DRIVERS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -258,7 +258,7 @@ export function NewRequest() {
                 ))}
               </Select>
             </Field>
-            <Field label={t("lavoro.newrequest.desired")}>
+            <Field label={t("work.newrequest.desired")}>
               <input className="field" type="date" value={f.desired_date} onChange={set("desired_date")} />
             </Field>
             <div className="flex flex-col gap-3 border-t border-hair pt-4 md:col-span-2">
@@ -269,11 +269,11 @@ export function NewRequest() {
                   checked={f.is_mandatory}
                   onChange={(e) => setF({ ...f, is_mandatory: e.target.checked })}
                 />
-                <span className="font-semibold">{t("lavoro.newrequest.mandatory")}</span>
-                <span className="text-muted">{t("lavoro.newrequest.mandatoryHint")}</span>
+                <span className="font-semibold">{t("work.newrequest.mandatory")}</span>
+                <span className="text-muted">{t("work.newrequest.mandatoryHint")}</span>
               </label>
               {f.is_mandatory && (
-                <Field label={t("lavoro.newrequest.deadline")}>
+                <Field label={t("work.newrequest.deadline")}>
                   <input
                     className="field max-w-xs"
                     type="date"
@@ -299,13 +299,13 @@ export function NewRequest() {
               className="btn btn-primary"
               disabled={create.isPending || (quick && (!f.description.trim() || !f.business_owner_id))}
             >
-              {create.isPending ? t("lavoro.newrequest.saving") : t("lavoro.newrequest.create")}
+              {create.isPending ? t("work.newrequest.saving") : t("work.newrequest.create")}
             </button>
             <button type="button" className="btn" onClick={() => navigate({ to: "/richieste" })}>
-              {t("lavoro.newrequest.cancel")}
+              {t("work.newrequest.cancel")}
             </button>
           </div>
-          <p className="m-0 text-[12px] text-muted">{t("lavoro.newrequest.note")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("work.newrequest.note")}</p>
         </div>
       </form>
     </>

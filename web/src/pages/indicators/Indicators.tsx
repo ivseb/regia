@@ -21,8 +21,8 @@ export function IndicatoriPage() {
     onSuccess: (r) => {
       setMsg(
         r.added.length > 0
-          ? t("indicatori.pacchettoAggiunto", { count: r.added.length })
-          : t("indicatori.pacchettoNiente"),
+          ? t("indicators.pacchettoAggiunto", { count: r.added.length })
+          : t("indicators.pacchettoNiente"),
       );
       void qc.invalidateQueries({ queryKey: ["indicators"] });
     },
@@ -33,19 +33,19 @@ export function IndicatoriPage() {
   return (
     <>
       <PageHeader
-        path={t("indicatori.path")}
-        title={t("indicatori.title")}
+        path={t("indicators.path")}
+        title={t("indicators.title")}
         actions={
           canConfigure ? (
             <Link to="/configurazione/indicatori" className="btn no-underline" data-testid="configura-indicatori">
-              {t("indicatori.configura")}
+              {t("indicators.configura")}
             </Link>
           ) : undefined
         }
       />
       <DashboardTabs />
       <div className="flex flex-col gap-5 px-4 pt-5 pb-12 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{t("indicatori.intro")}</p>
+        <p className="m-0 max-w-3xl text-muted">{t("indicators.intro")}</p>
         {list.isLoading && <Loading />}
         <ErrorNote error={list.error ?? starter.error} />
         {msg && (
@@ -55,8 +55,8 @@ export function IndicatoriPage() {
         )}
         {list.data && items.length === 0 && (
           <EmptyState
-            title={t("indicatori.vuoto.title")}
-            text={t("indicatori.vuoto.text")}
+            title={t("indicators.vuoto.title")}
+            text={t("indicators.vuoto.text")}
             action={
               canConfigure ? (
                 <button
@@ -65,7 +65,7 @@ export function IndicatoriPage() {
                   disabled={starter.isPending}
                   onClick={() => starter.mutate()}
                 >
-                  {t("indicatori.aggiungiPacchetto")}
+                  {t("indicators.aggiungiPacchetto")}
                 </button>
               ) : undefined
             }
@@ -75,12 +75,12 @@ export function IndicatoriPage() {
           <>
             <ul
               className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]"
-              aria-label={t("indicatori.riepilogo")}
+              aria-label={t("indicators.riepilogo")}
               data-testid="riepilogo-indicatori"
             >
               {(["alert", "warn", "ok", "nodata"] as const).map((s) => (
                 <li key={s}>
-                  <span className="font-semibold">{count(s)}</span> {t(`indicatori.riepilogo.${s}`)}
+                  <span className="font-semibold">{count(s)}</span> {t(`indicators.riepilogo.${s}`)}
                 </li>
               ))}
             </ul>
@@ -124,19 +124,19 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
       </div>
       {motivo && (
         <p className="m-0 text-[13px] font-semibold text-flag" data-testid="motivo-indicatore">
-          {!ind.enabled ? t("indicatori.spento") : motivo}
+          {!ind.enabled ? t("indicators.spento") : motivo}
         </p>
       )}
       <Andamento values={ind.history} unit={ind.unit} target={ind.target} />
       {ind.parts.length > 0 && (
         <div>
-          <p className="label m-0 mb-1">{t("indicatori.parti")}</p>
+          <p className="label m-0 mb-1">{t("indicators.parti")}</p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="parti-indicatore">
             {ind.parts.map((p) => (
               <li key={p.breakdown_value ?? "_"} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">
                   {!p.breakdown_value || p.breakdown_value === "_none"
-                    ? t("indicatori.parteSenzaValore")
+                    ? t("indicators.parteSenzaValore")
                     : p.breakdown_value}
                 </span>
                 <span className="shrink-0 font-semibold">{fmtValue(p.value, ind.unit, t)}</span>
@@ -150,11 +150,11 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {t("indicatori.dettaglio")}
+          {t("indicators.dettaglio")}
         </button>
         {canCompute && (
           <button className="btn" disabled={compute.isPending} onClick={() => compute.mutate()}>
-            {t("indicatori.ricalcola")}
+            {t("indicators.ricalcola")}
           </button>
         )}
       </div>
@@ -162,12 +162,12 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
       {open && (
         <div className="flex flex-col gap-1 border-t border-hair pt-2 text-[12.5px] text-muted">
           {ind.description && <p className="m-0">{ind.description}</p>}
-          {ind.source && <p className="m-0">{t("indicatori.fonte", { fonte: ind.source })}</p>}
+          {ind.source && <p className="m-0">{t("indicators.fonte", { fonte: ind.source })}</p>}
           {c?.detail?.avg != null && (
-            <p className="m-0">{t("indicatori.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>
+            <p className="m-0">{t("indicators.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>
           )}
-          {c?.detail?.count != null && <p className="m-0">{t("indicatori.dettaglioConto", { n: c.detail.count })}</p>}
-          {c && <p className="m-0">{t("indicatori.calcolatoIl", { data: fmtDateTime(c.computed_at) })}</p>}
+          {c?.detail?.count != null && <p className="m-0">{t("indicators.dettaglioConto", { n: c.detail.count })}</p>}
+          {c && <p className="m-0">{t("indicators.calcolatoIl", { data: fmtDateTime(c.computed_at) })}</p>}
         </div>
       )}
     </li>

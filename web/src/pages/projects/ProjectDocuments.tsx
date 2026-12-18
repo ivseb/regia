@@ -67,10 +67,10 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
           disabled={create.isPending}
           onClick={writeSheet}
         >
-          {t("progetti.documenti.write")}
+          {t("projects.documenti.write")}
         </button>
         <button type="button" className="btn touch-44" aria-expanded={linking} onClick={() => setLinking((l) => !l)}>
-          {t("progetti.documenti.link")}
+          {t("projects.documenti.link")}
         </button>
       </div>
     ) : null;
@@ -79,18 +79,18 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
     <section
       className="flex min-w-0 flex-col gap-4"
       data-testid="progetto-documenti"
-      aria-label={t("progetti.documenti.title")}
+      aria-label={t("projects.documenti.title")}
     >
       <ProjectBriefHistory refKey={refKey} />
       <DocumentPlanTab refKey={refKey} />
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
-        {t("progetti.documenti.title")}
+        {t("projects.documenti.title")}
       </SectionTitle>
-      <p className="m-0 max-w-2xl text-[13px] text-muted">{t("progetti.documenti.intro")}</p>
+      <p className="m-0 max-w-2xl text-[13px] text-muted">{t("projects.documenti.intro")}</p>
       {actions}
       {choosing && writable.length > 1 && (
         <form
-          aria-label={t("progetti.documenti.write")}
+          aria-label={t("projects.documenti.write")}
           className="flex max-w-md flex-col gap-2 border-l-2 border-hair pl-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -98,7 +98,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
           }}
         >
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("progetti.documenti.space")}</span>
+            <span className="label">{t("projects.documenti.space")}</span>
             <Select className="field" value={space || writable[0].key} onChange={(e) => setSpace(e.target.value)}>
               {writable.map((s) => (
                 <option key={s.key} value={s.key}>
@@ -107,23 +107,23 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
               ))}
             </Select>
           </label>
-          <p className="m-0 text-[12px] text-muted">{t("progetti.documenti.writeHelp")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("projects.documenti.writeHelp")}</p>
           <div>
             <button className="btn btn-primary touch-44" disabled={create.isPending}>
-              {t("progetti.documenti.writeGo")}
+              {t("projects.documenti.writeGo")}
             </button>
           </div>
         </form>
       )}
       {linking && (
         <div className="flex max-w-[560px] flex-col gap-1">
-          <span className="label">{t("progetti.documenti.linkField")}</span>
+          <span className="label">{t("projects.documenti.linkField")}</span>
           <EntitySelect
             kind="element"
             types={["page"]}
-            aria-label={t("progetti.documenti.linkField")}
+            aria-label={t("projects.documenti.linkField")}
             value={pick}
-            placeholder={t("progetti.documenti.linkPlaceholder")}
+            placeholder={t("projects.documenti.linkPlaceholder")}
             filter={(o) => !items.some((d) => d.key === o.value || d.title === o.label)}
             onChange={(id) => {
               setPick(id);
@@ -135,7 +135,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
       <ErrorNote error={docs.error ?? spaces.error ?? create.error ?? link.error} />
       {items.length === 0 ? (
         inPlan.size > 0 ? null : (
-          <EmptyState title={t("progetti.documenti.emptyTitle")} text={t("progetti.documenti.emptyText")} />
+          <EmptyState title={t("projects.documenti.emptyTitle")} text={t("projects.documenti.emptyText")} />
         )
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" data-testid="progetto-documenti-elenco">
@@ -149,7 +149,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
                 <span className="min-w-0 break-words font-semibold">{d.title}</span>
                 <span className="text-[12px] text-muted">
                   <span className="font-mono">{d.key}</span> · {d.space_name} ·{" "}
-                  {t("progetti.documenti.updated", { date: date(d.updated_at) })}
+                  {t("projects.documenti.updated", { date: date(d.updated_at) })}
                   {d.via === "ref" ? ` · ${t("knowledge.sections.cited")}` : ""}
                   {d.controlled && d.state ? ` · ${d.state}` : ""}
                 </span>
@@ -160,9 +160,9 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
       )}
       {writable.length === 0 && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted" data-testid="progetto-documenti-senza-spazio">
-          {(spaces.data?.items.length ?? 0) === 0 ? t("progetti.documenti.noSpace") : t("progetti.documenti.noWrite")}{" "}
+          {(spaces.data?.items.length ?? 0) === 0 ? t("projects.documenti.noSpace") : t("projects.documenti.noWrite")}{" "}
           <Link to="/documenti" className="text-accent underline">
-            {t("progetti.documenti.goDocs")}
+            {t("projects.documenti.goDocs")}
           </Link>
         </p>
       )}

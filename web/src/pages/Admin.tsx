@@ -53,60 +53,60 @@ export const ADMIN_TABS: AdminTab[] = [
 ];
 const TAB_LABELS: Record<AdminTab, string> = {
   get membri() {
-    return tr("configurazione.admin.tab.membri");
+    return tr("settings.admin.tab.membri");
   },
   get ruoli() {
-    return tr("configurazione.admin.tab.ruoli");
+    return tr("settings.admin.tab.ruoli");
   },
   get compiti() {
-    return tr("chifacosa.tab");
+    return tr("whoDoesWhat.tab");
   },
   get gruppi() {
-    return tr("configurazione.admin.tab.gruppi");
+    return tr("settings.admin.tab.gruppi");
   },
   get oggetti() {
-    return tr("configurazione.admin.tab.oggetti");
+    return tr("settings.admin.tab.oggetti");
   },
   get responsabili() {
-    return tr("responsabili.tab");
+    return tr("owners.tab");
   },
   get identita() {
-    return tr("identita.tab");
+    return tr("identity.tab");
   },
   get sicurezza() {
-    return tr("configurazione.admin.tab.sicurezza");
+    return tr("settings.admin.tab.sicurezza");
   },
 };
 
 const TYPE_LABELS: Record<string, string> = {
   get standard() {
-    return tr("configurazione.admin.memberType.standard");
+    return tr("settings.admin.memberType.standard");
   },
   get requester() {
-    return tr("configurazione.admin.memberType.requester");
+    return tr("settings.admin.memberType.requester");
   },
   get guest() {
-    return tr("configurazione.admin.memberType.guest");
+    return tr("settings.admin.memberType.guest");
   },
   get auditor() {
-    return tr("configurazione.admin.memberType.auditor");
+    return tr("settings.admin.memberType.auditor");
   },
   get service() {
-    return tr("configurazione.admin.memberType.service");
+    return tr("settings.admin.memberType.service");
   },
   get supplier() {
-    return tr("fornitori.memberType");
+    return tr("suppliers.memberType");
   },
 };
 const STATUS_LABELS: Record<string, string> = {
   get invited() {
-    return tr("configurazione.admin.status.invited");
+    return tr("settings.admin.status.invited");
   },
   get active() {
-    return tr("configurazione.admin.status.active");
+    return tr("settings.admin.status.active");
   },
   get suspended() {
-    return tr("configurazione.admin.status.suspended");
+    return tr("settings.admin.status.suspended");
   },
 };
 
@@ -133,18 +133,18 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   if (probe.error instanceof ApiError && probe.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("configurazione.path.people")} title={t("configurazione.admin.personeEAccessi")} />
-        <p className="px-4 text-muted md:px-7">{t("configurazione.common.serveIlPermessoAmministrare")}</p>
+        <PageHeader path={t("settings.path.people")} title={t("settings.admin.personeEAccessi")} />
+        <p className="px-4 text-muted md:px-7">{t("settings.common.serveIlPermessoAmministrare")}</p>
       </>
     );
   }
   return (
     <>
-      <PageHeader path={t("configurazione.path.people")} title={t("configurazione.admin.personeEAccessi")} />
+      <PageHeader path={t("settings.path.people")} title={t("settings.admin.personeEAccessi")} />
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("configurazione.common.sezioni")}
+          aria-label={t("settings.common.sezioni")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {ADMIN_TABS.map((k) => (
@@ -163,13 +163,13 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       </TabRail>
       {tab === "membri" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
-          <span>{t("chifacosa.question")}</span>
+          <span>{t("whoDoesWhat.question")}</span>
           <Link
             to="/configurazione/persone"
             search={{ tab: "compiti" }}
             className="text-accent underline max-md:py-2.5"
           >
-            {t("chifacosa.explore")}
+            {t("whoDoesWhat.explore")}
           </Link>
         </div>
       )}
@@ -237,26 +237,26 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
         <label className="flex min-w-[200px] flex-1 sm:max-w-xs">
-          <span className="sr-only">{t("configurazione.common.cerca")}</span>
+          <span className="sr-only">{t("settings.common.cerca")}</span>
           <input
             className="field"
-            placeholder={t("configurazione.admin.cercaPerNomeO")}
+            placeholder={t("settings.admin.cercaPerNomeO")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
         <label className="flex items-center gap-2">
-          <span className="label">{t("configurazione.admin.stato")}</span>
+          <span className="label">{t("settings.admin.stato")}</span>
           <Select className="field w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">{t("configurazione.admin.tutti")}</option>
-            <option value="active">{t("configurazione.admin.attivi")}</option>
-            <option value="invited">{t("configurazione.admin.invitati")}</option>
-            <option value="suspended">{t("configurazione.admin.sospesi")}</option>
+            <option value="">{t("settings.admin.tutti")}</option>
+            <option value="active">{t("settings.admin.attivi")}</option>
+            <option value="invited">{t("settings.admin.invitati")}</option>
+            <option value="suspended">{t("settings.admin.sospesi")}</option>
           </Select>
         </label>
         <span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>
         <button className="btn btn-primary ml-auto" onClick={() => onSelect(NEW)}>
-          {t("configurazione.admin.aggiungiPersona")}
+          {t("settings.admin.aggiungiPersona")}
         </button>
       </div>
       <div className="flex flex-wrap">
@@ -267,16 +267,16 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
             <thead>
               <tr className="label h-9 text-left">
                 <th scope="col" className="border-b-2 border-rule pr-3">
-                  {t("configurazione.common.persona")}
+                  {t("settings.common.persona")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule px-3 lg:table-cell">
-                  {t("configurazione.admin.ruoli")}
+                  {t("settings.admin.ruoli")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
-                  {t("configurazione.admin.accesso")}
+                  {t("settings.admin.accesso")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule pl-3">
-                  {t("configurazione.admin.stato")}
+                  {t("settings.admin.stato")}
                 </th>
               </tr>
             </thead>
@@ -287,7 +287,7 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
               {!list.isPending && items.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-8 text-muted">
-                    {t("configurazione.admin.nessunaPersonaTrovata")}
+                    {t("settings.admin.nessunaPersonaTrovata")}
                   </td>
                 </tr>
               )}
@@ -296,7 +296,7 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
         </div>
         {selected && (
           <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_400px]`} data-testid="pannello-dettaglio">
-            <SidePanel label={t("configurazione.admin.dettaglioDellaPersona")} onClose={() => onSelect(undefined)}>
+            <SidePanel label={t("settings.admin.dettaglioDellaPersona")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <AddMember
                   ssoOnly={!!list.data?.sso_only}
@@ -315,11 +315,11 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
 }
 
 function accessLabel(m: AdminMember): string {
-  if (!m.has_account) return tr("configurazione.admin.noAccount");
+  if (!m.has_account) return tr("settings.admin.noAccount");
   const parts = [];
   if (m.has_password) parts.push("password");
   if (m.sso) parts.push("SSO");
-  return parts.length ? parts.join(tr("configurazione.admin.and")) : tr("configurazione.admin.toActivate");
+  return parts.length ? parts.join(tr("settings.admin.and")) : tr("settings.admin.toActivate");
 }
 
 function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: string; onSelect: () => void }) {
@@ -334,28 +334,28 @@ function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: 
         >
           {m.display_name}
         </button>
-        {m.id === me && <span className="text-muted"> {t("configurazione.admin.tu")}</span>}
+        {m.id === me && <span className="text-muted"> {t("settings.admin.tu")}</span>}
         <span className="block break-all text-[12px] text-muted">{m.email}</span>
         <span className="mt-1 flex flex-wrap gap-1">
-          {m.admin && <Tag tone="accent">{t("configurazione.admin.amministratore")}</Tag>}
+          {m.admin && <Tag tone="accent">{t("settings.admin.amministratore")}</Tag>}
           {m.member_type !== "standard" && <Tag>{TYPE_LABELS[m.member_type] ?? m.member_type}</Tag>}
-          {m.origin === "oidc" && <Tag>{t("identita.badge.oidc")}</Tag>}
-          {m.origin === "scim" && <Tag>{t("identita.badge.scim")}</Tag>}
+          {m.origin === "oidc" && <Tag>{t("identity.badge.oidc")}</Tag>}
+          {m.origin === "scim" && <Tag>{t("identity.badge.scim")}</Tag>}
           {m.status === "suspended" && m.suspended_source === "idp" && (
-            <Tag tone="danger">{t("identita.badge.suspendedIdp")}</Tag>
+            <Tag tone="danger">{t("identity.badge.suspendedIdp")}</Tag>
           )}
-          {m.only_viewer && <Tag tone="flag">{t("identita.badge.onlyViewer")}</Tag>}
+          {m.only_viewer && <Tag tone="flag">{t("identity.badge.onlyViewer")}</Tag>}
         </span>
       </td>
       <td className="hidden px-3 py-2.5 text-[12.5px] lg:table-cell">
         {m.roles.length === 0 ? (
-          <span className="text-muted">{t("configurazione.admin.nessunRuolo")}</span>
+          <span className="text-muted">{t("settings.admin.nessunRuolo")}</span>
         ) : (
           m.roles.map((r) => (
             <span key={r.assignment_id} className="block">
               {r.name}
               {r.via_group && (
-                <span className="text-muted">{t("configurazione.admin.viaGroup", { group: r.via_group })}</span>
+                <span className="text-muted">{t("settings.admin.viaGroup", { group: r.via_group })}</span>
               )}
             </span>
           ))
@@ -366,8 +366,8 @@ function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: 
         {m.mfa && <span className="text-ok"> · MFA</span>}
         <span className="block text-muted">
           {m.last_login_at
-            ? t("configurazione.admin.lastLoginAt", { when: ago(m.last_login_at) })
-            : t("configurazione.admin.maiEntrato")}
+            ? t("settings.admin.lastLoginAt", { when: ago(m.last_login_at) })
+            : t("settings.admin.maiEntrato")}
         </span>
       </td>
       <td className="py-2.5 pl-3 text-[12.5px]">
@@ -384,16 +384,16 @@ function StatusTag({ status }: { status: string }) {
 
 function LinkResult({ link, emailed, onDone }: { link: OneTimeLink; emailed: boolean; onDone: () => void }) {
   const t = useT();
-  const what = link.kind === "invite" ? t("configurazione.admin.inviteLink") : t("configurazione.admin.passwordLink");
+  const what = link.kind === "invite" ? t("settings.admin.inviteLink") : t("settings.admin.passwordLink");
   return (
     <CopyBox
-      title={t("configurazione.admin.linkTitle", { what })}
+      title={t("settings.admin.linkTitle", { what })}
       value={absoluteLink(link)}
       note={
         <>
-          {t("configurazione.admin.linkNote", {
+          {t("settings.admin.linkNote", {
             date: dateTime(link.expires_at),
-            sent: emailed ? t("configurazione.admin.ePartitoAnchePer") : t("configurazione.admin.nonEPartitoPer"),
+            sent: emailed ? t("settings.admin.ePartitoAnchePer") : t("settings.admin.nonEPartitoPer"),
           })}
         </>
       }
@@ -443,20 +443,18 @@ function AddMember({
     return (
       <div className="flex flex-col gap-4">
         <SectionTitle>
-          {mode === "invite" ? t("configurazione.admin.invitoCreato") : t("configurazione.admin.personaCreata")}
+          {mode === "invite" ? t("settings.admin.invitoCreato") : t("settings.admin.personaCreata")}
         </SectionTitle>
         {add.data.link ? (
           <LinkResult link={add.data.link} emailed={add.data.emailed} onDone={() => onDone(add.data!.member_id)} />
         ) : (
           <>
             <p className="m-0">
-              {add.data.new_account
-                ? t("configurazione.admin.lAccountEntreraCon")
-                : t("configurazione.admin.laPersonaHaGia")}
+              {add.data.new_account ? t("settings.admin.lAccountEntreraCon") : t("settings.admin.laPersonaHaGia")}
             </p>
             <div>
               <button className="btn" onClick={() => onDone(add.data!.member_id)}>
-                {t("configurazione.admin.apriLaScheda")}
+                {t("settings.admin.apriLaScheda")}
               </button>
             </div>
           </>
@@ -469,9 +467,9 @@ function AddMember({
   );
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <SectionTitle>{t("configurazione.admin.nuovaPersona")}</SectionTitle>
+      <SectionTitle>{t("settings.admin.nuovaPersona")}</SectionTitle>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.admin.email")}</span>
+        <span className="label">{t("settings.admin.email")}</span>
         <input
           className="field"
           type="email"
@@ -482,17 +480,17 @@ function AddMember({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.admin.nomeVisualizzato")}</span>
+        <span className="label">{t("settings.admin.nomeVisualizzato")}</span>
         <input
           className="field"
           maxLength={120}
-          placeholder={t("configurazione.admin.nomeECognome")}
+          placeholder={t("settings.admin.nomeECognome")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("configurazione.common.tipo")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.common.tipo")}</legend>
         <label className="flex items-start gap-2">
           <input
             type="radio"
@@ -502,8 +500,8 @@ function AddMember({
             onChange={() => setType("standard")}
           />
           <span>
-            {t("configurazione.admin.member")}{" "}
-            <span className="text-muted">{t("configurazione.admin.lavoraNellApplicazioneCon")}</span>
+            {t("settings.admin.member")}{" "}
+            <span className="text-muted">{t("settings.admin.lavoraNellApplicazioneCon")}</span>
           </span>
         </label>
         <label className="flex items-start gap-2">
@@ -518,13 +516,13 @@ function AddMember({
             }}
           />
           <span>
-            {t("configurazione.admin.portalRequester")}{" "}
-            <span className="text-muted">{t("configurazione.admin.apreESegueSolo")}</span>
+            {t("settings.admin.portalRequester")}{" "}
+            <span className="text-muted">{t("settings.admin.apreESegueSolo")}</span>
           </span>
         </label>
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("configurazione.admin.come")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.admin.come")}</legend>
         <label className="flex items-start gap-2">
           <input
             type="radio"
@@ -534,9 +532,9 @@ function AddMember({
             onChange={() => setMode("invite")}
           />
           <span>
-            {t("configurazione.admin.inviteWithLink")}{" "}
+            {t("settings.admin.inviteWithLink")}{" "}
             <span className="text-muted">
-              {emailAvailable ? t("configurazione.admin.inviteHintEmail") : t("configurazione.admin.inviteHint")}
+              {emailAvailable ? t("settings.admin.inviteHintEmail") : t("settings.admin.inviteHint")}
             </span>
           </span>
         </label>
@@ -549,19 +547,19 @@ function AddMember({
             onChange={() => setMode("create")}
           />
           <span>
-            {t("configurazione.admin.createNow")}{" "}
+            {t("settings.admin.createNow")}{" "}
             <span className="text-muted">
-              {ssoOnly ? t("configurazione.admin.createHintSso") : t("configurazione.admin.createHintLink")}
+              {ssoOnly ? t("settings.admin.createHintSso") : t("settings.admin.createHintLink")}
             </span>
           </span>
         </label>
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("configurazione.admin.ruoli")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.admin.ruoli")}</legend>
         <span className="text-[12px] text-muted">
           {type === "requester"
-            ? t("configurazione.admin.noChoice", { role: t("configurazione.admin.richiedentePortale") })
-            : t("identita.noChoiceNone")}
+            ? t("settings.admin.noChoice", { role: t("settings.admin.richiedentePortale") })
+            : t("identity.noChoiceNone")}
         </span>
         {/* Una riga per ruolo dice a cosa serve; i ruoli per le macchine stanno chiusi in fondo. */}
         <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2" data-testid="ruoli-persone">
@@ -577,13 +575,13 @@ function AddMember({
             ))}
         </div>
         <span className="text-[12px] text-muted" data-testid="ruoli-nota-pm">
-          {t("ondata2.b.ruoli.pm")}
+          {t("roles.guide.pm")}
         </span>
-        <span className="text-[12px] text-muted">{t("ondata2.b.ruoli.segretario")}</span>
+        <span className="text-[12px] text-muted">{t("roles.guide.segretario")}</span>
         {assignable.some(isMachineRole) && (
           <details className="mt-1" data-testid="ruoli-macchine">
-            <summary className="cursor-pointer text-[12.5px] text-muted">{t("ondata2.b.ruoli.macchine")}</summary>
-            <p className="m-0 py-1 text-[12px] text-muted">{t("ondata2.b.ruoli.macchineAiuto")}</p>
+            <summary className="cursor-pointer text-[12.5px] text-muted">{t("roles.guide.macchine")}</summary>
+            <p className="m-0 py-1 text-[12px] text-muted">{t("roles.guide.macchineAiuto")}</p>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               {assignable.filter(isMachineRole).map((r) => (
                 <RoleCheck
@@ -598,7 +596,7 @@ function AddMember({
         )}
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("configurazione.admin.gruppi")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.admin.gruppi")}</legend>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {(groups.data?.items ?? [])
             .filter((g) => !g.system)
@@ -614,24 +612,24 @@ function AddMember({
               </label>
             ))}
         </div>
-        <span className="text-[12px] text-muted">{t("configurazione.admin.tuttiIMembriSi")}</span>
+        <span className="text-[12px] text-muted">{t("settings.admin.tuttiIMembriSi")}</span>
       </fieldset>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("accessi.expiry.newMember")}</span>
+        <span className="label">{t("access.expiry.newMember")}</span>
         <input className="field max-w-xs" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-        <span className="text-[12px] text-muted">{t("accessi.expiry.newMemberHelp")}</span>
+        <span className="text-[12px] text-muted">{t("access.expiry.newMemberHelp")}</span>
       </label>
       <ErrorNote error={add.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={add.isPending || !email.trim()}>
           {add.isPending
-            ? t("configurazione.common.salvataggio")
+            ? t("settings.common.salvataggio")
             : mode === "invite"
-              ? t("configurazione.admin.invita")
-              : t("configurazione.common.crea")}
+              ? t("settings.admin.invita")
+              : t("settings.common.crea")}
         </button>
         <button type="button" className="btn" onClick={() => onDone(undefined)}>
-          {t("configurazione.common.annulla")}
+          {t("settings.common.annulla")}
         </button>
       </div>
     </form>
@@ -664,7 +662,7 @@ function RoleCheck({
       <span className="flex min-w-0 flex-col">
         <label htmlFor={id}>
           {role.name}
-          {role.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
+          {role.admin && <span className="text-flag"> {t("settings.admin.amministrazione")}</span>}
         </label>
         {checked && <DerivedAccess permissions={role.permissions} />}
         {desc && (
@@ -754,7 +752,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
               className="text-[12px] font-normal text-muted underline"
               onClick={() => setName(x.display_name)}
             >
-              {t("configurazione.admin.rinomina")}
+              {t("settings.admin.rinomina")}
             </button>
           </h2>
         ) : (
@@ -767,22 +765,22 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           >
             <input
               className="field min-w-0 flex-1"
-              aria-label={t("configurazione.admin.nomeVisualizzato")}
+              aria-label={t("settings.admin.nomeVisualizzato")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <button className="btn btn-primary py-1.5" disabled={rename.isPending}>
-              {t("configurazione.common.salva")}
+              {t("settings.common.salva")}
             </button>
             <button type="button" className="btn py-1.5" onClick={() => setName(null)}>
-              {t("configurazione.common.annulla")}
+              {t("settings.common.annulla")}
             </button>
           </form>
         )}
         <span className="break-all text-muted">{x.email}</span>
         <span className="flex flex-wrap gap-1">
           <StatusTag status={x.status} />
-          {x.admin && <Tag tone="accent">{t("configurazione.admin.amministratore")}</Tag>}
+          {x.admin && <Tag tone="accent">{t("settings.admin.amministratore")}</Tag>}
         </span>
       </div>
 
@@ -790,56 +788,54 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       <MutError errors={errors} />
 
       <section className="flex flex-col">
-        <SectionTitle>{t("configurazione.admin.accesso")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.accesso")}</SectionTitle>
         <dl className="m-0">
-          <KV label={t("configurazione.admin.metodo")}>{accessLabel(x)}</KV>
-          <KV label={t("configurazione.admin.secondoFattore")}>
+          <KV label={t("settings.admin.metodo")}>{accessLabel(x)}</KV>
+          <KV label={t("settings.admin.secondoFattore")}>
             {x.mfa ? (
-              <span className="text-ok">{t("configurazione.admin.attivoAppDiAutenticazione")}</span>
+              <span className="text-ok">{t("settings.admin.attivoAppDiAutenticazione")}</span>
             ) : x.sso && !x.has_password ? (
-              t("configurazione.admin.loGestisceIlProvider")
+              t("settings.admin.loGestisceIlProvider")
             ) : (
-              t("configurazione.common.nonAttivo")
+              t("settings.common.nonAttivo")
             )}
           </KV>
-          <KV label={t("configurazione.admin.ultimoAccesso")}>
-            {x.last_login_at ? dateTime(x.last_login_at) : t("configurazione.admin.never")}
+          <KV label={t("settings.admin.ultimoAccesso")}>
+            {x.last_login_at ? dateTime(x.last_login_at) : t("settings.admin.never")}
           </KV>
-          <KV label={t("configurazione.admin.sessioniAperte")}>{x.sessions}</KV>
-          <KV label={t("configurazione.admin.tokenApiValidi")}>{x.tokens}</KV>
+          <KV label={t("settings.admin.sessioniAperte")}>{x.sessions}</KV>
+          <KV label={t("settings.admin.tokenApiValidi")}>{x.tokens}</KV>
           {x.status === "invited" && (
-            <KV label={t("configurazione.admin.invito")}>
+            <KV label={t("settings.admin.invito")}>
               {x.invite_expires_at
-                ? t("configurazione.admin.validUntil", { date: dateTime(x.invite_expires_at) })
-                : t("configurazione.admin.expired")}
+                ? t("settings.admin.validUntil", { date: dateTime(x.invite_expires_at) })
+                : t("settings.admin.expired")}
             </KV>
           )}
         </dl>
         {x.other_tenants && (
-          <p className="mt-2 mb-0 border-l-2 border-flag pl-3 text-[12.5px]">
-            {t("configurazione.admin.lAccountValeAnche")}
-          </p>
+          <p className="mt-2 mb-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.lAccountValeAnche")}</p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {x.status === "invited" && (
             <button className="btn py-1.5" disabled={invite.isPending} onClick={() => invite.mutate()}>
-              {t("configurazione.admin.nuovoLinkDInvito")}
+              {t("settings.admin.nuovoLinkDInvito")}
             </button>
           )}
           {x.status === "active" && x.has_account && !ssoOnly && (
             <ConfirmButton
-              label={t("configurazione.admin.linkPerLaPassword")}
-              confirm={t("configurazione.admin.generaIlLink")}
+              label={t("settings.admin.linkPerLaPassword")}
+              confirm={t("settings.admin.generaIlLink")}
               disabled={x.other_tenants}
-              title={x.other_tenants ? t("configurazione.admin.accountCondivisoConAltre") : undefined}
+              title={x.other_tenants ? t("settings.admin.accountCondivisoConAltre") : undefined}
               pending={pwLink.isPending}
               onConfirm={() => pwLink.mutate()}
             />
           )}
           {x.mfa && (
             <ConfirmButton
-              label={t("configurazione.admin.reimpostaLMfa")}
-              confirm={t("configurazione.admin.togliLMfaE")}
+              label={t("settings.admin.reimpostaLMfa")}
+              confirm={t("settings.admin.togliLMfaE")}
               danger
               disabled={x.other_tenants}
               pending={mfaReset.isPending}
@@ -852,20 +848,18 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       <MemberExpiry id={x.id} until={x.access_until} self={self} />
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.common.tipo")}</SectionTitle>
+        <SectionTitle>{t("settings.common.tipo")}</SectionTitle>
         <div className="flex flex-wrap items-center gap-2">
           <span>{TYPE_LABELS[x.member_type] ?? x.member_type}</span>
           {(x.member_type === "standard" || x.member_type === "requester") && (
             <ConfirmButton
               label={
                 x.member_type === "standard"
-                  ? t("configurazione.admin.rendiRichiedenteDelPortale")
-                  : t("configurazione.admin.rendiMembroPieno")
+                  ? t("settings.admin.rendiRichiedenteDelPortale")
+                  : t("settings.admin.rendiMembroPieno")
               }
               confirm={
-                x.member_type === "standard"
-                  ? t("configurazione.admin.confermaIRuoliDiretti")
-                  : t("identita.confirmToMember")
+                x.member_type === "standard" ? t("settings.admin.confermaIRuoliDiretti") : t("identity.confirmToMember")
               }
               pending={setType.isPending}
               onConfirm={() => setType.mutate(x.member_type === "standard" ? "requester" : "standard")}
@@ -875,13 +869,13 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.admin.ruoli")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.ruoli")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {direct.map((r) => (
             <li key={r.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">
                 {r.name}
-                {r.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
+                {r.admin && <span className="text-flag"> {t("settings.admin.amministrazione")}</span>}
               </span>
               <InlineExpiry at={r.expires_at} assignment={r.assignment_id} />
               <button
@@ -889,7 +883,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
                 className="text-[12px] text-muted underline hover:text-danger"
                 onClick={() => unassign.mutate(r.assignment_id)}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             </li>
           ))}
@@ -897,13 +891,11 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             <li key={r.assignment_id + r.via_group} className="flex items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">
                 {r.name}{" "}
-                <span className="text-muted">{t("configurazione.admin.fromGroup", { group: r.via_group ?? "" })}</span>
+                <span className="text-muted">{t("settings.admin.fromGroup", { group: r.via_group ?? "" })}</span>
               </span>
             </li>
           ))}
-          {x.roles.length === 0 && (
-            <li className="py-1.5 text-muted">{t("configurazione.admin.nessunRuoloVedeSolo")}</li>
-          )}
+          {x.roles.length === 0 && <li className="py-1.5 text-muted">{t("settings.admin.nessunRuoloVedeSolo")}</li>}
         </ul>
         <form
           className="flex flex-wrap gap-2"
@@ -915,8 +907,8 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           {/* Ogni ruolo con la riga che dice a cosa serve; quelli per le macchine in un gruppo a parte. */}
           <OptionSelect
             className="field min-w-0 flex-1"
-            aria-label={t("configurazione.admin.ruoloDaAssegnare")}
-            placeholder={t("configurazione.admin.assegnaUnRuolo")}
+            aria-label={t("settings.admin.ruoloDaAssegnare")}
+            placeholder={t("settings.admin.assegnaUnRuolo")}
             value={addRole}
             onChange={setAddRole}
             options={(roles.data?.items ?? [])
@@ -926,7 +918,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
                 value: r.id,
                 label: r.name,
                 detail: roleDescription(r) || undefined,
-                group: isMachineRole(r) ? t("ondata2.b.ruoli.macchine") : t("ondata2.b.ruoli.persone"),
+                group: isMachineRole(r) ? t("roles.guide.macchine") : t("roles.guide.persone"),
               }))}
           />
           {addRole && (
@@ -937,13 +929,13 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             </span>
           )}
           <button className="btn py-1.5" disabled={!addRole || assign.isPending}>
-            {t("configurazione.admin.assegna")}
+            {t("settings.admin.assegna")}
           </button>
         </form>
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.admin.gruppi")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.gruppi")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {x.groups.map((g) => (
             <li key={g.id} className="flex items-center gap-2 border-b border-hair py-1.5">
@@ -957,7 +949,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
                   className="text-[12px] text-muted underline hover:text-danger"
                   onClick={() => leave.mutate(g.id)}
                 >
-                  {t("configurazione.common.togli2")}
+                  {t("settings.common.togli2")}
                 </button>
               )}
             </li>
@@ -972,11 +964,11 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         >
           <Select
             className="field min-w-0 flex-1"
-            aria-label={t("configurazione.common.gruppo")}
+            aria-label={t("settings.common.gruppo")}
             value={addGroup}
             onChange={(e) => setAddGroup(e.target.value)}
           >
-            <option value="">{t("configurazione.admin.aggiungiAUnGruppo")}</option>
+            <option value="">{t("settings.admin.aggiungiAUnGruppo")}</option>
             {(groups.data?.items ?? [])
               .filter((g) => !g.system && !x.groups.some((y) => y.id === g.id))
               .map((g) => (
@@ -986,7 +978,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
               ))}
           </Select>
           <button className="btn py-1.5" disabled={!addGroup || join.isPending}>
-            {t("configurazione.common.aggiungi")}
+            {t("settings.common.aggiungi")}
           </button>
         </form>
       </section>
@@ -996,15 +988,15 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
 
       {x.teams.length > 0 && (
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t("configurazione.common.team")}</SectionTitle>
+          <SectionTitle>{t("settings.common.team")}</SectionTitle>
           <p className="m-0">{x.teams.map((t) => t.name).join(", ")}</p>
-          <span className="text-[12px] text-muted">{t("configurazione.admin.iTeamSiGestiscono")}</span>
+          <span className="text-[12px] text-muted">{t("settings.admin.iTeamSiGestiscono")}</span>
         </section>
       )}
 
       {x.member_type !== "requester" && <SostitutiSection memberId={x.id} memberName={x.display_name} />}
 
-      {/* Simulare un utente (simula.ts): si apre la scelta già su questa persona, con chi è per Regia. */}
+      {/* Simulare un utente (impersonate.ts): si apre la scelta già su questa persona, con chi è per Regia. */}
       {x.status === "active" && x.has_account && !self && (
         <div>
           <button
@@ -1014,24 +1006,24 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             data-testid="simula-da-persona"
             onClick={() => openSimula(x.id)}
           >
-            {t("simula.admin.enter")}
+            {t("impersonate.admin.enter")}
           </button>
         </div>
       )}
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.admin.stato")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.stato")}</SectionTitle>
         {x.status === "suspended" ? (
           <div>
             <button className="btn py-1.5" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
-              {t("configurazione.common.riattiva")}
+              {t("settings.common.riattiva")}
             </button>
           </div>
         ) : self ? (
-          <p className="m-0 text-muted">{t("configurazione.admin.nonPuoiSospendereTe")}</p>
+          <p className="m-0 text-muted">{t("settings.admin.nonPuoiSospendereTe")}</p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] text-muted">{t("configurazione.admin.laSospensioneChiudeLe")}</span>
+            <span className="text-[12.5px] text-muted">{t("settings.admin.laSospensioneChiudeLe")}</span>
             {/* Prima della sospensione: cosa resta senza responsabile e a chi passarlo. */}
             <SospensioneConConsegne memberId={x.id} pending={suspend.isPending} onSuspend={() => suspend.mutate()} />
           </div>
@@ -1060,7 +1052,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
-        <p className="m-0 max-w-[620px] flex-1 text-muted">{t("configurazione.admin.iRuoliDiSistema")}</p>
+        <p className="m-0 max-w-[620px] flex-1 text-muted">{t("settings.admin.iRuoliDiSistema")}</p>
         <button
           className="btn btn-primary"
           onClick={() => {
@@ -1068,7 +1060,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
             onSelect(NEW);
           }}
         >
-          {t("configurazione.admin.nuovoRuolo")}
+          {t("settings.admin.nuovoRuolo")}
         </button>
       </div>
       {kept.length > 0 && (
@@ -1077,7 +1069,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
           role="status"
           data-testid="ruoli-letture-tenute"
         >
-          <p className="m-0">{t("letture.role.kept.summary", { count: kept.length })}</p>
+          <p className="m-0">{t("reads.role.kept.summary", { count: kept.length })}</p>
           <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
             {kept.map((r) => (
               <li key={r.id}>
@@ -1106,21 +1098,21 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                 >
                   <span className="font-medium hover:underline">{r.name}</span>
                   {r.system ? (
-                    <Tag>{t("configurazione.common.diSistema")}</Tag>
+                    <Tag>{t("settings.common.diSistema")}</Tag>
                   ) : (
-                    <Tag tone="fg">{t("configurazione.admin.personalizzato")}</Tag>
+                    <Tag tone="fg">{t("settings.admin.personalizzato")}</Tag>
                   )}
-                  {r.admin && <Tag tone="accent">{t("configurazione.admin.amministrazione2")}</Tag>}
-                  {r.notices?.includes(READS_KEPT) && <Tag tone="flag">{t("letture.role.kept.badge")}</Tag>}
+                  {r.admin && <Tag tone="accent">{t("settings.admin.amministrazione2")}</Tag>}
+                  {r.notices?.includes(READS_KEPT) && <Tag tone="flag">{t("reads.role.kept.badge")}</Tag>}
                   <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
-                    {t("configurazione.admin.peopleCount", { count: r.members.length })} ·{" "}
-                    {t("configurazione.admin.groupCount", { count: r.groups.length })}
+                    {t("settings.admin.peopleCount", { count: r.members.length })} ·{" "}
+                    {t("settings.admin.groupCount", { count: r.groups.length })}
                   </span>
                 </button>
                 <span className="block text-[12px] text-muted">
                   {r.permissions.includes("*")
-                    ? t("configurazione.admin.tuttiIPermessi")
-                    : t("configurazione.admin.permissionCount", { count: r.permissions.length })}
+                    ? t("settings.admin.tuttiIPermessi")
+                    : t("settings.admin.permissionCount", { count: r.permissions.length })}
                   {roleDescription(r) && <> · {roleDescription(r)}</>}
                 </span>
                 {!r.permissions.includes("*") && r.permissions.length > 0 && (
@@ -1134,7 +1126,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
         </div>
         {selected && roles.data && (
           <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_420px]`}>
-            <SidePanel label={t("configurazione.admin.dettaglioDelRuolo")} onClose={() => onSelect(undefined)}>
+            <SidePanel label={t("settings.admin.dettaglioDelRuolo")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <RoleForm
                   key={"new" + (copyOf?.id ?? "")}
@@ -1155,7 +1147,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                   onDeleted={() => onSelect(undefined)}
                 />
               ) : (
-                <p className="text-muted">{t("configurazione.admin.ruoloInesistente")}</p>
+                <p className="text-muted">{t("settings.admin.ruoloInesistente")}</p>
               )}
             </SidePanel>
           </div>
@@ -1169,7 +1161,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
 export function permissionSummary(keys: string[], catalog: Permission[], max = 4): string {
   const names = keys.map((k) => catalog.find((p) => p.key === k)?.name ?? k);
   if (names.length <= max) return names.join(", ");
-  return tr("configurazione.admin.andMore", { names: names.slice(0, max).join(", "), count: names.length - max });
+  return tr("settings.admin.andMore", { names: names.slice(0, max).join(", "), count: names.length - max });
 }
 
 function PermissionList({
@@ -1196,7 +1188,7 @@ function PermissionList({
   }, [catalog]);
   return (
     <div className="flex flex-col gap-3">
-      {all && <p className="m-0 border-l-2 border-accent pl-3">{t("configurazione.admin.tuttiIPermessiAnche")}</p>}
+      {all && <p className="m-0 border-l-2 border-accent pl-3">{t("settings.admin.tuttiIPermessiAnche")}</p>}
       {areas.map(([area, perms]) => (
         <fieldset key={area} className="m-0 flex flex-col gap-1.5 border-0 p-0">
           <legend className="label mb-1 p-0 text-muted">{area}</legend>
@@ -1213,11 +1205,11 @@ function PermissionList({
                 />
                 <span>
                   <span className="font-medium">{p.name}</span>
-                  {p.sensitive && <span className="text-flag"> {t("configurazione.admin.riservato")}</span>}{" "}
+                  {p.sensitive && <span className="text-flag"> {t("settings.admin.riservato")}</span>}{" "}
                   <span className="font-mono text-[11px] text-muted">{p.key}</span>
                   {p.description && (
                     <span className="block text-[12px] text-muted">
-                      {t("configurazione.admin.chiHaPermesso", {
+                      {t("settings.admin.chiHaPermesso", {
                         cosa: p.description.charAt(0).toLowerCase() + p.description.slice(1),
                       })}
                     </span>
@@ -1250,7 +1242,7 @@ function RoleForm({
   const base = role ?? copyOf;
   const expand = (p: string[]) => (p.includes("*") ? catalog.map((c) => c.key) : p);
   const [name, setName] = useState(
-    role?.name ?? (copyOf ? tr("configurazione.admin.copySuffix", { name: copyOf.name }) : ""),
+    role?.name ?? (copyOf ? tr("settings.admin.copySuffix", { name: copyOf.name }) : ""),
   );
   const [description, setDescription] = useState(base?.description ?? "");
   const [perms, setPerms] = useState<string[]>(base ? expand(base.permissions) : []);
@@ -1278,15 +1270,15 @@ function RoleForm({
     >
       {!role && (
         <SectionTitle>
-          {copyOf ? t("configurazione.admin.copyOf", { name: copyOf.name }) : t("configurazione.admin.nuovoRuolo")}
+          {copyOf ? t("settings.admin.copyOf", { name: copyOf.name }) : t("settings.admin.nuovoRuolo")}
         </SectionTitle>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.common.nome")}</span>
+        <span className="label">{t("settings.common.nome")}</span>
         <input className="field" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.common.descrizione")}</span>
+        <span className="label">{t("settings.common.descrizione")}</span>
         <textarea
           className="field min-h-[64px]"
           maxLength={500}
@@ -1295,18 +1287,18 @@ function RoleForm({
         />
       </label>
       <div className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.admin.permessi")}</span>
+        <span className="label">{t("settings.admin.permessi")}</span>
         <DerivedAccess permissions={perms} />
         <PermissionList catalog={catalog} value={perms} onChange={setPerms} />
       </div>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending || !name.trim() || perms.length === 0}>
-          {role ? t("configurazione.common.salva") : t("configurazione.admin.creaIlRuolo")}
+          {role ? t("settings.common.salva") : t("settings.admin.creaIlRuolo")}
         </button>
         {!role && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("configurazione.common.annulla")}
+            {t("settings.common.annulla")}
           </button>
         )}
       </div>
@@ -1358,29 +1350,29 @@ function RolePanel({
         <h2 className="m-0 text-[22px] font-bold">{role.name}</h2>
         <span className="flex flex-wrap gap-1">
           {role.system ? (
-            <Tag>{t("configurazione.common.diSistema")}</Tag>
+            <Tag>{t("settings.common.diSistema")}</Tag>
           ) : (
-            <Tag tone="fg">{t("configurazione.admin.personalizzato")}</Tag>
+            <Tag tone="fg">{t("settings.admin.personalizzato")}</Tag>
           )}
-          {role.admin && <Tag tone="accent">{t("configurazione.admin.amministrazione2")}</Tag>}
+          {role.admin && <Tag tone="accent">{t("settings.admin.amministrazione2")}</Tag>}
         </span>
       </div>
       {role.notices?.includes(READS_KEPT) && (
         <div className="flex flex-col items-start gap-2 border-l-2 border-flag pl-3" data-testid="ruolo-letture-tenute">
-          <p className="m-0 font-semibold">{t("letture.role.kept.title")}</p>
-          <p className="m-0 max-w-[620px] text-[13px]">{t("letture.role.kept.body")}</p>
+          <p className="m-0 font-semibold">{t("reads.role.kept.title")}</p>
+          <p className="m-0 max-w-[620px] text-[13px]">{t("reads.role.kept.body")}</p>
           <button className="btn touch-44" disabled={seen.isPending} onClick={() => seen.mutate()}>
-            {t("letture.role.kept.seen")}
+            {t("reads.role.kept.seen")}
           </button>
           <ErrorNote error={seen.error} />
         </div>
       )}
       {role.system ? (
         <>
-          <p className="m-0 text-muted">{roleDescription(role) || t("configurazione.admin.ruoloDiSistemaIl")}</p>
+          <p className="m-0 text-muted">{roleDescription(role) || t("settings.admin.ruoloDiSistemaIl")}</p>
           <div>
             <button className="btn" onClick={onDuplicate}>
-              {t("configurazione.admin.duplicaEModificaLa")}
+              {t("settings.admin.duplicaEModificaLa")}
             </button>
           </div>
           <DerivedAccess permissions={role.permissions} />
@@ -1391,11 +1383,11 @@ function RolePanel({
           <RoleForm role={role} catalog={catalog} onSaved={() => undefined} onCancel={() => undefined} />
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={onDuplicate}>
-              {t("configurazione.common.duplica")}
+              {t("settings.common.duplica")}
             </button>
             <ConfirmButton
-              label={t("configurazione.admin.eliminaIlRuolo")}
-              confirm={t("configurazione.admin.eliminaConLeAssegnazioni")}
+              label={t("settings.admin.eliminaIlRuolo")}
+              confirm={t("settings.admin.eliminaConLeAssegnazioni")}
               danger
               pending={del.isPending}
               onConfirm={() => del.mutate()}
@@ -1412,20 +1404,20 @@ function RolePanel({
             </span>
           }
         >
-          {t("configurazione.admin.assegnatoA")}
+          {t("settings.admin.assegnatoA")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {role.groups.map((h) => (
             <li key={h.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">
-                <span className="text-muted">{t("configurazione.admin.gruppo")}</span> {h.name}
+                <span className="text-muted">{t("settings.admin.gruppo")}</span> {h.name}
               </span>
               <button
                 type="button"
                 className="text-[12px] text-muted underline hover:text-danger"
                 onClick={() => unassign.mutate(h.assignment_id)}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             </li>
           ))}
@@ -1442,12 +1434,12 @@ function RolePanel({
                 className="text-[12px] text-muted underline hover:text-danger"
                 onClick={() => unassign.mutate(h.assignment_id)}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             </li>
           ))}
           {role.members.length + role.groups.length === 0 && (
-            <li className="py-1.5 text-muted">{t("configurazione.admin.nessuno")}</li>
+            <li className="py-1.5 text-muted">{t("settings.admin.nessuno")}</li>
           )}
         </ul>
         <MutError errors={[unassign.error, assign.error]} />
@@ -1460,12 +1452,12 @@ function RolePanel({
         >
           <Select
             className="field min-w-0 flex-1"
-            aria-label={t("configurazione.admin.personaOGruppo")}
+            aria-label={t("settings.admin.personaOGruppo")}
             value={who}
             onChange={(e) => setWho(e.target.value)}
           >
-            <option value="">{t("configurazione.admin.assegnaA")}</option>
-            <optgroup label={t("configurazione.admin.gruppi")}>
+            <option value="">{t("settings.admin.assegnaA")}</option>
+            <optgroup label={t("settings.admin.gruppi")}>
               {(groups.data?.items ?? [])
                 .filter((g) => !role.groups.some((h) => h.id === g.id))
                 .map((g) => (
@@ -1474,7 +1466,7 @@ function RolePanel({
                   </option>
                 ))}
             </optgroup>
-            <optgroup label={t("configurazione.admin.persone")}>
+            <optgroup label={t("settings.admin.persone")}>
               {(members.data?.items ?? [])
                 .filter((m) => !role.members.some((h) => h.id === m.id))
                 .map((m) => (
@@ -1485,7 +1477,7 @@ function RolePanel({
             </optgroup>
           </Select>
           <button className="btn py-1.5" disabled={!who || assign.isPending}>
-            {t("configurazione.admin.assegna")}
+            {t("settings.admin.assegna")}
           </button>
         </form>
       </section>
@@ -1517,11 +1509,11 @@ function treeOrder(groups: AdminGroup[]): { g: AdminGroup; depth: number }[] {
 
 function usageText(u: AdminGroup["usage"]): string[] {
   const out: string[] = [];
-  if (u.processes.length) out.push(tr("configurazione.admin.usageProcesses", { count: u.processes.length }));
-  if (u.review_teams.length) out.push(tr("configurazione.admin.usageReviewTeams"));
-  if (u.bodies.length) out.push(tr("configurazione.admin.usageBodies"));
-  if (u.elements) out.push(tr("configurazione.admin.usageElements", { count: u.elements }));
-  if (u.approvals) out.push(tr("configurazione.admin.usageApprovals", { count: u.approvals }));
+  if (u.processes.length) out.push(tr("settings.admin.usageProcesses", { count: u.processes.length }));
+  if (u.review_teams.length) out.push(tr("settings.admin.usageReviewTeams"));
+  if (u.bodies.length) out.push(tr("settings.admin.usageBodies"));
+  if (u.elements) out.push(tr("settings.admin.usageElements", { count: u.elements }));
+  if (u.approvals) out.push(tr("settings.admin.usageApprovals", { count: u.approvals }));
   return out;
 }
 
@@ -1540,15 +1532,15 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
         <p className="m-0 max-w-[620px] flex-1 text-muted">
-          {t("adozione.navFind")} {t("configurazione.admin.groupsReceive")}{" "}
+          {t("adoption.navFind")} {t("settings.admin.groupsReceive")}{" "}
           {inherits === undefined
-            ? t("configurazione.admin.laGerarchiaOrdinaL")
+            ? t("settings.admin.laGerarchiaOrdinaL")
             : inherits
-              ? t("configurazione.admin.laGerarchiaContaI")
-              : t("configurazione.admin.laGerarchiaOrdinaSolo")}
+              ? t("settings.admin.laGerarchiaContaI")
+              : t("settings.admin.laGerarchiaOrdinaSolo")}
         </p>
         <button className="btn btn-primary" onClick={() => onSelect(NEW)}>
-          {t("configurazione.admin.nuovoGruppo")}
+          {t("settings.admin.nuovoGruppo")}
         </button>
       </div>
       <div className="flex flex-wrap">
@@ -1574,19 +1566,19 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
                       </span>
                     )}
                     <span className="font-medium hover:underline">{g.name}</span>
-                    {profiles.data?.items.some((p) => p.group_id === g.id) && <Tag>{t("adozione.navCustom")}</Tag>}
-                    {g.system && <Tag>{t("configurazione.common.diSistema")}</Tag>}
+                    {profiles.data?.items.some((p) => p.group_id === g.id) && <Tag>{t("adoption.navCustom")}</Tag>}
+                    {g.system && <Tag>{t("settings.common.diSistema")}</Tag>}
                     <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
-                      {t("configurazione.admin.memberCount", { count: g.members.length })}
+                      {t("settings.admin.memberCount", { count: g.members.length })}
                     </span>
                   </button>
                   {(g.roles.length > 0 || used.length > 0) && (
                     <span className="block text-[12px] text-muted">
                       {g.roles.length > 0 && (
-                        <>{t("configurazione.admin.rolesList", { list: g.roles.map((r) => r.name).join(", ") })}</>
+                        <>{t("settings.admin.rolesList", { list: g.roles.map((r) => r.name).join(", ") })}</>
                       )}
                       {g.roles.length > 0 && used.length > 0 && " · "}
-                      {used.length > 0 && <>{t("configurazione.admin.usedInList", { list: used.join(", ") })}</>}
+                      {used.length > 0 && <>{t("settings.admin.usedInList", { list: used.join(", ") })}</>}
                     </span>
                   )}
                 </li>
@@ -1596,13 +1588,13 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
         </div>
         {selected && groups.data && (
           <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_420px]`}>
-            <SidePanel label={t("configurazione.admin.dettaglioDelGruppo")} onClose={() => onSelect(undefined)}>
+            <SidePanel label={t("settings.admin.dettaglioDelGruppo")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <GroupForm groups={items} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
               ) : group ? (
                 <GroupPanel key={group.id} group={group} groups={items} onDeleted={() => onSelect(undefined)} />
               ) : (
-                <p className="text-muted">{t("configurazione.admin.gruppoInesistente")}</p>
+                <p className="text-muted">{t("settings.admin.gruppoInesistente")}</p>
               )}
             </SidePanel>
           </div>
@@ -1649,9 +1641,9 @@ function GroupForm({
         save.mutate();
       }}
     >
-      {!group && <SectionTitle>{t("configurazione.admin.nuovoGruppo")}</SectionTitle>}
+      {!group && <SectionTitle>{t("settings.admin.nuovoGruppo")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.common.nome")}</span>
+        <span className="label">{t("settings.common.nome")}</span>
         <input
           className="field"
           required
@@ -1662,9 +1654,9 @@ function GroupForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("configurazione.admin.sottoIlGruppo")}</span>
+        <span className="label">{t("settings.admin.sottoIlGruppo")}</span>
         <Select className="field" value={parent} disabled={group?.system} onChange={(e) => setParent(e.target.value)}>
-          <option value="">{t("configurazione.admin.nessunoPrimoLivello")}</option>
+          <option value="">{t("settings.admin.nessunoPrimoLivello")}</option>
           {groups
             .filter((g) => g.id !== group?.id && !g.system)
             .map((g) => (
@@ -1678,11 +1670,11 @@ function GroupForm({
       {!group?.system && (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={save.isPending || !name.trim()}>
-            {group ? t("configurazione.common.salva") : t("configurazione.admin.creaIlGruppo")}
+            {group ? t("settings.common.salva") : t("settings.admin.creaIlGruppo")}
           </button>
           {onCancel && (
             <button type="button" className="btn" onClick={onCancel}>
-              {t("configurazione.common.annulla")}
+              {t("settings.common.annulla")}
             </button>
           )}
         </div>
@@ -1749,35 +1741,31 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{group.name}</h2>
-        {group.system && <span className="text-muted">{t("configurazione.admin.gruppoDiSistemaComprende")}</span>}
+        {group.system && <span className="text-muted">{t("settings.admin.gruppoDiSistemaComprende")}</span>}
       </div>
       {!group.system && <GroupNavigation group={group.id} />}
       {!group.system && (
         <GroupForm key={group.name + group.parent_id} group={group} groups={groups} onSaved={() => undefined} />
       )}
       {u.processes.length > 0 && (
-        <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("configurazione.admin.leRegoleDeiProcessi")}</p>
+        <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.leRegoleDeiProcessi")}</p>
       )}
 
       <section className="flex flex-col">
-        <SectionTitle>{t("configurazione.admin.doveEUsato")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.doveEUsato")}</SectionTitle>
         <dl className="m-0">
-          <KV label={t("configurazione.admin.regoleDeiProcessi")}>
-            {u.processes.length ? u.processes.join(", ") : "—"}
+          <KV label={t("settings.admin.regoleDeiProcessi")}>{u.processes.length ? u.processes.join(", ") : "—"}</KV>
+          <KV label={t("settings.admin.teamValutatori")}>{u.review_teams.length ? u.review_teams.join(", ") : "—"}</KV>
+          <KV label={t("settings.admin.organi")}>{u.bodies.length ? u.bodies.join(", ") : "—"}</KV>
+          <KV label={t("settings.admin.ruoliSugliElementi")}>
+            {u.elements ? t("settings.admin.itemCount", { count: u.elements }) : "—"}
           </KV>
-          <KV label={t("configurazione.admin.teamValutatori")}>
-            {u.review_teams.length ? u.review_teams.join(", ") : "—"}
-          </KV>
-          <KV label={t("configurazione.admin.organi")}>{u.bodies.length ? u.bodies.join(", ") : "—"}</KV>
-          <KV label={t("configurazione.admin.ruoliSugliElementi")}>
-            {u.elements ? t("configurazione.admin.itemCount", { count: u.elements }) : "—"}
-          </KV>
-          <KV label={t("configurazione.admin.approvazioniInCorso")}>{u.approvals || "—"}</KV>
+          <KV label={t("settings.admin.approvazioniInCorso")}>{u.approvals || "—"}</KV>
         </dl>
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.admin.ruoliDelGruppo")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.ruoliDelGruppo")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {group.roles.map((r) => (
             <li key={r.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
@@ -1787,21 +1775,19 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
                 className="text-[12px] text-muted underline hover:text-danger"
                 onClick={() => unassign.mutate(r.assignment_id)}
               >
-                {t("configurazione.common.togli2")}
+                {t("settings.common.togli2")}
               </button>
             </li>
           ))}
           {group.roles.length === 0 && (
             <li className="py-1.5 text-muted">
-              {inheritedRoles.length
-                ? t("configurazione.admin.nessunoAssegnatoDirettamente")
-                : t("configurazione.admin.nessuno")}
+              {inheritedRoles.length ? t("settings.admin.nessunoAssegnatoDirettamente") : t("settings.admin.nessuno")}
             </li>
           )}
           {inheritedRoles.map((r) => (
             <li key={`${r.from}-${r.id}`} className="flex items-center gap-2 border-b border-hair py-1.5 text-muted">
               <span className="flex-1">{r.name}</span>
-              <span className="text-[12px]">{t("configurazione.admin.inheritedFrom", { from: r.from })}</span>
+              <span className="text-[12px]">{t("settings.admin.inheritedFrom", { from: r.from })}</span>
             </li>
           ))}
         </ul>
@@ -1814,11 +1800,11 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
         >
           <Select
             className="field min-w-0 flex-1"
-            aria-label={t("configurazione.common.ruolo")}
+            aria-label={t("settings.common.ruolo")}
             value={roleID}
             onChange={(e) => setRoleID(e.target.value)}
           >
-            <option value="">{t("configurazione.admin.daiUnRuoloAl")}</option>
+            <option value="">{t("settings.admin.daiUnRuoloAl")}</option>
             {(roles.data?.items ?? [])
               .filter((r) => !group.roles.some((x) => x.id === r.id))
               .map((r) => (
@@ -1828,7 +1814,7 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
               ))}
           </Select>
           <button className="btn py-1.5" disabled={!roleID || assign.isPending}>
-            {t("configurazione.admin.assegna")}
+            {t("settings.admin.assegna")}
           </button>
         </form>
       </section>
@@ -1837,7 +1823,7 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{group.members.length}</span>}
         >
-          {t("configurazione.admin.membri")}
+          {t("settings.admin.membri")}
         </SectionTitle>
         <ul className="m-0 flex max-h-[360px] list-none flex-col overflow-y-auto p-0">
           {group.members.map((m) => (
@@ -1854,14 +1840,14 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
                   className="text-[12px] text-muted underline hover:text-danger"
                   onClick={() => remove.mutate(m.id)}
                 >
-                  {t("configurazione.common.togli2")}
+                  {t("settings.common.togli2")}
                 </button>
               )}
             </li>
           ))}
         </ul>
         {group.idp_managed && (
-          <p className="m-0 border-l-2 border-accent pl-3 text-[12.5px]">{t("identita.groupManaged")}</p>
+          <p className="m-0 border-l-2 border-accent pl-3 text-[12.5px]">{t("identity.groupManaged")}</p>
         )}
         {!group.system && !group.idp_managed && (
           <form
@@ -1874,14 +1860,14 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
             <EntitySelect
               kind="member"
               className="field min-w-0 flex-1"
-              aria-label={t("configurazione.common.persona")}
-              noneLabel={t("configurazione.admin.aggiungiUnaPersona")}
+              aria-label={t("settings.common.persona")}
+              noneLabel={t("settings.admin.aggiungiUnaPersona")}
               filter={(o) => !group.members.some((x) => x.id === o.value)}
               value={who}
               onChange={setWho}
             />
             <button className="btn py-1.5" disabled={!who || add.isPending}>
-              {t("configurazione.common.aggiungi")}
+              {t("settings.common.aggiungi")}
             </button>
           </form>
         )}
@@ -1890,11 +1876,11 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
       {!group.system && (
         <div>
           <ConfirmButton
-            label={t("configurazione.admin.eliminaIlGruppo")}
-            confirm={t("configurazione.common.elimina")}
+            label={t("settings.admin.eliminaIlGruppo")}
+            confirm={t("settings.common.elimina")}
             danger
             disabled={inUse}
-            title={inUse ? t("configurazione.admin.ilGruppoEIn") : undefined}
+            title={inUse ? t("settings.admin.ilGruppoEIn") : undefined}
             pending={del.isPending}
             onConfirm={() => del.mutate()}
           />
@@ -1934,22 +1920,22 @@ function StakeholderTab() {
   return (
     <div className="flex max-w-[960px] flex-col gap-6 px-4 py-4 md:px-7">
       <ObjectAccess />
-      <p className="m-0 max-w-[680px] text-muted">{t("configurazione.admin.sponsorPmoDemandManager")}</p>
+      <p className="m-0 max-w-[680px] text-muted">{t("settings.admin.sponsorPmoDemandManager")}</p>
       <p className="m-0 max-w-[680px] text-muted" data-testid="ruoli-oggetto-come">
-        {t("configurazione.admin.comeSiDaRuoloOggetto")}
+        {t("settings.admin.comeSiDaRuoloOggetto")}
       </p>
       <ErrorNote error={list.error} />
       <table className="w-full border-collapse tabular">
         <thead>
           <tr className="label h-9 text-left">
             <th scope="col" className="border-b-2 border-rule pr-3">
-              {t("configurazione.common.ruolo")}
+              {t("settings.common.ruolo")}
             </th>
             <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
-              {t("configurazione.admin.usatoDa")}
+              {t("settings.admin.usatoDa")}
             </th>
             <th scope="col" className="border-b-2 border-rule pl-3 text-right">
-              {t("configurazione.common.elementi")}
+              {t("settings.common.elementi")}
             </th>
           </tr>
         </thead>
@@ -1968,15 +1954,15 @@ function StakeholderTab() {
                     >
                       <input
                         className="field min-w-0 flex-1"
-                        aria-label={t("configurazione.admin.nuovoNome")}
+                        aria-label={t("settings.admin.nuovoNome")}
                         value={editing.name}
                         onChange={(e) => setEditing({ id: r.id, name: e.target.value })}
                       />
                       <button className="btn btn-primary py-1.5" disabled={rename.isPending}>
-                        {t("configurazione.common.salva")}
+                        {t("settings.common.salva")}
                       </button>
                       <button type="button" className="btn py-1.5" onClick={() => setEditing(null)}>
-                        {t("configurazione.common.annulla")}
+                        {t("settings.common.annulla")}
                       </button>
                     </form>
                   ) : (
@@ -1987,7 +1973,7 @@ function StakeholderTab() {
                         className="text-[12px] text-muted underline"
                         onClick={() => setEditing({ id: r.id, name: r.name })}
                       >
-                        {t("configurazione.admin.rinomina")}
+                        {t("settings.admin.rinomina")}
                       </button>
                       <span className="block font-mono text-[11.5px] text-muted">{r.key}</span>
                       <button
@@ -1996,7 +1982,7 @@ function StakeholderTab() {
                         aria-expanded={capsOpen === r.id}
                         onClick={() => setCapsOpen(capsOpen === r.id ? null : r.id)}
                       >
-                        {t("ruoli.apri")}
+                        {t("roles.apri")}
                       </button>
                       <span className="block text-[12px] text-muted sm:hidden">{r.processes.join(", ")}</span>
                     </>
@@ -2006,7 +1992,7 @@ function StakeholderTab() {
                   {r.processes.length ? (
                     r.processes.join(", ")
                   ) : (
-                    <span className="text-muted">{t("configurazione.admin.nessunProcesso")}</span>
+                    <span className="text-muted">{t("settings.admin.nessunProcesso")}</span>
                   )}
                 </td>
                 <td className="py-2.5 pl-3 text-right">{r.elements}</td>
@@ -2036,29 +2022,29 @@ function StakeholderTab() {
         }}
       >
         <label className="flex flex-col gap-1.5 sm:w-[220px]">
-          <span className="label">{t("configurazione.common.chiave")}</span>
+          <span className="label">{t("settings.common.chiave")}</span>
           <input
             className="field font-mono"
             required
             pattern="[a-z][a-z0-9_]{0,62}"
-            placeholder={t("configurazione.admin.esDataOwner")}
+            placeholder={t("settings.admin.esDataOwner")}
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
         </label>
         <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="label">{t("configurazione.common.nome")}</span>
+          <span className="label">{t("settings.common.nome")}</span>
           <input
             className="field"
             required
             maxLength={80}
-            placeholder={t("configurazione.admin.esDataOwner2")}
+            placeholder={t("settings.admin.esDataOwner2")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
         <button className="btn btn-primary" disabled={create.isPending || !key || !name.trim()}>
-          {t("configurazione.common.aggiungi")}
+          {t("settings.common.aggiungi")}
         </button>
       </form>
       <ErrorNote error={create.error} />
@@ -2074,28 +2060,28 @@ const POLICIES: { v: Security["mfa_policy"]; label: string; help: ReactNode }[] 
   {
     v: "off",
     get label() {
-      return tr("configurazione.admin.mfa.off");
+      return tr("settings.admin.mfa.off");
     },
     get help() {
-      return tr("configurazione.admin.mfa.offHelp");
+      return tr("settings.admin.mfa.offHelp");
     },
   },
   {
     v: "admins",
     get label() {
-      return tr("configurazione.admin.mfa.admins");
+      return tr("settings.admin.mfa.admins");
     },
     get help() {
-      return tr("configurazione.admin.mfa.adminsHelp");
+      return tr("settings.admin.mfa.adminsHelp");
     },
   },
   {
     v: "all",
     get label() {
-      return tr("configurazione.admin.mfa.all");
+      return tr("settings.admin.mfa.all");
     },
     get help() {
-      return tr("configurazione.admin.mfa.allHelp");
+      return tr("settings.admin.mfa.allHelp");
     },
   },
 ];
@@ -2116,11 +2102,11 @@ export function SecurityTab() {
   return (
     <div className="flex max-w-[760px] flex-col gap-6 px-4 py-4 md:px-7">
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("configurazione.admin.autenticazioneADueFattori")}</SectionTitle>
-        <p className="m-0 text-muted">{t("configurazione.admin.codiceASeiCifre")}</p>
+        <SectionTitle>{t("settings.admin.autenticazioneADueFattori")}</SectionTitle>
+        <p className="m-0 text-muted">{t("settings.admin.codiceASeiCifre")}</p>
         <ErrorNote error={sec.error} />
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="sr-only">{t("configurazione.admin.politicaMfa")}</legend>
+          <legend className="sr-only">{t("settings.admin.politicaMfa")}</legend>
           {POLICIES.map((p) => (
             <label key={p.v} className="flex items-start gap-2">
               <input
@@ -2140,14 +2126,14 @@ export function SecurityTab() {
         {current !== "off" && sec.data && (
           <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">
             {choice && choice !== sec.data.mfa_policy
-              ? t("configurazione.admin.salvandoLeSessioniCon")
-              : t("configurazione.admin.pendingMfa", { count: sec.data.pending_mfa })}
+              ? t("settings.admin.salvandoLeSessioniCon")
+              : t("settings.admin.pendingMfa", { count: sec.data.pending_mfa })}
           </p>
         )}
         <ErrorNote error={save.error} />
         {save.data && (
           <p className="m-0 text-ok" role="status">
-            {t("configurazione.admin.policySaved", { count: save.data.sessions_closed })}
+            {t("settings.admin.policySaved", { count: save.data.sessions_closed })}
           </p>
         )}
         <div>
@@ -2156,20 +2142,20 @@ export function SecurityTab() {
             disabled={!choice || choice === sec.data?.mfa_policy || save.isPending}
             onClick={() => choice && save.mutate(choice)}
           >
-            {t("configurazione.common.salva")}
+            {t("settings.common.salva")}
           </button>
         </div>
       </section>
       <GroupInheritanceSection />
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("configurazione.admin.registro")}</SectionTitle>
+        <SectionTitle>{t("settings.admin.registro")}</SectionTitle>
         <p className="m-0">
           <Trans
-            k="configurazione.admin.auditNote"
+            k="settings.admin.auditNote"
             slots={{
               link: (
                 <Link to="/configurazione/audit" className="text-accent">
-                  {t("configurazione.admin.registroDiAudit")}
+                  {t("settings.admin.registroDiAudit")}
                 </Link>
               ),
             }}

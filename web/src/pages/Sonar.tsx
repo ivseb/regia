@@ -32,24 +32,24 @@ import { fmtNumber } from "../i18n/format";
 export type SonarTab = "integrazioni" | "progetti" | "sincronizzazioni";
 export const SONAR_TABS: SonarTab[] = ["integrazioni", "progetti", "sincronizzazioni"];
 const TAB_LABELS: Record<SonarTab, Key> = {
-  integrazioni: "altro.sonar.tab.integrazioni",
-  progetti: "altro.sonar.tab.progetti",
-  sincronizzazioni: "altro.sonar.tab.sincronizzazioni",
+  integrazioni: "sonar.tab.integrazioni",
+  progetti: "sonar.tab.progetti",
+  sincronizzazioni: "sonar.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/configurazione/integrazioni/sonar";
 const TITLE = "SonarQube"; // i18n-ok: nome del prodotto
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
-  running: { label: "altro.sonar.sync.running", tone: "muted" },
-  ok: { label: "altro.sonar.sync.ok", tone: "ok" },
-  partial: { label: "altro.sonar.sync.partial", tone: "flag" },
-  error: { label: "altro.sonar.sync.error", tone: "danger" },
-  rate_limited: { label: "altro.sonar.sync.rate_limited", tone: "flag" },
+  running: { label: "sonar.sync.running", tone: "muted" },
+  ok: { label: "sonar.sync.ok", tone: "ok" },
+  partial: { label: "sonar.sync.partial", tone: "flag" },
+  error: { label: "sonar.sync.error", tone: "danger" },
+  rate_limited: { label: "sonar.sync.rate_limited", tone: "flag" },
 };
 const TRIGGER: Record<string, Key> = {
-  schedule: "altro.sonar.trigger.schedule",
-  manual: "altro.sonar.trigger.manual",
+  schedule: "sonar.trigger.schedule",
+  manual: "sonar.trigger.manual",
 };
 
 type Search = { tab?: SonarTab; sel?: string; integrazione?: string };
@@ -62,8 +62,8 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("altro.sonar.path")} title={TITLE} />
-        <p className="px-4 text-muted md:px-7">{t("altro.sonar.needAdmin")}</p>
+        <PageHeader path={t("sonar.path")} title={TITLE} />
+        <p className="px-4 text-muted md:px-7">{t("sonar.needAdmin")}</p>
       </>
     );
   }
@@ -72,12 +72,12 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
   return (
     <>
       <PageHeader
-        path={t("altro.sonar.path")}
+        path={t("sonar.path")}
         title={TITLE}
         actions={
           tab === "integrazioni" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
-              {t("altro.sonar.newIntegration")}
+              {t("sonar.newIntegration")}
             </button>
           ) : undefined
         }
@@ -85,7 +85,7 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("altro.sonar.sections")}
+          aria-label={t("sonar.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {SONAR_TABS.map((k) => (
@@ -109,11 +109,11 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
       {tab !== "integrazioni" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
-            k="altro.sonar.noIntegrationYet"
+            k="sonar.noIntegrationYet"
             slots={{
               link: (
                 <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
-                  {t("altro.sonar.tab.integrazioni")}
+                  {t("sonar.tab.integrazioni")}
                 </Link>
               ),
             }}
@@ -150,7 +150,7 @@ function IntegrationPicker({
     <div className="flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7">
       {items.length > 1 && (
         <label className="flex max-w-[420px] flex-col gap-1.5">
-          <span className="label">{t("altro.sonar.integration")}</span>
+          <span className="label">{t("sonar.integration")}</span>
           <Select className="field" value={current.id} onChange={(e) => onPick(e.target.value)}>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
@@ -167,7 +167,7 @@ function IntegrationPicker({
 
 function SyncTag({ status }: { status: SyncStatus | null }) {
   const t = useT();
-  if (!status) return <Tag>{t("altro.sonar.neverSynced")}</Tag>;
+  if (!status) return <Tag>{t("sonar.neverSynced")}</Tag>;
   const s = SYNC[status] ?? SYNC.error;
   return <Tag tone={s.tone}>{t(s.label)}</Tag>;
 }
@@ -202,7 +202,7 @@ function IntegrationsTab({
   return (
     <div className="flex flex-wrap">
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 px-4 py-5 md:px-7">
-        <p className="m-0 max-w-[680px] text-muted">{t("altro.sonar.intro")}</p>
+        <p className="m-0 max-w-[680px] text-muted">{t("sonar.intro")}</p>
         <ul className="m-0 flex list-none flex-col p-0">
           {data.items.map((i) => (
             <li key={i.id} className={`border-b border-hair py-2.5 ${i.id === selected ? "bg-sel" : ""}`}>
@@ -212,25 +212,25 @@ function IntegrationsTab({
                 onClick={() => onSelect(i.id)}
               >
                 <span className="font-medium hover:underline">{i.name}</span>
-                {!i.active && <Tag>{t("altro.sonar.inactive")}</Tag>}
+                {!i.active && <Tag>{t("sonar.inactive")}</Tag>}
                 <SyncTag status={i.sync.last_status} />
                 {i.projects.suggested > 0 && (
-                  <Tag tone="accent">{t("altro.sonar.toLink", { count: i.projects.suggested })}</Tag>
+                  <Tag tone="accent">{t("sonar.toLink", { count: i.projects.suggested })}</Tag>
                 )}
                 {i.records.failing > 0 && (
-                  <Tag tone="danger">{t("altro.sonar.failingTag", { count: i.records.failing })}</Tag>
+                  <Tag tone="danger">{t("sonar.failingTag", { count: i.records.failing })}</Tag>
                 )}
                 <span className="ml-auto text-[12px] text-muted">
                   {i.sync.last_finished_at
-                    ? t("altro.sonar.lastRead", { when: ago(i.sync.last_finished_at) })
-                    : t("altro.sonar.neverRead")}
+                    ? t("sonar.lastRead", { when: ago(i.sync.last_finished_at) })
+                    : t("sonar.neverRead")}
                 </span>
               </button>
               <span className="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted">
                 {where(i.config)}
               </span>
               <span className="block text-[12px] text-muted tabular">
-                {t("altro.sonar.summary", {
+                {t("sonar.summary", {
                   confirmed: i.projects.confirmed,
                   total: i.projects.total,
                   read: i.records.read,
@@ -238,19 +238,19 @@ function IntegrationsTab({
               </span>
             </li>
           ))}
-          {data.items.length === 0 && <li className="py-8 text-muted">{t("altro.sonar.noIntegrations")}</li>}
+          {data.items.length === 0 && <li className="py-8 text-muted">{t("sonar.noIntegrations")}</li>}
         </ul>
         <AccessHelp />
       </div>
       {selected && (
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
-          <SidePanel label={t("altro.sonar.panelLabel")} onClose={() => onSelect(undefined)}>
+          <SidePanel label={t("sonar.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
               <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
             ) : it ? (
               <IntegrationPanel key={it.id} it={it} data={data} onDeleted={() => onSelect(undefined)} />
             ) : (
-              <p className="text-muted">{t("altro.sonar.notFound")}</p>
+              <p className="text-muted">{t("sonar.notFound")}</p>
             )}
           </SidePanel>
         </div>
@@ -263,12 +263,12 @@ function AccessHelp() {
   const t = useT();
   return (
     <section className="flex max-w-[680px] flex-col gap-2">
-      <SectionTitle>{t("altro.sonar.helpTitle")}</SectionTitle>
+      <SectionTitle>{t("sonar.helpTitle")}</SectionTitle>
       <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
-        <li>{t("altro.sonar.help1")}</li>
-        <li>{t("altro.sonar.help2")}</li>
-        <li>{t("altro.sonar.help3")}</li>
-        <li>{t("altro.sonar.help4")}</li>
+        <li>{t("sonar.help1")}</li>
+        <li>{t("sonar.help2")}</li>
+        <li>{t("sonar.help3")}</li>
+        <li>{t("sonar.help4")}</li>
       </ol>
     </section>
   );
@@ -340,9 +340,9 @@ function IntegrationForm({
         save.mutate();
       }}
     >
-      {!it && <SectionTitle>{t("altro.sonar.newIntegration")}</SectionTitle>}
+      {!it && <SectionTitle>{t("sonar.newIntegration")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.sonar.name")}</span>
+        <span className="label">{t("sonar.name")}</span>
         <input
           className="field"
           required
@@ -353,64 +353,64 @@ function IntegrationForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.sonar.baseUrl")}</span>
+        <span className="label">{t("sonar.baseUrl")}</span>
         <input
           className="field font-mono"
           required
-          placeholder={t("altro.sonar.baseUrlPh")}
+          placeholder={t("sonar.baseUrlPh")}
           value={baseURL}
           aria-invalid={bad("base_url")}
           onChange={(e) => setBaseURL(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.sonar.baseUrlHelp")}</span>
+        <span className="text-[12px] text-muted">{t("sonar.baseUrlHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.sonar.organization")}</span>
+        <span className="label">{t("sonar.organization")}</span>
         <input
           className="field font-mono"
           value={organization}
           aria-invalid={bad("organization")}
           onChange={(e) => setOrganization(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.sonar.organizationHelp")}</span>
+        <span className="text-[12px] text-muted">{t("sonar.organizationHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.sonar.token")}</span>
+        <span className="label">{t("sonar.token")}</span>
         <input
           className="field font-mono"
           type="password"
           autoComplete="new-password"
           required={!savedToken}
-          placeholder={savedToken ? t("altro.sonar.savedKeep") : undefined}
+          placeholder={savedToken ? t("sonar.savedKeep") : undefined}
           value={token}
           aria-invalid={bad("token")}
           onChange={(e) => setToken(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.sonar.tokenHelp")}</span>
+        <span className="text-[12px] text-muted">{t("sonar.tokenHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("altro.sonar.projectKeys")}</span>
+        <span className="label">{t("sonar.projectKeys")}</span>
         <textarea
           className="field min-h-16 font-mono text-[12px]"
           value={keys}
           aria-invalid={bad("project_keys")}
           onChange={(e) => setKeys(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("altro.sonar.projectKeysHelp")}</span>
+        <span className="text-[12px] text-muted">{t("sonar.projectKeysHelp")}</span>
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-[160px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.sonar.branch")}</span>
+          <span className="label">{t("sonar.branch")}</span>
           <input
             className="field font-mono"
-            placeholder={t("altro.sonar.branchPh")}
+            placeholder={t("sonar.branchPh")}
             value={branch}
             aria-invalid={bad("branch")}
             onChange={(e) => setBranch(e.target.value)}
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
-          <span className="label">{t("altro.sonar.interval")}</span>
+          <span className="label">{t("sonar.interval")}</span>
           <input
             className="field tabular"
             type="number"
@@ -426,7 +426,7 @@ function IntegrationForm({
         className="flex flex-col gap-3"
         open={bad("private_network") || bad("use_proxy") || bad("ca_certificate") || undefined}
       >
-        <summary className="cursor-pointer text-muted">{t("altro.sonar.advanced")}</summary>
+        <summary className="cursor-pointer text-muted">{t("sonar.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex items-start gap-2">
             <input
@@ -438,13 +438,9 @@ function IntegrationForm({
               onChange={(e) => setPriv(e.target.checked)}
             />
             <span>
-              {t("altro.sonar.internalNet")}
+              {t("sonar.internalNet")}
               <span className="block text-[12px] text-muted">
-                {data.dev
-                  ? t("altro.sonar.devMode")
-                  : data.allow_private
-                    ? t("altro.sonar.allowPriv")
-                    : t("altro.sonar.noPriv")}
+                {data.dev ? t("sonar.devMode") : data.allow_private ? t("sonar.allowPriv") : t("sonar.noPriv")}
               </span>
             </span>
           </label>
@@ -458,18 +454,14 @@ function IntegrationForm({
               onChange={(e) => setProxy(e.target.checked)}
             />
             <span>
-              {t("altro.sonar.useProxy")}
+              {t("sonar.useProxy")}
               <span className="block break-all text-[12px] text-muted">
-                {data.proxy ? (
-                  <Trans k="altro.sonar.proxyVia" slots={{ proxy: mono(data.proxy) }} />
-                ) : (
-                  t("altro.sonar.noProxy")
-                )}
+                {data.proxy ? <Trans k="sonar.proxyVia" slots={{ proxy: mono(data.proxy) }} /> : t("sonar.noProxy")}
               </span>
             </span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">{t("altro.sonar.ca")}</span>
+            <span className="label">{t("sonar.ca")}</span>
             <textarea
               className="field min-h-12 font-mono text-[12px]"
               placeholder="-----BEGIN CERTIFICATE-----"
@@ -477,22 +469,21 @@ function IntegrationForm({
               aria-invalid={bad("ca_certificate")}
               onChange={(e) => setCA(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{t("altro.sonar.caHelp")}</span>
+            <span className="text-[12px] text-muted">{t("sonar.caHelp")}</span>
           </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
-        {t("altro.sonar.active")}
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t("sonar.active")}
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {it ? t("altro.sonar.save") : t("altro.sonar.create")}
+          {it ? t("sonar.save") : t("sonar.create")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            {t("altro.sonar.cancel")}
+            {t("sonar.cancel")}
           </button>
         )}
       </div>
@@ -504,30 +495,30 @@ function IntegrationForm({
 function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult | null }) {
   const t = useT();
   const steps: { done: boolean; label: string; to?: SonarTab; hint: string }[] = [
-    { done: it.has_token, label: t("altro.sonar.step.creds"), hint: t("altro.sonar.step.credsHint") },
-    { done: !!tested?.ok, label: t("altro.sonar.step.tested"), hint: t("altro.sonar.step.testedHint") },
+    { done: it.has_token, label: t("sonar.step.creds"), hint: t("sonar.step.credsHint") },
+    { done: !!tested?.ok, label: t("sonar.step.tested"), hint: t("sonar.step.testedHint") },
     {
       done: it.projects.total > 0,
-      label: t("altro.sonar.step.found"),
+      label: t("sonar.step.found"),
       to: "progetti",
-      hint: t("altro.sonar.step.foundHint"),
+      hint: t("sonar.step.foundHint"),
     },
     {
       done: it.projects.confirmed > 0,
-      label: t("altro.sonar.step.linked"),
+      label: t("sonar.step.linked"),
       to: "progetti",
-      hint: t("altro.sonar.step.linkedHint"),
+      hint: t("sonar.step.linkedHint"),
     },
     {
       done: it.records.read > 0,
-      label: t("altro.sonar.step.synced"),
+      label: t("sonar.step.synced"),
       to: "sincronizzazioni",
-      hint: t("altro.sonar.step.syncedHint"),
+      hint: t("sonar.step.syncedHint"),
     },
   ];
   const next = steps.findIndex((s) => !s.done);
   return (
-    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("altro.sonar.progress")}>
+    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("sonar.progress")}>
       {steps.map((s, i) => (
         <li key={s.label} className="flex items-baseline gap-2 text-[13px]">
           <span
@@ -538,7 +529,7 @@ function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult |
           </span>
           <span className={s.done ? "text-muted" : i === next ? "font-medium" : "text-muted"}>
             {s.label}
-            {s.done && <span className="sr-only"> {t("altro.sonar.step.doneSr")}</span>}
+            {s.done && <span className="sr-only"> {t("sonar.step.doneSr")}</span>}
             {i === next && (
               <>
                 {" "}
@@ -563,16 +554,14 @@ function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult |
 
 function TestResultBox({ r }: { r: SonarTestResult }) {
   const t = useT();
-  const label = t("altro.sonar.projectsRead");
+  const label = t("sonar.projectsRead");
   return (
     <div
       role="status"
       className={`flex min-w-0 flex-col gap-1 border-l-2 pl-3 ${r.ok ? "border-ok" : "border-danger"}`}
     >
       <span className={`font-semibold ${r.ok ? "text-ok" : "text-danger"}`}>{r.message}</span>
-      {r.version && (
-        <span className="text-[12.5px] text-muted">{t("altro.sonar.version", { version: r.version })}</span>
-      )}
+      {r.version && <span className="text-[12.5px] text-muted">{t("sonar.version", { version: r.version })}</span>}
       {r.details.map((d) => (
         <span key={d} className="text-[12.5px] text-muted">
           {d}
@@ -594,7 +583,7 @@ function TestResultBox({ r }: { r: SonarTestResult }) {
                   {p.readable ? (
                     <SonarGateTag gate={p.gate ?? "none"} />
                   ) : (
-                    <span className="font-semibold text-danger">{t("altro.sonar.notReadable")}</span>
+                    <span className="font-semibold text-danger">{t("sonar.notReadable")}</span>
                   )}
                 </span>
               </span>
@@ -633,49 +622,45 @@ function IntegrationPanel({
       <div className="flex flex-col gap-1">
         <h2 className="m-0 break-words text-[22px] font-bold">{it.name}</h2>
         <span className="text-[12px] text-muted">
-          {t("altro.sonar.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
+          {t("sonar.created", { date: dateTime(it.created_at), when: ago(it.updated_at) })}
         </span>
       </div>
       <Steps it={it} tested={result} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? t("altro.sonar.testing") : t("altro.sonar.test")}
+          {test.isPending ? t("sonar.testing") : t("sonar.test")}
         </button>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integrazione: it.id }}>
-          {t("altro.sonar.tab.progetti")}
+          {t("sonar.tab.progetti")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
-          {t("altro.sonar.tab.sincronizzazioni")}
+          {t("sonar.tab.sincronizzazioni")}
         </Link>
       </div>
       {result && <TestResultBox r={result} />}
       <MutError errors={[test.error, del.error]} />
       <dl className="m-0">
-        <KV label={t("altro.sonar.baseUrlShort")}>
+        <KV label={t("sonar.baseUrlShort")}>
           <span className="block break-all font-mono text-[12px]">{c.base_url}</span>
-          <span className="block text-[12px] text-muted">
-            {c.cloud ? t("altro.sonar.kindCloud") : t("altro.sonar.kindServer")}
-          </span>
+          <span className="block text-[12px] text-muted">{c.cloud ? t("sonar.kindCloud") : t("sonar.kindServer")}</span>
         </KV>
         {c.organization && (
-          <KV label={t("altro.sonar.organization")}>
+          <KV label={t("sonar.organization")}>
             <span className="font-mono text-[12px]">{c.organization}</span>
           </KV>
         )}
-        <KV label={t("altro.sonar.token")}>
-          {it.has_token ? t("altro.sonar.secretSaved") : t("altro.sonar.secretMissing")}
-        </KV>
-        <KV label={t("altro.sonar.projectKeys")}>
+        <KV label={t("sonar.token")}>{it.has_token ? t("sonar.secretSaved") : t("sonar.secretMissing")}</KV>
+        <KV label={t("sonar.projectKeys")}>
           {c.project_keys.length > 0 ? (
             <span className="block break-words font-mono text-[12px]">{c.project_keys.join(", ")}</span>
           ) : (
-            t("altro.sonar.allVisible")
+            t("sonar.allVisible")
           )}
         </KV>
-        <KV label={t("altro.sonar.branch")}>
-          {c.branch ? <span className="font-mono text-[12px]">{c.branch}</span> : t("altro.sonar.mainBranch")}
+        <KV label={t("sonar.branch")}>
+          {c.branch ? <span className="font-mono text-[12px]">{c.branch}</span> : t("sonar.mainBranch")}
         </KV>
-        <KV label={t("altro.sonar.lastReadLabel")}>
+        <KV label={t("sonar.lastReadLabel")}>
           <SyncTag status={it.sync.last_status} /> {it.sync.last_finished_at && dateTime(it.sync.last_finished_at)}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
@@ -684,8 +669,8 @@ function IntegrationPanel({
       </dl>
       <div className="flex flex-wrap gap-2">
         <ConfirmButton
-          label={t("altro.sonar.delete")}
-          confirm={t("altro.sonar.deleteIntegration")}
+          label={t("sonar.delete")}
+          confirm={t("sonar.deleteIntegration")}
           danger
           pending={del.isPending}
           onConfirm={() => del.mutate()}
@@ -701,10 +686,10 @@ function IntegrationPanel({
 // ---------------------------------------------------------------------
 
 const PROJECT_STATUS: Record<SonarProjectStatus, { label: Key; tone: "ok" | "accent" | "muted" | "fg" }> = {
-  confirmed: { label: "altro.sonar.status.confirmed", tone: "ok" },
-  suggested: { label: "altro.sonar.status.suggested", tone: "accent" },
-  none: { label: "altro.sonar.status.none", tone: "fg" },
-  ignored: { label: "altro.sonar.status.ignored", tone: "muted" },
+  confirmed: { label: "sonar.status.confirmed", tone: "ok" },
+  suggested: { label: "sonar.status.suggested", tone: "accent" },
+  none: { label: "sonar.status.none", tone: "fg" },
+  ignored: { label: "sonar.status.ignored", tone: "muted" },
 };
 
 function ProjectsTab({ it }: { it: SonarIntegration }) {
@@ -743,14 +728,14 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary py-1.5" disabled={discover.isPending} onClick={() => discover.mutate()}>
-          {discover.isPending ? t("altro.sonar.reading") : t("altro.sonar.discover")}
+          {discover.isPending ? t("sonar.reading") : t("sonar.discover")}
         </button>
         <button
           className="btn py-1.5"
           disabled={accept.isPending || chosen.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("altro.sonar.confirmChosen", { count: chosen.length })}
+          {t("sonar.confirmChosen", { count: chosen.length })}
         </button>
         {suggested.length > 0 && (
           <button
@@ -758,42 +743,42 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
             className="text-[12px] text-accent underline"
             onClick={() => setChosen(suggested.map((p) => p.id))}
           >
-            {t("altro.sonar.chooseAll")}
+            {t("sonar.chooseAll")}
           </button>
         )}
         <input
           className="field ml-auto w-auto min-w-[140px] max-w-full"
           type="search"
-          aria-label={t("altro.sonar.searchAria")}
-          placeholder={t("altro.sonar.searchPh")}
+          aria-label={t("sonar.searchAria")}
+          placeholder={t("sonar.searchPh")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <Select
           className="field w-auto"
-          aria-label={t("altro.sonar.filterAria")}
+          aria-label={t("sonar.filterAria")}
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
         >
-          <option value="tutti">{t("altro.sonar.f.all")}</option>
-          <option value="suggested">{t("altro.sonar.f.suggested")}</option>
-          <option value="none">{t("altro.sonar.f.none")}</option>
-          <option value="confirmed">{t("altro.sonar.f.confirmed")}</option>
-          <option value="ignored">{t("altro.sonar.f.ignored")}</option>
+          <option value="tutti">{t("sonar.f.all")}</option>
+          <option value="suggested">{t("sonar.f.suggested")}</option>
+          <option value="none">{t("sonar.f.none")}</option>
+          <option value="confirmed">{t("sonar.f.confirmed")}</option>
+          <option value="ignored">{t("sonar.f.ignored")}</option>
         </Select>
       </div>
       {discover.data && (
         <p role="status" className="m-0 text-[13px] text-muted">
-          {t("altro.sonar.discovered", {
+          {t("sonar.discovered", {
             found: discover.data.found,
             new: discover.data.new,
             suggested: discover.data.suggested,
           })}
-          {discover.data.missing > 0 && t("altro.sonar.discoveredMissing", { missing: discover.data.missing })}.
+          {discover.data.missing > 0 && t("sonar.discoveredMissing", { missing: discover.data.missing })}.
         </p>
       )}
       <MutError errors={[discover.error, accept.error, projects.error]} />
-      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.sonar.projectsNote")}</p>
+      <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("sonar.projectsNote")}</p>
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((p) => (
           <ProjectRow
@@ -806,7 +791,7 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("altro.sonar.noProjects")}</li>}
+        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("sonar.noProjects")}</li>}
       </ul>
     </div>
   );
@@ -841,7 +826,7 @@ function ProjectRow({
         {p.status === "suggested" && (
           <input
             type="checkbox"
-            aria-label={t("altro.sonar.choose", { name: p.name })}
+            aria-label={t("sonar.choose", { name: p.name })}
             checked={checked}
             onChange={(e) => onCheck(e.target.checked)}
           />
@@ -849,20 +834,20 @@ function ProjectRow({
         <span className="break-words font-medium">{p.name}</span>
         <Tag tone={st.tone}>{t(st.label)}</Tag>
         {p.status === "confirmed" && <SonarGateTag gate={p.gate} />}
-        {p.missing && <Tag tone="flag">{t("altro.sonar.missingTag")}</Tag>}
+        {p.missing && <Tag tone="flag">{t("sonar.missingTag")}</Tag>}
         <span className="ml-auto text-[12px] text-muted">
-          {p.last_synced_at ? t("altro.sonar.readAgo", { when: ago(p.last_synced_at) }) : ""}
+          {p.last_synced_at ? t("sonar.readAgo", { when: ago(p.last_synced_at) }) : ""}
         </span>
       </div>
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
         <span className="min-w-0 [overflow-wrap:anywhere] font-mono">{p.key}</span>
-        {p.analysis_at && <span>{t("altro.sonar.analyzed", { when: ago(p.analysis_at) })}</span>}
+        {p.analysis_at && <span>{t("sonar.analyzed", { when: ago(p.analysis_at) })}</span>}
       </span>
       {p.last_error && <span className="break-words text-[12px] text-danger">{p.last_error}</span>}
       {p.status === "confirmed" && p.application && (
         <span className="text-[13px]">
           <Trans
-            k="altro.sonar.confirmedLine"
+            k="sonar.confirmedLine"
             slots={{
               name: (
                 <Link to="/e/$key" params={{ key: p.application.key || p.application.id }} className="font-medium">
@@ -879,7 +864,7 @@ function ProjectRow({
       {p.status !== "confirmed" && p.suggestion && (
         <span className="text-[13px]">
           <Trans
-            k="altro.sonar.suggestionLine"
+            k="sonar.suggestionLine"
             slots={{
               name: <span className="font-medium">{p.suggestion.application.name}</span>,
               score: (
@@ -895,9 +880,9 @@ function ProjectRow({
       {p.status !== "confirmed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-[2_1_220px] flex-col gap-1">
-            <span className="label">{t("altro.sonar.application")}</span>
+            <span className="label">{t("sonar.application")}</span>
             <Select className="field" value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="">{t("altro.sonar.pick")}</option>
+              <option value="">{t("sonar.pick")}</option>
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
@@ -910,15 +895,15 @@ function ProjectRow({
             disabled={!app || map.isPending}
             onClick={() => map.mutate("confirmed")}
           >
-            {p.suggestion && app === p.suggestion.application.id ? t("altro.sonar.confirm") : t("altro.sonar.link")}
+            {p.suggestion && app === p.suggestion.application.id ? t("sonar.confirm") : t("sonar.link")}
           </button>
           {p.status !== "ignored" ? (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("ignored")}>
-              {t("altro.sonar.ignore")}
+              {t("sonar.ignore")}
             </button>
           ) : (
             <button className="btn py-1.5" disabled={map.isPending} onClick={() => map.mutate("none")}>
-              {t("altro.sonar.resume")}
+              {t("sonar.resume")}
             </button>
           )}
         </div>
@@ -930,7 +915,7 @@ function ProjectRow({
             disabled={map.isPending}
             onClick={() => map.mutate("none")}
           >
-            {t("altro.sonar.unlink")}
+            {t("sonar.unlink")}
           </button>
         </div>
       )}
@@ -961,27 +946,23 @@ function SyncTab({ it }: { it: SonarIntegration }) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <dl className="m-0 max-w-[760px]">
-        <KV label={t("altro.sonar.state")}>
+        <KV label={t("sonar.state")}>
           <SyncTag status={it.sync.running ? "running" : it.sync.last_status} />{" "}
           {it.sync.last_finished_at && (
-            <span className="text-muted">
-              {t("altro.sonar.lastShort", { when: dateTime(it.sync.last_finished_at) })}
-            </span>
+            <span className="text-muted">{t("sonar.lastShort", { when: dateTime(it.sync.last_finished_at) })}</span>
           )}
           {it.sync.last_error && (
             <span className="block break-words text-[12px] text-danger">{it.sync.last_error}</span>
           )}
         </KV>
-        <KV label={t("altro.sonar.next")}>
+        <KV label={t("sonar.next")}>
           {it.active
             ? it.sync.next_run_at
               ? dateTime(it.sync.next_run_at)
-              : t("altro.sonar.withinMinute")
-            : t("altro.sonar.deactivated")}
+              : t("sonar.withinMinute")
+            : t("sonar.deactivated")}
         </KV>
-        <KV label={t("altro.sonar.intervalLabel")}>
-          {t("altro.sonar.everyMinutes", { count: it.config.interval_minutes })}
-        </KV>
+        <KV label={t("sonar.intervalLabel")}>{t("sonar.everyMinutes", { count: it.config.interval_minutes })}</KV>
       </dl>
       <div className="flex flex-wrap gap-2">
         <button
@@ -989,22 +970,22 @@ function SyncTab({ it }: { it: SonarIntegration }) {
           disabled={sync.isPending || it.sync.running || !it.active}
           onClick={() => sync.mutate()}
         >
-          {t("altro.sonar.syncNow")}
+          {t("sonar.syncNow")}
         </button>
       </div>
-      {it.projects.confirmed === 0 && <p className="m-0 text-[13px] text-flag">{t("altro.sonar.noConfirmed")}</p>}
+      {it.projects.confirmed === 0 && <p className="m-0 text-[13px] text-flag">{t("sonar.noConfirmed")}</p>}
       <MutError errors={[sync.error, runs.error]} />
       <section className="flex flex-col gap-2">
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{runs.data?.items.length ?? 0}</span>}
         >
-          {t("altro.sonar.latest")}
+          {t("sonar.latest")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {(runs.data?.items ?? []).map((r) => (
             <RunRow key={r.id} r={r} />
           ))}
-          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("altro.sonar.noRuns")}</li>}
+          {runs.data?.items.length === 0 && <li className="py-3 text-muted">{t("sonar.noRuns")}</li>}
         </ul>
       </section>
     </div>
@@ -1024,7 +1005,7 @@ function RunRow({ r }: { r: SonarRun }) {
         <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(r.started_at)}</span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {t("altro.sonar.statsLine", {
+        {t("sonar.statsLine", {
           visible: s.visible,
           newUnits: s.new_units,
           read: s.read,
@@ -1042,7 +1023,7 @@ function RunRow({ r }: { r: SonarRun }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("altro.sonar.hideDetails") : t("altro.sonar.notes", { count: notes })}
+          {open ? t("sonar.hideDetails") : t("sonar.notes", { count: notes })}
         </button>
       )}
       {open && (

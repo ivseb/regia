@@ -44,23 +44,23 @@ import { Markdown } from "../../markdown";
 // Etichette lette al momento dell'uso, nella lingua corrente.
 const KINDS = {
   get dependency() {
-    return tr("altro.ea.diag.kindDependency");
+    return tr("ea.diagrams.kindDependency");
   },
   get capability_map() {
-    return tr("altro.ea.diag.kindCapabilityMap");
+    return tr("ea.diagrams.kindCapabilityMap");
   },
   get c4_context() {
-    return tr("altro.ea.diag.kindC4Context");
+    return tr("ea.diagrams.kindC4Context");
   },
   get c4_container() {
-    return tr("altro.ea.diag.kindC4Container");
+    return tr("ea.diagrams.kindC4Container");
   },
   get c4_component() {
-    return tr("altro.ea.diag.kindC4Component");
+    return tr("ea.diagrams.kindC4Component");
   },
   archimate: "ArchiMate", // i18n-ok: nome proprio
   get free() {
-    return tr("altro.ea.diag.kindFree");
+    return tr("ea.diagrams.kindFree");
   },
 } as Record<string, string>;
 
@@ -116,21 +116,21 @@ export function DiagramsPage() {
     onSuccess: onDone,
   });
   const LEVEL_TEXT: Record<C4Level, { name: string; shows: string; only: string }> = {
-    context: { name: t("altro.c4g.gen.levelContext"), shows: t("altro.c4g.gen.showContext"), only: "" },
+    context: { name: t("c4Guide.gen.levelContext"), shows: t("c4Guide.gen.showContext"), only: "" },
     container: {
-      name: t("altro.c4g.gen.levelContainer"),
-      shows: t("altro.c4g.gen.showContainer"),
-      only: t("altro.c4g.gen.onlyApp"),
+      name: t("c4Guide.gen.levelContainer"),
+      shows: t("c4Guide.gen.showContainer"),
+      only: t("c4Guide.gen.onlyApp"),
     },
     component: {
-      name: t("altro.c4g.gen.levelComponent"),
-      shows: t("altro.c4g.gen.showComponent"),
-      only: t("altro.c4g.gen.onlyAsset"),
+      name: t("c4Guide.gen.levelComponent"),
+      shows: t("c4Guide.gen.showComponent"),
+      only: t("c4Guide.gen.onlyAsset"),
     },
   };
   return (
-    <EaPage active="diagrammi" title={t("altro.ea.diag.title")}>
-      <p className="m-0 max-w-3xl text-muted">{t("altro.regia.intro")}</p>
+    <EaPage active="diagrammi" title={t("ea.diagrams.title")}>
+      <p className="m-0 max-w-3xl text-muted">{t("ea.diagramModes.intro")}</p>
       {canWrite && (
         <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
           <form
@@ -144,11 +144,11 @@ export function DiagramsPage() {
             }}
           >
             <h2 id="diag-genera" className="m-0 text-[15px] font-bold">
-              {t("altro.c4g.gen.title")}
+              {t("c4Guide.gen.title")}
             </h2>
-            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.c4g.gen.intro")}</p>
+            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("c4Guide.gen.intro")}</p>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("altro.c4g.gen.element")}</span>
+              <span className="label">{t("c4Guide.gen.element")}</span>
               <Select
                 className="field"
                 value={root}
@@ -161,7 +161,7 @@ export function DiagramsPage() {
                   if (n && !C4_ROOTS[genLevel].includes(n.type)) setGenLevel("context");
                 }}
               >
-                <option value="">{t("altro.c4g.gen.elementPh")}</option>
+                <option value="">{t("c4Guide.gen.elementPh")}</option>
                 {roots.slice(0, 3000).map((n) => (
                   <option key={n.id} value={n.id}>
                     {`${n.name} · ${n.key}${n.code ? ` · ${n.code}` : ""} · ${n.type_name}`}
@@ -169,10 +169,10 @@ export function DiagramsPage() {
                 ))}
               </Select>
             </label>
-            {genError && <p className="m-0 text-[12.5px] text-danger">{t("altro.c4g.gen.errElement")}</p>}
+            {genError && <p className="m-0 text-[12.5px] text-danger">{t("c4Guide.gen.errElement")}</p>}
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="label mb-1 p-0">{t("altro.c4g.gen.level")}</legend>
-              {!rootNode && <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.gen.pickFirst")}</p>}
+              <legend className="label mb-1 p-0">{t("c4Guide.gen.level")}</legend>
+              {!rootNode && <p className="m-0 text-[12.5px] text-muted">{t("c4Guide.gen.pickFirst")}</p>}
               {(["context", "container", "component"] as C4Level[]).map((l) => {
                 const ok = allowed(l);
                 return (
@@ -199,17 +199,17 @@ export function DiagramsPage() {
               })}
             </fieldset>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("altro.c4g.gen.name")}</span>
+              <span className="label">{t("c4Guide.gen.name")}</span>
               <input
                 className="field"
                 value={genName}
                 onChange={(e) => setGenName(e.target.value)}
-                placeholder={t("altro.c4g.gen.namePh")}
+                placeholder={t("c4Guide.gen.namePh")}
               />
             </label>
             <div className="flex flex-col gap-2">
               <button className="btn btn-primary self-start" disabled={generate.isPending}>
-                {t("altro.c4g.gen.submit")}
+                {t("c4Guide.gen.submit")}
               </button>
               <ErrorNote error={generate.error} />
             </div>
@@ -223,21 +223,21 @@ export function DiagramsPage() {
             }}
           >
             <h2 id="diag-mano" className="m-0 text-[15px] font-bold">
-              {t("altro.c4g.hand.title")}
+              {t("c4Guide.hand.title")}
             </h2>
-            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.regia.freeHelp")}</p>
+            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("ea.diagramModes.freeHelp")}</p>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("altro.c4g.hand.name")}</span>
+              <span className="label">{t("c4Guide.hand.name")}</span>
               <input
                 className="field"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t("altro.c4g.hand.namePh")}
+                placeholder={t("c4Guide.hand.namePh")}
               />
             </label>
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("altro.c4g.hand.kind")}</span>
+              <span className="label">{t("c4Guide.hand.kind")}</span>
               <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
                 {Object.entries(KINDS)
                   .filter(([k]) => !C4_LEVEL[k])
@@ -250,7 +250,7 @@ export function DiagramsPage() {
             </label>
             <div className="flex flex-col gap-2">
               <button className="btn btn-primary self-start" disabled={create.isPending}>
-                {t("altro.c4g.hand.submit")}
+                {t("c4Guide.hand.submit")}
               </button>
               <ErrorNote error={create.error} />
             </div>
@@ -262,16 +262,16 @@ export function DiagramsPage() {
         <thead>
           <tr className="label h-9 text-left">
             <th scope="col" className="border-b-2 border-rule pr-3">
-              {t("altro.ea.diag.colDiagram")}
+              {t("ea.diagrams.colDiagram")}
             </th>
             <th scope="col" className="border-b-2 border-rule px-3">
-              {t("altro.ea.diag.kind")}
+              {t("ea.diagrams.kind")}
             </th>
             <th scope="col" className="border-b-2 border-rule px-3 text-right">
-              {t("altro.ea.diag.colItems")}
+              {t("ea.diagrams.colItems")}
             </th>
             <th scope="col" className="border-b-2 border-rule pl-3">
-              {t("altro.ea.diag.colUpdated")}
+              {t("ea.diagrams.colUpdated")}
             </th>
           </tr>
         </thead>
@@ -288,13 +288,13 @@ export function DiagramsPage() {
                 </Link>
                 {d.description && <span className="block text-[12px] text-muted">{short(d.description, 120)}</span>}
               </td>
-              <td data-l={t("altro.ea.diag.kind")} className="px-3 py-2 text-[12.5px]">
+              <td data-l={t("ea.diagrams.kind")} className="px-3 py-2 text-[12.5px]">
                 {KINDS[d.kind] ?? d.kind}
               </td>
-              <td data-l={t("altro.ea.diag.colItems")} className="px-3 py-2 md:text-right font-mono text-[12px]">
-                {d.layout.c4 ? t("altro.ea.diag.fromData") : d.node_count}
+              <td data-l={t("ea.diagrams.colItems")} className="px-3 py-2 md:text-right font-mono text-[12px]">
+                {d.layout.c4 ? t("ea.diagrams.fromData") : d.node_count}
               </td>
-              <td data-l={t("altro.ea.diag.colUpdated")} className="py-2 pl-3 text-[12.5px] text-muted">
+              <td data-l={t("ea.diagrams.colUpdated")} className="py-2 pl-3 text-[12.5px] text-muted">
                 {ago(d.updated_at)}
                 {d.updated_by && ` · ${d.updated_by}`}
               </td>
@@ -303,7 +303,7 @@ export function DiagramsPage() {
           {list.data?.items.length === 0 && (
             <tr>
               <td colSpan={4} className="py-8 text-muted">
-                {t("altro.ea.diag.empty")}
+                {t("ea.diagrams.empty")}
               </td>
             </tr>
           )}
@@ -324,7 +324,7 @@ export function DiagramPage({ id }: { id: string }) {
   // gen riparte l'editor dai dati del server (dopo un conflitto di versione).
   const [gen, setGen] = useState(0);
   return (
-    <EaPage active="diagrammi" title={d.data?.name ?? t("altro.ea.diag.single")} wide>
+    <EaPage active="diagrammi" title={d.data?.name ?? t("ea.diagrams.single")} wide>
       <ErrorNote error={d.error} />
       {d.data?.c4 && (
         <C4Editor
@@ -516,7 +516,7 @@ export function DiagramEditor({
       ref={vp.svgRef}
       className="block h-full w-full touch-none select-none bg-bg font-sans"
       role="img"
-      aria-label={t("altro.ea.diag.ariaDiagram", { name: draft.name, count: shownNodes.length })}
+      aria-label={t("ea.diagrams.ariaDiagram", { name: draft.name, count: shownNodes.length })}
       {...vp.bind}
     >
       <g ref={vp.gRef}>
@@ -531,7 +531,7 @@ export function DiagramEditor({
           const ex = b.x - (dx / len) * (NODE_R + 6);
           const ey = b.y - (dy / len) * (NODE_R + 6);
           const hot = selected === e.source || selected === e.target;
-          const label = e.type === "_parent" ? t("altro.ea.diag.partOf") : (et?.outward_name ?? e.type);
+          const label = e.type === "_parent" ? t("ea.diagrams.partOf") : (et?.outward_name ?? e.type);
           return (
             <g key={e.id}>
               <line
@@ -614,14 +614,14 @@ export function DiagramEditor({
                     dn.group ||
                       t(
                         dn.shape === "actor"
-                          ? "altro.regia.role"
+                          ? "ea.proposal.role"
                           : dn.shape === "service"
-                            ? "altro.regia.service"
+                            ? "ea.proposal.service"
                             : dn.shape === "process"
-                              ? "altro.regia.process"
+                              ? "ea.proposal.process"
                               : dn.shape === "database"
-                                ? "altro.regia.db"
-                                : "altro.regia.app",
+                                ? "ea.diagramModes.db"
+                                : "ea.proposal.app",
                       ),
                     21,
                   )}
@@ -648,7 +648,7 @@ export function DiagramEditor({
                 textAnchor="middle"
                 className={`text-[12px] ${n ? "fill-fg" : "fill-danger"} ${isSel ? "font-bold" : "font-medium"}`}
               >
-                {n ? short(n.name, 30) : t("altro.ea.diag.gone")}
+                {n ? short(n.name, 30) : t("ea.diagrams.gone")}
               </text>
               {n && (
                 <text y={NODE_R + 28} textAnchor="middle" className="fill-muted text-[10px]">
@@ -677,10 +677,10 @@ export function DiagramEditor({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
           <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
-            {t("altro.ea.diag.all")}
+            {t("ea.diagrams.all")}
           </Link>
           <label className="flex items-center gap-1.5 text-[12.5px]">
-            <span className="text-muted">{t("altro.ea.diag.color")}</span>
+            <span className="text-muted">{t("ea.diagrams.color")}</span>
             <Select
               className="field w-auto py-0.5"
               value={colorMode}
@@ -694,18 +694,18 @@ export function DiagramEditor({
             </Select>
           </label>
           <span className="ml-auto flex flex-wrap gap-1.5">
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
+            <button className="btn px-2.5 py-1" aria-label={t("ea.diagrams.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
             <button
               className="btn px-2.5 py-1"
-              aria-label={t("altro.ea.diag.zoomOut")}
+              aria-label={t("ea.diagrams.zoomOut")}
               onClick={() => vp.zoomAt(1 / 1.3)}
             >
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(extent(pos, draft.layout.notes), 1.2)}>
-              {t("altro.ea.diag.fit")}
+              {t("ea.diagrams.fit")}
             </button>
             <button
               className="btn px-2.5 py-1"
@@ -733,7 +733,7 @@ export function DiagramEditor({
                 disabled={!dirty || save.isPending || action.isPending}
                 onClick={() => save.mutate(draft)}
               >
-                {dirty ? t("altro.ea.diag.save") : t("altro.ea.diag.saved")}
+                {dirty ? t("ea.diagrams.save") : t("ea.diagrams.saved")}
               </button>
             )}
           </span>
@@ -741,11 +741,11 @@ export function DiagramEditor({
         {conflict && (
           <p className="m-0 px-4 pb-2 text-[12.5px] text-danger md:px-7">
             <Trans
-              k="altro.ea.diag.conflict"
+              k="ea.diagrams.conflict"
               slots={{
                 reload: (
                   <button className="underline" onClick={onReload}>
-                    {t("altro.ea.diag.reload")}
+                    {t("ea.diagrams.reload")}
                   </button>
                 ),
               }}
@@ -754,7 +754,7 @@ export function DiagramEditor({
         )}
         {!conflict && <ErrorNote error={save.error} />}
         <div className="px-4 pb-2 md:px-7">
-          <div role="group" aria-label={t("altro.regia.modes")} className="flex flex-wrap gap-1">
+          <div role="group" aria-label={t("ea.diagramModes.modes")} className="flex flex-wrap gap-1">
             {(["catalog", "draft", "compare"] as const).map((m) => (
               <button
                 key={m}
@@ -766,7 +766,11 @@ export function DiagramEditor({
                 }}
               >
                 {t(
-                  m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare",
+                  m === "catalog"
+                    ? "ea.diagramModes.catalog"
+                    : m === "draft"
+                      ? "ea.diagramModes.draft"
+                      : "ea.diagramModes.compare",
                 )}
               </button>
             ))}
@@ -774,10 +778,10 @@ export function DiagramEditor({
           <p className="mb-0 mt-1 text-[13px] text-muted">
             {t(
               mode === "catalog"
-                ? "altro.regia.liveExplain"
+                ? "ea.diagramModes.liveExplain"
                 : mode === "draft"
-                  ? "altro.regia.designExplain"
-                  : "altro.regia.compareExplain",
+                  ? "ea.diagramModes.designExplain"
+                  : "ea.diagramModes.compareExplain",
             )}
           </p>
         </div>
@@ -797,21 +801,21 @@ export function DiagramEditor({
         {shownNodes.length === 0 && (
           <p className="m-0 px-4 py-2 text-muted md:px-7">
             {mode === "catalog"
-              ? t("altro.regia.noSaved")
+              ? t("ea.diagramModes.noSaved")
               : canWrite
-                ? t("altro.regia.emptyManual")
-                : t("altro.ea.diag.emptyDiagramNoPerm")}
+                ? t("ea.diagramModes.emptyManual")
+                : t("ea.diagrams.emptyDiagramNoPerm")}
           </p>
         )}
         {(missing > 0 || diagram.missing > 0) && (
           <p className="m-0 px-4 py-2 text-[12.5px] text-flag md:px-7">
-            {t("altro.ea.diag.missing", { count: Math.max(missing, diagram.missing) })}
+            {t("ea.diagrams.missing", { count: Math.max(missing, diagram.missing) })}
           </p>
         )}
       </div>
       <aside
         className="flex w-full min-w-0 shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5 lg:max-h-[calc(100vh-160px)] lg:overflow-y-auto"
-        aria-label={t("altro.ea.diag.panel")}
+        aria-label={t("ea.diagrams.panel")}
       >
         <Proposal
           layout={draft.layout}
@@ -828,9 +832,9 @@ export function DiagramEditor({
         <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty || save.isPending} />
         {canWrite && mode !== "compare" ? (
           <>
-            <SectionTitle>{t("altro.ea.diag.single")}</SectionTitle>
+            <SectionTitle>{t("ea.diagrams.single")}</SectionTitle>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.diag.name")}</span>
+              <span className="label">{t("ea.diagrams.name")}</span>
               <input
                 className="field"
                 value={draft.name}
@@ -841,7 +845,7 @@ export function DiagramEditor({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.diag.kind")}</span>
+              <span className="label">{t("ea.diagrams.kind")}</span>
               <Select
                 className="field"
                 value={draft.kind}
@@ -858,7 +862,7 @@ export function DiagramEditor({
               </Select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.diag.description")}</span>
+              <span className="label">{t("ea.diagrams.description")}</span>
               <textarea
                 className="field min-h-16"
                 value={draft.description}
@@ -884,7 +888,7 @@ export function DiagramEditor({
               }}
             >
               <label className="label" htmlFor="ea-aggiungi">
-                {t("altro.ea.diag.addItem")}
+                {t("ea.diagrams.addItem")}
               </label>
               <div className="flex gap-2">
                 <input
@@ -893,9 +897,9 @@ export function DiagramEditor({
                   list="ea-diag-nodi"
                   value={adding}
                   onChange={(e) => setAdding(e.target.value)}
-                  placeholder={t("altro.ea.diag.addPlaceholder")}
+                  placeholder={t("ea.diagrams.addPlaceholder")}
                 />
-                <button className="btn">{t("altro.ea.diag.add")}</button>
+                <button className="btn">{t("ea.diagrams.add")}</button>
               </div>
               <datalist id="ea-diag-nodi">
                 {(graph.data?.nodes ?? [])
@@ -918,27 +922,27 @@ export function DiagramEditor({
                     ...l,
                     notes: [
                       ...l.notes,
-                      { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("altro.ea.diag.defaultNote") },
+                      { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("ea.diagrams.defaultNote") },
                     ],
                   }));
                   setSelected(`nota:${id}`);
                 }}
               >
-                {t("altro.ea.diag.addNote")}
+                {t("ea.diagrams.addNote")}
               </button>
               <button className="btn" disabled={draft.layout.nodes.length < 2} onClick={autoLayout}>
-                {t("altro.ea.diag.autoLayout")}
+                {t("ea.diagrams.autoLayout")}
               </button>
             </div>
             <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-              <legend className="label mb-1">{t("altro.ea.diag.linksToShow")}</legend>
+              <legend className="label mb-1">{t("ea.diagrams.linksToShow")}</legend>
               <label className="flex items-center gap-2 text-[12.5px]">
                 <input
                   type="checkbox"
                   checked={shownTypes.length === 0}
                   onChange={(e) => update((l) => ({ ...l, edge_types: e.target.checked ? [] : [...edgeTypes.keys()] }))}
                 />
-                {t("altro.ea.diag.allLinks")}
+                {t("ea.diagrams.allLinks")}
               </label>
               {[...edgeTypes.values()].map((et) => (
                 <label key={et.key} className="flex items-center gap-2 text-[12.5px]">
@@ -958,10 +962,10 @@ export function DiagramEditor({
           </>
         ) : (
           <>
-            <SectionTitle>{t("altro.ea.diag.single")}</SectionTitle>
+            <SectionTitle>{t("ea.diagrams.single")}</SectionTitle>
             {diagram.description && <Markdown text={diagram.description} />}
             <p className="m-0 text-[12.5px] text-muted">
-              {t("altro.ea.diag.summary", {
+              {t("ea.diagrams.summary", {
                 kind: KINDS[diagram.kind] ?? diagram.kind,
                 count: diagram.layout.nodes.length,
                 when: ago(diagram.updated_at),
@@ -985,12 +989,12 @@ export function DiagramEditor({
             </p>
             <span className="flex flex-wrap gap-2">
               <Link to="/architettura/mappa" search={{ nodo: selNode.key }} className="btn no-underline">
-                {t("altro.ea.diag.onMap")}
+                {t("ea.diagrams.onMap")}
               </Link>
               {canWrite && (
                 <>
                   <button className="btn" onClick={() => addNeighbors(selNode.id)}>
-                    {t("altro.ea.diag.addNeighbors")}
+                    {t("ea.diagrams.addNeighbors")}
                   </button>
                   <button
                     className="btn btn-danger"
@@ -999,7 +1003,7 @@ export function DiagramEditor({
                       setSelected(null);
                     }}
                   >
-                    {t("altro.ea.diag.remove")}
+                    {t("ea.diagrams.remove")}
                   </button>
                 </>
               )}
@@ -1014,13 +1018,13 @@ export function DiagramEditor({
               setSelected(null);
             }}
           >
-            {t("altro.ea.diag.removeMissing")}
+            {t("ea.diagrams.removeMissing")}
           </button>
         )}
         {selNote && canWrite && (
           <section className="flex flex-col gap-2 border-t-2 border-rule pt-3">
             <label className="flex flex-col gap-1">
-              <span className="label">{t("altro.ea.diag.noteText")}</span>
+              <span className="label">{t("ea.diagrams.noteText")}</span>
               <textarea
                 className="field min-h-20"
                 value={selNote.text}
@@ -1039,7 +1043,7 @@ export function DiagramEditor({
                 setSelected(null);
               }}
             >
-              {t("altro.ea.diag.deleteNote")}
+              {t("ea.diagrams.deleteNote")}
             </button>
           </section>
         )}
@@ -1048,9 +1052,9 @@ export function DiagramEditor({
             <button
               className="btn btn-danger self-start"
               disabled={remove.isPending}
-              onClick={() => confirm(t("altro.ea.diag.confirmDelete", { name: diagram.name })) && remove.mutate()}
+              onClick={() => confirm(t("ea.diagrams.confirmDelete", { name: diagram.name })) && remove.mutate()}
             >
-              {t("altro.ea.diag.delete")}
+              {t("ea.diagrams.delete")}
             </button>
             <ErrorNote error={remove.error} />
           </div>

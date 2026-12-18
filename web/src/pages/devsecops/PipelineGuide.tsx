@@ -27,14 +27,14 @@ function AppChoice({ value, choose }: { value: string; choose: (id: string) => v
   const t = useT();
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span>{t("adozione.app")}</span>
+      <span>{t("adoption.app")}</span>
       <EntitySelect
         kind="application"
-        aria-label={t("adozione.app")}
+        aria-label={t("adoption.app")}
         className="field"
         value={value}
         onChange={choose}
-        noneLabel={t("adozione.later")}
+        noneLabel={t("adoption.later")}
       />
     </div>
   );
@@ -69,23 +69,23 @@ export function UnmappedServices() {
   return (
     <section className="flex flex-col gap-3 border border-hair p-4" data-testid="pipeline-unmapped">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>{t("adozione.queue", { count: pending.length })}</strong>
+        <strong>{t("adoption.queue", { count: pending.length })}</strong>
         <Link to="/configurazione/collegamenti" className="btn no-underline">
-          {t("adozione.titleGuide")}
+          {t("adoption.titleGuide")}
         </Link>
       </div>
       <ErrorNote error={signals.error} />
       {map.isSuccess && (
         <span className="text-ok" role="status">
-          {t("adozione.mapped")}
+          {t("adoption.mapped")}
         </span>
       )}
       {pending.length > 0 && (
         <>
-          <span className="text-muted">{t("adozione.queueOwner")}</span>
+          <span className="text-muted">{t("adoption.queueOwner")}</span>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-0 flex-col gap-1">
-              {t("adozione.service")}
+              {t("adoption.service")}
               <Select
                 className="field"
                 value={service}
@@ -97,10 +97,10 @@ export function UnmappedServices() {
                   assign.reset();
                 }}
               >
-                <option value="">{t("adozione.pickService")}</option>
+                <option value="">{t("adoption.pickService")}</option>
                 {pending.map((s) => (
                   <option key={s.service_id} value={s.service_id}>
-                    {s.service} · {s.intake_owner || t("adozione.noOwner")}
+                    {s.service} · {s.intake_owner || t("adoption.noOwner")}
                   </option>
                 ))}
               </Select>
@@ -114,27 +114,27 @@ export function UnmappedServices() {
                   disabled={!app || map.isPending}
                   onClick={() => map.mutate()}
                 >
-                  {t("adozione.map")}
+                  {t("adoption.map")}
                 </button>
               </>
             )}
           </div>
           {selected && (
             <span>
-              {t("adozione.dates", { first: dateText(selected.first_seen_at), last: dateText(selected.last_seen_at) })}
+              {t("adoption.dates", { first: dateText(selected.first_seen_at), last: dateText(selected.last_seen_at) })}
             </span>
           )}
           {selected && canMap && (
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex min-w-0 flex-col gap-1">
-                <span>{t("adozione.owner")}</span>
+                <span>{t("adoption.owner")}</span>
                 <EntitySelect
                   kind="member"
-                  aria-label={t("adozione.owner")}
+                  aria-label={t("adoption.owner")}
                   className="field"
                   value={owner}
                   onChange={setOwner}
-                  noneLabel={t("adozione.noOwner")}
+                  noneLabel={t("adoption.noOwner")}
                 />
               </div>
               <button
@@ -143,10 +143,10 @@ export function UnmappedServices() {
                 disabled={assign.isPending || map.isPending || owner === (selected.intake_owner_id ?? "")}
                 onClick={() => assign.mutate()}
               >
-                {t("adozione.assign")}
+                {t("adoption.assign")}
               </button>
               {assign.isSuccess && owner === (selected.intake_owner_id ?? "") && (
-                <span role="status">{t("adozione.assigned")}</span>
+                <span role="status">{t("adoption.assigned")}</span>
               )}
             </div>
           )}
@@ -180,7 +180,7 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
   const last = checks.data?.items ?? [];
   const prep = useQuery({ queryKey: ["vuln-prepare", ""], queryFn: () => prepareApi.view() });
   const exampleName = github ? ".github/workflows/regia.yml" : "regia.sh";
-  const request = [t("adozione.request"), repo.trim(), services.join(", "), app, environment, version, location.origin]
+  const request = [t("adoption.request"), repo.trim(), services.join(", "), app, environment, version, location.origin]
     .filter(Boolean)
     .join(" · ");
   async function copy(value: string) {
@@ -196,25 +196,25 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
     <section data-testid="pipeline-guide" className="flex min-w-0 flex-col gap-3 border border-hair p-4">
       <ol className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
         <li className="border-l-2 border-rule pl-3">
-          <strong>{t("presidio.firstSend")}</strong>
-          <div>{t("presidio.send")}</div>
+          <strong>{t("oversight.firstSend")}</strong>
+          <div>{t("oversight.send")}</div>
         </li>
         <li className="border-l-2 border-rule pl-3">
-          <strong>{t("presidio.second")}</strong>
-          <div>{t("presidio.verify")}</div>
+          <strong>{t("oversight.second")}</strong>
+          <div>{t("oversight.verify")}</div>
         </li>
         {featureOn(me, "operations") && (
           <li className="border-l-2 border-rule pl-3">
-            <strong>{t("presidio.third")}</strong>
-            <div>{t("presidio.enable")}</div>
+            <strong>{t("oversight.third")}</strong>
+            <div>{t("oversight.enable")}</div>
           </li>
         )}
       </ol>
-      <h2 className="m-0 text-xl">{t("adozione.titleGuide")}</h2>
-      <p className="m-0 text-muted">{t("adozione.levels")}</p>
+      <h2 className="m-0 text-xl">{t("adoption.titleGuide")}</h2>
+      <p className="m-0 text-muted">{t("adoption.levels")}</p>
       <div className="grid min-w-0 gap-3 md:grid-cols-3">
         <label className="flex min-w-0 flex-col gap-1">
-          {t("adozione.repo")}
+          {t("adoption.repo")}
           <input
             className="field"
             value={repo}
@@ -224,66 +224,66 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          {t("adozione.names")}
+          {t("adoption.names")}
           <input
             className="field"
             value={names}
             onChange={(e) => setNames(e.target.value)}
-            placeholder={t("adozione.placeholder")}
+            placeholder={t("adoption.placeholder")}
             autoComplete="off"
           />
         </label>
         <AppChoice value={app} choose={setApp} />
       </div>
       <details>
-        <summary className="cursor-pointer text-accent">{t("adozione.target")}</summary>
+        <summary className="cursor-pointer text-accent">{t("adoption.target")}</summary>
         <div className="mt-2 grid min-w-0 gap-3 md:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1">
-            {t("adozione.env")}
+            {t("adoption.env")}
             <input
               className="field"
-              placeholder={t("adozione.prod")}
+              placeholder={t("adoption.prod")}
               value={environment}
               onChange={(e) => setEnvironment(e.target.value)}
             />
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            {t("adozione.version")}
+            {t("adoption.version")}
             <input className="field" placeholder="1.0.0" value={version} onChange={(e) => setVersion(e.target.value)} />
           </label>
         </div>
-        <p className="mb-0 mt-2 text-muted">{t("adozione.targetHint")}</p>
+        <p className="mb-0 mt-2 text-muted">{t("adoption.targetHint")}</p>
       </details>
-      {!example && <span className={repo && names ? "text-flag" : "text-muted"}>{t("adozione.formHint")}</span>}
+      {!example && <span className={repo && names ? "text-flag" : "text-muted"}>{t("adoption.formHint")}</span>}
       {example && (
         <>
-          <strong>{t("adozione.identity")}</strong>
+          <strong>{t("adoption.identity")}</strong>
           <p className="m-0">
-            {t("adozione.credentials")} <code>{location.origin}</code>
+            {t("adoption.credentials")} <code>{location.origin}</code>
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn" onClick={() => void copy(request)}>
-              {t("adozione.copyRequest")}
+              {t("adoption.copyRequest")}
             </button>
             <label className="flex flex-wrap items-center gap-2">
-              {t("adozione.example")}
+              {t("adoption.example")}
               <Select
                 className="field"
                 value={github ? "actions" : "cli"}
                 onChange={(e) => setGithub(e.target.value === "actions")}
               >
-                <option value="actions">{t("adozione.github")}</option>
-                <option value="cli">{t("adozione.cli")}</option>
+                <option value="actions">{t("adoption.github")}</option>
+                <option value="cli">{t("adoption.cli")}</option>
               </Select>
             </label>
           </div>
-          <span>{github ? t("adozione.runGH") : t("adozione.runCLI")}</span>
+          <span>{github ? t("adoption.runGH") : t("adoption.runCLI")}</span>
           <pre className="m-0 max-h-72 overflow-auto bg-sel p-3 text-[13px]" data-testid="pipeline-code">
             <code>{example}</code>
           </pre>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary" onClick={() => void copy(example)}>
-              {t("adozione.copy")}
+              {t("adoption.copy")}
             </button>
             <a
               download={github ? "regia.yml" : "regia.sh"}
@@ -293,16 +293,16 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
             </a>
             <span role="status">
               {copyError
-                ? t("adozione.copyError")
+                ? t("adoption.copyError")
                 : copied && [request, example].includes(copied)
-                  ? t("adozione.copied")
+                  ? t("adoption.copied")
                   : ""}
             </span>
           </div>
         </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>{t("adozione.proof")}</strong>
+        <strong>{t("adoption.proof")}</strong>
         <span className="basis-full text-muted [overflow-wrap:anywhere]">{t("proof.headers")}</span>
         <button
           type="button"
@@ -314,7 +314,7 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
             refresh();
           }}
         >
-          {t("adozione.refresh")}
+          {t("adoption.refresh")}
         </button>
       </div>
       <ErrorNote error={checks.error ?? prep.error} />
@@ -338,18 +338,18 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
             return (
               <div key={name} className="flex flex-wrap gap-x-5 gap-y-1 border-t border-hair pt-2 text-[13px]">
                 <b>{name}</b>
-                {conflict && <span className="text-flag">{t("adozione.conflict")}</span>}
+                {conflict && <span className="text-flag">{t("adoption.conflict")}</span>}
                 <span>
-                  {t("adozione.probe")} · {r ? dateText(r.checked_at) : t("adozione.waiting")}
+                  {t("adoption.probe")} · {r ? dateText(r.checked_at) : t("adoption.waiting")}
                 </span>
                 <span>
-                  {t("adozione.real")} · {dateText(real?.last_seen_at)}
+                  {t("adoption.real")} · {dateText(real?.last_seen_at)}
                 </span>
                 <span>
-                  {t("adozione.scan")} · {dateText(real?.scans.at)}
+                  {t("adoption.scan")} · {dateText(real?.scans.at)}
                 </span>
                 <span>
-                  {t("adozione.read")} · {connected === "done" ? t("adozione.ready") : t("adozione.unknown")}
+                  {t("adoption.read")} · {connected === "done" ? t("adoption.ready") : t("adoption.unknown")}
                 </span>
                 {real && version.trim() && (
                   <ArtifactEvidence
@@ -360,7 +360,7 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
                 )}
                 {featureOn(me, "operations") && (
                   <span>
-                    {t("adozione.automation")} · {actions === "done" ? t("adozione.ready") : t("adozione.unknown")}
+                    {t("adoption.automation")} · {actions === "done" ? t("adoption.ready") : t("adoption.unknown")}
                   </span>
                 )}
               </div>
@@ -371,9 +371,9 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
               {p.name} · {p.repository} · {dateText(p.checked_at)}
             </span>
           ))}
-      {example && <p className="m-0 text-muted">{t("adozione.checkError")}</p>}
-      <span className="text-muted">{t("adozione.next")}</span>
-      <Link to="/devsecops/vulnerabilita/prepara">{t("adozione.openQueue")}</Link>
+      {example && <p className="m-0 text-muted">{t("adoption.checkError")}</p>}
+      <span className="text-muted">{t("adoption.next")}</span>
+      <Link to="/devsecops/vulnerabilita/prepara">{t("adoption.openQueue")}</Link>
     </section>
   );
 }

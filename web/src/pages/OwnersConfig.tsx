@@ -32,11 +32,11 @@ export function ResponsabiliTab() {
   return (
     <div className="flex flex-col gap-5 px-4 pb-12 pt-5 md:px-7" data-testid="responsabili-pagina">
       <div className="flex max-w-3xl flex-col gap-2">
-        <h2 className="m-0 text-[18px] font-bold">{t("responsabili.title")}</h2>
-        <p className="m-0 text-muted">{t("responsabili.intro")}</p>
-        <p className="m-0 text-muted">{t("responsabili.intro2")}</p>
+        <h2 className="m-0 text-[18px] font-bold">{t("owners.title")}</h2>
+        <p className="m-0 text-muted">{t("owners.intro")}</p>
+        <p className="m-0 text-muted">{t("owners.intro2")}</p>
       </div>
-      <div role="group" aria-label={t("responsabili.title")} className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t("owners.title")} className="flex flex-wrap gap-2">
         {CONFIG_AREAS.map((a) => (
           <button
             key={a}
@@ -46,7 +46,7 @@ export function ResponsabiliTab() {
             onClick={() => setArea(a)}
             data-testid={`responsabili-area-${a}`}
           >
-            {t(`responsabili.area.${a}` as const)}
+            {t(`owners.area.${a}` as const)}
             {counts[a] ? <span className="ml-2 font-mono text-[11.5px] tabular">{counts[a]}</span> : null}
           </button>
         ))}
@@ -80,14 +80,14 @@ function AreaPanel({ area, owners }: { area: ConfigArea; owners: ConfigOwner[] }
     >
       <div className="flex flex-col gap-1 border-b-2 border-rule pb-1.5">
         <h3 id={`resp-${area}`} className="m-0 text-[16px] font-bold">
-          {t(`responsabili.area.${area}` as const)}
+          {t(`owners.area.${area}` as const)}
         </h3>
-        <span className="text-[12.5px] text-muted">{t(`responsabili.area.${area}.d` as const)}</span>
+        <span className="text-[12.5px] text-muted">{t(`owners.area.${area}.d` as const)}</span>
       </div>
       <ul className="m-0 flex list-none flex-col p-0" data-testid="responsabili-elenco">
         <OwnerGroup
-          title={t("responsabili.whole")}
-          hint={area === "approvals" ? t("ondata2.b.resp.tutta.approvals") : t("responsabili.wholeHelp")}
+          title={t("owners.whole")}
+          hint={area === "approvals" ? t("owners.config.tutta.approvals") : t("owners.wholeHelp")}
           owners={whole}
           onRemove={(id) => remove.mutate(id)}
           pending={remove.isPending}
@@ -105,7 +105,7 @@ function AreaPanel({ area, owners }: { area: ConfigArea; owners: ConfigOwner[] }
       </ul>
       {owners.length === 0 && (
         <p className="m-0 text-muted" role="status">
-          {t("responsabili.empty")}
+          {t("owners.empty")}
         </p>
       )}
       <MutError errors={[remove.error]} />
@@ -137,7 +137,7 @@ function OwnerGroup({
         <span className="font-semibold">{title}</span>
         {kind && (
           <span className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted">
-            {t(`responsabili.kind.${kind}` as const)}
+            {t(`owners.kind.${kind}` as const)}
           </span>
         )}
       </div>
@@ -151,15 +151,15 @@ function OwnerGroup({
           >
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {ownerText(t, o)}
-              {o.implicit && <span className="ml-2 text-[12px] text-muted">{t("responsabili.implicit")}</span>}
+              {o.implicit && <span className="ml-2 text-[12px] text-muted">{t("owners.implicit")}</span>}
             </span>
             {!o.implicit && (
               <ConfirmButton
-                label={t("responsabili.remove")}
-                confirm={t("responsabili.removeConfirm")}
+                label={t("owners.remove")}
+                confirm={t("owners.removeConfirm")}
                 danger
                 pending={pending}
-                title={t("responsabili.remove.aria", { name: o.group ?? o.member ?? "", what: title })}
+                title={t("owners.remove.aria", { name: o.group ?? o.member ?? "", what: title })}
                 onConfirm={() => onRemove(o.id)}
               />
             )}
@@ -186,10 +186,10 @@ function WholeAreaNote({ area, names }: { area: ConfigArea; names: string[] }) {
       data-testid="responsabili-tutta-area"
     >
       <span className="font-semibold">
-        {area === "approvals" ? t("ondata2.b.resp.tutta.approvals") : t("ondata2.b.resp.tutta.generico")}
+        {area === "approvals" ? t("owners.config.tutta.approvals") : t("owners.config.tutta.generico")}
       </span>
-      {names.length > 0 && <span className="text-muted">{t("ondata2.b.resp.tutta.oggi", { list })}</span>}
-      <span>{t("ondata2.b.resp.tutta.suggerimento")}</span>
+      {names.length > 0 && <span className="text-muted">{t("owners.config.tutta.oggi", { list })}</span>}
+      <span>{t("owners.config.tutta.suggerimento")}</span>
     </p>
   );
 }
@@ -230,22 +230,22 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
   return (
     <form
       className="flex flex-col gap-3 border border-hair p-3"
-      aria-label={t("responsabili.add.title")}
+      aria-label={t("owners.add.title")}
       data-testid="responsabili-aggiungi"
       onSubmit={(e) => {
         e.preventDefault();
         if (ready) add.mutate();
       }}
     >
-      <h4 className="m-0 text-[14px] font-bold">{t("responsabili.add.title")}</h4>
+      <h4 className="m-0 text-[14px] font-bold">{t("owners.add.title")}</h4>
       {kinds.length > 0 && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="label p-0">{t("responsabili.add.what")}</legend>
+          <legend className="label p-0">{t("owners.add.what")}</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {(["whole", "object"] as const).map((s) => (
               <label key={s} className="flex min-h-11 items-center gap-2 md:min-h-0">
                 <input type="radio" name={`resp-scope-${area}`} checked={scope === s} onChange={() => setScope(s)} />
-                {s === "whole" ? t("responsabili.add.whatWhole") : t("responsabili.add.whatObject")}
+                {s === "whole" ? t("owners.add.whatWhole") : t("owners.add.whatObject")}
               </label>
             ))}
           </div>
@@ -258,35 +258,35 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
         <div className="flex flex-col gap-2 md:flex-row">
           {kinds.length > 1 && (
             <label className="flex flex-col gap-1 md:w-56">
-              <span className="label">{t("responsabili.add.kind")}</span>
+              <span className="label">{t("owners.add.kind")}</span>
               <OptionSelect
-                aria-label={t("responsabili.add.kind")}
+                aria-label={t("owners.add.kind")}
                 value={kind}
                 onChange={(v) => {
                   setKind(v as ConfigKind);
                   setObj("");
                 }}
-                options={kinds.map((k) => ({ value: k, label: t(`responsabili.kind.${k}` as const) }))}
+                options={kinds.map((k) => ({ value: k, label: t(`owners.kind.${k}` as const) }))}
               />
             </label>
           )}
           <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="label">{t("responsabili.add.object")}</span>
+            <span className="label">{t("owners.add.object")}</span>
             <OptionSelect
-              aria-label={t("responsabili.add.object")}
+              aria-label={t("owners.add.object")}
               value={obj}
               onChange={setObj}
               options={options}
-              placeholder={t("responsabili.add.objectPlaceholder")}
+              placeholder={t("owners.add.objectPlaceholder")}
             />
             {objects.data && options.length === 0 && (
-              <span className="text-[12.5px] text-muted">{t("responsabili.add.noObjects")}</span>
+              <span className="text-[12.5px] text-muted">{t("owners.add.noObjects")}</span>
             )}
           </label>
         </div>
       )}
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label p-0">{t("responsabili.add.who")}</legend>
+        <legend className="label p-0">{t("owners.add.who")}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {(["group", "member"] as const).map((w) => (
             <label key={w} className="flex min-h-11 items-center gap-2 md:min-h-0">
@@ -299,7 +299,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
                   setTarget("");
                 }}
               />
-              {w === "group" ? t("responsabili.add.whoGroup") : t("responsabili.add.whoPerson")}
+              {w === "group" ? t("owners.add.whoGroup") : t("owners.add.whoPerson")}
             </label>
           ))}
         </div>
@@ -307,8 +307,8 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
           key={who}
           kind={who}
           className="field min-w-0 md:max-w-md"
-          aria-label={t(who === "member" ? "responsabili.add.member" : "responsabili.add.group")}
-          memory={`responsabili.${who}`}
+          aria-label={t(who === "member" ? "owners.add.member" : "owners.add.group")}
+          memory={`owners.${who}`}
           value={target}
           onChange={setTarget}
         />
@@ -316,7 +316,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
       <MutError errors={[add.error]} />
       <div>
         <button className="btn btn-primary touch-44" disabled={!ready || add.isPending}>
-          {t("responsabili.add.submit")}
+          {t("owners.add.submit")}
         </button>
       </div>
     </form>

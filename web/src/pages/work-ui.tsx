@@ -52,7 +52,7 @@ export function SpacePicker({
   const t = useT();
   return (
     <label className="flex items-center gap-2">
-      <span className="label text-muted">{t("lavoro.workui.team")}</span>
+      <span className="label text-muted">{t("work.workui.team")}</span>
       <Select className="field w-auto py-1.5" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
         {items.map((s) => (
           <option key={s.key} value={s.key}>
@@ -87,13 +87,13 @@ export function PriorityDot({ opt, label = false }: { opt?: Option; label?: bool
   return (
     <span
       className="inline-flex min-w-0 items-center gap-1 text-[11.5px]"
-      title={t("lavoro.workui.priorityTitle", { name: opt.name })}
+      title={t("work.workui.priorityTitle", { name: opt.name })}
     >
       <span className={`size-2 shrink-0 ${COLOR_DOT[opt.color] ?? "bg-hair"}`} aria-hidden="true" />
       {label ? (
         <span className="min-w-0 break-words">{opt.name}</span>
       ) : (
-        <span className="sr-only">{t("lavoro.workui.priority", { name: opt.name })}</span>
+        <span className="sr-only">{t("work.workui.priority", { name: opt.name })}</span>
       )}
     </span>
   );
@@ -106,7 +106,7 @@ export function Person({ name, size = 20 }: { name?: string; size?: number }) {
   return (
     <span
       title={name}
-      aria-label={t("lavoro.workui.assignedTo", { name })}
+      aria-label={t("work.workui.assignedTo", { name })}
       style={{ width: size, height: size, background: `var(--m-${personTint(name)})` }}
       className="inline-flex shrink-0 items-center justify-center rounded-full text-[9.5px] font-bold text-chip-ink"
     >
@@ -163,7 +163,7 @@ export function Dialog({
             className="touch-44 shrink-0 text-[12px] text-muted underline hover:text-fg"
             onClick={onClose}
           >
-            {t("lavoro.workui.close")}
+            {t("work.workui.close")}
           </button>
         </div>
         {children}
@@ -207,7 +207,7 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
         className={`grid gap-2 ${compact ? "grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}
       >
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.workui.time")}</span>
+          <span className="label text-muted">{t("work.workui.time")}</span>
           <input
             className="field font-mono"
             required
@@ -219,7 +219,7 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.workui.day")}</span>
+          <span className="label text-muted">{t("work.workui.day")}</span>
           <input
             className="field"
             type="date"
@@ -231,20 +231,20 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
         </label>
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.workui.noteOptional")}</span>
+        <span className="label text-muted">{t("work.workui.noteOptional")}</span>
         <input className="field" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <span id={`aiuto-ore-${refKey}`} className="text-[12px] text-muted">
-        {t("lavoro.workui.timeHelp")}
+        {t("work.workui.timeHelp")}
       </span>
       <ErrorNote error={log.error} />
       <span className="flex items-center gap-3">
         <button className="btn btn-primary" disabled={log.isPending || !duration.trim()}>
-          {log.isPending ? t("lavoro.workui.logging") : t("lavoro.workui.log")}
+          {log.isPending ? t("work.workui.logging") : t("work.workui.log")}
         </button>
         {log.isSuccess && (
           <span className="text-[12.5px] text-ok">
-            {t("lavoro.workui.logged", { time: fmtMinutes(log.data.time.entries[0]?.minutes ?? 0) })}
+            {t("work.workui.logged", { time: fmtMinutes(log.data.time.entries[0]?.minutes ?? 0) })}
           </span>
         )}
       </span>
@@ -296,7 +296,7 @@ export function MineChip({
         onChange(on ? rest || undefined : `${rest} ${MINE}`.trim());
       }}
     >
-      {t("lavoro.workui.mine")}
+      {t("work.workui.mine")}
     </button>
   );
 }
@@ -308,14 +308,14 @@ export function ReadOnlyBanner({ what, from, lead }: { what: string; from?: stri
   const who = from && from.length > 0 ? from.join(", ") : "";
   const help =
     lead && who
-      ? t("lavoro.workui.readOnlyLead", { who })
+      ? t("work.workui.readOnlyLead", { who })
       : who
-        ? t("lavoro.workui.readOnlyFrom", { who })
-        : t("lavoro.workui.readOnlyHelp");
+        ? t("work.workui.readOnlyFrom", { who })
+        : t("work.workui.readOnlyHelp");
   return (
     <p role="note" className="mx-4 mb-3 mt-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px] md:mx-7">
-      <span className="font-semibold">{lead ? t("lavoro.workui.readOnlyCards") : t("lavoro.workui.readOnly")}</span>{" "}
-      {what} {help}
+      <span className="font-semibold">{lead ? t("work.workui.readOnlyCards") : t("work.workui.readOnly")}</span> {what}{" "}
+      {help}
     </p>
   );
 }

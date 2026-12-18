@@ -21,7 +21,7 @@ export const isYourStep = (s: Step): boolean => s.can_decide && (!s.by_admin || 
 export const yourApproval = (detail: ElementDetail) =>
   detail.approvals.find((r) => r.status === "pending" && r.steps.some(isYourStep));
 
-const decisionLabel = (d: string) => lookup(`lavoro.elementsections.decision.${d}`) ?? d;
+const decisionLabel = (d: string) => lookup(`work.elementsections.decision.${d}`) ?? d;
 
 /** La richiesta aperta che tocca ad altri e che chi amministra può decidere d'ufficio, con il passo in attesa. */
 export function adminApproval(detail: ElementDetail) {
@@ -71,18 +71,18 @@ export function DecideStep({
     },
   });
   // Sul passo di altri il perché lo legge chi avrebbe deciso; su un passo proprio resta nella storia.
-  const why = step.by_admin ? t(step.not_you ? "separazione.byAdmin.why" : "separazione.byAdmin.reason") : undefined;
+  const why = step.by_admin ? t(step.not_you ? "separation.byAdmin.why" : "separation.byAdmin.reason") : undefined;
   const withConds = mode === "approved_with_conditions";
   return (
     <div data-decision className="flex flex-col gap-2">
       {step.on_behalf_of && (
         <p className="m-0 text-[12.5px] font-semibold text-flag">
-          {t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}
+          {t("substitutes.decide.onBehalf", { name: step.on_behalf_of })}
         </p>
       )}
       {step.by_admin && (
         <p className="m-0 max-w-2xl text-[12.5px] font-semibold text-flag" data-testid="passo-d-ufficio">
-          {t(step.not_you ? `separazione.byAdmin.${step.not_you}` : "separazione.byAdmin")}
+          {t(step.not_you ? `separation.byAdmin.${step.not_you}` : "separation.byAdmin")}
         </p>
       )}
       {!mode ? (
@@ -94,28 +94,28 @@ export function DecideStep({
               disabled={decide.isPending}
               onClick={() => (step.by_admin ? setMode("approved") : decide.mutate("approved"))}
             >
-              {t(step.by_admin ? "separazione.byAdmin.approve" : "lavoro.elementsections.approve")}
+              {t(step.by_admin ? "separation.byAdmin.approve" : "work.elementsections.approve")}
             </button>
             {conditions && (
               <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>
-                {t("lavoro.elementsections.withConditions")}
+                {t("work.elementsections.withConditions")}
               </button>
             )}
             <button className="btn touch-44" onClick={() => setMode("deferred")}>
-              {t("lavoro.elementsections.defer")}
+              {t("work.elementsections.defer")}
             </button>
             <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>
-              {t("lavoro.elementsections.reject")}
+              {t("work.elementsections.reject")}
             </button>
           </div>
           {outcome && (
             <p className="m-0 max-w-2xl text-[12px] text-muted">
               {t(
                 subject === "stage_gate"
-                  ? "aperti.b.rinvia.approvazione"
+                  ? "todo.postpone.approvazione"
                   : subject === "exception"
-                    ? "aperti.b.rinvia.deroga"
-                    : "aperti.b.rinvia.altro",
+                    ? "todo.postpone.deroga"
+                    : "todo.postpone.altro",
               )}
             </p>
           )}
@@ -133,7 +133,7 @@ export function DecideStep({
             <>
               <ConditionsInput value={conds} onChange={setConds} />
               <label className="flex flex-col gap-1">
-                <span className="label">{why ?? t("dafare.note.optional")}</span>
+                <span className="label">{why ?? t("todo.note.optional")}</span>
                 <textarea
                   className="field min-h-12"
                   required={step.by_admin}
@@ -144,7 +144,7 @@ export function DecideStep({
             </>
           ) : (
             <label className="flex flex-col gap-1">
-              <span className="label">{why ?? t("lavoro.elementsections.reason")}</span>
+              <span className="label">{why ?? t("work.elementsections.reason")}</span>
               <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
             </label>
           )}
@@ -153,10 +153,10 @@ export function DecideStep({
               className={`btn touch-44 ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
               disabled={decide.isPending || (withConds && !conds.some((c) => c.text.trim()))}
             >
-              {t("lavoro.elementsections.confirmDecision", { decision: decisionLabel(mode) })}
+              {t("work.elementsections.confirmDecision", { decision: decisionLabel(mode) })}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode(null)}>
-              {t("lavoro.elementsections.cancel")}
+              {t("work.elementsections.cancel")}
             </button>
           </div>
         </form>

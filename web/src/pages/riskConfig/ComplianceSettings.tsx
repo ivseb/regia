@@ -37,10 +37,10 @@ export function ComplianceSettings() {
   return (
     <section
       className="flex max-w-3xl flex-col gap-2"
-      aria-label={t("rischi.norme.conf.titolo")}
+      aria-label={t("risks.norme.conf.titolo")}
       data-testid="conformita-impostazioni"
     >
-      <SectionTitle>{t("rischi.norme.conf.titolo")}</SectionTitle>
+      <SectionTitle>{t("risks.norme.conf.titolo")}</SectionTitle>
       <form
         className="flex flex-wrap items-start gap-4"
         onSubmit={(e) => {
@@ -49,7 +49,7 @@ export function ComplianceSettings() {
         }}
       >
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{t("rischi.norme.conf.preavviso")}</span>
+          <span className="label">{t("risks.norme.conf.preavviso")}</span>
           <input
             className="field tabular"
             inputMode="numeric"
@@ -57,10 +57,10 @@ export function ComplianceSettings() {
             aria-invalid={!okNotice || undefined}
             onChange={(e) => setNotice(e.target.value)}
           />
-          <span className="text-[12px] text-muted">{t("rischi.norme.conf.preavvisoAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("risks.norme.conf.preavvisoAiuto")}</span>
         </label>
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{t("rischi.norme.conf.durata")}</span>
+          <span className="label">{t("risks.norme.conf.durata")}</span>
           <input
             className="field tabular"
             inputMode="numeric"
@@ -68,15 +68,15 @@ export function ComplianceSettings() {
             aria-invalid={!okValidity || undefined}
             onChange={(e) => setValidity(e.target.value)}
           />
-          <span className="text-[12px] text-muted">{t("rischi.norme.conf.durataAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("risks.norme.conf.durataAiuto")}</span>
         </label>
         <div className="flex basis-full items-center gap-3">
           <button className="btn btn-primary touch-44" disabled={!changed || save.isPending}>
-            {t("rischi.norme.salva")}
+            {t("risks.norme.salva")}
           </button>
           {save.isSuccess && !changed && (
             <span role="status" className="text-[13px] text-muted">
-              {t("rischi.norme.salvata")}
+              {t("risks.norme.salvata")}
             </span>
           )}
         </div>

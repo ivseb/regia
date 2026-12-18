@@ -66,7 +66,7 @@ export function PortalCatalogConfigForm({ embedded = false }: { embedded?: boole
   const [sel, setSel] = useState<string | null>(null);
   return (
     <>
-      {!embedded && <PageHeader path={t("configurazione.path.portale")} title={t("configurazione.portale.title")} />}
+      {!embedded && <PageHeader path={t("settings.path.portale")} title={t("settings.portale.title")} />}
       <div className="flex max-w-6xl flex-col gap-8 px-4 pb-12 md:px-7">
         <ErrorNote error={cfg.error} />
         {!cfg.data && !cfg.error && <Loading className="m-0 text-muted" />}
@@ -128,9 +128,9 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
   const whole = cfg.can_edit !== false;
   return (
     <>
-      <p className="m-0 max-w-2xl text-muted">{t("configurazione.portale.intro")}</p>
-      <section className="flex flex-col gap-2" aria-label={t("configurazione.portale.entries")}>
-        <SectionTitle>{t("configurazione.portale.entries")}</SectionTitle>
+      <p className="m-0 max-w-2xl text-muted">{t("settings.portale.intro")}</p>
+      <section className="flex flex-col gap-2" aria-label={t("settings.portale.entries")}>
+        <SectionTitle>{t("settings.portale.entries")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {cfg.entries.map((e, i) => (
             <li key={e.key} className="flex flex-wrap items-center gap-3 border-b border-hair py-3">
@@ -143,8 +143,8 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                 <span className="text-[12.5px] text-muted">
                   {typeName(e.type)}
                   {e.category && ` · ${e.category}`}
-                  {e.draft && ` · ${t("configurazione.portale.unpublished")}`}
-                  {!e.active && ` · ${t("configurazione.portale.inactive")}`}
+                  {e.draft && ` · ${t("settings.portale.unpublished")}`}
+                  {!e.active && ` · ${t("settings.portale.inactive")}`}
                 </span>
               </span>
               <label className="flex min-h-11 items-center gap-2">
@@ -153,17 +153,17 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                   className="size-5 accent-[var(--accent)]"
                   checked={e.active}
                   disabled={toggle.isPending || e.can_edit === false}
-                  aria-label={t("configurazione.portale.activeNamed", { name: e.label })}
+                  aria-label={t("settings.portale.activeNamed", { name: e.label })}
                   onChange={(x) => toggle.mutate({ key: e.key, active: x.target.checked })}
                 />
-                <span>{t("configurazione.portale.active")}</span>
+                <span>{t("settings.portale.active")}</span>
               </label>
               <span className="flex gap-1">
                 <button
                   type="button"
                   className="btn"
                   disabled={i === 0 || order.isPending || !whole}
-                  aria-label={t("configurazione.portale.moveUpNamed", { name: e.label })}
+                  aria-label={t("settings.portale.moveUpNamed", { name: e.label })}
                   onClick={() => move(i, -1)}
                 >
                   ↑
@@ -172,7 +172,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                   type="button"
                   className="btn"
                   disabled={i === cfg.entries.length - 1 || order.isPending || !whole}
-                  aria-label={t("configurazione.portale.moveDownNamed", { name: e.label })}
+                  aria-label={t("settings.portale.moveDownNamed", { name: e.label })}
                   onClick={() => move(i, 1)}
                 >
                   ↓
@@ -182,10 +182,10 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                 type="button"
                 className="btn"
                 disabled={e.can_edit === false}
-                aria-label={t("configurazione.portale.editNamed", { name: e.label })}
+                aria-label={t("settings.portale.editNamed", { name: e.label })}
                 onClick={() => onOpen(e.key)}
               >
-                {t("configurazione.portale.edit")}
+                {t("settings.portale.edit")}
               </button>
             </li>
           ))}
@@ -193,8 +193,8 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
         <ErrorNote error={toggle.error ?? order.error} />
       </section>
       {whole && (
-        <section className="flex flex-col gap-3" aria-label={t("configurazione.portale.addTitle")}>
-          <SectionTitle>{t("configurazione.portale.addTitle")}</SectionTitle>
+        <section className="flex flex-col gap-3" aria-label={t("settings.portale.addTitle")}>
+          <SectionTitle>{t("settings.portale.addTitle")}</SectionTitle>
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
@@ -203,11 +203,11 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
             }}
           >
             <label className="flex min-w-56 flex-1 flex-col gap-1">
-              <span className="label">{t("configurazione.portale.addName")}</span>
+              <span className="label">{t("settings.portale.addName")}</span>
               <input className="field" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="flex min-w-56 flex-col gap-1">
-              <span className="label">{t("configurazione.portale.addType")}</span>
+              <span className="label">{t("settings.portale.addType")}</span>
               <Select
                 className="field"
                 value={type || cfg.types[0]?.key || ""}
@@ -221,7 +221,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
               </Select>
             </label>
             <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>
-              {t("configurazione.portale.addButton")}
+              {t("settings.portale.addButton")}
             </button>
           </form>
           <ErrorNote error={create.error} />
@@ -292,16 +292,16 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
   const busy = saveDraft.isPending || publish.isPending || discard.isPending;
   const status =
     formDirty || metaDirty
-      ? t("configurazione.portale.dirty")
+      ? t("settings.portale.dirty")
       : entry.draft
-        ? t("configurazione.portale.draftSaved")
+        ? t("settings.portale.draftSaved")
         : justPublished
-          ? t("configurazione.portale.justPublished")
+          ? t("settings.portale.justPublished")
           : entry.published_at
             ? entry.published_by
-              ? t("configurazione.portale.liveBy", { when: fmtDateTime(entry.published_at), who: entry.published_by })
-              : t("configurazione.portale.liveSince", { when: fmtDateTime(entry.published_at) })
-            : t("configurazione.portale.live");
+              ? t("settings.portale.liveBy", { when: fmtDateTime(entry.published_at), who: entry.published_by })
+              : t("settings.portale.liveSince", { when: fmtDateTime(entry.published_at) })
+            : t("settings.portale.live");
 
   const debounced = useDebounced(form, 500);
   const preview = useQuery({
@@ -315,7 +315,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn" onClick={onBack}>
-          ← {t("configurazione.portale.back")}
+          ← {t("settings.portale.back")}
         </button>
         <h2 className="m-0 min-w-0 flex-1 basis-40 text-[20px] font-bold">{entry.label}</h2>
         <span
@@ -331,7 +331,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
           disabled={busy || (!formDirty && !metaDirty)}
           onClick={() => saveDraft.mutate()}
         >
-          {t("configurazione.portale.saveDraft")}
+          {t("settings.portale.saveDraft")}
         </button>
         <button
           type="button"
@@ -339,22 +339,22 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
           disabled={busy || (!formDirty && !entry.draft)}
           onClick={() => publish.mutate()}
         >
-          {t("configurazione.portale.publish")}
+          {t("settings.portale.publish")}
         </button>
         {entry.draft && !formDirty && (
           <button
             type="button"
             className="btn"
             disabled={busy}
-            onClick={() => window.confirm(t("configurazione.portale.confirmDiscard")) && discard.mutate()}
+            onClick={() => window.confirm(t("settings.portale.confirmDiscard")) && discard.mutate()}
           >
-            {t("configurazione.portale.discard")}
+            {t("settings.portale.discard")}
           </button>
         )}
       </div>
       <ErrorNote error={saveDraft.error ?? publish.error ?? discard.error} />
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.immediateNote")}</p>
-      <div role="tablist" aria-label={t("configurazione.portale.title")} className="flex gap-2 lg:hidden">
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.portale.immediateNote")}</p>
+      <div role="tablist" aria-label={t("settings.portale.title")} className="flex gap-2 lg:hidden">
         {(["edit", "preview"] as const).map((k) => (
           <button
             key={k}
@@ -364,7 +364,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
             className={`btn flex-1 justify-center ${tab === k ? "btn-primary" : ""}`}
             onClick={() => setTab(k)}
           >
-            {k === "edit" ? t("configurazione.portale.tabEdit") : t("configurazione.portale.tabPreview")}
+            {k === "edit" ? t("settings.portale.tabEdit") : t("settings.portale.tabPreview")}
           </button>
         ))}
       </div>
@@ -377,10 +377,10 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
         </div>
         <aside
           className={`min-w-0 ${tab === "preview" ? "block" : "hidden lg:block"}`}
-          aria-label={t("configurazione.portale.previewTitle")}
+          aria-label={t("settings.portale.previewTitle")}
         >
           <div className="flex flex-col gap-3 lg:sticky lg:top-4">
-            <SectionTitle>{t("configurazione.portale.previewTitle")}</SectionTitle>
+            <SectionTitle>{t("settings.portale.previewTitle")}</SectionTitle>
             <ErrorNote error={preview.error} />
             {preview.data && <PreviewPane data={preview.data} />}
           </div>
@@ -406,15 +406,15 @@ function MetaSection({
   const t = useT();
   const set = (k: keyof Meta, v: string | boolean) => setMeta({ ...meta, [k]: v } as Meta);
   return (
-    <section className="flex flex-col gap-4" aria-label={t("configurazione.portale.sectionEntry")}>
-      <SectionTitle>{t("configurazione.portale.sectionEntry")}</SectionTitle>
+    <section className="flex flex-col gap-4" aria-label={t("settings.portale.sectionEntry")}>
+      <SectionTitle>{t("settings.portale.sectionEntry")}</SectionTitle>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.portale.name")}</span>
+          <span className="label">{t("settings.portale.name")}</span>
           <input className="field" maxLength={80} value={meta.label} onChange={(e) => set("label", e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.portale.category")}</span>
+          <span className="label">{t("settings.portale.category")}</span>
           <input
             className="field"
             maxLength={60}
@@ -423,7 +423,7 @@ function MetaSection({
           />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">
-          <span className="label">{t("configurazione.portale.description")}</span>
+          <span className="label">{t("settings.portale.description")}</span>
           <input
             className="field"
             maxLength={400}
@@ -432,19 +432,19 @@ function MetaSection({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.portale.icon")}</span>
+          <span className="label">{t("settings.portale.icon")}</span>
           <Select className="field" value={meta.icon} onChange={(e) => set("icon", e.target.value)}>
             {ICONS.map((i) => (
               <option key={i} value={i}>
-                {t(`configurazione.portale.icon.${i}`)}
+                {t(`settings.portale.icon.${i}`)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.portale.visibleTo")}</span>
+          <span className="label">{t("settings.portale.visibleTo")}</span>
           <Select className="field" value={meta.group_id} onChange={(e) => set("group_id", e.target.value)}>
-            <option value="">{t("configurazione.portale.everyone")}</option>
+            <option value="">{t("settings.portale.everyone")}</option>
             {cfg.groups.map((g) => (
               <option key={g.key} value={g.key}>
                 {g.name}
@@ -455,7 +455,7 @@ function MetaSection({
       </div>
       <div className="grid grid-cols-1 gap-4">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.portale.intro2")}</span>
+          <span className="label">{t("settings.portale.intro2")}</span>
           <textarea
             className="field min-h-20"
             maxLength={1000}
@@ -465,7 +465,7 @@ function MetaSection({
         </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{t("configurazione.portale.titleLabel")}</span>
+            <span className="label">{t("settings.portale.titleLabel")}</span>
             <input
               className="field"
               maxLength={120}
@@ -474,7 +474,7 @@ function MetaSection({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("configurazione.portale.descLabel")}</span>
+            <span className="label">{t("settings.portale.descLabel")}</span>
             <input
               className="field"
               maxLength={120}
@@ -483,7 +483,7 @@ function MetaSection({
             />
           </label>
         </div>
-        <span className="text-[12.5px] text-muted">{t("configurazione.portale.defaultsHint")}</span>
+        <span className="text-[12.5px] text-muted">{t("settings.portale.defaultsHint")}</span>
       </div>
     </section>
   );
@@ -557,22 +557,22 @@ function StepsSection({
     setDrag(null);
   };
   return (
-    <section className="flex flex-col gap-4" aria-label={t("configurazione.portale.sectionSteps")}>
-      <SectionTitle>{t("configurazione.portale.sectionSteps")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.firstStepNote")}</p>
+    <section className="flex flex-col gap-4" aria-label={t("settings.portale.sectionSteps")}>
+      <SectionTitle>{t("settings.portale.sectionSteps")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.portale.firstStepNote")}</p>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         {form.steps.map((s, si) => (
           <li
             key={si}
             className="flex flex-col gap-3 border border-hair p-3"
-            aria-label={t("configurazione.portale.stepNum", { n: si + 1 })}
+            aria-label={t("settings.portale.stepNum", { n: si + 1 })}
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[12px] text-muted tabular">{si + 1}</span>
               <input
                 className="field min-w-0 flex-1 basis-40 font-semibold"
                 maxLength={80}
-                aria-label={t("configurazione.portale.stepTitleOf", { n: si + 1 })}
+                aria-label={t("settings.portale.stepTitleOf", { n: si + 1 })}
                 placeholder={stepTitle({ ...s, title: "" }, si)}
                 value={s.title ?? ""}
                 onChange={(e) => setStep(si, { title: e.target.value })}
@@ -581,7 +581,7 @@ function StepsSection({
                 type="button"
                 className="btn"
                 disabled={si === 0}
-                aria-label={t("configurazione.portale.stepUp", { n: si + 1 })}
+                aria-label={t("settings.portale.stepUp", { n: si + 1 })}
                 onClick={() => swapSteps(si, -1)}
               >
                 ↑
@@ -590,7 +590,7 @@ function StepsSection({
                 type="button"
                 className="btn"
                 disabled={si === form.steps.length - 1}
-                aria-label={t("configurazione.portale.stepDown", { n: si + 1 })}
+                aria-label={t("settings.portale.stepDown", { n: si + 1 })}
                 onClick={() => swapSteps(si, 1)}
               >
                 ↓
@@ -598,17 +598,17 @@ function StepsSection({
               <button
                 type="button"
                 className="btn btn-quiet"
-                aria-label={t("configurazione.portale.stepRemove", { n: si + 1 })}
+                aria-label={t("settings.portale.stepRemove", { n: si + 1 })}
                 onClick={() => setForm({ ...form, steps: form.steps.filter((_, i) => i !== si) })}
               >
-                {t("configurazione.portale.remove")}
+                {t("settings.portale.remove")}
               </button>
             </div>
             <textarea
               className="field min-h-14"
               maxLength={1000}
-              aria-label={t("configurazione.portale.stepIntroOf", { n: si + 1 })}
-              placeholder={t("configurazione.portale.stepIntro")}
+              aria-label={t("settings.portale.stepIntroOf", { n: si + 1 })}
+              placeholder={t("settings.portale.stepIntro")}
               value={s.intro ?? ""}
               onChange={(e) => setStep(si, { intro: e.target.value })}
             />
@@ -622,7 +622,7 @@ function StepsSection({
             >
               {s.fields.length === 0 && (
                 <li className="border border-dashed border-hair py-4 text-center text-[13px] text-muted">
-                  {t("configurazione.portale.noFields")}
+                  {t("settings.portale.noFields")}
                 </li>
               )}
               {s.fields.map((f, fi) => {
@@ -643,8 +643,8 @@ function StepsSection({
                       <span
                         draggable
                         role="img"
-                        aria-label={t("configurazione.portale.dragHandle")}
-                        title={t("configurazione.portale.dragHandle")}
+                        aria-label={t("settings.portale.dragHandle")}
+                        title={t("settings.portale.dragHandle")}
                         className="cursor-grab select-none px-1 text-[16px] leading-none text-muted"
                         onDragStart={(e) => {
                           e.dataTransfer.setData("text/plain", f.key);
@@ -659,7 +659,7 @@ function StepsSection({
                         {name}
                         {f.std && (
                           <span className="ml-2 text-[11.5px] font-normal text-muted">
-                            {t("configurazione.portale.stdBadge")}
+                            {t("settings.portale.stdBadge")}
                           </span>
                         )}
                       </span>
@@ -668,16 +668,16 @@ function StepsSection({
                           type="checkbox"
                           className="size-5 accent-[var(--accent)]"
                           checked={!!f.required}
-                          aria-label={t("configurazione.portale.requiredNamed", { name })}
+                          aria-label={t("settings.portale.requiredNamed", { name })}
                           onChange={(e) => setField(si, fi, { required: e.target.checked })}
                         />
-                        <span>{t("configurazione.portale.required")}</span>
+                        <span>{t("settings.portale.required")}</span>
                       </label>
                       <button
                         type="button"
                         className="btn"
                         disabled={!canUp(si, fi)}
-                        aria-label={t("configurazione.portale.fieldUp", { name })}
+                        aria-label={t("settings.portale.fieldUp", { name })}
                         onClick={() => arrow(si, fi, -1)}
                       >
                         ↑
@@ -686,7 +686,7 @@ function StepsSection({
                         type="button"
                         className="btn"
                         disabled={!canDown(si, fi)}
-                        aria-label={t("configurazione.portale.fieldDown", { name })}
+                        aria-label={t("settings.portale.fieldDown", { name })}
                         onClick={() => arrow(si, fi, 1)}
                       >
                         ↓
@@ -695,25 +695,25 @@ function StepsSection({
                         type="button"
                         className="btn"
                         aria-expanded={open === id}
-                        aria-label={t("configurazione.portale.detailsNamed", { name })}
+                        aria-label={t("settings.portale.detailsNamed", { name })}
                         onClick={() => setOpen(open === id ? null : id)}
                       >
-                        {t("configurazione.portale.details")}
+                        {t("settings.portale.details")}
                         {(f.label || f.help || f.visible_when) && <span aria-hidden="true">•</span>}
                       </button>
                       <button
                         type="button"
                         className="btn btn-quiet"
-                        aria-label={t("configurazione.portale.removeNamed", { name })}
+                        aria-label={t("settings.portale.removeNamed", { name })}
                         onClick={() => setStep(si, { fields: s.fields.filter((_, i) => i !== fi) })}
                       >
-                        {t("configurazione.portale.remove")}
+                        {t("settings.portale.remove")}
                       </button>
                     </div>
                     {open === id && (
                       <div className="flex flex-col gap-3 border-l-2 border-accent pl-3">
                         <label className="flex flex-col gap-1">
-                          <span className="label">{t("configurazione.portale.fieldLabel")}</span>
+                          <span className="label">{t("settings.portale.fieldLabel")}</span>
                           <input
                             className="field"
                             maxLength={120}
@@ -723,7 +723,7 @@ function StepsSection({
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="label">{t("configurazione.portale.fieldHelp")}</span>
+                          <span className="label">{t("settings.portale.fieldHelp")}</span>
                           <input
                             className="field"
                             maxLength={300}
@@ -735,23 +735,21 @@ function StepsSection({
                           value={f.visible_when ?? ""}
                           onChange={(v) => setField(si, fi, { visible_when: v })}
                           type={entry.type}
-                          label={t("configurazione.portale.visibleWhen")}
-                          empty={t("configurazione.portale.alwaysShown")}
-                          noun={t("configurazione.portale.noun")}
+                          label={t("settings.portale.visibleWhen")}
+                          empty={t("settings.portale.alwaysShown")}
+                          noun={t("settings.portale.noun")}
                           emptyNote={
                             f.std && f.key === "regulatory_deadline"
-                              ? t("configurazione.portale.deadlineOnlyThen")
+                              ? t("settings.portale.deadlineOnlyThen")
                               : undefined
                           }
                         />
                         {f.required && f.visible_when && (
-                          <p className="m-0 text-[12.5px] text-muted">
-                            {t("configurazione.portale.requiredOnlyWhenShown")}
-                          </p>
+                          <p className="m-0 text-[12.5px] text-muted">{t("settings.portale.requiredOnlyWhenShown")}</p>
                         )}
                         {f.std && f.key === "regulatory_deadline" && f.visible_when && (
                           <p className="m-0 text-[12.5px] text-muted">
-                            {t("configurazione.portale.deadlineOnlyIfMandatory")}
+                            {t("settings.portale.deadlineOnlyIfMandatory")}
                           </p>
                         )}
                       </div>
@@ -764,14 +762,14 @@ function StepsSection({
               {free.length > 0 ? (
                 <Select
                   className="field max-w-sm"
-                  aria-label={t("configurazione.portale.addFieldTo", { n: si + 1 })}
+                  aria-label={t("settings.portale.addFieldTo", { n: si + 1 })}
                   value=""
                   onChange={(e) => {
                     const x = free.find((y) => y.id === e.target.value);
                     if (x) setStep(si, { fields: [...s.fields, x.std ? { key: x.key, std: true } : { key: x.key }] });
                   }}
                 >
-                  <option value="">{t("configurazione.portale.addField")}</option>
+                  <option value="">{t("settings.portale.addField")}</option>
                   {free.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
@@ -780,7 +778,7 @@ function StepsSection({
                 </Select>
               ) : (
                 <p className="m-0 text-[12.5px] text-muted" data-testid="nessun-campo-libero">
-                  {t("configurazione.portale.noFreeFields", { type: typeName })}
+                  {t("settings.portale.noFreeFields", { type: typeName })}
                 </p>
               )}
               {creating === si ? (
@@ -806,12 +804,12 @@ function StepsSection({
                   }}
                   data-testid={`campo-nuovo-apri-${si}`}
                 >
-                  {t("configurazione.portale.newField")}
+                  {t("settings.portale.newField")}
                 </button>
               )}
               {created?.step === si && (
                 <p role="status" className="m-0 text-[12.5px] font-semibold text-ok" data-testid="campo-nuovo-esito">
-                  {t("configurazione.portale.newFieldDone", { name: created.name, n: si + 1, type: typeName })}
+                  {t("settings.portale.newFieldDone", { name: created.name, n: si + 1, type: typeName })}
                 </p>
               )}
             </div>
@@ -824,7 +822,7 @@ function StepsSection({
           className="btn self-start"
           onClick={() => setForm({ ...form, steps: [...form.steps, { title: "", fields: [] }] })}
         >
-          {t("configurazione.portale.addStep")}
+          {t("settings.portale.addStep")}
         </button>
       )}
     </section>
@@ -840,10 +838,10 @@ function SponsorSection({ form, setForm }: { form: EntryForm; setForm: (f: Entry
   const set = (m: SponsorMode, member_id = "") =>
     setForm({ ...form, sponsor: m ? { mode: m, ...(m === "member" ? { member_id } : {}) } : {} });
   return (
-    <section className="flex flex-col gap-3" aria-label={t("configurazione.portale.sponsor.title")}>
-      <SectionTitle>{t("configurazione.portale.sponsor.title")}</SectionTitle>
-      <p className="m-0 max-w-2xl text-[12.5px] text-muted">{t("configurazione.portale.sponsor.hint")}</p>
-      <div role="radiogroup" aria-label={t("configurazione.portale.sponsor.title")} className="flex flex-col gap-1">
+    <section className="flex flex-col gap-3" aria-label={t("settings.portale.sponsor.title")}>
+      <SectionTitle>{t("settings.portale.sponsor.title")}</SectionTitle>
+      <p className="m-0 max-w-2xl text-[12.5px] text-muted">{t("settings.portale.sponsor.hint")}</p>
+      <div role="radiogroup" aria-label={t("settings.portale.sponsor.title")} className="flex flex-col gap-1">
         {SPONSOR_MODES.map((m) => (
           <label key={m || "later"} className="flex min-h-11 items-start gap-2 py-1">
             <input
@@ -854,10 +852,8 @@ function SponsorSection({ form, setForm }: { form: EntryForm; setForm: (f: Entry
               onChange={() => set(m, form.sponsor?.member_id)}
             />
             <span className="flex flex-col">
-              <span className="font-semibold">{t(`configurazione.portale.sponsor.mode.${m || "later"}`)}</span>
-              <span className="text-[12.5px] text-muted">
-                {t(`configurazione.portale.sponsor.modeHint.${m || "later"}`)}
-              </span>
+              <span className="font-semibold">{t(`settings.portale.sponsor.mode.${m || "later"}`)}</span>
+              <span className="text-[12.5px] text-muted">{t(`settings.portale.sponsor.modeHint.${m || "later"}`)}</span>
             </span>
           </label>
         ))}
@@ -868,8 +864,8 @@ function SponsorSection({ form, setForm }: { form: EntryForm; setForm: (f: Entry
             kind="member"
             value={form.sponsor?.member_id ?? ""}
             onChange={(v) => set("member", v)}
-            aria-label={t("configurazione.portale.sponsor.person")}
-            placeholder={t("configurazione.portale.sponsor.person")}
+            aria-label={t("settings.portale.sponsor.person")}
+            placeholder={t("settings.portale.sponsor.person")}
           />
         </div>
       )}
@@ -892,34 +888,34 @@ function RoutingSection({
   const setRoute = (i: number, patch: Partial<Route>) =>
     setForm({ ...form, routes: form.routes.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   return (
-    <section className="flex flex-col gap-4" aria-label={t("configurazione.portale.sectionRouting")}>
-      <SectionTitle>{t("configurazione.portale.sectionRouting")}</SectionTitle>
-      <p className="m-0 max-w-2xl text-[12.5px] text-muted">{t("configurazione.portale.routingHint")}</p>
+    <section className="flex flex-col gap-4" aria-label={t("settings.portale.sectionRouting")}>
+      <SectionTitle>{t("settings.portale.sectionRouting")}</SectionTitle>
+      <p className="m-0 max-w-2xl text-[12.5px] text-muted">{t("settings.portale.routingHint")}</p>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         {form.routes.map((r, i) => {
           return (
             <li
               key={i}
               className="flex flex-col gap-3 border border-hair p-3"
-              aria-label={t("configurazione.portale.ruleN", { n: i + 1 })}
+              aria-label={t("settings.portale.ruleN", { n: i + 1 })}
             >
               <ConditionBuilder
                 value={r.when ?? ""}
                 onChange={(v) => setRoute(i, { when: v })}
                 type={entry.type}
-                label={t("configurazione.portale.ruleIf")}
-                empty={t("configurazione.portale.always")}
-                noun={t("configurazione.portale.noun")}
+                label={t("settings.portale.ruleIf")}
+                empty={t("settings.portale.always")}
+                noun={t("settings.portale.noun")}
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="label">{t("configurazione.portale.ruleRole")}</span>
+                  <span className="label">{t("settings.portale.ruleRole")}</span>
                   <Select
                     className="field"
                     value={r.role ?? ""}
                     onChange={(e) => setRoute(i, { role: e.target.value })}
                   >
-                    <option value="">{t("configurazione.portale.ruleNoAssign")}</option>
+                    <option value="">{t("settings.portale.ruleNoAssign")}</option>
                     {cfg.roles.map((x) => (
                       <option key={x.key} value={x.key}>
                         {x.name}
@@ -928,7 +924,7 @@ function RoutingSection({
                   </Select>
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="label">{t("configurazione.portale.ruleTarget")}</span>
+                  <span className="label">{t("settings.portale.ruleTarget")}</span>
                   <Select
                     className="field"
                     value={r.team_id || (r.group_id ? `g:${r.group_id}` : "")}
@@ -940,15 +936,15 @@ function RoutingSection({
                       );
                     }}
                   >
-                    <option value="">{t("configurazione.portale.chooseTarget")}</option>
-                    <optgroup label={t("configurazione.portale.team")}>
+                    <option value="">{t("settings.portale.chooseTarget")}</option>
+                    <optgroup label={t("settings.portale.team")}>
                       {cfg.teams.map((x) => (
                         <option key={x.key} value={x.key}>
                           {x.name}
                         </option>
                       ))}
                     </optgroup>
-                    <optgroup label={t("configurazione.portale.group")}>
+                    <optgroup label={t("settings.portale.group")}>
                       {cfg.groups.map((x) => (
                         <option key={x.key} value={`g:${x.key}`}>
                           {x.name}
@@ -960,22 +956,22 @@ function RoutingSection({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="label">{t("configurazione.portale.priority")}</span>
+                  <span className="label">{t("settings.portale.priority")}</span>
                   <Select
                     className="field"
                     value={r.priority ?? ""}
                     onChange={(e) => setRoute(i, { priority: e.target.value as Priority | "" })}
                   >
-                    <option value="">{t("configurazione.portale.noPriority")}</option>
+                    <option value="">{t("settings.portale.noPriority")}</option>
                     {cfg.priorities.map((p) => (
                       <option key={p} value={p}>
-                        {t(`configurazione.portale.priority.${p}`)}
+                        {t(`settings.portale.priority.${p}`)}
                       </option>
                     ))}
                   </Select>
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="label">{t("configurazione.portale.initialLabel")}</span>
+                  <span className="label">{t("settings.portale.initialLabel")}</span>
                   <input
                     className="field"
                     maxLength={40}
@@ -987,10 +983,10 @@ function RoutingSection({
               <button
                 type="button"
                 className="btn btn-quiet self-start"
-                aria-label={t("configurazione.portale.removeRule", { n: i + 1 })}
+                aria-label={t("settings.portale.removeRule", { n: i + 1 })}
                 onClick={() => setForm({ ...form, routes: form.routes.filter((_, j) => j !== i) })}
               >
-                {t("configurazione.portale.remove")}
+                {t("settings.portale.remove")}
               </button>
             </li>
           );
@@ -1007,7 +1003,7 @@ function RoutingSection({
             })
           }
         >
-          {t("configurazione.portale.addRule")}
+          {t("settings.portale.addRule")}
         </button>
       )}
     </section>
@@ -1025,7 +1021,7 @@ function PreviewPane({ data }: { data: EntryPreview }) {
   const [custom, setCustom] = useState<Record<string, unknown>>({});
   const [idx, setIdx] = useState(0);
   const tabs = useMemo(
-    () => [t("lavoro.portal.stepWhat"), ...entry.steps.map((s, i) => stepTitle(s, i)), t("lavoro.portal.stepReview")],
+    () => [t("work.portal.stepWhat"), ...entry.steps.map((s, i) => stepTitle(s, i)), t("work.portal.stepReview")],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entry.steps, t],
   );
@@ -1046,7 +1042,7 @@ function PreviewPane({ data }: { data: EntryPreview }) {
         </span>
         {entry.description && <span className="text-[13px] text-muted">{entry.description}</span>}
       </div>
-      <div role="tablist" aria-label={t("configurazione.portale.previewSteps")} className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label={t("settings.portale.previewSteps")} className="flex flex-wrap gap-1">
         {tabs.map((label, i) => (
           <button
             key={i}

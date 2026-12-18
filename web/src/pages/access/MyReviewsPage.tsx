@@ -21,15 +21,15 @@ export function MyReviewsPage() {
   return (
     <>
       <PageHeader
-        path={t("accessi.mineView.path")}
-        title={t("accessi.mineView.title")}
-        aiuto={t("accessi.mineView.intro")}
+        path={t("access.mineView.path")}
+        title={t("access.mineView.title")}
+        aiuto={t("access.mineView.intro")}
       />
       <div className="flex max-w-[1000px] flex-col gap-4 px-4 py-4 md:px-7">
         {mine.isPending && <Loading />}
         <ErrorNote error={mine.error ?? decide.error} />
-        {mine.data && items.length === 0 && <p className="m-0">{t("accessi.mineView.empty")}</p>}
-        {pending > 0 && <p className="m-0 font-semibold">{t("accessi.mineView.count", { count: pending })}</p>}
+        {mine.data && items.length === 0 && <p className="m-0">{t("access.mineView.empty")}</p>}
+        {pending > 0 && <p className="m-0 font-semibold">{t("access.mineView.count", { count: pending })}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((it) => (
             <ItemRow

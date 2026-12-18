@@ -45,22 +45,22 @@ import { ReviewDispute } from "./ReviewDispute";
 // Etichette lette al momento dell'uso (getter): seguono la lingua corrente.
 const STAGES: Record<string, string> = {
   get compile() {
-    return tr("lavoro.reviews.stageCompile");
+    return tr("work.reviews.stageCompile");
   },
   get submitted() {
-    return tr("lavoro.reviews.stageSubmitted");
+    return tr("work.reviews.stageSubmitted");
   },
   get exam() {
-    return tr("lavoro.reviews.stageExam");
+    return tr("work.reviews.stageExam");
   },
   get clarification() {
-    return tr("lavoro.reviews.stageClarification");
+    return tr("work.reviews.stageClarification");
   },
   get concluded() {
-    return tr("lavoro.reviews.stageConcluded");
+    return tr("work.reviews.stageConcluded");
   },
   get cancelled() {
-    return tr("lavoro.reviews.stageCancelled");
+    return tr("work.reviews.stageCancelled");
   },
 };
 
@@ -81,14 +81,14 @@ export function Due({
   if (stage === "concluded" || stage === "cancelled") return <span className="text-muted tabular">{date(due)}</span>;
   if (paused)
     return (
-      <span className="text-muted tabular" title={t("lavoro.reviews.slaPaused")}>
-        {date(due)} {t("lavoro.reviews.paused")}
+      <span className="text-muted tabular" title={t("work.reviews.slaPaused")}>
+        {date(due)} {t("work.reviews.paused")}
       </span>
     );
   if (late > 0)
     return (
-      <span className="font-semibold text-danger tabular" title={t("lavoro.reviews.lateBy", { n: late })}>
-        {date(due)} · +{late} {t("lavoro.reviews.daysShort")}
+      <span className="font-semibold text-danger tabular" title={t("work.reviews.lateBy", { n: late })}>
+        {date(due)} · +{late} {t("work.reviews.daysShort")}
       </span>
     );
   return <span className="tabular">{date(due)}</span>;
@@ -109,7 +109,7 @@ function Target({ r }: { r: Pick<ReviewSummary, "request_key" | "request_title" 
       </span>
       {r.application && (
         <span className="break-words text-[12.5px] text-muted">
-          {t("lavoro.reviews.applicationLabel", { name: r.application })}
+          {t("work.reviews.applicationLabel", { name: r.application })}
         </span>
       )}
     </span>
@@ -133,7 +133,7 @@ export function ReviewInbox() {
   });
   return (
     <>
-      <PageHeader path={crumbs("demand", "reviews")} title={t("lavoro.reviews.inboxTitle")} />
+      <PageHeader path={crumbs("demand", "reviews")} title={t("work.reviews.inboxTitle")} />
       <div className="flex flex-col gap-8 px-4 pb-10 md:px-7">
         <ErrorNote error={inbox.error} />
         {inbox.isPending && <Loading className="text-muted" />}
@@ -141,39 +141,39 @@ export function ReviewInbox() {
           <>
             {(inbox.data.dispute?.length ?? 0) > 0 && (
               <InboxTable
-                title={t("lavoro.disaccordo.coda")}
-                hint={t("lavoro.disaccordo.codaAiuto")}
+                title={t("work.disaccordo.coda")}
+                hint={t("work.disaccordo.codaAiuto")}
                 items={inbox.data.dispute ?? []}
                 empty={null}
               />
             )}
             <InboxTable
-              title={t("lavoro.reviews.toCompile")}
-              hint={t("lavoro.reviews.toCompileHint")}
+              title={t("work.reviews.toCompile")}
+              hint={t("work.reviews.toCompileHint")}
               items={inbox.data.compile}
               empty={
                 <EmptyState
-                  title={t("lavoro.reviews.noneToCompile")}
-                  text={t("lavoro.reviews.noneToCompileText")}
+                  title={t("work.reviews.noneToCompile")}
+                  text={t("work.reviews.noneToCompileText")}
                   action={
                     <Link to="/richieste" className="btn no-underline">
-                      {t("lavoro.reviews.goToRequests")}
+                      {t("work.reviews.goToRequests")}
                     </Link>
                   }
                 />
               }
             />
             <InboxTable
-              title={t("lavoro.reviews.toExamine")}
-              hint={t("lavoro.reviews.toExamineHint")}
+              title={t("work.reviews.toExamine")}
+              hint={t("work.reviews.toExamineHint")}
               items={inbox.data.team}
               empty={
                 <EmptyState
-                  title={t("lavoro.reviews.noneToExamine")}
-                  text={t("lavoro.reviews.noneToExamineText")}
+                  title={t("work.reviews.noneToExamine")}
+                  text={t("work.reviews.noneToExamineText")}
                   action={
                     <Link to="/configurazione/valutazioni" className="btn no-underline">
-                      {t("lavoro.reviews.configure")}
+                      {t("work.reviews.configure")}
                     </Link>
                   }
                 />
@@ -181,7 +181,7 @@ export function ReviewInbox() {
             />
             {inbox.data.more && (
               <span className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
-                <span>{t("lavoro.reviews.mostUrgent")}</span>
+                <span>{t("work.reviews.mostUrgent")}</span>
                 {Math.max(inbox.data.compile.length, inbox.data.team.length) < INBOX_MAX && (
                   <button
                     className="btn py-1 text-[12.5px]"
@@ -190,7 +190,7 @@ export function ReviewInbox() {
                       setLimit(Math.min(Math.max(inbox.data.compile.length, inbox.data.team.length) + 300, INBOX_MAX))
                     }
                   >
-                    {t("lavoro.reviews.showMore")}
+                    {t("work.reviews.showMore")}
                   </button>
                 )}
               </span>
@@ -239,17 +239,17 @@ function InboxTable({
                   <span className="font-semibold">{r.type_name}</span>
                   <span className="text-[12.5px] text-muted">
                     {r.team}
-                    {r.mandatory ? ` ${t("lavoro.reviews.mandatoryDot")}` : ""}
+                    {r.mandatory ? ` ${t("work.reviews.mandatoryDot")}` : ""}
                   </span>
                 </span>
                 <span className="col-span-2 min-w-0 @min-[44rem]/inbox:col-span-1">
                   <Target r={r} />
                 </span>
                 <span className="text-[12.5px]">
-                  {r.dispute_open ? t("lavoro.disaccordo.inAttesa") : r.state}
+                  {r.dispute_open ? t("work.disaccordo.inAttesa") : r.state}
                   {r.required_missing > 0 && r.stage !== "submitted" && r.stage !== "exam" && (
                     <span className="block text-muted tabular">
-                      {t("lavoro.reviews.requiredMissing", { n: r.required_missing })}
+                      {t("work.reviews.requiredMissing", { n: r.required_missing })}
                     </span>
                   )}
                 </span>
@@ -307,7 +307,7 @@ export function Questionnaire(p: QuestionnaireProps) {
                 <h3 className="m-0 text-[17px] font-bold">{s.title}</h3>
                 <span className="font-mono text-[12px] text-muted tabular">
                   {st ? `${st.answered}/${st.total}` : ""}
-                  {st && st.missing > 0 ? ` · ${t("lavoro.reviews.requiredCount", { n: st.missing })}` : ""}
+                  {st && st.missing > 0 ? ` · ${t("work.reviews.requiredCount", { n: st.missing })}` : ""}
                 </span>
               </div>
               {s.description && <p className="m-0 text-[12.5px] text-muted">{s.description}</p>}
@@ -380,8 +380,8 @@ function QuestionField({
         return (
           <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid grid-cols-2 gap-2 sm:flex">
             {[
-              [true, t("lavoro.reviews.yes")],
-              [false, t("lavoro.reviews.no")],
+              [true, t("work.reviews.yes")],
+              [false, t("work.reviews.no")],
             ].map(([v, l]) => (
               <button
                 key={String(v)}
@@ -550,7 +550,7 @@ function QuestionField({
         return attachment ? (
           attachment(q, disabled)
         ) : (
-          <p className="m-0 text-[12.5px] text-muted">{t("lavoro.reviews.attachmentsHint")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("work.reviews.attachmentsHint")}</p>
         );
       default:
         return q.multiline ? (
@@ -589,7 +589,7 @@ function QuestionField({
         <span className="text-[14.5px] leading-snug font-semibold">
           {q.label}
           {q.required && (
-            <span className={missing ? "text-danger" : "text-muted"} title={t("lavoro.reviews.mandatory")}>
+            <span className={missing ? "text-danger" : "text-muted"} title={t("work.reviews.mandatory")}>
               {" "}
               *
             </span>
@@ -600,16 +600,16 @@ function QuestionField({
       {highlight && highlight.length > 0 && (
         <p className="m-0 flex flex-wrap gap-x-3 text-[12px] font-semibold text-flag">
           {highlight.map((h) => (
-            <span key={h}>{h === "score" ? t("lavoro.reviews.hl.score") : t("lavoro.reviews.hl.rules")}</span>
+            <span key={h}>{h === "score" ? t("work.reviews.hl.score") : t("work.reviews.hl.rules")}</span>
           ))}
         </p>
       )}
       {prefilled && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12px] text-accent">
-          <span className="label">{t("lavoro.reviews.prefilled")}</span>
+          <span className="label">{t("work.reviews.prefilled")}</span>
           {q.prefill && (
             <span>
-              {t("lavoro.reviews.prefilledFrom", {
+              {t("work.reviews.prefilledFrom", {
                 name: q.prefill,
                 values: factValue?.length ? ` (${factValue.map(String).join(", ")})` : "",
               })}
@@ -617,7 +617,7 @@ function QuestionField({
           )}
           {!disabled && (
             <button type="button" className="underline" onClick={() => onChange(value, true)}>
-              {t("lavoro.reviews.confirm")}
+              {t("work.reviews.confirm")}
             </button>
           )}
         </p>
@@ -643,22 +643,22 @@ export function ScoreBox({
   const label = (k: string) => outcomes?.find((o) => o.key === k)?.label ?? k.replaceAll("_", " ");
   const pct = Math.max(0, Math.min(100, ev.percent ?? 0));
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.reviews.score")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.reviews.score")}>
       <SectionTitle
         aside={
           <span className="font-mono text-[12px] text-muted tabular">
-            {t("lavoro.reviews.points", { score: ev.score ?? 0, max: ev.max_score ?? 0 })}
+            {t("work.reviews.points", { score: ev.score ?? 0, max: ev.max_score ?? 0 })}
           </span>
         }
       >
-        {t("lavoro.reviews.score")}
+        {t("work.reviews.score")}
       </SectionTitle>
       <p className="m-0 flex items-baseline gap-2">
         <span className="text-[26px] font-bold leading-none tabular">{pct}%</span>
         {ev.proposed_outcome ? (
-          <span className="text-[13px]">{t("lavoro.reviews.proposes", { outcome: label(ev.proposed_outcome) })}</span>
+          <span className="text-[13px]">{t("work.reviews.proposes", { outcome: label(ev.proposed_outcome) })}</span>
         ) : (
-          <span className="text-[13px] text-muted">{t("lavoro.reviews.noOutcomeProposed")}</span>
+          <span className="text-[13px] text-muted">{t("work.reviews.noOutcomeProposed")}</span>
         )}
       </p>
       <div className="relative h-2 bg-hair" aria-hidden="true">
@@ -671,7 +671,7 @@ export function ScoreBox({
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-muted">
           {th.map((x) => (
             <li key={x.min} className={x.outcome === ev.proposed_outcome ? "font-semibold text-fg" : ""}>
-              <span className="tabular">{t("lavoro.reviews.fromPct", { n: x.min })}</span> · {label(x.outcome)}
+              <span className="tabular">{t("work.reviews.fromPct", { n: x.min })}</span> · {label(x.outcome)}
             </li>
           ))}
         </ul>
@@ -696,22 +696,22 @@ function DossierNote({
     <p className="m-0 flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="dossier-nota">
       <span>
         {entry.ref?.key
-          ? t("valutazioni.dossier.fonte", { name: entry.name, source: entry.ref.key })
-          : t("valutazioni.dossier.fonteSenzaElemento", { name: entry.name })}
+          ? t("assessments.dossier.fonte", { name: entry.name, source: entry.ref.key })
+          : t("assessments.dossier.fonteSenzaElemento", { name: entry.name })}
       </span>
       {entry.empty ? (
-        <span>{t("valutazioni.dossier.nessuno")}</span>
+        <span>{t("assessments.dossier.nessuno")}</span>
       ) : (
         <span className="font-mono">{format(entry.value)}</span>
       )}
       {entry.differs && !entry.empty && (
         <span className="font-semibold text-warn" data-testid="dossier-differenza">
-          {t("valutazioni.dossier.differenza")}
+          {t("assessments.dossier.differenza")}
         </span>
       )}
       {entry.fill && onFill && (
         <button type="button" className="font-semibold text-accent hover:underline" onClick={onFill}>
-          {t("valutazioni.dossier.aggiorna")}
+          {t("assessments.dossier.aggiorna")}
         </button>
       )}
     </p>
@@ -737,14 +737,14 @@ function RevisitBanner({
   if (!v.revisit) return null;
   return (
     <section className="flex flex-col gap-2 border border-warn p-3" role="status" data-testid="valutazione-da-rivedere">
-      <span className="label text-warn">{t("valutazioni.dossier.daRivedere")}</span>
+      <span className="label text-warn">{t("assessments.dossier.daRivedere")}</span>
       <span>
-        {t("valutazioni.dossier.daRivedereMotivo", { fields: v.revisit.reasons.map((x) => x.name).join(", ") })}
+        {t("assessments.dossier.daRivedereMotivo", { fields: v.revisit.reasons.map((x) => x.name).join(", ") })}
       </span>
       {v.can.clear_revisit && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-            <span className="text-[12.5px] text-muted">{t("valutazioni.dossier.nota")}</span>
+            <span className="text-[12.5px] text-muted">{t("assessments.dossier.nota")}</span>
             <input
               className="field"
               value={note}
@@ -759,7 +759,7 @@ function RevisitBanner({
             onClick={() => clear.mutate()}
             data-testid="revisit-conferma"
           >
-            {t("valutazioni.dossier.conferma")}
+            {t("assessments.dossier.conferma")}
           </button>
         </div>
       )}
@@ -787,15 +787,15 @@ export function RequirementProposals({
   return (
     <section
       className="flex flex-col gap-2"
-      aria-label={t("lavoro.requisitiQ.proposti.titolo")}
+      aria-label={t("work.requisitiQ.proposti.titolo")}
       data-testid="requirement-proposals"
     >
       <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{proposals.length}</span>}>
-        {t("lavoro.requisitiQ.proposti.titolo")}
+        {t("work.requisitiQ.proposti.titolo")}
       </SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("lavoro.requisitiQ.proposti.guida")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("work.requisitiQ.proposti.guida")}</p>
       {proposals.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.requisitiQ.proposti.nessuno")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.requisitiQ.proposti.nessuno")}</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {proposals.map((d) => (
@@ -805,8 +805,8 @@ export function RequirementProposals({
               <span>{d.text}</span>
               <span className="text-[12px] text-muted">
                 {d.method === "evidence"
-                  ? t("lavoro.requisitiQ.proposti.daEvidenza", { check: d.check ?? "" })
-                  : t("lavoro.requisitiQ.proposti.manuale")}
+                  ? t("work.requisitiQ.proposti.daEvidenza", { check: d.check ?? "" })
+                  : t("work.requisitiQ.proposti.manuale")}
                 {d.requirement && (
                   <>
                     {" · "}
@@ -833,10 +833,10 @@ export function DerivedList({ derived, title }: { derived: Derivation[]; title?:
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{derived.length}</span>}>
-        {title ?? t("lavoro.reviews.derivedTitle")}
+        {title ?? t("work.reviews.derivedTitle")}
       </SectionTitle>
       {derived.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.reviews.derivedNone")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.reviews.derivedNone")}</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {derived.map((d) => (
@@ -967,7 +967,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
       <div className="flex flex-col gap-3 px-4 pb-4 md:px-7">
         <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           <span>
-            {t(r.on_project ? "valutazioni.progetto.review.project" : "lavoro.reviews.request")}{" "}
+            {t(r.on_project ? "assessments.progetto.review.project" : "work.reviews.request")}{" "}
             <Link to="/e/$key" params={{ key: r.request.key }} className="font-mono text-[12.5px]">
               {r.request.key}
             </Link>{" "}
@@ -975,7 +975,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           </span>
           {r.on_project && r.impact && !r.application && (
             <span>
-              {t("valutazioni.progetto.review.workPackage")}{" "}
+              {t("assessments.progetto.review.workPackage")}{" "}
               <Link to="/e/$key" params={{ key: r.impact.key }} className="font-mono text-[12.5px]">
                 {r.impact.key}
               </Link>{" "}
@@ -984,25 +984,25 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           )}
           {r.application && (
             <span>
-              {t("lavoro.reviews.application")} <span className="font-semibold">{r.application}</span>
+              {t("work.reviews.application")} <span className="font-semibold">{r.application}</span>
               {r.impact && <span className="font-mono text-[12px] text-muted"> ({r.impact.key})</span>}
             </span>
           )}
           <span>
-            {t("lavoro.reviews.team")} <span className="font-semibold">{r.team}</span>
+            {t("work.reviews.team")} <span className="font-semibold">{r.team}</span>
           </span>
           <span className="text-muted">
-            {r.mandatory ? t("lavoro.reviews.mandatoryCap") : t("lavoro.reviews.optional")} ·{" "}
-            {t("lavoro.reviews.templateVersion", { version: r.template_version })}
+            {r.mandatory ? t("work.reviews.mandatoryCap") : t("work.reviews.optional")} ·{" "}
+            {t("work.reviews.templateVersion", { version: r.template_version })}
             {r.template_current_version && r.template_current_version !== r.template_version
-              ? ` ${t("lavoro.reviews.currentVersion", { version: r.template_current_version })}`
+              ? ` ${t("work.reviews.currentVersion", { version: r.template_current_version })}`
               : ""}
-            {r.opened_by_rule ? ` ${t("lavoro.reviews.openedByRule")}` : ""}
+            {r.opened_by_rule ? ` ${t("work.reviews.openedByRule")}` : ""}
           </span>
         </p>
         {r.superseded_by && (
           <p className="m-0 text-[13px] text-flag">
-            {t("lavoro.reviews.supersededBy")}{" "}
+            {t("work.reviews.supersededBy")}{" "}
             <Link to="/valutazioni/$key" params={{ key: r.superseded_by }} className="font-mono">
               {r.superseded_by}
             </Link>
@@ -1013,10 +1013,10 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l-4 border-flag bg-sel/40 p-3"
             data-testid="valutazione-contestata"
           >
-            <strong>{t("lavoro.disaccordo.inAttesa")}</strong>
-            <span>{t("lavoro.disaccordo.aperto", { who: v.dispute.who ?? "" })}</span>
+            <strong>{t("work.disaccordo.inAttesa")}</strong>
+            <span>{t("work.disaccordo.aperto", { who: v.dispute.who ?? "" })}</span>
             <a href="#disaccordo" className="text-accent underline">
-              {t("lavoro.disaccordo.vedi")}
+              {t("work.disaccordo.vedi")}
             </a>
           </section>
         )}
@@ -1024,7 +1024,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           <div className="flex max-w-[760px] flex-col gap-1">
             <StageGate states={v.phases} current={v.element.state} size="lg" />
             <span className="text-[12.5px] text-muted">
-              {t("lavoro.reviews.phase")}{" "}
+              {t("work.reviews.phase")}{" "}
               <span className="font-semibold text-fg">
                 {stateName(v.element.state, v.phases.find((p) => p.name === v.element.state)?.labels)}
               </span>
@@ -1041,11 +1041,11 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
               <span className="tabular">
                 <span className="font-semibold">{evaluation.answered}</span>/{evaluation.total}{" "}
-                {t("lavoro.reviews.answers")}
+                {t("work.reviews.answers")}
                 {evaluation.missing.length > 0 && (
                   <span className="text-muted">
                     {" "}
-                    · {t("lavoro.reviews.requiredMissing", { n: evaluation.missing.length })}
+                    · {t("work.reviews.requiredMissing", { n: evaluation.missing.length })}
                   </span>
                 )}
               </span>
@@ -1054,10 +1054,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             <span className="flex h-1 bg-hair" aria-hidden="true">
               <span className="bg-accent" style={{ width: `${pct}%` }} />
             </span>
-            <nav
-              aria-label={t("lavoro.reviews.sections")}
-              className="-mx-1 flex gap-1 overflow-x-auto pt-0.5 lg:hidden"
-            >
+            <nav aria-label={t("work.reviews.sections")} className="-mx-1 flex gap-1 overflow-x-auto pt-0.5 lg:hidden">
               {v.template.sections.map((s) => {
                 const st = evaluation.sections[s.key];
                 if (
@@ -1082,25 +1079,25 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           </div>
           {v.can.by_admin && v.can.who && (
             <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="valutazione-ufficio">
-              {t("ufficio.review.banner", { who: v.can.who })}
+              {t("byAdmin.review.banner", { who: v.can.who })}
             </p>
           )}
           {/* Chi agisce, con i nomi, dice già perché qui non si scrive: il motivo generico solo senza. */}
           {v.can.read_only_reason && !anyEditable && !v.can.who && (
             <p className="m-0 text-[13px] text-muted">
-              {t("lavoro.reviews.readOnlyReason", { reason: v.can.read_only_reason })}
+              {t("work.reviews.readOnlyReason", { reason: v.can.read_only_reason })}
             </p>
           )}
           {!anyEditable && v.can.who && (
             <p className="m-0 text-[13px] text-muted" data-testid="valutazione-chi">
               {t(
-                r.stage === "submitted" || r.stage === "exam" ? "ufficio.review.whoExam" : "ufficio.review.whoCompile",
+                r.stage === "submitted" || r.stage === "exam" ? "byAdmin.review.whoExam" : "byAdmin.review.whoCompile",
                 { who: v.can.who },
               )}
             </p>
           )}
           {!v.can.read_only_reason && !anyEditable && !v.can.who && (
-            <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyWho")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("work.reviews.readOnlyWho")}</p>
           )}
           <RevisitBanner v={v} reviewKey={reviewKey} onDone={refresh} />
           {common.length > 0 && (
@@ -1108,15 +1105,15 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               className="flex flex-col items-start gap-1 border-l-2 border-accent pl-3 text-[13px]"
               data-testid="dossier-confronto"
             >
-              <strong>{t("confronto.regola", { v: r.template_version })}</strong>
+              <strong>{t("comparison.regola", { v: r.template_version })}</strong>
               <span>
-                {t("confronto.totale", {
+                {t("comparison.totale", {
                   same: common.length - differences.size,
                   diff: differences.size,
                   local: Object.values(evaluation.visible).filter(Boolean).length - common.length,
                 })}
               </span>
-              <span className="text-muted">{t("confronto.chi", { team: r.team })}</span>
+              <span className="text-muted">{t("comparison.chi", { team: r.team })}</span>
               <button
                 type="button"
                 className="btn mt-1"
@@ -1126,9 +1123,9 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
                   compare(comparing ? undefined : reviewKey);
                 }}
               >
-                {t(comparing ? "confronto.tutte" : "confronto.filtro")}
+                {t(comparing ? "comparison.tutte" : "comparison.filtro")}
               </button>
-              {comparing && differences.size === 0 && <span role="status">{t("confronto.empty")}</span>}
+              {comparing && differences.size === 0 && <span role="status">{t("comparison.empty")}</span>}
             </div>
           )}
           {!comparing && (mine.length > 0 || selected) && (
@@ -1139,7 +1136,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
                 aria-pressed={!!selected}
                 onClick={() => setBatch(selected ? undefined : { review: reviewKey, keys: mine })}
               >
-                {selected ? t("lavoro.disaccordo.tutte") : t("lavoro.disaccordo.mie", { n: mine.length })}
+                {selected ? t("work.disaccordo.tutte") : t("work.disaccordo.mie", { n: mine.length })}
               </button>
               {mine.length > 0 && (
                 <button
@@ -1156,7 +1153,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               )}
               {selected && (
                 <span className="text-muted" role="status">
-                  {t("lavoro.disaccordo.restano", { n: mine.length })}
+                  {t("work.disaccordo.restano", { n: mine.length })}
                 </span>
               )}
             </div>
@@ -1223,31 +1220,31 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
 
         <aside className="flex w-full flex-col gap-7 lg:sticky lg:top-4 lg:w-[340px] lg:shrink-0">
           <section className="flex flex-col gap-2">
-            <SectionTitle>{t("lavoro.reviews.deadline")}</SectionTitle>
+            <SectionTitle>{t("work.reviews.deadline")}</SectionTitle>
             <p className="m-0 text-[13px]">
               {r.due_on ? (
                 <>
                   <Trans
-                    k="lavoro.reviews.teamHasUntil"
+                    k="work.reviews.teamHasUntil"
                     slots={{ due: <Due due={r.due_on} late={r.late_days} paused={r.paused} stage={r.stage} /> }}
                   />
                   {r.late_days > 0 && (
-                    <span className="block text-danger">{t("lavoro.reviews.lateDays", { n: r.late_days })}</span>
+                    <span className="block text-danger">{t("work.reviews.lateDays", { n: r.late_days })}</span>
                   )}
-                  {r.paused && <span className="block text-muted">{t("lavoro.reviews.slaPausedClarifications")}</span>}
+                  {r.paused && <span className="block text-muted">{t("work.reviews.slaPausedClarifications")}</span>}
                 </>
               ) : (
-                <span className="text-muted">{t("lavoro.reviews.slaStarts")}</span>
+                <span className="text-muted">{t("work.reviews.slaStarts")}</span>
               )}
             </p>
             <p className="m-0 text-[12.5px] text-muted">
-              {t("lavoro.reviews.stage", {
-                name: v.dispute?.open ? t("lavoro.disaccordo.inAttesa") : (STAGES[r.stage] ?? r.stage),
+              {t("work.reviews.stage", {
+                name: v.dispute?.open ? t("work.disaccordo.inAttesa") : (STAGES[r.stage] ?? r.stage),
               })}
             </p>
           </section>
-          <nav aria-label={t("lavoro.reviews.questionnaireSections")} className="hidden flex-col gap-2 lg:flex">
-            <SectionTitle>{t("lavoro.reviews.sections")}</SectionTitle>
+          <nav aria-label={t("work.reviews.questionnaireSections")} className="hidden flex-col gap-2 lg:flex">
+            <SectionTitle>{t("work.reviews.sections")}</SectionTitle>
             <ul className="m-0 list-none p-0">
               {v.template.sections.map((s) => {
                 const st = evaluation.sections[s.key];
@@ -1278,7 +1275,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           </nav>
           {v.can.conflict && (
             <p role="status" className="text-sm text-flag">
-              {t("progetti.governance.conflict")}
+              {t("projects.governance.conflict")}
             </p>
           )}
           {v.can.is_team && evaluation.scored && <ScoreBox ev={evaluation} def={v.template} outcomes={v.outcomes} />}
@@ -1321,19 +1318,19 @@ function SaveStatus({ save }: { save: SaveState }) {
   const t = useT();
   switch (save.state) {
     case "saving":
-      return <span className="text-muted">{t("lavoro.reviews.saving")}</span>;
+      return <span className="text-muted">{t("work.reviews.saving")}</span>;
     case "saved":
-      return <span className="text-muted">{t("lavoro.reviews.savedAt", { time: fmtTime(save.at) })}</span>;
+      return <span className="text-muted">{t("work.reviews.savedAt", { time: fmtTime(save.at) })}</span>;
     case "error":
       return (
         <span role="alert" className="text-danger">
-          {t("lavoro.reviews.notSaved", {
-            reason: save.error instanceof ApiError ? save.error.message : t("lavoro.reviews.networkError"),
+          {t("work.reviews.notSaved", {
+            reason: save.error instanceof ApiError ? save.error.message : t("work.reviews.networkError"),
           })}
         </span>
       );
   }
-  return <span className="text-muted">{t("lavoro.reviews.autosave")}</span>;
+  return <span className="text-muted">{t("work.reviews.autosave")}</span>;
 }
 
 function Transitions({
@@ -1382,7 +1379,7 @@ function Transitions({
               </button>
               {ufficio && (
                 <span className="text-[12px] font-semibold text-flag" data-testid="valutazione-passaggio-ufficio">
-                  {force ? t("ufficio.passaggio.line") : t("passaggi.override.line", { roles: x.roles ?? "" })}
+                  {force ? t("byAdmin.passaggio.line") : t("transitions.override.line", { roles: x.roles ?? "" })}
                 </span>
               )}
             </span>
@@ -1403,8 +1400,8 @@ function Transitions({
           <label className="flex flex-col gap-1">
             <span className="label">
               {pending.force || pending.override
-                ? t("ufficio.passaggio.reason", { label: pending.label })
-                : t("lavoro.reviews.reasonFor", { label: pending.label })}
+                ? t("byAdmin.passaggio.reason", { label: pending.label })
+                : t("work.reviews.reasonFor", { label: pending.label })}
             </span>
             <textarea
               className="field min-h-[72px]"
@@ -1416,10 +1413,10 @@ function Transitions({
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={!comment.trim() || move.isPending}>
-              {t("lavoro.reviews.confirm")}
+              {t("work.reviews.confirm")}
             </button>
             <button type="button" className="btn" onClick={() => setPending(null)}>
-              {t("lavoro.reviews.cancel")}
+              {t("work.reviews.cancel")}
             </button>
           </div>
         </form>
@@ -1438,16 +1435,16 @@ function Assignee({ v, section, onDone }: { v: ReviewView; section: QSection; on
   });
   if (!v.can.assign) {
     return who ? (
-      <span className="text-[12.5px] text-muted">{t("lavoro.reviews.assignedToName", { name: who.name })}</span>
+      <span className="text-[12.5px] text-muted">{t("work.reviews.assignedToName", { name: who.name })}</span>
     ) : null;
   }
   return (
     <label className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
-      {t("lavoro.reviews.assignedTo")}
+      {t("work.reviews.assignedTo")}
       <EntitySelect
         kind="member"
         className="border-0 border-b border-hair bg-transparent py-0.5 text-[12.5px] text-fg"
-        noneLabel={t("lavoro.reviews.nobodyStarter")}
+        noneLabel={t("work.reviews.nobodyStarter")}
         filter={(o) => !o.requester || o.value === who?.member_id}
         value={who?.member_id ?? ""}
         disabled={assign.isPending}
@@ -1455,7 +1452,7 @@ function Assignee({ v, section, onDone }: { v: ReviewView; section: QSection; on
       />
       {assign.error && (
         <span className="text-danger">
-          {assign.error instanceof ApiError ? assign.error.message : t("lavoro.reviews.error")}
+          {assign.error instanceof ApiError ? assign.error.message : t("work.reviews.error")}
         </span>
       )}
     </label>
@@ -1463,8 +1460,8 @@ function Assignee({ v, section, onDone }: { v: ReviewView; section: QSection; on
 }
 
 function formatValue(q: Question, v: unknown): string {
-  if (v == null) return tr("lavoro.reviews.deleted");
-  if (typeof v === "boolean") return v ? tr("lavoro.reviews.yes") : tr("lavoro.reviews.no");
+  if (v == null) return tr("work.reviews.deleted");
+  if (typeof v === "boolean") return v ? tr("work.reviews.yes") : tr("work.reviews.no");
   if (q.type === "matrix" && typeof v === "object" && !Array.isArray(v))
     return Object.entries(v as Record<string, string>)
       .map(
@@ -1474,7 +1471,7 @@ function formatValue(q: Question, v: unknown): string {
       .join("; ");
   if (Array.isArray(v))
     return q.type === "attachment"
-      ? tr("lavoro.reviews.attachmentsCount", { count: v.length })
+      ? tr("work.reviews.attachmentsCount", { count: v.length })
       : v.map((x) => q.options?.find((o) => o.value === x)?.label ?? String(x)).join(", ");
   if (q.type === "single") return q.options?.find((o) => o.value === v)?.label ?? String(v);
   if (q.type === "date") return date(String(v));
@@ -1495,12 +1492,12 @@ function QuestionHistory({ reviewKey, q, meta }: { reviewKey: string; q: Questio
       <span className="flex flex-wrap gap-x-2">
         <span>
           {meta.source === "prefill"
-            ? t("lavoro.reviews.prefilled")
+            ? t("work.reviews.prefilled")
             : meta.source === "ai"
-              ? t(meta.ai?.edited ? "lavoro.reviews.aiEditedBy" : "lavoro.reviews.aiAcceptedBy", {
+              ? t(meta.ai?.edited ? "work.reviews.aiEditedBy" : "work.reviews.aiAcceptedBy", {
                   name: meta.by ?? "—",
                 })
-              : t("lavoro.reviews.answerBy", { name: meta.by ?? "—" })}{" "}
+              : t("work.reviews.answerBy", { name: meta.by ?? "—" })}{" "}
           {ago(meta.at)}
         </span>
         <button
@@ -1509,7 +1506,7 @@ function QuestionHistory({ reviewKey, q, meta }: { reviewKey: string; q: Questio
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? t("lavoro.reviews.hideHistory") : t("lavoro.reviews.history")}
+          {open ? t("work.reviews.hideHistory") : t("work.reviews.history")}
         </button>
       </span>
       {open && (
@@ -1517,14 +1514,14 @@ function QuestionHistory({ reviewKey, q, meta }: { reviewKey: string; q: Questio
           {(hist.data?.items ?? []).map((h) => (
             <li key={h.id}>
               <span className="tabular">{fmtDateTime(h.at, { dateStyle: "short", timeStyle: "short" })}</span> ·{" "}
-              {h.source === "prefill" ? t("lavoro.reviews.prefill") : (h.by ?? "—")}
+              {h.source === "prefill" ? t("work.reviews.prefill") : (h.by ?? "—")}
               {h.source === "ai" && (
-                <> {h.ai_edited ? t("lavoro.reviews.aiHistoryEdited") : t("lavoro.reviews.aiHistory")}</>
+                <> {h.ai_edited ? t("work.reviews.aiHistoryEdited") : t("work.reviews.aiHistory")}</>
               )}
               : <span className="text-fg">{formatValue(q, h.value)}</span>
             </li>
           ))}
-          {hist.isPending && <li>{t("lavoro.reviews.loading")}</li>}
+          {hist.isPending && <li>{t("work.reviews.loading")}</li>}
         </ol>
       )}
     </div>
@@ -1551,7 +1548,7 @@ function AttachmentAnswer({
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const nameOf = (id: string) =>
-    v.attachments.find((a) => a.id === id)?.name ?? names[id] ?? t("lavoro.reviews.attachment");
+    v.attachments.find((a) => a.id === id)?.name ?? names[id] ?? t("work.reviews.attachment");
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setError(null);
@@ -1586,7 +1583,7 @@ function AttachmentAnswer({
                   className="text-[12px] text-muted underline"
                   onClick={() => onChange(ids.filter((x) => x !== id).length ? ids.filter((x) => x !== id) : null)}
                 >
-                  {t("lavoro.reviews.remove")}
+                  {t("work.reviews.remove")}
                 </button>
               )}
             </li>
@@ -1596,8 +1593,8 @@ function AttachmentAnswer({
       {!disabled && (
         <label className="btn self-start">
           {progress != null
-            ? t("lavoro.reviews.uploading", { pct: Math.round(progress * 100) })
-            : t("lavoro.reviews.uploadFile")}
+            ? t("work.reviews.uploading", { pct: Math.round(progress * 100) })
+            : t("work.reviews.uploadFile")}
           <input type="file" multiple className="sr-only" onChange={(e) => upload(e.target.files)} />
         </label>
       )}
@@ -1637,9 +1634,9 @@ function Prescriptions({
   });
   const can = v.can.prescribe;
   const groups: [string, ReviewPrescription[]][] = [
-    [t("lavoro.reviews.groupProposed"), v.prescriptions.filter((p) => p.status === "proposed")],
-    [t("lavoro.reviews.groupAccepted"), v.prescriptions.filter((p) => p.status === "accepted")],
-    [t("lavoro.reviews.groupRejected"), v.prescriptions.filter((p) => p.status === "rejected")],
+    [t("work.reviews.groupProposed"), v.prescriptions.filter((p) => p.status === "proposed")],
+    [t("work.reviews.groupAccepted"), v.prescriptions.filter((p) => p.status === "accepted")],
+    [t("work.reviews.groupRejected"), v.prescriptions.filter((p) => p.status === "rejected")],
   ];
   return (
     <section className="flex flex-col gap-3">
@@ -1650,10 +1647,10 @@ function Prescriptions({
           </span>
         }
       >
-        {t("lavoro.reviews.prescriptions")}
+        {t("work.reviews.prescriptions")}
       </SectionTitle>
       {v.prescriptions.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.reviews.noPrescriptions")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.reviews.noPrescriptions")}</p>
       )}
       {groups.map(([label, items]) =>
         items.length === 0 ? null : (
@@ -1666,10 +1663,10 @@ function Prescriptions({
                   <span className={p.status === "rejected" ? "text-muted line-through" : ""}>{p.text}</span>
                   <span className="text-[12px] text-muted">
                     {p.source === "rule"
-                      ? t("lavoro.reviews.fromAnswers")
-                      : t("lavoro.reviews.addedBy", { name: p.created_by ?? "—" })}
+                      ? t("work.reviews.fromAnswers")
+                      : t("work.reviews.addedBy", { name: p.created_by ?? "—" })}
                     {p.decided_by && p.source === "rule" && p.status !== "proposed"
-                      ? ` · ${t(p.status === "accepted" ? "lavoro.reviews.acceptedBy" : "lavoro.reviews.rejectedBy", { name: p.decided_by })}`
+                      ? ` · ${t(p.status === "accepted" ? "work.reviews.acceptedBy" : "work.reviews.rejectedBy", { name: p.decided_by })}`
                       : ""}
                   </span>
                   {can && (
@@ -1680,7 +1677,7 @@ function Prescriptions({
                           disabled={update.isPending}
                           onClick={() => update.mutate({ p, status: "accepted" })}
                         >
-                          {t("lavoro.reviews.accept")}
+                          {t("work.reviews.accept")}
                         </button>
                       )}
                       {p.status !== "rejected" && p.source === "rule" && (
@@ -1689,7 +1686,7 @@ function Prescriptions({
                           disabled={update.isPending}
                           onClick={() => update.mutate({ p, status: "rejected" })}
                         >
-                          {t("lavoro.reviews.reject")}
+                          {t("work.reviews.reject")}
                         </button>
                       )}
                       {p.source === "manual" && (
@@ -1698,7 +1695,7 @@ function Prescriptions({
                           disabled={remove.isPending}
                           onClick={() => remove.mutate(p)}
                         >
-                          {t("lavoro.reviews.remove")}
+                          {t("work.reviews.remove")}
                         </button>
                       )}
                     </span>
@@ -1718,18 +1715,18 @@ function Prescriptions({
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.reviews.newPrescription")}</span>
+            <span className="label">{t("work.reviews.newPrescription")}</span>
             <textarea className="field min-h-[64px]" value={text} onChange={(e) => setText(e.target.value)} />
           </label>
           <div className="flex gap-2">
             <input
               className="field"
-              placeholder={t("lavoro.reviews.categoryOptional")}
+              placeholder={t("work.reviews.categoryOptional")}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             />
             <button className="btn" disabled={!text.trim() || add.isPending}>
-              {t("lavoro.reviews.add")}
+              {t("work.reviews.add")}
             </button>
           </div>
         </form>
@@ -1767,7 +1764,7 @@ function Decision({
     const at = d ? d.decided_at : r.decided_at;
     return (
       <section className="flex flex-col gap-2" data-testid="esito-deciso">
-        <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
+        <SectionTitle>{t("work.reviews.outcome")}</SectionTitle>
         <p className="m-0 text-[17px]">
           <Outcome label={r.outcome_label} polarity={r.outcome_polarity} />
         </p>
@@ -1782,9 +1779,9 @@ function Decision({
     if (r.stage !== "exam") return null;
     return (
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
+        <SectionTitle>{t("work.reviews.outcome")}</SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">
-          {t(r.deciders === "lead" ? "lavoro.reviews.decidedByLead" : "lavoro.reviews.decidedByTeam", { team: r.team })}
+          {t(r.deciders === "lead" ? "work.reviews.decidedByLead" : "work.reviews.decidedByTeam", { team: r.team })}
         </p>
       </section>
     );
@@ -1799,37 +1796,37 @@ function Decision({
   const byAdmin = !!v.can.by_admin && !v.can.is_team;
   const hint =
     proposed > 0
-      ? t("lavoro.reviews.hintProposed", { n: proposed })
+      ? t("work.reviews.hintProposed", { n: proposed })
       : sel?.polarity === "conditional" && accepted === 0
-        ? t("lavoro.reviews.hintConditional")
+        ? t("work.reviews.hintConditional")
         : sel?.polarity === "positive" && accepted > 0
-          ? t("lavoro.reviews.hintPositive")
+          ? t("work.reviews.hintPositive")
           : sel?.polarity === "negative" && !note.trim()
-            ? t("lavoro.reviews.hintNegative")
+            ? t("work.reviews.hintNegative")
             : byAdmin && !note.trim() && !overridden
-              ? t("ufficio.review.decideReason")
+              ? t("byAdmin.review.decideReason")
               : "";
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
+      <SectionTitle>{t("work.reviews.outcome")}</SectionTitle>
       {byAdmin && (
         <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="esito-ufficio">
-          {t("ufficio.review.decide", { who: v.can.team_who ?? "" })}
+          {t("byAdmin.review.decide", { who: v.can.team_who ?? "" })}
         </p>
       )}
       {proposedOutcome && v.outcomes.some((o) => o.key === proposedOutcome) && outcome !== proposedOutcome && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12.5px] text-accent">
           <span>
-            {t("lavoro.reviews.scoreProposes", {
+            {t("work.reviews.scoreProposes", {
               outcome: v.outcomes.find((o) => o.key === proposedOutcome)?.label ?? "",
             })}
           </span>
           <button type="button" className="underline" onClick={() => setOutcome(proposedOutcome)}>
-            {t("lavoro.reviews.chooseThis")}
+            {t("work.reviews.chooseThis")}
           </button>
         </p>
       )}
-      <div role="radiogroup" aria-label={t("lavoro.reviews.outcome")} className="flex flex-col gap-1.5">
+      <div role="radiogroup" aria-label={t("work.reviews.outcome")} className="flex flex-col gap-1.5">
         {v.outcomes.map((o) => (
           <button
             key={o.key}
@@ -1848,10 +1845,10 @@ function Decision({
         ))}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("lavoro.reviews.reason")}</span>
+        <span className="label">{t("work.reviews.reason")}</span>
         {overridden && (
           <span className="text-[12.5px] text-muted">
-            {t("lavoro.reviews.overrideWhy", { proposed: proposedLabel ?? "", chosen: sel?.label ?? "" })}
+            {t("work.reviews.overrideWhy", { proposed: proposedLabel ?? "", chosen: sel?.label ?? "" })}
           </span>
         )}
         <textarea
@@ -1869,7 +1866,7 @@ function Decision({
         disabled={!outcome || !!hint || (overridden && !note.trim()) || decide.isPending}
         onClick={() => decide.mutate()}
       >
-        {t("lavoro.reviews.recordOutcome")}
+        {t("work.reviews.recordOutcome")}
       </button>
       <ErrorNote error={decide.error} />
     </section>

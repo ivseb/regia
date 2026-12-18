@@ -21,9 +21,9 @@ export function SecurityTestConfig() {
   return (
     <div>
       <PageHeader
-        path={t("sicurezza.config.path")}
-        title={t("sicurezza.config.title")}
-        aiuto={t("sicurezza.config.intro")}
+        path={t("security.config.path")}
+        title={t("security.config.title")}
+        aiuto={t("security.config.intro")}
       />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
         {cfg.isPending && <Loading />}
@@ -68,14 +68,14 @@ function Form({
       });
   return (
     <>
-      <section className="flex flex-col gap-2" aria-label={t("sicurezza.config.cadence")}>
-        <SectionTitle>{t("sicurezza.config.cadence")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("sicurezza.config.cadenceIntro")}</p>
+      <section className="flex flex-col gap-2" aria-label={t("security.config.cadence")}>
+        <SectionTitle>{t("security.config.cadence")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("security.config.cadenceIntro")}</p>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr>
-                <th className="label p-2">{t("sicurezza.f.kind")}</th>
+                <th className="label p-2">{t("security.f.kind")}</th>
                 {c.criticalities.map((cr) => (
                   <th key={cr} className="label p-2">
                     {cr}
@@ -86,7 +86,7 @@ function Form({
             <tbody>
               {TEST_KINDS.filter((k) => c.kinds.includes(k)).map((k) => (
                 <tr key={k} className="border-t border-hair">
-                  <th className="p-2 font-normal">{t(`sicurezza.kind.${k}`)}</th>
+                  <th className="p-2 font-normal">{t(`security.kind.${k}`)}</th>
                   {c.criticalities.map((cr) => (
                     <td key={cr} className="p-2">
                       <input
@@ -94,7 +94,7 @@ function Form({
                         type="number"
                         min={0}
                         max={120}
-                        aria-label={`${t(`sicurezza.kind.${k}`)} ${cr}`}
+                        aria-label={`${t(`security.kind.${k}`)} ${cr}`}
                         value={grid[`${k}|${cr}`] ?? 0}
                         onChange={(e) => setGrid({ ...grid, [`${k}|${cr}`]: Number(e.target.value) })}
                       />
@@ -105,10 +105,10 @@ function Form({
             </tbody>
           </table>
         </div>
-        <p className="m-0 text-[12.5px] text-muted">{t("sicurezza.config.monthsHint")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("security.config.monthsHint")}</p>
         <div className="flex flex-wrap gap-4">
           <label className="flex flex-col gap-1">
-            <span className="label">{t("sicurezza.config.notice")}</span>
+            <span className="label">{t("security.config.notice")}</span>
             <input
               className="field w-28"
               type="number"
@@ -119,7 +119,7 @@ function Form({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("sicurezza.config.dueBefore")}</span>
+            <span className="label">{t("security.config.dueBefore")}</span>
             <input
               className="field w-28"
               type="number"
@@ -136,16 +136,16 @@ function Form({
             disabled={busy}
             onClick={() => onSave({ cadence: cadence(), notice_days: notice, due_days_before: due })}
           >
-            {t("sicurezza.save")}
+            {t("security.save")}
           </button>
         </div>
       </section>
-      <section className="flex flex-col gap-2" aria-label={t("sicurezza.config.template")}>
-        <SectionTitle>{t("sicurezza.config.template")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("sicurezza.config.templateIntro")}</p>
+      <section className="flex flex-col gap-2" aria-label={t("security.config.template")}>
+        <SectionTitle>{t("security.config.template")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("security.config.templateIntro")}</p>
         {c.kinds.map((k) => (
           <label key={k} className="flex flex-col gap-1">
-            <span className="label">{t(`sicurezza.kind.${k}`)}</span>
+            <span className="label">{t(`security.kind.${k}`)}</span>
             <textarea
               className="field"
               rows={4}
@@ -172,7 +172,7 @@ function Form({
               })
             }
           >
-            {t("sicurezza.save")}
+            {t("security.save")}
           </button>
         </div>
       </section>

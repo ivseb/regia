@@ -72,7 +72,7 @@ function TaskHint({ me }: { me: Me }) {
       to="/configurazione"
       className="inline-flex min-h-11 items-center gap-2 px-4 font-semibold text-accent underline md:px-7"
     >
-      {t("guidaAvvio.myTasks")} ({count})
+      {t("setupGuide.myTasks")} ({count})
     </Link>
   );
 }
@@ -88,22 +88,22 @@ function Strip({ me }: { me: Me }) {
       className="flex flex-wrap items-center gap-x-4 gap-y-0 border-b border-hair bg-sel/40 px-4 py-0.5 md:px-7"
       data-testid="avvio-striscia"
     >
-      <span className="text-[13px]">{t("configurazione.avvio.striscia.testo", { done: s.done, total: s.total })}</span>
+      <span className="text-[13px]">{t("settings.avvio.striscia.testo", { done: s.done, total: s.total })}</span>
       <Link
         to="/configurazione/avvio"
         className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline"
       >
-        {t("configurazione.avvio.striscia.apri")}
+        {t("settings.avvio.striscia.apri")}
       </Link>
       <Link
         to="/configurazione/avvio"
         search={{ tab: "guida" }}
         className="touch-44 inline-flex items-center text-[13px] text-accent underline"
       >
-        {t("guidaAvvio.return")}
+        {t("setupGuide.return")}
       </Link>
       <button className="btn btn-quiet text-[13px]" onClick={hide}>
-        {t("accordatura.c.avvio.nonMostrare")}
+        {t("setupGuide.homeStart.nonMostrare")}
       </button>
     </div>
   );

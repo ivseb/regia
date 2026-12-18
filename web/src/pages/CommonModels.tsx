@@ -14,9 +14,9 @@ export function ModelliComuniPage() {
   return (
     <>
       <PageHeader
-        path={t("usabilita.c5.modelli.path")}
-        title={t("usabilita.c5.modelli.title")}
-        aiuto={t("usabilita.c5.modelli.intro")}
+        path={t("governance.commonModels.path")}
+        title={t("governance.commonModels.title")}
+        aiuto={t("governance.commonModels.intro")}
       />
       <div className="flex max-w-[920px] min-w-0 flex-col gap-4 px-4 pb-10 md:px-7">
         <TemplatesSection spaceKey={null} items={q.data?.items ?? []} canCreate={!q.error} error={q.error} />

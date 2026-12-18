@@ -31,7 +31,7 @@ const weekdayNames = (style: "short" | "long" = "short") =>
     new Intl.DateTimeFormat(loc(), { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
   );
 
-const kindName = (k: string) => tr(`calendari.kind.${k}` as "calendari.kind.patron");
+const kindName = (k: string) => tr(`calendars.kind.${k}` as "calendars.kind.patron");
 
 function blank(): CalendarInput {
   return { name: "", country: "IT", national: true, week: [1, 2, 3, 4, 5], days: [], links: [] };
@@ -52,16 +52,16 @@ function toDraft(c: CalendarDef): CalendarInput {
 /** Cosa non va nella bozza, in parole (vuoto = si può salvare). */
 function problems(d: CalendarInput): string[] {
   const out: string[] = [];
-  if (!d.name.trim()) out.push(tr("calendari.problem.name"));
-  if (d.week.length === 0) out.push(tr("calendari.problem.week"));
-  if (d.days.some((x) => !x.name.trim())) out.push(tr("calendari.problem.dayName"));
-  if (d.days.some((x) => !x.from)) out.push(tr("calendari.problem.dayDate"));
-  if (d.days.some((x) => x.from && x.to && x.to < x.from)) out.push(tr("calendari.problem.dayOrder"));
+  if (!d.name.trim()) out.push(tr("calendars.problem.name"));
+  if (d.week.length === 0) out.push(tr("calendars.problem.week"));
+  if (d.days.some((x) => !x.name.trim())) out.push(tr("calendars.problem.dayName"));
+  if (d.days.some((x) => !x.from)) out.push(tr("calendars.problem.dayDate"));
+  if (d.days.some((x) => x.from && x.to && x.to < x.from)) out.push(tr("calendars.problem.dayOrder"));
   return out;
 }
 
 const dayText = (d: SpecialDay) =>
-  `${kindName(d.kind)}, ${d.from}${d.to && d.to !== d.from ? ` → ${d.to}` : ""}${d.yearly ? `, ${tr("calendari.change.yearly")}` : ""}`;
+  `${kindName(d.kind)}, ${d.from}${d.to && d.to !== d.from ? ` → ${d.to}` : ""}${d.yearly ? `, ${tr("calendars.change.yearly")}` : ""}`;
 
 /** «Cosa cambia»: le differenze tra il calendario salvato e la bozza. */
 function changes(before: CalendarInput, after: CalendarInput): Change[] {
@@ -69,22 +69,22 @@ function changes(before: CalendarInput, after: CalendarInput): Change[] {
   const dayList = (w: unknown) => (w as number[]).map((n) => names[n - 1]).join(", ");
   const countLinks = (l: unknown) =>
     (l as CalLink[]).length
-      ? tr("calendari.appliesN", { count: (l as CalLink[]).length })
-      : tr("calendari.change.nobody");
+      ? tr("calendars.appliesN", { count: (l as CalLink[]).length })
+      : tr("calendars.change.nobody");
   return [
     ...diffFields([
-      { label: tr("calendari.change.name"), before: before.name, after: after.name },
+      { label: tr("calendars.change.name"), before: before.name, after: after.name },
       {
-        label: tr("calendari.change.country"),
+        label: tr("calendars.change.country"),
         before: before.country,
         after: after.country,
-        format: (v) => (v ? String(v) : tr("calendari.country.none")),
+        format: (v) => (v ? String(v) : tr("calendars.country.none")),
       },
-      { label: tr("calendari.change.national"), before: before.national, after: after.national },
-      { label: tr("calendari.change.week"), before: before.week, after: after.week, format: dayList },
+      { label: tr("calendars.change.national"), before: before.national, after: after.national },
+      { label: tr("calendars.change.week"), before: before.week, after: after.week, format: dayList },
     ]),
     ...diffList(
-      tr("calendari.change.days"),
+      tr("calendars.change.days"),
       before.days,
       after.days,
       (d) => `${d.kind}|${d.from}|${d.name}`,
@@ -93,7 +93,7 @@ function changes(before: CalendarInput, after: CalendarInput): Change[] {
     ),
     ...diffFields([
       {
-        label: tr("calendari.change.links"),
+        label: tr("calendars.change.links"),
         before: before.links.map((l) => l.kind + l.id).sort(),
         after: after.links.map((l) => l.kind + l.id).sort(),
         format: () => "",
@@ -120,14 +120,14 @@ export function CalendariPageForm({ embedded = false }: { embedded?: boolean }) 
   const canEdit = list.data?.can_edit ?? false;
   return (
     <>
-      {!embedded && <PageHeader path={t("calendari.path")} title={t("calendari.title")} aiuto={t("calendari.intro")} />}
+      {!embedded && <PageHeader path={t("calendars.path")} title={t("calendars.title")} aiuto={t("calendars.intro")} />}
       <div className="flex min-w-0 flex-col gap-6 px-4 pb-12 md:px-7" data-testid="calendari-pagina">
         {list.data && !canEdit && (
           <p
             className="m-0 max-w-3xl border border-hair border-l-2 border-l-accent bg-sel/40 p-3 text-[13px]"
             data-testid="calendari-sola-lettura"
           >
-            {t("calendari.readOnly")}
+            {t("calendars.readOnly")}
           </p>
         )}
         <ErrorNote error={list.error} />
@@ -137,7 +137,7 @@ export function CalendariPageForm({ embedded = false }: { embedded?: boolean }) 
           <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
             <nav
               className="flex min-w-0 flex-col gap-2"
-              aria-label={t("calendari.list")}
+              aria-label={t("calendars.list")}
               data-testid="calendari-elenco"
             >
               {items.map((c) => (
@@ -153,16 +153,16 @@ export function CalendariPageForm({ embedded = false }: { embedded?: boolean }) 
                     <span className="min-w-0 truncate font-semibold">{c.name}</span>
                     {c.is_default && (
                       <span className="shrink-0 border border-hair px-1.5 text-[11px] text-muted">
-                        {t("calendari.default")}
+                        {t("calendars.default")}
                       </span>
                     )}
                   </span>
                   <span className="text-[12px] text-muted">
                     {c.is_default
-                      ? t("calendari.appliesAll")
+                      ? t("calendars.appliesAll")
                       : c.links.length
-                        ? t("calendari.appliesN", { count: c.links.length })
-                        : t("calendari.appliesNone")}
+                        ? t("calendars.appliesN", { count: c.links.length })
+                        : t("calendars.appliesNone")}
                   </span>
                 </button>
               ))}
@@ -173,7 +173,7 @@ export function CalendariPageForm({ embedded = false }: { embedded?: boolean }) 
                   onClick={() => setSel("new")}
                   data-testid="calendario-nuovo"
                 >
-                  {t("calendari.new")}
+                  {t("calendars.new")}
                 </button>
               )}
             </nav>
@@ -213,7 +213,7 @@ function Editor({
   const t = useT();
   const qc = useQueryClient();
   const saved = useMemo(() => (cal ? toDraft(cal) : blank()), [cal]);
-  const bozza = useBozza<CalendarInput>(saved, `calendario.${cal?.id ?? "new"}`);
+  const bozza = useBozza<CalendarInput>(saved, `calendar.${cal?.id ?? "new"}`);
   const { draft, setDraft } = bozza;
   const isDefault = cal?.is_default ?? false;
   const probs = problems(draft);
@@ -262,26 +262,26 @@ function Editor({
       <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={!canEdit}>
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("calendari.name")}</span>
+            <span className="label">{t("calendars.name")}</span>
             <input
               className="field"
               maxLength={100}
               value={draft.name}
-              placeholder={t("calendari.newName")}
+              placeholder={t("calendars.newName")}
               onChange={(e) => patch({ name: e.target.value })}
               data-testid="calendario-nome"
             />
           </label>
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("calendari.country")}</span>
+            <span className="label">{t("calendars.country")}</span>
             <Select
-              aria-label={t("calendari.country")}
+              aria-label={t("calendars.country")}
               value={draft.country}
               onChange={(e) => patch({ country: e.target.value })}
               data-testid="calendario-paese"
             >
-              <option value="IT">{t("calendari.country.IT")}</option>
-              <option value="">{t("calendari.country.none")}</option>
+              <option value="IT">{t("calendars.country.IT")}</option>
+              <option value="">{t("calendars.country.none")}</option>
             </Select>
           </label>
         </div>
@@ -295,15 +295,15 @@ function Editor({
               data-testid="calendario-nazionali"
             />
             <span>
-              {t("calendari.national")}
-              <span className="block text-[12.5px] text-muted">{t("calendari.nationalHelp")}</span>
+              {t("calendars.national")}
+              <span className="block text-[12.5px] text-muted">{t("calendars.nationalHelp")}</span>
             </span>
           </label>
         )}
 
-        <div className="flex min-w-0 flex-col gap-2" role="group" aria-label={t("calendari.week")}>
-          <SectionTitle>{t("calendari.week")}</SectionTitle>
-          <p className="m-0 text-[12.5px] text-muted">{t("calendari.weekHelp")}</p>
+        <div className="flex min-w-0 flex-col gap-2" role="group" aria-label={t("calendars.week")}>
+          <SectionTitle>{t("calendars.week")}</SectionTitle>
+          <p className="m-0 text-[12.5px] text-muted">{t("calendars.weekHelp")}</p>
           <div className="flex flex-wrap gap-2">
             {names.map((n, i) => {
               const day = i + 1;
@@ -328,10 +328,10 @@ function Editor({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={t("calendari.days")}>
-          <SectionTitle>{t("calendari.days")}</SectionTitle>
-          <p className="m-0 text-[12.5px] text-muted">{t("calendari.daysHelp")}</p>
-          {draft.days.length === 0 && <p className="m-0 text-muted">{t("calendari.daysEmpty")}</p>}
+        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={t("calendars.days")}>
+          <SectionTitle>{t("calendars.days")}</SectionTitle>
+          <p className="m-0 text-[12.5px] text-muted">{t("calendars.daysHelp")}</p>
+          {draft.days.length === 0 && <p className="m-0 text-muted">{t("calendars.daysEmpty")}</p>}
           <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="calendario-giorni">
             {draft.days.map((d, i) => (
               <li
@@ -340,9 +340,9 @@ function Editor({
                 data-testid="calendario-giorno-speciale"
               >
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.day.kind")}</span>
+                  <span className="label">{t("calendars.day.kind")}</span>
                   <Select
-                    aria-label={t("calendari.day.kind")}
+                    aria-label={t("calendars.day.kind")}
                     value={d.kind}
                     onChange={(e) => setDay(i, { kind: e.target.value as DayKind })}
                   >
@@ -354,19 +354,19 @@ function Editor({
                   </Select>
                 </label>
                 <label className="flex min-w-0 flex-col gap-1 sm:col-span-1">
-                  <span className="label">{t("calendari.day.name")}</span>
+                  <span className="label">{t("calendars.day.name")}</span>
                   <input
                     className="field"
                     maxLength={100}
                     autoFocus={added === i}
                     value={d.name}
-                    placeholder={t("calendari.day.namePlaceholder")}
-                    aria-label={t("calendari.day.nameFor", { n: i + 1 })}
+                    placeholder={t("calendars.day.namePlaceholder")}
+                    aria-label={t("calendars.day.nameFor", { n: i + 1 })}
                     onChange={(e) => setDay(i, { name: e.target.value })}
                   />
                 </label>
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.day.from")}</span>
+                  <span className="label">{t("calendars.day.from")}</span>
                   <input
                     type="date"
                     className="field"
@@ -377,7 +377,7 @@ function Editor({
                   />
                 </label>
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.day.to")}</span>
+                  <span className="label">{t("calendars.day.to")}</span>
                   <input
                     type="date"
                     className="field"
@@ -393,14 +393,14 @@ function Editor({
                       checked={d.yearly}
                       onChange={(e) => setDay(i, { yearly: e.target.checked })}
                     />
-                    <span>{t("calendari.day.yearly")}</span>
+                    <span>{t("calendars.day.yearly")}</span>
                   </label>
                   <button
                     type="button"
                     className="btn touch-44 ml-auto"
                     onClick={() => patch({ days: draft.days.filter((_, j) => j !== i) })}
                   >
-                    {t("calendari.day.remove")}
+                    {t("calendars.day.remove")}
                   </button>
                 </div>
               </li>
@@ -415,38 +415,38 @@ function Editor({
                 onClick={() => addDay(k)}
                 data-testid={`calendario-aggiungi-${k}`}
               >
-                {t(`calendari.add.${k}` as "calendari.add.patron")}
+                {t(`calendars.add.${k}` as "calendars.add.patron")}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={t("calendari.applies")}>
-          <SectionTitle>{t("calendari.applies")}</SectionTitle>
+        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={t("calendars.applies")}>
+          <SectionTitle>{t("calendars.applies")}</SectionTitle>
           {isDefault ? (
-            <p className="m-0 text-muted">{t("calendari.appliesDefault")}</p>
+            <p className="m-0 text-muted">{t("calendars.appliesDefault")}</p>
           ) : (
             <>
-              <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("calendari.appliesHelp")}</p>
+              <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("calendars.appliesHelp")}</p>
               <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.units")}</span>
+                  <span className="label">{t("calendars.units")}</span>
                   <EntitySelect
                     kind="unit"
-                    aria-label={t("calendari.units")}
+                    aria-label={t("calendars.units")}
                     multiple
                     value={links("org_unit")}
                     hints={hints("org_unit")}
                     onChange={(v) => setLinks("org_unit", v)}
                     data-testid="calendario-sedi"
                   />
-                  <span className="text-[12px] text-muted">{t("calendari.unitsHelp")}</span>
+                  <span className="text-[12px] text-muted">{t("calendars.unitsHelp")}</span>
                 </label>
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.teams")}</span>
+                  <span className="label">{t("calendars.teams")}</span>
                   <EntitySelect
                     kind="team"
-                    aria-label={t("calendari.teams")}
+                    aria-label={t("calendars.teams")}
                     multiple
                     value={links("team")}
                     hints={hints("team")}
@@ -455,10 +455,10 @@ function Editor({
                   />
                 </label>
                 <label className="flex min-w-0 flex-col gap-1">
-                  <span className="label">{t("calendari.people")}</span>
+                  <span className="label">{t("calendars.people")}</span>
                   <EntitySelect
                     kind="member"
-                    aria-label={t("calendari.people")}
+                    aria-label={t("calendars.people")}
                     multiple
                     value={links("member")}
                     hints={hints("member")}
@@ -489,8 +489,8 @@ function Editor({
             pending={save.isPending}
             error={save.error}
             published={save.isSuccess && !bozza.dirty}
-            publishLabel={cal ? t("calendari.publish") : t("calendari.create")}
-            impact={isDefault ? t("calendari.impactDefault") : t("calendari.impact")}
+            publishLabel={cal ? t("calendars.publish") : t("calendars.create")}
+            impact={isDefault ? t("calendars.impactDefault") : t("calendars.impact")}
             onPublish={() => save.mutate()}
             onDiscard={() => {
               bozza.discard();
@@ -506,15 +506,15 @@ function Editor({
                   onClick={() => setConfirmDelete(true)}
                   data-testid="calendario-elimina"
                 >
-                  {t("calendari.remove")}
+                  {t("calendars.remove")}
                 </button>
               ) : (
                 <div
                   className="flex flex-wrap items-center gap-2"
                   role="alertdialog"
-                  aria-label={t("calendari.remove")}
+                  aria-label={t("calendars.remove")}
                 >
-                  <span className="text-[13px]">{t("calendari.removeConfirm", { name: cal.name })}</span>
+                  <span className="text-[13px]">{t("calendars.removeConfirm", { name: cal.name })}</span>
                   <button
                     type="button"
                     className="btn touch-44"
@@ -522,10 +522,10 @@ function Editor({
                     onClick={() => del.mutate()}
                     data-testid="calendario-elimina-si"
                   >
-                    {t("calendari.removeYes")}
+                    {t("calendars.removeYes")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setConfirmDelete(false)}>
-                    {t("calendari.removeNo")}
+                    {t("calendars.removeNo")}
                   </button>
                 </div>
               )}
@@ -564,13 +564,13 @@ function useDebounced<T>(v: T, ms: number): T {
 function reasonText(d: MonthDay): string {
   switch (d.kind) {
     case "national":
-      return tr("calendari.preview.national");
+      return tr("calendars.preview.national");
     case "weekend":
-      return tr("calendari.preview.weekend");
+      return tr("calendars.preview.weekend");
     case "":
-      return tr("calendari.preview.workday");
+      return tr("calendars.preview.workday");
     case "working":
-      return d.name ? `${d.name} (${tr("calendari.preview.working").toLowerCase()})` : tr("calendari.preview.working");
+      return d.name ? `${d.name} (${tr("calendars.preview.working").toLowerCase()})` : tr("calendars.preview.working");
     default:
       return `${d.name} (${kindName(d.kind).toLowerCase()})`;
   }
@@ -596,15 +596,15 @@ function Preview({ draft, valid }: { draft: CalendarInput; valid: boolean }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
-      aria-label={t("calendari.preview")}
+      aria-label={t("calendars.preview")}
       data-testid="calendario-anteprima"
     >
-      <SectionTitle>{t("calendari.preview")}</SectionTitle>
+      <SectionTitle>{t("calendars.preview")}</SectionTitle>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className="btn touch-44"
-          aria-label={t("calendari.preview.prev")}
+          aria-label={t("calendars.preview.prev")}
           onClick={() => setMonth(shiftMonth(month, -1))}
         >
           ‹
@@ -619,14 +619,14 @@ function Preview({ draft, valid }: { draft: CalendarInput; valid: boolean }) {
         <button
           type="button"
           className="btn touch-44"
-          aria-label={t("calendari.preview.next")}
+          aria-label={t("calendars.preview.next")}
           onClick={() => setMonth(shiftMonth(month, 1))}
         >
           ›
         </button>
         {q.data && (
           <span className="text-[13px] text-muted" data-testid="anteprima-conto">
-            {t("calendari.preview.count", { count: q.data.workdays })}
+            {t("calendars.preview.count", { count: q.data.workdays })}
           </span>
         )}
       </div>

@@ -1,0 +1,90 @@
+// Traduzione inglese di it/settings-ready-actions.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/settings-ready-actions";
+
+export default {
+  "settings.azioniPronte.path": "configuration / ready actions",
+  "settings.azioniPronte.passi": "Steps",
+  "settings.azioniPronte.passo": "{n}. {name}",
+  "settings.azioniPronte.passo.domande": "What to do",
+  "settings.azioniPronte.passo.conferma": "Confirm",
+  "settings.azioniPronte.torna": "Back",
+  "settings.azioniPronte.avanti": "Next",
+  "settings.azioniPronte.conferma": "Confirm and apply",
+  "settings.azioniPronte.proponi": "Confirm and propose",
+  "settings.azioniPronte.anteprima.titolo": "Here is what will happen",
+  "settings.azioniPronte.anteprima.intro": "Nothing has been changed. Check the sentences and confirm.",
+  "settings.azioniPronte.risultato": "Here is what happened.",
+  "settings.azioniPronte.fatto.titolo": "Done",
+  "settings.azioniPronte.fatto.proposta": "Proposal sent",
+  "settings.azioniPronte.fatto.altra": "Do another action",
+  "settings.azioniPronte.link.process": "Open the process",
+  "settings.azioniPronte.link.template": "Open the questionnaire",
+  "settings.azioniPronte.link.proposal": "See the proposed change",
+  "settings.azioniPronte.link.vulns": "Open the vulnerability due dates",
+  "settings.azioniPronte.link.requirement": "Open the requirement",
+  "settings.azioniPronte.pronte": "Ready actions:",
+  "settings.azioniPronte.vai.domanda": "Add or remove a question",
+  "settings.azioniPronte.vai.campo": "Make a field required",
+  "settings.azioniPronte.vai.indietro": "Add a step to go back",
+  "settings.azioniPronte.vai.sla": "Change the due days",
+  "settings.azioniPronte.vai.norma": "Applies to another application too",
+
+  "settings.azioniPronte.processo": "Which process",
+  "settings.azioniPronte.nessunProcesso": "You do not manage any published process.",
+  "settings.azioniPronte.bozzaAperta": "This process has an unpublished draft: publish or discard it first.",
+
+  "settings.azioniPronte.domanda.title": "Add or remove a question",
+  "settings.azioniPronte.domanda.intro":
+    "Choose your team's questionnaire and say what you want to change. Reviews already open stay as they are: the new question appears in the next ones.",
+  "settings.azioniPronte.domanda.questionario": "Which questionnaire",
+  "settings.azioniPronte.domanda.nessuno": "You have no questionnaire to change.",
+  "settings.azioniPronte.domanda.bozza": "This questionnaire has an unpublished draft: publish or discard it first.",
+  "settings.azioniPronte.domanda.cosa": "What do you want to do",
+  "settings.azioniPronte.domanda.aggiungi": "Add a question",
+  "settings.azioniPronte.domanda.togli": "Remove a question",
+  "settings.azioniPronte.domanda.testo": "The question",
+  "settings.azioniPronte.domanda.tipo": "How it is answered",
+  "settings.azioniPronte.domanda.tipo.yes_no": "Yes or no",
+  "settings.azioniPronte.domanda.tipo.text": "By writing a text",
+  "settings.azioniPronte.domanda.tipo.single": "By choosing among some answers",
+  "settings.azioniPronte.domanda.scelte": "The possible answers",
+  "settings.azioniPronte.domanda.scelteAiuto": "One per line, at least two.",
+  "settings.azioniPronte.domanda.obbligatoria": "An answer is required",
+  "settings.azioniPronte.domanda.sezione": "In which part of the questionnaire",
+  "settings.azioniPronte.domanda.ultimaSezione": "At the end",
+  "settings.azioniPronte.domanda.quale": "Which question to remove",
+
+  "settings.azioniPronte.campo.title": "Make a field required",
+  "settings.azioniPronte.campo.intro":
+    "Choose a process, a phase and a field: from then on, to move a request into that phase the field must be filled in.",
+  "settings.azioniPronte.campo.fase": "To enter which phase",
+  "settings.azioniPronte.campo.faseAiuto": "The request does not enter the phase if the field is empty.",
+  "settings.azioniPronte.campo.campo": "Which field",
+
+  "settings.azioniPronte.indietro.title": "Add a step to go back",
+  "settings.azioniPronte.indietro.intro":
+    "Add a button to bring a request back from one phase to an earlier one. Requests now waiting in that phase move to the new version of the process on their own, so they see it right away.",
+  "settings.azioniPronte.indietro.da": "From which phase to go back",
+  "settings.azioniPronte.indietro.a": "To which phase to go back",
+  "settings.azioniPronte.indietro.chi": "Who can do it",
+  "settings.azioniPronte.indietro.chiunque": "None chosen: anyone who can edit the request can do it.",
+  "settings.azioniPronte.indietro.soloRuoli": "Only people with one of these roles on the request can do it.",
+
+  "settings.azioniPronte.sla.title": "Change the days to fix",
+  "settings.azioniPronte.sla.intro":
+    "Choose a severity and how many days there are to fix vulnerabilities. The due dates of those already open are recalculated.",
+  "settings.azioniPronte.sla.gravita": "Which severity",
+  "settings.azioniPronte.sla.criticita": "For which applications",
+  "settings.azioniPronte.sla.tutte": "For all",
+  "settings.azioniPronte.sla.giorni": "Days to fix",
+  "settings.azioniPronte.sla.oggi": "Today: {days} days.",
+
+  "settings.azioniPronte.norma.title": "This requirement applies to another application too",
+  "settings.azioniPronte.norma.intro":
+    "Choose a requirement and an application: the requirement will be marked as applicable to that application. The other decisions already made stay.",
+  "settings.azioniPronte.norma.norma": "The requirement",
+  "settings.azioniPronte.norma.normativa": "Which regulation",
+  "settings.azioniPronte.norma.requisito": "Which requirement",
+  "settings.azioniPronte.norma.applicazione": "For which application",
+} satisfies Translation<typeof it>;

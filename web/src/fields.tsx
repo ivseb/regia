@@ -89,12 +89,12 @@ export function OptionChip({ o, onRemove }: { o: OptionView; onRemove?: () => vo
     <span className="inline-flex max-w-full items-center gap-1.5 border border-hair px-1.5 py-px text-[12.5px] leading-[18px]">
       <span className={`size-2 shrink-0 ${COLOR_DOT[o.color ?? ""] ?? "bg-hair"}`} aria-hidden="true" />
       <span className={`min-w-0 [overflow-wrap:anywhere] ${o.archived ? "text-muted" : ""}`}>{shown}</span>
-      {o.archived && <span className="sr-only">{tr("altro.fields.archivedSr")}</span>}
+      {o.archived && <span className="sr-only">{tr("fields.archivedSr")}</span>}
       {onRemove && (
         <button
           type="button"
           className="text-muted hover:text-danger"
-          aria-label={tr("altro.fields.remove", { name: shown })}
+          aria-label={tr("fields.remove", { name: shown })}
           onClick={onRemove}
         >
           ×
@@ -112,7 +112,7 @@ function Chip({ children, onRemove, label }: { children: ReactNode; onRemove?: (
         <button
           type="button"
           className="text-muted hover:text-danger"
-          aria-label={tr("altro.fields.remove", { name: label ?? "" })}
+          aria-label={tr("fields.remove", { name: label ?? "" })}
           onClick={onRemove}
         >
           ×
@@ -134,7 +134,7 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
       return (
         <span className="flex flex-wrap gap-1">
           {vals.map((id) => {
-            const o = f.options?.find((x) => x.id === id) ?? { id: String(id), name: tr("altro.fields.deletedOption") };
+            const o = f.options?.find((x) => x.id === id) ?? { id: String(id), name: tr("fields.deletedOption") };
             return <OptionChip key={String(id)} o={o} />;
           })}
         </span>
@@ -159,7 +159,7 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
               </Link>
             ) : (
               <span key={String(id)} className="text-muted">
-                {tr("altro.fields.unavailableItem")}
+                {tr("fields.unavailableItem")}
               </span>
             );
           })}
@@ -186,7 +186,7 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
     case "datetime":
       return <span className="tabular">{fmtDateTime(String(vals[0]))}</span>;
     case "boolean":
-      return <span>{vals[0] ? tr("altro.fields.yes") : tr("altro.fields.no")}</span>;
+      return <span>{vals[0] ? tr("fields.yes") : tr("fields.no")}</span>;
     case "money":
       return <span className="tabular">{fmtMoney(vals[0] as Money)}</span>;
     case "duration":
@@ -237,10 +237,10 @@ function RefPicker({ f, value, onChange, autoFocus, id, kind }: EditorProps & { 
   const placeholder =
     kind === "element"
       ? types?.length
-        ? tr("altro.fields.searchKeyOrTitle")
-        : tr("altro.fields.keyOrTitle")
+        ? tr("fields.searchKeyOrTitle")
+        : tr("fields.keyOrTitle")
       : kind === "member" && f.settings.group
-        ? tr("altro.fields.searchGroup", { group: f.settings.group })
+        ? tr("fields.searchGroup", { group: f.settings.group })
         : undefined;
   const common = {
     kind,
@@ -300,7 +300,7 @@ function ChoicePicker({ f, value, onChange, autoFocus }: EditorProps) {
           </button>
         );
       })}
-      {opts.length === 0 && <span className="text-[12.5px] text-muted">{tr("altro.fields.noOptions")}</span>}
+      {opts.length === 0 && <span className="text-[12.5px] text-muted">{tr("fields.noOptions")}</span>}
     </div>
   );
 }
@@ -332,7 +332,7 @@ function MultiText({ f, value, onChange, autoFocus, id }: EditorProps) {
         value={text}
         autoFocus={autoFocus}
         // i18n-ok: tipo di campo, non un testo
-        placeholder={f.data_type === "url" ? tr("altro.fields.urlPlaceholder") : tr("altro.fields.textPlaceholder")}
+        placeholder={f.data_type === "url" ? tr("fields.urlPlaceholder") : tr("fields.textPlaceholder")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === ",") {
@@ -382,7 +382,7 @@ export function FieldEditor(p: EditorProps) {
               className={`border px-3 py-1 ${value === b ? "border-fg bg-sel font-semibold" : "border-hair hover:border-rule"}`}
               onClick={() => onChange(value === b ? null : b)}
             >
-              {b ? tr("altro.fields.yes") : tr("altro.fields.no")}
+              {b ? tr("fields.yes") : tr("fields.no")}
             </button>
           ))}
         </div>
@@ -427,7 +427,7 @@ export function FieldEditor(p: EditorProps) {
           id={id}
           className="field max-w-[200px] tabular"
           autoFocus={autoFocus}
-          placeholder={tr("altro.fields.durationPlaceholder")}
+          placeholder={tr("fields.durationPlaceholder")}
           value={
             typeof value === "number"
               ? fmtDuration(value, f.settings.hours_per_day)
@@ -448,7 +448,7 @@ export function FieldEditor(p: EditorProps) {
             className="field tabular"
             inputMode="decimal"
             autoFocus={autoFocus}
-            aria-label={tr("altro.fields.amount", { name: f.name })}
+            aria-label={tr("fields.amount", { name: f.name })}
             value={m.amount == null ? "" : String(m.amount)}
             onChange={(e) => {
               const a = num(e.target.value);
@@ -463,7 +463,7 @@ export function FieldEditor(p: EditorProps) {
           />
           <input
             className="field w-[76px] shrink-0 font-mono uppercase"
-            aria-label={tr("altro.fields.currency", { name: f.name })}
+            aria-label={tr("fields.currency", { name: f.name })}
             maxLength={3}
             value={currency}
             onChange={(e) => onChange({ amount: m.amount ?? 0, currency: e.target.value.toUpperCase() })}
@@ -497,7 +497,7 @@ export function FieldEditor(p: EditorProps) {
         />
       );
     default:
-      return <span className="text-muted">{tr("altro.fields.notEditable")}</span>;
+      return <span className="text-muted">{tr("fields.notEditable")}</span>;
   }
 }
 
@@ -570,7 +570,7 @@ export function EditLink({ onClick, label, on = true }: { onClick: () => void; l
   if (!on || ro) return null;
   return (
     <button type="button" className="touch-44 text-[12px] text-accent underline" onClick={onClick}>
-      {label ?? tr("accordatura2.a.edit")}
+      {label ?? tr("fields.editHint")}
     </button>
   );
 }
@@ -654,8 +654,8 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
             <FieldValue f={f} />
           </span>
           <button type="button" className="shrink-0 text-[12px] text-muted underline hover:text-fg" onClick={open}>
-            <span className="sr-only">{tr("altro.fields.editName", { name: f.name })}</span>
-            <span aria-hidden="true">{tr("altro.fields.edit")}</span>
+            <span className="sr-only">{tr("fields.editName", { name: f.name })}</span>
+            <span aria-hidden="true">{tr("fields.edit")}</span>
           </button>
         </span>
       );
@@ -664,11 +664,11 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
       <button
         type="button"
         className={`-mx-1 flex min-h-7 max-md:min-h-11 w-[calc(100%+0.5rem)] items-center px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
-        title={tr("altro.fields.edit")}
+        title={tr("fields.edit")}
         onClick={open}
       >
         {/* Il nome accessibile contiene anche il valore visibile (WCAG 2.5.3, etichetta nel nome). */}
-        <span className="sr-only">{tr("altro.fields.editName", { name: f.name })}</span>
+        <span className="sr-only">{tr("fields.editName", { name: f.name })}</span>
         <FieldValue f={f} />
       </button>
     ) : (
@@ -697,22 +697,22 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
       {f.help && <span className="text-[12px] text-muted">{f.help}</span>}
       {f.locked?.by_admin && (
         <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid="campo-ufficio">
-          {tr("ufficio.campo.note", { until: f.locked.until })}
+          {tr("byAdmin.campo.note", { until: f.locked.until })}
         </span>
       )}
       <span className="flex gap-2">
         {!instant && (
           <button className="btn btn-primary py-1" disabled={save.isPending}>
-            {tr("altro.fields.save")}
+            {tr("fields.save")}
           </button>
         )}
         {instant && !f.required_now && !isEmpty(f.value) && (
           <button type="button" className="btn py-1" disabled={save.isPending} onClick={() => store(null)}>
-            {tr("altro.fields.clear")}
+            {tr("fields.clear")}
           </button>
         )}
         <button type="button" className="btn py-1" onClick={() => setEditing(false)}>
-          {tr("altro.fields.cancel")}
+          {tr("fields.cancel")}
         </button>
       </span>
       <BloccoErrore error={save.error} elementKey={refKey} />
@@ -736,7 +736,7 @@ function ConfermaEffetti({
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
-  const title = tr("altro.fields.effetti.title", { name });
+  const title = tr("fields.effetti.title", { name });
   return (
     <div
       role="group"
@@ -755,36 +755,32 @@ function ConfermaEffetti({
       </p>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4">
         {effects.process_to && (
-          <li>{tr("altro.fields.effetti.process", { from: effects.process_from ?? "", to: effects.process_to })}</li>
+          <li>{tr("fields.effetti.process", { from: effects.process_from ?? "", to: effects.process_to })}</li>
         )}
         {effects.phase_to && (
-          <li>{tr("altro.fields.effetti.phase", { from: effects.phase_from ?? "", to: effects.phase_to })}</li>
+          <li>{tr("fields.effetti.phase", { from: effects.phase_from ?? "", to: effects.phase_to })}</li>
         )}
         {!!effects.reviews?.length && (
-          <li>
-            {tr("altro.fields.effetti.reviews", { count: effects.reviews.length, names: effects.reviews.join(", ") })}
-          </li>
+          <li>{tr("fields.effetti.reviews", { count: effects.reviews.length, names: effects.reviews.join(", ") })}</li>
         )}
         {!!effects.documents?.length && (
           <li>
-            {tr("altro.fields.effetti.documents", {
+            {tr("fields.effetti.documents", {
               count: effects.documents.length,
               names: effects.documents.join(", "),
             })}
           </li>
         )}
         {!!effects.phases?.length && (
-          <li>
-            {tr("altro.fields.effetti.phases", { count: effects.phases.length, names: effects.phases.join(", ") })}
-          </li>
+          <li>{tr("fields.effetti.phases", { count: effects.phases.length, names: effects.phases.join(", ") })}</li>
         )}
       </ul>
       <span className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary py-1" disabled={busy} onClick={onConfirm}>
-          {tr("altro.fields.effetti.confirm")}
+          {tr("fields.effetti.confirm")}
         </button>
         <button ref={cancel} type="button" className="btn py-1" disabled={busy} onClick={onCancel}>
-          {tr("altro.fields.cancel")}
+          {tr("fields.cancel")}
         </button>
       </span>
     </div>
@@ -806,9 +802,9 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
   const origin =
     formula?.kind === "percent"
       ? formula.rate_field
-        ? tr("scheda.calcolato.percentFromField", { rate: names[1] ?? formula.rate_field, name: names[0] ?? "" })
-        : tr("scheda.calcolato.percentOf", { rate: String(formula.rate ?? 0), name: names[0] ?? "" })
-      : tr("scheda.calcolato.matrixFrom", { rows: names[0] ?? "", cols: names[1] ?? "" });
+        ? tr("summary.calcolato.percentFromField", { rate: names[1] ?? formula.rate_field, name: names[0] ?? "" })
+        : tr("summary.calcolato.percentOf", { rate: String(formula.rate ?? 0), name: names[0] ?? "" })
+      : tr("summary.calcolato.matrixFrom", { rows: names[0] ?? "", cols: names[1] ?? "" });
   const editable = canEdit && !f.archived;
   const open = () => {
     setValue(typeof f.value === "string" || typeof f.value === "number" ? String(f.value) : "");
@@ -823,13 +819,13 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
       <span className="text-[12px] text-muted">{origin}</span>
       {f.override && (
         <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid={`forzato-${f.key}`}>
-          {tr("scheda.calcolato.forced", { reason: f.override.reason })}
+          {tr("summary.calcolato.forced", { reason: f.override.reason })}
         </span>
       )}
       {!forcing && editable && (
         <span className="flex flex-wrap gap-x-3 gap-y-1">
           <button type="button" className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={open}>
-            {f.override ? tr("scheda.calcolato.changeForce") : tr("scheda.calcolato.force")}
+            {f.override ? tr("summary.calcolato.changeForce") : tr("summary.calcolato.force")}
             <span className="sr-only"> {f.name}</span>
           </button>
           {f.override && (
@@ -839,7 +835,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
               disabled={save.isPending}
               onClick={() => save.mutate({ fields: { [f.key]: { override: false } } })}
             >
-              {tr("scheda.calcolato.revert")}
+              {tr("summary.calcolato.revert")}
               <span className="sr-only"> {f.name}</span>
             </button>
           )}
@@ -871,7 +867,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
           }}
         >
           <label className="flex flex-col gap-1" htmlFor={id}>
-            <span className="label">{tr("scheda.calcolato.forcedValue")}</span>
+            <span className="label">{tr("summary.calcolato.forcedValue")}</span>
             {formula?.kind === "percent" ? (
               <input
                 id={id}
@@ -901,7 +897,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
             )}
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("scheda.calcolato.reason")}</span>
+            <span className="label">{tr("summary.calcolato.reason")}</span>
             <textarea
               className="field min-h-16"
               required
@@ -909,14 +905,14 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{tr("scheda.calcolato.reasonHint")}</span>
+            <span className="text-[12px] text-muted">{tr("summary.calcolato.reasonHint")}</span>
           </label>
           <span className="flex gap-2">
             <button className="btn btn-primary py-1" disabled={save.isPending || !value.trim() || !reason.trim()}>
-              {tr("scheda.calcolato.confirm")}
+              {tr("summary.calcolato.confirm")}
             </button>
             <button type="button" className="btn py-1" onClick={() => setForcing(false)}>
-              {tr("altro.fields.cancel")}
+              {tr("fields.cancel")}
             </button>
           </span>
         </form>
@@ -933,16 +929,16 @@ export function FieldLabel({ f }: { f: FieldView }) {
       <span>
         {f.name}
         {(f.required_now || f.required) && (
-          <span className="text-flag" title={tr("altro.fields.required")} aria-label={tr("altro.fields.requiredLower")}>
+          <span className="text-flag" title={tr("fields.required")} aria-label={tr("fields.requiredLower")}>
             {" "}
             *
           </span>
         )}
       </span>
       {f.required_from && !f.required_now && (
-        <span className="text-[11.5px] text-muted">{tr("altro.fields.requiredFrom", { from: f.required_from })}</span>
+        <span className="text-[11.5px] text-muted">{tr("fields.requiredFrom", { from: f.required_from })}</span>
       )}
-      {f.archived && <span className="text-[11.5px] text-muted">{tr("altro.fields.archived")}</span>}
+      {f.archived && <span className="text-[11.5px] text-muted">{tr("fields.archived")}</span>}
     </span>
   );
 }
@@ -989,7 +985,7 @@ export function CustomFields({
     const ty = detail.element.type;
     if (only == null && hasDataElsewhere(ty))
       return <FieldsElsewhere type={ty} refKey={detail.element.key || detail.element.id} />;
-    return <p className="m-0 text-[12.5px] text-muted">{tr("altro.fields.none")}</p>;
+    return <p className="m-0 text-[12.5px] text-muted">{tr("fields.none")}</p>;
   }
   const groups = groupBySection(fields);
   return (
@@ -1002,7 +998,7 @@ export function CustomFields({
           onClick={() => setAllShown(!allShown)}
           data-testid="campi-mostra-tutti"
         >
-          {allShown ? tr("altro.fields.showLess") : tr("altro.fields.showAll", { count: total })}
+          {allShown ? tr("fields.showLess") : tr("fields.showAll", { count: total })}
         </button>
       )}
       {groups.map(([section, list]) => (
@@ -1033,7 +1029,7 @@ export function CustomFields({
                       <InlineField f={f} detail={detail} canEdit={canEdit} />
                     )}
                     {missing && (
-                      <span className="block text-[11.5px] font-semibold text-flag">{tr("altro.fields.toFill")}</span>
+                      <span className="block text-[11.5px] font-semibold text-flag">{tr("fields.toFill")}</span>
                     )}
                   </dd>
                 </div>
@@ -1108,7 +1104,7 @@ export function CustomFieldsForm({
                   <span className="text-[12px] text-muted">
                     {f.help}
                     {f.help && f.required_from ? " · " : ""}
-                    {f.required_from && tr("altro.fields.requiredFrom", { from: f.required_from })}
+                    {f.required_from && tr("fields.requiredFrom", { from: f.required_from })}
                   </span>
                 )}
               </div>

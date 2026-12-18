@@ -51,7 +51,7 @@ export async function call<T>(
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  // Azione d'ufficio senza motivazione (ufficio.ts): il dialogo unico la chiede e la chiamata si ripete.
+  // Azione d'ufficio senza motivazione (byAdmin.ts): il dialogo unico la chiede e la chiamata si ripete.
   if (res.status === 422 && data.code === BY_ADMIN_REASON && !reason) {
     const given = await askByAdminReason(String(data.params?.who ?? ""));
     if (given) return call<T>(method, path, body, given, signal);

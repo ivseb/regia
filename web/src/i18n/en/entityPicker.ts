@@ -1,0 +1,35 @@
+// Traduzione inglese di it/entityPicker.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/entityPicker";
+
+export default {
+  "entityPicker.addAnother": "Add another…",
+  "entityPicker.add": "Add…",
+  "entityPicker.choose": "Choose…",
+  "entityPicker.chooseTitle": "Choose",
+  "entityPicker.remove": "Remove {name}",
+  "entityPicker.me": "Me",
+  "entityPicker.meSuffix": "{name} (me)",
+  "entityPicker.choice": "Choice",
+  "entityPicker.search": "Search",
+  "entityPicker.searchOf": "Search: {label}",
+  "entityPicker.searchPlaceholder": "Search…",
+  "entityPicker.close": "Close",
+  "entityPicker.searching": "Searching…",
+  "entityPicker.searchingSr": "Searching",
+  "entityPicker.noResults": "No results",
+  "entityPicker.failed": "Search failed. Try again.",
+  "entityPicker.typeToNarrow": "Type to narrow the search.",
+  "entityPicker.results": { one: "{count} result", other: "{count} results" },
+  "entityPicker.section.recent": "Recent",
+  "entityPicker.section.current": "Current",
+  "entityPicker.section.all": "All",
+  "entityPicker.entity.member": "Search for a person",
+  "entityPicker.entity.group": "Search for a group",
+  "entityPicker.entity.team": "Search for a team",
+  "entityPicker.entity.unit": "Search for an organizational unit",
+  "entityPicker.entity.application": "Search for an application",
+  "entityPicker.entity.supplier": "Search for a supplier",
+  "entityPicker.entity.risk": "Search for a risk by key or title",
+  "entityPicker.entity.element": "Search by key or title",
+} satisfies Translation<typeof it>;

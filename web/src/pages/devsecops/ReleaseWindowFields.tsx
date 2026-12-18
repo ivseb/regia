@@ -17,7 +17,7 @@ export function ReleaseWindowFields({
   return (
     <>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{tr("rilasci.finestra.inizio")}</span>
+        <span className="label">{tr("releases.finestra.inizio")}</span>
         <input
           className="field"
           type="datetime-local"
@@ -27,7 +27,7 @@ export function ReleaseWindowFields({
         />
       </label>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{tr("rilasci.finestra.fine")}</span>
+        <span className="label">{tr("releases.finestra.fine")}</span>
         <input
           className="field"
           type="datetime-local"
@@ -37,7 +37,7 @@ export function ReleaseWindowFields({
           data-testid={`${testId}-fine`}
         />
       </label>
-      <p className="m-0 text-[12px] text-muted sm:col-span-2">{tr("rilasci.finestra.aiuto")}</p>
+      <p className="m-0 text-[12px] text-muted sm:col-span-2">{tr("releases.finestra.aiuto")}</p>
     </>
   );
 }

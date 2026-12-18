@@ -150,50 +150,50 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
       <div className="flex items-center justify-between gap-2">
         <strong className="min-w-0">{file.name}</strong>
         <button type="button" className="btn shrink-0" disabled={busy} onClick={onClose}>
-          {t("lavoro.br.scan.cancel")}
+          {t("work.br.scan.cancel")}
         </button>
       </div>
       {failure && (
         <div role="alert" className="text-flag">
-          {t(`lavoro.br.scan.${failure}`)}
+          {t(`work.br.scan.${failure}`)}
         </div>
       )}
       {progress ? (
         <div role="status" className="flex flex-col gap-2">
           {progress.total
-            ? t(word ? "lavoro.br.scan.processing" : "lavoro.br.scan.progress", progress)
-            : t("lavoro.br.scan.starting")}
+            ? t(word ? "work.br.scan.processing" : "work.br.scan.progress", progress)
+            : t("work.br.scan.starting")}
           <progress className="w-full" max={progress.total || 1} value={progress.total ? progress.done : undefined} />
         </div>
       ) : current ? (
         <>
           <div className="rounded-lg border border-hair bg-sel p-3">
             <strong>
-              {t(word ? "lavoro.br.scan.wordSummary" : "lavoro.br.scan.summary", {
+              {t(word ? "work.br.scan.wordSummary" : "work.br.scan.summary", {
                 total: pages.length,
                 n: pages.filter((p) => p.ocr && p.text.trim()).length,
                 tables: pages.reduce((n, p) => n + p.tables, 0),
               })}
             </strong>
-            <p className="mb-0 mt-1 text-muted">{t("lavoro.br.scan.hint")}</p>
+            <p className="mb-0 mt-1 text-muted">{t("work.br.scan.hint")}</p>
           </div>
           {pages.length > 1 && (
             <label className="font-semibold">
-              {t(word ? "lavoro.br.scan.picture" : "lavoro.br.scan.page")}
+              {t(word ? "work.br.scan.picture" : "work.br.scan.page")}
               <Select className="field mt-1" value={String(index)} onChange={(e) => select(Number(e.target.value))}>
                 {pages.map((p, i) => (
                   <option key={i} value={String(i)}>
-                    {(p.name || t(p.ocr ? "lavoro.br.scan.image" : "lavoro.br.scan.native", { n: i + 1 })) +
-                      (p.check ? t("lavoro.br.scan.flag") : "")}
+                    {(p.name || t(p.ocr ? "work.br.scan.image" : "work.br.scan.native", { n: i + 1 })) +
+                      (p.check ? t("work.br.scan.flag") : "")}
                   </option>
                 ))}
               </Select>
             </label>
           )}
           {word && current.name && <strong>{current.name}</strong>}
-          {current.check && <div className="font-semibold text-flag">{t("lavoro.br.scan.review")}</div>}
+          {current.check && <div className="font-semibold text-flag">{t("work.br.scan.review")}</div>}
           <label className="font-semibold">
-            {t(word ? "lavoro.br.scan.wordEdit" : "lavoro.br.scan.edit")}
+            {t(word ? "work.br.scan.wordEdit" : "work.br.scan.edit")}
             <textarea
               className="field mt-1 min-h-44 font-normal"
               value={current.text}
@@ -211,12 +211,12 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
             disabled={busy || (!word?.doc.lines.length && !pages.some((p) => p.text.trim()))}
             onClick={apply}
           >
-            {t("lavoro.br.scan.use")}
+            {t("work.br.scan.use")}
           </button>
         </>
       ) : word ? (
         <>
-          <p className="m-0 text-muted">{t("lavoro.br.scan.pictures", { n: word.images.length })}</p>
+          <p className="m-0 text-muted">{t("work.br.scan.pictures", { n: word.images.length })}</p>
           {!!word.images.length && (
             <div className="grid max-h-80 grid-cols-2 gap-2 overflow-auto sm:grid-cols-3 lg:grid-cols-4">
               {word.images.map((image) => (
@@ -242,21 +242,21 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           <div className="flex flex-wrap gap-2">
             {!!word.images.length && (
               <button type="button" className="btn btn-primary" disabled={!selected.length || busy} onClick={start}>
-                {t("lavoro.br.scan.selected", { n: selected.length })}
+                {t("work.br.scan.selected", { n: selected.length })}
               </button>
             )}
             {!!word.doc.lines.length && (
               <button type="button" className="btn" disabled={busy} onClick={() => onUse(word.doc)}>
-                {t("lavoro.br.scan.skip")}
+                {t("work.br.scan.skip")}
               </button>
             )}
           </div>
         </>
       ) : (
         <>
-          <p className="m-0 text-muted">{t("lavoro.br.scan.notice")}</p>
+          <p className="m-0 text-muted">{t("work.br.scan.notice")}</p>
           <button type="button" className="btn btn-primary self-start" onClick={start}>
-            {t("lavoro.br.scan.start")}
+            {t("work.br.scan.start")}
           </button>
         </>
       )}

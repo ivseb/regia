@@ -91,7 +91,7 @@ export function EsitiScopo({
     return (
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={pending} onClick={() => attempt("informational")}>
-          {t("lavoro.governance.acknowledge")}
+          {t("work.governance.acknowledge")}
         </button>
       </div>
     );
@@ -109,7 +109,7 @@ export function EsitiScopo({
           {t(`cab.azione.${purpose}.${s.outcome}` as Key)}
         </button>
       ))}
-      {!quorumReached && <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>}
+      {!quorumReached && <span className="self-center text-[12px] text-danger">{t("work.governance.noQuorum")}</span>}
     </div>
   );
 }

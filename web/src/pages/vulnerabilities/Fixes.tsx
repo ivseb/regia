@@ -34,38 +34,38 @@ const STAGES: { key: FixStage; label: string }[] = [
   {
     key: "open",
     get label() {
-      return tr("vulnerabilita.fx.filtro.open");
+      return tr("vulnerabilities.fx.filtro.open");
     },
   },
   {
     key: "pending",
     get label() {
-      return tr("vulnerabilita.fx.filtro.pending");
+      return tr("vulnerabilities.fx.filtro.pending");
     },
   },
   {
     key: "withdrawn",
     get label() {
-      return tr("vulnerabilita.fx.filtro.withdrawn");
+      return tr("vulnerabilities.fx.filtro.withdrawn");
     },
   },
   {
     key: "all",
     get label() {
-      return tr("vulnerabilita.fx.filtro.all");
+      return tr("vulnerabilities.fx.filtro.all");
     },
   },
 ];
 
 export const VERDICT_NAME: Record<Verdict, string> = {
   get green() {
-    return tr("vulnerabilita.fx.verdetto.green");
+    return tr("vulnerabilities.fx.verdetto.green");
   },
   get yellow() {
-    return tr("vulnerabilita.fx.verdetto.yellow");
+    return tr("vulnerabilities.fx.verdetto.yellow");
   },
   get red() {
-    return tr("vulnerabilita.fx.verdetto.red");
+    return tr("vulnerabilities.fx.verdetto.red");
   },
 };
 const VERDICT_MARK: Record<string, string> = { green: "bg-ok", yellow: "bg-flag", red: "bg-danger" };
@@ -73,80 +73,80 @@ const VERDICT_TEXT: Record<string, string> = { green: "text-ok", yellow: "text-f
 
 export const FIX_STATUS: Record<FixStatus, string> = {
   get proposed() {
-    return tr("vulnerabilita.fx.stato.proposed");
+    return tr("vulnerabilities.fx.stato.proposed");
   },
   get ready() {
-    return tr("vulnerabilita.fx.stato.ready");
+    return tr("vulnerabilities.fx.stato.ready");
   },
   get merged() {
-    return tr("vulnerabilita.fx.stato.merged");
+    return tr("vulnerabilities.fx.stato.merged");
   },
   get released() {
-    return tr("vulnerabilita.fx.stato.released");
+    return tr("vulnerabilities.fx.stato.released");
   },
   get failed() {
-    return tr("vulnerabilita.fx.stato.failed");
+    return tr("vulnerabilities.fx.stato.failed");
   },
   get abandoned() {
-    return tr("vulnerabilita.fx.stato.abandoned");
+    return tr("vulnerabilities.fx.stato.abandoned");
   },
   get withdrawn() {
-    return tr("vulnerabilita.fx.stato.withdrawn");
+    return tr("vulnerabilities.fx.stato.withdrawn");
   },
 };
 
 const STRATEGY: Record<string, string> = {
   get update() {
-    return tr("vulnerabilita.fx.strada.update");
+    return tr("vulnerabilities.fx.strada.update");
   },
   get major() {
-    return tr("vulnerabilita.fx.strada.major");
+    return tr("vulnerabilities.fx.strada.major");
   },
   get override() {
-    return tr("vulnerabilita.fx.strada.override");
+    return tr("vulnerabilities.fx.strada.override");
   },
 };
 
 /** Come è stata mossa una libreria (le strade del correttore). */
 const CHANGE: Record<string, string> = {
   get lockfile() {
-    return tr("vulnerabilita.fx.mossa.lockfile");
+    return tr("vulnerabilities.fx.mossa.lockfile");
   },
   get direct() {
-    return tr("vulnerabilita.fx.mossa.direct");
+    return tr("vulnerabilities.fx.mossa.direct");
   },
   get parent() {
-    return tr("vulnerabilita.fx.mossa.parent");
+    return tr("vulnerabilities.fx.mossa.parent");
   },
   get major() {
-    return tr("vulnerabilita.fx.mossa.major");
+    return tr("vulnerabilities.fx.mossa.major");
   },
   get override() {
-    return tr("vulnerabilita.fx.mossa.override");
+    return tr("vulnerabilities.fx.mossa.override");
   },
   get base_image() {
-    return tr("vulnerabilita.fx.mossa.base_image");
+    return tr("vulnerabilities.fx.mossa.base_image");
   },
   get os_packages() {
-    return tr("vulnerabilita.fx.mossa.os_packages");
+    return tr("vulnerabilities.fx.mossa.os_packages");
   },
   get remove() {
-    return tr("vulnerabilita.fx.mossa.remove");
+    return tr("vulnerabilities.fx.mossa.remove");
   },
   get undeclared() {
-    return tr("vulnerabilita.fx.mossa.undeclared");
+    return tr("vulnerabilities.fx.mossa.undeclared");
   },
 };
 
 const CHECK: Record<string, string> = {
   get passed() {
-    return tr("vulnerabilita.fx.controllo.passed");
+    return tr("vulnerabilities.fx.controllo.passed");
   },
   get failed() {
-    return tr("vulnerabilita.fx.controllo.failed");
+    return tr("vulnerabilities.fx.controllo.failed");
   },
   get skipped() {
-    return tr("vulnerabilita.fx.controllo.skipped");
+    return tr("vulnerabilities.fx.controllo.skipped");
   },
 };
 
@@ -175,21 +175,21 @@ export function FirmaTesto({ f }: { f: FixItem }) {
   if (s.kind === "pending")
     return (
       <span className="font-semibold text-flag">
-        {tr("vulnerabilita.fx.firma.pending", {
+        {tr("vulnerabilities.fx.firma.pending", {
           done: s.done,
           needed: s.needed,
           who: tr(
             f.sign_by === "security_or_lead"
-              ? "vulnerabilita.fx.firma.who.security_or_lead"
-              : "vulnerabilita.fx.firma.who.security",
+              ? "vulnerabilities.fx.firma.who.security_or_lead"
+              : "vulnerabilities.fx.firma.who.security",
           ),
         })}
       </span>
     );
   if (s.kind === "rejected")
-    return <span className="font-semibold text-danger">{tr("vulnerabilita.fx.firma.rejected")}</span>;
-  if (s.kind === "signed") return <span className="text-ok">{tr("vulnerabilita.fx.firma.signed")}</span>;
-  return <span className="text-muted">{tr("vulnerabilita.fx.firma.none")}</span>;
+    return <span className="font-semibold text-danger">{tr("vulnerabilities.fx.firma.rejected")}</span>;
+  if (s.kind === "signed") return <span className="text-ok">{tr("vulnerabilities.fx.firma.signed")}</span>;
+  return <span className="text-muted">{tr("vulnerabilities.fx.firma.none")}</span>;
 }
 
 function Applicazione({ f }: { f: FixItem }) {
@@ -240,13 +240,13 @@ function FixLine({
             <VerdettoBadge v={f.verdict} />
           </button>
           <span className="block text-[12.5px] text-muted">
-            {STRATEGY[f.strategy] ?? tr("vulnerabilita.fx.strada.none")}
+            {STRATEGY[f.strategy] ?? tr("vulnerabilities.fx.strada.none")}
             {f.fixed.length > 0 && (
               <>
                 {" · "}
                 {f.fixed.length <= 3
-                  ? tr("vulnerabilita.fx.corregge_cve", { cves: f.fixed.join(", ") })
-                  : tr("vulnerabilita.fx.corregge", { count: f.fixed.length })}
+                  ? tr("vulnerabilities.fx.corregge_cve", { cves: f.fixed.join(", ") })
+                  : tr("vulnerabilities.fx.corregge", { count: f.fixed.length })}
               </>
             )}
           </span>
@@ -302,71 +302,74 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
   return (
     <details className="border-t border-hair pt-2" data-testid="dettagli-tecnici">
       <summary className="cursor-pointer text-[12.5px] font-semibold text-muted">
-        {tr("vulnerabilita.fx.tecnici.titolo")}
+        {tr("vulnerabilities.fx.tecnici.titolo")}
       </summary>
       <div className="mt-3 flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <Riga label={tr("vulnerabilita.fx.tecnici.ramo")}>
+          <Riga label={tr("vulnerabilities.fx.tecnici.ramo")}>
             <span className="font-mono">{d.branch || d.ref || "—"}</span>
           </Riga>
-          {d.engine && <Riga label={tr("vulnerabilita.fx.tecnici.correttore")}>{d.engine}</Riga>}
+          {d.engine && <Riga label={tr("vulnerabilities.fx.tecnici.correttore")}>{d.engine}</Riga>}
           {d.url && (
-            <Riga label={tr("vulnerabilita.fx.tecnici.proposta")}>
+            <Riga label={tr("vulnerabilities.fx.tecnici.proposta")}>
               <a href={d.url} target="_blank" rel="noreferrer">
-                {tr("vulnerabilita.fx.tecnici.apri_proposta")}
+                {tr("vulnerabilities.fx.tecnici.apri_proposta")}
               </a>
             </Riga>
           )}
           {d.summary && (
-            <Riga label={tr("vulnerabilita.fx.tecnici.riassunto")}>
+            <Riga label={tr("vulnerabilities.fx.tecnici.riassunto")}>
               <Markdown text={d.summary} />
             </Riga>
           )}
-          <Riga label={tr("vulnerabilita.fx.tecnici.prove")}>
+          <Riga label={tr("vulnerabilities.fx.tecnici.prove")}>
             {d.tests_before == null && d.tests_after == null ? (
-              <span className="text-muted">{tr("vulnerabilita.fx.tecnici.non_misurate")}</span>
+              <span className="text-muted">{tr("vulnerabilities.fx.tecnici.non_misurate")}</span>
             ) : (
               <span
                 className={`tabular ${(d.tests_after ?? 0) < (d.tests_before ?? 0) ? "font-semibold text-danger" : ""}`}
               >
-                {tr("vulnerabilita.fx.tecnici.prima_dopo", { before: num(d.tests_before), after: num(d.tests_after) })}
+                {tr("vulnerabilities.fx.tecnici.prima_dopo", {
+                  before: num(d.tests_before),
+                  after: num(d.tests_after),
+                })}
               </span>
             )}
           </Riga>
-          <Riga label={tr("vulnerabilita.fx.tecnici.copertura")}>
+          <Riga label={tr("vulnerabilities.fx.tecnici.copertura")}>
             {cov == null ? (
-              <span className="text-muted">{tr("vulnerabilita.fx.tecnici.non_misurata")}</span>
+              <span className="text-muted">{tr("vulnerabilities.fx.tecnici.non_misurata")}</span>
             ) : (
               <span className="tabular">
-                {tr("vulnerabilita.fx.tecnici.copertura_valori", {
+                {tr("vulnerabilities.fx.tecnici.copertura_valori", {
                   before: num(d.coverage_before, 1),
                   after: num(d.coverage_after, 1),
                 })}
                 {cov > 0 && (
                   <span className="text-danger">
                     {" · "}
-                    {tr("vulnerabilita.fx.tecnici.punti_persi", { n: num(cov, 1) })}
+                    {tr("vulnerabilities.fx.tecnici.punti_persi", { n: num(cov, 1) })}
                   </span>
                 )}
               </span>
             )}
           </Riga>
-          <Riga label={tr("vulnerabilita.fx.tecnici.codice")}>
+          <Riga label={tr("vulnerabilities.fx.tecnici.codice")}>
             {d.code_lines == null ? (
-              <span className="text-muted">{tr("vulnerabilita.fx.tecnici.nessun_codice")}</span>
+              <span className="text-muted">{tr("vulnerabilities.fx.tecnici.nessun_codice")}</span>
             ) : (
               <span className="tabular">
-                {tr("vulnerabilita.fx.tecnici.righe", { count: d.code_lines, files: num(d.code_files) })}
+                {tr("vulnerabilities.fx.tecnici.righe", { count: d.code_lines, files: num(d.code_files) })}
               </span>
             )}
           </Riga>
           {d.remaining.length > 0 && (
-            <Riga label={tr("vulnerabilita.fx.tecnici.rimaste")}>
+            <Riga label={tr("vulnerabilities.fx.tecnici.rimaste")}>
               <span className="font-mono">{d.remaining.join(", ")}</span>
             </Riga>
           )}
           {d.overrides.length > 0 && (
-            <Riga label={tr("vulnerabilita.fx.tecnici.override")}>
+            <Riga label={tr("vulnerabilities.fx.tecnici.override")}>
               <span className="font-mono">{d.overrides.join(", ")}</span>
             </Riga>
           )}
@@ -374,20 +377,20 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
         {d.changes.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[12.5px]">
-              <caption className="label pb-1 text-left text-muted">{tr("vulnerabilita.fx.tecnici.librerie")}</caption>
+              <caption className="label pb-1 text-left text-muted">{tr("vulnerabilities.fx.tecnici.librerie")}</caption>
               <thead>
                 <tr className="label h-8 text-left text-muted">
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.libreria")}
+                    {tr("vulnerabilities.fx.tecnici.libreria")}
                   </th>
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.da_a")}
+                    {tr("vulnerabilities.fx.tecnici.da_a")}
                   </th>
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.strada")}
+                    {tr("vulnerabilities.fx.tecnici.strada")}
                   </th>
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.strato")}
+                    {tr("vulnerabilities.fx.tecnici.strato")}
                   </th>
                 </tr>
               </thead>
@@ -404,14 +407,14 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
                       {CHANGE[c.strategy] ?? c.strategy}
                       {c.parent && (
                         <span className="block text-muted">
-                          {tr("vulnerabilita.fx.tecnici.tramite", { parent: c.parent })}
+                          {tr("vulnerabilities.fx.tecnici.tramite", { parent: c.parent })}
                         </span>
                       )}
                     </td>
                     <td className="px-2 py-1.5 text-muted">
                       {c.layer === "image"
-                        ? tr("vulnerabilita.fx.tecnici.immagine")
-                        : tr("vulnerabilita.fx.tecnici.applicazione")}
+                        ? tr("vulnerabilities.fx.tecnici.immagine")
+                        : tr("vulnerabilities.fx.tecnici.applicazione")}
                     </td>
                   </tr>
                 ))}
@@ -422,17 +425,19 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
         {cs.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[12.5px]">
-              <caption className="label pb-1 text-left text-muted">{tr("vulnerabilita.fx.tecnici.controlli")}</caption>
+              <caption className="label pb-1 text-left text-muted">
+                {tr("vulnerabilities.fx.tecnici.controlli")}
+              </caption>
               <thead>
                 <tr className="label h-8 text-left text-muted">
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.controllo")}
+                    {tr("vulnerabilities.fx.tecnici.controllo")}
                   </th>
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.prima")}
+                    {tr("vulnerabilities.fx.tecnici.prima")}
                   </th>
                   <th scope="col" className={th}>
-                    {tr("vulnerabilita.fx.tecnici.dopo")}
+                    {tr("vulnerabilities.fx.tecnici.dopo")}
                   </th>
                 </tr>
               </thead>
@@ -461,10 +466,10 @@ export function LineaDelTempo({ steps }: { steps: FixStep[] }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-1.5"
-      aria-label={tr("vulnerabilita.fx.tempo.titolo")}
+      aria-label={tr("vulnerabilities.fx.tempo.titolo")}
       data-testid="linea-del-tempo"
     >
-      <span className="label text-muted">{tr("vulnerabilita.fx.tempo.titolo")}</span>
+      <span className="label text-muted">{tr("vulnerabilities.fx.tempo.titolo")}</span>
       <ol className="m-0 flex list-none flex-col p-0">
         {steps.map((s, i) => (
           <li
@@ -481,7 +486,7 @@ export function LineaDelTempo({ steps }: { steps: FixStep[] }) {
             />
             <span className="text-muted tabular">{s.at ? day(s.at) : ""}</span>
             <span className={s.done ? "" : "text-muted"}>
-              {!s.done && <span className="sr-only">{tr("vulnerabilita.fx.tempo.da_fare")} </span>}
+              {!s.done && <span className="sr-only">{tr("vulnerabilities.fx.tempo.da_fare")} </span>}
               {s.text}
             </span>
           </li>
@@ -531,11 +536,11 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
             <LineaDelTempo steps={d.timeline} />
-            <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilita.fx.verdetto.titolo")}>
-              <span className="label text-muted">{tr("vulnerabilita.fx.verdetto.titolo")}</span>
+            <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilities.fx.verdetto.titolo")}>
+              <span className="label text-muted">{tr("vulnerabilities.fx.verdetto.titolo")}</span>
               <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
                 <VerdettoBadge v={d.verdict} />
-                <span>{STRATEGY[d.strategy] ?? tr("vulnerabilita.fx.strada.none")}</span>
+                <span>{STRATEGY[d.strategy] ?? tr("vulnerabilities.fx.strada.none")}</span>
                 <FirmaTesto f={d} />
               </span>
               {motivi.pesano.length > 0 && (
@@ -546,7 +551,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
                 </ul>
               )}
               {motivi.pesano.length === 0 && (
-                <p className="m-0 text-[12.5px]">{tr("vulnerabilita.fx.verdetto.nessun_motivo")}</p>
+                <p className="m-0 text-[12.5px]">{tr("vulnerabilities.fx.verdetto.nessun_motivo")}</p>
               )}
               {motivi.informativi.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -558,13 +563,13 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
             </section>
           </div>
 
-          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.fx.vulnerabilita.titolo")}>
-            <span className="label text-muted">{tr("vulnerabilita.fx.vulnerabilita.titolo")}</span>
+          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.fx.vulnerabilita.titolo")}>
+            <span className="label text-muted">{tr("vulnerabilities.fx.vulnerabilita.titolo")}</span>
             {d.findings.length === 0 && (
               <p className="m-0 text-[12.5px] text-muted">
                 {d.fixed.length > 0
-                  ? tr("vulnerabilita.fx.vulnerabilita.non_trovate", { cves: d.fixed.join(", ") })
-                  : tr("vulnerabilita.fx.vulnerabilita.nessuna")}
+                  ? tr("vulnerabilities.fx.vulnerabilita.non_trovate", { cves: d.fixed.join(", ") })
+                  : tr("vulnerabilities.fx.vulnerabilita.nessuna")}
               </p>
             )}
             <ul className="m-0 flex list-none flex-col p-0">
@@ -597,21 +602,21 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
           </section>
 
           {(d.decisions.length > 0 || d.status === "withdrawn") && (
-            <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.fx.firme.titolo")}>
-              <span className="label text-muted">{tr("vulnerabilita.fx.firme.titolo")}</span>
+            <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.fx.firme.titolo")}>
+              <span className="label text-muted">{tr("vulnerabilities.fx.firme.titolo")}</span>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {d.decisions.map((x, i) => (
                   <li key={i} className="text-[12.5px]" data-testid="firma">
                     <span className={`font-semibold ${x.decision === "rejected" ? "text-danger" : "text-ok"}`}>
                       {x.decision === "rejected"
-                        ? tr("vulnerabilita.fx.firme.respinta")
-                        : tr("vulnerabilita.fx.firme.firmata")}
+                        ? tr("vulnerabilities.fx.firme.respinta")
+                        : tr("vulnerabilities.fx.firme.firmata")}
                     </span>{" "}
-                    {tr("vulnerabilita.fx.firme.da", { who: x.member ?? "—", when: ago(x.at) })}
+                    {tr("vulnerabilities.fx.firme.da", { who: x.member ?? "—", when: ago(x.at) })}
                     {VERDICT_NAME[x.level as Verdict] && (
                       <span className="text-muted">
                         {" "}
-                        · {tr("vulnerabilita.fx.firme.livello", { level: VERDICT_NAME[x.level as Verdict] })}
+                        · {tr("vulnerabilities.fx.firme.livello", { level: VERDICT_NAME[x.level as Verdict] })}
                       </span>
                     )}
                     {x.note && (
@@ -624,7 +629,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
                 {d.status === "withdrawn" && (
                   <li className="border-l-2 border-danger pl-2.5 text-[12.5px]">
                     <span className="font-semibold">
-                      {tr("vulnerabilita.fx.ritirata.da", { who: d.withdrawn_by ?? "—", day: day(d.withdrawn_at) })}
+                      {tr("vulnerabilities.fx.ritirata.da", { who: d.withdrawn_by ?? "—", day: day(d.withdrawn_at) })}
                     </span>
                     {d.withdraw_note && <span className="block">{d.withdraw_note}</span>}
                   </li>
@@ -638,23 +643,23 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
               {d.can_decide && (
                 <>
                   <button type="button" className="btn btn-primary" onClick={() => setDialog("approved")}>
-                    {tr("vulnerabilita.fx.azione.firma")}
+                    {tr("vulnerabilities.fx.azione.firma")}
                   </button>
                   <button type="button" className="btn" onClick={() => setDialog("rejected")}>
-                    {tr("vulnerabilita.fx.azione.respingi")}
+                    {tr("vulnerabilities.fx.azione.respingi")}
                   </button>
                 </>
               )}
               {d.can_withdraw && (
                 <button type="button" className="btn ml-auto" onClick={() => setDialog("withdraw")}>
-                  {tr("vulnerabilita.fx.azione.ritira")}
+                  {tr("vulnerabilities.fx.azione.ritira")}
                 </button>
               )}
             </div>
           )}
           {!d.can_decide && d.approval === "pending" && (
             <p className="m-0 text-[12.5px] text-muted">
-              {d.verdict === "red" ? tr("vulnerabilita.fx.chi_firma.red") : tr("vulnerabilita.fx.chi_firma.yellow")}
+              {d.verdict === "red" ? tr("vulnerabilities.fx.chi_firma.red") : tr("vulnerabilities.fx.chi_firma.yellow")}
             </p>
           )}
 
@@ -707,10 +712,10 @@ function DecisionDialog({
       const s = statoFirma(r);
       onDone(
         reject
-          ? tr("vulnerabilita.fx.esito.respinta", { code: r.code })
+          ? tr("vulnerabilities.fx.esito.respinta", { code: r.code })
           : s.kind === "pending"
-            ? tr("vulnerabilita.fx.esito.manca", { code: r.code, count: s.needed - s.done })
-            : tr("vulnerabilita.fx.esito.firmata", { code: r.code }),
+            ? tr("vulnerabilities.fx.esito.manca", { code: r.code, count: s.needed - s.done })
+            : tr("vulnerabilities.fx.esito.firmata", { code: r.code }),
       );
     },
   });
@@ -719,8 +724,8 @@ function DecisionDialog({
     <Dialog
       title={
         reject
-          ? tr("vulnerabilita.fx.respingi.titolo", { code: d.code })
-          : tr("vulnerabilita.fx.firma.titolo", { code: d.code })
+          ? tr("vulnerabilities.fx.respingi.titolo", { code: d.code })
+          : tr("vulnerabilities.fx.firma.titolo", { code: d.code })
       }
       onClose={onClose}
     >
@@ -733,12 +738,12 @@ function DecisionDialog({
       >
         <p className="m-0 text-[12.5px] text-muted">
           {reject
-            ? tr("vulnerabilita.fx.respingi.spiega")
-            : tr("vulnerabilita.fx.firma.spiega", { verdict: VERDICT_NAME[d.verdict] })}
+            ? tr("vulnerabilities.fx.respingi.spiega")
+            : tr("vulnerabilities.fx.firma.spiega", { verdict: VERDICT_NAME[d.verdict] })}
         </p>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {reject ? tr("vulnerabilita.fx.respingi.perche") : tr("vulnerabilita.fx.firma.nota")}
+            {reject ? tr("vulnerabilities.fx.respingi.perche") : tr("vulnerabilities.fx.firma.nota")}
           </span>
           <textarea
             className="field min-h-20"
@@ -750,7 +755,7 @@ function DecisionDialog({
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || missing}>
-            {reject ? tr("vulnerabilita.fx.respingi.conferma") : tr("vulnerabilita.fx.firma.conferma")}
+            {reject ? tr("vulnerabilities.fx.respingi.conferma") : tr("vulnerabilities.fx.firma.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -768,11 +773,11 @@ function WithdrawDialog({ d, onClose, onDone }: { d: FixDetail; onClose: () => v
     mutationFn: () => vulnApi.withdrawFix(d.id, note.trim()),
     onSuccess: (r) => {
       ricarica();
-      onDone(tr("vulnerabilita.fx.esito.ritirata", { code: r.code }));
+      onDone(tr("vulnerabilities.fx.esito.ritirata", { code: r.code }));
     },
   });
   return (
-    <Dialog title={tr("vulnerabilita.fx.ritira.titolo", { code: d.code })} onClose={onClose}>
+    <Dialog title={tr("vulnerabilities.fx.ritira.titolo", { code: d.code })} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -780,22 +785,22 @@ function WithdrawDialog({ d, onClose, onDone }: { d: FixDetail; onClose: () => v
           if (note.trim()) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px]">{tr("vulnerabilita.fx.ritira.spiega")}</p>
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.fx.ritira.conta")}</p>
+        <p className="m-0 text-[12.5px]">{tr("vulnerabilities.fx.ritira.spiega")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.fx.ritira.conta")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilita.fx.ritira.perche")}</span>
+          <span className="label">{tr("vulnerabilities.fx.ritira.perche")}</span>
           <textarea
             className="field min-h-20"
             required
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={tr("vulnerabilita.fx.ritira.esempio")}
+            placeholder={tr("vulnerabilities.fx.ritira.esempio")}
           />
         </label>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !note.trim()}>
-            {tr("vulnerabilita.fx.ritira.conferma")}
+            {tr("vulnerabilities.fx.ritira.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -814,7 +819,7 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
     queryFn: () => vulnApi.overrideDebts(pager.params),
   });
   const items = q.data?.items ?? [];
-  const title = tr("vulnerabilita.fx.debito.titolo");
+  const title = tr("vulnerabilities.fx.debito.titolo");
   return (
     <section id="override-da-togliere" className="flex min-w-0 scroll-mt-4 flex-col gap-2" aria-label={title}>
       {pager.controls(q.data?.page.total, q.isFetching)}
@@ -822,17 +827,17 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
         aside={
           q.data ? (
             <span className="text-[12px] text-muted tabular">
-              {tr("vulnerabilita.fx.debito.n", { count: q.data.page.total })}
+              {tr("vulnerabilities.fx.debito.n", { count: q.data.page.total })}
             </span>
           ) : undefined
         }
       >
         {title}
       </SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fx.debito.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.fx.debito.spiega")}</p>
       <ErrorNote error={q.error} />
       {q.data && !pager.params.search && items.length === 0 && (
-        <p className="m-0 text-muted">{tr("vulnerabilita.fx.debito.nessuno")}</p>
+        <p className="m-0 text-muted">{tr("vulnerabilities.fx.debito.nessuno")}</p>
       )}
       {items.length > 0 && (
         <div className="overflow-x-auto">
@@ -843,13 +848,13 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
                   {tr("governance.devsecops.servizio")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-2 font-semibold">
-                  {tr("vulnerabilita.fx.debito.pacchetto")}
+                  {tr("vulnerabilities.fx.debito.pacchetto")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-2 font-semibold">
-                  {tr("vulnerabilita.fx.debito.aperto_da")}
+                  {tr("vulnerabilities.fx.debito.aperto_da")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule pl-2 text-right font-semibold">
-                  {tr("vulnerabilita.fx.debito.da_quanto")}
+                  {tr("vulnerabilities.fx.debito.da_quanto")}
                 </th>
               </tr>
             </thead>
@@ -884,7 +889,7 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
                     )}
                   </td>
                   <td className={`py-2 pl-2 text-right tabular ${x.days > 30 ? "font-semibold text-flag" : ""}`}>
-                    {tr("vulnerabilita.fx.debito.giorni", { count: x.days })}
+                    {tr("vulnerabilities.fx.debito.giorni", { count: x.days })}
                     <span className="block text-[11.5px] text-muted">
                       {tr("governance.vulnerabilities.il", { day: day(x.opened_at) })}
                     </span>
@@ -922,13 +927,13 @@ export function Fixes({
   const items = list.data?.items ?? [];
   const isOpen = (x: FixItem) =>
     openFx !== "" && (openFx === x.code || openFx === x.id || openFx.toUpperCase() === x.code);
-  const title = tr("vulnerabilita.fx.elenco");
+  const title = tr("vulnerabilities.fx.elenco");
   return (
     <div className="flex flex-col gap-8">
       <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.fx.spiega")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.fx.spiega")}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div role="group" aria-label={tr("vulnerabilita.fx.filtro.titolo")} className="flex flex-wrap gap-1">
+          <div role="group" aria-label={tr("vulnerabilities.fx.filtro.titolo")} className="flex flex-wrap gap-1">
             {STAGES.map((t) => (
               <button
                 key={t.key}
@@ -942,7 +947,7 @@ export function Fixes({
             ))}
           </div>
           <label className="flex items-center gap-2 text-[12.5px]">
-            <span className="label text-muted">{tr("vulnerabilita.fx.verdetto.etichetta")}</span>
+            <span className="label text-muted">{tr("vulnerabilities.fx.verdetto.etichetta")}</span>
             <Select className="field w-auto py-1" value={verdict} onChange={(e) => setVerdict(e.target.value)}>
               <option value="">{tr("governance.risks.tutte")}</option>
               {(Object.keys(VERDICT_NAME) as Verdict[]).map((v) => (
@@ -953,7 +958,7 @@ export function Fixes({
             </Select>
           </label>
           <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
-            {list.data ? tr("vulnerabilita.fx.n_correzioni", { count: list.data.total }) : ""}
+            {list.data ? tr("vulnerabilities.fx.n_correzioni", { count: list.data.total }) : ""}
           </span>
         </div>
         <ErrorNote error={list.error} />
@@ -968,7 +973,7 @@ export function Fixes({
         )}
         {list.data && items.length === 0 && (
           <p className="m-0 py-6 text-muted">
-            {stage === "pending" ? tr("vulnerabilita.fx.nessuna_da_firmare") : tr("vulnerabilita.fx.nessuna")}
+            {stage === "pending" ? tr("vulnerabilities.fx.nessuna_da_firmare") : tr("vulnerabilities.fx.nessuna")}
           </p>
         )}
         {/* Una correzione aperta dall'indirizzo ma fuori da questo elenco: il dettaglio sta in alto. */}
@@ -1000,7 +1005,7 @@ export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
   if (fixes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-testid="correzioni-vulnerabilita">
-      <span className="label text-muted">{tr("vulnerabilita.fx.titolo")}</span>
+      <span className="label text-muted">{tr("vulnerabilities.fx.titolo")}</span>
       {fixes.map((f) => (
         <span key={f.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link

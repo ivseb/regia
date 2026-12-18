@@ -140,27 +140,27 @@ export function CatalogEditor({
     .filter(({ it }) => !needle || `${it.key} ${it.title} ${it.category ?? ""}`.toLowerCase().includes(needle));
 
   return (
-    <section className="flex min-w-0 flex-col gap-5" aria-label={t("configurazione.requirements.bozza2")}>
+    <section className="flex min-w-0 flex-col gap-5" aria-label={t("settings.requirements.bozza2")}>
       <SectionTitle
         aside={
           c?.draft ? (
             <span className="text-[12px] text-muted">
-              {t("configurazione.processEditor.draftVersion", { version: c.draft.version })}
+              {t("settings.processEditor.draftVersion", { version: c.draft.version })}
             </span>
           ) : undefined
         }
       >
-        {c?.draft ? t("configurazione.requirements.bozza2") : t("configurazione.requirements.nuovaVersione")}
+        {c?.draft ? t("settings.requirements.bozza2") : t("settings.requirements.nuovaVersione")}
       </SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.catalogEditor.help")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.catalogEditor.help")}</p>
 
       <div className="grid max-w-3xl grid-cols-1 gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecardEditor.name")}</span>
+          <span className="label">{t("settings.scorecardEditor.name")}</span>
           <input className="field" value={def.name} onChange={(e) => edit({ ...def, name: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecardEditor.description")}</span>
+          <span className="label">{t("settings.scorecardEditor.description")}</span>
           <input
             className="field"
             value={def.description ?? ""}
@@ -180,20 +180,20 @@ export function CatalogEditor({
 
       <div className="flex flex-col gap-3">
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{def.items.length}</span>}>
-          {t("configurazione.requirements.voci")}
+          {t("settings.requirements.voci")}
         </SectionTitle>
         <div className="flex flex-wrap items-end gap-2">
           {def.items.length >= SEARCH_FROM && (
             <label className="flex min-w-0 flex-1 flex-col gap-1 md:max-w-sm">
-              <span className="label">{t("configurazione.catalogEditor.searchItems")}</span>
+              <span className="label">{t("settings.catalogEditor.searchItems")}</span>
               <input className="field" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
           )}
           <button type="button" className="btn" onClick={addItem}>
-            {t("configurazione.catalogEditor.addItem")}
+            {t("settings.catalogEditor.addItem")}
           </button>
           <button type="button" className="btn" aria-expanded={csv} onClick={() => setCsv(!csv)}>
-            {t("configurazione.catalogEditor.importCsv")}
+            {t("settings.catalogEditor.importCsv")}
           </button>
         </div>
         {csv && (
@@ -208,7 +208,7 @@ export function CatalogEditor({
         )}
         {needle && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("configurazione.catalogEditor.shownOf", { shown: shown.length, total: def.items.length })}
+            {t("settings.catalogEditor.shownOf", { shown: shown.length, total: def.items.length })}
           </p>
         )}
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
@@ -232,7 +232,7 @@ export function CatalogEditor({
         <SectionTitle
           aside={<span className="font-mono text-[11.5px] text-muted tabular">{def.baselines.length}</span>}
         >
-          {t("configurazione.requirements.baseline")}
+          {t("settings.requirements.baseline")}
         </SectionTitle>
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {def.baselines.map((b, i) => (
@@ -251,23 +251,23 @@ export function CatalogEditor({
         </ol>
         <div>
           <button type="button" className="btn" onClick={addBaseline}>
-            {t("configurazione.catalogEditor.addBaseline")}
+            {t("settings.catalogEditor.addBaseline")}
           </button>
         </div>
       </div>
 
-      <AdvancedJson value={def} label={t("configurazione.requirements.definizioneDelCatalogoIn")} onApply={edit} />
+      <AdvancedJson value={def} label={t("settings.requirements.definizioneDelCatalogoIn")} onApply={edit} />
 
       {problems.length === 0 && dirty && (
-        <p className="m-0 text-[12.5px] text-ok">{t("configurazione.requirements.nessunProblema")}</p>
+        <p className="m-0 text-[12.5px] text-ok">{t("settings.requirements.nessunProblema")}</p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("configurazione.common.noteDellaVersione")}</span>
+        <span className="label">{t("settings.common.noteDellaVersione")}</span>
         <input className="field" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <span className="flex flex-wrap items-center gap-2">
         <button className="btn" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
-          {t("configurazione.common.salvaLaBozza")}
+          {t("settings.common.salvaLaBozza")}
         </button>
         {c?.draft && (
           <>
@@ -276,14 +276,14 @@ export function CatalogEditor({
               disabled={publish.isPending || dirty || (c.draft_problems ?? []).some((p) => p.level === "error")}
               onClick={() => publish.mutate()}
             >
-              {t("configurazione.requirements.pubblica")}
+              {t("settings.requirements.pubblica")}
             </button>
             <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
-              {t("configurazione.common.scartaLaBozza")}
+              {t("settings.common.scartaLaBozza")}
             </button>
           </>
         )}
-        {dirty && <span className="text-[12.5px] text-flag">{t("configurazione.common.modificheNonSalvate")}</span>}
+        {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.modificheNonSalvate")}</span>}
       </span>
       <ErrorNote error={save.error ?? publish.error ?? discard.error} />
     </section>
@@ -322,19 +322,19 @@ function ItemCard({
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)_minmax(0,1.2fr)]">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecardEditor.key")}</span>
+          <span className="label">{t("settings.scorecardEditor.key")}</span>
           <input className="field font-mono" value={it.key} onChange={(e) => onChange({ key: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.catalogEditor.title")}</span>
+          <span className="label">{t("settings.catalogEditor.title")}</span>
           <input className="field" value={it.title} onChange={(e) => onChange({ title: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.catalogEditor.category")}</span>
+          <span className="label">{t("settings.catalogEditor.category")}</span>
           <input className="field" value={it.category ?? ""} onChange={(e) => onChange({ category: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 md:col-span-3">
-          <span className="label">{t("configurazione.catalogEditor.text")}</span>
+          <span className="label">{t("settings.catalogEditor.text")}</span>
           <textarea
             className="field min-h-[56px]"
             value={it.text ?? ""}
@@ -345,7 +345,7 @@ function ItemCard({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="flex flex-col gap-1">
           <span className="label" id={`vm-${i}`}>
-            {t("configurazione.catalogEditor.method")}
+            {t("settings.catalogEditor.method")}
           </span>
           <Select
             aria-labelledby={`vm-${i}`}
@@ -358,13 +358,13 @@ function ItemCard({
               })
             }
           >
-            <option value="manual">{t("configurazione.catalogEditor.methodManual")}</option>
-            <option value="evidence">{t("configurazione.catalogEditor.methodEvidence")}</option>
+            <option value="manual">{t("settings.catalogEditor.methodManual")}</option>
+            <option value="evidence">{t("settings.catalogEditor.methodEvidence")}</option>
           </Select>
         </div>
         {v.method === "evidence" && (
           <label className="flex flex-col gap-1">
-            <span className="label">{t("configurazione.catalogEditor.check")}</span>
+            <span className="label">{t("settings.catalogEditor.check")}</span>
             <input
               className="field font-mono"
               value={v.check ?? ""}
@@ -373,12 +373,12 @@ function ItemCard({
           </label>
         )}
         <label className={`flex flex-col gap-1 ${v.method === "evidence" ? "" : "md:col-span-2"}`}>
-          <span className="label">{t("configurazione.catalogEditor.criterion")}</span>
+          <span className="label">{t("settings.catalogEditor.criterion")}</span>
           <input className="field" value={v.criterion ?? ""} onChange={(e) => setV({ criterion: e.target.value })} />
         </label>
         <div className="flex flex-col gap-1">
           <span className="label" id={`vw-${i}`}>
-            {t("configurazione.catalogEditor.verifier")}
+            {t("settings.catalogEditor.verifier")}
           </span>
           <Select
             aria-labelledby={`vw-${i}`}
@@ -392,20 +392,20 @@ function ItemCard({
               )
             }
           >
-            <option value="team">{t("configurazione.catalogEditor.byTeam")}</option>
-            <option value="role">{t("configurazione.catalogEditor.byRole")}</option>
+            <option value="team">{t("settings.catalogEditor.byTeam")}</option>
+            <option value="role">{t("settings.catalogEditor.byRole")}</option>
           </Select>
         </div>
         <div className="flex flex-col gap-1 md:col-span-2">
           <span className="label" id={`vv-${i}`}>
-            {who === "role" ? t("configurazione.catalogEditor.role") : t("configurazione.catalogEditor.team")}
+            {who === "role" ? t("settings.catalogEditor.role") : t("settings.catalogEditor.team")}
           </span>
           {who === "role" ? (
             <OptionSelect
               aria-labelledby={`vv-${i}`}
               options={cfg.roles.map((r) => ({ value: r.key, label: r.name }))}
               value={v.role ?? ""}
-              noneLabel={t("configurazione.catalogEditor.none")}
+              noneLabel={t("settings.catalogEditor.none")}
               onChange={(role) => setV({ role: role || undefined })}
             />
           ) : (
@@ -415,7 +415,7 @@ function ItemCard({
                 .filter((x) => !x.archived || x.key === v.team)
                 .map((x) => ({ value: x.key, label: x.name }))}
               value={v.team ?? ""}
-              noneLabel={t("configurazione.catalogEditor.none")}
+              noneLabel={t("settings.catalogEditor.none")}
               onChange={(team) => setV({ team: team || undefined })}
             />
           )}
@@ -449,9 +449,7 @@ function BaselineCard({
   const name = b.name || b.key;
   const type = b.scope === "project" ? "business_request" : "application";
   const noun =
-    b.scope === "project"
-      ? t("configurazione.requirements.richiesteAperte")
-      : t("configurazione.requirements.applicazioniAttive");
+    b.scope === "project" ? t("settings.requirements.richiesteAperte") : t("settings.requirements.applicazioniAttive");
   const countItems = async (cond: string): Promise<CondCount> => {
     const r = await requirementsApi.preview(cond, b.scope);
     const hit = r.items.filter((x) => x.matched);
@@ -470,16 +468,16 @@ function BaselineCard({
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)]">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecardEditor.key")}</span>
+          <span className="label">{t("settings.scorecardEditor.key")}</span>
           <input className="field font-mono" value={b.key} onChange={(e) => onChange({ key: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("configurazione.scorecardEditor.name")}</span>
+          <span className="label">{t("settings.scorecardEditor.name")}</span>
           <input className="field" value={b.name} onChange={(e) => onChange({ name: e.target.value })} />
         </label>
         <div className="flex flex-col gap-1">
           <span className="label" id={`bs-${i}`}>
-            {t("configurazione.catalogEditor.scope")}
+            {t("settings.catalogEditor.scope")}
           </span>
           <Select
             aria-labelledby={`bs-${i}`}
@@ -487,13 +485,13 @@ function BaselineCard({
             value={b.scope}
             onChange={(e) => onChange({ scope: e.target.value as Baseline["scope"] })}
           >
-            <option value="application">{t("configurazione.requirements.perApplicazione")}</option>
-            <option value="project">{t("configurazione.requirements.project")}</option>
+            <option value="application">{t("settings.requirements.perApplicazione")}</option>
+            <option value="project">{t("settings.requirements.project")}</option>
           </Select>
         </div>
       </div>
       <ConditionBuilder
-        label={t("configurazione.catalogEditor.appliesWhen")}
+        label={t("settings.catalogEditor.appliesWhen")}
         value={b.when ?? ""}
         onChange={(when) => onChange({ when })}
         type={type}
@@ -503,7 +501,7 @@ function BaselineCard({
       />
       <div className="flex flex-col gap-1">
         <span className="label" id={`bi-${i}`}>
-          {t("configurazione.catalogEditor.baselineItems", { n: b.items.length })}
+          {t("settings.catalogEditor.baselineItems", { n: b.items.length })}
         </span>
         <OptionSelect
           multiple
@@ -511,7 +509,7 @@ function BaselineCard({
           options={options}
           value={b.items}
           onChange={(items) => onChange({ items })}
-          placeholder={t("configurazione.catalogEditor.addItems")}
+          placeholder={t("settings.catalogEditor.addItems")}
         />
       </div>
       <RowProblems problems={problems} prefix={`baselines[${i}]`} />
@@ -539,12 +537,12 @@ function CsvImport({
       <p className="m-0 text-[12.5px] text-muted">
         {/* i18n-ok: nomi delle colonne del CSV, fissi */}
         <Trans
-          k="configurazione.catalogEditor.csvHelp"
+          k="settings.catalogEditor.csvHelp"
           slots={{ cols: <span className="font-mono">key,title,text,category,method</span> }}
         />
       </p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("configurazione.catalogEditor.csvFile")}</span>
+        <span className="label">{t("settings.catalogEditor.csvFile")}</span>
         <input
           type="file"
           accept=".csv,text/csv,text/plain"
@@ -553,7 +551,7 @@ function CsvImport({
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("configurazione.catalogEditor.csvText")}</span>
+        <span className="label">{t("settings.catalogEditor.csvText")}</span>
         <textarea
           className="field min-h-[100px] font-mono text-[12px]"
           spellCheck={false}
@@ -564,7 +562,7 @@ function CsvImport({
       {rows.length > 0 && (
         <>
           <p className="m-0 text-[12.5px]" role="status">
-            {t("configurazione.catalogEditor.csvSummary", {
+            {t("settings.catalogEditor.csvSummary", {
               valid: valid.length,
               total: rows.length,
               update: valid.filter((r) => dup(r.item.key)).length,
@@ -581,10 +579,10 @@ function CsvImport({
                 <span className="min-w-0 flex-1">{r.item.title || "—"}</span>
                 <span className={r.error ? "text-danger" : "text-muted"}>
                   {r.error
-                    ? t(`configurazione.catalogEditor.csvError.${r.error}`)
+                    ? t(`settings.catalogEditor.csvError.${r.error}`)
                     : dup(r.item.key)
-                      ? t("configurazione.catalogEditor.csvUpdate")
-                      : t("configurazione.catalogEditor.csvNew")}
+                      ? t("settings.catalogEditor.csvUpdate")
+                      : t("settings.catalogEditor.csvNew")}
                 </span>
               </li>
             ))}
@@ -593,10 +591,10 @@ function CsvImport({
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" disabled={valid.length === 0} onClick={() => onApply(rows)}>
-          {t("configurazione.catalogEditor.csvApply", { count: valid.length })}
+          {t("settings.catalogEditor.csvApply", { count: valid.length })}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("configurazione.common.annulla")}
+          {t("settings.common.annulla")}
         </button>
       </div>
     </div>

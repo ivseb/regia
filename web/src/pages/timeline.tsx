@@ -30,7 +30,7 @@ export function ZoomSwitch({
 }) {
   const t = useT();
   return (
-    <div role="radiogroup" aria-label={t("lavoro.timeline.scale")} className="flex border border-rule text-[12px]">
+    <div role="radiogroup" aria-label={t("work.timeline.scale")} className="flex border border-rule text-[12px]">
       {options.map((z) => (
         <button
           key={z}
@@ -39,7 +39,7 @@ export function ZoomSwitch({
           className={`touch-44 px-2.5 py-1.5 capitalize ${value === z ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
           onClick={() => onChange(z)}
         >
-          {t(`lavoro.timeline.zoom.${z}`)}
+          {t(`work.timeline.zoom.${z}`)}
         </button>
       ))}
     </div>
@@ -164,7 +164,7 @@ export function Markers({
   markers: Marker[];
 }) {
   const t = useT();
-  const all: Marker[] = [{ at: fmt(today()), label: t("lavoro.timeline.today"), tone: "accent" }, ...markers];
+  const all: Marker[] = [{ at: fmt(today()), label: t("work.timeline.today"), tone: "accent" }, ...markers];
   return (
     <>
       {all.map((m) => {

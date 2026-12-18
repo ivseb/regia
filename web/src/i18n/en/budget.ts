@@ -1,3 +1,4 @@
+// Traduzione inglese di it/budget.ts: le note sui testi stanno lì.
 import type { Translation } from "../types";
 import type it from "../it/budget";
 
@@ -6,14 +7,12 @@ export default {
   "budget.rank.noEstimateInside": "Included requests without a cost estimate ({n}). The cost shown is partial.",
   "budget.rank.added": "Requests added since the initial cut ({n})",
   "budget.rank.removed": "Requests excluded since the initial cut ({n})",
-  // Menu and palette
   "budget.nav.tree": "Budget",
   "budget.nav.org": "Organization",
   "budget.nav.treePalette": "Budget: budget tree",
   "budget.nav.orgPalette": "Organization: units and people",
   "budget.fin.recompute": "Recalculate costs",
 
-  // Periods
   "budget.period.status.planning": "planning",
   "budget.period.status.open": "open",
   "budget.period.status.closing": "closing",
@@ -28,7 +27,6 @@ export default {
   "budget.policy.help.carry": "Anything uncommitted moves to the same node in the next period, with approval.",
   "budget.policy.help.lapse": "Anything uncommitted is lost and stays in the movement log.",
 
-  // Budget → Tree page
   "budget.tree.path": "demand / budget",
   "budget.tree.title": "Budget by area",
   "budget.tree.year": "Fiscal year",
@@ -85,14 +83,12 @@ export default {
   "budget.root.amount": "Budget ({currency})",
   "budget.root.save": "Set the budget",
 
-  // Inline edit
   "budget.edit.start": "Edit the allocation of {name}, now {amount}",
   "budget.edit.amount": "New allocation of {name}",
   "budget.edit.save": "Save",
   "budget.edit.parentReserve": "Reserve of “{name}”: {amount}",
   "budget.edit.belowChildren": "Less than what is already distributed ({amount})",
 
-  // History
   "budget.history.caption": "Movements of {name}",
   "budget.history.empty": "No movements.",
   "budget.history.when": "When",
@@ -108,7 +104,6 @@ export default {
   "budget.mov.lapse": "Lapse",
   "budget.mov.adjust": "Adjustment",
 
-  // Distribute
   "budget.dist.heading": "Distribute {name}",
   "budget.dist.mode": "How to distribute",
   "budget.dist.mode.equal": "In equal parts",
@@ -141,7 +136,6 @@ export default {
   "budget.dist.distributedAfter": "Distributed: {amount}",
   "budget.dist.reserveAfter": "Reserve: {amount}",
 
-  // Transfer
   "budget.transfer.heading": "Request a transfer from {name}",
   "budget.transfer.to": "To which node",
   "budget.transfer.pick": "Choose the destination node",
@@ -165,7 +159,6 @@ export default {
   "budget.transfers.by.manager": "the manager decides",
   "budget.transfers.by.body": "the board decides",
 
-  // Add below
   "budget.add.heading": "Add below {name}",
   "budget.add.kind": "What",
   "budget.add.kind.unit": "A unit",
@@ -180,7 +173,6 @@ export default {
   "budget.add.create": "Add",
   "budget.add.reserve": "Reserve of {amount}; after adding: {after}.",
 
-  // Node details
   "budget.node.heading": "Details of {name}",
   "budget.node.policy": "End of period for this node",
   "budget.node.policyTenant": "Same as the organization",
@@ -190,7 +182,6 @@ export default {
   "budget.node.restore": "Restore the node",
   "budget.node.archiveHelp": "Only a node at zero, with no active nodes below and no linked budgets, can be archived.",
 
-  // Guided close
   "budget.close.heading": "Closing {name}",
   "budget.close.intro":
     "Here you see, node by node, what goes back to the parent, what is carried over and what lapses. Nothing is written until you confirm; afterwards you can undo it until the next period has distributions.",
@@ -214,7 +205,6 @@ export default {
   "budget.close.done": "Period closed. {ret} goes back to the parent, {carry} is carried over, {lapse} lapses.",
   "budget.close.undo": "Undo the close",
 
-  // Organization
   "budget.org.path": "configuration / organization",
   "budget.org.title": "Organization",
   "budget.org.intro":
@@ -299,7 +289,6 @@ export default {
   "budget.org.import.act.unchanged": "unchanged",
   "budget.org.import.act.error": "error",
 
-  // Budget settings
   "budget.settings.title": "Budget by area",
   "budget.settings.intro":
     "How fiscal years split into periods, what happens to what isn't used, and who approves transfers.",
@@ -327,12 +316,10 @@ export default {
   "budget.settings.save": "Save the settings",
   "budget.settings.saved": "Saved.",
 
-  // My budget (dashboard)
   "budget.mine.title": "My budget",
   "budget.mine.open": "Open the tree",
   "budget.mine.days": { one: "{count} day until close", other: "{count} days until close" },
 
-  // Request page
   "budget.request.title": "Budget period",
   "budget.request.unit": "Requesting unit",
   "budget.request.unitWhere": "Change it in «Request data», above.",
@@ -340,7 +327,6 @@ export default {
   "budget.request.none": "Not specified",
   "budget.request.proposed": "Draws from “{name}”: {amount} residual.",
   "budget.request.noAllocation": "The unit has no allocation in this period (or you can't see it).",
-  // Ranking
   "budget.rank.exportCsv": "Export CSV",
   "budget.rank.view": "View",
   "budget.rank.tab.scorecard": "Scorecard",
@@ -412,7 +398,6 @@ export default {
   "budget.rank.row.pinnedUndo": "Click to go back to automatic order",
   "budget.rank.row.pinned": "pinned",
   "budget.rank.row.noEstimate": "no estimate",
-  // Finance: fiscal years, budgets, cost entries, import, rates, earned value
   "budget.fin.1Prova": "1 · Try",
   "budget.fin.aBudget": "To budget",
   "budget.fin.actualCap": "Actual",
@@ -704,7 +689,6 @@ export default {
   "budget.reqfin.over": "· over budget",
   "budget.reqfin.pending": "{amount} in approval",
   "budget.reqfin.title": "Budget and costs",
-  // Notifications
   "budget.notif.label": "Budget",
   "budget.notif.hint": "Notice before a period closes, with the uncommitted residual of your unit",
   "budget.notif.closing": "Budget closing:",

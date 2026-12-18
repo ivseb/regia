@@ -151,23 +151,23 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   return (
     <>
       <PageHeader
-        path={t("lavoro.timesheet.path")}
-        title={person && d ? t("lavoro.timesheet.titleOf", { name: d.member }) : t("lavoro.timesheet.title")}
+        path={t("work.timesheet.path")}
+        title={person && d ? t("work.timesheet.titleOf", { name: d.member }) : t("work.timesheet.title")}
         actions={
           d?.settings.can_edit && (
             <>
               <label className="flex items-center gap-2 text-[12.5px]">
-                <span className="text-muted">{t("lavoro.timesheet.personPicker")}</span>
+                <span className="text-muted">{t("work.timesheet.personPicker")}</span>
                 <EntitySelect
                   kind="member"
-                  noneLabel={t("lavoro.timesheet.personMe")}
+                  noneLabel={t("work.timesheet.personMe")}
                   className="field w-[200px] py-1"
                   value={person ?? ""}
                   onChange={(v) => onSearch({ settimana: search.settimana, persona: v || undefined })}
                 />
               </label>
               <button className="btn" onClick={() => setRules(true)}>
-                {t("lavoro.timesheet.rules")}
+                {t("work.timesheet.rules")}
               </button>
             </>
           )
@@ -178,9 +178,9 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         {person && (
           <p className="m-0 flex flex-wrap items-center gap-3 text-[13px]">
             <Link to="/tempo" search={{ settimana: search.settimana }} className="text-accent underline">
-              {t("lavoro.timesheet.backToMine")}
+              {t("work.timesheet.backToMine")}
             </Link>
-            <span className="text-muted">{t("lavoro.timesheet.viewingOther", { name: d?.member ?? "…" })}</span>
+            <span className="text-muted">{t("work.timesheet.viewingOther", { name: d?.member ?? "…" })}</span>
           </p>
         )}
         {!person && (pending.data?.items.length ?? 0) > 0 && (
@@ -196,24 +196,24 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         )}
 
         <div className="ux-panel flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-1" role="group" aria-label={t("lavoro.timesheet.week")}>
+          <div className="flex items-center gap-1" role="group" aria-label={t("work.timesheet.week")}>
             <button
               className="btn px-2.5 py-1.5"
-              aria-label={t("lavoro.timesheet.prevWeek")}
+              aria-label={t("work.timesheet.prevWeek")}
               onClick={() => go(addDays(week, -7))}
             >
               ←
             </button>
             <input
               type="date"
-              aria-label={t("lavoro.timesheet.goToWeek")}
+              aria-label={t("work.timesheet.goToWeek")}
               className="field w-[150px] py-1.5"
               value={week}
               onChange={(e) => e.target.value && go(mondayOf(e.target.value))}
             />
             <button
               className="btn px-2.5 py-1.5"
-              aria-label={t("lavoro.timesheet.nextWeek")}
+              aria-label={t("work.timesheet.nextWeek")}
               onClick={() => go(addDays(week, 7))}
             >
               →
@@ -222,7 +222,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
           <h2 className="m-0 text-[17px] font-bold tabular">{weekLabel(week)}</h2>
           {!thisWeek && (
             <button className="text-[12.5px] text-accent underline" onClick={() => go(mondayOf())}>
-              {t("lavoro.timesheet.thisWeek")}
+              {t("work.timesheet.thisWeek")}
             </button>
           )}
           {d && (
@@ -230,8 +230,8 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
               className={`border px-2 py-0.5 text-[11.5px] font-semibold ${d.status === "approved" ? "border-ok text-ok" : d.status === "rejected" ? "border-danger text-danger" : d.status === "submitted" ? "border-accent text-accent" : "border-hair text-muted"}`}
             >
               {d.settings.require_approval || d.status !== "draft"
-                ? t(`lavoro.timesheet.status.${d.status}`)
-                : t("lavoro.timesheet.saved")}
+                ? t(`work.timesheet.status.${d.status}`)
+                : t("work.timesheet.saved")}
             </span>
           )}
           <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -241,7 +241,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
                 disabled={!d || d.prev_total === 0}
                 onRows={() => (d?.previous ?? []).forEach(addRow)}
                 onAll={() => copy.mutate()}
-                hint={d ? t("lavoro.timesheet.lastWeekTotal", { time: totalText(d.prev_total) }) : ""}
+                hint={d ? t("work.timesheet.lastWeekTotal", { time: totalText(d.prev_total) }) : ""}
               />
             )}
             {canSubmit && d && (
@@ -251,15 +251,15 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
                 onClick={() => submit.mutate()}
               >
                 {submit.isPending
-                  ? t("lavoro.timesheet.sending")
-                  : t("lavoro.timesheet.submitTo", {
-                      who: d.submit_to.join(", ") || t("lavoro.timesheet.approverFallback"),
+                  ? t("work.timesheet.sending")
+                  : t("work.timesheet.submitTo", {
+                      who: d.submit_to.join(", ") || t("work.timesheet.approverFallback"),
                     })}
               </button>
             )}
             {d?.mine && d.status === "submitted" && (
               <button className="btn" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
-                {t("lavoro.timesheet.withdraw")}
+                {t("work.timesheet.withdraw")}
               </button>
             )}
             {d?.can_decide && (
@@ -269,29 +269,29 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
                   disabled={decide.isPending}
                   onClick={() => decide.mutate({ member: d.member_id, week, approve: true })}
                 >
-                  {t("lavoro.timesheet.approve")}
+                  {t("work.timesheet.approve")}
                 </button>
                 <button
                   className="btn btn-danger"
                   onClick={() => setRejecting({ member: d.member_id, week, name: d.member })}
                 >
-                  {t("lavoro.timesheet.reject")}
+                  {t("work.timesheet.reject")}
                 </button>
               </>
             )}
             {d && d.status === "approved" && d.can_reopen && (!d.mine || d.settings.can_edit) && (
               <button className="btn" onClick={() => setReopening({ member: d.member_id, week, name: d.member })}>
-                {t("lavoro.timesheet.reopen")}
+                {t("work.timesheet.reopen")}
               </button>
             )}
             {d && !d.mine && d.status === "approved" && d.can_reopen && d.correction && (
               <button className="btn" onClick={() => setDeclining({ member: d.member_id, week, name: d.member })}>
-                {t("lavoro.timesheet.keepClosed")}
+                {t("work.timesheet.keepClosed")}
               </button>
             )}
             {d?.mine && d.status === "approved" && !d.correction && !d.can_reopen && (
               <button className="btn" onClick={() => setAsking(true)}>
-                {t("lavoro.timesheet.askCorrection")}
+                {t("work.timesheet.askCorrection")}
               </button>
             )}
           </span>
@@ -300,14 +300,14 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         {d?.status === "rejected" && d.comment && (
           <p role="status" className="m-0 border-2 border-danger px-3 py-2 text-[13px]">
             <Trans
-              k="lavoro.timesheet.rejectedBody"
+              k="work.timesheet.rejectedBody"
               params={{ comment: d.comment }}
               slots={{
                 head: (
                   <strong>
                     {d.decided_by
-                      ? t("lavoro.timesheet.rejectedHeadBy", { name: d.decided_by })
-                      : t("lavoro.timesheet.rejectedHead")}
+                      ? t("work.timesheet.rejectedHeadBy", { name: d.decided_by })
+                      : t("work.timesheet.rejectedHead")}
                   </strong>
                 ),
               }}
@@ -316,25 +316,25 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         )}
         {d?.status === "submitted" && d.mine && (
           <p role="status" className="m-0 border border-hair px-3 py-2 text-[13px] text-muted">
-            {t("lavoro.timesheet.waiting", { who: d.submit_to.join(", ") || t("lavoro.timesheet.waitingFallback") })}
+            {t("work.timesheet.waiting", { who: d.submit_to.join(", ") || t("work.timesheet.waitingFallback") })}
           </p>
         )}
         {d?.status === "approved" && (
           <div role="status" className="m-0 flex flex-col gap-1 border border-ok px-3 py-2 text-[13px]">
             <span>
-              {d.decided_by ? t("lavoro.timesheet.approvedBy", { name: d.decided_by }) : t("lavoro.timesheet.approved")}
+              {d.decided_by ? t("work.timesheet.approvedBy", { name: d.decided_by }) : t("work.timesheet.approved")}
             </span>
             {d.mine && !d.correction && !d.can_reopen && (
-              <span className="text-muted">{t("lavoro.timesheet.correctionHint")}</span>
+              <span className="text-muted">{t("work.timesheet.correctionHint")}</span>
             )}
             {d.correction && (
               <span>
                 {d.mine
-                  ? t("lavoro.timesheet.correctionMine", {
+                  ? t("work.timesheet.correctionMine", {
                       date: date(d.correction.requested_at),
                       reason: d.correction.reason,
                     })
-                  : t("lavoro.timesheet.correctionOther", {
+                  : t("work.timesheet.correctionOther", {
                       name: d.member,
                       date: date(d.correction.requested_at),
                       reason: d.correction.reason,
@@ -346,24 +346,24 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         {d && lockedDays.length > 0 && d.settings.locked_until && (
           <p role="note" className="m-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px]">
             {d.lock_contacts.length > 0
-              ? t("lavoro.timesheet.lockedWhy", {
+              ? t("work.timesheet.lockedWhy", {
                   date: date(d.settings.locked_until),
                   who: d.lock_contacts.join(", "),
                 })
-              : t("lavoro.timesheet.lockedWhyNobody", { date: date(d.settings.locked_until) })}
+              : t("work.timesheet.lockedWhyNobody", { date: date(d.settings.locked_until) })}
           </p>
         )}
         {d && d.absences.length > 0 && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("lavoro.timesheet.absencesWeek", {
+            {t("work.timesheet.absencesWeek", {
               list: d.absences
                 .map((a) => {
                   const kind = (ABSENCE_KINDS[a.kind] ?? a.kind).toLowerCase();
                   const span =
                     a.to !== a.from
-                      ? t("lavoro.timesheet.absRange", { kind, from: date(a.from), to: date(a.to) })
-                      : t("lavoro.timesheet.absFrom", { kind, from: date(a.from) });
-                  return span + (a.hours_per_day ? t("lavoro.timesheet.absHours", { hours: a.hours_per_day }) : "");
+                      ? t("work.timesheet.absRange", { kind, from: date(a.from), to: date(a.to) })
+                      : t("work.timesheet.absFrom", { kind, from: date(a.from) });
+                  return span + (a.hours_per_day ? t("work.timesheet.absHours", { hours: a.hours_per_day }) : "");
                 })
                 .join("; "),
             })}
@@ -377,12 +377,12 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
 
         {d && editable && <AddPanel d={d} rows={rows} onAdd={addRow} />}
         {d && d.mine && d.settings.require_approval === false && (
-          <p className="m-0 text-[12px] text-muted">{t("lavoro.timesheet.autoSave")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("work.timesheet.autoSave")}</p>
         )}
       </div>
       {rules && d && <RulesDialog s={d.settings} onClose={() => setRules(false)} />}
       {rejecting && (
-        <Dialog title={t("lavoro.timesheet.rejectTitle", { name: rejecting.name })} onClose={() => setRejecting(null)}>
+        <Dialog title={t("work.timesheet.rejectTitle", { name: rejecting.name })} onClose={() => setRejecting(null)}>
           <RejectForm
             busy={decide.isPending}
             onSubmit={(comment) =>
@@ -392,37 +392,37 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         </Dialog>
       )}
       {asking && d && (
-        <Dialog title={t("lavoro.timesheet.askTitle")} onClose={() => setAsking(false)}>
+        <Dialog title={t("work.timesheet.askTitle")} onClose={() => setAsking(false)}>
           <ReasonForm
             busy={ask.isPending}
-            intro={t("lavoro.timesheet.askIntro", { who: d.decided_by ?? t("lavoro.timesheet.approverFallback") })}
-            label={t("lavoro.timesheet.askLabel")}
-            button={t("lavoro.timesheet.askSend")}
+            intro={t("work.timesheet.askIntro", { who: d.decided_by ?? t("work.timesheet.approverFallback") })}
+            label={t("work.timesheet.askLabel")}
+            button={t("work.timesheet.askSend")}
             required
             onSubmit={(reason) => ask.mutate(reason)}
           />
         </Dialog>
       )}
       {reopening && (
-        <Dialog title={t("lavoro.timesheet.reopenTitle", { name: reopening.name })} onClose={() => setReopening(null)}>
+        <Dialog title={t("work.timesheet.reopenTitle", { name: reopening.name })} onClose={() => setReopening(null)}>
           <ReasonForm
             busy={reopen.isPending}
-            intro={t("lavoro.timesheet.reopenIntro")}
-            label={t("lavoro.timesheet.reopenLabel")}
-            button={t("lavoro.timesheet.reopen")}
+            intro={t("work.timesheet.reopenIntro")}
+            label={t("work.timesheet.reopenLabel")}
+            button={t("work.timesheet.reopen")}
             onSubmit={(reason) => reopen.mutate({ ...reopening, reason })}
           />
         </Dialog>
       )}
       {declining && (
         <Dialog
-          title={t("lavoro.timesheet.keepClosedTitle", { name: declining.name })}
+          title={t("work.timesheet.keepClosedTitle", { name: declining.name })}
           onClose={() => setDeclining(null)}
         >
           <ReasonForm
             busy={decline.isPending}
-            label={t("lavoro.timesheet.reason")}
-            button={t("lavoro.timesheet.keepClosed")}
+            label={t("work.timesheet.reason")}
+            button={t("work.timesheet.keepClosed")}
             required
             onSubmit={(reason) => decline.mutate({ ...declining, reason })}
           />
@@ -495,7 +495,7 @@ const CellInput = memo(function CellInput({
         aria-label={title}
         aria-invalid={bad || undefined}
         aria-describedby={bad ? errId : undefined}
-        title={bad ? t("lavoro.timesheet.badDuration") : title}
+        title={bad ? t("work.timesheet.badDuration") : title}
         disabled={disabled}
         inputMode="text"
         autoComplete="off"
@@ -546,7 +546,7 @@ const CellInput = memo(function CellInput({
           data-testid="cella-errore"
           className="absolute right-0 top-full z-20 mt-0.5 w-56 border border-danger bg-bg px-2 py-1 text-left text-[12px] text-danger"
         >
-          {t("interazioni.durataNonValida", { text: text.trim() })}
+          {t("interactions.durataNonValida", { text: text.trim() })}
         </span>
       )}
     </span>
@@ -590,7 +590,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
         <thead>
           <tr className="border-b-2 border-rule text-left align-bottom">
             <th scope="col" className="label py-1.5 pr-3">
-              {t("lavoro.timesheet.item")}
+              {t("work.timesheet.item")}
             </th>
             {d.days.map((x) => {
               const l = dayLabel(x.date);
@@ -605,21 +605,21 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
                     {l.num} {l.month}
                   </span>
                   {x.locked && (
-                    <span className="block text-[10.5px] font-normal text-muted">{t("lavoro.timesheet.locked")}</span>
+                    <span className="block text-[10.5px] font-normal text-muted">{t("work.timesheet.locked")}</span>
                   )}
                   {x.holiday && (
-                    <span className="block text-[10.5px] font-normal text-muted">{t("lavoro.timesheet.holiday")}</span>
+                    <span className="block text-[10.5px] font-normal text-muted">{t("work.timesheet.holiday")}</span>
                   )}
                   {x.absence > 0 && !x.holiday && (
                     <span className="block text-[10.5px] font-normal text-flag">
-                      {t("lavoro.timesheet.absent", { time: totalText(x.absence) })}
+                      {t("work.timesheet.absent", { time: totalText(x.absence) })}
                     </span>
                   )}
                 </th>
               );
             })}
             <th scope="col" className="label w-[84px] py-1.5 pl-2 text-right">
-              {t("lavoro.timesheet.total")}
+              {t("work.timesheet.total")}
             </th>
           </tr>
         </thead>
@@ -627,7 +627,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
           {rows.length === 0 && (
             <tr>
               <td colSpan={9} className="py-6 text-muted">
-                {editable ? t("lavoro.timesheet.noRowsEditable") : t("lavoro.timesheet.noHours")}
+                {editable ? t("work.timesheet.noRowsEditable") : t("work.timesheet.noHours")}
               </td>
             </tr>
           )}
@@ -649,9 +649,9 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
                 </span>
                 {(r.estimate != null || r.logged > 0) && (
                   <span className="block pl-[26px] font-mono text-[11px] text-muted tabular">
-                    {r.estimate != null ? t("lavoro.timesheet.estimatePrefix", { time: totalText(r.estimate) }) : ""}
-                    {t("lavoro.timesheet.loggedLabel", { time: totalText(r.logged) })}
-                    {r.estimate != null && r.logged > r.estimate ? t("lavoro.timesheet.overEstimate") : ""}
+                    {r.estimate != null ? t("work.timesheet.estimatePrefix", { time: totalText(r.estimate) }) : ""}
+                    {t("work.timesheet.loggedLabel", { time: totalText(r.logged) })}
+                    {r.estimate != null && r.logged > r.estimate ? t("work.timesheet.overEstimate") : ""}
                   </span>
                 )}
               </th>
@@ -678,7 +678,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
         <tfoot>
           <tr className="border-t-2 border-rule align-top">
             <th scope="row" className="label py-2 pr-3 text-left">
-              {t("lavoro.timesheet.total")}
+              {t("work.timesheet.total")}
             </th>
             {d.days.map((x) => (
               <td key={x.date} className={`px-1 py-2 text-right ${!x.workday || x.holiday ? "bg-hair/30" : ""}`}>
@@ -689,7 +689,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
                 </span>
                 {x.capacity > 0 && (
                   <span className="block font-mono text-[11px] text-muted tabular">
-                    {t("lavoro.timesheet.of", { capacity: totalText(x.capacity) })}
+                    {t("work.timesheet.of", { capacity: totalText(x.capacity) })}
                   </span>
                 )}
               </td>
@@ -697,7 +697,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
             <td className="py-2 pl-2 text-right">
               <span className="block font-mono tabular font-semibold">{totalText(d.total)}</span>
               <span className="block font-mono text-[11px] text-muted tabular">
-                {t("lavoro.timesheet.of", { capacity: totalText(d.capacity) })}
+                {t("work.timesheet.of", { capacity: totalText(d.capacity) })}
               </span>
             </td>
           </tr>
@@ -706,7 +706,7 @@ function Grid({ d, rows, editable, onCommit }: { d: TS; rows: TSRow[]; editable:
               <LoadBar
                 minutes={d.total}
                 capacity={d.capacity}
-                label={t("lavoro.timesheet.loggedOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
+                label={t("work.timesheet.loggedOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
               />
             </td>
           </tr>
@@ -742,7 +742,7 @@ function DayView({
   const l = dayLabel(x.date);
   return (
     <div ref={root} className="flex flex-col gap-3">
-      <div role="tablist" aria-label={t("lavoro.timesheet.days")} className="ux-days grid grid-cols-7 gap-1">
+      <div role="tablist" aria-label={t("work.timesheet.days")} className="ux-days grid grid-cols-7 gap-1">
         {d.days.map((y, i) => {
           const dl = dayLabel(y.date);
           return (
@@ -768,16 +768,16 @@ function DayView({
         </strong>
         <span className="font-mono text-muted tabular">
           {totalText(x.total)}
-          {x.capacity > 0 ? ` ${t("lavoro.timesheet.of", { capacity: totalText(x.capacity) })}` : ""}
+          {x.capacity > 0 ? ` ${t("work.timesheet.of", { capacity: totalText(x.capacity) })}` : ""}
         </span>
-        {x.locked && <span className="text-muted">{t("lavoro.timesheet.lockedPeriod")}</span>}
-        {x.holiday && <span className="text-muted">{t("lavoro.timesheet.holidayDot")}</span>}
+        {x.locked && <span className="text-muted">{t("work.timesheet.lockedPeriod")}</span>}
+        {x.holiday && <span className="text-muted">{t("work.timesheet.holidayDot")}</span>}
         {x.absence > 0 && !x.holiday && (
-          <span className="text-flag">{t("lavoro.timesheet.absentDot", { time: totalText(x.absence) })}</span>
+          <span className="text-flag">{t("work.timesheet.absentDot", { time: totalText(x.absence) })}</span>
         )}
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
-        {rows.length === 0 && <li className="py-3 text-muted">{t("lavoro.timesheet.noRows")}</li>}
+        {rows.length === 0 && <li className="py-3 text-muted">{t("work.timesheet.noRows")}</li>}
         {rows.map((r) => (
           <li key={r.id} className="flex min-h-[56px] items-center gap-3 border-b border-hair py-1.5">
             <span className="flex min-w-0 flex-1 flex-col">
@@ -787,7 +787,7 @@ function DayView({
                   {r.key}
                 </Link>
                 <span className="font-mono text-[11px] text-muted tabular">
-                  {t("lavoro.timesheet.inWeek", { time: totalText(r.total) })}
+                  {t("work.timesheet.inWeek", { time: totalText(r.total) })}
                 </span>
               </span>
               <span className="min-w-0 break-words">{r.title}</span>
@@ -810,10 +810,10 @@ function DayView({
       <LoadBar
         minutes={d.total}
         capacity={d.capacity}
-        label={t("lavoro.timesheet.weekOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
+        label={t("work.timesheet.weekOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
       />
       <p className="m-0 font-mono text-[12px] text-muted tabular">
-        {t("lavoro.timesheet.weekOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
+        {t("work.timesheet.weekOf", { time: totalText(d.total), capacity: totalText(d.capacity) })}
       </p>
     </div>
   );
@@ -853,22 +853,22 @@ function AddPanel({ d, rows, onAdd }: { d: TS; rows: TSRow[]; onAdd: (s: TSSugge
   const previous = d.previous.filter((s) => !have.has(s.id));
   const projects = (d.projects ?? []).filter((s) => !have.has(s.id));
   return (
-    <section aria-label={t("lavoro.timesheet.addItems")} className="flex flex-col gap-3 border-t border-hair pt-4">
+    <section aria-label={t("work.timesheet.addItems")} className="flex flex-col gap-3 border-t border-hair pt-4">
       <div className="relative max-w-[520px]">
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.timesheet.addItem")}</span>
+          <span className="label text-muted">{t("work.timesheet.addItem")}</span>
           <input
             className="field"
-            placeholder={t("lavoro.timesheet.searchPlaceholder")}
+            placeholder={t("work.timesheet.searchPlaceholder")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
         {debounced.length >= 2 && (
           <ul className="m-0 mt-1 flex max-h-[280px] list-none flex-col overflow-y-auto border border-rule bg-bg p-0">
-            {found.isPending && <li className="px-3 py-2 text-muted">{t("lavoro.timesheet.searching")}</li>}
+            {found.isPending && <li className="px-3 py-2 text-muted">{t("work.timesheet.searching")}</li>}
             {found.data?.items.length === 0 && (
-              <li className="px-3 py-2 text-muted">{t("lavoro.timesheet.noneFound")}</li>
+              <li className="px-3 py-2 text-muted">{t("work.timesheet.noneFound")}</li>
             )}
             {found.data?.items.map((e) => (
               <li key={e.id}>
@@ -884,7 +884,7 @@ function AddPanel({ d, rows, onAdd }: { d: TS; rows: TSRow[]; onAdd: (s: TSSugge
                   <span className="font-mono text-[12px] text-accent">{e.key}</span>
                   <span className="min-w-0 flex-1 break-words">{e.title}</span>
                   <span className="shrink-0 text-[11.5px] text-muted">
-                    {have.has(e.id) ? t("lavoro.timesheet.alreadyIn") : e.state}
+                    {have.has(e.id) ? t("work.timesheet.alreadyIn") : e.state}
                   </span>
                 </button>
               </li>
@@ -894,20 +894,20 @@ function AddPanel({ d, rows, onAdd }: { d: TS; rows: TSRow[]; onAdd: (s: TSSugge
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Suggestions
-          title={t("lavoro.timesheet.assignedToYou")}
-          empty={t("lavoro.timesheet.assignedEmpty")}
+          title={t("work.timesheet.assignedToYou")}
+          empty={t("work.timesheet.assignedEmpty")}
           items={assigned}
           onAdd={onAdd}
         />
         <Suggestions
-          title={t("lavoro.timesheet.workedLastWeek")}
-          empty={t("lavoro.timesheet.workedEmpty")}
+          title={t("work.timesheet.workedLastWeek")}
+          empty={t("work.timesheet.workedEmpty")}
           items={previous}
           onAdd={onAdd}
           showMinutes
         />
         {projects.length > 0 && (
-          <Suggestions title={t("lavoro.timesheet.fromProjects")} empty="" items={projects} onAdd={onAdd} />
+          <Suggestions title={t("work.timesheet.fromProjects")} empty="" items={projects} onAdd={onAdd} />
         )}
       </div>
     </section>
@@ -959,7 +959,7 @@ function Suggestions({
       </ul>
       {items.length > 5 && (
         <button className="self-start text-[12.5px] text-accent underline" onClick={() => setAll(!all)}>
-          {all ? t("lavoro.timesheet.less") : t("lavoro.timesheet.showAll", { count: items.length })}
+          {all ? t("work.timesheet.less") : t("work.timesheet.showAll", { count: items.length })}
         </button>
       )}
     </div>
@@ -993,7 +993,7 @@ function CopyMenu({
         disabled={disabled || busy}
         onClick={() => setOpen(!open)}
       >
-        {busy ? t("lavoro.timesheet.copying") : t("lavoro.timesheet.copyLastWeek")} <span aria-hidden="true">▾</span>
+        {busy ? t("work.timesheet.copying") : t("work.timesheet.copyLastWeek")} <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <div
@@ -1009,8 +1009,8 @@ function CopyMenu({
               onRows();
             }}
           >
-            <strong className="block">{t("lavoro.timesheet.copyRowsOnly")}</strong>
-            <span className="text-[12px] text-muted">{t("lavoro.timesheet.copyRowsOnlyHint")}</span>
+            <strong className="block">{t("work.timesheet.copyRowsOnly")}</strong>
+            <span className="text-[12px] text-muted">{t("work.timesheet.copyRowsOnlyHint")}</span>
           </button>
           <button
             role="menuitem"
@@ -1020,8 +1020,8 @@ function CopyMenu({
               onAll();
             }}
           >
-            <strong className="block">{t("lavoro.timesheet.copyRowsHours")}</strong>
-            <span className="text-[12px] text-muted">{t("lavoro.timesheet.copyRowsHoursHint", { hint })}</span>
+            <strong className="block">{t("work.timesheet.copyRowsHours")}</strong>
+            <span className="text-[12px] text-muted">{t("work.timesheet.copyRowsHoursHint", { hint })}</span>
           </button>
         </div>
       )}
@@ -1051,9 +1051,9 @@ function PendingPanel({
 }) {
   const t = useT();
   return (
-    <section aria-label={t("lavoro.timesheet.toApprove")} className="flex flex-col gap-1 border border-hair p-3">
+    <section aria-label={t("work.timesheet.toApprove")} className="flex flex-col gap-1 border border-hair p-3">
       <h2 className="m-0 text-[15px] font-bold">
-        {t("lavoro.timesheet.toApprove")}{" "}
+        {t("work.timesheet.toApprove")}{" "}
         <span className="font-mono text-[12px] font-normal text-muted tabular">{items.length}</span>
       </h2>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -1066,36 +1066,36 @@ function PendingPanel({
               <strong>{p.member}</strong> <span className="text-muted">· {weekLabel(p.week)}</span>
               {p.correction != null && (
                 <span className="block text-[12.5px]">
-                  {t("lavoro.timesheet.asksCorrection", { reason: p.correction })}
+                  {t("work.timesheet.asksCorrection", { reason: p.correction })}
                 </span>
               )}
             </span>
             <span className="font-mono text-[12.5px] tabular">
               {totalText(p.minutes)}
               {p.capacity > 0 && (
-                <span className="text-muted"> {t("lavoro.timesheet.of", { capacity: totalText(p.capacity) })}</span>
+                <span className="text-muted"> {t("work.timesheet.of", { capacity: totalText(p.capacity) })}</span>
               )}
             </span>
             <span className="flex gap-2">
               <button className="btn px-2.5 py-1" onClick={() => onOpen(p)}>
-                {t("lavoro.timesheet.look")}
+                {t("work.timesheet.look")}
               </button>
               {p.correction != null ? (
                 <>
                   <button className="btn btn-primary px-2.5 py-1" onClick={() => onReopen(p)}>
-                    {t("lavoro.timesheet.reopen")}
+                    {t("work.timesheet.reopen")}
                   </button>
                   <button className="btn px-2.5 py-1" onClick={() => onDecline(p)}>
-                    {t("lavoro.timesheet.keepClosed")}
+                    {t("work.timesheet.keepClosed")}
                   </button>
                 </>
               ) : (
                 <>
                   <button className="btn btn-primary px-2.5 py-1" disabled={busy} onClick={() => onApprove(p)}>
-                    {t("lavoro.timesheet.approve")}
+                    {t("work.timesheet.approve")}
                   </button>
                   <button className="btn btn-danger px-2.5 py-1" onClick={() => onReject(p)}>
-                    {t("lavoro.timesheet.reject")}
+                    {t("work.timesheet.reject")}
                   </button>
                 </>
               )}
@@ -1119,7 +1119,7 @@ function RejectForm({ busy, onSubmit }: { busy: boolean; onSubmit: (comment: str
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.timesheet.reason")}</span>
+        <span className="label text-muted">{t("work.timesheet.reason")}</span>
         <textarea
           className="field"
           rows={3}
@@ -1130,7 +1130,7 @@ function RejectForm({ busy, onSubmit }: { busy: boolean; onSubmit: (comment: str
         />
       </label>
       <button className="btn btn-danger self-start" disabled={busy || !text.trim()}>
-        {t("lavoro.timesheet.reject")}
+        {t("work.timesheet.reject")}
       </button>
     </form>
   );
@@ -1211,7 +1211,7 @@ function RulesDialog({ s, onClose }: { s: TS["settings"]; onClose: () => void })
     setLock(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
   };
   return (
-    <Dialog title={t("lavoro.timesheet.rulesTitle")} onClose={onClose} wide>
+    <Dialog title={t("work.timesheet.rulesTitle")} onClose={onClose} wide>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -1220,30 +1220,30 @@ function RulesDialog({ s, onClose }: { s: TS["settings"]; onClose: () => void })
         }}
       >
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="label mb-1 p-0 text-muted">{t("lavoro.timesheet.approvalSection")}</legend>
+          <legend className="label mb-1 p-0 text-muted">{t("work.timesheet.approvalSection")}</legend>
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-1" checked={req} onChange={(e) => setReq(e.target.checked)} />
             <span>
-              {t("lavoro.timesheet.requireApproval")}
-              <span className="block text-[12px] text-muted">{t("lavoro.timesheet.requireApprovalHint")}</span>
+              {t("work.timesheet.requireApproval")}
+              <span className="block text-[12px] text-muted">{t("work.timesheet.requireApprovalHint")}</span>
             </span>
           </label>
           {req && (
             <div className="flex flex-col gap-2 pl-6">
               <label className="flex flex-col gap-1">
-                <span className="label text-muted">{t("lavoro.timesheet.whoApproves")}</span>
+                <span className="label text-muted">{t("work.timesheet.whoApproves")}</span>
                 <Select className="field" value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="team_lead">{t("lavoro.timesheet.modeTeamLead")}</option>
-                  <option value="member">{t("lavoro.timesheet.modeMember")}</option>
-                  <option value="admin">{t("lavoro.timesheet.modeAdmin")}</option>
+                  <option value="team_lead">{t("work.timesheet.modeTeamLead")}</option>
+                  <option value="member">{t("work.timesheet.modeMember")}</option>
+                  <option value="admin">{t("work.timesheet.modeAdmin")}</option>
                 </Select>
               </label>
               {mode === "member" && (
                 <label className="flex flex-col gap-1">
-                  <span className="label text-muted">{t("lavoro.timesheet.person")}</span>
+                  <span className="label text-muted">{t("work.timesheet.person")}</span>
                   <EntitySelect
                     kind="member"
-                    noneLabel={t("lavoro.timesheet.choose")}
+                    noneLabel={t("work.timesheet.choose")}
                     className="field"
                     required
                     value={who}
@@ -1251,33 +1251,33 @@ function RulesDialog({ s, onClose }: { s: TS["settings"]; onClose: () => void })
                   />
                 </label>
               )}
-              <p className="m-0 text-[12px] text-muted">{t("lavoro.timesheet.approverNote")}</p>
+              <p className="m-0 text-[12px] text-muted">{t("work.timesheet.approverNote")}</p>
             </div>
           )}
         </fieldset>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="label mb-1 p-0 text-muted">{t("lavoro.timesheet.closedPeriod")}</legend>
+          <legend className="label mb-1 p-0 text-muted">{t("work.timesheet.closedPeriod")}</legend>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[12.5px]">{t("lavoro.timesheet.noWriteUntil")}</span>
+              <span className="text-[12.5px]">{t("work.timesheet.noWriteUntil")}</span>
               <input type="date" className="field w-[170px]" value={lock} onChange={(e) => setLock(e.target.value)} />
             </label>
             <button type="button" className="btn" onClick={endOfLastMonth}>
-              {t("lavoro.timesheet.endLastMonth")}
+              {t("work.timesheet.endLastMonth")}
             </button>
             <button type="button" className="btn" disabled={!lock} onClick={() => setLock("")}>
-              {t("lavoro.timesheet.noLock")}
+              {t("work.timesheet.noLock")}
             </button>
           </div>
-          <p className="m-0 text-[12px] text-muted">{t("lavoro.timesheet.lockNote")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("work.timesheet.lockNote")}</p>
         </fieldset>
         <label className="flex max-w-[220px] flex-col gap-1">
-          <span className="label text-muted">{t("lavoro.timesheet.maxHours")}</span>
+          <span className="label text-muted">{t("work.timesheet.maxHours")}</span>
           <input className="field font-mono" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
         </label>
         <ErrorNote error={save.error} />
         <button className="btn btn-primary self-start" disabled={save.isPending}>
-          {save.isPending ? t("lavoro.timesheet.saving") : t("lavoro.timesheet.saveRules")}
+          {save.isPending ? t("work.timesheet.saving") : t("work.timesheet.saveRules")}
         </button>
       </form>
     </Dialog>

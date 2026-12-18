@@ -27,7 +27,7 @@ export function dove(c: Contenuto): string {
   let ctx = c.context;
   if (c.kind === "review") ctx = lookup(`config.cerca.scope.${c.context}`) ?? c.context;
   if (c.kind === "policy" && c.area)
-    ctx = lookup(`chi.approva.area.${c.area}`, { phase: c.context, process: "" }) ?? c.context;
+    ctx = lookup(`whoApproves.approva.area.${c.area}`, { phase: c.context, process: "" }) ?? c.context;
   return ctx ? tr("config.cerca.dove", { kind: kindLabel(c.kind), context: ctx }) : kindLabel(c.kind);
 }
 

@@ -16,15 +16,15 @@ export function Pages({ page, more, change, total, size = 25, busy = false }: Pa
   return (
     <div data-testid="page-controls" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
       <button className="btn touch-44" type="button" disabled={!page || busy} onClick={() => change(page - 1)}>
-        {t("scala.prev")}
+        {t("scale.prev")}
       </button>
       <span role="status" className="tabular text-muted">
         {total === undefined
-          ? t("scala.page", { n: page + 1 })
-          : t("scala.range", { from: page * size + 1, to: Math.min(total, (page + 1) * size), n: total })}
+          ? t("scale.page", { n: page + 1 })
+          : t("scale.range", { from: page * size + 1, to: Math.min(total, (page + 1) * size), n: total })}
       </span>
       <button className="btn touch-44" type="button" disabled={!more || busy} onClick={() => change(page + 1)}>
-        {t("scala.next")}
+        {t("scale.next")}
       </button>
     </div>
   );
@@ -75,15 +75,15 @@ export function useFilteredPages<T>(
           <input
             type="search"
             className="field max-w-xs"
-            aria-label={searchLabel || t("scala.narrow")}
-            placeholder={searchLabel || t("scala.narrow")}
+            aria-label={searchLabel || t("scale.narrow")}
+            placeholder={searchLabel || t("scale.narrow")}
             value={word}
             onChange={(e) => setWord(e.target.value)}
           />
           {paged.controls}
           {!found.length && (
             <p role="status" className="m-0 text-muted">
-              {t("scala.empty")}
+              {t("scale.empty")}
             </p>
           )}
         </div>

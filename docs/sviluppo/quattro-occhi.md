@@ -67,7 +67,7 @@ Decisioni:
 
 Le rotte chiamano `s.submitJSON(w, r, p, kind, key, payload, statusDiPrima)` al posto della funzione di salvataggio: risposta di sempre se applicata, 202 se proposta. `process_publish` è sensibile solo se la bozza ha passi con approvazione (`Applies`); l'impronta è la bozza (id, numero e hash della definizione), quindi una bozza cambiata dopo la proposta la rende superata. Gli errori di pubblicazione con i problemi della bozza passano da `problemsErr`.
 
-**Aggiungere una voce** (per esempio le «azioni pronte»): scrivere `Register` come sopra con la funzione di salvataggio del modulo in `Apply` e una `Current` che dia lo stato da confrontare; la rotta chiama `submitJSON`. Nessun'altra scrittura va duplicata. L'interfaccia aggiunge il nome (`configurazione.quattroOcchi.kind.<voce>`) e, se serve, le frasi di `changes`.
+**Aggiungere una voce** (per esempio le «azioni pronte»): scrivere `Register` come sopra con la funzione di salvataggio del modulo in `Apply` e una `Current` che dia lo stato da confrontare; la rotta chiama `submitJSON`. Nessun'altra scrittura va duplicata. L'interfaccia aggiunge il nome (`settings.quattroOcchi.kind.<voce>`) e, se serve, le frasi di `changes`.
 
 L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensitive`, audit `config.sensitive.update`).
 

@@ -71,7 +71,7 @@ export function Requests() {
       return "followed";
     },
     onSuccess: (kind, el) => {
-      setTaken(kind === "took" ? t("ruoli.tookOn", { key: el.key }) : t("ruoli.followed", { key: el.key }));
+      setTaken(kind === "took" ? t("roles.tookOn", { key: el.key }) : t("roles.followed", { key: el.key }));
       qc.invalidateQueries({ queryKey: ["elements"] });
       qc.invalidateQueries({ queryKey: ["element"] });
     },
@@ -109,7 +109,7 @@ export function Requests() {
             )}
             {canWrite && (
               <Link to="/richieste/nuova" className="btn btn-primary no-underline">
-                {tn.create("business_request", t("lavoro.requests.typeName"))}
+                {tn.create("business_request", t("work.requests.typeName"))}
               </Link>
             )}
           </>
@@ -119,7 +119,7 @@ export function Requests() {
           <>
             <ListOrder items={items} onOrder={setListed} />
             {canWrite && selection.size === 0 && items.length > 1 && (
-              <p className="m-0 px-1 pb-2 text-[12.5px] text-muted">{t("dafare.req.selectHint")}</p>
+              <p className="m-0 px-1 pb-2 text-[12.5px] text-muted">{t("todo.req.selectHint")}</p>
             )}
             {taken && (
               <p role="status" className="m-0 px-1 pb-2 text-[12.5px] font-semibold text-ok">
@@ -135,7 +135,7 @@ export function Requests() {
                       <input
                         type="checkbox"
                         className="size-4 cursor-pointer accent-[var(--accent)]"
-                        aria-label={t("dafare.req.selectAll")}
+                        aria-label={t("todo.req.selectAll")}
                         checked={items.length > 0 && items.every((el) => selection.sel.has(el.id))}
                         onChange={(e) => selection.set(e.target.checked ? items.map((el) => el.id) : [])}
                       />
@@ -145,16 +145,16 @@ export function Requests() {
                     ID
                   </th>
                   <th scope="col" className="border-b-2 border-rule px-3">
-                    {tn.name("business_request", t("lavoro.requests.typeName"))}
+                    {tn.name("business_request", t("work.requests.typeName"))}
                   </th>
                   <th scope="col" className="border-b-2 border-rule px-3">
                     Stage-gate{/* i18n-ok: termine uguale in inglese */}
                   </th>
                   <th scope="col" className="border-b-2 border-rule px-3">
-                    {t("dafare.req.colOwner")}
+                    {t("todo.req.colOwner")}
                   </th>
                   <th scope="col" className="border-b-2 border-rule pr-6 pl-3 text-right">
-                    {t("lavoro.requests.colUpdated")}
+                    {t("work.requests.colUpdated")}
                   </th>
                 </tr>
               </thead>
@@ -171,7 +171,7 @@ export function Requests() {
                           <SelectBox
                             id={el.id}
                             checked={selection.sel.has(el.id)}
-                            label={t("dafare.req.select", { key: el.key })}
+                            label={t("todo.req.select", { key: el.key })}
                             onToggle={selection.toggle}
                           />
                         </td>
@@ -181,7 +181,7 @@ export function Requests() {
                           to="/e/$key"
                           params={{ key: el.key }}
                           className="text-accent no-underline hover:underline"
-                          title={t("lavoro.requests.openTitle")}
+                          title={t("work.requests.openTitle")}
                         >
                           {el.key}
                         </Link>
@@ -213,16 +213,16 @@ export function Requests() {
                           <button
                             className="btn btn-quiet py-0.5 text-[12.5px]"
                             disabled={take.isPending}
-                            title={isSubmitted(el) ? t("ruoli.takeOnTitle") : t("ruoli.followTitle")}
+                            title={isSubmitted(el) ? t("roles.takeOnTitle") : t("roles.followTitle")}
                             onClick={() => {
                               setTaken("");
                               take.mutate(el);
                             }}
                           >
-                            {isSubmitted(el) ? t("ruoli.takeOn") : t("ruoli.follow")}
+                            {isSubmitted(el) ? t("roles.takeOn") : t("roles.follow")}
                           </button>
                         ) : (
-                          <span className="text-muted">{t("dafare.req.noOwner")}</span>
+                          <span className="text-muted">{t("todo.req.noOwner")}</span>
                         )}
                       </td>
                       <td className="py-2.5 pr-6 pl-3 text-right text-[12px] whitespace-nowrap text-muted">
@@ -236,18 +236,18 @@ export function Requests() {
                     <td colSpan={canWrite ? 6 : 5} className="py-6">
                       {search.q === undefined && search.g === undefined ? (
                         <EmptyState
-                          title={t("lavoro.requests.emptyTitle", {
-                            name: tn.plural("business_request", t("lavoro.requests.typePlural")).toLowerCase(),
+                          title={t("work.requests.emptyTitle", {
+                            name: tn.plural("business_request", t("work.requests.typePlural")).toLowerCase(),
                           })}
-                          text={t("lavoro.requests.emptyText")}
+                          text={t("work.requests.emptyText")}
                           action={
                             <Link to="/richieste/nuova" className="btn btn-primary no-underline">
-                              {tn.create("business_request", t("lavoro.requests.typeName"))}
+                              {tn.create("business_request", t("work.requests.typeName"))}
                             </Link>
                           }
                         />
                       ) : (
-                        <span className="text-muted">{t("lavoro.requests.noResults")}</span>
+                        <span className="text-muted">{t("work.requests.noResults")}</span>
                       )}
                     </td>
                   </tr>
@@ -303,7 +303,7 @@ function Detail({ refKey }: { refKey: string }) {
   const key = d ? d.element.key || d.element.id : refKey;
   return (
     <aside
-      aria-label={t("lavoro.requests.preview", { key: refKey })}
+      aria-label={t("work.requests.preview", { key: refKey })}
       className="flex flex-[1_1_380px] flex-col gap-4 border-l border-rule px-4 py-5 md:px-6"
     >
       {detail.isPending && <Loading className="text-muted" />}
@@ -322,7 +322,7 @@ function Detail({ refKey }: { refKey: string }) {
               <span className="flex items-center gap-2">
                 <FollowButton refKey={key} />
                 <Link to="/e/$key" params={{ key }} className="btn py-1 text-[12.5px] no-underline">
-                  {t("lavoro.requests.open")}
+                  {t("work.requests.open")}
                 </Link>
               </span>
             </div>
@@ -334,8 +334,8 @@ function Detail({ refKey }: { refKey: string }) {
             {d.demand?.is_mandatory && (
               <span className="self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag">
                 {d.demand.regulatory_deadline
-                  ? t("lavoro.requests.mandatoryDeadline", { date: date(d.demand.regulatory_deadline) })
-                  : t("lavoro.requests.mandatory")}
+                  ? t("work.requests.mandatoryDeadline", { date: date(d.demand.regulatory_deadline) })
+                  : t("work.requests.mandatory")}
               </span>
             )}
           </div>
@@ -348,7 +348,7 @@ function Detail({ refKey }: { refKey: string }) {
               />
               <p className="m-0 text-[12.5px] text-muted">
                 <Trans
-                  k="lavoro.requests.currentStage"
+                  k="work.requests.currentStage"
                   slots={{
                     stage: (
                       <span className="font-semibold text-fg">
@@ -368,7 +368,7 @@ function Detail({ refKey }: { refKey: string }) {
           )}
           <Transitions detail={d} onDone={refresh} />
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-            <span className="text-muted">{t("dafare.req.owner")}</span>
+            <span className="text-muted">{t("todo.req.owner")}</span>
             {d.element.assignee_id ? (
               <>
                 <span className="font-medium">
@@ -380,21 +380,21 @@ function Detail({ refKey }: { refKey: string }) {
                     disabled={assign.isPending}
                     onClick={() => assign.mutate("")}
                   >
-                    {t("dafare.req.release")}
+                    {t("todo.req.release")}
                   </button>
                 )}
               </>
             ) : (
               <>
-                <span className="text-muted">{t("dafare.req.noOwner")}</span>
+                <span className="text-muted">{t("todo.req.noOwner")}</span>
                 {canWrite && meId && (
                   <button
                     className="btn py-0.5 text-[12.5px]"
-                    title={t("ruoli.followTitle")}
+                    title={t("roles.followTitle")}
                     disabled={assign.isPending}
                     onClick={() => assign.mutate(meId)}
                   >
-                    {t("ruoli.follow")}
+                    {t("roles.follow")}
                   </button>
                 )}
               </>
@@ -404,7 +404,7 @@ function Detail({ refKey }: { refKey: string }) {
           <KeyFacts detail={d} />
           <LastComments refKey={key} />
           <Link to="/e/$key" params={{ key }} className="self-start text-[12.5px] text-accent underline">
-            {t("lavoro.requests.openFull")}
+            {t("work.requests.openFull")}
           </Link>
         </>
       )}
@@ -419,15 +419,15 @@ function KeyFacts({ detail }: { detail: ElementDetail }) {
   const dm = detail.demand;
   const rows: [string, ReactNode][] = [];
   if (dm) {
-    rows.push([t("lavoro.requests.driver"), dm.driver ? (DRIVERS[dm.driver] ?? dm.driver) : "—"]);
-    rows.push([t("lavoro.requests.estimate"), euroRange(dm.estimate_low_cents, dm.estimate_high_cents)]);
+    rows.push([t("work.requests.driver"), dm.driver ? (DRIVERS[dm.driver] ?? dm.driver) : "—"]);
+    rows.push([t("work.requests.estimate"), euroRange(dm.estimate_low_cents, dm.estimate_high_cents)]);
   }
   if (detail.impact) {
-    rows.push([tn.name("business_request", t("lavoro.requests.typeName")), detail.impact.request_key]);
-    rows.push([t("lavoro.requests.application"), detail.impact.application]);
+    rows.push([tn.name("business_request", t("work.requests.typeName")), detail.impact.request_key]);
+    rows.push([t("work.requests.application"), detail.impact.application]);
   }
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.requests.keyData")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.requests.keyData")}>
       {rows.length > 0 && (
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)]">
           {rows.map(([k, v]) => (
@@ -450,13 +450,13 @@ function LastComments({ refKey }: { refKey: string }) {
   const items = (list.data?.items ?? []).slice(-3);
   if (!list.data) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={t("lavoro.requests.lastComments")}>
+    <section className="flex flex-col gap-2" aria-label={t("work.requests.lastComments")}>
       <SectionTitle
         aside={<span className="font-mono text-[11.5px] text-muted tabular">{list.data.items.length || ""}</span>}
       >
-        {t("lavoro.requests.lastComments")}
+        {t("work.requests.lastComments")}
       </SectionTitle>
-      {items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.requests.noComments")}</p>}
+      {items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("work.requests.noComments")}</p>}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((c) => (
           <li key={c.id} className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[12.5px]">
@@ -476,7 +476,7 @@ function LastComments({ refKey }: { refKey: string }) {
         hash="commenti"
         className="self-start text-[12.5px] text-accent underline"
       >
-        {t("lavoro.requests.commentFull")}
+        {t("work.requests.commentFull")}
       </Link>
     </section>
   );

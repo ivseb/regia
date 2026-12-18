@@ -36,7 +36,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
   const current: ImportWhat = cosa && kinds.includes(cosa) ? cosa : (kinds[0] ?? "lavoro");
   return (
     <>
-      <PageHeader path={t("altro.import.path")} title={t("altro.import.title")} />
+      <PageHeader path={t("import.path")} title={t("import.title")} />
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
         <nav aria-label={t("casa.import.what")} className="flex flex-wrap gap-2" data-testid="import-cosa">
           <span className="label self-center">{t("casa.import.what")}</span>
@@ -203,7 +203,7 @@ function ApplicationsImport() {
                   setReport(null);
                 }}
               >
-                {t("configurazione.common.annulla")}
+                {t("settings.common.annulla")}
               </button>
             </div>
           )}

@@ -21,22 +21,22 @@ export function TagSchemeQuestions({
   const [done, setDone] = useState<Record<string, TagFilterResult>>({});
   if (questions.length === 0) return null;
   return (
-    <section aria-label={t("altro.schemaTag.title")} className="flex flex-col gap-3 border-l-2 border-accent pl-3">
+    <section aria-label={t("tagSchemes.title")} className="flex flex-col gap-3 border-l-2 border-accent pl-3">
       <div className="flex flex-col gap-1">
-        <h3 className="m-0 text-[14px] font-semibold">{t("altro.schemaTag.title")}</h3>
-        <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("altro.schemaTag.intro")}</p>
+        <h3 className="m-0 text-[14px] font-semibold">{t("tagSchemes.title")}</h3>
+        <p className="m-0 max-w-[720px] text-[13px] text-muted">{t("tagSchemes.intro")}</p>
       </div>
       {questions.map((q) =>
         done[q.repository_id] ? (
           <p key={q.repository_id} role="status" className="m-0 text-[13px]">
             <span className="font-mono">{q.full_name}</span>
             {" · "}
-            {t(done[q.repository_id].profile_created ? "altro.schemaTag.savedNew" : "altro.schemaTag.saved", {
+            {t(done[q.repository_id].profile_created ? "tagSchemes.savedNew" : "tagSchemes.saved", {
               profile: done[q.repository_id].profile_name,
               version: done[q.repository_id].profile_version,
             })}
             {done[q.repository_id].pruned > 0 && (
-              <> {t("altro.schemaTag.pruned", { count: done[q.repository_id].pruned })}</>
+              <> {t("tagSchemes.pruned", { count: done[q.repository_id].pruned })}</>
             )}
           </p>
         ) : (
@@ -81,7 +81,7 @@ function Question({
       }}
     >
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="mb-1 p-0 text-[13px]">{t("altro.schemaTag.question", { repo: q.full_name })}</legend>
+        <legend className="mb-1 p-0 text-[13px]">{t("tagSchemes.question", { repo: q.full_name })}</legend>
         {q.schemes.map((s) => (
           <label key={s.pattern} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
             <input
@@ -95,20 +95,20 @@ function Question({
             />
             <code className="font-mono">{s.pattern}</code>
             <span className="text-muted">
-              {t("altro.schemaTag.scheme", { count: s.count, examples: s.examples.join(", ") })}
+              {t("tagSchemes.scheme", { count: s.count, examples: s.examples.join(", ") })}
             </span>
           </label>
         ))}
         <label className="flex items-baseline gap-x-2 text-[13px]">
           <input type="radio" name={name} checked={all} onChange={() => setAll(true)} />
-          <span>{t("altro.schemaTag.all")}</span>
+          <span>{t("tagSchemes.all")}</span>
         </label>
       </fieldset>
       <div className="flex items-center gap-3">
         <button className="btn py-1" disabled={m.isPending}>
-          {t("altro.schemaTag.save")}
+          {t("tagSchemes.save")}
         </button>
-        <span className="text-[12px] text-muted">{t("altro.schemaTag.note")}</span>
+        <span className="text-[12px] text-muted">{t("tagSchemes.note")}</span>
       </div>
       <ErrorNote error={m.error} />
     </form>

@@ -19,17 +19,17 @@ export function CampagnaFascia() {
   if (!f) return null;
   return (
     <aside
-      aria-label={t("campagna.fascia.etichetta")}
+      aria-label={t("campaign.fascia.etichetta")}
       className="flex flex-col gap-0.5 border-l-4 border-accent bg-hair/30 px-3 py-2"
       data-testid="fascia-campagna"
     >
       <p className="m-0 text-[14px]">
-        <span className="font-semibold">{t("campagna.fascia.titolo", { title: f.title })}</span>
+        <span className="font-semibold">{t("campaign.fascia.titolo", { title: f.title })}</span>
         {f.phase && (
           <>
             {": "}
             {f.phase.ends_on
-              ? t("campagna.fascia.faseFino", { phase: f.phase.label, until: date(f.phase.ends_on) })
+              ? t("campaign.fascia.faseFino", { phase: f.phase.label, until: date(f.phase.ends_on) })
               : f.phase.label}
           </>
         )}
@@ -38,18 +38,18 @@ export function CampagnaFascia() {
         <p className="m-0 text-[13px]" data-testid="fascia-scadenza">
           {f.group_value
             ? f.deadline.group_value
-              ? t("campagna.fascia.scadenzaGruppo", {
+              ? t("campaign.fascia.scadenzaGruppo", {
                   group: f.group_label,
                   phase: f.deadline.phase_label,
                   due: date(f.deadline.due_on),
                 })
-              : t("campagna.fascia.scadenza", { phase: f.deadline.phase_label, due: date(f.deadline.due_on) })
-            : t("campagna.fascia.scadenza", { phase: f.deadline.phase_label, due: date(f.deadline.due_on) })}
+              : t("campaign.fascia.scadenza", { phase: f.deadline.phase_label, due: date(f.deadline.due_on) })
+            : t("campaign.fascia.scadenza", { phase: f.deadline.phase_label, due: date(f.deadline.due_on) })}
           {f.deadline.note ? ` · ${f.deadline.note}` : ""}
         </p>
       )}
       {f.group_value && !f.deadline?.group_value && (
-        <p className="m-0 text-[12.5px] text-muted">{t("campagna.fascia.gruppo", { group: f.group_label })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("campaign.fascia.gruppo", { group: f.group_label })}</p>
       )}
     </aside>
   );

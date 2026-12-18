@@ -23,8 +23,8 @@ export function incoherentPairs(g: ContinuityGraph | undefined): Set<string> {
 /** Testo sotto il nodo: «RTO 4 h · richiesto 1 h»; null se non c'è nulla da dire. */
 export function nodeContinuityLabel(n: ContinuityGraph["nodes"][string] | undefined): string | null {
   if (!n || (n.rto_declared == null && n.rto_required == null)) return null;
-  if (n.rto_required == null) return tr("continuita.map.declaredOnly", { rto: fmtMinutes(n.rto_declared) });
-  return tr("continuita.map.node", { rto: fmtMinutes(n.rto_declared), required: fmtMinutes(n.rto_required) });
+  if (n.rto_required == null) return tr("continuity.map.declaredOnly", { rto: fmtMinutes(n.rto_declared) });
+  return tr("continuity.map.node", { rto: fmtMinutes(n.rto_declared), required: fmtMinutes(n.rto_required) });
 }
 
 export const ContinuityLayer = memo(function ContinuityLayer({

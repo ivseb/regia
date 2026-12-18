@@ -16,5 +16,5 @@ export function useGrantors(enabled = true) {
 
 /** «Anna Moretti, Marco Gallo», o «chi amministra l'organizzazione» se non c'è un nome da dire. */
 export function grantorsText(names: string[] | undefined): string {
-  return names && names.length > 0 ? names.join(", ") : tr("ondata2.b.chi.amministratore");
+  return names && names.length > 0 ? names.join(", ") : tr("whoApproves.grants.amministratore");
 }

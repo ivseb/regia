@@ -43,10 +43,10 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
     <>
       <PageHeader
         path={crumbs("demand", "dashboard")}
-        title={t("lavoro.dashboard.title")}
+        title={t("work.dashboard.title")}
         actions={
           <button className="btn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
-            {editing ? t("lavoro.dashboard.close") : t("lavoro.dashboard.panels")}
+            {editing ? t("work.dashboard.close") : t("work.dashboard.panels")}
           </button>
         }
       />
@@ -55,7 +55,7 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
         <Filters filter={filter} data={d} onChange={setFilter} />
         {editing && layout.data && <PanelEditor panels={layout.data.panels} onDone={() => setEditing(false)} />}
         <ErrorNote error={dash.error ?? layout.error} />
-        {!d && dash.isPending && <p className="m-0 text-muted">{t("lavoro.dashboard.calculating")}</p>}
+        {!d && dash.isPending && <p className="m-0 text-muted">{t("work.dashboard.calculating")}</p>}
         {d && (
           <>
             <Headline d={d} />
@@ -66,10 +66,10 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
                 <Panel key={p.key} k={p.key} d={d} />
               ))}
             </div>
-            {panels.length === 0 && <p className="m-0 text-muted">{t("lavoro.dashboard.noPanels")}</p>}
+            {panels.length === 0 && <p className="m-0 text-muted">{t("work.dashboard.noPanels")}</p>}
             <p className="m-0 font-mono text-[11px] text-muted">
               <Trans
-                k="lavoro.dashboard.asOf"
+                k="work.dashboard.asOf"
                 params={{ date: date(d.as_of) }}
                 slots={{ query: <span className="text-fg">{d.base_query}</span> }}
               />
@@ -108,8 +108,8 @@ function Count({
     <Link
       to="/richieste"
       search={{ q: n.query }}
-      title={t("lavoro.dashboard.openList", { query: n.query })}
-      aria-label={label ? t("lavoro.dashboard.countAria", { label, count: fmtNumber(n.count) }) : undefined}
+      title={t("work.dashboard.openList", { query: n.query })}
+      aria-label={label ? t("work.dashboard.countAria", { label, count: fmtNumber(n.count) }) : undefined}
       className={`font-mono font-semibold tabular no-underline hover:text-accent hover:underline ${cls} ${color}`}
     >
       {fmtNumber(n.count)}
@@ -166,19 +166,19 @@ function Headline({ d }: { d: Dash }) {
   const t = useT();
   return (
     <section
-      aria-label={t("lavoro.dashboard.summary")}
+      aria-label={t("work.dashboard.summary")}
       className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:grid-cols-4"
     >
-      <Kpi i={0} module="demand" label={t("lavoro.dashboard.inScope")} n={d.total} />
-      <Kpi i={1} module="demand" label={t("lavoro.dashboard.open")} n={d.open} />
-      <Kpi i={2} module="grc" label={t("lavoro.dashboard.lateDeadline")} n={d.late_deadline} tone="flag" />
+      <Kpi i={0} module="demand" label={t("work.dashboard.inScope")} n={d.total} />
+      <Kpi i={1} module="demand" label={t("work.dashboard.open")} n={d.open} />
+      <Kpi i={2} module="grc" label={t("work.dashboard.lateDeadline")} n={d.late_deadline} tone="flag" />
       <Kpi
         i={3}
         module="work"
-        label={t("lavoro.dashboard.reportsLate")}
+        label={t("work.dashboard.reportsLate")}
         n={d.rag.overdue}
         tone="danger"
-        note={t("lavoro.dashboard.reportsLateNote")}
+        note={t("work.dashboard.reportsLateNote")}
       />
     </section>
   );
@@ -190,17 +190,17 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
   return (
     <form
       className="flex flex-wrap items-end gap-3"
-      aria-label={t("lavoro.dashboard.filters")}
+      aria-label={t("work.dashboard.filters")}
       onSubmit={(e) => e.preventDefault()}
     >
       <label className="flex min-w-[150px] flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.dashboard.unit")}</span>
+        <span className="label text-muted">{t("work.dashboard.unit")}</span>
         <Select
           className="field py-1.5"
           value={filter.unit ?? ""}
           onChange={(e) => onChange({ unit: e.target.value || undefined })}
         >
-          <option value="">{t("lavoro.dashboard.all")}</option>
+          <option value="">{t("work.dashboard.all")}</option>
           {(data?.units ?? []).map((u) => (
             <option key={u.key} value={u.label}>
               {u.label}
@@ -209,13 +209,13 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
         </Select>
       </label>
       <label className="flex min-w-[150px] flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.dashboard.driver")}</span>
+        <span className="label text-muted">{t("work.dashboard.driver")}</span>
         <Select
           className="field py-1.5"
           value={filter.driver ?? ""}
           onChange={(e) => onChange({ driver: e.target.value || undefined })}
         >
-          <option value="">{t("lavoro.dashboard.allMasc")}</option>
+          <option value="">{t("work.dashboard.allMasc")}</option>
           {Object.entries(DRIVERS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -224,7 +224,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
         </Select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.dashboard.openedFrom")}</span>
+        <span className="label text-muted">{t("work.dashboard.openedFrom")}</span>
         <input
           type="date"
           className="field py-1.5"
@@ -233,7 +233,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("lavoro.dashboard.openedTo")}</span>
+        <span className="label text-muted">{t("work.dashboard.openedTo")}</span>
         <input
           type="date"
           className="field py-1.5"
@@ -247,7 +247,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
           className="btn"
           onClick={() => onChange({ unit: undefined, driver: undefined, from: undefined, to: undefined })}
         >
-          {t("lavoro.dashboard.reset")}
+          {t("work.dashboard.reset")}
         </button>
       )}
     </form>
@@ -264,25 +264,25 @@ function Panel({ k, d }: { k: string; d: Dash }) {
       return <PhasesPanel d={d} />;
     case "ritardi":
       return (
-        <Section title={t("lavoro.dashboard.lateRequests")}>
+        <Section title={t("work.dashboard.lateRequests")}>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <Stat
-              label={t("lavoro.dashboard.lateDesired")}
+              label={t("work.dashboard.lateDesired")}
               n={d.late_desired}
               tone="danger"
-              note={t("lavoro.dashboard.lateDesiredNote")}
+              note={t("work.dashboard.lateDesiredNote")}
             />
             <Stat
-              label={t("lavoro.dashboard.lateDeadline")}
+              label={t("work.dashboard.lateDeadline")}
               n={d.late_deadline}
               tone="flag"
-              note={t("lavoro.dashboard.lateDeadlineNote")}
+              note={t("work.dashboard.lateDeadlineNote")}
             />
             <Stat
-              label={t("lavoro.dashboard.deadlineSoon")}
+              label={t("work.dashboard.deadlineSoon")}
               n={d.deadline_soon}
               tone="flag"
-              note={t("lavoro.dashboard.deadlineSoonNote")}
+              note={t("work.dashboard.deadlineSoonNote")}
             />
           </div>
         </Section>
@@ -290,15 +290,15 @@ function Panel({ k, d }: { k: string; d: Dash }) {
     case "normativi":
       return (
         <Section
-          title={t("lavoro.dashboard.regulatory")}
+          title={t("work.dashboard.regulatory")}
           aside={
             <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">
-              {t("lavoro.dashboard.mandatoryTag")}
+              {t("work.dashboard.mandatoryTag")}
             </span>
           }
         >
           <div className="flex flex-wrap gap-x-10 gap-y-5">
-            <Stat label={t("lavoro.dashboard.mandatoryOpen")} n={d.mandatory} tone="flag" />
+            <Stat label={t("work.dashboard.mandatoryOpen")} n={d.mandatory} tone="flag" />
             {d.regulatory.map((r) => (
               <div key={r.label} className="flex flex-col gap-1.5">
                 <span className="self-start border border-flag px-1 text-[11px] font-semibold text-flag">
@@ -312,7 +312,7 @@ function Panel({ k, d }: { k: string; d: Dash }) {
             ))}
           </div>
           {d.regulatory.length === 0 && (
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.dashboard.noIndicators")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("work.dashboard.noIndicators")}</p>
           )}
         </Section>
       );
@@ -323,14 +323,14 @@ function Panel({ k, d }: { k: string; d: Dash }) {
     case "valutazioni":
       return (
         <Section
-          title={t("lavoro.dashboard.reviewsLate")}
+          title={t("work.dashboard.reviewsLate")}
           aside={
-            <Count n={d.reviews_late_total} size="md" tone="danger" label={t("lavoro.dashboard.reviewsLateShort")} />
+            <Count n={d.reviews_late_total} size="md" tone="danger" label={t("work.dashboard.reviewsLateShort")} />
           }
         >
-          <Note>{t("lavoro.dashboard.reviewsNote")}</Note>
+          <Note>{t("work.dashboard.reviewsNote")}</Note>
           {d.reviews_late.length === 0 ? (
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.dashboard.reviewsNone")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("work.dashboard.reviewsNone")}</p>
           ) : (
             <Bars
               items={d.reviews_late.map((r) => ({ key: r.team, label: r.team, n: r }))}
@@ -344,13 +344,13 @@ function Panel({ k, d }: { k: string; d: Dash }) {
       return <LoadPanel d={d} />;
     case "driver":
       return (
-        <Section title={t("lavoro.dashboard.byDriver")}>
+        <Section title={t("work.dashboard.byDriver")}>
           <Bars items={d.by_driver.map((s) => ({ key: s.key, label: s.label, n: s }))} module="arch" />
         </Section>
       );
     case "unita":
       return (
-        <Section title={t("lavoro.dashboard.byUnit")}>
+        <Section title={t("work.dashboard.byUnit")}>
           <Bars items={d.by_unit.map((s) => ({ key: s.key || "-", label: s.label, n: s }))} module="platform" />
         </Section>
       );
@@ -393,7 +393,7 @@ function Bars({
 }) {
   const t = useT();
   const max = Math.max(1, ...items.map((i) => i.n.count));
-  if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{t("lavoro.dashboard.nothing")}</p>;
+  if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{t("work.dashboard.nothing")}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((i) => (
@@ -419,10 +419,10 @@ function Bars({
   );
 }
 
-function days(v: number | null, t: (key: "lavoro.dashboard.daysAbbr", params?: Params) => string): string {
+function days(v: number | null, t: (key: "work.dashboard.daysAbbr", params?: Params) => string): string {
   return v == null
     ? "—"
-    : t("lavoro.dashboard.daysAbbr", { value: fmtNumber(v, { maximumFractionDigits: v < 10 ? 1 : 0 }) });
+    : t("work.dashboard.daysAbbr", { value: fmtNumber(v, { maximumFractionDigits: v < 10 ? 1 : 0 }) });
 }
 
 function PhasesPanel({ d }: { d: Dash }) {
@@ -456,7 +456,7 @@ function PhasesPanel({ d }: { d: Dash }) {
       </td>
       <td
         className="py-1.5 pr-3 text-right font-mono tabular"
-        title={p.stays ? t("lavoro.dashboard.stays", { count: p.stays }) : t("lavoro.dashboard.noStays")}
+        title={p.stays ? t("work.dashboard.stays", { count: p.stays }) : t("work.dashboard.noStays")}
       >
         {days(p.avg_days, t)}
       </td>
@@ -464,24 +464,24 @@ function PhasesPanel({ d }: { d: Dash }) {
     </tr>
   );
   return (
-    <Section title={t("lavoro.dashboard.byPhase")} wide>
+    <Section title={t("work.dashboard.byPhase")} wide>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[460px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
-              <th className="label py-1.5 pr-3">{t("lavoro.dashboard.phase")}</th>
+              <th className="label py-1.5 pr-3">{t("work.dashboard.phase")}</th>
               <th className="label py-1.5 pr-3">
-                <span className="sr-only">{t("lavoro.dashboard.bar")}</span>
+                <span className="sr-only">{t("work.dashboard.bar")}</span>
               </th>
-              <th className="label py-1.5 pr-3 text-right">{t("lavoro.dashboard.requests")}</th>
-              <th className="label py-1.5 pr-3 text-right" title={t("lavoro.dashboard.crossingTip")}>
-                {t("lavoro.dashboard.crossing")}
+              <th className="label py-1.5 pr-3 text-right">{t("work.dashboard.requests")}</th>
+              <th className="label py-1.5 pr-3 text-right" title={t("work.dashboard.crossingTip")}>
+                {t("work.dashboard.crossing")}
               </th>
               <th
                 className="label hidden whitespace-nowrap py-1.5 text-right sm:table-cell"
-                title={t("lavoro.dashboard.inPhaseSinceTip")}
+                title={t("work.dashboard.inPhaseSinceTip")}
               >
-                {t("lavoro.dashboard.inPhaseSince")}
+                {t("work.dashboard.inPhaseSince")}
               </th>
             </tr>
           </thead>
@@ -494,18 +494,18 @@ function PhasesPanel({ d }: { d: Dash }) {
       <details className="my-2 rounded-md border border-hair px-3 py-2 text-sm">
         <summary className="cursor-pointer font-semibold text-accent">
           {slowest
-            ? `${t("dafare.focus.bottleneck")} · ${slowest.name} · ${days(slowest.p90, t)}`
-            : t("dafare.focus.repeat") + " · " + t("dafare.focus.slow")}
+            ? `${t("todo.focus.bottleneck")} · ${slowest.name} · ${days(slowest.p90, t)}`
+            : t("todo.focus.repeat") + " · " + t("todo.focus.slow")}
         </summary>
-        <p className="text-muted">{t("dafare.focus.help")}</p>
+        <p className="text-muted">{t("todo.focus.help")}</p>
         <div className="overflow-auto">
           <table className="w-full text-right tabular">
             <thead>
               <tr>
-                <th className="text-left">{t("lavoro.dashboard.phase")}</th>
-                <th>{t("dafare.focus.median")}</th>
+                <th className="text-left">{t("work.dashboard.phase")}</th>
+                <th>{t("todo.focus.median")}</th>
                 <th>P90</th>
-                <th>{t("dafare.focus.repeat")}</th>
+                <th>{t("todo.focus.repeat")}</th>
               </tr>
             </thead>
             <tbody>
@@ -525,7 +525,7 @@ function PhasesPanel({ d }: { d: Dash }) {
           </table>
         </div>
       </details>
-      <Note>{t("lavoro.dashboard.phaseNote")}</Note>
+      <Note>{t("work.dashboard.phaseNote")}</Note>
     </Section>
   );
 }
@@ -538,43 +538,43 @@ function BudgetPanel({ d }: { d: Dash }) {
     <Link
       to="/richieste"
       search={{ q }}
-      title={t("lavoro.dashboard.openList", { query: q })}
+      title={t("work.dashboard.openList", { query: q })}
       className="font-mono text-[24px] leading-none whitespace-nowrap font-semibold tabular text-fg no-underline hover:text-accent hover:underline"
     >
       {/* Il nome accessibile include l'importo visibile (prima c'era solo l'etichetta). */}
       <span className="sr-only">{label}: </span>
       {v}
-      <span className="sr-only">{t("lavoro.dashboard.openListSr")}</span>
+      <span className="sr-only">{t("work.dashboard.openListSr")}</span>
     </Link>
   );
   return (
     <Section
-      title={t("lavoro.dashboard.budgetCosts")}
+      title={t("work.dashboard.budgetCosts")}
       aside={
         f.can_see_details ? (
           <Link to="/finanza" className="text-[12px] text-accent underline">
-            {t("lavoro.dashboard.finance")}
+            {t("work.dashboard.finance")}
           </Link>
         ) : undefined
       }
     >
       <div className="grid grid-cols-2 gap-5 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <span className="label text-muted">{t("lavoro.dashboard.approvedBudget")}</span>
-          {link(f.budget_query, money(f.approved_cents, cur), t("lavoro.dashboard.approvedBudget"))}
-          <span className="text-[12px] text-muted">{t("lavoro.dashboard.withBudget", { count: f.with_budget })}</span>
+          <span className="label text-muted">{t("work.dashboard.approvedBudget")}</span>
+          {link(f.budget_query, money(f.approved_cents, cur), t("work.dashboard.approvedBudget"))}
+          <span className="text-[12px] text-muted">{t("work.dashboard.withBudget", { count: f.with_budget })}</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="label text-muted">{t("lavoro.dashboard.actual")}</span>
-          {link(f.cost_query, money(f.actual_cents, cur), t("lavoro.dashboard.actual"))}
+          <span className="label text-muted">{t("work.dashboard.actual")}</span>
+          {link(f.cost_query, money(f.actual_cents, cur), t("work.dashboard.actual"))}
           <span className="text-[12px] text-muted">
-            {f.consumption_pct != null ? t("lavoro.dashboard.ofBudget", { pct: pct(f.consumption_pct) }) : "—"}
+            {f.consumption_pct != null ? t("work.dashboard.ofBudget", { pct: pct(f.consumption_pct) }) : "—"}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="label text-muted">{t("lavoro.dashboard.committed")}</span>
-          {link(f.cost_query, money(f.committed_cents, cur), t("lavoro.dashboard.committed"))}
-          <span className="text-[12px] text-muted">{t("lavoro.dashboard.ordersContracts")}</span>
+          <span className="label text-muted">{t("work.dashboard.committed")}</span>
+          {link(f.cost_query, money(f.committed_cents, cur), t("work.dashboard.committed"))}
+          <span className="text-[12px] text-muted">{t("work.dashboard.ordersContracts")}</span>
         </div>
       </div>
       {f.approved_cents > 0 && (
@@ -592,10 +592,10 @@ function BudgetPanel({ d }: { d: Dash }) {
               <table className="w-full min-w-[420px] border-collapse text-[12.5px]">
                 <thead>
                   <tr className="border-b-2 border-rule text-left">
-                    <th className="label py-1.5 pr-3">{t("lavoro.dashboard.request")}</th>
-                    <th className="label py-1.5 pr-3 text-right">{t("lavoro.dashboard.budget")}</th>
-                    <th className="label py-1.5 pr-3 text-right">{t("lavoro.dashboard.actual")}</th>
-                    <th className="label py-1.5 text-right">{t("lavoro.dashboard.consumption")}</th>
+                    <th className="label py-1.5 pr-3">{t("work.dashboard.request")}</th>
+                    <th className="label py-1.5 pr-3 text-right">{t("work.dashboard.budget")}</th>
+                    <th className="label py-1.5 pr-3 text-right">{t("work.dashboard.actual")}</th>
+                    <th className="label py-1.5 text-right">{t("work.dashboard.consumption")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -626,14 +626,14 @@ function BudgetPanel({ d }: { d: Dash }) {
           )}
           {f.by_category && f.by_category.length > 0 && (
             <p className="m-0 text-[12px] text-muted">
-              {t("lavoro.dashboard.byCategory", {
+              {t("work.dashboard.byCategory", {
                 list: f.by_category.map((c) => `${c.category} ${money(c.actual_cents, cur)}`).join(" · "),
               })}
             </p>
           )}
         </>
       ) : (
-        <Note>{t("lavoro.dashboard.detailRestricted")}</Note>
+        <Note>{t("work.dashboard.detailRestricted")}</Note>
       )}
     </Section>
   );
@@ -643,7 +643,7 @@ function RagPanel({ d }: { d: Dash }) {
   const t = useT();
   const r = d.rag;
   return (
-    <Section title={t("lavoro.dashboard.ragLatest")}>
+    <Section title={t("work.dashboard.ragLatest")}>
       <div className="flex flex-wrap gap-x-8 gap-y-4">
         {(
           [
@@ -656,12 +656,12 @@ function RagPanel({ d }: { d: Dash }) {
             <span className="label text-muted">
               <Rag value={k} />
             </span>
-            <Count n={n} label={t("lavoro.dashboard.ragLight", { color: k })} />
+            <Count n={n} label={t("work.dashboard.ragLight", { color: k })} />
           </div>
         ))}
         <div className="flex flex-col gap-1.5">
-          <span className="label text-muted">{t("lavoro.dashboard.reportsLate")}</span>
-          <Count n={r.overdue} tone="danger" label={t("lavoro.dashboard.reportsLate")} />
+          <span className="label text-muted">{t("work.dashboard.reportsLate")}</span>
+          <Count n={r.overdue} tone="danger" label={t("work.dashboard.reportsLate")} />
         </div>
       </div>
       {r.items.length > 0 && (
@@ -681,7 +681,7 @@ function RagPanel({ d }: { d: Dash }) {
                   {it.key}
                 </Link>{" "}
                 {it.title}
-                {it.overdue && <span className="font-semibold text-danger">{t("lavoro.dashboard.reportLate")}</span>}
+                {it.overdue && <span className="font-semibold text-danger">{t("work.dashboard.reportLate")}</span>}
               </span>
               <span className="flex items-center gap-1.5">
                 {(["schedule", "cost", "scope", "risk"] as const).map((k) => (
@@ -696,7 +696,7 @@ function RagPanel({ d }: { d: Dash }) {
           ))}
         </ul>
       )}
-      {r.items.length === 0 && <Note>{t("lavoro.dashboard.noReports")}</Note>}
+      {r.items.length === 0 && <Note>{t("work.dashboard.noReports")}</Note>}
     </Section>
   );
 }
@@ -706,16 +706,16 @@ function LoadPanel({ d }: { d: Dash }) {
   const tr = useT();
   return (
     <Section
-      title={tr("lavoro.dashboard.teamLoad")}
+      title={tr("work.dashboard.teamLoad")}
       aside={
         <span className="font-mono text-[11px] text-muted">
           {date(d.load_from)} – {date(d.load_to)}
         </span>
       }
     >
-      <Note>{tr("lavoro.dashboard.teamLoadNote")}</Note>
+      <Note>{tr("work.dashboard.teamLoadNote")}</Note>
       {d.team_load.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("lavoro.dashboard.noTeams")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("work.dashboard.noTeams")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {d.team_load.map((t) => (
@@ -727,7 +727,7 @@ function LoadPanel({ d }: { d: Dash }) {
                 to="/richieste"
                 search={{ q: t.query }}
                 className="min-w-0 break-words text-fg no-underline hover:text-accent hover:underline"
-                title={tr("lavoro.dashboard.openImpacts", { query: t.query })}
+                title={tr("work.dashboard.openImpacts", { query: t.query })}
               >
                 {t.team}
               </Link>
@@ -735,7 +735,7 @@ function LoadPanel({ d }: { d: Dash }) {
                 width={8 * 9}
                 height={22}
                 role="img"
-                aria-label={tr("lavoro.dashboard.weekLoad", { list: t.weeks.map((w) => `${w}%`).join(", ") })}
+                aria-label={tr("work.dashboard.weekLoad", { list: t.weeks.map((w) => `${w}%`).join(", ") })}
               >
                 <line
                   x1={0}
@@ -762,7 +762,7 @@ function LoadPanel({ d }: { d: Dash }) {
               </svg>
               <span
                 className={`text-right font-mono tabular ${t.peak_pct > 100 ? "font-semibold text-danger" : ""}`}
-                title={tr("lavoro.dashboard.weeklyPeak")}
+                title={tr("work.dashboard.weeklyPeak")}
               >
                 {pct(t.peak_pct)}
               </span>
@@ -799,9 +799,9 @@ function PanelEditor({ panels, onDone }: { panels: PanelPref[]; onDone: () => vo
   return (
     <section
       className="flex max-w-xl flex-col gap-2 border-l-2 border-accent pl-4"
-      aria-label={t("lavoro.dashboard.editorLabel")}
+      aria-label={t("work.dashboard.editorLabel")}
     >
-      <SectionTitle>{t("lavoro.dashboard.panels")}</SectionTitle>
+      <SectionTitle>{t("work.dashboard.panels")}</SectionTitle>
       <ol className="m-0 flex list-none flex-col p-0">
         {list.map((p, i) => (
           <li key={p.key} className="flex items-center gap-2 border-b border-hair py-1.5">
@@ -816,7 +816,7 @@ function PanelEditor({ panels, onDone }: { panels: PanelPref[]; onDone: () => vo
             </label>
             <button
               className="btn px-2 py-0.5"
-              aria-label={t("lavoro.dashboard.moveUp", { label: p.label })}
+              aria-label={t("work.dashboard.moveUp", { label: p.label })}
               disabled={i === 0}
               onClick={() => move(i, -1)}
             >
@@ -824,7 +824,7 @@ function PanelEditor({ panels, onDone }: { panels: PanelPref[]; onDone: () => vo
             </button>
             <button
               className="btn px-2 py-0.5"
-              aria-label={t("lavoro.dashboard.moveDown", { label: p.label })}
+              aria-label={t("work.dashboard.moveDown", { label: p.label })}
               disabled={i === list.length - 1}
               onClick={() => move(i, 1)}
             >
@@ -835,10 +835,10 @@ function PanelEditor({ panels, onDone }: { panels: PanelPref[]; onDone: () => vo
       </ol>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("lavoro.dashboard.save")}
+          {t("work.dashboard.save")}
         </button>
         <button className="btn" onClick={onDone}>
-          {t("lavoro.dashboard.cancel")}
+          {t("work.dashboard.cancel")}
         </button>
       </div>
       <ErrorNote error={save.error} />

@@ -153,8 +153,8 @@ export function BulkBar({
     onSuccess: (r) => {
       setDone({
         text: r.skipped.length
-          ? t("lavoro.bulkbar.undoneSkipped", { summary: r.summary, count: r.skipped.length })
-          : t("lavoro.bulkbar.undone", { summary: r.summary }),
+          ? t("work.bulkbar.undoneSkipped", { summary: r.summary, count: r.skipped.length })
+          : t("work.bulkbar.undone", { summary: r.summary }),
         blocked: 0,
       });
       qc.invalidateQueries({ queryKey: ["work"] });
@@ -180,7 +180,7 @@ export function BulkBar({
     <>
       <div
         role="region"
-        aria-label={t("lavoro.bulkbar.region")}
+        aria-label={t("work.bulkbar.region")}
         className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-rule bg-bg px-3 py-2.5 shadow-[0_-1px_0_var(--hair)] md:left-auto md:right-4 md:bottom-4 md:w-[min(920px,calc(100vw-280px))] md:border-2"
       >
         {done && (
@@ -188,11 +188,11 @@ export function BulkBar({
             <span className="min-w-0 flex-1">
               {done.text}
               {done.blocked > 0 && (
-                <span className="text-flag"> · {t("lavoro.bulkbar.blockedUntouched", { count: done.blocked })}</span>
+                <span className="text-flag"> · {t("work.bulkbar.blockedUntouched", { count: done.blocked })}</span>
               )}
             </span>
             <button className="text-[12px] text-muted underline" onClick={() => setDone(null)}>
-              {t("lavoro.bulkbar.close")}
+              {t("work.bulkbar.close")}
             </button>
           </p>
         )}
@@ -200,9 +200,9 @@ export function BulkBar({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <strong className="font-mono text-[13px] tabular">
-                {t("lavoro.bulkbar.selected", { count: ids.length })}
+                {t("work.bulkbar.selected", { count: ids.length })}
               </strong>
-              <span className="hidden text-[12px] text-muted md:inline">{t("lavoro.bulkbar.selectHint")}</span>
+              <span className="hidden text-[12px] text-muted md:inline">{t("work.bulkbar.selectHint")}</span>
               <span className="ml-auto flex items-center gap-3">
                 {lastCmd && (
                   <button
@@ -211,11 +211,11 @@ export function BulkBar({
                     title={lastCmd.summary}
                     onClick={() => undo.mutate()}
                   >
-                    {t("lavoro.bulkbar.undoLast")}
+                    {t("work.bulkbar.undoLast")}
                   </button>
                 )}
                 <button className="text-[12.5px] text-muted underline hover:text-fg" onClick={onClear}>
-                  {t("lavoro.bulkbar.deselect")}
+                  {t("work.bulkbar.deselect")}
                 </button>
               </span>
             </div>
@@ -225,7 +225,7 @@ export function BulkBar({
                 className={`field font-mono text-[13.5px] ${parsed.errors.length && text.trim() ? "border-danger" : ""}`}
                 // i18n-ok: esempio della sintassi dei comandi, che è italiana (bulkParse.ts)
                 placeholder="assegna @anna fase In corso sprint 12 etichetta +urgente"
-                aria-label={t("lavoro.bulkbar.command")}
+                aria-label={t("work.bulkbar.command")}
                 aria-autocomplete="list"
                 aria-expanded={focused && sugg.length > 0}
                 aria-controls="bulk-sugg"
@@ -292,30 +292,30 @@ export function BulkBar({
                   </span>
                 ))}
                 <button className="btn btn-primary ml-auto px-3 py-1" onClick={submit}>
-                  {t("lavoro.bulkbar.preview")}
+                  {t("work.bulkbar.preview")}
                 </button>
               </p>
             )}
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("lavoro.bulkbar.guided")}>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("work.bulkbar.guided")}>
               {requests && me.data && (
                 <button
                   className="btn btn-primary px-2.5 py-1 text-[12.5px]"
-                  title={t("ruoli.followTitle")}
+                  title={t("roles.followTitle")}
                   onClick={() => {
                     const c: BulkCommand = { kind: "assign", value: meId, label: me.data!.display_name };
                     run([c], describe(t, c));
                   }}
                 >
-                  {t("ruoli.follow")}
+                  {t("roles.follow")}
                 </button>
               )}
               {(
                 [
-                  ["phase", t("lavoro.bulkbar.pickPhase")],
-                  ["assign", t("lavoro.bulkbar.pickAssign")],
-                  ...(requests ? [] : ([["sprint", t("lavoro.bulkbar.pickSprint")]] as const)),
-                  ["labels", t("lavoro.bulkbar.pickLabels")],
-                  ["field", t("lavoro.bulkbar.pickField")],
+                  ["phase", t("work.bulkbar.pickPhase")],
+                  ["assign", t("work.bulkbar.pickAssign")],
+                  ...(requests ? [] : ([["sprint", t("work.bulkbar.pickSprint")]] as const)),
+                  ["labels", t("work.bulkbar.pickLabels")],
+                  ["field", t("work.bulkbar.pickField")],
                 ] as const
               ).map(([k, l]) => (
                 <button key={k} className="btn px-2.5 py-1 text-[12.5px]" disabled={!ctx} onClick={() => setPick(k)}>
@@ -327,7 +327,7 @@ export function BulkBar({
                   className="btn btn-danger px-2.5 py-1 text-[12.5px]"
                   onClick={() => run([{ kind: "delete" }], describe(t, { kind: "delete" }))}
                 >
-                  {t("lavoro.bulkbar.delete")}
+                  {t("work.bulkbar.delete")}
                 </button>
               )}
             </div>
@@ -336,14 +336,14 @@ export function BulkBar({
           lastCmd && (
             <p className="m-0 flex flex-wrap items-center gap-3 text-[13px]">
               <span className="min-w-0 flex-1 break-words text-muted">
-                {t("lavoro.bulkbar.lastCommand", { summary: lastCmd.summary })}
+                {t("work.bulkbar.lastCommand", { summary: lastCmd.summary })}
               </span>
               <button
                 className="text-accent underline disabled:opacity-50"
                 disabled={undo.isPending}
                 onClick={() => undo.mutate()}
               >
-                {t("lavoro.bulkbar.undo")}
+                {t("work.bulkbar.undo")}
               </button>
             </p>
           )
@@ -370,7 +370,7 @@ export function BulkBar({
           onApplied={(r) => {
             setPreview(null);
             setText("");
-            setDone({ text: t("lavoro.bulkbar.done", { summary: r.summary }), blocked: r.blocked });
+            setDone({ text: t("work.bulkbar.done", { summary: r.summary }), blocked: r.blocked });
             qc.invalidateQueries({ queryKey: ["work"] });
             qc.invalidateQueries({ queryKey: ["elements"] });
             onDone?.();
@@ -385,21 +385,21 @@ export function BulkBar({
 function describe(t: T, c: BulkCommand): string {
   switch (c.kind) {
     case "phase":
-      return t("lavoro.bulkbar.dPhase", { name: c.label ?? c.value ?? "" });
+      return t("work.bulkbar.dPhase", { name: c.label ?? c.value ?? "" });
     case "assign":
-      return c.value ? t("lavoro.bulkbar.dAssign", { name: c.label ?? c.value }) : t("lavoro.bulkbar.dUnassign");
+      return c.value ? t("work.bulkbar.dAssign", { name: c.label ?? c.value }) : t("work.bulkbar.dUnassign");
     case "sprint":
-      return c.value ? t("lavoro.bulkbar.dSprint", { name: c.label ?? c.value }) : t("lavoro.bulkbar.dBacklog");
+      return c.value ? t("work.bulkbar.dSprint", { name: c.label ?? c.value }) : t("work.bulkbar.dBacklog");
     case "labels":
-      return t("lavoro.bulkbar.dLabels", {
+      return t("work.bulkbar.dLabels", {
         labels: [...(c.add ?? []).map((a) => "+" + a), ...(c.remove ?? []).map((r) => "−" + r)].join(" "),
       });
     case "field":
       return c.raw == null || c.raw === ""
-        ? t("lavoro.bulkbar.dClear", { name: c.label ?? c.field ?? "" })
+        ? t("work.bulkbar.dClear", { name: c.label ?? c.field ?? "" })
         : `${c.label ?? c.field}: ${String(c.raw)}`;
     case "delete":
-      return t("lavoro.bulkbar.dDelete");
+      return t("work.bulkbar.dDelete");
   }
 }
 
@@ -442,28 +442,28 @@ function PickDialog({
     <input
       className="field"
       autoFocus
-      placeholder={t("lavoro.bulkbar.search")}
-      aria-label={t("lavoro.bulkbar.searchLabel")}
+      placeholder={t("work.bulkbar.search")}
+      aria-label={t("work.bulkbar.searchLabel")}
       value={q}
       onChange={(e) => setQ(e.target.value)}
     />
   );
   if (kind === "phase")
     return (
-      <Dialog title={t("lavoro.bulkbar.pickPhase")} onClose={onClose}>
+      <Dialog title={t("work.bulkbar.pickPhase")} onClose={onClose}>
         {list(ctx.phases.map((p) => row(p, p, undefined, () => onPick([{ kind: "phase", value: p, label: p }]))))}
-        <p className="m-0 text-[12px] text-muted">{t("lavoro.bulkbar.phaseHelp")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("work.bulkbar.phaseHelp")}</p>
       </Dialog>
     );
   if (kind === "assign")
     return (
-      <Dialog title={t("lavoro.bulkbar.assignTo")} onClose={onClose}>
+      <Dialog title={t("work.bulkbar.assignTo")} onClose={onClose}>
         {search}
         {list(
           <>
-            {match(t("lavoro.bulkbar.noneLower")) &&
-              row("none", t("lavoro.bulkbar.none"), t("lavoro.bulkbar.noneHint"), () =>
-                onPick([{ kind: "assign", value: "", label: t("lavoro.bulkbar.noneLower") }]),
+            {match(t("work.bulkbar.noneLower")) &&
+              row("none", t("work.bulkbar.none"), t("work.bulkbar.noneHint"), () =>
+                onPick([{ kind: "assign", value: "", label: t("work.bulkbar.noneLower") }]),
               )}
             {ctx.members
               .filter((m) => match(m.name))
@@ -474,11 +474,11 @@ function PickDialog({
     );
   if (kind === "sprint")
     return (
-      <Dialog title={t("lavoro.bulkbar.moveToSprint")} onClose={onClose}>
+      <Dialog title={t("work.bulkbar.moveToSprint")} onClose={onClose}>
         {list(
           <>
-            {row("backlog", t("lavoro.bulkbar.backlog"), t("lavoro.bulkbar.backlogHint"), () =>
-              onPick([{ kind: "sprint", value: "", label: t("lavoro.bulkbar.backlogLower") }]),
+            {row("backlog", t("work.bulkbar.backlog"), t("work.bulkbar.backlogHint"), () =>
+              onPick([{ kind: "sprint", value: "", label: t("work.bulkbar.backlogLower") }]),
             )}
             {ctx.sprints.map((s) =>
               row(s.id, s.title, `${s.key} · ${s.state.toLowerCase()}`, () =>
@@ -487,12 +487,12 @@ function PickDialog({
             )}
           </>,
         )}
-        {ctx.sprints.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.bulkbar.noSprint")}</p>}
+        {ctx.sprints.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("work.bulkbar.noSprint")}</p>}
       </Dialog>
     );
   if (kind === "labels")
     return (
-      <Dialog title={t("lavoro.bulkbar.pickLabels")} onClose={onClose}>
+      <Dialog title={t("work.bulkbar.pickLabels")} onClose={onClose}>
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
@@ -503,18 +503,18 @@ function PickDialog({
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.bulkbar.add")}</span>
+            <span className="label text-muted">{t("work.bulkbar.add")}</span>
             <input
               className="field"
               autoFocus
-              placeholder={t("lavoro.bulkbar.addPlaceholder")}
+              placeholder={t("work.bulkbar.addPlaceholder")}
               value={add}
               onChange={(e) => setAdd(e.target.value)}
               list="bulk-labels"
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("lavoro.bulkbar.remove")}</span>
+            <span className="label text-muted">{t("work.bulkbar.remove")}</span>
             <input className="field" value={rem} onChange={(e) => setRem(e.target.value)} list="bulk-labels" />
           </label>
           <datalist id="bulk-labels">
@@ -522,9 +522,9 @@ function PickDialog({
               <option key={l} value={l} />
             ))}
           </datalist>
-          <p className="m-0 text-[12px] text-muted">{t("lavoro.bulkbar.labelsHelp")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("work.bulkbar.labelsHelp")}</p>
           <button className="btn btn-primary self-start" disabled={!add.trim() && !rem.trim()}>
-            {t("lavoro.bulkbar.preview")}
+            {t("work.bulkbar.preview")}
           </button>
         </form>
       </Dialog>
@@ -532,7 +532,7 @@ function PickDialog({
   // Campo
   if (!field)
     return (
-      <Dialog title={t("lavoro.bulkbar.setField")} onClose={onClose}>
+      <Dialog title={t("work.bulkbar.setField")} onClose={onClose}>
         {search}
         {list(ctx.fields.filter((f) => match(f.name)).map((f) => row(f.key, f.name, f.data_type, () => setField(f))))}
       </Dialog>
@@ -548,7 +548,7 @@ function PickDialog({
                 onPick([{ kind: "field", field: field.key, raw: o.name, label: field.name }]),
               ),
             )}
-            {row("empty", t("lavoro.bulkbar.clearField"), undefined, () =>
+            {row("empty", t("work.bulkbar.clearField"), undefined, () =>
               onPick([{ kind: "field", field: field.key, raw: null, label: field.name }]),
             )}
           </>,
@@ -583,20 +583,20 @@ function PickDialog({
         >
           <label className="flex flex-col gap-1">
             <span className="label text-muted">
-              {t("lavoro.bulkbar.value", {
+              {t("work.bulkbar.value", {
                 hint:
                   field.data_type === "date"
-                    ? t("lavoro.bulkbar.hintDate")
+                    ? t("work.bulkbar.hintDate")
                     : field.data_type === "duration"
-                      ? t("lavoro.bulkbar.hintDuration")
+                      ? t("work.bulkbar.hintDuration")
                       : field.data_type === "boolean"
-                        ? t("lavoro.bulkbar.hintBoolean")
-                        : t("lavoro.bulkbar.hintEmpty"),
+                        ? t("work.bulkbar.hintBoolean")
+                        : t("work.bulkbar.hintEmpty"),
               })}
             </span>
             <input className="field" autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
           </label>
-          <button className="btn btn-primary self-start">{t("lavoro.bulkbar.preview")}</button>
+          <button className="btn btn-primary self-start">{t("work.bulkbar.preview")}</button>
         </form>
       )}
     </Dialog>
@@ -643,27 +643,25 @@ function PreviewDialog({
   const okItems = r?.items.filter((i) => i.status === "ok") ?? [];
   const same = r?.items.filter((i) => i.status === "unchanged") ?? [];
   return (
-    <Dialog title={t("lavoro.bulkbar.previewTitle")} onClose={onClose} wide>
+    <Dialog title={t("work.bulkbar.previewTitle")} onClose={onClose} wide>
       <p className="m-0 font-mono text-[12.5px] text-muted">{cmds.map((x) => describe(t, x)).join(" · ")}</p>
-      {pv.isPending && <p className="m-0 text-muted">{t("lavoro.bulkbar.checking")}</p>}
+      {pv.isPending && <p className="m-0 text-muted">{t("work.bulkbar.checking")}</p>}
       <ErrorNote error={pv.error ?? apply.error} />
       {r && (
         <>
           <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-            <strong className="text-ok">{t("lavoro.bulkbar.toChange", { count: r.applied })}</strong>
-            {r.blocked > 0 && (
-              <strong className="text-flag">{t("lavoro.bulkbar.blocked", { count: r.blocked })}</strong>
-            )}
+            <strong className="text-ok">{t("work.bulkbar.toChange", { count: r.applied })}</strong>
+            {r.blocked > 0 && <strong className="text-flag">{t("work.bulkbar.blocked", { count: r.blocked })}</strong>}
             {r.unchanged > 0 && (
-              <span className="text-muted">{t("lavoro.bulkbar.unchanged", { count: r.unchanged })}</span>
+              <span className="text-muted">{t("work.bulkbar.unchanged", { count: r.unchanged })}</span>
             )}
           </p>
           {blocked.length > 0 && (
             <section
-              aria-label={t("lavoro.bulkbar.blockedLabel")}
+              aria-label={t("work.bulkbar.blockedLabel")}
               className="flex flex-col gap-0.5 border-2 border-flag p-2"
             >
-              <h3 className="m-0 text-[12.5px] font-bold text-flag">{t("lavoro.bulkbar.stayAsIs")}</h3>
+              <h3 className="m-0 text-[12.5px] font-bold text-flag">{t("work.bulkbar.stayAsIs")}</h3>
               <ul className="m-0 flex max-h-[24dvh] list-none flex-col overflow-y-auto p-0">
                 {blocked.map((i) => (
                   <li key={i.id} className="flex flex-col gap-0.5 border-b border-hair py-1.5 last:border-b-0">
@@ -680,17 +678,17 @@ function PreviewDialog({
           {needsComment && (
             <div className="flex flex-col gap-1">
               <label className="flex flex-col gap-1">
-                <span className="label text-muted">{t("lavoro.bulkbar.reasonNeeded")}</span>
+                <span className="label text-muted">{t("work.bulkbar.reasonNeeded")}</span>
                 <input className="field" value={comment} onChange={(e) => setComment(e.target.value)} />
               </label>
               <button className="btn self-start" disabled={!comment.trim()} onClick={withComment}>
-                {t("lavoro.bulkbar.recalc")}
+                {t("work.bulkbar.recalc")}
               </button>
             </div>
           )}
           {okItems.length > 0 && (
-            <section aria-label={t("lavoro.bulkbar.changesLabel")} className="flex flex-col gap-0.5">
-              <h3 className="label m-0 text-muted">{t("lavoro.bulkbar.whatChanges")}</h3>
+            <section aria-label={t("work.bulkbar.changesLabel")} className="flex flex-col gap-0.5">
+              <h3 className="label m-0 text-muted">{t("work.bulkbar.whatChanges")}</h3>
               <ul className="m-0 flex max-h-[26dvh] list-none flex-col overflow-y-auto p-0">
                 {(showAll ? okItems : okItems.slice(0, 8)).map((i) => (
                   <li key={i.id} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
@@ -704,7 +702,7 @@ function PreviewDialog({
               </ul>
               {okItems.length > 8 && (
                 <button className="self-start text-[12.5px] text-accent underline" onClick={() => setShowAll(!showAll)}>
-                  {showAll ? t("lavoro.bulkbar.less") : t("lavoro.bulkbar.showAll", { count: okItems.length })}
+                  {showAll ? t("work.bulkbar.less") : t("work.bulkbar.showAll", { count: okItems.length })}
                 </button>
               )}
             </section>
@@ -712,11 +710,11 @@ function PreviewDialog({
           {r.blocked > 0 && r.applied > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" checked={allOrNothing} onChange={(e) => setAllOrNothing(e.target.checked)} />
-              {t("lavoro.bulkbar.allOrNothing")}
+              {t("work.bulkbar.allOrNothing")}
             </label>
           )}
           {same.length > 0 && r.applied === 0 && r.blocked === 0 && (
-            <p className="m-0 text-muted">{t("lavoro.bulkbar.nothingToChange")}</p>
+            <p className="m-0 text-muted">{t("work.bulkbar.nothingToChange")}</p>
           )}
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -725,15 +723,15 @@ function PreviewDialog({
               onClick={() => apply.mutate()}
             >
               {apply.isPending
-                ? t("lavoro.bulkbar.applying")
+                ? t("work.bulkbar.applying")
                 : destructive
-                  ? t("lavoro.bulkbar.deleteN", { count: r.applied })
-                  : t("lavoro.bulkbar.applyTo", { count: r.applied })}
+                  ? t("work.bulkbar.deleteN", { count: r.applied })
+                  : t("work.bulkbar.applyTo", { count: r.applied })}
             </button>
             <button className="btn" onClick={onClose}>
-              {t("lavoro.bulkbar.cancel")}
+              {t("work.bulkbar.cancel")}
             </button>
-            <span className="text-[12px] text-muted">{t("lavoro.bulkbar.canUndo")}</span>
+            <span className="text-[12px] text-muted">{t("work.bulkbar.canUndo")}</span>
           </div>
         </>
       )}

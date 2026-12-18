@@ -89,7 +89,7 @@ func hasPerm(perm string) func(context.Context, pgx.Tx, engine.Actor) (bool, err
 
 // restoreKinds è il registro: azione dell'audit → famiglia. Chi aggiunge un salvataggio non
 // versionato mette il suo `before` nel payload e una riga qui (e le etichette dei campi in
-// web/src/i18n/*/configurazione-registro-ripristino.ts).
+// web/src/i18n/*/settings-log-*.ts).
 func (s *Server) restoreKinds() map[string]restoreKind {
 	list := []restoreKind{
 		kindOf("devsecops.vuln_policy",

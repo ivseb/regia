@@ -826,12 +826,12 @@ export type ItemPatch = Partial<{
 
 // Le voci che l'attore non può leggere arrivano senza titolo: qui prendono un'etichetta.
 function veil<T extends { title: string; restricted?: boolean }>(x: T): T {
-  return x.restricted ? { ...x, title: tr("progetti.restricted") } : x;
+  return x.restricted ? { ...x, title: tr("projects.restricted") } : x;
 }
 const veilHead = (h: ProjectHead): ProjectHead => ({ ...h, requests: h.requests.map(veil) });
 const veilCR = (c: ChangeRequest): ChangeRequest => ({ ...c, deviations: c.deviations.map(veil) });
 const veilConflict = (c: Conflict): Conflict =>
-  c.restricted ? { ...c, project: { id: "", key: "", title: tr("progetti.restricted") } } : c;
+  c.restricted ? { ...c, project: { id: "", key: "", title: tr("projects.restricted") } } : c;
 const veilItem = (it: PlanItem): PlanItem => ({
   ...veil(it),
   ...(it.conflicts ? { conflicts: it.conflicts.map(veilConflict) } : {}),

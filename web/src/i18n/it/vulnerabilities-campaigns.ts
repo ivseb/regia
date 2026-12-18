@@ -1,0 +1,243 @@
+// Vulnerabilità: campagne con ricette e Renovate governato (pages/vulnerabilities/VulnCampaigns.tsx,
+// RenovatePolicyEditor.tsx e RenovateService.tsx; internal/modules/devsecops/campaigns.go e renovate.go).
+import type { Source } from "../types";
+
+export default {
+  // Evento nella storia di una vulnerabilità.
+  "vulnerabilities.evento.campaign": "entrata in una campagna",
+
+  // La vista e l'elenco delle campagne.
+  "vulnerabilities.cmp.titolo": "Campagne",
+  "vulnerabilities.cmp.elenco": "Elenco delle campagne",
+  "vulnerabilities.cmp.spiega":
+    "Una campagna mette insieme la stessa vulnerabilità su tanti servizi: una scadenza, un responsabile e una ricetta che dice come correggerla. Lo stato di ogni servizio si aggiorna da solo, man mano che arrivano correzioni e rilasci.",
+  "vulnerabilities.cmp.filtro.titolo": "Stato delle campagne",
+  "vulnerabilities.cmp.filtro.open": "Aperte",
+  "vulnerabilities.cmp.filtro.closed": "Chiuse",
+  "vulnerabilities.cmp.filtro.all": "Tutte",
+  "vulnerabilities.cmp.n_campagne": { one: "{count} campagna", other: "{count} campagne" },
+  "vulnerabilities.cmp.nessuna": "Nessuna campagna con questo filtro.",
+  "vulnerabilities.cmp.nessuna_aperta_elenco":
+    "Nessuna campagna aperta. Si apre dalla vista per CVE, quando la stessa vulnerabilità tocca più servizi.",
+  "vulnerabilities.cmp.avanzamento": "Avanzamento della campagna",
+  "vulnerabilities.cmp.chiusi_su": "{done} su {total} chiusi ({p}%)",
+  "vulnerabilities.cmp.peggiori": {
+    one: "{count} con una strada peggiore della ricetta",
+    other: "{count} con una strada peggiore della ricetta",
+  },
+  "vulnerabilities.cmp.responsabile": "Responsabile",
+  "vulnerabilities.cmp.ricetta_breve": "Ricetta {code}: {strada}",
+  "vulnerabilities.cmp.scadenza": "Scadenza",
+  "vulnerabilities.cmp.entro": "entro il {day}",
+  "vulnerabilities.cmp.scaduta_da": { one: "scaduta da {count} giorno", other: "scaduta da {count} giorni" },
+  "vulnerabilities.cmp.chiusa_il": "chiusa il {day}",
+  "vulnerabilities.cmp.aperta": "Aperta",
+  "vulnerabilities.cmp.aperta_da": "da {who}, {when}",
+  "vulnerabilities.cmp.chiusa_da": "Chiusa da {who} il {day}.",
+
+  // Stati dei bersagli.
+  "vulnerabilities.cmp.stato.late": "In ritardo",
+  "vulnerabilities.cmp.stato.todo": "Da fare",
+  "vulnerabilities.cmp.stato.waiting_upstream": "Aspetta il monte",
+  "vulnerabilities.cmp.stato.in_progress": "Correzione in corso",
+  "vulnerabilities.cmp.stato.ready": "Pronta, da firmare",
+  "vulnerabilities.cmp.stato.released": "Rilasciata",
+  "vulnerabilities.cmp.stato.not_affected": "Non ci riguarda",
+  "vulnerabilities.cmp.stato.exception": "Eccezione",
+
+  // Strade della ricetta.
+  "vulnerabilities.cmp.strada.lockfile": "Aggiornare solo il file dei lock",
+  "vulnerabilities.cmp.strada.direct": "Aggiornare la dipendenza diretta",
+  "vulnerabilities.cmp.strada.parent": "Aggiornare la libreria che la usa",
+  "vulnerabilities.cmp.strada.major": "Passare a una nuova versione principale",
+  "vulnerabilities.cmp.strada.override": "Forzare la versione (override)",
+  "vulnerabilities.cmp.strada.base_image": "Cambiare l'immagine di base",
+  "vulnerabilities.cmp.strada.os_packages": "Aggiornare i pacchetti del sistema operativo",
+  "vulnerabilities.cmp.strada.remove": "Togliere la dipendenza",
+
+  // Il dettaglio.
+  "vulnerabilities.cmp.ricetta.titolo": "Ricetta",
+  "vulnerabilities.cmp.ricetta.nessuna": "Nessuna ricetta: ogni team sceglie la sua strada.",
+  "vulnerabilities.cmp.ricetta.porta": "Portare {pkg} almeno alla versione {version}.",
+  "vulnerabilities.cmp.ricetta.correggi": "Correggere {pkg}.",
+  "vulnerabilities.cmp.ricetta.come": "Strada consigliata: {strada}.",
+  "vulnerabilities.cmp.ricetta.come_padre": "Strada consigliata: {strada} ({parent}).",
+  "vulnerabilities.cmp.ricetta.versione": "Versione sicura",
+  "vulnerabilities.cmp.ricetta.strada": "Strada",
+  "vulnerabilities.cmp.ricetta.padre": "Libreria da aggiornare",
+  "vulnerabilities.cmp.ricetta.padre_hint": "Serve per «aggiornare la libreria che la usa» e per l'override.",
+  "vulnerabilities.cmp.ricetta.note": "Note per i team",
+  "vulnerabilities.cmp.monte.titolo": "Libreria interna a monte",
+  "vulnerabilities.cmp.monte.spiega": {
+    one: "{service} è la libreria interna che porta la vulnerabilità: {count} servizio la usa e aspetta la sua versione corretta.",
+    other:
+      "{service} è la libreria interna che porta la vulnerabilità: {count} servizi la usano e aspettano la sua versione corretta.",
+  },
+  "vulnerabilities.cmp.monte.rilasciato": "Versione {version} rilasciata il {day}: chi la usa può aggiornarsi.",
+  "vulnerabilities.cmp.monte.aspetta": "La versione corretta non è ancora rilasciata.",
+  "vulnerabilities.cmp.monte.aspetta_versione": "La versione {version} non è ancora rilasciata.",
+  "vulnerabilities.cmp.bersagli": "Servizi coinvolti",
+  "vulnerabilities.cmp.col_stato": "Stato",
+  "vulnerabilities.cmp.col_correzione": "Correzione",
+  "vulnerabilities.cmp.col_vulnerabilita": "Vulnerabilità aperte",
+  "vulnerabilities.cmp.a_monte": "a monte",
+  "vulnerabilities.cmp.usa_il_monte": "Usa la libreria a monte: si aggiorna quando esce la versione corretta.",
+  "vulnerabilities.cmp.da_firmare": "da firmare",
+  "vulnerabilities.cmp.strada_peggiore": "Strada più invasiva della ricetta: {strada}.",
+  "vulnerabilities.cmp.aperte": { one: "{count} aperta", other: "{count} aperte" },
+  "vulnerabilities.cmp.nessuna_aperta": "nessuna aperta",
+  "vulnerabilities.cmp.nessun_bersaglio": "Nessun servizio coinvolto.",
+  "vulnerabilities.cmp.tecnici.filtro": "CVE e pacchetto",
+  "vulnerabilities.cmp.tecnici.ricetta": "Ricetta",
+  "vulnerabilities.cmp.tecnici.monte": "Pacchetto a monte",
+  "vulnerabilities.cmp.tecnici.calcolo": "Come si calcola",
+  "vulnerabilities.cmp.tecnici.calcolo_spiega":
+    "I servizi coinvolti sono quelli con la vulnerabilità aperta all'apertura, senza «non ci riguarda» né eccezioni. Lo stato viene dalle correzioni e dai rilasci; la strada di una correzione si confronta con quella della ricetta, ma il verdetto non cambia.",
+
+  // Chiudere.
+  "vulnerabilities.cmp.chiudi.azione": "Chiudi la campagna",
+  "vulnerabilities.cmp.chiudi.titolo": "Chiudere {code}",
+  "vulnerabilities.cmp.chiudi.completa": "Tutti i servizi sono chiusi o esclusi.",
+  "vulnerabilities.cmp.chiudi.aperti": {
+    one: "{count} servizio non è ancora chiuso: scrivi perché chiudi lo stesso.",
+    other: "{count} servizi non sono ancora chiusi: scrivi perché chiudi lo stesso.",
+  },
+  "vulnerabilities.cmp.chiudi.perche": "Perché si chiude",
+  "vulnerabilities.cmp.chiudi.nota": "Nota (facoltativa)",
+  "vulnerabilities.cmp.chiudi.conferma": "Chiudi la campagna",
+  "vulnerabilities.cmp.chiudi.fatto": "Campagna {code} chiusa.",
+
+  // Aprire dalla vista per CVE.
+  "vulnerabilities.cmp.apri.azione": "Apri una campagna",
+  "vulnerabilities.cmp.apri.titolo": "Nuova campagna per {cve}",
+  "vulnerabilities.cmp.apri.spiega": {
+    one: "Entra nella campagna {count} vulnerabilità aperta; quelle «non ci riguarda» e con eccezione restano fuori.",
+    other:
+      "Entrano nella campagna {count} vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori.",
+  },
+  "vulnerabilities.cmp.apri.nome": "Nome della campagna",
+  "vulnerabilities.cmp.apri.titolo_predefinito": "{cve} in {pkg}",
+  "vulnerabilities.cmp.apri.tutti_i_pacchetti": "Tutti i pacchetti",
+  "vulnerabilities.cmp.apri.scadenza_48": "Critica: 48 ore, se non scegli una data.",
+  "vulnerabilities.cmp.apri.scadenza_sla": "Se non scegli una data vale la scadenza più vicina delle vulnerabilità.",
+  "vulnerabilities.cmp.apri.io": "Io",
+  "vulnerabilities.cmp.apri.ricetta_spiega":
+    "La strada consigliata a tutti i team. Una ricetta si riusa per le campagne sullo stesso pacchetto.",
+  "vulnerabilities.cmp.apri.ricetta_nuova": "Nuova ricetta",
+  "vulnerabilities.cmp.apri.senza_ricetta": "Senza ricetta",
+  "vulnerabilities.cmp.apri.monte": "La vulnerabilità arriva da una libreria interna",
+  "vulnerabilities.cmp.apri.monte_hint":
+    "Chi la usa aspetta che la libreria rilasci la versione corretta, poi passa a «da fare».",
+  "vulnerabilities.cmp.apri.monte_servizio": "Servizio della libreria",
+  "vulnerabilities.cmp.apri.monte_pacchetto": "Nome del pacchetto",
+  "vulnerabilities.cmp.apri.monte_versione": "Versione corretta attesa",
+  "vulnerabilities.cmp.apri.conferma": "Apri la campagna",
+
+  // Politica di Renovate (Configurazione → Vulnerabilità).
+  "vulnerabilities.rnv.politica.titolo": "Renovate",
+  "vulnerabilities.rnv.politica.predefinita": "valori predefiniti",
+  "vulnerabilities.rnv.politica.spiega":
+    "Renovate propone gli aggiornamenti delle dipendenze. Da queste regole Regia scrive il suo file di configurazione per ogni servizio: più l'applicazione è critica, più una versione deve essere stabile prima di arrivare, e meno cose si uniscono da sole.",
+  "vulnerabilities.rnv.politica.tabella": "Regole di Renovate per criticità dell'applicazione",
+  "vulnerabilities.rnv.politica.regola_criticita": "Regola / criticità",
+  "vulnerabilities.rnv.politica.giorni": "Giorni di stabilità",
+  "vulnerabilities.rnv.politica.giorni_hint": "Quanti giorni deve avere una versione prima che Renovate la proponga.",
+  "vulnerabilities.rnv.politica.giorni_cella": "Giorni di stabilità, criticità {criticita}",
+  "vulnerabilities.rnv.politica.unione": "Si unisce da sé",
+  "vulnerabilities.rnv.politica.unione_hint": "Cosa entra senza revisione, solo dentro gli intervalli già dichiarati.",
+  "vulnerabilities.rnv.politica.unione_cella": "Unione da sé, criticità {criticita}",
+  "vulnerabilities.rnv.politica.legenda":
+    "Sulle applicazioni critiche niente si unisce da sé. Le versioni 0.x non si uniscono mai da sole.",
+  "vulnerabilities.rnv.politica.orario": "Quando propone",
+  "vulnerabilities.rnv.politica.fuso": "Fuso orario",
+  "vulnerabilities.rnv.politica.limite": "Proposte aperte insieme",
+  "vulnerabilities.rnv.politica.limite_hint": "0 vuol dire senza limite.",
+  "vulnerabilities.rnv.politica.blocca": "Fermare i pacchetti sotto correzione",
+  "vulnerabilities.rnv.politica.blocca_hint":
+    "Finché una correzione è in corso su un pacchetto, Renovate non lo tocca in quel servizio.",
+  "vulnerabilities.rnv.politica.override": "Niente override proposti da Renovate",
+  "vulnerabilities.rnv.politica.override_hint":
+    "Renovate non tocca overrides e resolutions: le forzature passano dalle correzioni giudicate.",
+  "vulnerabilities.rnv.politica.gruppo": "Raggruppare gli aggiornamenti non principali",
+  "vulnerabilities.rnv.politica.gruppo_hint":
+    "Una sola proposta per le versioni minori e le correzioni, invece di tante.",
+  "vulnerabilities.rnv.politica.major": "Le versioni principali aspettano un sì",
+  "vulnerabilities.rnv.politica.major_hint": "Si approvano dal pannello di Renovate prima di diventare una proposta.",
+  "vulnerabilities.rnv.politica.esempio": "Il file che ne esce per un'applicazione a criticità media:",
+  "vulnerabilities.rnv.politica.salva": "Salva le regole di Renovate",
+  "vulnerabilities.rnv.politica.salvata": "Regole salvate: le nuove configurazioni sono pronte.",
+  "vulnerabilities.rnv.politica.sola_lettura": "Le regole di Renovate le cambia chi fa sicurezza.",
+  "vulnerabilities.rnv.unione.none": "Niente",
+  "vulnerabilities.rnv.unione.patch": "Solo le correzioni (patch)",
+  "vulnerabilities.rnv.unione.minor": "Correzioni e versioni minori",
+  "vulnerabilities.rnv.orario.any": "Sempre",
+  "vulnerabilities.rnv.orario.weekdays_night": "Di notte, nei giorni feriali",
+  "vulnerabilities.rnv.orario.weekend": "Nel fine settimana",
+  "vulnerabilities.rnv.orario.monday_morning": "Il lunedì mattina",
+
+  // Nel dettaglio dell'applicazione.
+  "vulnerabilities.rnv.servizio.titolo": "Renovate",
+  "vulnerabilities.rnv.servizio.spiega":
+    "Gli aggiornamenti delle dipendenze in attesa e la configurazione che Regia genera per questo servizio.",
+  "vulnerabilities.rnv.in_attesa": "Aggiornamenti in attesa",
+  "vulnerabilities.rnv.n_aggiornamenti": { one: "{count} aggiornamento", other: "{count} aggiornamenti" },
+  "vulnerabilities.rnv.da_guardare": { one: "{count} da guardare", other: "{count} da guardare" },
+  "vulnerabilities.rnv.nessun_aggiornamento": "Nessun aggiornamento in attesa.",
+  "vulnerabilities.rnv.aperto_da": { one: "aperto da {count} giorno", other: "aperto da {count} giorni" },
+  "vulnerabilities.rnv.si_unisce_da_se": "si unisce da sé",
+  "vulnerabilities.rnv.rischio.locked":
+    "Tocca {pkg}, fermo per la correzione {fix}: non unirlo prima che la correzione sia rilasciata.",
+  "vulnerabilities.rnv.rischio.override": "Introduce un override: le forzature passano dalle correzioni giudicate.",
+  "vulnerabilities.rnv.tipo.patch": "correzione",
+  "vulnerabilities.rnv.tipo.minor": "versione minore",
+  "vulnerabilities.rnv.tipo.major": "versione principale",
+  "vulnerabilities.rnv.tipo.digest": "nuova immagine",
+  "vulnerabilities.rnv.tipo.pin": "versione fissata",
+  "vulnerabilities.rnv.tipo.lockfile": "file dei lock",
+  "vulnerabilities.rnv.tipo.other": "altro",
+  "vulnerabilities.rnv.tutti": "Gli aggiornamenti di tutte le applicazioni",
+
+  "vulnerabilities.agg.stato.da_approvare": "Da approvare",
+  "vulnerabilities.agg.stato.aperta": "Proposta aperta",
+  "vulnerabilities.agg.stato.spiega":
+    "Da approvare: Renovate l'ha trovato ma apre la proposta solo quando la chiedi dal suo cruscotto nel repository.",
+  "vulnerabilities.rnv.configurazione": "Configurazione",
+  "vulnerabilities.rnv.regola": {
+    one: "Criticità {criticita}: versioni stabili da almeno {count} giorno; si unisce da sé: {unione}.",
+    other: "Criticità {criticita}: versioni stabili da almeno {count} giorni; si unisce da sé: {unione}.",
+  },
+  "vulnerabilities.rnv.bloccati": "Fermi per una correzione in corso: {pkg}.",
+  "vulnerabilities.rnv.confronto.unknown":
+    "Il repository non è ancora stato letto: non sappiamo che file di Renovate abbia.",
+  "vulnerabilities.rnv.confronto.missing": "Il repository non ha un file di Renovate.",
+  "vulnerabilities.rnv.letto_senza_file": "letto dal repository {when}",
+  "vulnerabilities.rnv.usa_dependabot":
+    "Dal repository arrivano pull request di Dependabot: usa Dependabot, non Renovate. La configurazione qui sotto vale per Renovate.",
+  "vulnerabilities.rnv.confronto.aligned": "Il repository usa la configurazione di Regia.",
+  "vulnerabilities.rnv.confronto.different": "Il repository ha una configurazione diversa.",
+  "vulnerabilities.rnv.confronto.invalid": "Il file nel repository non si legge.",
+  "vulnerabilities.rnv.letto_ci": "{path}, mandato dal CI {when}",
+  "vulnerabilities.rnv.letto_connettore": "{path}, letto dal repository {when}",
+  "vulnerabilities.rnv.mancano_blocchi": "Non ferma i pacchetti sotto correzione: {pkg}.",
+  "vulnerabilities.rnv.override_permessi": "Permette a Renovate di proporre override.",
+  "vulnerabilities.rnv.proposta": "Configurazione proposta da {who} {when}:",
+  "vulnerabilities.rnv.proponi": "Proponi la configurazione",
+  "vulnerabilities.rnv.rileggi": "Rileggi dal repository",
+  "vulnerabilities.rnv.diverso_in": "Diverso in: {keys}.",
+  "vulnerabilities.rnv.mai_letto":
+    "Regia non ha ancora letto il file: lo legge da sola quando cambia il ramo principale, oppure adesso con «Leggi dal repository».",
+  "vulnerabilities.rnv.leggi": "Leggi dal repository",
+  "vulnerabilities.rnv.proposta_aperta": "ancora aperta",
+  "vulnerabilities.rnv.proposta_unita": "unita: il repository usa la configurazione di Regia",
+  "vulnerabilities.rnv.proposta_chiusa": "chiusa senza unirla",
+  "vulnerabilities.rnv.copia_spiega": "Il repository non è collegato: copia il file in {path} con una pull request.",
+  "vulnerabilities.rnv.copia": "Copia il file",
+  "vulnerabilities.rnv.copiato": "Copiato.",
+  "vulnerabilities.rnv.generata": "Generata da Regia ({path})",
+  "vulnerabilities.rnv.attuale": "Nel repository ({path})",
+  "vulnerabilities.rnv.diff.chiave": "Chiave",
+  "vulnerabilities.rnv.diff.atteso": "Atteso",
+  "vulnerabilities.rnv.diff.attuale": "Nel repository",
+  "vulnerabilities.rnv.ci_spiega":
+    "Il CI può scaricare il file con GET /api/v1/devsecops/renovate-config?service=…&format=file e mandare gli aggiornamenti aperti con POST /api/v1/devsecops/dependency-updates. La proposta apre sempre un ramo e una pull request, mai una scrittura sul ramo principale.",
+} satisfies Source;

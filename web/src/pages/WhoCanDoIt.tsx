@@ -10,7 +10,7 @@ export function WhoCanDoIt({ perm, what, className = "" }: { perm: string; what?
   const q = useWhoCan(perm);
   if (!q.data) return null;
   const d = q.data;
-  const role = d.roles.length > 0 ? d.roles.map((r) => `«${r}»`).join(` ${t("chifacosa.or")} `) : "";
+  const role = d.roles.length > 0 ? d.roles.map((r) => `«${r}»`).join(` ${t("whoDoesWhat.or")} `) : "";
   const grantors = grantorsText(d.grantors);
   return (
     <p
@@ -20,12 +20,12 @@ export function WhoCanDoIt({ perm, what, className = "" }: { perm: string; what?
     >
       <span>
         {what ? `${what} ` : ""}
-        {role ? t("chifacosa.who.role", { role }) : t("chifacosa.who.noRole")}
+        {role ? t("whoDoesWhat.who.role", { role }) : t("whoDoesWhat.who.noRole")}
       </span>
       <span className="text-muted">
         {d.holders.length > 0
-          ? t("chifacosa.who.holders", { names: namesText(d.holders, d.more), grantors })
-          : t("chifacosa.who.nobody", { grantors })}
+          ? t("whoDoesWhat.who.holders", { names: namesText(d.holders, d.more), grantors })
+          : t("whoDoesWhat.who.nobody", { grantors })}
       </span>
     </p>
   );

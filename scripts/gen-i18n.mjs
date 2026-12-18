@@ -1,4 +1,4 @@
-// Genera web/src/i18n/{it,en}/areas.gen.ts e .../lavoro/areas.gen.ts: l'elenco dei file di area
+// Genera web/src/i18n/{it,en}/areas.gen.ts e .../work/areas.gen.ts: l'elenco dei file di area
 // di ogni cartella, uniti in un solo oggetto. TypeScript non sa elencare i file di una cartella,
 // quindi le chiavi tipizzate (t("chiave")) dipendono da questi file generati (in .gitignore).
 // Si lancia da solo prima di typecheck, build, dev e test (web/package.json).
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const i18n = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web", "src", "i18n");
 const GEN = "areas.gen.ts";
 
-for (const dir of ["it", "en", "it/lavoro", "en/lavoro"]) {
+for (const dir of ["it", "en", "it/work", "en/work"]) {
   const abs = join(i18n, dir);
   if (!existsSync(abs)) continue;
   const names = readdirSync(abs)
