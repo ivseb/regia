@@ -6,7 +6,7 @@ Configurazione delegata, seconda ondata: gli iter di approvazione (`approval_pol
 
 La politica resta quella del motore (`internal/engine/approval/approval.go`, `Policy`): esiti `approve`/`reject`/`defer` → fase di arrivo, regole in ordine (vince la prima vera), condizioni `amount_lte`/`amount_gt` (centesimi), `driver`, `risk_lte`/`risk_gt`, passi in sequenza con approvatori in parallelo (`role`, `body` = tipo di organo, `member`).
 
-**Migrazione 0163** (`migrations/0163_chi_approva.sql`):
+**Schema** (`migrations/0000_baseline.sql`):
 - `approval_policies.version` (parte da 1), `updated_at`, `updated_by`;
 - `approval_policy_versions (tenant_id, policy_id, version, name, rules, created_by, created_at, replaced_by, replaced_at)`, con RLS: una riga per ogni versione sostituita, scritta al salvataggio successivo (il «prima»; servirà al ripristino);
 - `approval_requests.policy_version`: la versione in vigore all'apertura (nulla per le richieste di prima).

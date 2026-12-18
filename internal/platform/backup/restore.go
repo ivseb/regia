@@ -207,7 +207,8 @@ func count(s *Summary, hdr *tar.Header) {
 
 // Compatible controlla che il backup si possa ripristinare con questo binario:
 // formato conosciuto e nessuna migrazione sconosciuta (backup di una versione più recente).
-// Un backup più vecchio va bene: le migrazioni mancanti si applicano al primo avvio.
+// Un backup più vecchio va bene: le migrazioni mancanti si applicano al primo avvio, purché abbia
+// già tutte le versioni accorpate nella base (migrations/README.md).
 func Compatible(m Manifest, known []string) error {
 	if m.Format > Format {
 		return fmt.Errorf("formato di backup %d non supportato da questa versione (massimo %d): aggiorna Regia", m.Format, Format)

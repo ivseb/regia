@@ -8,7 +8,7 @@ Il motore delle approvazioni (`approval_requests`, passi, `Inbox`, `Decide`) fis
 
 ## Modello
 
-`migrations/0168_quattro_occhi.sql` (RLS e `tenant_isolation` come le altre):
+`migrations/0000_baseline.sql` (RLS e `tenant_isolation` come le altre):
 
 - `config_proposals`: `sensitive_kind` (la voce del registro), `area`, `kind`, `key` (l'oggetto), `title` (nome dell'oggetto), `payload` (l'input della funzione di salvataggio di sempre), `base` (impronta dell'oggetto alla proposta), `before` (stato di prima), `changes` (le frasi di «Cosa cambia»), `status` (`pending|approved|rejected|withdrawn|superseded`), `proposed_by/at`, `decided_by/at`, `decision_note`. Un indice univoco consente **una sola proposta in attesa** per voce e oggetto: una nuova sostituisce la precedente (`superseded`).
 - `config_sensitive_settings`: una riga per organizzazione con l'elenco delle voci sensibili (`kinds`). Senza riga valgono i predefiniti del registro.

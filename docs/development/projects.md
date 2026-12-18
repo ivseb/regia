@@ -4,7 +4,7 @@ La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa 
 
 - Backend: `internal/modules/projects` (modulo `projects`), motore del Gantt in `internal/modules/planning/graph.go`, epic dei work package in `internal/modules/work/epic.go`.
 - API: `internal/api/projects.go`.
-- Migrazioni: `migrations/0077_progetti.sql`, `migrations/0078_progetti_baseline.sql` (passo 3), `migrations/0079_progetti_fornitori.sql` (passo 4). Il passo 5 non ha migrazioni: usa `budgets`, `status_reports` ed `ext_project` come sono. Passo 6: `migrations/0082_progetti_dipendenze.sql`.
+- Schema: `migrations/0000_baseline.sql`; il passo 5 usa `budgets`, `status_reports` ed `ext_project` come sono.
 - Interfaccia: `web/src/projectsApi.ts`, `web/src/pages/projects/` (passo 4: `SupplierPanel.tsx`, `ProgramOverview.tsx`), schede in `web/src/pages/ElementPage.tsx`.
 - Testi: area `progetti` (`projects.ts` schede, `projects-pm.ts` Panoramica, tabelle ed elenco, `projects-plan.ts` Gantt, `projects-entries.ts` scheda della voce e impostazioni, `projects-baseline.ts` baseline, tolleranze e change request, `projects-suppliers.ts` SAL, deliverable e conflitti, `projects-programs.ts` programmi, `work-projects.ts` notifiche) ed `errors-projects.ts`.
 - Passo 5: `internal/modules/projects/incoming.go` («In arrivo dai progetti»), `tolerance.go` (tolleranze del progetto), `internal/modules/report/project.go` (status report del progetto), `finance.ProjectTotals`; interfaccia `web/src/pages/projects/IncomingWork.tsx`, Panoramica (`BudgetBlock`, `ReportsBlock`), `StatusReportsTab kind="project"`, testi in `projects-budget-reports.ts`.
