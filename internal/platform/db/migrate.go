@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -35,6 +37,17 @@ const migrationLock = 0x6d79747261636b // "mytrack"
 //     (`on only`), lo costruisce senza blocco su ogni partizione e ve lo aggancia
 //     (`alter index … attach partition`). Le partizioni create dopo lo ereditano da sole.
 const NoTransaction = "-- regia:no-transaction"
+
+// Baseline è la direttiva della base: un file che crea in un colpo lo schema prodotto
+// dalle migrazioni elencate in SquashedFile, tolte dal binario. Su un database nuovo
+// la base si esegue e le versioni accorpate si registrano come applicate; su un
+// database che le ha già tutte la base si segna soltanto. Un database che ne ha solo
+// una parte va prima aggiornato con l'ultima versione di Regia che le conteneva.
+const Baseline = "-- regia:baseline"
+
+// SquashedFile elenca le migrazioni accorpate nella base, una per riga:
+// versione e SHA-256 in esadecimale, come risultano in schema_migrations.
+const SquashedFile = "squashed.txt"
 
 // Migrate applica in ordine i file *.sql di fsys non ancora applicati, ognuno nella
 // propria transazione (o fuori, con la direttiva NoTransaction). Un file già applicato
@@ -73,6 +86,20 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, log *slog.Logg
 			}
 			continue
 		}
+		if m.squashed {
+			// La registra la base, che nell'ordine viene prima.
+			continue
+		}
+		if m.baseline {
+			var ran bool
+			if ran, err = applyBaseline(ctx, conn.Conn(), m, files, done, log); err != nil {
+				return applied, err
+			}
+			if ran {
+				applied++
+			}
+			continue
+		}
 		if m.noTx {
 			log.Info("applico la migrazione fuori transazione", "versione", m.version)
 			err = applyNoTx(ctx, conn.Conn(), m, log)
@@ -93,6 +120,8 @@ type migration struct {
 	body          []byte
 	sum           [32]byte
 	noTx          bool
+	baseline      bool
+	squashed      bool // accorpata nella base: c'è solo versione e checksum
 }
 
 func readMigrations(fsys fs.FS) ([]migration, error) {
@@ -109,14 +138,90 @@ func readMigrations(fsys fs.FS) ([]migration, error) {
 		}
 		out = append(out, migration{
 			name: name, version: strings.TrimSuffix(name, ".sql"), body: body,
-			sum: sha256.Sum256(body), noTx: hasNoTxDirective(body),
+			sum: sha256.Sum256(body), noTx: hasDirective(body, NoTransaction), baseline: hasDirective(body, Baseline),
 		})
+	}
+	sq, err := readSquashed(fsys)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, sq...)
+	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
+	return out, nil
+}
+
+// readSquashed legge l'elenco delle migrazioni accorpate; senza il file non ce ne sono.
+func readSquashed(fsys fs.FS) ([]migration, error) {
+	body, err := fs.ReadFile(fsys, SquashedFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []migration
+	for i, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Fields(line)
+		sum, err := hex.DecodeString(f[len(f)-1])
+		if len(f) != 2 || err != nil || len(sum) != sha256.Size {
+			return nil, fmt.Errorf("%s, riga %d: attesi versione e SHA-256", SquashedFile, i+1)
+		}
+		m := migration{name: f[0] + ".sql", version: f[0], squashed: true}
+		copy(m.sum[:], sum)
+		out = append(out, m)
 	}
 	return out, nil
 }
 
-// hasNoTxDirective cerca la direttiva tra le righe di commento iniziali del file.
-func hasNoTxDirective(body []byte) bool {
+// applyBaseline esegue la base su un database nuovo, o la segna soltanto su uno che
+// ha già tutte le migrazioni accorpate. Dice se l'ha eseguita.
+func applyBaseline(ctx context.Context, conn *pgx.Conn, m migration, files []migration, done map[string][]byte, log *slog.Logger) (bool, error) {
+	var squashed []migration
+	missing := 0
+	for _, f := range files {
+		if f.squashed {
+			squashed = append(squashed, f)
+			if _, ok := done[f.version]; !ok {
+				missing++
+			}
+		}
+	}
+	switch {
+	case len(squashed) > 0 && missing == 0:
+		log.Info("segno la base: lo schema c'è già", "versione", m.version)
+		_, err := conn.Exec(ctx, "insert into schema_migrations (version, checksum) values ($1, $2)", m.version, m.sum[:])
+		return false, err
+	case missing < len(squashed):
+		return false, fmt.Errorf("il database ha solo %d delle %d migrazioni accorpate in %s: aggiornalo prima con la versione di Regia che arriva fino a %s",
+			len(squashed)-missing, len(squashed), m.name, squashed[len(squashed)-1].version)
+	}
+	log.Info("applico la base", "versione", m.version, "accorpate", len(squashed))
+	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "set local statement_timeout = 0"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, string(m.body)); err != nil {
+			return err
+		}
+		for _, f := range append(squashed, m) {
+			if _, err := tx.Exec(ctx, "insert into schema_migrations (version, checksum) values ($1, $2)", f.version, f.sum[:]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("base %s: %w", m.name, err)
+	}
+	return true, nil
+}
+
+// hasDirective cerca la direttiva tra le righe di commento iniziali del file.
+func hasDirective(body []byte, directive string) bool {
 	for _, line := range strings.Split(string(body), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -125,7 +230,7 @@ func hasNoTxDirective(body []byte) bool {
 		if !strings.HasPrefix(line, "--") {
 			return false
 		}
-		if line == NoTransaction {
+		if line == directive {
 			return true
 		}
 	}

@@ -1,8 +1,13 @@
 package db
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestSplitStatements(t *testing.T) {
@@ -45,7 +50,7 @@ func TestNoTxDirective(t *testing.T) {
 		"select 1":                                                                           false,
 	}
 	for body, want := range cases {
-		if got := hasNoTxDirective([]byte(body)); got != want {
+		if got := hasDirective([]byte(body), NoTransaction); got != want {
 			t.Errorf("%q: %v, atteso %v", body, got, want)
 		}
 	}
@@ -62,5 +67,32 @@ func TestChildIndexName(t *testing.T) {
 	long := childIndexName("activities_partizione_con_un_nome_molto_lungo", "indice_con_un_nome_anche_lui_lungo")
 	if len(long) > 63 {
 		t.Fatalf("%s: %d byte", long, len(long))
+	}
+}
+
+func TestReadMigrationsWithSquashed(t *testing.T) {
+	sum := sha256.Sum256([]byte("create table a ();"))
+	fsys := fstest.MapFS{
+		"0000_baseline.sql": {Data: []byte(Baseline + "\ncreate table a ();")},
+		"0003_c.sql":        {Data: []byte("create table c ();")},
+		SquashedFile:        {Data: []byte("# accorpate\n0001_a " + hex.EncodeToString(sum[:]) + "\n")},
+	}
+	files, err := readMigrations(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range files {
+		got = append(got, fmt.Sprintf("%s base=%v accorpata=%v", m.version, m.baseline, m.squashed))
+	}
+	want := []string{"0000_baseline base=true accorpata=false", "0001_a base=false accorpata=true", "0003_c base=false accorpata=false"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("migrazioni lette: %v", got)
+	}
+	if files[1].sum != sum {
+		t.Fatal("checksum dell'accorpata non letto")
+	}
+	if _, err := readMigrations(fstest.MapFS{SquashedFile: {Data: []byte("0001_a nonhex\n")}}); err == nil {
+		t.Fatal("una riga sbagliata dell'elenco deve dare errore")
 	}
 }
